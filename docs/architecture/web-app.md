@@ -101,6 +101,7 @@ One width cap, `--grid-max`, serves the masthead, the Grid's search row, its fil
 - A classic scrollbar, which takes 15px from `.lib`, is not in the masthead's width. With one, the content starts 7.5px inside the masthead's edges at 2560px and 3840px, still shows 6 columns, and below the cap ends 15px inside the masthead's right edge. The measurement ran Chromium without `--hide-scrollbars`.
 - Under 1080px, Grid stacks the paste box above the search row, because the search field, the Layout toggle with its words and a paste box at its width do not fit one row at 760px.
 - `LayoutToggle` shows the words List and Grid from 760px and the icons alone below it, each with the option's label as its name. Under 760px a CSS tooltip of the same word opens below the control on hover and on keyboard focus, and Escape hides it until the pointer or focus comes back (`useTipDismissal`), because WCAG 1.4.13 asks for a way to dismiss content shown on hover or focus.
+- In a Grid card and a List row, a byline name with no space (an author handle or a Topic) breaks in the middle in two even lines (`word-break: break-all` with `text-wrap: balance`, class `it-name`). With `overflow-wrap: anywhere` alone, Chromium breaks a 44-character name at 300px after 44 characters and leaves one. `text-wrap: balance` does not balance a break that `overflow-wrap` makes. A name with a space still breaks at the space.
 
 ## Screen chunks
 

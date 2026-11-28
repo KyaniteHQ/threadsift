@@ -5,22 +5,24 @@ import { keyed } from "./keyed.ts";
 import { SavedTime } from "./SavedTime.tsx";
 import { starsLabel } from "./text.ts";
 
+const UNBROKEN = /^\S+$/u;
+
+function Name({ text }: Readonly<{ text: string }>) {
+  return (
+    <span className={UNBROKEN.test(text) ? "it-name" : undefined}>
+      <bdi dir="auto">{text}</bdi>
+    </span>
+  );
+}
+
 export function Byline({ item, now, id }: Readonly<{ item: Item; now: number; id: string }>) {
   const handle = bylineHandle(item);
 
   return (
     <p id={id} className="it-byline">
-      {handle === "" ? null : (
-        <span>
-          <bdi dir="auto">{handle}</bdi>
-        </span>
-      )}
+      {handle === "" ? null : <Name text={handle} />}
       <SavedTime savedAt={item.savedAt} now={now} />
-      {item.digestTopic === null ? null : (
-        <span>
-          <bdi dir="auto">{item.digestTopic}</bdi>
-        </span>
-      )}
+      {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
       {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}
     </p>
   );
