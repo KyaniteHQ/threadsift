@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { ADD_LABEL, CARD_TITLES, PASTE_LABEL } from "../web/src/text.ts";
-import { mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
+import { emptyLibraryLayout, mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { type TopicCase, openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
@@ -112,6 +112,8 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   await test.step("every answer tells search engines not to list the Instance, and the app page carries its security headers on / and on a deep address", () =>
     expectAnswerHeaders(page));
   await test.step("set up the owner with the setup code", () => setUp(page));
+  await test.step("choose Grid and List while the library is empty", () =>
+    emptyLibraryLayout(page));
   await test.step("sign out and sign in again", () => signOutAndIn(page));
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
     pasteXLink(page));
@@ -142,7 +144,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     logFlow(page));
   await test.step("a failed Load more on the Log keeps its rows and Try again reads the next page", () =>
     failedLoadMore(page));
-  await test.step("the masthead names the Instance without its address, the Instance menu names the host and its five entries, Agent tokens and Backup open their Settings sections, and the Layout toggle shows words on a wide window and icons with a tooltip on a phone", () =>
+  await test.step("the masthead names the Instance without its address and is the only banner, the Instance menu names the host and its five entries in order, Agent tokens and Backup open their Settings sections with the heading focused, the Layout toggle shows words on a wide window and icons with a tooltip on a phone that Escape hides from the toggle and from the search field, a larger browser font moves the pages into the menu instead of pushing the Instance button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page finishes loading", () =>
     mastheadFlow(page));
   await settingsSteps(page);
   await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>

@@ -14,12 +14,16 @@ export async function expectTarget(target: Locator): Promise<void> {
   expect(box?.height).toBeGreaterThanOrEqual(TARGET_PX);
 }
 
-export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Promise<void> {
+export async function atViewport(
+  page: Page,
+  size: Readonly<{ width: number; height: number }>,
+  steps: () => Promise<void>,
+): Promise<void> {
   const entry = page.viewportSize();
 
   if (entry === null) throw new Error("the smoke runs with a fixed viewport");
 
-  await page.setViewportSize(PHONE);
+  await page.setViewportSize(size);
 
   try {
     await steps();
@@ -27,6 +31,9 @@ export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Prom
     await page.setViewportSize(entry);
   }
 }
+
+export const atPhoneWidth = (page: Page, steps: () => Promise<void>): Promise<void> =>
+  atViewport(page, PHONE, steps);
 
 const masthead = (page: Page) => page.getByRole("banner");
 
