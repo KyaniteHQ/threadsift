@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { ADD_LABEL, CARD_TITLES, PASTE_LABEL } from "../web/src/text.ts";
-import { setUp, signOutAndIn } from "./access-flow.ts";
+import { mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { type TopicCase, openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
@@ -126,7 +126,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     readerMotion(page));
   await test.step("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were", () =>
     refusedWhileRestoreHolds(page));
-  await test.step("import a list of three links from the settings panel and find its Items", () =>
+  await test.step("import a list of three links from the Instance menu and find its Items", () =>
     importList(page));
   await test.step("paste the same list after a reload and be told it was fully imported", () =>
     importListAgain(page));
@@ -136,12 +136,14 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     openTopicPage(page, DOTTED_TOPIC, ARTICLE_TEXT));
   await test.step("open a Topic made only of dots, which needs the tilde address", () =>
     openTopicPage(page, DOTS_ONLY_TOPIC, ARTICLE_TEXT));
-  await test.step("follow the settings panel's Index link, see a Topic with its count, open its page from the row, and visit the Index signed out", () =>
+  await test.step("follow the masthead's Index link, see a Topic with its count, open its page from the row, and visit the Index signed out", () =>
     openIndex(page, browser, INDEXED_TOPIC, ARTICLE_TEXT));
-  await test.step("follow the settings panel's Log link, see ingest above topic, open the Item and the Topic page, reload, see a phone-width line wrap with two links at least 44px across and tall, open the Log and Item at their trailing-slash addresses, and delete the Item", () =>
+  await test.step("follow the masthead's Log link, see ingest above topic, open the Item and the Topic page, reload, see a phone-width line wrap with two links at least 44px across and tall, open the Log and Item at their trailing-slash addresses, and delete the Item", () =>
     logFlow(page));
   await test.step("a failed Load more on the Log keeps its rows and Try again reads the next page", () =>
     failedLoadMore(page));
+  await test.step("the masthead names the Instance without its address, the Instance menu names the host and its five entries, Agent tokens and Backup open their Settings sections, and the Layout toggle shows words on a wide window and icons with a tooltip on a phone", () =>
+    mastheadFlow(page));
   await settingsSteps(page);
   await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>
     readerWithoutProvider(page, {

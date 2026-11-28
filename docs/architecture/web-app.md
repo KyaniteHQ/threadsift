@@ -11,6 +11,7 @@ Two rules shape the code:
 
 - [Delivery](#delivery)
 - [Settings and fonts](#settings-and-fonts)
+- [Frame and widths](#frame-and-widths)
 - [Screen chunks](#screen-chunks)
 - [Read and write deadlines](#read-and-write-deadlines)
 - [Library list](#library-list)
@@ -66,24 +67,40 @@ All twelve settings are one JSON object in `localStorage` under `STORAGE_KEY`. `
 
 The browser frame colours are copies of the Library Style's page colour, because a meta tag and the manifest cannot read a custom property. `index.html`'s two `theme-color` tags hold the Light and Dark `--bg` as hex (`#f4f8f7`, `#0e1111`), and the manifest's `theme_color` and `background_color` hold the Light one. A change to the Library neutrals (`--nh`, `--nc`) or to the Light or Dark `--bg` updates these four values in the same change.
 
-### Settings panel
+### Masthead panels
 
-The panel is a `<dialog>` inside the app root and never a portal to `body`. The `data-*` rules of the root reach it that way, and its own `data-font` keeps it in the default type pair.
+The Look panel and the Instance menu are each a `<dialog>` inside the app root and never a portal to `body`. The `data-*` rules of the root reach them that way, and the Look panel's own `data-font` keeps it in the default type pair. Both run on `usePanel` and `panel-dom`: opening moves focus to the checked choice or the first control, and Escape or a press outside closes the panel and returns focus to its button. A followed Instance menu link closes the menu too. The Instance menu is a disclosure of links and one button, not an ARIA `menu`, so Tab and the browser's own link keys work inside it.
 
-- Groups. Each single-choice group is a `radiogroup` of native radio inputs, each inside a `<label>` drawn as the segment or the swatch. The browser then gives each group one Tab stop and arrow-key choice, and the label shows the focus ring through `:has(:focus-visible)`.
+- The Instance button reads "Instance" and never the address, so the row's width does not depend on the host. The address shows only in the opened menu (`signedInLine`).
+- On Settings, the Instance menu's Agent tokens and Backup entries are plain `#tokens` and `#backup` links, because a `pushState` to the address the page already shows does not scroll; from any other screen they navigate to `/settings#tokens` and `/settings#backup`, and `useHashTarget` scrolls.
+- A Reader that covers the screen (Page, and every Item under 760px) makes the masthead `inert`, and the Page Reader also hides it, so its controls are neither reached nor drawn under the Reader.
+
+- Choice groups. Each single-choice group is a `radiogroup` of native radio inputs, each inside a `<label>` drawn as the segment or the swatch. The browser then gives each group one Tab stop and arrow-key choice, and the label shows the focus ring through `:has(:focus-visible)`.
 - Form. From 760px the panel is a non-modal popover (`show()`). Under 760px it is a modal sheet (`showModal()`), because the browser then makes the rest of the page inert and puts the panel in the top layer above `::backdrop`.
-- Open state. The panel keeps its open state, its focused control (`data-focus-key`) and the body's scroll position when the Reader place changes (the width crossing 760px, or Open items changed from the panel), so it stays open and shows again in the other form. `ReaderPane` holds that state (`useHeldPanelState`) above the subtree it swaps, because the Sheet's dialog closes before the panel's own cleanup runs and a closed dialog reads a scroll position of 0. The Reader's title does not take focus while the panel holds it (`panelHoldsFocus`).
+- Open state. The panel keeps its open state, its focused control (`data-focus-key`) and the body's scroll position when the Reader place changes (the width crossing 760px, or Open items changed from the Look panel), so it stays open and shows again in the other form. `ReaderPane` holds that state (`useHeldPanelState`) above the subtree it swaps, because the Sheet's dialog closes before the panel's own cleanup runs and a closed dialog reads a scroll position of 0. The Reader's title does not take focus while the panel holds it (`panelHoldsFocus`).
 
 ### Fonts
 
 The design tokens import no font host. Every face comes from a Fontsource package in the build, so a self-hosted Instance makes no third-party request, and the faces use `font-display: swap`.
 
-- The entry module imports the faces of the default Font (Schibsted Grotesk and Commit Mono, also the settings panel's type pair), the IBM Plex pair, and Schibsted Grotesk as the wordmark's face, which no Font or Style changes. Every other family is a dynamic import from the style-faces table, and `useSettings` starts the selected faces in an effect after the first render. A face that fails to load leaves the fallback face in place and does not reload the page.
+- The entry module imports the faces of the default Font (Schibsted Grotesk and Commit Mono, also the Look panel's type pair), the IBM Plex pair, and Schibsted Grotesk as the wordmark's face, which no Font or Style changes. Every other family is a dynamic import from the style-faces table, and `useSettings` starts the selected faces in an effect after the first render. A face that fails to load leaves the fallback face in place and does not reload the page.
 - `pnpm run check:faces`, run by the `design:check` task, fails the gate when a font stack starts with a family that the faces of its Style or Font do not provide, or when a row loads a face that no stack names. It also fails when the wordmark's stack (`--f-brand`) is declared anywhere but once in a top-level `:root` rule, so a Font or Style could change it, or starts with a family that the entry module does not load. Each mistake would show the fallback font with no error. The check covers no weights or italics.
 - The wordmark keeps its width when its face arrives. Until Schibsted Grotesk loads, it draws in `Schibsted Grotesk Fallback`, a local Arial Bold or one of its metric twins, Liberation Sans Bold and Arimo Bold, with `size-adjust` and the ascent, descent and line-gap overrides set from Schibsted Grotesk at weight 600. The wordmark sets `text-rendering: geometricPrecision`, because Chromium on Linux otherwise hints the fallback to whole pixels and the widths differ by up to 3px at 24px. In Chromium 156 on Linux, with Liberation Sans Bold and the Schibsted Grotesk files blocked, the masthead wordmark measures 115.75px at 24px and 144.69px at 30px, the same as with the face loaded. A device with none of these fonts, such as an Android phone, draws `system-ui` first, and the wordmark changes width when the face arrives.
 - The page preloads the Latin file of Schibsted Grotesk, the only file the wordmark needs. Vite rewrites a `<link href>` in the page source to the hashed asset address when the link names the file by a relative path into `node_modules` (Vite docs, Features, HTML); a bare package name stays as written. The Vite dev server does not rewrite it, so in development the preload fetches the page instead and the browser reports an unused preload.
 - Fontsource's variable packages name their family with a `Variable` suffix (Fontsource docs, Variable fonts). Each font token names `'<Family> Variable'` first and the plain family as the fallback, and a family that has only static packages registers the plain name.
 - Imports keep all package subsets, so saved text can use the supported scripts.
+
+## Frame and widths
+
+Every signed-in screen is a `.frame`: the masthead row, then the screen, which scrolls in its own panes. A page (Index, Log, Settings and the others) is `PageFrame`, which draws the masthead and a column of `--page-col` (880px), or `--page-settings` (1120px) on Settings, centred under it.
+
+One width cap, `--grid-max`, serves the masthead, the Grid's search row, its filters and its cards. It is the room of `--cols-max` (6) cards at `--card-min` (320px), the gaps between them (`--grid-gap`) and the grid's start rule (`--grid-rule`). In the Library Style, which has no gap and a 1px rule, that is 6 × 320 + 5 × 0 + 1 = 1,921px. A Style with a gap has 6 × 320 + 5 × 24 + 0 = 2,040px. The cards sit in `repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr))`, so a window narrower than the cap shows fewer columns and the cap stops a wider one at 6.
+
+- In Grid, `.lib` is the scroller and spans the app. Its one child, `.bg`, is as wide as the cap plus the side padding and centred, so the cards never lose a column to the scrollbar. The masthead takes the same cap through its side padding, `max(--s5, (100% - --grid-max) / 2)`. Over the List's panes, which fill the app, the masthead fills it too (`data-bleed`).
+- Measured on 2026-11-28 in Chromium with the Library Style, Light, 15 Items: 5 columns at 1680px and 1920px, 6 at 2560px and 3840px. At 2560px the wordmark, the search field, the filters and the first card start at x = 319.5px, and the Instance button, the filters and the grid end at x = 2240.5px. At 3840px they start at 959.5px and end at 2880.5px.
+- A classic scrollbar, which takes 15px from `.lib`, is not in the masthead's width. With one, the content starts 7.5px inside the masthead's edges at 2560px and 3840px, still shows 6 columns, and below the cap ends 15px inside the masthead's right edge. The measurement ran Chromium without `--hide-scrollbars`.
+- Under 1080px, Grid stacks the paste box above the search row, because the search field, the Layout toggle with its words and a paste box at its width do not fit one row at 760px.
+- `LayoutToggle` shows the words List and Grid from 760px and the icons alone below it, each with the option's label as its name. Under 760px a CSS tooltip of the same word opens below the control on hover and on keyboard focus, and Escape hides it until the pointer or focus comes back (`useTipDismissal`), because WCAG 1.4.13 asks for a way to dismiss content shown on hover or focus.
 
 ## Screen chunks
 
@@ -185,7 +202,7 @@ Rows and the Reader appear when their data arrives, and the page accepts reflow 
 
 - Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous and Next buttons, because only a descendant of the dialog sits in the top layer above its `::backdrop`.
 - Closing goes through the address like every other close, so Escape, the back gesture (`cancel`) and Close all end in `/`. Opening an Item pushes a history entry that records the path it came from, and j, k, Previous and Next from an open Item replace the entry. A close goes back one entry when that path was the library, and replaces the address with `/` for an Item reached directly, so browser Back never reopens a closed Item. Two fast closes go back one entry, because `history.state` keeps the old `from` until the first Back lands. `leave` holds the conditions.
-- Layout change. A change of Layout clears the open Item in the same event (`onLayoutChange`). From the panel, List opens its first unread Item on its own and, in Grid, that Item would cover the panel that just changed the Layout. From another tab, the open Item was opened for the old Layout, as a List pane or a Grid page or sheet, so the tab returns to the library in the new Layout.
+- Layout change. A change of Layout clears the open Item in the same event (`onLayoutChange`). From the Layout toggle, List opens its first unread Item on its own and, in Grid, that Item would cover the grid the owner just switched to. From another tab, the open Item was opened for the old Layout, as a List pane or a Grid page or sheet, so the tab returns to the library in the new Layout.
 - Paste card in Grid. From 760 px the card floats under the header, as [the design system](../../DESIGN.md) (Elevation & Depth) says. A card in the page flow would move every card down and back up on each Paste.
 
 ### Motion
@@ -221,7 +238,7 @@ The place anchors on `.md > *`, so a Kept comment's blocks are anchors like the 
 
 Once the Reader watches the slot, it saves the place `SAVE_DELAY_MS` after the last `scroll` event of the slot. It watches after the restore, or at once when the address points at a Highlight or the Note of the Item. It also saves on `pagehide`, when the Reader closes and when another Item opens. Every save measures the slot with `anchorAt` at the moment it runs. The save while reading and the save at the close therefore store the same place for the same scroll position. They differ when the slot or its layout changed between them, and the close then keeps the place the screen showed when it closed.
 
-On the page Reader in Chromium, focus that reaches a control of the sticky Reader bar scrolls the slot up by half its height. The measured cases are `focus()` on the back control, Shift+Tab from the Reader's title, and the return of focus to the gear after Escape closes Look settings. The control sits inside the slot's `scroll-padding-top`: with that padding at 0, nothing moves. Playwright's `click` moves the slot the same way, because its first attempt scrolls the target into view before it presses. A mouse press, a touch tap and an Escape that closes the Reader move nothing ([measurement](decisions-and-evidence.md#reading-place-at-a-close)).
+On the page Reader in Chromium, focus that reaches a control of the sticky Reader bar scrolls the slot up by half its height. The measured cases are `focus()` on the back control, Shift+Tab from the Reader's title, and the return of focus to the Look button after Escape closes Look settings. The control sits inside the slot's `scroll-padding-top`: with that padding at 0, nothing moves. Playwright's `click` moves the slot the same way, because its first attempt scrolls the target into view before it presses. A mouse press, a touch tap and an Escape that closes the Reader move nothing ([measurement](decisions-and-evidence.md#reading-place-at-a-close)).
 
 ### Post text renderer
 
@@ -256,7 +273,7 @@ A live region that is inserted together with its text is not reliably announced.
 
 ### Load
 
-`useSettingsLoad` reads the data of every section together. `SettingsPage` shows a ghost placeholder under the bar until every read has answered or failed, then mounts every section once, each taking its first answer as a prop. A section's loaded height depends on the answer (the URL help shows only on the Worker, a Provider decides how many fields show, a missing sealing key adds a note, the token list grows with its rows, a failed read shows an alert), and a placeholder sized by a guess would still move the sections below it. A read past `READ_DEADLINE_MS` counts as failed for that visit, and its late answer is ignored.
+`useSettingsLoad` reads the data of every section together. `SettingsPage` shows a ghost placeholder under the page heading until every read has answered or failed, then mounts every section once, each taking its first answer as a prop. A section's loaded height depends on the answer (the URL help shows only on the Worker, a Provider decides how many fields show, a missing sealing key adds a note, the token list grows with its rows, a failed read shows an alert), and a placeholder sized by a guess would still move the sections below it. A read past `READ_DEADLINE_MS` counts as failed for that visit, and its late answer is ignored.
 
 `useHashTarget` scrolls the page to the section named by the hash once its sections have loaded, and again once the Restore block has its status. It moves focus to that section's heading unless focus is already on another control.
 

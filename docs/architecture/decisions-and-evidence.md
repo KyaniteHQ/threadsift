@@ -312,7 +312,7 @@ Measured on 2026-11-27 on the container target, on an image built from commit `d
 | Escape | 844 px | 2 | block 25, fraction 0.898, offset 0 | 4000 |
 | `focus()` on the back control, then Enter | 844 px | 2 | block 24, fraction 0.016, offset 0 | 3578 |
 | Shift+Tab from the Reader's title to the back control (5 presses), then Enter | 844 px | 1 | block 12, fraction 0, offset 11.4 | 1890 |
-| Mouse press on the gear, Escape to close Look settings, then a mouse press on the back control | 844 px | 1 | block 24, fraction 0.016, offset 0 | 3578 |
+| Mouse press on the Look button, Escape to close Look settings, then a mouse press on the back control | 844 px | 1 | block 24, fraction 0.016, offset 0 | 3578 |
 | Playwright `click()` on the back control | 844 px | 4 | block 24, fraction 0.016, offset 0 | 3578 |
 | Mouse press on the back control | 700 px | 1 | block 25, fraction 0.898, offset 0 | 4000 |
 | `focus()` on the back control, then Enter | 700 px | 1 | block 24, fraction 0.347, offset 0 | 3650 |
