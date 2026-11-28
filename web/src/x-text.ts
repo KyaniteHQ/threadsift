@@ -15,13 +15,14 @@ export const X_TEXT = {
   versionLabel: "Version",
   saving: "Saving…",
   failed: "Couldn’t save the setting. Try again.",
-  noteSignedOut: "Run this command to sign in so the grok CLI can read X links.",
+  noteSignedOut:
+    "Run this command to sign in so the grok CLI can read X links. Replace <container> with your container’s name first.",
   noteNotProven:
-    "Threadsift doesn’t use this grok CLI to read X posts. It has local tools Threadsift doesn’t allow, or it wrote or read a file during the check. Replace the grok CLI to run the check again, or restart the instance:",
+    "Threadsift doesn’t use this grok CLI to read X posts. It has local tools Threadsift doesn’t allow, or it wrote or read a file during the check. Replace the grok CLI to run the check again, or restart the instance. In the command, replace <container> with your container’s name:",
   refusedLabel: "Skipped version",
   noteUnknown: "Couldn’t read the grok CLI’s sign-in state. Reload the page to check again.",
   noteNotInstalled:
-    "To read X links with the grok CLI, install it, restart the instance, then sign in:",
+    "To read X links with the grok CLI, install it, restart the instance, then sign in. Replace <container> with your container’s name in each command:",
   noteSearch:
     "The grok CLI can also read public web pages through xAI’s search. Sign in with a Grok account used only for this instance.",
   noteWorker: "On Cloudflare, pasted X links stay link-only unless a Grok Bot is set up.",

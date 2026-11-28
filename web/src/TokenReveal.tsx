@@ -1,58 +1,28 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef } from "react";
 
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { filled } from "./filled.ts";
-import { useAfter, useFocusOnMount } from "./use-form.ts";
+import { useCopyText } from "./use-copy-text.ts";
+import { useFocusOnMount } from "./use-form.ts";
 
-const COPIED_MS = 2000;
 const TOKEN_ROWS = 2;
-
-const NO_BREAK_SPACE = "\u00A0";
-
-function confirmationOf(presses: number): string {
-  return presses % 2 === 0 ? `${SETTINGS.copied}${NO_BREAK_SPACE}` : SETTINGS.copied;
-}
 
 function useCopy(value: string) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const [copied, setCopied] = useState(false);
-  const [presses, setPresses] = useState(0);
-  const [failed, setFailed] = useState(false);
 
   useFocusOnMount(field);
 
-  const clearCopied = useCallback(() => {
-    setCopied(false);
+  const select = useCallback(() => {
+    field.current?.focus();
+    field.current?.select();
   }, []);
-
-  useAfter(copied && presses, COPIED_MS, clearCopied);
-
-  const copy = useCallback(() => {
-    const write = async (): Promise<void> => {
-      try {
-        await navigator.clipboard.writeText(value);
-        setFailed(false);
-        setCopied(true);
-        setPresses((count) => count + 1);
-      } catch {
-        setCopied(false);
-        setFailed(true);
-        field.current?.focus();
-        field.current?.select();
-      }
-    };
-
-    void write();
-  }, [value]);
 
   const selectValue = useCallback(() => {
     field.current?.select();
   }, []);
 
-  const announcement = copied ? confirmationOf(presses) : "";
-
-  return { field, copied, announcement, failed, copy, selectValue };
+  return { field, selectValue, ...useCopyText(value, select) };
 }
 
 export function TokenReveal({

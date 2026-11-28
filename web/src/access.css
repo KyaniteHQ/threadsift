@@ -375,6 +375,71 @@
 .tok-create {
   display: flex;
 }
+.tok-scopes {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tok-scopes legend {
+  margin-block-end: var(--s2);
+  padding: 0;
+}
+.tok-scopes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--hw) solid var(--line);
+}
+.tok-scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding-block: var(--s2) var(--s3);
+  border-block-end: var(--hw) solid var(--line);
+}
+.tok-scope-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-block-size: var(--ctl-h);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tok-scope-name input {
+  flex: none;
+  inline-size: var(--s4);
+  block-size: var(--s4);
+  margin: 0;
+}
+.tok-scope .fld-help {
+  padding-inline-start: calc(var(--s4) + var(--s2));
+}
+.cmd-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s2);
+}
+.cmd-box > .cmd {
+  min-width: 0;
+}
+.cmd-box > .fld-err {
+  grid-column: 1 / -1;
+}
+.cmd-ph {
+  padding-inline: 2px;
+  background: var(--acc-soft);
+  outline: 1px dashed var(--ctl-line);
+  outline-offset: 0;
+  font-weight: 600;
+}
+.app[data-bp~="narrow"] .cmd-box {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app[data-bp~="narrow"] .cmd-copy {
+  justify-self: start;
+}
 .app[data-bp~="phone"] .tok-create .btn {
   flex: 1;
 }
