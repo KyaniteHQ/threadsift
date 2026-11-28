@@ -35,7 +35,8 @@ diff -r extension/.output/firefox-mv3 uploaded
 
 ## Lint warnings
 
-`web-ext lint` reports warnings, and no errors, for two libraries:
+`web-ext lint` reports warnings, and no errors, for two libraries and for the manifest:
 
 - `DANGEROUS_EVAL` in `background.js` and in a chunk that the popup and the options page load. It comes from `zod`, which calls `Function("")` inside a `try` to learn whether it may generate code, and generates code only when that call succeeds. The manifest sets no content security policy, so the Manifest V3 default applies, and it allows no `unsafe-eval` ([MDN, `content_security_policy`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/content_security_policy)).
 - `UNSAFE_VAR_ASSIGNMENT` in `capture.js`. It comes from `defuddle`, which assigns a string to `innerHTML` of a `template`, `div` or `textarea` element it creates, to parse an HTML string or to decode HTML entities.
+- `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION` in `manifest.json`. The linter compares the minimum version of desktop Firefox, 140.0, with the Firefox for Android version that first supports `data_collection_permissions`, 142. The Extension is for desktop Firefox only, so the manifest has no `gecko_android` key and sets no Android version.

@@ -11,6 +11,7 @@ const HOSTS = ["https://*/*", ...LOOPBACK_HOSTS.map((host) => `http://${host}/*`
 
 const GECKO = {
   id: GECKO_ID,
+  strict_min_version: "140.0",
   data_collection_permissions: {
     required: ["websiteContent", "authenticationInfo"],
     optional: ["browsingActivity"],
