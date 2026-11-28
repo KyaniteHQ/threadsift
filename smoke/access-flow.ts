@@ -1,13 +1,22 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 import { z } from "zod";
 
-import { LAYOUT } from "../design/system/settings-table.ts";
 import { FIELDS, LOGIN, SETTINGS, SETUP } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
-import { atPhoneWidth, atViewport, openFromMasthead, openOwnerMenu } from "./screen-checks.ts";
+import { frameStaysPut } from "./frame-flow.ts";
+import {
+  GRID,
+  LIST,
+  atPhoneWidth,
+  atViewport,
+  layoutGroup,
+  openFromMasthead,
+  openOwnerMenu,
+  pickLayout,
+} from "./screen-checks.ts";
 
 const PASSWORD = "a smoke password of fifteen or more";
 
@@ -42,8 +51,6 @@ export async function signOutAndIn(page: Page): Promise<void> {
   await expect(libraryHeading(page)).toBeVisible();
 }
 
-const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
-
 const ENTRIES = [
   SETTINGS.instanceSettings,
   SETTINGS.tokensTitle,
@@ -55,9 +62,6 @@ const ENTRIES = [
 const DISMISSED = "data-dismissed";
 
 const banner = (page: Page) => page.getByRole("banner");
-
-const layoutGroup = (page: Page) =>
-  page.getByRole("radiogroup", { name: LAYOUT.label, exact: true });
 
 const layoutLabel = (page: Page, name: string) =>
   layoutGroup(page).getByRole("radio", { name, exact: true }).locator("..");
@@ -163,11 +167,6 @@ async function layoutToggle(page: Page): Promise<void> {
   await pickLayout(page, LIST, "list");
 }
 
-async function pickLayout(page: Page, name: string, id: string): Promise<void> {
-  await layoutGroup(page).getByRole("radio", { name, exact: true }).check();
-  await expect(page.locator(".app")).toHaveAttribute("data-layout", id);
-}
-
 export async function emptyLibraryLayout(page: Page): Promise<void> {
   await page.goto("/");
   await expect(layoutGroup(page)).toBeVisible();
@@ -260,4 +259,5 @@ export async function mastheadFlow(page: Page): Promise<void> {
   await mastheadFits(page);
   await panelClosesWhenMastheadIsCovered(page);
   await menuSurvivesAPageLoading(page);
+  await frameStaysPut(page);
 }

@@ -1,9 +1,12 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 
+import { LAYOUT } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
 
 const PHONE = { width: 390, height: 844 };
+
+export const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
 
 const TARGET_PX = 44;
 
@@ -90,4 +93,12 @@ export async function expectScrollEnded(scroller: Locator): Promise<void> {
       }),
     )
     .toBe(0);
+}
+
+export const layoutGroup = (page: Page) =>
+  page.getByRole("radiogroup", { name: LAYOUT.label, exact: true });
+
+export async function pickLayout(page: Page, name: string, id: string): Promise<void> {
+  await layoutGroup(page).getByRole("radio", { name, exact: true }).check();
+  await expect(page.locator(".app")).toHaveAttribute("data-layout", id);
 }
