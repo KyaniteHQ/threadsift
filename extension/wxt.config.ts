@@ -18,8 +18,6 @@ const GECKO = {
   },
 };
 
-const GECKO_ANDROID = { strict_min_version: "142.0" };
-
 const PAGE_TITLES = new Map([
   ["popup", TEXT.actionTitle],
   ["options", TEXT.settingsTitle],
@@ -54,7 +52,7 @@ export default defineConfig({
     };
 
     return browser === "firefox"
-      ? { ...manifest, browser_specific_settings: { gecko: GECKO, gecko_android: GECKO_ANDROID } }
+      ? { ...manifest, browser_specific_settings: { gecko: GECKO } }
       : manifest;
   },
 });
