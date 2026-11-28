@@ -52,6 +52,8 @@ const ENTRIES = [
   SETTINGS.signOut,
 ];
 
+const DISMISSED = "data-dismissed";
+
 const banner = (page: Page) => page.getByRole("banner");
 
 const layoutGroup = (page: Page) =>
@@ -137,7 +139,9 @@ async function tipsOnAPhone(page: Page): Promise<void> {
   await search.focus();
   await grid.hover();
   await expectTip(grid, GRID);
+  await expect(layoutGroup(page)).not.toHaveAttribute(DISMISSED);
   await page.keyboard.press("Escape");
+  await expect(layoutGroup(page)).toHaveAttribute(DISMISSED, "true");
   await expectNoTip(grid);
   await list.hover();
   await expectTip(list, LIST);
@@ -225,6 +229,14 @@ async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
     "false",
   );
   await pickLayout(page, LIST, "list");
+  await page.locator("article.it").first().getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/items\/\d+$/u);
+  await openOwnerMenu(page);
+  await expect(open).toHaveCount(1);
+  await atPhoneWidth(page, async () => {
+    await expect(open).toHaveCount(0);
+  });
+  await page.goto("/");
 }
 
 async function menuSurvivesAPageLoading(page: Page): Promise<void> {
