@@ -6,7 +6,6 @@ import { OBSIDIAN_TEXT } from "./obsidian-text.ts";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
 import { INDEX_PATH, SETTINGS_PATH } from "./routing.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
-import { useScrollbarWidth } from "./use-scrollbar-width.ts";
 
 const BACK_LINKS = {
   index: { href: INDEX_PATH, label: TOPIC_PAGE.backToIndex },
@@ -53,14 +52,10 @@ export function PageFrame({
   column?: "page" | "settings";
   children: ReactNode;
 }>) {
-  const scroller = useRef<HTMLDivElement>(null);
-
-  useScrollbarWidth(scroller);
-
   return (
     <>
       <Masthead />
-      <div ref={scroller} className="pg" data-column={column}>
+      <div className="pg" data-column={column}>
         <PageHead title={title} ready={ready} back={back} />
         {children}
       </div>

@@ -17,7 +17,6 @@ export function Masthead({
   const bar = useRef<HTMLElement>(null);
   const compact = useCompactMasthead(bar, look.narrow);
   const panels = useMastheadPanels(inert ? null : path);
-  const bleed = place === "library" && look.settings.layout === "list";
 
   return (
     <header
@@ -25,7 +24,6 @@ export function Masthead({
       className="masthead"
       inert={inert}
       data-covered={hidden || undefined}
-      data-bleed={bleed || undefined}
       data-compact={compact || undefined}
     >
       <MastheadBrand home={place === "library"} />

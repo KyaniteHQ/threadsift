@@ -124,6 +124,7 @@
   --bar-h: 56px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
+  --frame-pad: var(--s5);
   --fold-show: 6;                     /* lines a folded comment shows */
   --code-show: 14;                    /* lines a folded code block shows */
   /* motion: an item growing out of its card and back, and every fade or small turn */
@@ -300,6 +301,7 @@
   --thumb: 40px; --rail-w: 264px; --list-min: 300px; --list-w: 420px;
   --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
+  --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
 }
 [data-layout="grid"] {
   --display-base: 1.875rem;
@@ -366,7 +368,7 @@
   --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px; --bp-wide: 1440px;
   --display-x: 1;
 }
-.app[data-bp~="narrow"] { --reader-pad: var(--s4); --display-x: 0.85; }
+.app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --dot-hit: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; --av: 22px; }
 
 /* 6. Styles -------------------------------------------------------------- */

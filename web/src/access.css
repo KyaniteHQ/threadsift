@@ -56,24 +56,21 @@
 
 .pg {
   --pg-w: var(--page-col);
-  --pg-pad: var(--s5);
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow-y: auto;
+  padding-inline-start: var(--gutter);
 }
 .pg[data-column="settings"] {
   --pg-w: var(--page-settings);
 }
-.app[data-bp~="narrow"] .pg {
-  --pg-pad: var(--s4);
-}
 .pg-head,
 .pg-col {
   width: 100%;
-  max-width: calc(var(--pg-w) + var(--pg-pad) * 2);
-  margin: 0 auto;
-  padding-inline: var(--pg-pad);
+  max-width: calc(var(--pg-w) + var(--frame-pad) * 2);
+  margin: 0;
+  padding-inline: var(--frame-pad);
 }
 .pg-head {
   display: flex;

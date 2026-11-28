@@ -3,29 +3,32 @@ import { type RefObject, useLayoutEffect } from "react";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 
 const PROPERTY = "--sb";
+const PROBE_STYLE =
+  "position:absolute;visibility:hidden;width:100px;height:100px;overflow:auto;scrollbar-gutter:stable";
 
-export function useScrollbarWidth(scroller: RefObject<HTMLElement | null>): void {
+export function useScrollbarWidth(frame: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
-    const element = scroller.current;
-    const frame = element?.parentElement;
+    const element = frame.current;
 
-    if (element === null || element === undefined || frame === null || frame === undefined) {
+    if (element === null) {
       return NOTHING;
     }
 
     const measure = (): void => {
-      frame.style.setProperty(PROPERTY, `${element.offsetWidth - element.clientWidth}px`);
+      const probe = document.createElement("div");
+
+      probe.style.cssText = PROBE_STYLE;
+      element.append(probe);
+      element.style.setProperty(PROPERTY, `${probe.offsetWidth - probe.clientWidth}px`);
+      probe.remove();
     };
 
     measure();
-
-    const observer = new ResizeObserver(measure);
-
-    observer.observe(element);
+    window.addEventListener("resize", measure);
 
     return () => {
-      observer.disconnect();
-      frame.style.removeProperty(PROPERTY);
+      window.removeEventListener("resize", measure);
+      element.style.removeProperty(PROPERTY);
     };
-  }, [scroller]);
+  }, [frame]);
 }
