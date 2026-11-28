@@ -60,6 +60,7 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
   - `archived_at` is the fill time of an Arctic Shift fill, and null for a thread that the Extension, a `.json` Paste, an X Paste or the connected Reddit account sent.
   - `linked_url` is the candidate link for the Digest's one hop, read for the Item's current generation (`candidateLink`). `post_link` is the address a Reddit link post points at, read from the newest generation. The candidate differs: it skips video and Reddit or X addresses and falls back to the first link of the post text.
   - The foreign key `(item_id, source)` to `items(id, source)` refuses a row that names another Source than its Item.
+  - `x_api_read` marks a thread the X API reader stored, which no AI task sends to the owner's Provider while the constant `X_API_PROVIDER_DIGESTS` is `false` in the source ([Fetchers](fetchers.md), X API).
 - **`thread_comments`.** `id` and `parent_id` hold the comment id at its Source, lower-cased: Reddit's base-36 comment id without the `t1_` of its fullname, or the status id of an X reply. A `more` stub's id is `more_<position>`, and a comment's `parent_id` is null for a reply to the post. `eligible` is false for a deleted or removed body, `AutoModerator` and a bare agreement such as "this" or "thanks". A Digest publication sets `kept` on eligible rows only and deletes every older generation in the same batch.
 
 ### Settings and integrations
@@ -73,11 +74,14 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
 | `github_cooldown` | The time before which the Instance sends no GitHub request. |
 | `grok_bot_settings` | The owner's Grok Bot, one row. No row means no Grok Bot is set up. |
 | `x_settings` | The owner's choice of the reader of X links. No row means `auto`. |
+| `x_api_settings` | The owner's X API Bearer token, the spend limit for each Item on each UTC day and the one for each UTC day, one row. No row, or a null token, means no token is saved. |
+| `x_api_spend` | One row per UTC day: the micro-USD reserved and settled for every request to X (reads, Verify and the daily usage read), the posts and users counted, and X's own count of the day's posts from the daily usage read. |
+| `x_api_item_spend` | One row per Item and UTC day: the micro-USD the X API reader reserved and settled for that Item, so the Item limit holds across retries and restarts. It goes with its Item, so a deleted Item's link pasted again starts a new Item counter; the day limit still bounds the day. |
 | `reddit_settings` | The owner's Reddit settings. No row means the archive fill is on. |
 | `reddit_account` | The owner's own Reddit account with its session cookie. |
 | `vault_settings`, `mirror_notes`, `mirror_files` | The Vault target, the lease, the queued note subjects and the per-file checkpoints. See [Vault mirror](vault-mirror.md). |
 
-- **Secrets.** `settings`, `github_settings`, `reddit_account`, `vault_settings` and `grok_bot_settings` hold their secret sealed under `THREADSIFT_SECRET_KEY`. `x_settings` and `reddit_settings` hold none. No route, log or Export returns `reddit_account`.
+- **Secrets.** `settings`, `github_settings`, `reddit_account`, `vault_settings`, `grok_bot_settings` and `x_api_settings` hold their secret sealed under `THREADSIFT_SECRET_KEY`. `x_settings` and `reddit_settings` hold none. The Export leaves out `x_api_settings` as a secret and `x_api_spend` and `x_api_item_spend` as spend counters, so after a Restore the owner saves the token again and both counters start at 0. A Restore on the same UTC day therefore starts the day limit again ([Export, backup and restore](export-backup-and-restore.md#the-backup-list)). No route, log or Export returns `reddit_account`.
 - **`settings`.** Only a Claude Code or Codex row can store an effort or use a choice other than `custom`. Grok Bot is not a value of this row. The flag `use_as_provider` on `grok_bot_settings` says Grok Bot is the Provider, and it blocks removing that row. `grok_bot_settings` holds no agent token, references no other table, and stays out of the Export (see [Export, backup and restore](export-backup-and-restore.md)).
 - **`reddit_account`.** The Reddit account module writes the row except `busy_job`, `busy_attempt`, `busy_until` and `queue_head`, which the Reddit queue module writes (The Reddit turn in [Jobs, leases and the schedule](jobs-leases-and-the-schedule.md)).
 
@@ -87,6 +91,7 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
 |---|---|
 | `owner` | The owner's password hash, one row. |
 | `sessions` | One row per session, keyed by the session's digest. |
+| `database_identity` | One row with a random value that the migration that creates the table writes, so each database has its own. It names the database to the web app's browser storage (`GET /api/session`). An Export leaves it out, and a Restore writes a new value when it finishes (`finishUnit`). |
 | `agent_tokens` | One row per agent token: digest, scopes and Daily budget. |
 | `spent_reset_codes` | The digests of used reset codes. |
 | `throttles` | At most one row each for `setup`, `login` and `reset`. |
@@ -107,7 +112,8 @@ An attempt counts itself in `throttles` before it is checked (`admit`), and a su
 
 - **`jobs`.**
   - `address` is the link a fetch reads, which can differ from the Item's normalized URL.
-  - A unique index allows one open job per Item and kind.
+  - A unique index allows one open job per Item and kind (`jobs_one_open_per_item_kind`), except for `topic_overview`. `jobs_by_item` indexes every job by Item and kind, so a lookup of an Item's jobs, open or not, and the delete of an Item's jobs need no scan.
+  - `topic_id` is the Topic a `topic_overview` job works for, set when the job opens, and null for every other kind; the type of `opening` accepts a Topic only for that kind. `jobs_one_open_overview_per_topic_item` allows one open overview job per Topic and Item, so an Item that moved to another Topic can own a job for each, and the lookup of a Topic's open overview job searches it by Topic. Deleting the Topic sets it to null. A job with no Topic stays open until it is claimed, then closes with no run, no Log entry and no failure marker.
   - `item_id` is null only for an `export` or `restore` job, because neither has an owner Item (`jobs_owner_check`).
   - `page` holds the JSON of a page the Extension sent. A save sets it when it queues the fetch job, and it is cleared when the job ends, a newer save replaces it, or `closeItemJobs` closes the job, so no page text outlives its job. An Export carries no job rows, and a Restore starts with no open jobs.
 - **`ai_tasks`.** `job_id` is a plain integer with no foreign key, because the Item's cascade already removes the task. A task that is `running` with `answered_at` set holds an answer that waits to be applied. A `failed` task with the refusal `provider-busy` and `answered_at` set is a bot error that no claim has charged yet.
@@ -186,7 +192,7 @@ Not verified: the phone's own selection menu (iOS Safari, Android Chrome), the r
 | Failed refresh, or a result that publishes no content | Rows, files and text stay as they were. |
 | Refresh with no images, or a change to Other | Every row of the Item is deleted and every file goes. |
 | A thread published over the Item (`publishSupplied`) | Every row of the Item is deleted in the publishing batch, and the cleanup pass removes the files that no row names. |
-| An X thread published by the check job (`x_verify`) | The photos in its post text are stored like an Article's. A photo that is still there keeps its row, one that is gone loses it with its file, and a post with no photo removes every row. |
+| An X thread published by the check job (`x_verify`) or by the X API route | The photos in its post text are stored like an Article's. A photo that is still there keeps its row, one that is gone loses it with its file, and a post with no photo removes every row. |
 | Delete of the Item | The cascade deletes the rows and the prefix delete removes the files. |
 | Export and Restore | The records carry the ids, the file keys and the video URLs as stored, so a Restore keeps every row and link. The Export also writes each `stored` image as `items/<id>/<file name>` beside the Item's note, and `itemNote` rewrites the file-route links of the Item's own images to that bare file name. |
 | Merge of two copies | Not built. Two Items never share rows, because the match key holds `item_id`. |
@@ -236,7 +242,7 @@ The owner's one free-text Note per Item.
 
 **Search.** One `search_parts` row of kind `note` per nonempty Note, with a null `highlight_id`. The write replaces it in the Note's own batch, so a replace never leaves two parts and a clear leaves none.
 
-**In the Reader.** `useNote` keeps the saved Note apart from the draft, so a refresh cannot move text under the owner. A revision conflict shows a panel that preserves both versions. If a save committed but its answer was lost, the next save shows the panel even when the texts match. `exceedsNoteLimit` counts code points, the test the Instance applies, because a field's `maxLength` counts UTF-16 units. The Reader keeps the draft and its revision in `localStorage` under `threadsift.note-draft.<items.id>`, so a reload preserves it. An Item deleted elsewhere can leave an unused draft, because ids are never reused.
+**In the Reader.** `useNote` keeps the saved Note apart from the draft, so a refresh cannot move text under the owner. A revision conflict shows a panel that preserves both versions. If a save committed but its answer was lost, the next save shows the panel even when the texts match. `exceedsNoteLimit` counts code points, the test the Instance applies, because a field's `maxLength` counts UTF-16 units. The Reader keeps the draft and its revision in `localStorage` under `threadsift.note-draft.<database>.<items.id>`, so a reload preserves it. `<database>` is the `database` value of `GET /api/session`, because the browser's storage belongs to the origin, and a new database at the same origin starts its ids at 1 again. The signed-in screens mount only from a session answer that carries the value, so no draft is read or kept before it is known. When the web app accepts such an answer, it deletes the drafts and Restore fingerprints in the two key forms it writes whose value is another one, and the older form `threadsift.note-draft.<items.id>`. It records the value and the time it asked in `threadsift.database`, and an answer asked earlier than the recorded one, for another value, deletes nothing, so a late answer in one tab keeps the drafts another tab keeps for the current database. A Restore writes the exported ids into an empty library, so it gives the database a new value when it finishes, and a draft left for a deleted Item cannot meet a restored Item with the same id. An Item deleted elsewhere can leave an unused draft, because an `AUTOINCREMENT` id is never reused within one database.
 
 ## The Highlights page
 
@@ -369,7 +375,7 @@ For up to `MERGE_ITEMS` Item ids and, independently, up to `MERGE_ITEMS` Log ent
 
 A unit closes only when neither collection has rows left, because Digest publication keeps adding Log entries for a Topic, so a Topic with few Items can have more than one unit of Log references. `topicMoves` does not repoint Proposals or Pins, and Accept keeps its own Proposal row to the last batch, because the row carries the continuation, the count and the unit revision.
 
-The closing writes join the last unit. They make one opening attempt for the survivor's overview (`continuingOverview`), bump `catalog_version` once and delete the loser, each only when no Item and no Log entry names the loser. The opening attempt is not a promise of exactly one job. The open-job index is on Item and kind, so a job of either Topic's owner Item can already be open, and a job takes its Topic from its owner Item when it starts, so a queued job of the loser's owner follows its Item into the survivor. The chain that one attempt starts is long for a big merge, because a run covers at most 40 Items (`ADDED_READ_LIMIT`). A merge that moved 600 Items needed 16 jobs and 16 model calls on Claude Code.
+The closing writes join the last unit. They make one opening attempt for the survivor's overview (`continuingOverview`), bump `catalog_version` once and delete the loser, each only when no Item and no Log entry names the loser. The opening attempt is not a promise of exactly one job. A job of the survivor can already be open. The last unit moves each queued overview job of the loser to the survivor (`overviewJobsFollow`), unless its owner Item already has an open job for the survivor. That job stays on the loser, loses its Topic when the loser is deleted, and ends without a run. The last unit closes each running overview job of the loser and fails its running AI task as stale (`closeMatchingJobs`), so the opening attempt can open a job for the survivor on the same Item, and the closed job's runner loses its claim and writes nothing. The chain that one attempt starts is long for a big merge, because a run covers at most 40 Items (`ADDED_READ_LIMIT`). A merge that moved 600 Items needed 16 jobs and 16 model calls on Claude Code.
 
 ## Deleting an Item
 

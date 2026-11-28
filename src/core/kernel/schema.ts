@@ -1,6 +1,8 @@
 export {
   type AgentTokenRow,
+  NEW_DATABASE_IDENTITY,
   agentTokens,
+  databaseIdentity,
   owner,
   sessions,
   spentResetCodes,
@@ -38,6 +40,8 @@ export { redditAccount } from "./reddit-account-tables.ts";
 export { redditSettings } from "./reddit-tables.ts";
 
 export { threadComments, threads } from "./thread-tables.ts";
+
+export { xApiItemSpend, xApiSettings, xApiSpend } from "./x-api-tables.ts";
 
 export { pins } from "./pin-tables.ts";
 

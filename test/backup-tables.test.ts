@@ -15,8 +15,10 @@ type ExclusionReason =
   | "secret"
   | "provider-choice"
   | "work-in-flight"
+  | "spend-counter"
   | "derived"
-  | "carried-in-manifest";
+  | "carried-in-manifest"
+  | "names-the-database";
 
 const EXCLUDED_TABLES = {
   vault_settings: "secret",
@@ -29,6 +31,7 @@ const EXCLUDED_TABLES = {
   throttles: "login-data",
   settings: "secret",
   github_settings: "secret",
+  x_api_settings: "secret",
   grok_bot_settings: "secret",
   openrouter_connect_transactions: "secret",
   reddit_account: "secret",
@@ -42,6 +45,8 @@ const EXCLUDED_TABLES = {
   file_cleaning: "work-in-flight",
   github_cooldown: "work-in-flight",
   x_verifications: "work-in-flight",
+  x_api_spend: "spend-counter",
+  x_api_item_spend: "spend-counter",
   search_parts: "derived",
   search_index: "derived",
   search_index_config: "derived",
@@ -50,6 +55,7 @@ const EXCLUDED_TABLES = {
   search_index_idx: "derived",
   d1_migrations: "carried-in-manifest",
   sqlite_sequence: "carried-in-manifest",
+  database_identity: "names-the-database",
 } as const satisfies Readonly<Record<string, ExclusionReason>>;
 
 const NamesSchema = z.array(z.object({ name: z.string() }));

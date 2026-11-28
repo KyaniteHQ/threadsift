@@ -26,8 +26,10 @@ The manifest lists the record files with their row counts. It also holds the for
 `BACKUP_TABLES` holds one record for every included table: the columns a backup exports, the columns it leaves out, and what a Restore does with the table (`mustBeEmpty` for a table whose rows make the library non-empty, `singleton`, `rewrites` and `rebuiltInto`). Each table the records leave out has a reason beside it:
 
 - Secrets, the owner's password hash, sessions, agent token hashes and the working tables are left out, because a restored Instance gets a new password and new tokens and starts with no work in flight.
+- `database_identity` is left out, because it names the database it sits in. A Restore writes a new value into it when it finishes, so the web app forgets the browser entries it kept for the ids of the library before the Restore.
 - The `ai_tasks` rows that Digests name stay, because `digests.task_id` is NOT NULL and a task's inputs hold the comment ids the agent was shown. A model's or the Grok Bot's task keeps its inputs as sent, so a task sent before the migration that renamed the thread tables still shows `t1_` ids there. Its `result`, and the `inputs` of a caller's task, hold a Digest and carry the bare ids that every stored Digest carries.
 - `d1_migrations` and `sqlite_sequence` are excluded as `carried-in-manifest`.
+- `x_api_spend` and `x_api_item_spend` are excluded as `spend-counter`. A Restore brings no X API token (`x_api_settings` is a secret) and no spend counter, so the owner saves the token again, and the day and Item counters start at 0. A Restore on the same UTC day therefore starts the day limit again. `threads.x_api_read` is exported, so a restored thread that came through the X API stays out of every Provider input.
 - The records hold every stored comment, Kept or not. The Item notes hold Kept comments only.
 
 The backup-tables test fails when a table is in neither the backup list nor the excluded list, when it is in both, or when a column of an included table is in neither set. A migration that adds a table or a column must decide where it belongs. The key order of the lists is not an insert order, because Restore derives the parent order from the foreign keys of the schema.
@@ -167,7 +169,7 @@ The zip reader imports nothing from Restore. It throws `ZipRefused` with its own
 
 ### Schema version
 
-Restore accepts only an Export of the running migration, because older Export zips are not supported. The manifest's `format` names the zip layout (`EXPORT_FORMAT`) and stays 1 while that layout holds. A migration that changes the columns of a record changes `migration` instead, so Restore refuses an older zip with `other-release` before it reads a record.
+Restore accepts only an Export of the running migration, because older Export zips are not supported. The manifest's `format` names the zip layout (`EXPORT_FORMAT`) and stays 1 while that layout holds. `migration` is the newest migration the Instance applied (`appliedMigration`), so every migration changes it, one that changes no record column included, and Restore refuses an older zip with `other-release` before it reads a record.
 
 - The check validates the manifest before any library record is written.
 - `phaseUnit` compares the manifest's `migration` with the running one again before every unit of the `tables`, `files` and `finish` phases (`verifiedRelease`). The check reads the zip directory and the manifest once, and the unit uses those two reads, so a unit reads each of them once. A Restore that a deploy or a restart moved to a newer migration between two units therefore ends `failed` with `other-release` (and the same log line) before that unit writes, and not `done` with the rows of the changed tables counted as dropped. The rows written before that stay until the owner cancels the Restore, and the library stays held until then (While it runs).
