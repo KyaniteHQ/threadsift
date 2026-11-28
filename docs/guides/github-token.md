@@ -7,7 +7,7 @@ A GitHub token is optional. It raises the number of requests per hour that Threa
 | No token | 60 | Every program on your Instance's internet address |
 | With a token | 5,000 | The token's owner |
 
-A repository Paste takes two requests. GitHub's [rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) page lists both limits.
+A Paste of a public repository takes two requests: one for the repository and one for its README. GitHub's [rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) page lists both limits.
 
 The token only reads public repositories. Threadsift keeps it sealed on your Instance with `THREADSIFT_SECRET_KEY` ([Keep the secret key](self-hosting.md#keep-the-secret-key)) and sends it only to `https://api.github.com`.
 
@@ -22,8 +22,10 @@ The token only reads public repositories. Threadsift keeps it sealed on your Ins
 
 - **Replace.** Paste a new token and choose **Save token**. The new token replaces the old one, and Threadsift does not need to read the old one.
 - **Remove.** Choose **Remove token**. The Instance goes back to anonymous reads. Removing works even when the saved token can no longer be read.
-- **Expiry.** When GitHub rejects the saved token, a repository Paste keeps the Item's earlier content, and the Item's row and Reader link to Settings. Save a new token or remove the token, then paste the link again. Threadsift does not fall back to an anonymous read.
+- **Rejected or unreadable token.** When GitHub rejects the saved token, or the Instance cannot read it, a repository Paste keeps the Item's earlier content. The Item's row and Reader link to Settings. Save a new token or remove the token, then paste the link again. Threadsift does not fall back to an anonymous read.
 
 ## When the token cannot be read
 
-When Settings says the Instance can no longer open the saved token, follow [Keep the secret key](self-hosting.md#keep-the-secret-key). **Verify token** works again once Threadsift can read the saved token, or after you replace it.
+When Settings says "This instance can no longer read the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). **Verify token** works again once Threadsift can read the saved token, or after you replace it.
+
+To replace the token, set `THREADSIFT_SECRET_KEY` to a valid key first. While the key is missing, **Save token** and **Verify token** are unavailable, and **Remove token** still works.
