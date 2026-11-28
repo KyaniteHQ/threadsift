@@ -333,3 +333,7 @@ Measured on 2026-11-28 in Playwright's Chromium 156.0.8078.4, on two loopback se
 | CDP `Page.stopLoading`, which stands in for the Stop button | `navigate`, `beforeunload`, `navigateerror` | the same document |
 
 A second script started a navigation to a server that answers after 4 s and called `window.stop()` 0.5 s later. A `fetch` to the page's own origin sent right after the stop answered 200 in 13 ms. 6 s after the start the page was still the same document and had seen no `pagehide`. Without `window.stop()`, the same navigation committed.
+
+## GitHub token expiry in the prefilled link
+
+The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's documentation lists 1 to 366 days for that parameter ([pre-filling fine-grained token details](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)). On 2026-11-28 the form refused 366 on the owner's account with "The requested expiration (366 days) exceeds the allowed limit of 365 days". An organization can set a lower limit, so the GitHub token guide tells the owner to choose a shorter expiry when the form reports one.
