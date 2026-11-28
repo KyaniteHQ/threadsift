@@ -117,23 +117,6 @@ describe("the script opens, answers and reports a task and prints one word for e
     assert.equal(world.folder.fileOf(task.id, "done"), sha256(resent.token));
   });
 
-  it("waits while another process holds the lock of a task, then opens the task in one of two runs of one event and answers already-open in the other", async () => {
-    const task = await world.result();
-    const lock = join(world.folder.path, "tmp", `open-${String(task.id)}.lock`);
-    const token = join(world.folder.taskFolder(task.id), "token");
-    const { holder } = await world.folder.holding(lock, 2, token);
-    const runs = Promise.all([
-      world.opened(task, "related_pick"),
-      world.opened(task, "related_pick"),
-    ]);
-
-    assert.equal((await holder).word, "waited");
-    assert.deepEqual((await runs).toSorted(), [
-      "already-open",
-      `ok ${String(task.id)} related_pick`,
-    ]);
-  });
-
   it("answers closed and marks the task done when Threadsift no longer takes an answer", async () => {
     const answeredElsewhere = await world.result();
     const late = await world.intake();

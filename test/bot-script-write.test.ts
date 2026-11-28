@@ -232,8 +232,11 @@ describe("the script makes a fresh delimiter and stores the text of a heredoc un
     const kept = world.folder.taskFolder(444);
     const fresh = world.folder.taskFolder(555);
     const empty = world.folder.taskFolder(666);
+    const justMade = world.folder.taskFolder(777);
+    const orphan = world.folder.taskFolder(778);
+    const lock = join(world.folder.path, "tmp", "open-999.lock");
 
-    for (const folder of [finished, abandoned, recent, kept, fresh, empty]) {
+    for (const folder of [finished, abandoned, recent, kept, fresh, empty, justMade, orphan]) {
       mkdirSync(folder, { recursive: true });
     }
 
@@ -249,6 +252,10 @@ describe("the script makes a fresh delimiter and stores the text of a heredoc un
     aged(fresh, "token.part.AAAAAA", justPast(DAY));
     aged(fresh, "task.json.part.BBBBBB", justBefore(DAY));
     ageBy(empty, justPast(DAY));
+    ageBy(justMade, justBefore(DAY));
+    aged(orphan, "token", justPast(DAY));
+    mkdirSync(join(world.folder.path, "tmp"), { recursive: true });
+    aged(join(world.folder.path, "tmp"), "open-999.lock", justPast(DAY), "");
 
     assert.equal(await run(["check"]), "ok");
     assert.equal(existsSync(finished), false);
@@ -263,5 +270,27 @@ describe("the script makes a fresh delimiter and stores the text of a heredoc un
       "token",
     ]);
     assert.equal(existsSync(empty), false);
+    assert.equal(existsSync(justMade), true);
+    assert.deepEqual(readdirSync(orphan), []);
+    assert.equal(existsSync(lock), true);
+  });
+
+  it("keeps a task folder that is due for deletion while another process holds the lock of its task and deletes it when the lock is free", async () => {
+    const abandoned = world.folder.taskFolder(888);
+
+    mkdirSync(abandoned, { recursive: true });
+    aged(abandoned, "task.json", justPast(DAY), "{}");
+
+    const { holder, release } = await world.folder.holding(
+      join(world.folder.path, "tmp", "open-888.lock"),
+      abandoned,
+    );
+
+    assert.equal(await run(["check"]), "ok");
+    assert.equal(existsSync(abandoned), true);
+    release();
+    assert.equal((await holder).word, "present");
+    assert.equal(await run(["check"]), "ok");
+    assert.equal(existsSync(abandoned), false);
   });
 });

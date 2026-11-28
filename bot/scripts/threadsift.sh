@@ -15,6 +15,8 @@ WRITE_CAP=8388608
 NAME='^[a-z][a-z0-9-]{0,31}-([0-9a-f]{32})\.(json|txt)$'
 ORIGIN='^(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://(127\.0\.0\.1|localhost):[0-9]{1,5})$'
 TASK_LOCK_WAIT=20
+DAY_MINUTES=1440
+WEEK_MINUTES=10080
 
 route_of() {
   case "$1" in
@@ -63,9 +65,11 @@ part=""
 joined=""
 inputs=()
 parts=()
+children=()
 spoken=""
 
 cleanup() {
+  [[ -n "$spoken" ]] || said failed
   [[ -z "$work" ]] || rm -rf -- "${work:?}"
   [[ -z "$part" ]] || rm -f -- "${part:?}"
   [[ -z "$joined" ]] || rm -f -- "${joined:?}"
@@ -74,15 +78,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-said() { spoken=yes; printf '%s\n' "$1"; }
+said() { trap '' TERM INT; spoken=yes; printf '%s\n' "$1"; }
 
-interrupted() { [[ -n "$spoken" ]] || said failed; exit 143; }
-trap interrupted TERM INT
+interrupted() {
+  local running
+  running="$(jobs -p)"
+  read -r -a children <<< "${running//$'\n'/ }"
+  [[ ${#children[@]} -eq 0 ]] || kill "${children[@]}" 2> /dev/null || true
+  wait || true
+  exit "$1"
+}
+trap 'interrupted 143' TERM
+trap 'interrupted 130' INT
+
+py() { python3 -I "$@" 8>&-; }
 
 stop() { said "$1"; [[ -z "${2:-}" ]] || echo "$2" >&2; exit 2; }
 
 inside() {
-  python3 -I -c '
+  py -c '
 import os, sys
 
 path = os.path.realpath(sys.argv[1])
@@ -115,14 +129,11 @@ folder_of() {
 
 hash_of() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
 
-part_of() {
-  made="$(mktemp "$1.part.XXXXXX")" || return 1
-  parts+=("$made")
-}
-
 stored_file() {
   local made
-  part_of "$2" && cat -- "$1" > "$made" && mv -T -- "$made" "$2"
+  made="$(mktemp "$2.part.XXXXXX")" || return 1
+  parts+=("$made")
+  cat -- "$1" > "$made" && mv -T -- "$made" "$2"
 }
 
 opened_with() {
@@ -190,16 +201,35 @@ same_address() {
   if [[ "${typed,,}" == "${THREADSIFT_URL,,}" ]]; then said ok; else said differs; fi
 }
 
+aged() { [[ -n "$(find "$1" -maxdepth 0 -mmin "+$2" 2> /dev/null)" ]]; }
+
+pruned_task() {
+  local dir="$HERE/tasks/$1"
+  exec 8> "$HERE/tmp/open-$1.lock" || return 0
+  ! command -v flock > /dev/null || flock -n 8 || return 0
+  if aged "$dir/done" "$WEEK_MINUTES" || { [[ ! -e "$dir/done" ]] && aged "$dir/task.json" "$DAY_MINUTES"; }; then
+    rm -rf -- "${dir:?}"
+    return 0
+  fi
+  ! aged "$dir/token" "$DAY_MINUTES" || rm -f -- "${dir:?}"/token
+  find "$dir" -maxdepth 0 -type d -empty -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
+}
+
 pruned_tasks() {
-  local tasks="$HERE/tasks"
-  find "$HERE/tmp" -maxdepth 1 -type f -mmin +1440 -delete 2> /dev/null || true
-  find "$HERE" -maxdepth 3 -type f -name '*.part.*' -mmin +1440 -delete 2> /dev/null || true
-  find "$tasks" -mindepth 1 -maxdepth 1 -type d -empty -mmin +1440 -delete 2> /dev/null || true
-  find "$tasks" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended -regex '.*/tasks/[1-9][0-9]{0,15}/done' -mmin +10080 \
-    -exec sh -c 'for each; do rm -rf -- "${each%/*}"; done' _ {} + 2> /dev/null || true
-  find "$tasks" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended -regex '.*/tasks/[1-9][0-9]{0,15}/task\.json' -mmin +1440 \
-    -exec sh -c 'for each; do [ -e "${each%/*}/done" ] || rm -rf -- "${each%/*}"; done' _ {} + 2> /dev/null || true
-  find "$tasks" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended -regex '.*/tasks/[1-9][0-9]{0,15}/token' -mmin +1440 -delete 2> /dev/null || true
+  local tasks="$HERE/tasks" rel id
+  find "$HERE/tmp" -maxdepth 1 -type f ! -name 'open-*.lock' -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
+  find "$HERE" -maxdepth 3 -type f -name '*.part.*' -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
+  while IFS= read -r rel; do
+    id="${rel%%/*}"
+    [[ "$id" =~ ^[1-9][0-9]{0,15}$ ]] || continue
+    [[ "$rel" != */task.json || ! -e "$tasks/$id/done" ]] || continue
+    ( pruned_task "$id" )
+  done < <(
+    find "$tasks" -mindepth 1 -maxdepth 2 \
+      \( \( -type d -empty -mmin +"$DAY_MINUTES" \) \
+      -o \( -type f \( \( -name done -mmin +"$WEEK_MINUTES" \) -o \( \( -name task.json -o -name token \) -mmin +"$DAY_MINUTES" \) \) \) \) \
+      -printf '%P\n' 2> /dev/null
+  )
 }
 
 [[ "$command" != mark ]] || { mark_word; exit 0; }
@@ -237,7 +267,7 @@ esac
 if [[ "$command" == task-open ]]; then
   take "$first" "the event file"
   event="$taken"
-  parsed="$(python3 -I - "$event" <<'PY'
+  parsed="$(py - "$event" <<'PY'
 import json, re, sys
 
 try:
@@ -301,7 +331,7 @@ elif [[ "$credential" == task ]]; then
   [[ -f "$folder/token" ]] || stop bad-input "no token file"
   token="$(< "$folder/token")"
   [[ -f "$folder/task.json" ]] || stop bad-input "run task-open first"
-  kind="$(python3 -I -c 'import json,re,sys; print(re.fullmatch(r"[a-z][a-z_]{0,39}", json.load(open(sys.argv[1]))["kind"]).group(0))' "$folder/task.json" 2>/dev/null)" || stop bad-input "task.json is not readable"
+  kind="$(py -c 'import json,re,sys; print(re.fullmatch(r"[a-z][a-z_]{0,39}", json.load(open(sys.argv[1]))["kind"]).group(0))' "$folder/task.json" 2>/dev/null)" || stop bad-input "task.json is not readable"
   if [[ "$kind" == x_intake ]]; then
     [[ "$command" == task-answer ]] || stop bad-input "an X link task takes an answer or none"
     command=task-intake
@@ -323,7 +353,7 @@ case "$command" in
   search)
     [[ "$(basename "$query_file")" =~ $NAME ]] || stop bad-input "the query file needs a name made by write"
     out="$HERE/tmp/search-${BASH_REMATCH[1]}.json"
-    query="$(python3 -I -c '
+    query="$(py -c '
 import sys
 
 text = open(sys.argv[1]).read().rstrip("\n")
@@ -353,7 +383,7 @@ print(text)
         ;;
       *) arg1="$answer_file" ;;
     esac
-    if ! python3 -I - "$mode" "$arg1" "$arg2" > "$request" 2> "$work/reasons" <<'PY'
+    if ! py - "$mode" "$arg1" "$arg2" > "$request" 2> "$work/reasons" <<'PY'
 import json, re, sys
 
 mode, first, extra = sys.argv[1:4]
@@ -409,7 +439,7 @@ curl --disable --silent --show-error --max-redirs 0 --max-time 60 \
   --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") \
   ${options[@]+"${options[@]}"} \
   --output "$response" --write-out '%{http_code}' \
-  "$URL$path" > "$work/status" 2> /dev/null &
+  "$URL$path" > "$work/status" 2> /dev/null 8>&- &
 if wait "$!"; then status="$(< "$work/status")"; else status=000; fi
 
 word="$(word_of "$status")"
@@ -419,7 +449,7 @@ if [[ "$word" == invalid ]]; then
 fi
 
 shaped() {
-  python3 -I -c '
+  py -c '
 import json, re, sys
 
 body = json.load(open(sys.argv[1]))
@@ -451,7 +481,7 @@ sys.exit(0 if ok else 1)
 if [[ "$word" == ok && ( "$method" == GET || "$command" == bookmarks-send ) ]] && ! shaped; then word=failed; fi
 
 if [[ "$command" == save && ( "$word" == ok || "$word" == duplicate ) ]]; then
-  saved_id="$(python3 -I -c '
+  saved_id="$(py -c '
 import json, sys
 
 body = json.load(open(sys.argv[1]))
@@ -467,22 +497,22 @@ if [[ "$word" == ok ]]; then
     search|topics)
       stored_file "$response" "$out"
       if [[ "$command" == search ]]; then
-        python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["items"] else 1)' "$response" || word=none
+        py -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["items"] else 1)' "$response" || word=none
       fi
       ;;
     bookmarks-cursor)
-      word="$(python3 -I -c 'import json,re,sys; print(re.fullmatch(r"[0-9]{1,30}", json.load(open(sys.argv[1]))["cursor"]).group(0))' "$response" 2> /dev/null)" || word=failed
+      word="$(py -c 'import json,re,sys; print(re.fullmatch(r"[0-9]{1,30}", json.load(open(sys.argv[1]))["cursor"]).group(0))' "$response" 2> /dev/null)" || word=failed
       ;;
     bookmarks-send)
-      word="ok $(python3 -I -c 'import json,sys; r=[each["outcome"] for each in json.load(open(sys.argv[1]))["results"]]; print(r.count("added"), r.count("known"), r.count("refused"))' "$response")"
+      word="ok $(py -c 'import json,sys; r=[each["outcome"] for each in json.load(open(sys.argv[1]))["results"]]; print(r.count("added"), r.count("known"), r.count("refused"))' "$response")"
       ;;
     task-open)
-      kind="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["kind"])' "$response")"
+      kind="$(py -c 'import json,sys; print(json.load(open(sys.argv[1]))["kind"])' "$response")"
       mkdir -p "$folder"
       printf '%s' "$token" > "$work/token"
-      stored_file "$work/token" "$folder/token"
       stored_file "$response" "$folder/task.json"
       rm -f "${folder:?}"/errors.txt "${folder:?}"/done
+      stored_file "$work/token" "$folder/token"
       word="ok $id $kind"
       ;;
   esac
@@ -500,4 +530,3 @@ case "$command:$word" in
 esac
 
 said "$word"
-exec 8>&-
