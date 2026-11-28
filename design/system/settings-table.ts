@@ -11,7 +11,7 @@ interface Setting {
   readonly label: string;
   readonly attribute: `data-${string}`;
   readonly kind: "segments" | "select" | "swatches";
-  readonly group?: (typeof GROUPS)[number];
+  readonly group: (typeof GROUPS)[number] | null;
   readonly onPage?: boolean;
   readonly setByStyle?: boolean;
   readonly look: boolean;
@@ -48,6 +48,7 @@ export const LAYOUT = setting({
   label: "Layout",
   attribute: "data-layout",
   kind: "segments",
+  group: null,
   look: false,
   default: "list",
   options: [

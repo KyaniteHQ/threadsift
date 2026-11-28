@@ -58,7 +58,8 @@
      an open Grid card and of a phone reply rail, and the 2px focus ring,
      its offset, the 2px and 3px offsets of the read mark's hover and focus
      rings, the progress line, the line under the masthead's current page
-     link and the segmented controls' inset;
+     link and at the start of the Instance menu's current entry, and the
+     segmented controls' inset;
    - the 1.5 step between a row's title and its byline (one and a half
      --s1, times --k);
    - the swatch's 2px border and the 2px overlay that covers it, the 2px
@@ -82,7 +83,7 @@
      the revealed token in a field-high box, the margin that centres a tag's dot on the first line
      of its name, and a tag's corner radius (half a line plus its padding
      and hairline border, so a wrapped Chips name stays inside the pill);
-   - 100vw in the maximum width of the Look panel, the owner menu and a confirmation
+   - 100vw in the maximum width of the Look panel, the Instance menu and a confirmation
      dialog;
    - the 2px underline offset of links and text buttons, the 2px start-edge
      rule of a quoted Highlight outside the Library Style, and the 1px side
@@ -110,19 +111,19 @@
   --ls-label: 0.06em;                 /* uppercase labels */
   --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 600; --brand-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
-  --target: 44px;                     /* the smallest touch target: phone controls, the sheet's side buttons */
+  --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
   --dot: 10px; --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --av: 26px; --ind: 22px; --ind-max: 25%; --media-max: 560px;
-  --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;   /* icons: small, default, the masthead's Menu, the read mark on phones, empty states */
-  --pop-w: 25rem;                     /* the Look panel, and the widest Highlight popover */
-  --menu-w: 17rem;                    /* the Instance menu */
+  --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
+  --pop-w: 25rem;
+  --menu-w: 17rem;
   --dlg-w: 26rem;                     /* a confirmation dialog, such as Delete */
   --sel-w: 8rem;
   --tag-c: 0.13;                      /* tag colour chroma; lightness per theme (--tag-l), hue per tag (data-tag) */
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px;                      /* the reader bar, and the phone settings sheet's header: one row, its bottom line included */
-  --mast-h: 48px;                     /* the masthead over every signed-in screen, its bottom line included */
-  --page-col: 880px; --page-settings: 1120px;   /* the column of a page under the masthead, and of the Settings page */
+  --bar-h: 56px;
+  --mast-h: 48px;
+  --page-col: 880px; --page-settings: 1120px;
   --fold-show: 6;                     /* lines a folded comment shows */
   --code-show: 14;                    /* lines a folded code block shows */
   /* motion: an item growing out of its card and back, and every fade or small turn */
@@ -132,12 +133,12 @@
   --z-raise: 1;                       /* a card's whole-card link */
   --z-sticky: 3;                      /* the reader bar and the sheet's key hint */
   --z-float: 6;                       /* the paste card over the grid */
-  --z-mast: 10;                       /* the masthead, whose panels float over the panes */
+  --z-mast: 10;
   --z-reader: 20;                     /* the full-page reader */
   --z-scrim: 20;                      /* the dimmed grid behind the sheet */
   --z-sheet: 21;                      /* the sheet */
   --z-sheet-nav: 22;                  /* the sheet's side buttons */
-  --z-popover: 40;                    /* the Look panel, the owner menu and the focused skip button */
+  --z-popover: 40;
   --vh: 100dvh;
 }
 @font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 100 900; size-adjust: 102.9%; ascent-override: 94.95%; descent-override: 25.07%; line-gap-override: 0%; }
@@ -297,12 +298,12 @@
 :root, [data-layout] {
   --display-base: 1.5rem;
   --thumb: 40px; --rail-w: 264px; --list-min: 300px; --list-w: 420px;
-  --card-min: 320px; --cols-max: 6; --search-w: 720px;
+  --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
 }
 [data-layout="grid"] {
   --display-base: 1.875rem;
-  --img-ratio: 16 / 10; --paste-min: 280px; --paste-w: 420px;
+  --img-ratio: 16 / 10;
   /* the sheet: its widest, the room kept on each side for its side buttons (a 44px button,
      12px from the sheet, and 16px from the window's edge), and its width now */
   --sheet-w: 760px; --side-gap: calc(var(--target) + var(--s3) + var(--s4));

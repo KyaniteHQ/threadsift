@@ -127,6 +127,12 @@
 .sec h2 {
   margin: 0;
 }
+.sec .fld {
+  max-inline-size: var(--measure);
+}
+.pg-col .sec > .fl-link {
+  padding-inline-start: 0;
+}
 .pg-col > section.sec + section.sec {
   padding-block-start: var(--s5);
   border-block-start: var(--hw) solid var(--line);
