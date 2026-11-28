@@ -2,23 +2,15 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
-import { OBSIDIAN_TEXT } from "./obsidian-text.ts";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
-import { INDEX_PATH, SETTINGS_PATH } from "./routing.ts";
+import { INDEX_PATH } from "./routing.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
-
-const BACK_LINKS = {
-  index: { href: INDEX_PATH, label: TOPIC_PAGE.backToIndex },
-  settings: { href: SETTINGS_PATH, label: OBSIDIAN_TEXT.backToSettings },
-} as const;
-
-type Back = keyof typeof BACK_LINKS;
 
 function PageHead({
   title,
   ready,
-  back,
-}: Readonly<{ title: string; ready: boolean; back: Back | null }>) {
+  backToIndex,
+}: Readonly<{ title: string; ready: boolean; backToIndex: boolean }>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -27,11 +19,11 @@ function PageHead({
 
   return (
     <div className="pg-head">
-      {back === null ? null : (
-        <InternalLink className="fl-link pg-back" to={BACK_LINKS[back].href}>
-          {BACK_LINKS[back].label}
+      {backToIndex ? (
+        <InternalLink className="fl-link pg-back" to={INDEX_PATH}>
+          {TOPIC_PAGE.backToIndex}
         </InternalLink>
-      )}
+      ) : null}
       <h1 ref={heading} className="pg-title" tabIndex={-1}>
         {title}
       </h1>
@@ -42,13 +34,13 @@ function PageHead({
 export function PageFrame({
   title,
   ready = true,
-  back = null,
+  backToIndex = false,
   column = "page",
   children,
 }: Readonly<{
   title: string;
   ready?: boolean;
-  back?: Back | null;
+  backToIndex?: boolean;
   column?: "page" | "settings";
   children: ReactNode;
 }>) {
@@ -56,7 +48,7 @@ export function PageFrame({
     <>
       <Masthead />
       <div className="pg" data-column={column}>
-        <PageHead title={title} ready={ready} back={back} />
+        <PageHead title={title} ready={ready} backToIndex={backToIndex} />
         {children}
       </div>
     </>

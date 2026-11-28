@@ -1,5 +1,4 @@
 export const OBSIDIAN_TEXT = {
-  backToSettings: "Back to Settings",
   title: "Obsidian",
   intro:
     "The vault mirror writes item notes and files, topic pages, the Index and the Log as Markdown to the GitHub repository for your Obsidian vault. Changes go one way, from Threadsift to the vault. Verify checks the branch without saving settings or writing files. Save queues the whole library.",

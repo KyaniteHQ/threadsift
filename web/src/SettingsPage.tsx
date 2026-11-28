@@ -1,7 +1,7 @@
 import { SETTINGS } from "./access-text.ts";
-import { ObsidianLink } from "./ObsidianLink.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { PageGhost } from "./PageGhost.tsx";
+import { SettingsRail } from "./SettingsRail.tsx";
 import { SettingsSections } from "./SettingsSections.tsx";
 import { useHashTarget } from "./use-hash-target.ts";
 import { useSettingsLoad } from "./use-settings-load.ts";
@@ -13,16 +13,12 @@ export function SettingsPage() {
 
   return (
     <PageFrame title={SETTINGS.title} column="settings">
-      <main className="pg-col" aria-busy={loaded === null}>
-        {loaded === null ? (
-          <PageGhost />
-        ) : (
-          <>
-            <ObsidianLink />
-            <SettingsSections loaded={loaded} />
-          </>
-        )}
-      </main>
+      <div className="pg-col st-page">
+        <SettingsRail ready={loaded !== null} />
+        <main className="st-main" aria-busy={loaded === null}>
+          {loaded === null ? <PageGhost /> : <SettingsSections loaded={loaded} />}
+        </main>
+      </div>
     </PageFrame>
   );
 }

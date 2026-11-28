@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { sectionOf, settleSectionAddress } from "./routing.ts";
+
 const PAGE_TITLE = ".pg-title";
 
 function reveal(id: string): void {
@@ -24,6 +26,9 @@ export function revealSectionAfterRender(id: string): void {
 
 export function useHashTarget(ready: boolean): void {
   useEffect(() => {
-    if (ready) reveal(window.location.hash.slice(1));
+    if (!ready) return;
+
+    reveal(sectionOf(window.location.href));
+    settleSectionAddress();
   }, [ready]);
 }

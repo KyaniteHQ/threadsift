@@ -11,7 +11,10 @@ export const BACKUP_ID = "backup";
 export const TOKENS_SETTINGS_PATH = `${SETTINGS_PATH}#${TOKENS_ID}`;
 export const BACKUP_SETTINGS_PATH = `${SETTINGS_PATH}#${BACKUP_ID}`;
 
-export const OBSIDIAN_PATH = "/settings/obsidian";
+export const OBSIDIAN_ID = "obsidian";
+export const OBSIDIAN_SETTINGS_PATH = `${SETTINGS_PATH}#${OBSIDIAN_ID}`;
+
+const OBSIDIAN_ALIAS = "/settings/obsidian";
 
 export const HIGHLIGHTS_PATH = "/highlights";
 
@@ -53,8 +56,14 @@ function withoutTrailingSlash(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
 }
 
+function pageOf(pathname: string): string {
+  const path = withoutTrailingSlash(pathname);
+
+  return path === OBSIDIAN_ALIAS ? SETTINGS_PATH : path;
+}
+
 export function currentPath(): string {
-  return withoutTrailingSlash(window.location.pathname);
+  return pageOf(window.location.pathname);
 }
 
 export function onItem(): boolean {
@@ -62,11 +71,21 @@ export function onItem(): boolean {
 }
 
 export function pathOf(to: string): string {
-  return withoutTrailingSlash(new URL(to, window.location.origin).pathname);
+  return pageOf(new URL(to, window.location.origin).pathname);
 }
 
 export function sectionOf(to: string): string {
-  return new URL(to, window.location.origin).hash.slice(1);
+  const { pathname, hash } = new URL(to, window.location.origin);
+
+  return hash === "" && withoutTrailingSlash(pathname) === OBSIDIAN_ALIAS
+    ? OBSIDIAN_ID
+    : hash.slice(1);
+}
+
+export function settleSectionAddress(): void {
+  if (withoutTrailingSlash(window.location.pathname) === OBSIDIAN_ALIAS) {
+    window.history.replaceState(window.history.state, "", OBSIDIAN_SETTINGS_PATH);
+  }
 }
 
 function addressOf(to: string): string {

@@ -4,6 +4,7 @@ import type { GithubSettingsView } from "../../src/core/contract/github-contract
 import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
+import type { VaultView } from "../../src/core/contract/vault-contract.ts";
 import type { XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
 import type { AiView } from "./ai-api.ts";
 
@@ -16,6 +17,7 @@ export interface SettingsLoad {
   readonly backup: Loaded<ExportStatus>;
   readonly github: Loaded<GithubSettingsView>;
   readonly grokBot: Loaded<GrokBotView>;
+  readonly obsidian: Loaded<VaultView>;
   readonly reddit: Loaded<RedditSettings>;
   readonly redditAccount: Loaded<RedditAccountView>;
   readonly tokens: Loaded<readonly Token[]>;

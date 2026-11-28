@@ -130,6 +130,8 @@ export const SETTINGS = {
   copy: "Copy",
   copied: "Copied",
   copyFailed: "The browser blocked copying. Copy the selected token from the field.",
+  jumpLabel: "Jump to section",
+  sectionsLabel: "Settings sections",
   done: "Close",
   created: "created {when}",
   lastUsed: "last used {when}",
