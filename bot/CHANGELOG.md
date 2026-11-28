@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v14
+
+- A task that Threadsift sends again with a new credential while a run still holds it is no longer dropped as `already-open`: the new event takes over the task, and the run that opened it answers with the new credential. Before, that run's answer was refused and the task waited an hour for its deadline. When the bot's computer has `flock`, the task commands of one task run one at a time, so two runs of one webhook event no longer both open the task (the second waits for the first and answers `already-open`) and an answer that ends late can no longer delete the new credential. The setup check now also asks for `flock`. A run that waits more than 20 seconds for another run of its task, or that is stopped, prints `failed`, and no run ends without a status word because two runs wrote the same temporary file. A temporary file or an empty task folder that a stopped run leaves is deleted after a day.
+
 ## bot-v13
 
 - The texts the bot says word for word are rewritten: the not-configured alert, the question for the Instance address and the one asked when the remembered address differs, the address card, which is now labeled "Threadsift instance address", the alert for a missing X plugin, the message before an import of all bookmarks, and the daily budget stop, which now has one alert for a sync and one reply for an import. The budget texts say that the Instance refuses a whole page of bookmarks when its new links would pass the budget left for the UTC day, and the import message says that the Instance's X reader setting decides whether the bot or the grok CLI reads each thread. The profile and the skill description are rewritten too. The stored address and token stay as they are, and what the bot does does not change.

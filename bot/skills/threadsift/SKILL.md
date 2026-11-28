@@ -38,11 +38,11 @@ description: >-
 ## Script words
 The script prints one line that starts with a status word, and you read `ok`, `duplicate` and the rest by that first field; `save`, `task-open` and `bookmarks-send` add fields after it. Its calls are `threadsift.sh mark`, `write <name>`, `append <name>`, `check`, `task-open <file>`, `task-answer <taskId> <file>`, `task-error <taskId> <reason>`, `save <file> [file]`, `search <file>`, `topics <hex1>`, `forget <hex1>`, `same-address <file>`, `bookmarks-cursor`, `bookmarks-send <file>`, `bookmarks-send <file> cursor` and `bookmarks-send <file> cursor all`.
 - `mark` prints a word of its own, `bookmarks-cursor` prints the stored post id or `none`, and `bookmarks-send` prints `ok <added> <known> <refused>`. `ok`: done. `task-open` prints `ok <taskId> <kind>` instead, and `save` prints `ok <id> <path>`: the new Item's id and its path in the owner's library, `/items/<id>`. `none`: a search found nothing. `same-address` prints `ok` when the address in its file is the address the script uses, `differs` when it is another address, and `bad-input` or `not-configured` as for the other commands; it prints neither address. `duplicate`: the link was already saved, and `save` prints `duplicate <id> <path>` with the id and path of the Item that holds it.
-- `ping`: the event was Threadsift's connection test. `already-done`: this task was answered before. `already-open`: this task was opened less than an hour ago and not answered, so another run has it.
+- `ping`: the event was Threadsift's connection test. `already-done`: this task was answered before. `already-open`: this task was opened with the same credential less than an hour ago and not answered, so another run has it.
 - `closed`: Threadsift no longer takes an answer for the task. End the run.
 - `invalid`: the answer or the request does not fit. The reasons are in `errors.txt` of the task folder, or for `save` and `topics` on the error output.
 - `too-large`: the body is over the limit. `budget-spent`: this token's daily budget of new Items is spent, so stop saving until tomorrow.
-- `unauthorized`: the token or credential is dead. `forbidden`: it is the wrong kind of credential for the call. `unreachable`, `failed`: the Instance did not answer, or did not answer what the script expects.
+- `unauthorized`: the token or credential is dead. `forbidden`: it is the wrong kind of credential for the call. `unreachable`, `failed`: the Instance did not answer, or did not answer what the script expects, or a local step failed, such as waiting 20 seconds for a task another run holds, or the run was stopped.
 - `not-configured`, `bad-input`: a local fault before any request.
 
 ## Webhook task
@@ -163,6 +163,6 @@ End `threadsift import: <added> added, <known> known, <refused> refused`. When t
 ## Setup and update
 For "set up threadsift" or a new owner's first conversation, follow `~/threadsift/setup.md`. For "update threadsift", follow `~/threadsift/update.md`, and apply an update only on the owner's yes. If the file or the script is missing, fetch the pinned release first with this exact line:
 ```bash
-TAG=bot-v13 SUMS_SHA256=c70263298b2c77122c1e16c2ef770b4e59c300c60fc3b6acdc04e31966cce232; (set -e; mkdir -p ~/threadsift; cd ~/threadsift; b=https://raw.githubusercontent.com/KyaniteHQ/threadsift/$TAG/bot; curl -fsSL "$b/SHA256SUMS" -o SHA256SUMS; echo "$SUMS_SHA256  SHA256SUMS" | sha256sum -c -; for f in setup.md update.md scripts/threadsift.sh; do curl -fsSL "$b/$f" -o "${f##*/}" || exit 1; done; sha256sum -c SHA256SUMS; chmod 700 . threadsift.sh; echo "$TAG" > VERSION)
+TAG=bot-v14 SUMS_SHA256=3ef973300e98fe01ba38e036cb698a10173ada1370d498ab116c1417ca4b2c66; (set -e; mkdir -p ~/threadsift; cd ~/threadsift; b=https://raw.githubusercontent.com/KyaniteHQ/threadsift/$TAG/bot; curl -fsSL "$b/SHA256SUMS" -o SHA256SUMS; echo "$SUMS_SHA256  SHA256SUMS" | sha256sum -c -; for f in setup.md update.md scripts/threadsift.sh; do curl -fsSL "$b/$f" -o "${f##*/}" || exit 1; done; sha256sum -c SHA256SUMS; chmod 700 . threadsift.sh; echo "$TAG" > VERSION)
 ```
 If any check fails, delete what was fetched, tell the owner, and stop.
