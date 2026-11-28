@@ -6,20 +6,18 @@ import { PANEL_CLASS } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
 import type { Shell } from "./shell-context.ts";
 import { INSTANCE_LABEL, MENU_LABEL } from "./text.ts";
-import { usePanel, usePanelState } from "./use-panel.ts";
+import { type PanelState, usePanel } from "./use-panel.ts";
 
 function OwnerButton({
   opener,
   open,
   controls,
-  label,
   compact,
   toggle,
 }: Readonly<{
   opener: RefObject<HTMLButtonElement | null>;
   open: boolean;
   controls: string;
-  label: string;
   compact: boolean;
   toggle: () => void;
 }>) {
@@ -27,31 +25,30 @@ function OwnerButton({
     <button
       ref={opener}
       type="button"
-      className={compact ? "btn btn-icon om-btn" : "btn om-btn"}
-      aria-label={compact ? label : undefined}
+      className="btn om-btn"
+      aria-label={compact ? MENU_LABEL : undefined}
       aria-expanded={open}
       aria-controls={controls}
       onClick={toggle}
     >
-      {compact ? (
-        <Icon name="menu" className="ic ic-m" />
-      ) : (
-        <>
-          {label}
-          <Icon name="chevron" className="ic ic-s" />
-        </>
-      )}
+      <span className="om-label">{INSTANCE_LABEL}</span>
+      <Icon name="chevron" className="ic ic-s om-chevron" />
+      <Icon name="menu" className="ic ic-m om-menu" />
     </button>
   );
 }
 
-export function OwnerMenu({ shell }: Readonly<{ shell: Shell }>) {
+export function OwnerMenu({
+  shell,
+  compact,
+  panel: state,
+}: Readonly<{ shell: Shell; compact: boolean; panel: PanelState }>) {
   const modal = shell.look.narrow;
   const idBase = useId();
   const panelId = `${idBase}-menu`;
   const titleId = `${idBase}-title`;
-  const { open, toggle, closeToOpener, dismiss, opener, panel } = usePanel(modal, usePanelState());
-  const label = modal ? MENU_LABEL : INSTANCE_LABEL;
+  const { open, toggle, closeToOpener, dismiss, opener, panel } = usePanel(modal, state);
+  const label = compact ? MENU_LABEL : INSTANCE_LABEL;
 
   return (
     <div className="pop-anchor">
@@ -59,8 +56,7 @@ export function OwnerMenu({ shell }: Readonly<{ shell: Shell }>) {
         opener={opener}
         open={open}
         controls={panelId}
-        label={label}
-        compact={modal}
+        compact={compact}
         toggle={toggle}
       />
       {open ? (
@@ -71,7 +67,7 @@ export function OwnerMenu({ shell }: Readonly<{ shell: Shell }>) {
           aria-labelledby={titleId}
         >
           <PanelHead modal={modal} titleId={titleId} title={label} close={closeToOpener} />
-          <OwnerMenuBody shell={shell} withPages={modal} follow={dismiss} />
+          <OwnerMenuBody shell={shell} withPages={compact} follow={dismiss} />
         </dialog>
       ) : null}
     </div>

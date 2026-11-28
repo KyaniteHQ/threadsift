@@ -9,7 +9,7 @@ export interface Shell {
   readonly look: Look;
   readonly place: Place | null;
   readonly path: string;
-  readonly signOut: () => void;
+  readonly signedOut: () => void;
 }
 
 export const ShellContext = createContext<Shell | null>(null);

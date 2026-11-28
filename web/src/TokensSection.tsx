@@ -63,7 +63,7 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
 
   return (
     <section id={TOKENS_ID} className="sec" aria-labelledby="tokens-title">
-      <h2 id="tokens-title" className="rd-h">
+      <h2 id="tokens-title" className="rd-h" tabIndex={-1}>
         {SETTINGS.tokensTitle}
       </h2>
       <p>{SETTINGS.tokensIntro}</p>

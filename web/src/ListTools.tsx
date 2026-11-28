@@ -46,7 +46,15 @@ function Tools({
 }: Readonly<Omit<ListToolsProps, "query" | "active"> & { head: string }>) {
   const counts = countsOf(list);
 
-  if (list.status !== "loading" && (counts === null || counts.total === 0)) return null;
+  if (list.status !== "loading" && (counts === null || counts.total === 0)) {
+    return (
+      <div className="search">
+        <div className="search-row">
+          <LayoutToggle layout={layout} pick={pick} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

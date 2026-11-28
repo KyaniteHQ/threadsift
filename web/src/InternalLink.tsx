@@ -15,7 +15,8 @@ export function InternalLink({
   title?: string;
   "aria-label"?: string | undefined;
   "aria-describedby"?: string | undefined;
-  "aria-current"?: "page" | undefined;
+  "aria-current"?: "page" | "true" | undefined;
+  "data-focus-key"?: string;
   onFollow?: () => void;
   children: ReactNode;
 }>) {

@@ -6,43 +6,53 @@ import { Alert } from "./Alert.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { OWNER_ENTRIES, type OwnerEntry } from "./owner-entries.ts";
 import { PrimaryNav } from "./PrimaryNav.tsx";
-import { SETTINGS_PATH } from "./routing.ts";
+import { pathOf, sectionOf } from "./routing.ts";
 import type { Shell } from "./shell-context.ts";
 import { signedInLine } from "./text.ts";
+import { revealSectionAfterRender } from "./use-hash-target.ts";
 
 function Entry({
   entry,
-  onSettings,
+  path,
   follow,
-}: Readonly<{ entry: OwnerEntry; onSettings: boolean; follow: () => void }>) {
+}: Readonly<{ entry: OwnerEntry; path: string; follow: () => void }>) {
+  const section = sectionOf(entry.path);
+  const here = pathOf(entry.path) === path;
+
+  const go = useCallback(() => {
+    follow();
+
+    if (here && section !== "") revealSectionAfterRender(section);
+  }, [follow, here, section]);
+
   return (
     <li>
-      {onSettings && entry.section !== null ? (
-        <a className="om-row" href={`#${entry.section}`} onClick={follow}>
-          {entry.label}
-        </a>
-      ) : (
-        <InternalLink className="om-row" to={entry.path} onFollow={follow}>
-          {entry.label}
-        </InternalLink>
-      )}
+      <InternalLink
+        className="om-row"
+        to={entry.path}
+        aria-current={here && section === "" ? "page" : undefined}
+        data-focus-key={entry.path}
+        onFollow={go}
+      >
+        {entry.label}
+      </InternalLink>
     </li>
   );
 }
 
-function SignOut({ signOut }: Readonly<{ signOut: () => void }>) {
+function SignOut({ signedOut }: Readonly<{ signedOut: () => void }>) {
   const [failed, setFailed] = useState(false);
 
   const press = useCallback(() => {
     setFailed(false);
-    logOut().then(signOut, () => {
+    logOut().then(signedOut, () => {
       setFailed(true);
     });
-  }, [signOut]);
+  }, [signedOut]);
 
   return (
     <>
-      <button type="button" className="om-row" onClick={press}>
+      <button type="button" className="om-row" data-focus-key="sign-out" onClick={press}>
         {SETTINGS.signOut}
       </button>
       <Alert text={failed ? SETTINGS.signOutFailed : null} />
@@ -57,20 +67,17 @@ export function OwnerMenuBody({
 }: Readonly<{ shell: Shell; withPages: boolean; follow: () => void }>) {
   return (
     <div className="st-body om-body">
-      {withPages ? <PrimaryNav place={shell.place} className="om-nav" onFollow={follow} /> : null}
+      {withPages ? (
+        <PrimaryNav place={shell.place} path={shell.path} className="om-nav" onFollow={follow} />
+      ) : null}
       <p className="om-who">{signedInLine(window.location.host)}</p>
       <ul role="list" className="om-list">
         {OWNER_ENTRIES.map((entry) => (
-          <Entry
-            key={entry.path}
-            entry={entry}
-            onSettings={shell.path === SETTINGS_PATH}
-            follow={follow}
-          />
+          <Entry key={entry.path} entry={entry} path={shell.path} follow={follow} />
         ))}
       </ul>
       <hr className="om-rule" />
-      <SignOut signOut={shell.signOut} />
+      <SignOut signedOut={shell.signedOut} />
     </div>
   );
 }

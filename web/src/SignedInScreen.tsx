@@ -67,13 +67,13 @@ export function SignedInScreen({
   const { screen, look, route } = content;
   const { navigate, path } = route;
 
-  const signOut = useCallback(() => {
+  const signedOut = useCallback(() => {
     navigate(LIBRARY_PATH);
     loggedOut();
   }, [navigate, loggedOut]);
 
   const place = placeOf(screen);
-  const shell = useMemo(() => ({ look, place, path, signOut }), [look, place, path, signOut]);
+  const shell = useMemo(() => ({ look, place, path, signedOut }), [look, place, path, signedOut]);
 
   return (
     <ShellContext value={shell}>

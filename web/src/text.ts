@@ -170,10 +170,14 @@ const SIGNED_IN_LINE = "Signed in to {host}";
 export function signedInLine(host: string): string {
   return filled(SIGNED_IN_LINE, { host });
 }
+
 export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
-export const RESET_NOTE = "Theme and Open items as stay the same.";
+export const RESET_NOTES = {
+  grid: "Theme and Open items as stay the same.",
+  list: "Theme stays the same.",
+} as const;
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",

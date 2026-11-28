@@ -8,6 +8,7 @@ import type { Route } from "./routing.ts";
 import { SkipButton } from "./SkipButton.tsx";
 import { useLibraryView } from "./use-library-view.ts";
 import type { Look } from "./use-root.ts";
+import { useScrollbarWidth } from "./use-scrollbar-width.ts";
 
 export function Library({
   look,
@@ -16,6 +17,8 @@ export function Library({
 }: Readonly<{ look: Look; arrived: boolean; route: Route }>) {
   const view = useLibraryView(look, route);
   const { root, counts, openItem, covered, side } = view;
+
+  useScrollbarWidth(root);
 
   const paged = covered && look.reader === "page";
   const classes = [

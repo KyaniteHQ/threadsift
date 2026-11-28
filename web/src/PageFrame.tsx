@@ -1,11 +1,12 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { OBSIDIAN_TEXT } from "./obsidian-text.ts";
+import { PANEL_SELECTOR } from "./panel-dom.ts";
 import { INDEX_PATH, SETTINGS_PATH } from "./routing.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
-import { useFocusOnMount } from "./use-form.ts";
+import { useScrollbarWidth } from "./use-scrollbar-width.ts";
 
 const BACK_LINKS = {
   index: { href: INDEX_PATH, label: TOPIC_PAGE.backToIndex },
@@ -21,10 +22,12 @@ function PageHead({
 }: Readonly<{ title: string; ready: boolean; back: Back | null }>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useFocusOnMount(heading, ready);
+  useEffect(() => {
+    if (ready && document.querySelector(PANEL_SELECTOR) === null) heading.current?.focus();
+  }, [ready]);
 
   return (
-    <header className="pg-head">
+    <div className="pg-head">
       {back === null ? null : (
         <InternalLink className="fl-link pg-back" to={BACK_LINKS[back].href}>
           {BACK_LINKS[back].label}
@@ -33,7 +36,7 @@ function PageHead({
       <h1 ref={heading} className="pg-title" tabIndex={-1}>
         {title}
       </h1>
-    </header>
+    </div>
   );
 }
 
@@ -50,10 +53,14 @@ export function PageFrame({
   column?: "page" | "settings";
   children: ReactNode;
 }>) {
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useScrollbarWidth(scroller);
+
   return (
     <>
       <Masthead />
-      <div className="pg" data-column={column}>
+      <div ref={scroller} className="pg" data-column={column}>
         <PageHead title={title} ready={ready} back={back} />
         {children}
       </div>

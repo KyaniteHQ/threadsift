@@ -44,11 +44,54 @@ export interface PanelState {
   readonly carry: CarryStore;
 }
 
-export function usePanelState(): PanelState {
-  const [view, setView] = useState<View>(CLOSED);
-  const [carry] = useState(newCarryStore);
+export type MastheadPanel = "look" | "menu";
 
-  return { view, setView, carry };
+type Shown = Readonly<{
+  owner: string | null;
+  open: MastheadPanel | null;
+  last: MastheadPanel;
+  refocusOpener: boolean;
+}>;
+
+function freshShown(owner: string | null): Shown {
+  return { owner, open: null, last: "look", refocusOpener: false };
+}
+
+function shownAfter(now: Shown, name: MastheadPanel, { open, refocusOpener }: View): Shown {
+  if (open) return { ...now, open: name, last: name, refocusOpener: false };
+
+  return now.open === name ? { ...now, open: null, last: name, refocusOpener } : now;
+}
+
+export function useMastheadPanels(
+  owner: string | null,
+): Readonly<Record<MastheadPanel, PanelState>> {
+  const [shown, setShown] = useState<Shown>(() => freshShown(owner));
+  const [carries] = useState(() => ({ look: newCarryStore(), menu: newCarryStore() }));
+
+  if (shown.owner !== owner) setShown(freshShown(owner));
+
+  const setters = useMemo(() => {
+    const setterOf =
+      (name: MastheadPanel) =>
+      (view: View): void => {
+        setShown((now) => shownAfter(now, name, view));
+      };
+
+    return { look: setterOf("look"), menu: setterOf("menu") };
+  }, []);
+
+  const current = shown.owner === owner ? shown : freshShown(owner);
+
+  const viewOf = (name: MastheadPanel): View => ({
+    open: current.open === name,
+    refocusOpener: current.open === null && current.last === name && current.refocusOpener,
+  });
+
+  return {
+    look: { view: viewOf("look"), setView: setters.look, carry: carries.look },
+    menu: { view: viewOf("menu"), setView: setters.menu, carry: carries.menu },
+  };
 }
 
 type Owned = Readonly<{ owner: string | null; view: View; carry: CarryStore }>;

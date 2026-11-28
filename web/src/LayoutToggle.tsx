@@ -26,8 +26,6 @@ export function LayoutToggle({
       className="st-seg lay-tg"
       aria-label={LAYOUT.label}
       data-dismissed={dismissed || undefined}
-      onPointerEnter={show}
-      onFocus={show}
     >
       {LAYOUT.options.map((option) => (
         <label
@@ -45,6 +43,8 @@ export function LayoutToggle({
             checked={layout === option.id}
             aria-label={option.label}
             onChange={change}
+            onPointerEnter={show}
+            onFocus={show}
           />
           <Icon name={ICONS[option.id]} className="ic" />
           <span className="lay-w">{option.label}</span>

@@ -8,10 +8,10 @@ export function useTipDismissal(): readonly [boolean, () => void] {
       if (event.key === "Escape") setDismissed(true);
     };
 
-    document.addEventListener("keydown", dismiss);
+    document.addEventListener("keydown", dismiss, { capture: true });
 
     return () => {
-      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("keydown", dismiss, { capture: true });
     };
   }, []);
 

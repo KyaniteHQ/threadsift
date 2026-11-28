@@ -16,11 +16,22 @@ const PAGES: readonly Readonly<{ place: Place; path: string; label: string }>[] 
   { place: "log", path: LOG_PATH, label: LOG_PAGE.masthead },
 ];
 
+function currentOf(
+  page: Readonly<{ place: Place; path: string }>,
+  place: Place | null,
+  path: string,
+) {
+  const kind = page.path === path ? "page" : "true";
+
+  return page.place === place ? kind : undefined;
+}
+
 export function PrimaryNav({
   place,
+  path,
   className,
   onFollow = NOTHING,
-}: Readonly<{ place: Place | null; className: string; onFollow?: () => void }>) {
+}: Readonly<{ place: Place | null; path: string; className: string; onFollow?: () => void }>) {
   return (
     <nav className={className} aria-label={PAGES_NAV_LABEL}>
       <ul role="list">
@@ -29,7 +40,7 @@ export function PrimaryNav({
             <InternalLink
               className="nav-link"
               to={page.path}
-              aria-current={page.place === place ? "page" : undefined}
+              aria-current={currentOf(page, place, path)}
               onFollow={onFollow}
             >
               {page.label}

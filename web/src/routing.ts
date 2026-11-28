@@ -61,8 +61,12 @@ export function onItem(): boolean {
   return itemIdOf(currentPath()) !== null;
 }
 
-function pathOf(to: string): string {
+export function pathOf(to: string): string {
   return withoutTrailingSlash(new URL(to, window.location.origin).pathname);
+}
+
+export function sectionOf(to: string): string {
+  return new URL(to, window.location.origin).hash.slice(1);
 }
 
 function addressOf(to: string): string {
