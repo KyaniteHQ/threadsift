@@ -5,13 +5,15 @@ import { type PanelRefs, watchPopover, watchSheet } from "./panel-dom.ts";
 
 const FIRST_CHOICE = '.st-body input[type="radio"]:checked';
 
+const FIRST_CONTROL = ".st-body :is(a[href], button)";
+
 const KEYED = "[data-focus-key]";
 
 const BODY = ".st-body";
 
-type View = Readonly<{ open: boolean; refocusGear: boolean }>;
+type View = Readonly<{ open: boolean; refocusOpener: boolean }>;
 
-const CLOSED: View = { open: false, refocusGear: false };
+const CLOSED: View = { open: false, refocusOpener: false };
 
 interface Carry {
   readonly focusKey: string | null;
@@ -42,11 +44,54 @@ export interface PanelState {
   readonly carry: CarryStore;
 }
 
-export function usePanelState(): PanelState {
-  const [view, setView] = useState<View>(CLOSED);
-  const [carry] = useState(newCarryStore);
+export type MastheadPanel = "look" | "menu";
 
-  return { view, setView, carry };
+type Shown = Readonly<{
+  owner: string | null;
+  open: MastheadPanel | null;
+  last: MastheadPanel;
+  refocusOpener: boolean;
+}>;
+
+function freshShown(owner: string | null): Shown {
+  return { owner, open: null, last: "look", refocusOpener: false };
+}
+
+function shownAfter(now: Shown, name: MastheadPanel, { open, refocusOpener }: View): Shown {
+  if (open) return { ...now, open: name, last: name, refocusOpener: false };
+
+  return now.open === name ? { ...now, open: null, last: name, refocusOpener } : now;
+}
+
+export function useMastheadPanels(
+  owner: string | null,
+): Readonly<Record<MastheadPanel, PanelState>> {
+  const [shown, setShown] = useState<Shown>(() => freshShown(owner));
+  const [carries] = useState(() => ({ look: newCarryStore(), menu: newCarryStore() }));
+
+  if (shown.owner !== owner) setShown(freshShown(owner));
+
+  const setters = useMemo(() => {
+    const setterOf =
+      (name: MastheadPanel) =>
+      (view: View): void => {
+        setShown((now) => shownAfter(now, name, view));
+      };
+
+    return { look: setterOf("look"), menu: setterOf("menu") };
+  }, []);
+
+  const current = shown.owner === owner ? shown : freshShown(owner);
+
+  const viewOf = (name: MastheadPanel): View => ({
+    open: current.open === name,
+    refocusOpener: current.open === null && current.last === name && current.refocusOpener,
+  });
+
+  return {
+    look: { view: viewOf("look"), setView: setters.look, carry: carries.look },
+    menu: { view: viewOf("menu"), setView: setters.menu, carry: carries.menu },
+  };
 }
 
 type Owned = Readonly<{ owner: string | null; view: View; carry: CarryStore }>;
@@ -104,7 +149,11 @@ function restoreInto(dialog: HTMLElement, { focusKey, scrollTop }: Readonly<Carr
     (each) => each.dataset["focusKey"] === focusKey,
   );
 
-  (keyed ?? dialog.querySelector<HTMLElement>(FIRST_CHOICE))?.focus({ preventScroll: true });
+  (
+    keyed ??
+    dialog.querySelector<HTMLElement>(FIRST_CHOICE) ??
+    dialog.querySelector<HTMLElement>(FIRST_CONTROL)
+  )?.focus({ preventScroll: true });
 }
 
 function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: CarryStore) {
@@ -139,19 +188,19 @@ function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: Carry
   }, [open, modal, refs, carry]);
 }
 
-function useGearFocus({ open, refocusGear }: View, refs: PanelRefs) {
+function useOpenerFocus({ open, refocusOpener }: View, refs: PanelRefs) {
   useEffect(() => {
-    if (!open && refocusGear) {
-      refs.gear.current?.focus();
+    if (!open && refocusOpener) {
+      refs.opener.current?.focus();
     }
-  }, [open, refocusGear, refs]);
+  }, [open, refocusOpener, refs]);
 }
 
 function useDismissal(
   open: boolean,
   modal: boolean,
   refs: PanelRefs,
-  close: (refocusGear: boolean) => void,
+  close: (refocusOpener: boolean) => void,
 ) {
   useEffect(() => {
     const listeners = new AbortController();
@@ -167,32 +216,36 @@ function useDismissal(
 }
 
 export function usePanel(modal: boolean, { view, setView, carry }: Readonly<PanelState>) {
-  const gear = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
-  const refs = useMemo(() => ({ gear, panel }), [gear, panel]);
+  const refs = useMemo(() => ({ opener, panel }), [opener, panel]);
 
   const close = useCallback(
-    (refocusGear: boolean) => {
-      setView({ open: false, refocusGear });
+    (refocusOpener: boolean) => {
+      setView({ open: false, refocusOpener });
     },
     [setView],
   );
 
   useShownAs(view.open, modal, refs, carry);
-  useGearFocus(view, refs);
+  useOpenerFocus(view, refs);
   useDismissal(view.open, modal, refs, close);
 
   const toggle = useCallback(() => {
     if (view.open) {
       close(true);
     } else {
-      setView({ open: true, refocusGear: false });
+      setView({ open: true, refocusOpener: false });
     }
   }, [view.open, close, setView]);
 
-  const closeToGear = useCallback(() => {
+  const closeToOpener = useCallback(() => {
     close(true);
   }, [close]);
 
-  return { open: view.open, toggle, closeToGear, gear, panel };
+  const dismiss = useCallback(() => {
+    close(false);
+  }, [close]);
+
+  return { open: view.open, toggle, closeToOpener, dismiss, opener, panel };
 }

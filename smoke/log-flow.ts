@@ -11,7 +11,7 @@ import {
   atPhoneWidth,
   expectNoSidewaysScroll,
   expectTarget,
-  openSettings,
+  openFromMasthead,
 } from "./screen-checks.ts";
 
 const LINES_PER_FILLER = 2;
@@ -51,9 +51,8 @@ const save = (
 
 const rows = (page: Page) => page.locator(".lg-line");
 
-async function openLogFromPanel(page: Page): Promise<void> {
-  await openSettings(page);
-  await page.getByRole("link", { name: LOG_PAGE.masthead, exact: true }).click();
+async function openLogFromMasthead(page: Page): Promise<void> {
+  await openFromMasthead(page, LOG_PAGE.masthead);
   await expect(page).toHaveURL(/\/log$/u);
   await expect(page).toHaveTitle("Log, Threadsift");
 }
@@ -72,7 +71,7 @@ export async function logFlow(page: Page): Promise<void> {
     tags: LOGGED.tags,
   });
 
-  await openLogFromPanel(page);
+  await openLogFromMasthead(page);
   await expect(rows(page).first()).toContainText(
     new RegExp(
       `^\\[${STAMP_PATTERN}\\] ingest \\| ${LONG_TITLE} \\| topic: ${LOGGED.topic} \\| tags: ${LOGGED.tags.join(", ")}$`,

@@ -1,0 +1,75 @@
+import { type RefObject, useId } from "react";
+
+import { Icon } from "./Icon.tsx";
+import { OwnerMenuBody } from "./OwnerMenuBody.tsx";
+import { PANEL_CLASS } from "./panel-dom.ts";
+import { PanelHead } from "./PanelHead.tsx";
+import type { Shell } from "./shell-context.ts";
+import { INSTANCE_LABEL, MENU_LABEL } from "./text.ts";
+import { type PanelState, usePanel } from "./use-panel.ts";
+
+function OwnerButton({
+  opener,
+  open,
+  controls,
+  compact,
+  toggle,
+}: Readonly<{
+  opener: RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  controls: string;
+  compact: boolean;
+  toggle: () => void;
+}>) {
+  return (
+    <button
+      ref={opener}
+      type="button"
+      className="btn om-btn"
+      aria-label={compact ? MENU_LABEL : undefined}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={toggle}
+    >
+      <span className="om-label">{INSTANCE_LABEL}</span>
+      <Icon name="chevron" className="ic ic-s om-chevron" />
+      <Icon name="menu" className="ic ic-m om-menu" />
+    </button>
+  );
+}
+
+export function OwnerMenu({
+  shell,
+  compact,
+  panel: state,
+}: Readonly<{ shell: Shell; compact: boolean; panel: PanelState }>) {
+  const modal = shell.look.narrow;
+  const idBase = useId();
+  const panelId = `${idBase}-menu`;
+  const titleId = `${idBase}-title`;
+  const { open, toggle, closeToOpener, dismiss, opener, panel } = usePanel(modal, state);
+  const label = compact ? MENU_LABEL : INSTANCE_LABEL;
+
+  return (
+    <div className="pop-anchor">
+      <OwnerButton
+        opener={opener}
+        open={open}
+        controls={panelId}
+        compact={compact}
+        toggle={toggle}
+      />
+      {open ? (
+        <dialog
+          ref={panel}
+          id={panelId}
+          className={`${PANEL_CLASS} om-pop`}
+          aria-labelledby={titleId}
+        >
+          <PanelHead modal={modal} titleId={titleId} title={label} close={closeToOpener} />
+          <OwnerMenuBody shell={shell} withPages={compact} follow={dismiss} />
+        </dialog>
+      ) : null}
+    </div>
+  );
+}

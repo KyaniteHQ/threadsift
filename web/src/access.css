@@ -4,6 +4,7 @@
   align-items: center;
   height: 100%;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: calc(var(--s6) * 2) var(--s4) calc(var(--s6) * 2);
 }
 .auth-col {
@@ -55,34 +56,33 @@
 }
 
 .pg {
+  --pg-w: var(--page-col);
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow-y: auto;
-  scroll-padding-top: var(--bar-h);
+  scrollbar-gutter: stable;
 }
-.pg-bar {
-  flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  min-height: var(--bar-h);
-  padding-block: calc((var(--bar-h) - var(--hw) - var(--target)) / 2);
-  border-bottom: var(--hw) solid var(--line);
-  background: var(--bg);
+.pg[data-column="settings"] {
+  --pg-w: var(--page-settings);
 }
-.pg-bar-in {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
+.pg-head,
+.pg-col {
   width: 100%;
-  max-width: calc(var(--measure) + var(--reader-pad) * 2);
-  margin: 0 auto;
-  padding-inline: var(--reader-pad);
-  font-size: var(--t-read);
+  max-width: calc(var(--pg-w) + var(--frame-pad) * 2);
+  margin: 0 auto 0 max(0px, calc((100% - var(--frame-w)) / 2));
+  padding-inline: var(--frame-pad);
 }
-.pg-bar-in .btn {
-  flex-shrink: 0;
+.pg-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding-block: var(--s6) var(--s5);
+}
+.pg-back {
+  min-height: auto;
+  padding-inline: 0;
 }
 .pg-title {
   min-width: 0;
@@ -104,15 +104,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--s6);
-  width: 100%;
-  max-width: calc(var(--measure) + var(--reader-pad) * 2);
-  margin: 0 auto;
-  padding: var(--s5) var(--reader-pad) var(--s6);
+  padding-bottom: var(--s6);
   font-size: var(--t-read);
 }
-.app[data-bp~="phone"] .pg-bar-in,
-.app[data-bp~="phone"] .pg-col {
-  padding-inline: var(--s4);
+.pg-col > p,
+.pg-col .sec > p,
+.pg-col .imp-notice p,
+.rl-intro {
+  max-inline-size: var(--measure);
 }
 .sec {
   position: relative;
@@ -125,6 +124,12 @@
 .sec p,
 .sec h2 {
   margin: 0;
+}
+.sec .fld {
+  max-inline-size: var(--measure);
+}
+.pg-col .sec > .fl-link {
+  padding-inline-start: 0;
 }
 .pg-col > section.sec + section.sec {
   padding-block-start: var(--s5);

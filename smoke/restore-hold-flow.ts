@@ -1,11 +1,10 @@
 import { type Page, expect } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
-import { SETTINGS } from "../web/src/access-text.ts";
 import { NOTE_RESTORING, NOTE_SAVE } from "../web/src/reader-text.ts";
 import { REDDIT_TEXT } from "../web/src/reddit-text.ts";
 import { ADD_LABEL, PASTE_LABEL, noticeDetail } from "../web/src/text.ts";
-import { openSettings } from "./screen-checks.ts";
+import { openInstanceSettings } from "./screen-checks.ts";
 
 const HELD_NOTE = "Written while a restore holds the library.";
 
@@ -32,8 +31,7 @@ export async function heldPaste(page: Page): Promise<void> {
 }
 
 export async function heldSettingPick(page: Page): Promise<void> {
-  await openSettings(page);
-  await page.getByRole("link", { name: SETTINGS.instanceSettings }).click();
+  await openInstanceSettings(page);
 
   const choice = page.getByRole("radiogroup", { name: REDDIT_TEXT.fieldLabel });
   const was = await choice.getByRole("radio", { checked: true }).getAttribute("id");

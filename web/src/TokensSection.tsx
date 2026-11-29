@@ -4,6 +4,7 @@ import type { Token } from "../../src/core/contract/access-wire.ts";
 import { fetchTokens } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
+import { TOKENS_ID } from "./routing.ts";
 import type { Loaded } from "./settings-load-types.ts";
 import { TokenForm } from "./TokenForm.tsx";
 import { TokenList } from "./TokenList.tsx";
@@ -61,8 +62,8 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
   }, [nameRef]);
 
   return (
-    <section className="sec" aria-labelledby="tokens-title">
-      <h2 id="tokens-title" className="rd-h">
+    <section id={TOKENS_ID} className="sec" aria-labelledby="tokens-title">
+      <h2 id="tokens-title" className="rd-h" tabIndex={-1}>
         {SETTINGS.tokensTitle}
       </h2>
       <p>{SETTINGS.tokensIntro}</p>
