@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import {
   type AiRefused,
   type CliAiConnection,
@@ -50,14 +48,6 @@ async function nextCliSettings(
   } as const;
 }
 
-const StatedEffortSchema = z.object({ effort: z.string() });
-
-function statedEffort(input: Readonly<ModelSettingsInput>): string | null {
-  const stated = StatedEffortSchema.safeParse(input);
-
-  return stated.success ? stated.data.effort : null;
-}
-
 export async function nextSettings(
   ports: AiPorts,
   { sealer, saved }: Readonly<{ sealer: Sealer | null; saved: Stored | undefined }>,
@@ -88,7 +78,7 @@ export async function nextSettings(
     model: input.model,
     baseUrl,
     sealedKey: await sealer.seal(key),
-    effort: statedEffort(input),
+    effort: "effort" in input ? (input.effort ?? null) : null,
     cliChoice: "custom",
   } as const;
 }

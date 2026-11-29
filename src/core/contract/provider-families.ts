@@ -4,6 +4,7 @@ import { SECRET_INPUT_MAX } from "./secret-input.ts";
 
 export const AI_URL_MAX = 2048;
 export const AI_MODEL_MAX = 240;
+export const AI_EFFORT_MAX = 32;
 
 const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
 export const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
@@ -11,6 +12,7 @@ const CliModel = z.string().trim().max(AI_MODEL_MAX);
 const Effort = z
   .string()
   .trim()
+  .max(AI_EFFORT_MAX)
   .transform((value) => (value === "" ? undefined : value))
   .optional();
 

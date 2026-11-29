@@ -121,15 +121,18 @@ export async function runHttp<Result>(
   }
 }
 
+const EFFORT_PARAMETER = /(?:output_config\.|reasoning\.|reasoning_)effort|["'`]effort["'`]/iu;
+
 function refusesEffort(cause: unknown, effort: string | undefined): boolean {
   if (effort === undefined) return false;
 
-  if (InvalidArgumentError.isInstance(cause)) return true;
+  if (InvalidArgumentError.isInstance(cause))
+    return "argument" in cause && cause.argument === "providerOptions";
 
   return (
     APICallError.isInstance(cause) &&
     (cause.statusCode === 400 || cause.statusCode === 422) &&
-    /effort/iu.test(cause.message)
+    EFFORT_PARAMETER.test(cause.message)
   );
 }
 

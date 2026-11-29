@@ -19,6 +19,7 @@ const NOT_CHAT_PARTS: ReadonlySet<string> = new Set([
 ]);
 
 const ANTHROPIC_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const XAI_EFFORTS: ReadonlySet<string> = new Set(["none", "low", "medium", "high", "xhigh"]);
 
 const Supported = z.object({ supported: z.boolean() });
 
@@ -162,7 +163,11 @@ function xaiPage(text: string): Page | null {
     ? null
     : onePage(
         list.models.map(({ id, capabilities }) =>
-          option(id, undefined, [...new Set(capabilities?.reasoning_effort ?? [])]),
+          option(id, undefined, [
+            ...new Set(
+              (capabilities?.reasoning_effort ?? []).filter((level) => XAI_EFFORTS.has(level)),
+            ),
+          ]),
         ),
       );
 }

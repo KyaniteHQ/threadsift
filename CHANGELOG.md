@@ -4,7 +4,7 @@
 
 ### Before you update
 
-- Let a running Restore end, or cancel it, before you update. A migration adds the table `database_identity`, another adds the Topic of each Topic overview job (`jobs.topic_id`) and another lets an API Provider's AI settings store an effort, so a Restore that still runs when the update applies them ends `failed` with `other-release`.
+- Let a running Restore end, or cancel it and wait until the cancel has finished, before you update. A migration adds the table `database_identity`, another adds the Topic of each Topic overview job (`jobs.topic_id`) and another lets an API Provider's AI settings store an effort, so a Restore that still runs a phase with the release check when the update applies them ends `failed` with `other-release`.
 - Take a new Export after the update. Restore accepts only an Export of the migration the Instance runs, so it refuses an Export taken before this update.
 - Save a Note you are writing before you update. The first time you open the updated web app signed in, it deletes the Note drafts and Restore upload fingerprints that the older web app stored. A Restore upload that stopped half sent then accepts the next file you choose, so choose the same zip again.
 - On Cloudflare, an overview job that the previous Worker opens while the deploy runs has no Topic. It runs when the previous Worker claims it, and it ends without a run when the new Worker claims it. Its Topic runs again at its next Digest, at Try again, or when the owner accepts an overview-gap Proposal ([CI, releases and rollback](docs/architecture/ci-releases-and-rollback.md#the-topic-of-an-overview-job)).
