@@ -2,6 +2,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--t-body);
+  font-weight: var(--lg-w);
   line-height: var(--lh-ui);
 }
 .lg-table th,
@@ -71,7 +72,7 @@
   align-items: center;
   min-block-size: var(--row-h);
   color: var(--text);
-  font-weight: var(--dw-soft);
+  font-weight: var(--lg-link-w);
   overflow-wrap: anywhere;
   text-decoration: none;
   text-underline-offset: 2px;
