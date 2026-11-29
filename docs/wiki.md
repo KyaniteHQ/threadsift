@@ -161,7 +161,7 @@ A library change writes its Log entry in the guarded batch that commits the chan
 
 Rows come newest first by `id`, so a clock that steps back cannot reorder them. The route does not check that an entry with the cursor's `id` exists, so a cursor stays valid after its entry is deleted with an Item.
 
-A line starts with the browser's local date as `YYYY-MM-DD` and the time of day as 24-hour `HH:MM`. Both are text in a `<time>` element whose `datetime` is the UTC ISO time. The line has no `title`, because a tooltip cannot be opened by keyboard or touch.
+The page is a table, one `tbody` for each browser local day, headed by the date as `YYYY-MM-DD`. A row starts with the time of day as 24-hour `HH:MM`, text in a `<time>` element whose `datetime` is the UTC ISO time. The row has no `title`, because a tooltip cannot be opened by keyboard or touch. The Vault mirror renders its own text lines from the same entries.
 
 ### Identity
 
