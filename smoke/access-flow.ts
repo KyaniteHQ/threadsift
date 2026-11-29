@@ -251,6 +251,7 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   await page.goto("/");
   await page.route(logReads, log.hold);
   await openFromMasthead(page, LOG_PAGE.masthead);
+  await expect(page.getByText(LOG_PAGE.loading)).toBeVisible();
   await openOwnerMenu(page);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("tr.lg-row")).toHaveCount(0);
