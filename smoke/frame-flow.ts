@@ -8,9 +8,12 @@ import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-c
 
 type Target = readonly [selector: string, side: "left" | "right"];
 
-type Baseline = Readonly<{ wordmark: number; button: number }>;
+type Line = Readonly<{ wordmark: number; button: number; content: number }>;
 
-const WIDE = { width: 2560, height: 800 };
+type Scene = Readonly<{ size: Readonly<{ width: number; height: number }>; framed: boolean }>;
+
+const WIDER_THAN_THE_FRAME: Scene = { size: { width: 2560, height: 800 }, framed: true };
+const NOT_WIDER: Scene = { size: { width: 1280, height: 800 }, framed: false };
 
 const WORDMARK: Target = [".masthead .wordmark", "left"];
 const BUTTON: Target = [".masthead .om-btn", "right"];
@@ -20,6 +23,7 @@ const LIBRARY: Target = [
 ];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
+const EMPTY_HEADING: Target = [".empty h2", "left"];
 
 const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
   page.evaluate(
@@ -34,24 +38,60 @@ const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
     targets,
   );
 
+type Rule = Readonly<{ pad: number; gutter: number; width: number }>;
+
+const ruleOf = (page: Page): Promise<Rule> =>
+  page.evaluate(() => {
+    const frame = document.querySelector(".frame");
+
+    if (frame === null) throw new Error("no element matches .frame");
+
+    const probe = document.createElement("div");
+
+    probe.style.width = "var(--frame-pad)";
+    frame.append(probe);
+
+    const pad = probe.getBoundingClientRect().width;
+
+    probe.remove();
+
+    return {
+      pad,
+      gutter: Number(getComputedStyle(frame, "::after").width.replace("px", "")),
+      width: document.documentElement.clientWidth,
+    };
+  });
+
+const libOverhang = (page: Page): Promise<[number, number]> =>
+  page.evaluate(() => {
+    const box = document.querySelector(".lib")?.getBoundingClientRect();
+
+    if (box === undefined) throw new Error("no element matches .lib");
+
+    return [box.left, box.right - document.documentElement.clientWidth];
+  });
+
 async function expectEdges(
   page: Page,
   targets: readonly Target[],
-  { wordmark, button }: Baseline,
+  { wordmark, button }: Line,
+  line: number,
 ): Promise<void> {
   await expect
     .poll(() => edgesOf(page, [WORDMARK, BUTTON, ...targets]))
-    .toEqual([wordmark, button, ...targets.map(() => wordmark)]);
+    .toEqual([wordmark, button, ...targets.map(() => line)]);
 }
 
 async function expectPage(
   page: Page,
   open: () => Promise<void>,
-  baseline: Baseline,
+  line: Line,
+  more: readonly Target[] = [],
 ): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
-  await expectEdges(page, [PAGE_TITLE, PAGE_BODY], baseline);
+  await Promise.all(more.map(([selector]) => expect(page.locator(selector)).toBeVisible()));
+  await expectEdges(page, [PAGE_TITLE, PAGE_BODY, ...more], line, line.content);
 }
 
 const visit = (page: Page, path: string) => async (): Promise<void> => {
@@ -61,41 +101,108 @@ const visit = (page: Page, path: string) => async (): Promise<void> => {
 const fromMasthead = (page: Page, name: string) => (): Promise<void> =>
   openFromMasthead(page, name);
 
-async function inList(page: Page, baseline: Baseline): Promise<void> {
+async function expectListFillsWindow(page: Page, line: Line): Promise<void> {
+  await expectEdges(page, [LIBRARY], line, line.wordmark);
+  await expect.poll(() => libOverhang(page)).toEqual([0, 0]);
+}
+
+async function inList(page: Page, line: Line): Promise<void> {
   await page.goto("/");
   await pickLayout(page, LIST, "list");
   await expect(page.locator(".lib")).toBeVisible();
-  await expectEdges(page, [LIBRARY], baseline);
+  await expectListFillsWindow(page, line);
+}
+
+async function inOpenItem(page: Page, line: Line): Promise<void> {
+  await inList(page, line);
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
-  await expectEdges(page, [LIBRARY], baseline);
+  await expectListFillsWindow(page, line);
   await page.goto("/");
 }
 
+function breaksTheRule(
+  { wordmark, button, content }: Line,
+  { pad, gutter, width }: Rule,
+  { framed }: Scene,
+): string[] {
+  const problems: string[] = [];
+
+  if (wordmark !== pad) problems.push(`wordmark ${wordmark} is not the frame padding ${pad}`);
+
+  if (button !== width - gutter - pad)
+    problems.push(`last button ${button} is not ${width} - ${gutter} - ${pad}`);
+
+  if (framed ? content <= wordmark : content !== wordmark)
+    problems.push(`content ${content} against wordmark ${wordmark}, framed ${framed}`);
+
+  return problems;
+}
+
+async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
+  await page.goto("/");
+  await pickLayout(page, GRID, "grid");
+  await expect(page.locator(".lib")).toBeVisible();
+
+  let line: Line | undefined;
+
+  await expect
+    .poll(async () => {
+      const [wordmark = Number.NaN, button = Number.NaN, content = Number.NaN] = await edgesOf(
+        page,
+        [WORDMARK, BUTTON, LIBRARY],
+      );
+
+      line = { wordmark, button, content };
+
+      return breaksTheRule(line, await ruleOf(page), scene);
+    })
+    .toEqual([]);
+
+  if (line === undefined) throw new Error("the Library in Grid was never measured");
+
+  return line;
+}
+
+async function everyScreen(page: Page, scene: Scene): Promise<void> {
+  const line = await lineOfGrid(page, scene);
+
+  await expectEdges(page, [LIBRARY], line, line.content);
+  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line);
+  await expectPage(
+    page,
+    async () => {
+      await page.locator('a[href^="/topics/"]').first().click();
+    },
+    line,
+  );
+  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line);
+  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line);
+  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line);
+  await expectPage(page, visit(page, "/import"), line);
+  await expectPage(page, visit(page, "/settings"), line);
+  await expectPage(page, visit(page, "/settings/obsidian"), line);
+  await inOpenItem(page, line);
+}
+
+async function emptyScreens(page: Page, scene: Scene): Promise<void> {
+  const line = await lineOfGrid(page, scene);
+
+  await expectEdges(page, [EMPTY_HEADING], line, line.content);
+
+  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line, [EMPTY_HEADING]);
+  await inList(page, line);
+}
+
+export async function emptyScreensStayPut(page: Page): Promise<void> {
+  await atViewport(page, WIDER_THAN_THE_FRAME.size, () => emptyScreens(page, WIDER_THAN_THE_FRAME));
+  await atViewport(page, NOT_WIDER.size, () => emptyScreens(page, NOT_WIDER));
+}
+
 export async function frameStaysPut(page: Page): Promise<void> {
-  await atViewport(page, WIDE, async () => {
-    await page.goto("/");
-    await pickLayout(page, GRID, "grid");
-    await expect(page.locator(".lib")).toBeVisible();
-
-    const [wordmark = Number.NaN, button = Number.NaN] = await edgesOf(page, [WORDMARK, BUTTON]);
-    const baseline = { wordmark, button };
-
-    await expectEdges(page, [LIBRARY], baseline);
-    await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), baseline);
-    await expectPage(
-      page,
-      async () => {
-        await page.locator('a[href^="/topics/"]').first().click();
-      },
-      baseline,
-    );
-    await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), baseline);
-    await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), baseline);
-    await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), baseline);
-    await expectPage(page, visit(page, "/import"), baseline);
-    await expectPage(page, visit(page, "/settings"), baseline);
-    await expectPage(page, visit(page, "/settings/obsidian"), baseline);
-    await inList(page, baseline);
-  });
+  await atViewport(page, WIDER_THAN_THE_FRAME.size, () => everyScreen(page, WIDER_THAN_THE_FRAME));
+  await atViewport(page, NOT_WIDER.size, () => everyScreen(page, NOT_WIDER));
 }

@@ -104,7 +104,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   await test.step("every answer tells search engines not to list the Instance, and the app page carries its security headers on / and on a deep address", () =>
     expectAnswerHeaders(page));
   await test.step("set up the owner with the setup code", () => setUp(page));
-  await test.step("choose Grid and List while the library is empty", () =>
+  await test.step("choose Grid and List while the library is empty, and see the empty library and the empty Index, Highlights, Proposals and Log pages keep the wordmark, the last button and one content line", () =>
     emptyLibraryLayout(page));
   await test.step("sign out and sign in again", () => signOutAndIn(page));
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
