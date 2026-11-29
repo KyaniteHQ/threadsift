@@ -4,7 +4,6 @@ import {
   type Pane,
   type PaneBounds,
   type Saved,
-  type Tokens,
   type Widths,
   boundsOf,
   drawnWidths,
@@ -26,7 +25,6 @@ const NOTHING_SAVED: Saved = { rail: null, list: null };
 interface Mounted {
   readonly lib: HTMLElement;
   readonly app: HTMLElement;
-  readonly tokens: Tokens;
 }
 
 export class PaneSplits {
@@ -53,12 +51,11 @@ export class PaneSplits {
 
     if (app === null || tokens === null) return () => {};
 
-    this.#mounted = { lib, app, tokens };
+    this.#mounted = { lib, app };
     this.#saved = readSaved(tokens);
     this.#measure(true);
 
     const resizes = new ResizeObserver(() => {
-      this.#reread();
       this.#apply();
     });
     const unwatch = watchRailFloor(lib, app, (reread) => {
@@ -124,14 +121,10 @@ export class PaneSplits {
     };
   }
 
-  #reread(): void {
+  #bounds(): PaneBounds | null {
     const tokens = readTokens();
 
-    if (this.#mounted !== null && tokens !== null) this.#mounted = { ...this.#mounted, tokens };
-  }
-
-  #bounds(mounted: Mounted): PaneBounds {
-    return boundsOf(mounted.tokens, this.#floor.floor ?? 0);
+    return tokens === null ? null : boundsOf(tokens, this.#floor.floor ?? 0);
   }
 
   #measure(reread: boolean): void {
@@ -139,10 +132,11 @@ export class PaneSplits {
   }
 
   #apply(): void {
-    if (this.#mounted === null) return;
+    const bounds = this.#bounds();
+
+    if (this.#mounted === null || bounds === null) return;
 
     const { lib, app } = this.#mounted;
-    const bounds = this.#bounds(this.#mounted);
     const drawn = drawnWidths(this.#saved, bounds, lib.clientWidth);
     this.#drawn = drawn;
 
@@ -162,18 +156,20 @@ export class PaneSplits {
   }
 
   #adopt(): void {
-    if (this.#mounted === null || this.#drag.active !== null) return;
+    const tokens = readTokens();
 
-    this.#saved = readSaved(this.#mounted.tokens);
+    if (this.#mounted === null || tokens === null || this.#drag.active !== null) return;
+
+    this.#saved = readSaved(tokens);
     this.#apply();
   }
 
   #widthFor(pane: Pane, wanted: number): number {
-    if (this.#mounted === null) return this.#drawn[pane];
+    const bounds = this.#bounds();
 
-    const room = this.#mounted.lib.clientWidth;
+    if (this.#mounted === null || bounds === null) return this.#drawn[pane];
 
-    return widthOf(pane, wanted, this.#bounds(this.#mounted), room, this.#drawn.rail);
+    return widthOf(pane, wanted, bounds, this.#mounted.lib.clientWidth, this.#drawn.rail);
   }
 
   #setSaved(pane: Pane, width: number | null): void {
@@ -203,8 +199,12 @@ export class PaneSplits {
 
     this.#measure(true);
 
+    const bounds = this.#bounds();
+
+    if (bounds === null) return;
+
     const room = this.#mounted.lib.clientWidth;
-    const range = rangeOf(pane, this.#bounds(this.#mounted), room, this.#drawn.rail);
+    const range = rangeOf(pane, bounds, room, this.#drawn.rail);
     const wanted = keyedWidth(event, this.#drawn[pane], range);
 
     if (wanted === null) return;
