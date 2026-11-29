@@ -1,0 +1,66 @@
+import { type Page, expect } from "@playwright/test";
+
+import { ADD_LABEL, CLEAR_SEARCH, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
+import { itemDetail, savedItem } from "./saved-item.ts";
+
+const NO_MATCH = "no item holds this text";
+
+export interface SavedPage {
+  readonly link: string;
+  readonly title: string;
+  readonly text: string;
+  readonly sentence: string;
+}
+
+export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Promise<void> {
+  await savedItem(page.request, {
+    url: saved.link,
+    page: { markdown: saved.text, title: saved.title, author: "Ada Example" },
+  });
+  await page.reload();
+  await page
+    .locator("article.it")
+    .filter({ hasText: saved.title })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page.locator(".reader")).toContainText(saved.sentence);
+}
+
+export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPage>): Promise<void> {
+  const reader = page.locator(".reader");
+  const title = reader.locator(".rd-title");
+  const clear = page.getByRole("button", { name: CLEAR_SEARCH });
+  const id = Number(new URL(page.url()).pathname.split("/").at(-1));
+  const address = new RegExp(`/items/${String(id)}$`, "u");
+  const readState = async () => (await itemDetail(page.request, id)).readState;
+  const before = await readState();
+
+  await expect(title).toHaveText(open.title);
+  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NO_MATCH);
+  await expect(clear).toBeVisible();
+  await expect(reader).toHaveCount(0);
+  await expect(page.locator(".reader-ph")).toBeVisible();
+  await expect(page).toHaveURL(address);
+
+  await clear.focus();
+  await page.keyboard.press("m");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".reader-ph")).toBeVisible();
+  await expect(page).toHaveURL(address);
+
+  await page.getByRole("textbox", { name: PASTE_LABEL }).fill(open.link);
+  await page.getByRole("button", { name: ADD_LABEL }).click();
+  await expect(title).toHaveText(open.title);
+  await expect(clear).toBeVisible();
+  expect(await readState()).toBe(before);
+  await page.locator(".reader").focus();
+  await page.keyboard.press("m");
+  await expect.poll(readState).not.toBe(before);
+  await page.keyboard.press("m");
+  await expect.poll(readState).toBe(before);
+
+  await clear.click();
+  await expect(title).toHaveText(open.title);
+  await expect(page).toHaveURL(address);
+}

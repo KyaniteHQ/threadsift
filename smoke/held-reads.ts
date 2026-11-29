@@ -28,3 +28,16 @@ export async function holdListRead(route: Route): Promise<void> {
 
   await route.fallback();
 }
+
+export function heldGet() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  return {
+    release: resolve,
+    hold: async (route: Route): Promise<void> => {
+      if (route.request().method() === "GET") await promise;
+
+      await route.fallback();
+    },
+  };
+}

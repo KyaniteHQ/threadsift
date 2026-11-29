@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import type { Resume } from "../../src/core/contract/import-list.ts";
 import { Alert } from "./Alert.tsx";
 import type { Outcome, Progress } from "./import-run.ts";
@@ -19,6 +21,7 @@ interface Action {
   readonly label: string;
   readonly accent: boolean;
   readonly press: (() => void) | null;
+  readonly reason: string | null;
 }
 
 function startLabel(resume: Resume): string {
@@ -91,30 +94,42 @@ function lineOf(check: Check, run: RunState, total: number): string | null {
 
   if (run.phase === "ended") return endedLine(run.outcome, total);
 
-  if (check.status === "checking") return IMPORT.checking;
-
   return check.status === "ready" ? resumeLine(check.resume, total) : null;
 }
 
-function actionOf(
-  check: Check,
-  run: RunState,
-  links: readonly string[],
-  runner: ImportRun,
-  retry: () => void,
-): Action {
+function waitingAction(reason: string): Action {
+  return { label: IMPORT.start, accent: true, press: null, reason };
+}
+
+interface ActionInputs {
+  readonly check: Check;
+  readonly run: RunState;
+  readonly links: readonly string[];
+  readonly runner: ImportRun;
+  readonly retry: () => void;
+  readonly reading: boolean;
+}
+
+function pendingAction({ check, run, runner, retry, reading }: Readonly<ActionInputs>) {
   if (run.phase === "running") {
     return run.stopping
-      ? { label: IMPORT.stopping, accent: false, press: null }
-      : { label: IMPORT.stop, accent: false, press: runner.stop };
+      ? { label: IMPORT.stopping, accent: false, press: null, reason: null }
+      : { label: IMPORT.stop, accent: false, press: runner.stop, reason: null };
   }
 
-  if (check.status === "failed") return { label: IMPORT.retry, accent: true, press: retry };
+  if (reading) return waitingAction(IMPORT.reading);
 
-  if (check.status !== "ready") return { label: IMPORT.start, accent: true, press: null };
+  if (check.status === "failed") {
+    return { label: IMPORT.retry, accent: true, press: retry, reason: null };
+  }
 
-  const { name, resume } = check;
+  return check.status === "none" ? waitingAction(IMPORT.startNeedsLinks) : null;
+}
 
+function readyAction(
+  { run, links, runner }: Readonly<ActionInputs>,
+  { name, resume }: Readonly<Extract<Check, { status: "ready" }>>,
+): Action {
   if (run.phase === "ended") {
     const { ending, seen, counts, uncounted } = run.outcome;
     const again = ending === "finished" || ending === "complete";
@@ -129,6 +144,7 @@ function actionOf(
           again ? { ...NOT_STARTED, seen: COMPLETE } : { counts, uncounted, seen },
         );
       },
+      reason: null,
     };
   }
 
@@ -138,43 +154,54 @@ function actionOf(
     press: () => {
       runner.start(links, name, { ...NOT_STARTED, seen: resume });
     },
+    reason: null,
   };
 }
 
-export function RunSection({
+function actionOf(inputs: Readonly<ActionInputs>): Action {
+  const { check } = inputs;
+
+  return (
+    pendingAction(inputs) ??
+    (check.status === "ready" ? readyAction(inputs, check) : waitingAction(IMPORT.checking))
+  );
+}
+
+export function RunAction(props: Readonly<ActionInputs>) {
+  const reasonId = useId();
+  const action = actionOf(props);
+
+  return (
+    <div className="imp-actions">
+      <button
+        type="button"
+        className={action.accent ? "btn btn-acc" : "btn"}
+        aria-disabled={action.press === null}
+        aria-describedby={action.reason === null ? undefined : reasonId}
+        onClick={action.press ?? undefined}
+      >
+        {action.label}
+      </button>
+      {action.reason === null ? null : (
+        <p id={reasonId} className="fld-help">
+          {action.reason}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function RunStatus({
   check,
-  links,
   run,
-  runner,
-  retry,
-}: Readonly<{
-  check: Check;
-  links: readonly string[];
-  run: RunState;
-  runner: ImportRun;
-  retry: () => void;
-}>) {
-  const total = links.length;
-  const idle = check.status === "none";
-  const action = idle ? null : actionOf(check, run, links, runner, retry);
+  total,
+}: Readonly<{ check: Check; run: RunState; total: number }>) {
   const progress = progressOf(run);
   const alert = alertOf(check, run, total);
   const line = lineOf(check, run, total);
 
   return (
-    <div className="sec imp-run" data-idle={idle}>
-      {action === null ? null : (
-        <div className="imp-actions">
-          <button
-            type="button"
-            className={action.accent ? "btn btn-acc" : "btn"}
-            aria-disabled={action.press === null}
-            onClick={action.press ?? undefined}
-          >
-            {action.label}
-          </button>
-        </div>
-      )}
+    <div className="sec imp-run" data-idle={progress === null && alert === null && line === null}>
       {progress === null ? null : <Meter progress={progress} total={total} />}
       <Alert text={alert} />
       <output className="imp-status">

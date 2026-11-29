@@ -255,6 +255,7 @@ On the owner's container Instance, all six Provider task kinds (`digest`, `topic
 Not verified:
 
 - Whether two sends for one task wake two bot runs. The lifecycle assumes at-least-once delivery and accepts the first valid answer.
+- How long a Grok Bot shell call may run before it is stopped, and whether a stopped call sends SIGTERM first. The bot script waits 20 seconds for a task's lock (`TASK_LOCK_WAIT`), a guess.
 - The bot's concurrency, run length and token use per task ([AI tasks and Providers](ai-tasks-and-providers.md), Grok Bot), whether it can cancel a run (after the deadline included), and its webhook body size limit.
 - Settings Verify through the result route against a real bot. Its 60-second wait (`VERIFY_WAIT_MS`), the in-flight cap of 10 (`GROK_BOT_IN_FLIGHT`) and the 1-hour deadline are choices without measurements.
 - The Queue wake after a result on the Worker.

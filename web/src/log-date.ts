@@ -8,8 +8,24 @@ export function localDate(at: number): string {
   return calendarDate(new Date(at));
 }
 
-export function localStamp(at: number): string {
+export function localTime(at: number): string {
   const day = new Date(at);
 
-  return `${calendarDate(day)} ${pad(day.getHours())}:${pad(day.getMinutes())}`;
+  return `${pad(day.getHours())}:${pad(day.getMinutes())}`;
+}
+
+export function daysOf<Row extends Readonly<{ at: number }>>(
+  rows: readonly Row[],
+): readonly (readonly [string, readonly Row[]])[] {
+  const days = new Map<string, Row[]>();
+
+  for (const row of rows) {
+    const date = localDate(row.at);
+    const day = days.get(date);
+
+    if (day === undefined) days.set(date, [row]);
+    else day.push(row);
+  }
+
+  return [...days];
 }
