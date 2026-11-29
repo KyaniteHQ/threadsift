@@ -4,7 +4,7 @@
 .imp-form {
   display: flex;
   flex-direction: column;
-  max-inline-size: var(--import-form-w);
+  max-inline-size: var(--measure-help);
 }
 .imp-part {
   display: flex;
@@ -90,16 +90,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  max-inline-size: var(--measure-help);
   padding: var(--s3) var(--s4);
   border: var(--hw) solid var(--line-2);
   border-radius: var(--r2);
   background: var(--surface);
-}
-.imp-notice {
-  max-inline-size: var(--import-form-w);
-}
-.imp-notice .fl-link {
-  padding-inline: 0;
 }
 .imp-lines {
   display: flex;

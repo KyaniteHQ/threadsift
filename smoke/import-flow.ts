@@ -22,8 +22,14 @@ export async function importList(page: Page): Promise<void> {
 
   const start = page.getByRole("button", { name: IMPORT.start });
 
+  await expect(page.getByText(IMPORT.boxLabel, { exact: true })).toBeVisible();
+  await expect(page.getByText(IMPORT.boxHint, { exact: true })).toBeVisible();
+  await expect(page.getByText(IMPORT.fileLabel, { exact: true })).toBeVisible();
+  await expect(page.getByText(IMPORT.fileHint, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: IMPORT.fileButton })).toBeVisible();
   await expect(start).toBeVisible();
   await expect(start).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByText(IMPORT.startNeedsLinks, { exact: true })).toBeVisible();
   await expect(start).toHaveAccessibleDescription(IMPORT.startNeedsLinks);
   await importBox(page).fill(IMPORT_LIST.join("\n"));
   await expect(start).not.toHaveAttribute("aria-disabled", "true");
@@ -54,7 +60,7 @@ export async function startStaleList(page: Page): Promise<void> {
   await stale.goto("/import");
   await importBox(stale).fill(STALE_LIST.join("\n"));
   const staleStart = stale.getByRole("button", { name: IMPORT.start });
-  await expect(staleStart).toBeVisible();
+  await expect(staleStart).not.toHaveAttribute("aria-disabled", "true");
 
   await page.goto("/import");
   await importBox(page).fill(STALE_LIST.join("\n"));

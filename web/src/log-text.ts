@@ -35,7 +35,7 @@ export const LOG_CHANGES = {
   ingest: "Digest added",
   digest: "Digest replaced",
   topic: "Topic created",
-  overview: "Overview rewritten",
+  overview: "Overview written",
   related: "Related items picked",
   merge: "Tag merged",
   "merge-topic": "Topic merged",

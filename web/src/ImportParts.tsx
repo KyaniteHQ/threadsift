@@ -39,9 +39,7 @@ function Skipped({ reason, skipped }: Readonly<{ reason: SkipReason; skipped: Sk
 }
 
 function readyText(count: number, ran: boolean): string | null {
-  if (count === 0) return IMPORT.noLinks;
-
-  return ran ? null : readyLabel(count);
+  return count === 0 || ran ? null : readyLabel(count);
 }
 
 function Summary({ list, ran }: Readonly<{ list: ImportList; ran: boolean }>) {
@@ -60,7 +58,7 @@ function Summary({ list, ran }: Readonly<{ list: ImportList; ran: boolean }>) {
   );
 }
 
-function FilePart({ locked, input }: Readonly<{ locked: boolean; input: ImportInput }>) {
+export function FilePart({ locked, input }: Readonly<{ locked: boolean; input: ImportInput }>) {
   const { choose, fileFailed } = input;
   const labelId = useId();
   const hintId = useId();
@@ -99,7 +97,7 @@ function FilePart({ locked, input }: Readonly<{ locked: boolean; input: ImportIn
   );
 }
 
-function PastePart({
+export function PastePart({
   input,
   list,
   locked,
@@ -145,25 +143,6 @@ function PastePart({
       />
       <Summary list={list} ran={ran} />
       {children}
-    </div>
-  );
-}
-
-export function ListSection({
-  input,
-  locked,
-  ...paste
-}: Readonly<{
-  input: ImportInput;
-  list: ImportList;
-  locked: boolean;
-  ran: boolean;
-  children: ReactNode;
-}>) {
-  return (
-    <div className="imp-form">
-      <PastePart input={input} locked={locked} {...paste} />
-      <FilePart locked={locked} input={input} />
     </div>
   );
 }
