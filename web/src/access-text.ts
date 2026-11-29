@@ -110,7 +110,8 @@ export const SETTINGS = {
   scopeReddit: "Reddit",
   scopeHintRead:
     "Searches and opens items, topic pages, the Index, the Log, the Proposals page, the Highlights page and stored images.",
-  scopeHintAdd: "Saves one link or a batch of links.",
+  scopeHintAdd:
+    "Saves one link or a batch of links. Reports the Threadsift bot’s version to this instance.",
   scopeHintDigest:
     "Queues a digest or topic page overview again. With Add, a token can also send its own digest with a link.",
   scopeHintDelete: "Removes an item.",

@@ -1,5 +1,6 @@
 import { fetchTokens } from "./access-api.ts";
 import { fetchAiSettings } from "./ai-api.ts";
+import { fetchBotUpdate } from "./bot-update-api.ts";
 import { fetchExportStatus } from "./export-api.ts";
 import { fetchGithubSettings } from "./github-api.ts";
 import { fetchGrokBotSettings } from "./grok-bot-api.ts";
@@ -21,10 +22,11 @@ async function settled<View>(
 }
 
 export async function readSettings(signal: AbortSignal): Promise<SettingsLoad> {
-  const [ai, backup, github, grokBot, obsidian, reddit, redditAccount, tokens, x] =
+  const [ai, backup, botUpdate, github, grokBot, obsidian, reddit, redditAccount, tokens, x] =
     await Promise.all([
       settled(fetchAiSettings, signal),
       settled(fetchExportStatus, signal),
+      settled(fetchBotUpdate, signal),
       settled(fetchGithubSettings, signal),
       settled(fetchGrokBotSettings, signal),
       settled(fetchObsidian, signal),
@@ -34,5 +36,5 @@ export async function readSettings(signal: AbortSignal): Promise<SettingsLoad> {
       settled(fetchXSettings, signal),
     ]);
 
-  return { ai, backup, github, grokBot, obsidian, reddit, redditAccount, tokens, x };
+  return { ai, backup, botUpdate, github, grokBot, obsidian, reddit, redditAccount, tokens, x };
 }

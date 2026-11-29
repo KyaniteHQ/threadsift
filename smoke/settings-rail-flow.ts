@@ -8,7 +8,7 @@ import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
 import { BOT_STATES, X_TEXT } from "../web/src/x-text.ts";
 import { atPhoneWidth, atViewport, expectNoSidewaysScroll, expectTarget } from "./screen-checks.ts";
 
-const SECTION_COUNT = 10;
+const SECTION_COUNT = 11;
 
 const SHORT_WINDOW = { width: 844, height: 390 };
 

@@ -151,6 +151,14 @@ export async function parsedFrom<Parsed>(
   return parsedBody(await callOk(method, path, options), schema);
 }
 
+export async function resultFrom<Result>(
+  method: Method,
+  path: string,
+  schema: ZodType<{ result: Result }>,
+): Promise<Result> {
+  return (await parsedFrom(method, path, schema)).result;
+}
+
 export async function parsedOrNull<Parsed>(
   method: Method,
   path: string,

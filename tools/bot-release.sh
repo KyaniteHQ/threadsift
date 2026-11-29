@@ -5,6 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 bot="$root/bot"
 skill="$bot/skills/threadsift/SKILL.md"
 sums="$bot/SHA256SUMS"
+manifest="$bot/RELEASE.sha256"
+expected="$root/src/features/bot/core/expected-bot-release.ts"
 mode="${1:-refresh}"
 
 computed_sums() {
@@ -12,12 +14,60 @@ computed_sums() {
   (cd "$bot/scripts" && sha256sum threadsift.sh)
 }
 
+released_path() {
+  case "$1" in
+    SKILL.md) echo skills/threadsift/SKILL.md ;;
+    threadsift.sh) echo scripts/threadsift.sh ;;
+    threadsift-*.md) echo "routines/$1" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+computed_manifest() {
+  local name digest
+  for name in CHANGELOG.md SKILL.md setup.md threadsift-bookmarks.md threadsift-webhook.md threadsift.sh update.md; do
+    digest="$(sha256sum < "$bot/$(released_path "$name")")" || return 1
+    printf '%s  %s\n' "${digest%% *}" "$name"
+  done
+}
+
+digest_of() {
+  local digest
+  digest="$(sha256sum)" || return 1
+  printf '%s' "${digest%% *}"
+}
+
+manifest_hash() {
+  digest_of < "$manifest"
+}
+
+computed_manifest_hash() {
+  local lines
+  lines="$(computed_manifest)" || return 1
+  printf '%s\n' "$lines" | digest_of
+}
+
+manifest_hash_at() {
+  git -C "$root" cat-file -e "$1:bot/RELEASE.sha256" 2> /dev/null || { printf none; return 0; }
+  git -C "$root" show "$1:bot/RELEASE.sha256" | digest_of
+}
+
+manifest_written() {
+  local lines
+  lines="$(computed_manifest)" || { echo "a released file of bot/ is missing" >&2; return 1; }
+  printf '%s\n' "$lines" > "$manifest"
+}
+
+numbered() {
+  [[ "$(< "$bot/VERSION")" =~ ^(0|[1-9][0-9]{0,8})$ ]] || { echo "bot/VERSION must hold a whole number with no leading zero" >&2; exit 1; }
+}
+
 pinned() {
   grep -o "$1=[^ ;]*" "$skill" | head -n 1 | cut -d= -f2
 }
 
 sums_hash() {
-  sha256sum "$sums" | cut -d' ' -f1
+  digest_of < "$sums"
 }
 
 sums_at() {
@@ -47,6 +97,16 @@ released_tag() {
   echo "$tag"
 }
 
+expected_module() {
+  printf 'export const EXPECTED_BOT_RELEASE = {\n  tag: "%s",\n  manifestSha256: "%s",\n} as const;\n' \
+    "$(pinned TAG)" "$(manifest_hash)"
+}
+
+expected_written() {
+  mkdir -p "$(dirname "$expected")"
+  expected_module > "$expected"
+}
+
 pin() {
   local tag="$1" hash="$2"
   sed -E -i "s/TAG=[^ ;]+ SUMS_SHA256=[^ ;]+/TAG=$tag SUMS_SHA256=$hash/" "$skill"
@@ -54,35 +114,58 @@ pin() {
 
 case "$mode" in
   refresh)
+    numbered
     tag="$(released_tag)"
-    if [[ -n "$tag" && "$(computed_sums)" != "$(sums_at "$tag")" ]]; then
-      echo "a hashed file changed after $tag; run tools/bot-release.sh release" >&2
+    if [[ -n "$tag" && ( "$(computed_sums | digest_of)" != "$(sums_at "$tag" | digest_of)" || "$(computed_manifest_hash)" != "$(manifest_hash_at "$tag")" ) ]]; then
+      echo "a released file changed after $tag; run tools/bot-release.sh release" >&2
       exit 1
     fi
     computed_sums > "$sums"
     pin "$(pinned TAG)" "$(sums_hash)"
+    manifest_written
+    expected_written
     ;;
   release)
+    numbered
     version=$(( $(< "$bot/VERSION") + 1 ))
     echo "$version" > "$bot/VERSION"
     computed_sums > "$sums"
     pin "bot-v$version" "$(sums_hash)"
     sed -E -i "s/^## Unreleased$/## Unreleased\n\n## bot-v$version/" "$bot/CHANGELOG.md"
+    manifest_written
+    expected_written
     echo "bot-v$version"
     ;;
   check)
+    numbered
     version="$(< "$bot/VERSION")"
     tag="$(pinned TAG)"
+    [[ "$tag" =~ ^bot-v(0|[1-9][0-9]{0,8})$ ]] || { echo "SKILL.md pins $tag, which is not a bot-v<N> tag" >&2; exit 1; }
     [[ "$tag" == "bot-v$version" ]] || { echo "SKILL.md pins tag $tag but bot/VERSION is $version" >&2; exit 1; }
-    [[ "$(computed_sums)" == "$(< "$sums")" ]] || { echo "bot/SHA256SUMS does not match setup.md, update.md and scripts/threadsift.sh; run tools/bot-release.sh" >&2; exit 1; }
+    [[ "$(computed_sums | digest_of)" == "$(sums_hash)" ]] || { echo "bot/SHA256SUMS does not match setup.md, update.md and scripts/threadsift.sh; run tools/bot-release.sh" >&2; exit 1; }
     [[ "$(pinned SUMS_SHA256)" == "$(sums_hash)" ]] || { echo "SKILL.md pins another SHA256SUMS hash; run tools/bot-release.sh" >&2; exit 1; }
     tag="$(released_tag)"
     if [[ -n "$tag" ]]; then
-      [[ "$(sums_at "$tag" | sha256sum | cut -d' ' -f1)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
+      [[ "$(sums_at "$tag" | digest_of)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
+      [[ "$(manifest_hash_at "$tag")" == "$(manifest_hash)" ]] || { echo "a released file changed after $tag, so no bot can install it; run tools/bot-release.sh release" >&2; exit 1; }
     fi
+    [[ "$(computed_manifest_hash)" == "$(manifest_hash)" ]] || { echo "bot/RELEASE.sha256 does not match the released files of bot/; run tools/bot-release.sh" >&2; exit 1; }
+    [[ -f "$expected" && "$(expected_module)" == "$(< "$expected")" ]] || { echo "the bot release the Instance expects is not the tag and hashes of bot/; run tools/bot-release.sh" >&2; exit 1; }
+    ;;
+  published)
+    tag="$(pinned TAG)"
+    status=0
+    git -C "$root" ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1 || status=$?
+    case "$status" in
+      0) ;;
+      2) echo "the bot release $tag that this Instance expects is not tagged on origin; push the tag before releasing the Instance" >&2; exit 1 ;;
+      *) echo "could not look up the tag $tag on origin (git exit $status), so the release state is unknown" >&2; exit 1 ;;
+    esac
+    git -C "$root" fetch --quiet --depth=1 origin "refs/tags/$tag" > /dev/null 2>&1 || { echo "could not fetch the tag $tag from origin" >&2; exit 1; }
+    [[ "$(manifest_hash_at FETCH_HEAD)" == "$(manifest_hash)" ]] || { echo "the tag $tag on origin holds other released files than bot/RELEASE.sha256 names" >&2; exit 1; }
     ;;
   *)
-    echo "usage: tools/bot-release.sh [refresh|release|check]" >&2
+    echo "usage: tools/bot-release.sh [refresh|release|check|published]" >&2
     exit 64
     ;;
 esac
