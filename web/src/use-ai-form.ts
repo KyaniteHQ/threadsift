@@ -13,6 +13,7 @@ import { type AiView, saveAiSettings, verifyAi } from "./ai-api.ts";
 import { modelRefusal, settingsInput } from "./ai-form-input.ts";
 import { AI_TEXT, CLI_TEXT, rejectedSentence, signedOutSentence } from "./ai-text.ts";
 import { filled } from "./filled.ts";
+import { effortToSend } from "./model-levels.ts";
 import { useAiFields } from "./use-ai-fields.ts";
 import { type AiPhase, type Outcome, useAiPhase } from "./use-ai-phase.ts";
 import { useConnect } from "./use-connect.ts";
@@ -195,6 +196,8 @@ function useSave(
       return;
     }
 
+    const sentEffort = effortToSend(fields);
+
     run("saving", async (): Promise<Outcome> => {
       const response = await saveAiSettings(settingsInput(fields));
 
@@ -202,6 +205,7 @@ function useSave(
         return { kind: "error", text: failureText(response, provider, view.publicOnly) };
 
       saved(response);
+      fields.effort.set(sentEffort);
       clearKey();
 
       return { kind: "ok", text: AI_TEXT.saved };

@@ -115,18 +115,19 @@ function useModelSwap(fields: Fields, listed: boolean, typed: boolean) {
 function useChooseModel(fields: Fields, listed: Listed | null) {
   const { changeModel, effort, provider } = fields;
   const cli = isCliProvider(provider);
+  const chosen = effortToSend(fields);
 
   return useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const { value } = event.target;
       const levels =
         listed === null || value === ANOTHER_MODEL ? undefined : effortsFor(listed, value);
-      const kept = levels === undefined ? cli : levels.includes(effort.value);
+      const kept = levels === undefined ? cli : levels.includes(chosen);
 
       changeModel(event);
       if (!kept) effort.set("");
     },
-    [changeModel, effort, listed, cli],
+    [changeModel, effort, listed, cli, chosen],
   );
 }
 
@@ -244,8 +245,6 @@ export function EffortPicker({ fields, kind, marked, disabled, help }: PickerPro
     list,
     input: fields.effort.ref,
   });
-
-  if (levels === undefined && !isCliProvider(fields.provider)) return null;
 
   if (levels === undefined)
     return (

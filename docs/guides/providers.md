@@ -44,7 +44,9 @@ Anthropic, xAI and OpenRouter show an **Effort** list under **Model**, with **Mo
 | OpenAI, OpenAI-compatible URL | Not reported per model | Nothing. OpenAI documents `reasoning.effort` and says the supported values depend on the model ([Reasoning](https://developers.openai.com/api/docs/guides/reasoning)), but its list answers no levels. |
 
 - A model whose list entry reports no levels shows no Effort list. Choosing another model, or typing a model name with **Other…**, clears a level the new model does not report.
-- If the Provider answers that it refuses the level, **Verify** and **Save** say so in one line. Choose **Model default** or another level and save again.
+- **Save** does not ask the Provider, so it accepts a level the Provider has stopped reporting. **Verify**, and the next AI task, show a refusal: **Verify** says so in one line, and a Digest that meets it fails with **Try again**. Press **Verify** after you save a level. To clear a refused level, type a model name in **Model** and save again, or choose **Model default** when the Effort list shows.
+- A higher level can raise what the Provider bills. Anthropic ties effort to the tokens Claude spends ([Effort](https://platform.claude.com/docs/en/build-with-claude/effort)), xAI bills reasoning tokens as part of the consumption ([Reasoning](https://docs.x.ai/developers/model-capabilities/text/reasoning)), and OpenRouter charges reasoning tokens as output tokens and counts them against the output limit ([Reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)). A long reasoning can leave no room for the answer, and the Digest then ends as `cut-off`.
+- **none** and **Model default** differ. **none** is a level that xAI and OpenRouter report for some models, and it turns reasoning off. **Model default** sends no effort setting, so the Provider runs the model's own default, which can reason.
 - **Connect** for OpenRouter saves the key and the Model, not the Effort. Choose the Effort and press **Save** after connecting.
 
 ## Use Claude Code on the container

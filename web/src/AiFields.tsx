@@ -2,6 +2,7 @@ import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
 import {
   AI_URL_MAX,
+  AI_EFFORT_MAX,
   AI_MODEL_MAX,
   PROVIDERS,
   CliChoiceSchema,
@@ -36,7 +37,7 @@ const FIELD_KINDS = {
     required: true,
     maxLength: AI_MODEL_MAX,
   },
-  effort: { name: "effort", type: "text", autoComplete: "off" },
+  effort: { name: "effort", type: "text", autoComplete: "off", maxLength: AI_EFFORT_MAX },
   key: { name: "key", type: "password", autoComplete: "new-password", maxLength: SECRET_INPUT_MAX },
 } as const;
 
