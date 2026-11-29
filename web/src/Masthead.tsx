@@ -14,23 +14,19 @@ export function Masthead({
 }: Readonly<{ inert?: boolean; hidden?: boolean }>) {
   const shell = useShell();
   const { look, place, path } = shell;
-  const bar = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const compact = useCompactMasthead(bar, look.narrow);
   const panels = useMastheadPanels(inert ? null : path);
 
   return (
-    <header
-      ref={bar}
-      className="masthead"
-      inert={inert}
-      data-covered={hidden || undefined}
-      data-compact={compact || undefined}
-    >
-      <MastheadBrand home={place === "library"} />
-      <PrimaryNav place={place} path={path} className="mh-nav" />
-      <div className="mh-end">
-        <LookPanel look={look} panel={panels.look} />
-        <OwnerMenu shell={shell} compact={compact} panel={panels.menu} />
+    <header className="masthead" inert={inert} data-covered={hidden || undefined}>
+      <div ref={bar} className="mh-row" data-compact={compact || undefined}>
+        <MastheadBrand home={place === "library"} />
+        <PrimaryNav place={place} path={path} className="mh-nav" />
+        <div className="mh-end">
+          <LookPanel look={look} panel={panels.look} />
+          <OwnerMenu shell={shell} compact={compact} panel={panels.menu} />
+        </div>
       </div>
     </header>
   );

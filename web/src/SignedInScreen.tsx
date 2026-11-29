@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 
 import { HighlightsPage } from "./HighlightsPage.tsx";
 import { IndexPage } from "./IndexPage.tsx";
@@ -10,7 +10,6 @@ import type { SignedInState } from "./screens.ts";
 import { type Place, ShellContext } from "./shell-context.ts";
 import { TopicPage } from "./TopicPage.tsx";
 import type { Look } from "./use-root.ts";
-import { useScrollbarWidth } from "./use-scrollbar-width.ts";
 
 function placeOf(screen: SignedInState): Place | null {
   switch (screen.name) {
@@ -64,9 +63,6 @@ export function SignedInScreen({
 }: Readonly<Parameters<typeof SignedInContent>[0] & { loggedOut: () => void }>) {
   const { screen, look, route } = content;
   const { navigate, path } = route;
-  const frame = useRef<HTMLDivElement>(null);
-
-  useScrollbarWidth(frame);
 
   const signedOut = useCallback(() => {
     navigate(LIBRARY_PATH);
@@ -78,7 +74,7 @@ export function SignedInScreen({
 
   return (
     <ShellContext value={shell}>
-      <div ref={frame} className="frame">
+      <div className="frame">
         <ModuleBoundary>
           <SignedInContent {...content} />
         </ModuleBoundary>
