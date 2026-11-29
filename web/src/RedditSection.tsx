@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
 import { Alert } from "./Alert.tsx";
@@ -7,7 +7,9 @@ import { RadioChoice } from "./RadioChoice.tsx";
 import { saveRedditSettings } from "./reddit-api.ts";
 import { REDDIT_TEXT } from "./reddit-text.ts";
 import { ArchiveFillContext, REDDIT_ACCOUNT_SECTION } from "./RedditAccountSection.tsx";
+import { SectionList } from "./SectionList.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
+import { type SectionEntry, linksOf } from "./settings-part.ts";
 import { useSaveOnPick } from "./use-save-on-pick.ts";
 
 const saveArchiveFill = (archiveFill: boolean) => saveRedditSettings({ archiveFill });
@@ -72,7 +74,27 @@ const REDDIT_SECTION: SectionSpec<RedditSettings> = {
   Form: ArchiveFillRow,
 };
 
-export const REDDIT_SECTIONS = [REDDIT_SECTION, REDDIT_ACCOUNT_SECTION];
+interface RedditState {
+  readonly loaded: SettingsLoad;
+  readonly picked: (view: RedditSettings) => void;
+}
+
+const REDDIT_ENTRIES: readonly SectionEntry<RedditState>[] = [
+  {
+    link: REDDIT_SECTION,
+    draw: ({ loaded, picked }) => (
+      <LoadedSection {...REDDIT_SECTION} initial={loaded.reddit} after={picked} />
+    ),
+  },
+  {
+    link: REDDIT_ACCOUNT_SECTION,
+    draw: ({ loaded }) => (
+      <LoadedSection {...REDDIT_ACCOUNT_SECTION} initial={loaded.redditAccount} />
+    ),
+  },
+];
+
+export const REDDIT_SECTIONS = linksOf(REDDIT_ENTRIES);
 
 export function RedditSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
   const { reddit } = loaded;
@@ -84,12 +106,11 @@ export function RedditSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
     setArchiveFill(view.archiveFill);
   }, []);
 
+  const state = useMemo(() => ({ loaded, picked }), [loaded, picked]);
+
   return (
-    <>
-      <LoadedSection {...REDDIT_SECTION} initial={reddit} after={picked} />
-      <ArchiveFillContext value={archiveFill}>
-        <LoadedSection {...REDDIT_ACCOUNT_SECTION} initial={loaded.redditAccount} />
-      </ArchiveFillContext>
-    </>
+    <ArchiveFillContext value={archiveFill}>
+      <SectionList entries={REDDIT_ENTRIES} state={state} />
+    </ArchiveFillContext>
   );
 }

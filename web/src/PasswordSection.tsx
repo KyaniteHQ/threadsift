@@ -10,8 +10,6 @@ import { SwapButton } from "./SwapButton.tsx";
 import { useField, useSubmit } from "./use-form.ts";
 import { useLock } from "./use-lock.ts";
 
-export const PASSWORD_ID = "password";
-
 function usePasswordChange() {
   const current = useField();
   const next = useField();
@@ -59,6 +57,8 @@ function usePasswordChange() {
 
   return { current, next, confirm, lock, visibility, outcome, ...useSubmit(run, lock.locked) };
 }
+
+const PASSWORD_ID = "password";
 
 export const PASSWORD_LINK = { id: PASSWORD_ID, title: PASSWORD.title };
 

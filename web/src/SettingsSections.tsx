@@ -2,7 +2,7 @@ import { Fragment } from "react";
 
 import { BACKUP_SECTION } from "./BackupSection.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
-import { OBSIDIAN_SECTION } from "./ObsidianSection.tsx";
+import { OBSIDIAN_SECTION, ObsidianSection } from "./ObsidianSection.tsx";
 import { PASSWORD_LINK, PasswordSection } from "./PasswordSection.tsx";
 import { PROVIDER_LINKS, ProviderSections } from "./ProviderSections.tsx";
 import { REDDIT_SECTIONS, RedditSections } from "./RedditSection.tsx";
@@ -17,7 +17,7 @@ const SETTINGS_PARTS: readonly SettingsPart[] = [
   { links: [TOKENS_LINK], draw: ({ tokens }) => <TokensSection initial={tokens} /> },
   {
     links: [OBSIDIAN_SECTION],
-    draw: ({ obsidian }) => <LoadedSection {...OBSIDIAN_SECTION} initial={obsidian} />,
+    draw: ({ obsidian }) => <ObsidianSection initial={obsidian} />,
   },
   {
     links: [BACKUP_SECTION],

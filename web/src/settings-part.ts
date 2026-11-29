@@ -11,3 +11,11 @@ export interface SettingsPart {
   readonly links: readonly SectionLink[];
   readonly draw: (loaded: SettingsLoad) => ReactNode;
 }
+
+export interface SectionEntry<State> {
+  readonly link: SectionLink;
+  readonly draw: (state: State) => ReactNode;
+}
+
+export const linksOf = <State>(entries: readonly SectionEntry<State>[]): SectionLink[] =>
+  entries.map(({ link }) => link);

@@ -9,7 +9,6 @@ export interface SectionSpec<View> {
   readonly id: string;
   readonly title: string;
   readonly intro: string;
-  readonly introWhen?: (loaded: Loaded<View>) => string;
   readonly loadFailed: string;
   readonly lead?: ReactNode;
   readonly foot?: ReactNode;
@@ -20,7 +19,6 @@ export function LoadedSection<View>({
   id,
   title,
   intro,
-  introWhen,
   loadFailed,
   lead,
   foot,
@@ -39,7 +37,7 @@ export function LoadedSection<View>({
   );
 
   return (
-    <SettingsSection id={id} title={title} intro={introWhen?.(loaded) ?? intro}>
+    <SettingsSection id={id} title={title} intro={intro}>
       {lead}
       {loaded.kind === "ready" ? (
         <Form view={loaded.view} changed={changed} />
