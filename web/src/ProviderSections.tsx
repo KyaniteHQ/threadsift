@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { AI_SECTION } from "./AiSection.tsx";
+import { BOT_UPDATE_SECTION } from "./BotUpdateSection.tsx";
 import { GITHUB_SECTION } from "./GithubSection.tsx";
 import { GROK_BOT_SECTION } from "./GrokBotSection.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
@@ -30,6 +31,10 @@ const PROVIDERS: readonly SectionEntry<ProviderState>[] = [
     draw: ({ loaded, refresh }) => (
       <LoadedSection {...GROK_BOT_SECTION} initial={loaded.grokBot} after={refresh} />
     ),
+  },
+  {
+    link: BOT_UPDATE_SECTION,
+    draw: ({ loaded }) => <LoadedSection {...BOT_UPDATE_SECTION} initial={loaded.botUpdate} />,
   },
 ];
 

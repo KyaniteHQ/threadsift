@@ -17,6 +17,15 @@ ORIGIN='^(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://(127\.0\.0\.1|localhost):[
 TASK_LOCK_WAIT=20
 DAY_MINUTES=1440
 WEEK_MINUTES=10080
+TAG='^bot-v(0|[1-9][0-9]{0,8})$'
+SHA='^[0-9a-f]{64}$'
+FIRST_SELF_UPDATING=14
+UPDATE_DEADLINE=120
+RAW=https://raw.githubusercontent.com/KyaniteHQ/threadsift
+FETCH_CAP=1048576
+MANIFEST=RELEASE.sha256
+RELEASED=(CHANGELOG.md SKILL.md setup.md threadsift-bookmarks.md threadsift-webhook.md threadsift.sh update.md)
+ROUTINES=(threadsift-webhook threadsift-bookmarks)
 
 route_of() {
   case "$1" in
@@ -30,13 +39,14 @@ route_of() {
     task-answer) method=POST; template="/api/ai-tasks/{id}/result"; credential=task ;;
     task-intake) method=POST; template="/api/ai-tasks/{id}/intake"; credential=task ;;
     task-error) method=POST; template="/api/ai-tasks/{id}/result"; credential=task ;;
+    update) method=PUT; template="/api/bot/install"; credential=agent ;;
     *) return 1 ;;
   esac
 }
 
 word_of() {
   case "$command:$1" in
-    check:200|topics:200|search:200|task-open:200|bookmarks-cursor:200|bookmarks-send:200) echo ok ;;
+    check:200|topics:200|search:200|task-open:200|bookmarks-cursor:200|bookmarks-send:200|update:200) echo ok ;;
     task-answer:204|task-intake:204|task-error:204|save:201) echo ok ;;
     save:200) echo duplicate ;;
     bookmarks-cursor:404) echo none ;;
@@ -129,11 +139,14 @@ folder_of() {
 
 hash_of() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
 
+part_of() {
+  made="$(mktemp "$1.part.XXXXXX")" || return 1
+  parts+=("$made")
+}
+
 stored_file() {
   local made
-  made="$(mktemp "$2.part.XXXXXX")" || return 1
-  parts+=("$made")
-  cat -- "$1" > "$made" && mv -T -- "$made" "$2"
+  part_of "$2" && cat -- "$1" > "$made" && mv -T -- "$made" "$2"
 }
 
 opened_with() {
@@ -219,6 +232,7 @@ pruned_tasks() {
   local tasks="$HERE/tasks" rel id
   find "$HERE/tmp" -maxdepth 1 -type f ! -name 'open-*.lock' -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
   find "$HERE" -maxdepth 3 -type f -name '*.part.*' -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
+  find "$HERE" -mindepth 1 -maxdepth 1 -type d -name '.release-*' -mmin +"$DAY_MINUTES" -exec rm -rf -- {} + 2> /dev/null || true
   while IFS= read -r rel; do
     id="${rel%%/*}"
     [[ "$id" =~ ^[1-9][0-9]{0,15}$ ]] || continue
@@ -232,6 +246,75 @@ pruned_tasks() {
   )
 }
 
+tag_in() {
+  local found
+  [[ -f "$1" ]] || return 1
+  found="$(head -c 64 -- "$1")"
+  found="${found%$'\n'}"
+  [[ "$found" =~ $TAG ]] || return 1
+  printf '%s' "$found"
+}
+
+kept() {
+  local made
+  part_of "$1" && printf '%s\n' "$2" > "$made" && mv -T -- "$made" "$1"
+}
+
+sha_of() { sha256sum < "$1" | cut -d' ' -f1; }
+
+staged_tag() {
+  local found
+  [[ -f "$HERE/skill/SKILL.md" && -f "$HERE/state/skill-sha" ]] || return 1
+  [[ "$(sha_of "$HERE/skill/SKILL.md")" == "$(head -c 64 -- "$HERE/state/skill-sha")" ]] || return 1
+  found="$(grep -o -m 1 'TAG=[^ ;]*' -- "$HERE/skill/SKILL.md" | head -n 1)" || return 1
+  found="${found#TAG=}"
+  [[ "$found" =~ $TAG ]] || return 1
+  printf '%s' "$found"
+}
+
+again() {
+  command -v timeout > /dev/null || return 0
+  trap 'interrupted 143' TERM
+  trap 'interrupted 130' INT
+  timeout "$UPDATE_DEADLINE" bash "$HERE/threadsift.sh" update "$1" > /dev/null 2>&1 8>&- &
+  wait "$!" || true
+}
+
+noticed() {
+  local kind claimed found
+  mkdir -p -- "$HERE/state"
+  for kind in refused older routines; do
+    found="$(tag_in "$HERE/state/notice-$kind")" || { rm -f -- "$HERE/state/notice-$kind"; continue; }
+    [[ "$kind" == routines ]] || : > "$HERE/state/told-$kind-$found"
+    claimed="$HERE/state/.claimed-$kind-$$"
+    mv -T -- "$HERE/state/notice-$kind" "$claimed" 2> /dev/null || continue
+    rm -f -- "$claimed"
+    said "$kind $found"
+    return 0
+  done
+  said none
+}
+
+skill_staged() {
+  local found
+  if found="$(staged_tag)"; then said "staged $found"; else said none; fi
+}
+
+skill_saved() {
+  local found
+  [[ "$1" =~ $TAG ]] || stop bad-input "skill-saved takes the tag skill-staged printed"
+  mkdir -p -- "$HERE/state"
+  exec 9> "$HERE/state/install.lock"
+  flock -w 30 9 &
+  wait "$!" || stop failed "another update holds the install lock"
+  found="$(staged_tag)" || { said none; exit 0; }
+  [[ "$found" == "$1" ]] || stop bad-input "another skill is staged; run skill-staged again"
+  rm -f -- "$HERE/skill/SKILL.md" "$HERE/state/skill-sha" "$HERE/state/skill-version"
+  exec 9>&-
+  said ok
+  again report
+}
+
 [[ "$command" != mark ]] || { mark_word; exit 0; }
 
 plain_dirs
@@ -242,6 +325,9 @@ case "$command" in
   same-address) same_address "$first"; exit 0 ;;
   write) written write "$first"; exit 0 ;;
   append) written append "$first"; exit 0 ;;
+  notice) noticed; exit 0 ;;
+  skill-staged) skill_staged; exit 0 ;;
+  skill-saved) skill_saved "$first"; exit 0 ;;
 esac
 
 [[ "$command" != task-intake ]] && route_of "$command" || stop bad-input "unknown command"
@@ -262,6 +348,16 @@ case "$command" in
   search) take "$first" "the query file"; query_file="$taken" ;;
   bookmarks-send) take "$first" "the id file"; ids_file="$taken" ;;
   task-answer) take "$second" "the answer file"; answer_file="$taken" ;;
+  update)
+    case "$first" in
+      ""|auto|report) ;;
+      *) stop bad-input "update takes no word, auto or report" ;;
+    esac
+    installed="$(tag_in "$HERE/VERSION")" || stop bad-input "~/threadsift/VERSION holds no release tag"
+    skill_tag="$(tag_in "$HERE/state/skill-version")" || skill_tag="$installed"
+    refused_tag="$(tag_in "$HERE/state/refused")" || refused_tag=""
+    [[ "$refused_tag" != "$installed" ]] || refused_tag=""
+    ;;
 esac
 
 if [[ "$command" == task-open ]]; then
@@ -346,6 +442,11 @@ fi
 
 case "$command" in
   check) options=(--get --data-urlencode "url=https://example.com/") ;;
+  update)
+    if [[ -n "$refused_tag" ]]; then refused_json="\"$refused_tag\""; else refused_json=null; fi
+    printf '{"version":"%s","skill":"%s","refused":%s}' "$installed" "$skill_tag" "$refused_json" > "$request"
+    options=(--header "Content-Type: application/json" --data-binary "@$request")
+    ;;
   topics)
     [[ "$first" =~ ^[0-9a-f]{32}$ ]] || stop bad-input "topics takes the hex of a fresh mark"
     out="$HERE/tmp/topics-$first.json"
@@ -465,6 +566,11 @@ elif mode == "bookmarks-send":
     ok = isinstance(body.get("results"), list) and len(body["results"]) == sent and all(isinstance(each, dict) and each.get("outcome") in ("added", "known", "refused") for each in body["results"])
 elif mode == "topics":
     ok = isinstance(body.get("topics"), list)
+elif mode == "update":
+    expected = body.get("expected")
+    ok = isinstance(expected, dict) and isinstance(body.get("autoInstall"), bool) and all(
+        isinstance(expected.get(key), str) for key in ("tag", "manifestSha256")
+    )
 else:
     ok = (
         isinstance(body.get("taskId"), int)
@@ -478,7 +584,173 @@ sys.exit(0 if ok else 1)
 ' "$response" "$command" "$request" 2> /dev/null
 }
 
-if [[ "$word" == ok && ( "$method" == GET || "$command" == bookmarks-send ) ]] && ! shaped; then word=failed; fi
+if [[ "$word" == ok && ( "$method" == GET || "$command" == bookmarks-send || "$command" == update ) ]] && ! shaped; then word=failed; fi
+
+fetched() {
+  local status
+  status="$(curl --disable --silent --proto =https --max-redirs 0 --max-time 7 --max-filesize "$FETCH_CAP" \
+    --output "$2" --write-out '%{http_code}' "$RAW/$1" 2> /dev/null)" || return 1
+  case "$status" in
+    200) return 0 ;;
+    404) return 4 ;;
+    *) return 1 ;;
+  esac
+}
+
+source_of() {
+  case "$1" in
+    SKILL.md) echo bot/skills/threadsift/SKILL.md ;;
+    threadsift.sh) echo bot/scripts/threadsift.sh ;;
+    threadsift-*.md) echo "bot/routines/$1" ;;
+    *) echo "bot/$1" ;;
+  esac
+}
+
+listed() {
+  local line name sum expected
+  declare -gA sums=()
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ ^([0-9a-f]{64})\ \ ([A-Za-z0-9._-]{1,64})$ ]] || return 1
+    sum="${BASH_REMATCH[1]}"
+    name="${BASH_REMATCH[2]}"
+    [[ "$name" != *..* && -z "${sums[$name]+set}" ]] || return 1
+    sums[$name]="$sum"
+  done < "$1"
+  expected="$(printf '%s\n' "${RELEASED[@]}")"
+  [[ "$(printf '%s\n' "${!sums[@]}" | LC_ALL=C sort)" == "$expected" ]]
+}
+
+prompt_of() { py -c 'import sys; print(open(sys.argv[1]).read().split("Prompt:\n\n", 1)[1].strip())' "$1" 2> /dev/null; }
+
+routines_changed() {
+  local tag="$1" stage="$2" name prompt
+  [[ "$(tag_in "$HERE/state/pending-routines" || true)" != "$tag" ]] || return 0
+  for name in "${ROUTINES[@]}"; do
+    prompt="$(prompt_of "$stage/$name.md")" || return 0
+    [[ -n "$prompt" && -f "$HERE/setup.md" ]] || return 0
+    py -c 'import sys; sys.exit(0 if sys.argv[1] in open(sys.argv[2]).read() else 1)' "$prompt" "$HERE/setup.md" || return 0
+  done
+  return 1
+}
+
+released() (
+  local tag="$1" manifest="$2" mode="$3" name now outcome=0
+  for name in sha256sum curl mktemp flock; do command -v "$name" > /dev/null || exit 1; done
+  mkdir -p -- "$HERE/state" "$HERE/routines" "$HERE/skill" || exit 1
+  exec 9> "$HERE/state/install.lock"
+  flock -n 9 || exit 1
+  now="$(tag_in "$HERE/VERSION")" || exit 1
+  settled "$tag" "$now" "$mode" || exit $?
+  stage="$(mktemp -d "$HERE/.release-XXXXXXXX")" || exit 1
+  trap 'rm -rf -- "${stage:?}"' EXIT
+  fetched "$tag/bot/$MANIFEST" "$stage/$MANIFEST" || exit $?
+  [[ "$(sha_of "$stage/$MANIFEST")" == "$manifest" ]] || exit 3
+  listed "$stage/$MANIFEST" || exit 5
+  for name in "${RELEASED[@]}"; do
+    fetched "$tag/$(source_of "$name")" "$stage/$name" || outcome=$?
+    [[ "$outcome" == 0 ]] || exit 1
+    [[ "$(sha_of "$stage/$name")" == "${sums[$name]}" ]] || exit 3
+  done
+  if routines_changed "$tag" "$stage"; then kept "$HERE/state/pending-routines" "$tag" || exit 1; else rm -f -- "$HERE/state/pending-routines"; fi
+  chmod 700 "$stage/threadsift.sh" || exit 1
+  for name in CHANGELOG.md setup.md update.md threadsift.sh; do mv -T -- "$stage/$name" "$HERE/$name" || exit 1; done
+  for name in "${ROUTINES[@]}"; do mv -T -- "$stage/$name.md" "$HERE/routines/$name.md" || exit 1; done
+  [[ -f "$HERE/state/skill-version" ]] || kept "$HERE/state/skill-version" "$now" || exit 1
+  kept "$HERE/state/skill-sha" "${sums[SKILL.md]}" || exit 1
+  mv -T -- "$stage/SKILL.md" "$HERE/skill/SKILL.md" || exit 1
+  kept "$HERE/VERSION" "$tag" || exit 1
+  rm -f -- "$HERE/state/refused" "$HERE/state/notice-refused" "$HERE/state/notice-older" "$HERE"/state/told-refused-* "$HERE"/state/told-older-*
+)
+
+told_once() {
+  local kind="$1" tag="$2"
+  [[ -e "$HERE/state/told-$kind-$tag" || "$(tag_in "$HERE/state/notice-$kind" || true)" == "$tag" ]] ||
+    kept "$HERE/state/notice-$kind" "$tag" || true
+}
+
+refused_release() {
+  local tag="$1" mode="$2"
+  kept "$HERE/state/refused" "$tag" || true
+  if [[ "$mode" == auto ]]; then
+    told_once refused "$tag"
+  else
+    : > "$HERE/state/told-refused-$tag" || true
+    rm -f -- "$HERE/state/notice-refused"
+  fi
+}
+
+stale_notices_dropped() {
+  local kind
+  for kind in refused older; do
+    [[ "$(tag_in "$HERE/state/notice-$kind" || true)" == "$1" ]] || rm -f -- "$HERE/state/notice-$kind"
+  done
+}
+
+routines_told() {
+  local tag="$1" mode="$2"
+  if [[ "$mode" == auto ]]; then
+    [[ "$(tag_in "$HERE/state/pending-routines" || true)" != "$tag" ]] ||
+      mv -T -- "$HERE/state/pending-routines" "$HERE/state/notice-routines" || true
+  elif [[ "$mode" == "" ]]; then
+    rm -f -- "$HERE/state/pending-routines" "$HERE/state/notice-routines"
+  fi
+}
+
+whole() {
+  local name
+  [[ -f "$HERE/CHANGELOG.md" ]] || return 1
+  for name in "${ROUTINES[@]}"; do [[ -f "$HERE/routines/$name.md" ]] || return 1; done
+  [[ ! -f "$HERE/state/skill-version" ]] || staged_tag > /dev/null
+}
+
+settled() {
+  local tag="$1" now="$2" mode="$3"
+  if [[ "$tag" == "$now" ]] && { [[ "$mode" != "" ]] || whole; }; then return 6; fi
+  if [[ "$mode" != "" ]] && (( ${tag#bot-v} < ${now#bot-v} )); then return 7; fi
+}
+
+followed() {
+  local tag="$1" manifest="$2" auto="$3" installed="$4" mode="$5" outcome=0
+  [[ "$tag" =~ $TAG && "$manifest" =~ $SHA && "$installed" =~ $TAG ]] || { echo failed; return 0; }
+  mkdir -p -- "$HERE/state"
+  stale_notices_dropped "$tag"
+  settled "$tag" "$installed" "$mode" || outcome=$?
+  if [[ "$outcome" == 0 ]]; then
+    if [[ "$mode" == report || ( "$mode" == auto && "$auto" != on ) ]]; then echo "waits $tag"; return 0; fi
+    (( ${tag#bot-v} >= FIRST_SELF_UPDATING )) || { echo failed; return 0; }
+    released "$tag" "$manifest" "$mode" || outcome=$?
+  fi
+  case "$outcome" in
+    0)
+      routines_told "$tag" "$mode"
+      echo "installed $tag"
+      ;;
+    3)
+      [[ "$tag" == "$installed" ]] || refused_release "$tag" "$mode"
+      echo "refused $tag"
+      ;;
+    4) echo "waits $tag" ;;
+    6)
+      routines_told "$tag" "$mode"
+      echo "current $tag"
+      ;;
+    7)
+      [[ "$mode" != auto ]] || told_once older "$tag"
+      echo "older $tag"
+      ;;
+    *) echo failed ;;
+  esac
+}
+
+expected_of() {
+  py -c '
+import json, sys
+
+body = json.load(open(sys.argv[1]))
+expected = body["expected"]
+print(expected["tag"], expected["manifestSha256"], "on" if body["autoInstall"] else "off")
+' "$1" 2> /dev/null
+}
 
 if [[ "$command" == save && ( "$word" == ok || "$word" == duplicate ) ]]; then
   saved_id="$(py -c '
@@ -506,6 +778,13 @@ if [[ "$word" == ok ]]; then
     bookmarks-send)
       word="ok $(py -c 'import json,sys; r=[each["outcome"] for each in json.load(open(sys.argv[1]))["results"]]; print(r.count("added"), r.count("known"), r.count("refused"))' "$response")"
       ;;
+    update)
+      if read -r expected_tag manifest auto_on < <(expected_of "$response"); then
+        word="$(followed "$expected_tag" "$manifest" "$auto_on" "$installed" "$first")"
+      else
+        word=failed
+      fi
+      ;;
     task-open)
       kind="$(py -c 'import json,sys; print(json.load(open(sys.argv[1]))["kind"])' "$response")"
       mkdir -p "$folder"
@@ -530,3 +809,10 @@ case "$command:$word" in
 esac
 
 said "$word"
+exec 8>&-
+
+case "$command:$word" in
+  update:installed\ *|update:refused\ *) again report ;;
+  bookmarks-cursor:none|bookmarks-cursor:[0-9]*) again auto ;;
+  task-answer:ok|task-answer:closed|task-intake:ok|task-intake:closed|task-error:ok|task-error:closed) again auto ;;
+esac
