@@ -1,16 +1,19 @@
-import { execFile } from "node:child_process";
+import { type ChildProcess, execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
@@ -22,6 +25,29 @@ export interface Ran {
   readonly word: string;
   readonly reasons: string;
   readonly code: number;
+}
+
+export const until = async (reached: () => boolean, what: string, tries = 250): Promise<void> => {
+  if (reached()) return;
+  if (tries === 0) throw new Error(`${what} did not happen`);
+  await delay(20);
+  await until(reached, what, tries - 1);
+};
+
+const BLOCKED = /^\d+:\s+->\s.*\s[0-9a-f]+:[0-9a-f]+:(\d+)\s/u;
+
+const blockedOn = (file: string): number => {
+  const inode = String(statSync(file).ino);
+
+  return readFileSync("/proc/locks", "utf8")
+    .split("\n")
+    .filter((line) => BLOCKED.exec(line)?.[1] === inode).length;
+};
+
+export interface Launched {
+  readonly signal: (name: NodeJS.Signals) => void;
+  readonly ended: () => boolean;
+  readonly ran: Promise<Ran>;
 }
 
 export class ScriptFolder {
@@ -95,6 +121,43 @@ export class ScriptFolder {
     return { delimiter, ran: await this.script(command, name.replace("<hex>", hex)) };
   }
 
+  async holding(
+    lock: string,
+    watched: string,
+  ): Promise<{ readonly holder: Promise<Ran>; readonly release: () => void }> {
+    const held = join(this.path, "held");
+    const released = join(this.path, "released");
+
+    rmSync(held, { force: true });
+    rmSync(released, { force: true });
+    mkdirSync(dirname(lock), { recursive: true });
+
+    const holder = this.script(
+      'set -e; exec 8> "$2"; flock 8; : > "$3"; until [ -e "$4" ] || [ "$SECONDS" -ge 30 ]; do sleep 0.05; done; if [ -e "$5" ]; then echo present; else echo absent; fi',
+      lock,
+      held,
+      released,
+      watched,
+    );
+
+    await until(() => existsSync(held), `the lock ${lock} was taken`);
+
+    return {
+      holder,
+      release: () => {
+        writeFileSync(released, "");
+      },
+    };
+  }
+
+  blockedOn(lock: string, waiters: number): Promise<void> {
+    return until(() => blockedOn(lock) >= waiters, `${String(waiters)} runs waited for ${lock}`);
+  }
+
+  launched(args: readonly string[], env: Readonly<Record<string, string>>): Launched {
+    return this.spawned("bash", [join(this.path, "threadsift.sh"), ...args], env, "");
+  }
+
   script(command: string | Uint8Array, ...args: readonly string[]): Promise<Ran> {
     return this.executed("bash", ["-s", join(this.path, "threadsift.sh"), ...args], {}, command);
   }
@@ -138,13 +201,26 @@ export class ScriptFolder {
     env: Readonly<Record<string, string>>,
     input: string | Uint8Array,
   ): Promise<Ran> {
+    return this.spawned(program, args, env, input).ran;
+  }
+
+  private spawned(
+    program: string,
+    args: readonly string[],
+    env: Readonly<Record<string, string>>,
+    input: string | Uint8Array,
+  ): Launched {
     const options = {
       env: { PATH: process.env["PATH"] ?? "", ...env },
       cwd: this.path,
     };
 
-    return new Promise((resolve) => {
-      const child = execFile(program, [...args], options, (error, stdout, stderr) => {
+    let child: ChildProcess | undefined;
+    let ended = false;
+
+    const ran = new Promise<Ran>((resolve) => {
+      child = execFile(program, [...args], options, (error, stdout, stderr) => {
+        ended = true;
         resolve({
           word: stdout.trim(),
           reasons: stderr,
@@ -155,6 +231,14 @@ export class ScriptFolder {
       child.stdin?.on("error", () => {});
       child.stdin?.end(input);
     });
+
+    return {
+      signal: (name) => {
+        child?.kill(name);
+      },
+      ended: () => ended,
+      ran,
+    };
   }
 
   remove(): void {
