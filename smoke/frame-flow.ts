@@ -6,7 +6,7 @@ import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
 
-type Target = readonly [selector: string, side: "left" | "right"];
+type Target = readonly [selector: string, side: "left" | "right", measure?: "text"];
 
 type Line = Readonly<{ wordmark: number; button: number; content: number }>;
 
@@ -23,14 +23,21 @@ const LIBRARY: Target = [
 ];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
+const RAIL_TEXT: Target = [".st-rail-link", "left", "text"];
 
 const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
   page.evaluate(
     (list) =>
-      list.map(([selector, side]) => {
-        const box = document.querySelector(selector)?.getBoundingClientRect();
+      list.map(([selector, side, measure]) => {
+        const element = document.querySelector(selector);
 
-        if (box === undefined) throw new Error(`no element matches ${selector}`);
+        if (element === null) throw new Error(`no element matches ${selector}`);
+
+        const range = document.createRange();
+
+        range.selectNodeContents(element);
+
+        const box = (measure === "text" ? range : element).getBoundingClientRect();
 
         return Math.round(box[side] * 10) / 10;
       }),
@@ -81,10 +88,15 @@ async function expectEdges(
     .toEqual([wordmark, button, ...targets.map(() => line)]);
 }
 
-async function expectPage(page: Page, open: () => Promise<void>, line: Line): Promise<void> {
+async function expectPage(
+  page: Page,
+  open: () => Promise<void>,
+  line: Line,
+  body: readonly Target[] = [PAGE_BODY],
+): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
-  await expectEdges(page, [PAGE_TITLE, PAGE_BODY], line, line.content);
+  await expectEdges(page, [PAGE_TITLE, ...body], line, line.content);
 }
 
 const visit = (page: Page, path: string) => async (): Promise<void> => {
@@ -169,8 +181,8 @@ async function everyScreen(page: Page, scene: Scene): Promise<void> {
   await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line);
   await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line);
   await expectPage(page, visit(page, "/import"), line);
-  await expectPage(page, visit(page, "/settings"), line);
-  await expectPage(page, visit(page, "/settings/obsidian"), line);
+  await expectPage(page, visit(page, "/settings"), line, [PAGE_BODY, RAIL_TEXT]);
+  await expectPage(page, visit(page, "/settings/obsidian"), line, [PAGE_BODY, RAIL_TEXT]);
   await inList(page, line);
 }
 
