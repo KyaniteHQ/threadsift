@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import type { Resume } from "../../src/core/contract/import-list.ts";
 import { Alert } from "./Alert.tsx";
 import type { Outcome, Progress } from "./import-run.ts";
@@ -141,7 +143,7 @@ function actionOf(
   };
 }
 
-export function RunSection({
+export function RunAction({
   check,
   links,
   run,
@@ -154,27 +156,41 @@ export function RunSection({
   runner: ImportRun;
   retry: () => void;
 }>) {
-  const total = links.length;
-  const idle = check.status === "none";
-  const action = idle ? null : actionOf(check, run, links, runner, retry);
+  const reasonId = useId();
+  const action = actionOf(check, run, links, runner, retry);
+  const needsLinks = check.status === "none";
+
+  return (
+    <div className="imp-actions">
+      <button
+        type="button"
+        className={action.accent ? "btn btn-acc" : "btn"}
+        aria-disabled={action.press === null}
+        aria-describedby={needsLinks ? reasonId : undefined}
+        onClick={action.press ?? undefined}
+      >
+        {action.label}
+      </button>
+      {needsLinks ? (
+        <p id={reasonId} className="fld-help">
+          {IMPORT.startNeedsLinks}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function RunStatus({
+  check,
+  run,
+  total,
+}: Readonly<{ check: Check; run: RunState; total: number }>) {
   const progress = progressOf(run);
   const alert = alertOf(check, run, total);
   const line = lineOf(check, run, total);
 
   return (
-    <div className="sec imp-run" data-idle={idle}>
-      {action === null ? null : (
-        <div className="imp-actions">
-          <button
-            type="button"
-            className={action.accent ? "btn btn-acc" : "btn"}
-            aria-disabled={action.press === null}
-            onClick={action.press ?? undefined}
-          >
-            {action.label}
-          </button>
-        </div>
-      )}
+    <div className="sec imp-run" data-idle={progress === null && alert === null && line === null}>
       {progress === null ? null : <Meter progress={progress} total={total} />}
       <Alert text={alert} />
       <output className="imp-status">

@@ -1,7 +1,13 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { ADD_LABEL, CARD_TITLES, PASTE_LABEL } from "../web/src/text.ts";
-import { emptyLibraryLayout, mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
+import {
+  emptyLibraryLayout,
+  mastheadFlow,
+  noReaderWithoutMatches,
+  setUp,
+  signOutAndIn,
+} from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { type TopicCase, openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
@@ -124,6 +130,8 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     retryStaleReader(page));
   await test.step("save a page through the API and read its text in the Reader", () =>
     readSavedPage(page));
+  await test.step("search for text no Item holds: the List shows no match and the Reader pane shows no Item, and clearing the search brings the open Item back", () =>
+    noReaderWithoutMatches(page));
   await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion animates nothing", () =>
     readerMotion(page));
   await test.step("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were", () =>

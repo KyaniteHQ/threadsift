@@ -1,7 +1,28 @@
 .imp-col {
   gap: var(--s5);
 }
-.imp-list,
+.imp-form {
+  display: flex;
+  flex-direction: column;
+  max-inline-size: var(--import-form-w);
+}
+.imp-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.imp-part + .imp-part {
+  margin-block-start: var(--s5);
+  padding-block-start: var(--s5);
+  border-block-start: var(--hw) solid var(--line);
+}
+.imp-part p {
+  margin: 0;
+}
+.imp-part .imp-box,
+.imp-part .imp-actions {
+  margin-block-start: var(--s1);
+}
 .imp-run {
   gap: var(--s3);
 }
@@ -15,9 +36,6 @@
 }
 .imp-status p {
   margin: 0;
-}
-.imp-lede {
-  color: var(--text);
 }
 .imp-box {
   display: block;
@@ -50,16 +68,17 @@
 .app[data-bp~="phone"] .imp-box {
   font-size: max(var(--t-floor), var(--t-body));
 }
-.imp-file,
 .imp-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s3);
 }
-.app[data-bp~="phone"] .imp-file .btn,
 .app[data-bp~="phone"] .imp-actions .btn {
   flex: 1 1 auto;
+}
+.app[data-bp~="phone"] .imp-file .btn {
+  inline-size: 100%;
 }
 .imp-summary {
   display: flex;
@@ -75,6 +94,9 @@
   border: var(--hw) solid var(--line-2);
   border-radius: var(--r2);
   background: var(--surface);
+}
+.imp-notice {
+  max-inline-size: var(--import-form-w);
 }
 .imp-notice .fl-link {
   padding-inline: 0;
