@@ -5,7 +5,14 @@ import { FIELDS, LOGIN, SETTINGS, SETUP } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
-import { INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
+import {
+  CLEAR_SEARCH,
+  EMPTY_LIST,
+  INSTANCE_LABEL,
+  MENU_LABEL,
+  SEARCH_LABEL,
+  signedInLine,
+} from "../web/src/text.ts";
 import { frameStaysPut } from "./frame-flow.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
 import {
@@ -171,8 +178,23 @@ async function layoutToggle(page: Page): Promise<void> {
 export async function emptyLibraryLayout(page: Page): Promise<void> {
   await page.goto("/");
   await expect(layoutGroup(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
+  await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
   await pickLayout(page, GRID, "grid");
+  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
   await pickLayout(page, LIST, "list");
+}
+
+export async function noReaderWithoutMatches(page: Page): Promise<void> {
+  const reader = page.locator(".reader");
+
+  await expect(reader).toBeVisible();
+  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill("no item holds this text");
+  await expect(page.getByRole("button", { name: CLEAR_SEARCH })).toBeVisible();
+  await expect(reader).toHaveCount(0);
+  await expect(page.locator(".reader-ph")).toBeVisible();
+  await page.getByRole("button", { name: CLEAR_SEARCH }).click();
+  await expect(reader).toBeVisible();
 }
 
 async function mastheadFits(page: Page): Promise<void> {
