@@ -15,7 +15,7 @@ import {
   retryStaleReader,
 } from "./reader-flows.ts";
 import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
-import { settingsSteps } from "./settings-steps.ts";
+import { screenSteps } from "./screen-steps.ts";
 
 const X_LINK = "https://x.com/someone/status/1234567890";
 
@@ -142,7 +142,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     failedLoadMore(page));
   await test.step("the masthead names the Instance without its address and is the only banner, the Instance menu names the host and its five entries in order, Agent tokens and Backup open their Settings sections with the heading focused, the Layout toggle shows words on a wide window and icons with a tooltip on a phone that Escape hides from the toggle and from the search field, a larger browser font moves the pages into the menu instead of pushing the Instance button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page and the library list finish loading", () =>
     mastheadFlow(page));
-  await settingsSteps(page);
+  await screenSteps(page);
   await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>
     readerWithoutProvider(page, {
       topic: UNRELATED_TOPIC,

@@ -1,7 +1,8 @@
 /* =====================================================================
    tokens.css: the Library's design tokens, the one source for every value
    in its design system. Every component uses these with no fallback values;
-   the app's script only sets attributes on the app's root.
+   the app's script only sets attributes on the app's root, and in List the two
+   widths --rail-w and --list-w.
 
    1. Fixed tokens: type, line heights, spacing, controls, icons, layers,
       motion.
@@ -32,7 +33,16 @@
    data-width, data-density, data-comments, data-accent, data-tags and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, Open items as and the width) and data-bp (every width
-   band the app is under: "narrow medium wide full" at 600px).
+   band the app is under: "narrow medium wide full" at 600px). While a List
+   pane's handle is dragged, the root also carries data-resizing (rail or
+   list). --rail-w and --list-w are the panes' default widths, a clamp that follows
+   the window and is registered as a length in section 3. In the List layout from
+   --bp-medium up the library's script sets both on the root, in pixels: the
+   width the owner chose for a pane, or its default, held between its minimum
+   and maximum (--rail-max, --list-max) and to the room the Reader keeps
+   (--reader-min). The rail's minimum is not a token: the script measures the
+   Read state control on one line and adds the rail's padding and edge. The
+   item list's minimum is --list-min.
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
@@ -43,7 +53,10 @@
    keeps above and below its line for the read mark's hit area, set on
    .it-strip), --fade-to (the colour a sideways-scrolling box fades into,
    set on its wrapper) and --pop-room (the height a Highlight popover may
-   take, set on .hl-pop by script).
+   take, set on .hl-pop by script) and, on a List pane's resize handle (.split),
+   --split-back and --split-ahead (how far its hit area reaches back over the pane
+   before the divider and ahead over the pane after it), --split-x (where the divider
+   sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it.
@@ -105,6 +118,7 @@
    --t-floor is the 16px that reading text and a phone's text field and select
    never go under: iOS Safari zooms the page when a focused field's text is smaller.
    Six spacing steps. */
+
 :root {
   --t-label: max(var(--t-floor-ui), 0.75rem); --t-meta: max(var(--t-floor-ui), 0.8125rem); --t-code: max(var(--t-floor-ui), 0.875rem); --t-h2: max(1.25rem, calc(var(--t-floor) / var(--post-h-cap))); --post-h-cap: 0.95; --rd-title-min: 1.1; --t-read-base: 1.0625rem; --t-floor: 16px; --t-floor-ui: 12px;
   --lh-display: 1.15; --lh-title: 1.25; --lh-label: 1.4; --lh-ui: 1.45; --lh-text: 1.5; --lh-read: 1.6; --lh-code: 1.5;
@@ -134,6 +148,7 @@
   /* layers, bottom to top */
   --z-raise: 1;                       /* a card's whole-card link */
   --z-sticky: 3;                      /* the reader bar and the sheet's key hint */
+  --z-split: 4;                       /* a List pane's resize handle, over the reader bar's edge */
   --z-float: 6;                       /* the paste card over the grid */
   --z-mast: 10;
   --z-reader: 20;                     /* the full-page reader */
@@ -298,10 +313,14 @@
 }
 
 /* 3. Layouts. Each layout's sizes. --------------------------------------- */
+@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --list-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 /* plain: list */
 :root, [data-layout] {
   --display-base: 1.5rem;
   --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
+  --rail-max: 400px; --list-max: 640px; --reader-min: 480px;
+  --split-ahead: 8px; --split-line: 2px; --grip-dot: 4px; --grip-gap: 3px;
   --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
