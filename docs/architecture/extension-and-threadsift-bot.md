@@ -6,7 +6,7 @@ Contents: [The Extension](#the-extension), [Publishing a sent page](#publishing-
 
 ## The Extension
 
-WXT builds the Extension for desktop Chrome and Firefox (Manifest V3). It posts to `POST /api/items` with an agent token, saves one page per click and never crawls. `pnpm run build:extension` builds both browsers. Defuddle is pinned in the workspace catalog to the version the server uses, so the browser and the server read a page alike.
+WXT builds the Extension for desktop Chrome and Firefox (Manifest V3). The Firefox manifest sets a minimum Firefox version of 140, the first with Firefox's built-in consent screen for the data the manifest declares ([Mozilla's guide](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)), so an older Firefox refuses to install it. The manifest has no `gecko_android` key, because that key is what lists an extension for Firefox for Android ([MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings)). It posts to `POST /api/items` with an agent token, saves one page per click and never crawls. `pnpm run build:extension` builds both browsers. Defuddle is pinned in the workspace catalog to the version the server uses, so the browser and the server read a page alike.
 
 ### Load the build in Firefox
 

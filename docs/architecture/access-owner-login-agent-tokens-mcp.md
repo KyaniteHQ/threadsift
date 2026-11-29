@@ -159,7 +159,7 @@ One random token per connected agent: `tsa_` and 32 random bytes in base64url, s
 
 ## Secrets at rest
 
-Provider keys, the GitHub token, the Grok Bot webhook key and the owner's Reddit session cookie are sealed with AES-GCM (WebCrypto, on both targets) under `THREADSIFT_SECRET_KEY`, which the app reads from its environment and never shows.
+Provider keys, the pending OpenRouter Connect verifier, the GitHub token, the Grok Bot webhook key, the Vault mirror's token, the X API Bearer token and the owner's Reddit session cookie are sealed with AES-GCM (WebCrypto, on both targets) under `THREADSIFT_SECRET_KEY`, which the app reads from its environment and never shows.
 
 - No route returns the Grok Bot key. The address, which the bot's docs call partly secret, goes only to the owner's session, because `/api/settings` is closed to agent tokens.
 - A Save without a key keeps the stored key only when the address is unchanged, so a mistyped address never receives the old key.

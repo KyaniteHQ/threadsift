@@ -26,20 +26,22 @@ The [package page](https://github.com/KyaniteHQ/threadsift/pkgs/container/thread
 
 ## Keep the secret key
 
-`THREADSIFT_SECRET_KEY` in `~/threadsift.env` is 32 random bytes written as 64 hex characters. The app encrypts the secrets you save in Settings with it: a Provider's API key, the GitHub token, the Grok Bot key, the Vault mirror's token and the Reddit session. Without it, Settings cannot save an API key.
+`THREADSIFT_SECRET_KEY` in `~/threadsift.env` is 32 random bytes written as 64 hex characters. The app encrypts the secrets you save in Settings with it: a Provider's API key, the GitHub token, the Grok Bot key, the Vault mirror's token and the Reddit session. The app also encrypts the X API Bearer token with the key. Settings has no field for that token, and `PUT /api/settings/x-api` saves it. Without the key, Settings cannot save an API key.
 
 Back up the file, and pass it with `--env-file` on every run.
 
 When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the keys it saved before. You can recover in two ways:
 
 - Put the original key back. The keys saved under it become readable again.
-- With a valid key set, save each key again in Settings. Each new save replaces the unreadable key. A key saved under a replacement opens only with that replacement, so after you put the original key back, enter those keys again.
+- With a valid key set, save each key again in Settings. Save the X API Bearer token again with `PUT /api/settings/x-api`. Each new save replaces the unreadable key. A key saved under a replacement opens only with that replacement, so after you put the original key back, enter those keys again.
+
+On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 
 ## Reach it from other devices
 
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
-Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. Without it, the app refuses MCP requests that come through the public host, and OpenRouter's Connect button does not work. Every later run that passes `--env-file` keeps the line.
+Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. Without it, the app refuses MCP requests that come through the public host, and OpenRouter's Connect button does not work. With the line set, your proxy must pass the original `Host` header unchanged, because the app compares it with the public host for MCP requests and for OpenRouter's Connect. The app refuses an MCP request whose host is not the public host, including `localhost`. An MCP client that sends `Origin` must send the public origin. Open Settings at the public address before you press **Connect**, because Connect starts only from a page at that address. If the value is not one origin, the container exits at start. An origin is an `https://` address with no path, or an `http://` address on `localhost`, `127.0.0.1` or `[::1]`. Every later run that passes `--env-file` keeps the line.
 
 ## Mount an Obsidian vault
 
@@ -49,7 +51,7 @@ Add a second mount to the [container command](../../README.md#try-it-on-your-mac
 --userns=keep-id:uid=1000,gid=1000 --volume threadsift-data:/data:U --volume /absolute/path/to/your/vault:/vault
 ```
 
-Use these options with rootless Podman. The user namespace maps your host user to the image's `node` user (UID and GID 1000), so the container can write files you own. The flag replaces the old `/data` mount flag, and its `:U` suffix lets Podman adjust ownership in the data volume for the new mapping. Keep `:U` off the vault mount. On SELinux, append `:z` to the vault mount to relabel it with a shared label, or `:Z` if this container alone should have access. With Docker, keep the original data mount, omit the Podman user namespace option, and grant write access to the host UID and GID that map to the container's `node` user.
+Use these options with rootless Podman. The user namespace maps your host user to the image's `node` user (UID and GID 1000), so the container can write files you own. The first `--volume` option replaces the README's `/data` mount, and its `:U` suffix lets Podman adjust ownership in the data volume for the new mapping. Keep `:U` off the vault mount. On SELinux, append `:z` to the vault mount to relabel it with a shared label, or `:Z` if this container alone should have access. With Docker, keep the original data mount, omit the Podman user namespace option, and grant write access to the host UID and GID that map to the container's `node` user.
 
 Open **Settings**, then **Obsidian**. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a filesystem that supports hard links. If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. Settings names a file that blocks a note, and moving it lets the next retry write the note. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records.
 
@@ -113,7 +115,7 @@ The [Cloudflare deploy button notes](../architecture/cloudflare-deploy-button.md
 
 ## Update a Cloudflare copy
 
-1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, which fails because the copy has no `previews` block. A working preview also needs D1, R2 and Queue bindings with staging resources ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).
+1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, and that build failed in the [live run](../architecture/cloudflare-deploy-button.md#live-run-on-2026-11-19). Cloudflare requires a `previews` block for a preview, and the copy has none. A preview of this Worker cannot run its Queue consumer or its cron schedule, because they do not target Previews ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).
 
    Open your Worker's **Settings**, then **Build**, then **Branch control**. Turn off **Builds for non-production branches** (also labeled **Enable Preview Builds**). Confirm that the production branch matches your copy's default branch, which can be `master` ([Cloudflare branch build settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)).
 2. Enable Actions and Issues in your GitHub copy. Create a fine-grained personal access token scoped to that repository. Give it read and write access to **Contents**, **Pull requests**, and **Workflows**, and read access to **Metadata**. Save it as a repository Actions secret named `UPDATE_TOKEN`. See how to [create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) and [add a repository Actions secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository).

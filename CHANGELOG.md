@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- The link to GitHub's new token page asks for an expiry of 365 days. GitHub's form refused the 366 days the link asked for before. Choose a shorter expiry when the form reports a lower limit.
+- The Extension installs only on Firefox 140 or newer, the first version with Firefox's built-in consent screen for the data the Extension declares.
 - A Topic overview run works for the Topic it was opened for, also when its owner Item moves to another Topic first, and a run that gives up marks that Topic.
 - A Topic merge moves the queued overview jobs of the merged-away Topic to the Topic it went into, and closes a running one, so the merge opens a new run for that Topic.
 - An Export of an Item that is refreshed between two slices of its own files holds every image and post text file of the newer version, and one note.

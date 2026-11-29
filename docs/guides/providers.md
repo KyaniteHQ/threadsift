@@ -79,7 +79,7 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
    podman exec -it <container> codex login --device-auth
    ```
 
-   Codex prints a link and a code. Open the link on any device, enter the code and approve. Codex has no token variable. The login is saved in `/data/codex/auth.json` in the volume.
+   Codex prints a link and a code. Open the link on any device, enter the code and approve. The app passes no token variable to Codex, so a token set in the container's environment does not sign Codex in. The login is saved in `/data/codex/auth.json` in the volume.
 
 4. Open Settings, choose "Codex in this container" as the Provider, press **Save**, then press **Verify**. Settings shows a recommendation when the installed Codex lists the recommended model and its effort. A model you type must appear in the output of `podman exec <container> codex debug models --bundled`.
 
@@ -87,16 +87,17 @@ Installing, updating or removing Codex needs a restart, because the app reads Co
 
 ### When the app refuses Codex
 
-Before every task, the app checks what Codex would load. The Provider shows "This provider isn’t available on this instance. Choose another provider.", and the log names the extra tools, when the machine has either of these:
+Before every task, the app checks what Codex would load. The Provider shows "This provider isn’t available on this instance. Choose another provider.", and the log names the extra tools or counts the extra texts, when the machine has any of these:
 
 - a Codex config file in `/etc/codex` with extra tools or instructions
-- an administrator requirement
+- an administrator requirement that adds a tool or instructions
+- a `config.toml` in `/data/codex` that adds a tool, such as an MCP server, or instructions
 
 Remove the extra configuration, or choose another Provider.
 
 The app keeps `AGENTS.md`, `AGENTS.override.md` and `skills` in `/data/codex` empty on purpose, so Codex loads no instructions from them. It deletes nothing. It does not offer Codex, and the log names the path, when it finds an `AGENTS.md` or `AGENTS.override.md` that is not an empty folder, or a `skills` that is not an empty file.
 
-Run no `codex` command in that home before step 2. A Codex command that runs there first creates a `skills/.system` folder, and the app then refuses the home. If that happened, remove `/data/codex/skills` yourself and restart.
+Run no `codex` command in that home before step 2. A command that loads Codex's skills, such as `codex debug prompt-input`, creates a `skills/.system` folder in that home. The app then refuses the home. If that happened, remove `/data/codex/skills` yourself and restart.
 
 ### Follow OpenAI's sign-in rules
 
@@ -108,7 +109,9 @@ Threadsift hands X links to Grok Bot, which reads the posts and replies and save
 
 Open Settings, find Grok Bot, paste the routine's webhook address and key, press **Save**, then press **Test**.
 
-The X posts section in Settings chooses the reader for X links: Auto (the default), Grok Bot or the grok CLI. Auto sends a pasted link to the saved bot when its settings can send. Otherwise the container fetches it with the grok CLI when that is set up. Otherwise Threadsift reads it through the X API when an X API Bearer token is saved, which can spend the owner's X API credit. No Settings screen saves the token yet: `PUT /api/settings/x-api` saves it with a spend limit for each Item on each UTC day and one for each UTC day ([Fetchers](../architecture/fetchers.md), X API). With none of them, the link stays a Link-only Item. [Fetchers](../architecture/fetchers.md), X, holds the rules of each choice.
+The X posts section in Settings chooses the reader for X links: Auto (the default) or Grok Bot. On the container, Settings offers the grok CLI as a third choice. Auto sends a pasted link to the saved bot when its settings can send. Otherwise the container fetches it with the grok CLI when the CLI is installed, whether or not it is signed in. Otherwise Threadsift reads it through the X API when an X API Bearer token is saved, which can spend the owner's X API credit. Auto does not move on to the X API after the CLI fails. With no reader available, the link stays a Link-only Item. [Fetchers](../architecture/fetchers.md), X, holds the rules of each choice.
+
+Settings has no field for the X API Bearer token. `PUT /api/settings/x-api` with `{ "token": "..." }` saves it, and `PUT /api/settings/x` with `{ "reader": "x-api" }` chooses the X API reader. Both routes need your signed-in session. Settings shows the X API choice only once that reader is chosen. The spend limits start at 1 USD for each Item on each UTC day and 3 USD for each UTC day. `PUT /api/settings/x-api/limits` changes them. It takes `itemLimitMicros` and `dayLimitMicros` in millionths of a US dollar ([Fetchers](../architecture/fetchers.md), X API).
 
 ## Use the grok CLI for X posts on the container
 
@@ -154,7 +157,7 @@ Once a day, when no X link is being read, the app asks the grok CLI for a newer 
 
 The container image sets `THREADSIFT_GROK_AUTO_UPDATE=true`. To turn the update off, add `THREADSIFT_GROK_AUTO_UPDATE=false` to `~/threadsift.env` as one more line and recreate the container. The app then never starts the update command, and you update the CLI yourself with the install command of step 1. Outside the image, for example a Node target started with `pnpm dev`, the variable defaults to `false`, so the app never replaces the grok CLI of a developer's machine.
 
-When X cannot be reached or limits requests, Threadsift tries again a little later, up to two more times, and then leaves a Link-only Item. A reply that fails the check against X is left out, and the Item says that further replies were not saved.
+Threadsift reads the link again when the grok CLI returns an answer that fails its schema. It also reads the link again when the CLI reports that a post is not found and the check against X does not show the post is gone, or when the check against X refuses the root post of the answer. The first new read starts 30 seconds later and the second 120 seconds later. After the second new read, the Item ends as a Link-only Item. A reply that fails the check against X is left out, and the Item says that further replies were not saved.
 
 ## Compare Providers
 
@@ -162,7 +165,7 @@ The comparison tool runs the same Digest task through several Providers and reco
 
 Workers AI bills by use. Leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset in a comparison run, so that the `workers-ai` row records `workers-ai-credentials-missing` and no call is sent. No comparison run calls Workers AI, the owner's included.
 
-1. Choose 20 Items from the owner's library. An Item whose thread came through the X API is skipped as `provider-may-not-read` while the constant `X_API_PROVIDER_DIGESTS` is `false`, because no text read through the X API goes to a Provider. Put their numeric Item ids, or their original or normalized URLs, in a JSON array outside every git checkout.
+1. Choose the Items to compare from the owner's library. The tool accepts one or more Items. An Item whose thread came through the X API is skipped as `provider-may-not-read` while the constant `X_API_PROVIDER_DIGESTS` is `false`, because no text read through the X API goes to a Provider. Put their numeric Item ids, or their original or normalized URLs, in a JSON array outside every git checkout.
 2. Make an output folder outside every git checkout, and keep the Item list there as `items.json`. Capture the inputs from the container's SQLite database, with read access to the data volume:
 
    ```sh
@@ -180,7 +183,7 @@ Workers AI bills by use. Leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset in a comparis
    - OpenRouter accepts only model ids that end in `:free`, and the tool sends the app's zero-price routing limit as well. The free router and the CLI defaults are unsuitable here, because the executors do not report which model actually answered. Keep the key's own free-only guardrail enabled.
 4. Sign in to the CLIs with their own commands, as this guide describes.
    - Set `CLAUDE_CONFIG_DIR` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code, and `CODEX_HOME` for the reserved Codex home. Keep both CLI home paths outside every git checkout. The tool checks their location before it starts a CLI, and it uses the app's isolation checks without reading login files.
-   - A `cli-missing` record means the executable was not found. For `cli-setup-refused`, read the adapter's category on stderr for the exact cause.
+   - A `cli-missing` record means the executable was not found. For a Codex `cli-setup-refused` record, read the `event` field of the JSON line on stderr. `codex-home-refused` means the Codex home holds an entry the app refuses, and its `path` field names the entry. `codex-catalog-refused` means the bundled model list did not load.
    - Inject `OPENROUTER_API_KEY` from the secret store into the environment.
    - Put no secret in either JSON file or in a command argument.
 5. Start the comparison, and replace the capture path with the one printed in step 2:
@@ -199,4 +202,4 @@ Each run folder holds `inputs.json`, `manifest.json` and `records.jsonl`. The sn
 - Capture and run need committed Digest-contract files, and the manifest keeps both revisions. If those files changed between the two revisions, capture the Item list again. A Provider or model change can reuse a capture while they stay unchanged.
 - Records hold the model's Digest and the Kept comment ids the app would publish. Each pair has an elapsed time around the executor call and its result check, which leaves out Provider startup, input capture and disk writes.
 - Calls run one at a time, with the app's AI call deadline and no retry. A refusal or a missing login does not end the run. A call that throws records the reason `executor-failed` and the error's class name in `error`. A Provider that fails to start records the `availability` `provider-initialization-failed` and the class name in `availabilityError`. Neither record holds message text.
-- Workers AI sends a call only when both of its variables are set. Grok Bot records `bot-callback-fixed-to-live-instance`, because its routine answers the live Instance. The comparison sends it no webhook and changes no bot settings.
+- Workers AI sends a call only when `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_WORKERS_AI_TOKEN` both hold a value. With the token unset, the comparison sends no call. Grok Bot records `bot-callback-fixed-to-live-instance`, because its routine answers the live Instance. The comparison sends it no webhook and changes no bot settings.
