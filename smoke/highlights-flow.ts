@@ -4,7 +4,7 @@ import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { DELETE_CONFIRM, DELETE_LABEL, REMOVE_GROUP } from "../web/src/reader-text.ts";
-import { LOAD_MORE } from "../web/src/text.ts";
+import { LIBRARY_LINK, LOAD_MORE } from "../web/src/text.ts";
 import { HIGHLIGHTS, NOTE, TITLE, keepHighlightsAndNote, sentence } from "./highlights-seed.ts";
 import {
   atPhoneWidth,
@@ -86,6 +86,7 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/highlights$/u);
   await expect(page).toHaveTitle("Highlights, Threadsift");
   await expect(page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title })).toBeVisible();
+  await expect(page.locator("p.results")).toHaveText(`${String(HIGHLIGHTS)} highlights, 1 note`);
 
   const entries = page.locator(".hp-it");
 
@@ -125,4 +126,5 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(new RegExp(`/items/${String(item)}`, "u"));
   await page.goto("/highlights");
   await expect(page.getByRole("heading", { name: HIGHLIGHTS_PAGE.emptyHeading })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: LIBRARY_LINK })).toBeVisible();
 }

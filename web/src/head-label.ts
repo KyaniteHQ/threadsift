@@ -2,6 +2,7 @@ import type { HighlightsList } from "../../src/core/contract/highlights-page-wir
 import { filled } from "./filled.ts";
 import { type Filters, isFiltered, isSearching } from "./filters.ts";
 import { matchedCount } from "./list-counts.ts";
+import { plural } from "./plural.ts";
 
 export const ITEM_HEAD = {
   one: "1 item, {unread} unread",
@@ -13,21 +14,31 @@ export const ITEM_HEAD = {
 } as const;
 
 export const HIGHLIGHTS_HEAD = {
-  one: "1 highlight or note",
-  many: "{total} highlights and notes",
   matching: "{shown} of {total} highlights and notes",
   matchingText: "{shown} of {total} highlights and notes matching “{text}”",
   matchingOne: "{shown} of 1 highlight or note",
   matchingTextOne: "{shown} of 1 highlight or note matching “{text}”",
 } as const;
 
+export const HIGHLIGHT_KINDS = {
+  highlight: { one: "1 highlight", many: "{count} highlights" },
+  note: { one: "1 note", many: "{count} notes" },
+} as const;
+
 type HeadWords = Readonly<Record<keyof typeof ITEM_HEAD, string>>;
 
-function templateOf(words: HeadWords, total: number, shown: number | null, text: string): string {
-  if (shown === null) return total === 1 ? words.one : words.many;
+type MatchWords = Pick<HeadWords, "matching" | "matchingText" | "matchingOne" | "matchingTextOne">;
+
+function matchTemplate(words: MatchWords, total: number, text: string): string {
   if (total === 1) return text === "" ? words.matchingOne : words.matchingTextOne;
 
   return text === "" ? words.matching : words.matchingText;
+}
+
+function templateOf(words: HeadWords, total: number, shown: number | null, text: string): string {
+  if (shown === null) return total === 1 ? words.one : words.many;
+
+  return matchTemplate(words, total, text);
 }
 
 export function headLabel(
@@ -41,14 +52,34 @@ export function headLabel(
   return filled(templateOf(words, total, shown, text), values);
 }
 
+function kindTotals({
+  highlights,
+  notes,
+}: Readonly<Pick<HighlightsList["counts"], "highlights" | "notes">>): string {
+  return [
+    highlights === 0
+      ? null
+      : plural(highlights, HIGHLIGHT_KINDS.highlight.one, HIGHLIGHT_KINDS.highlight.many),
+    notes === 0 ? null : plural(notes, HIGHLIGHT_KINDS.note.one, HIGHLIGHT_KINDS.note.many),
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
+}
+
 export function highlightsHeadText(
   counts: Readonly<HighlightsList["counts"]>,
   filters: Readonly<Filters>,
 ): string {
   if (counts.total === 0) return "";
 
-  const shown = isFiltered(filters) ? matchedCount(counts, filters) : null;
-  const text = isSearching(filters) ? filters.q.trim() : "";
+  if (!isFiltered(filters)) return kindTotals(counts);
 
-  return headLabel(HIGHLIGHTS_HEAD, { total: counts.total, shown }, text);
+  const text = isSearching(filters) ? filters.q.trim() : "";
+  const values = {
+    total: String(counts.total),
+    shown: String(matchedCount(counts, filters)),
+    text,
+  };
+
+  return filled(matchTemplate(HIGHLIGHTS_HEAD, counts.total, text), values);
 }
