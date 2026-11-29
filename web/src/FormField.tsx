@@ -23,8 +23,8 @@ interface InputKind {
   readonly placeholder?: string | undefined;
 }
 
-function describedBy(...ids: readonly (string | null)[]): string | undefined {
-  const present = ids.filter((id) => id !== null);
+export function joined(...parts: readonly (string | null | undefined)[]): string | undefined {
+  const present = parts.filter((part) => part !== null && part !== undefined);
 
   return present.length === 0 ? undefined : present.join(" ");
 }
@@ -74,6 +74,7 @@ function Input({
   described,
   browser,
   voice,
+  left,
 }: Readonly<{
   field: FieldState;
   id: string;
@@ -81,9 +82,10 @@ function Input({
   described: string | undefined;
   browser: BrowserCheck;
   voice: ReturnType<typeof useRequiredVoice>;
+  left: ((value: string) => void) | undefined;
 }>) {
   const { ref, value, error, change } = field;
-  const { edit, blur } = useFieldEvents(browser, voice, change);
+  const { edit, blur } = useFieldEvents(browser, voice, change, left);
 
   return (
     <input
@@ -111,6 +113,38 @@ function Input({
   );
 }
 
+export interface FieldStatus {
+  readonly text: string;
+  readonly kind: "note" | "loading" | "stopped";
+  readonly retry?: Readonly<{ label: string; run: () => void }>;
+}
+
+function FieldNotes({
+  id,
+  help,
+  status,
+}: Readonly<{ id: string; help: string | undefined; status: FieldStatus | undefined }>) {
+  return (
+    <>
+      {help === undefined ? null : (
+        <p className="fld-help" id={`${id}-help`}>
+          {help}
+        </p>
+      )}
+      {status === undefined ? null : (
+        <output className="fld-status" data-kind={status.kind}>
+          <span className="fld-status-text">{status.text}</span>
+          {status.retry === undefined ? null : (
+            <button type="button" className="btn" onClick={status.retry.run}>
+              {status.retry.label}
+            </button>
+          )}
+        </output>
+      )}
+    </>
+  );
+}
+
 export function FormField({
   field,
   label,
@@ -118,6 +152,8 @@ export function FormField({
   kind,
   children,
   marked,
+  left,
+  status,
 }: Readonly<{
   field: FieldState;
   label: string;
@@ -125,6 +161,8 @@ export function FormField({
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
+  left?: (value: string) => void;
+  status?: FieldStatus | undefined;
 }>) {
   const id = useId();
   const spoken = field.error === null ? FIELD_TEXT.spoken(label) : null;
@@ -138,19 +176,16 @@ export function FormField({
   return (
     <div className="fld">
       <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
-      {helpId === null ? null : (
-        <p className="fld-help" id={helpId}>
-          {help}
-        </p>
-      )}
+      <FieldNotes id={id} help={help} status={status} />
       <div className="field">
         <Input
           field={field}
           browser={browser}
           voice={voice}
+          left={left}
           id={id}
           kind={kind}
-          described={describedBy(helpId, failed ? errorId : null, needId)}
+          described={joined(helpId, failed ? errorId : null, needId)}
         />
         {children}
       </div>
@@ -205,10 +240,11 @@ function useFieldEvents(
   browser: BrowserCheck,
   voice: ReturnType<typeof useRequiredVoice>,
   change: FieldState["change"],
+  left: ((value: string) => void) | undefined,
 ) {
   const { sync } = browser;
 
-  const blur = useCallback(
+  const check = useCallback(
     (event: SyntheticEvent<HTMLInputElement>) => {
       voice(sync(event));
     },
@@ -217,10 +253,18 @@ function useFieldEvents(
 
   const edit = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      blur(event);
+      check(event);
       change(event);
     },
-    [blur, change],
+    [check, change],
+  );
+
+  const blur = useCallback(
+    (event: SyntheticEvent<HTMLInputElement>) => {
+      check(event);
+      left?.(event.currentTarget.value);
+    },
+    [check, left],
   );
 
   return { edit, blur } as const;

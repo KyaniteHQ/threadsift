@@ -2,10 +2,11 @@ import { GROK_BOT_FIRST, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { filled } from "./filled.ts";
+import { plural } from "./plural.ts";
 
 export const AI_TEXT = {
   "key-needed":
-    "An API key is needed on the first save or after changing Provider, Base URL or Model. Enter a key and save again.",
+    "An API key is needed on the first save or after changing Provider or Base URL. Enter a key and save again.",
   "provider-busy": "The provider is busy or failing. Try Verify later.",
 
   publicUrlHelp:
@@ -41,8 +42,10 @@ export const AI_TEXT = {
     "Workers AI runs on this instance’s Cloudflare account. It needs no URL or API key.",
   claudeCodeKeyNotNeeded:
     "No API key is needed. Claude Code uses its own sign-in in this container.",
-  claudeCodeModelHelp: "If you enter only an effort, Claude Code chooses the model.",
-  recommendedModelHelp: "If you enter only an effort, Threadsift uses {model}.",
+  claudeCodeModelHelp: "If you choose only an effort, Claude Code picks the model.",
+  claudeCodeListHelp:
+    "Claude Code doesn’t list its models, so these names come from its documentation. Choose Other… to enter another.",
+  recommendedModelHelp: "If you choose only an effort, Threadsift uses {model}.",
   claudeCodeSignedOut:
     "Claude Code isn’t signed in. Run {command} in this instance’s container, then reload this page.",
   claudeCodeSignInCommand: "claude auth login",
@@ -50,8 +53,8 @@ export const AI_TEXT = {
     "Claude Code rejected its sign-in. Run {command} in the container or replace the token in CLAUDE_CODE_OAUTH_TOKEN, then press Verify again.",
   codexKeyNotNeeded: "No API key is needed. Codex uses its own sign-in in this container.",
   codexModelHelp:
-    "If you enter only an effort, Threadsift uses the first visible model in Codex’s bundled catalog.",
-  codexCatalogHelp: "Any model you enter must be listed by codex debug models --bundled.",
+    "If you choose only an effort, Threadsift uses the first visible model in Codex’s bundled catalog.",
+  codexCatalogHelp: "Codex runs only models listed by codex debug models --bundled.",
   codexSignedOut:
     "Codex isn’t signed in. Run {command} in this instance’s container, then reload this page.",
   codexSignInCommand: "codex login --device-auth",
@@ -63,7 +66,7 @@ export const AI_TEXT = {
     "Codex rejected its sign-in. Run {command} in the container, then press Verify again.",
   baseUrl: "Base URL",
   cliChoice: "Model and effort",
-  customMissing: "Enter a model or effort level.",
+  customMissing: "Choose a model or an effort.",
   recommendationFallback:
     "The installed CLI doesn’t support the recommended model and effort. It uses its defaults until it does.",
   cliChoices: {
@@ -77,23 +80,45 @@ export const AI_TEXT = {
     },
     custom: {
       label: "Custom",
-      help: "Enter a model, an effort or both.",
+      help: "Choose a model, an effort or both.",
     },
   },
   model: "Model",
   effort: "Effort",
-  effortHelp: "If you enter only a model, the CLI uses that model’s default effort.",
+  effortHelp: "If you choose only a model, the CLI uses that model’s default effort.",
+  modelsLoading: "Loading models…",
+  modelsKeyNeeded: "Enter an API key to show the model list, or enter a model name.",
+  modelsWrongKey:
+    "The provider rejected the API key. Check the key to load models, or enter a model name.",
+  modelsUnreachable: "Couldn’t reach the provider to load models. You can enter a model name.",
+  modelsNoList: "This provider doesn’t list models. Enter a model name.",
+  modelsEmpty: "The provider’s model list is empty. Enter a model name.",
+  modelsRefused:
+    "Threadsift rejected this Base URL. Check the Base URL to load models, or enter a model name.",
+  modelsFailed: "The model list didn’t load in time. You can enter a model name.",
+  modelsTryAgain: "Try again",
+  modelFilter: "Filter models",
+  modelMatchOne: "{count} model",
+  modelMatchMany: "{count} models",
+  otherModel: "Other…",
+  otherModelLabel: "Model name",
+  defaultModel: "CLI default",
+  defaultEffort: "Model default",
   invalidEffort:
     "This model rejected that effort level. Accepted levels: {levels}. Enter one or clear Effort, then save again.",
   noEfforts: "This model doesn’t accept effort levels. Clear Effort and save again.",
   key: "API key",
   keySet: "An API key is saved on this instance.",
   keyMissing: "No API key is saved yet.",
-  keyChanged: "Enter an API key to save changes to Provider, Base URL or Model.",
+  keyChanged: "Enter an API key to save changes to Provider or Base URL.",
+  keyDropped:
+    "Threadsift cleared the key because Base URL changed. Enter it again for the new address.",
   keyUnreadable:
     "This instance can no longer open the saved API key. Enter the API key again and save to replace it, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
+  keyHelpUrl:
+    "Leave blank to keep the saved key while Provider and Base URL stay the same. Enter a key if you change either.",
   keyHelp:
-    "Leave blank to keep the saved key while Provider, Base URL and Model stay the same. Enter a key if you change any of them.",
+    "Leave blank to keep the saved key while Provider stays the same. Enter a key if you change Provider.",
   connect: "Connect",
   connecting: "Connecting…",
   connectHelp:
@@ -152,6 +177,7 @@ export const CLI_TEXT = {
     keyNotNeeded: AI_TEXT.claudeCodeKeyNotNeeded,
     modelHelp: AI_TEXT.claudeCodeModelHelp,
     catalogHelp: undefined,
+    listHelp: AI_TEXT.claudeCodeListHelp,
     signedOut: AI_TEXT.claudeCodeSignedOut,
     signInCommand: AI_TEXT.claudeCodeSignInCommand,
     rejected: AI_TEXT.claudeCodeRejected,
@@ -161,12 +187,17 @@ export const CLI_TEXT = {
     keyNotNeeded: AI_TEXT.codexKeyNotNeeded,
     modelHelp: AI_TEXT.codexModelHelp,
     catalogHelp: AI_TEXT.codexCatalogHelp,
+    listHelp: undefined,
     signedOut: AI_TEXT.codexSignedOut,
     signInCommand: AI_TEXT.codexSignInCommand,
     rejected: AI_TEXT.codexRejected,
     notStarted: AI_TEXT.codexNotStarted,
   },
 } as const;
+
+export function modelMatchCount(count: number): string {
+  return plural(count, AI_TEXT.modelMatchOne, AI_TEXT.modelMatchMany);
+}
 
 export function signedOutParts(provider: CliProvider) {
   const { signedOut, signInCommand } = CLI_TEXT[provider];

@@ -10,6 +10,9 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
 import { type FieldState, useField } from "./use-form.ts";
+import { listIdOf, useModelList } from "./use-model-list.ts";
+
+export const ANOTHER_MODEL = " another";
 
 function useCliChoice(
   savedChoice: CliChoice | undefined,
@@ -51,16 +54,89 @@ function useClearing(field: FieldState, clear: () => void): FieldState {
 function useModelFields(savedModel: string, savedEffort: string) {
   const modelField = useField(null, savedModel);
   const effortField = useField(null, savedEffort);
-  const { fail } = modelField;
+  const [modelTyped, setModelTyped] = useState(false);
+  const { fail, set: setModel } = modelField;
+  const { set: setEffort } = effortField;
 
   const clearError = useCallback(() => {
     fail(null);
   }, [fail]);
 
+  const changeModel = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.target;
+      const another = value === ANOTHER_MODEL;
+
+      clearError();
+      setModelTyped(another);
+      if (!another) setModel(value);
+    },
+    [clearError, setModel],
+  );
+
+  const changeEffort = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      clearError();
+      setEffort(event.target.value);
+    },
+    [clearError, setEffort],
+  );
+
   return {
     model: useClearing(modelField, clearError),
     effort: useClearing(effortField, clearError),
+    modelTyped,
+    setModelTyped,
+    changeModel,
+    changeEffort,
     clearError,
+  };
+}
+
+interface BoundKey {
+  readonly baseUrl: FieldState;
+  readonly key: FieldState;
+  readonly keyDropped: boolean;
+}
+
+function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): BoundKey {
+  const [typedFor, setTypedFor] = useState<string | null>(null);
+  const [dropped, setDropped] = useState(false);
+  const { change: changeBaseUrl } = baseUrl;
+  const { change: changeKey, clear: clearKey } = key;
+
+  const changedBaseUrl = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      if (typedFor !== null && typedFor !== listIdOf(provider, event.target.value)) {
+        clearKey();
+        setTypedFor(null);
+        setDropped(true);
+      }
+
+      changeBaseUrl(event);
+    },
+    [provider, typedFor, clearKey, changeBaseUrl],
+  );
+
+  const changedKey = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      setTypedFor(listIdOf(provider, baseUrl.value));
+      setDropped(false);
+      changeKey(event);
+    },
+    [provider, baseUrl.value, changeKey],
+  );
+
+  const cleared = useCallback(() => {
+    setTypedFor(null);
+    setDropped(false);
+    clearKey();
+  }, [clearKey]);
+
+  return {
+    baseUrl: { ...baseUrl, change: changedBaseUrl },
+    key: { ...key, change: changedKey, clear: cleared },
+    keyDropped: dropped,
   };
 }
 
@@ -76,6 +152,7 @@ interface Resets {
   readonly setModel: (model: string) => void;
   readonly setEffort: (effort: string) => void;
   readonly setChoice: (choice: CliChoice | undefined) => void;
+  readonly setModelTyped: (typed: boolean) => void;
   readonly clearError: () => void;
   readonly clearKey: () => void;
   readonly stayOnPage: () => void;
@@ -88,6 +165,7 @@ function useChangeProvider(
     setModel,
     setEffort,
     setChoice,
+    setModelTyped,
     clearError,
     clearKey,
     stayOnPage,
@@ -102,6 +180,7 @@ function useChangeProvider(
       setModel(saved ? model : "");
       setEffort(saved ? effort : "");
       setChoice(saved ? choice : undefined);
+      setModelTyped(false);
       clearError();
       clearKey();
     },
@@ -114,6 +193,7 @@ function useChangeProvider(
       setModel,
       setEffort,
       setChoice,
+      setModelTyped,
       clearError,
       clearKey,
       stayOnPage,
@@ -121,38 +201,51 @@ function useChangeProvider(
   );
 }
 
+function savedOf(offered: AiView["settings"]): Saved {
+  return {
+    provider: offered?.provider,
+    model: offered?.model ?? "",
+    effort: offered && "effort" in offered ? offered.effort : "",
+    choice: offered && "choice" in offered ? offered.choice : undefined,
+  };
+}
+
+function useKeyedList(provider: Provider, savedBaseUrl: FieldState, revision: number) {
+  const typedKey = useField();
+  const { baseUrl, key, keyDropped } = useBoundKey(provider, savedBaseUrl, typedKey);
+  const models = useModelList(provider, baseUrl.value, key.value, revision);
+
+  return { baseUrl, key, keyDropped, models };
+}
+
 export function useAiFields(view: AiView, stayOnPage: () => void) {
   const { settings, providers, recommendations } = view;
   const offered = settings !== null && providers.includes(settings.provider) ? settings : null;
+  const saved = savedOf(offered);
 
   const [provider, setProvider] = useState<Provider>(
     offered?.provider ?? providers[0] ?? PROVIDERS["openai-compatible"].id,
   );
 
-  const baseUrl = useField(null, offered?.provider === "openai-compatible" ? offered.baseUrl : "");
-  const savedEffort = offered && "effort" in offered ? offered.effort : "";
-  const savedChoice = offered && "choice" in offered ? offered.choice : undefined;
-  const { model, effort, clearError } = useModelFields(offered?.model ?? "", savedEffort);
-  const { setChoice, ...cli } = useCliChoice(savedChoice, provider, recommendations, clearError);
-  const key = useField();
-
-  const changeProvider = useChangeProvider(
-    {
-      provider: offered?.provider,
-      model: offered?.model ?? "",
-      effort: savedEffort,
-      choice: savedChoice,
-    },
-    {
-      setProvider,
-      setModel: model.set,
-      setEffort: effort.set,
-      setChoice,
-      clearError,
-      clearKey: key.clear,
-      stayOnPage,
-    },
+  const savedBaseUrl = useField(
+    null,
+    offered?.provider === "openai-compatible" ? offered.baseUrl : "",
   );
+  const { model, effort, modelTyped, setModelTyped, changeModel, changeEffort, clearError } =
+    useModelFields(saved.model, saved.effort);
+  const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
+  const { baseUrl, key, keyDropped, models } = useKeyedList(provider, savedBaseUrl, view.revision);
+
+  const changeProvider = useChangeProvider(saved, {
+    setProvider,
+    setModel: model.set,
+    setEffort: effort.set,
+    setChoice,
+    setModelTyped,
+    clearError,
+    clearKey: key.clear,
+    stayOnPage,
+  });
 
   return {
     provider,
@@ -161,7 +254,12 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     baseUrl,
     model,
     effort,
+    modelTyped,
+    changeModel,
+    changeEffort,
     key,
+    keyDropped,
+    models,
     changeProvider,
   } as const;
 }
