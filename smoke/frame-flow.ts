@@ -1,12 +1,14 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
+import { EMPTY_LIST } from "../web/src/text.ts";
+import { holdListRead, listReads } from "./held-reads.ts";
 import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
 
-type Target = readonly [selector: string, side: "left" | "right"];
+type Target = readonly [selector: string, side: "left" | "right", measure?: "text"];
 
 type Line = Readonly<{ wordmark: number; button: number; content: number }>;
 
@@ -24,14 +26,21 @@ const LIBRARY: Target = [
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
+const RAIL_TEXT: Target = [".st-rail-link", "left", "text"];
 
 const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
   page.evaluate(
     (list) =>
-      list.map(([selector, side]) => {
-        const box = document.querySelector(selector)?.getBoundingClientRect();
+      list.map(([selector, side, measure]) => {
+        const element = document.querySelector(selector);
 
-        if (box === undefined) throw new Error(`no element matches ${selector}`);
+        if (element === null) throw new Error(`no element matches ${selector}`);
+
+        const range = document.createRange();
+
+        range.selectNodeContents(element);
+
+        const box = (measure === "text" ? range : element).getBoundingClientRect();
 
         return Math.round(box[side] * 10) / 10;
       }),
@@ -86,12 +95,14 @@ async function expectPage(
   page: Page,
   open: () => Promise<void>,
   line: Line,
-  more: readonly Target[] = [],
+  body: readonly Target[] = [PAGE_BODY],
 ): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
-  await Promise.all(more.map(([selector]) => expect(page.locator(selector)).toBeVisible()));
-  await expectEdges(page, [PAGE_TITLE, PAGE_BODY, ...more], line, line.content);
+  await Promise.all(
+    body.map(([selector]) => expect(page.locator(selector).first()).toBeAttached()),
+  );
+  await expectEdges(page, [PAGE_TITLE, ...body], line, line.content);
 }
 
 const visit = (page: Page, path: string) => async (): Promise<void> => {
@@ -106,15 +117,15 @@ async function expectListFillsWindow(page: Page, line: Line): Promise<void> {
   await expect.poll(() => libOverhang(page)).toEqual([0, 0]);
 }
 
-async function inList(page: Page, line: Line): Promise<void> {
+async function inList(page: Page, line: Line, shown: Locator): Promise<void> {
   await page.goto("/");
   await pickLayout(page, LIST, "list");
-  await expect(page.locator(".lib")).toBeVisible();
+  await expect(shown).toBeVisible();
   await expectListFillsWindow(page, line);
 }
 
 async function inOpenItem(page: Page, line: Line): Promise<void> {
-  await inList(page, line);
+  await inList(page, line, page.locator("article.it").first());
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await expectListFillsWindow(page, line);
@@ -164,42 +175,61 @@ async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
   return line;
 }
 
+const listedPages = (page: Page): ReadonlyArray<() => Promise<void>> => [
+  fromMasthead(page, INDEX_PAGE.masthead),
+  fromMasthead(page, HIGHLIGHTS_PAGE.masthead),
+  fromMasthead(page, PROPOSALS_PAGE.masthead),
+  fromMasthead(page, LOG_PAGE.masthead),
+];
+
+async function expectPages(
+  page: Page,
+  [open, ...more]: ReadonlyArray<() => Promise<void>>,
+  line: Line,
+  body?: readonly Target[],
+): Promise<void> {
+  if (open === undefined) return;
+
+  await expectPage(page, open, line, body);
+  await expectPages(page, more, line, body);
+}
+
 async function everyScreen(page: Page, scene: Scene): Promise<void> {
   const line = await lineOfGrid(page, scene);
 
   await expectEdges(page, [LIBRARY], line, line.content);
-  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line);
+  await expectPages(page, listedPages(page), line);
   await expectPage(
     page,
     async () => {
+      await openFromMasthead(page, INDEX_PAGE.masthead);
       await page.locator('a[href^="/topics/"]').first().click();
     },
     line,
   );
-  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line);
-  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line);
-  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line);
   await expectPage(page, visit(page, "/import"), line);
-  await expectPage(page, visit(page, "/settings"), line);
-  await expectPage(page, visit(page, "/settings/obsidian"), line);
+  await expectPages(page, [visit(page, "/settings"), visit(page, "/settings/obsidian")], line, [
+    PAGE_BODY,
+    RAIL_TEXT,
+  ]);
   await inOpenItem(page, line);
 }
 
 async function emptyScreens(page: Page, scene: Scene): Promise<void> {
   const line = await lineOfGrid(page, scene);
+  const heading = page.getByRole("heading", { name: EMPTY_LIST.heading });
 
+  await expect(heading).toBeVisible();
   await expectEdges(page, [EMPTY_HEADING], line, line.content);
-
-  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line, [EMPTY_HEADING]);
-  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line, [EMPTY_HEADING]);
-  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line, [EMPTY_HEADING]);
-  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line, [EMPTY_HEADING]);
-  await inList(page, line);
+  await expectPages(page, listedPages(page), line, [PAGE_BODY, EMPTY_HEADING]);
+  await inList(page, line, heading);
 }
 
 export async function emptyScreensStayPut(page: Page): Promise<void> {
+  await page.route(listReads, holdListRead);
   await atViewport(page, WIDER_THAN_THE_FRAME.size, () => emptyScreens(page, WIDER_THAN_THE_FRAME));
   await atViewport(page, NOT_WIDER.size, () => emptyScreens(page, NOT_WIDER));
+  await page.unroute(listReads, holdListRead);
 }
 
 export async function frameStaysPut(page: Page): Promise<void> {
