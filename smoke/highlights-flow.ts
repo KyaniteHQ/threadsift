@@ -6,6 +6,7 @@ import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { DELETE_CONFIRM, DELETE_LABEL, REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { LIBRARY_LINK, LOAD_MORE } from "../web/src/text.ts";
 import { HIGHLIGHTS, NOTE, TITLE, keepHighlightsAndNote, sentence } from "./highlights-seed.ts";
+import { itemDetail } from "./saved-item.ts";
 import {
   atPhoneWidth,
   expectNoSidewaysScroll,
@@ -79,6 +80,24 @@ async function removeKeepingMovedFocus(page: Page, item: number, mark: Locator, 
   await expect(entryOf(neighbour).locator("button.btn")).toBeFocused();
 }
 
+async function expectKindCounts(page: Page, item: number): Promise<void> {
+  const results = page.locator("p.results");
+  const { note, highlights } = await itemDetail(page.request, item);
+  const kept = String(highlights.items.length);
+
+  await page.goto("/highlights");
+  await expect(results).toHaveText(`${kept} highlights, 1 note`);
+
+  const cleared = await page.request.put(`/api/items/${String(item)}/note`, {
+    data: { body: "", revision: note.revision },
+  });
+
+  expect(cleared.status()).toBe(200);
+  await page.goto("/highlights");
+  await expect(results).toHaveText(`${kept} highlights`);
+  await page.goto(`/items/${String(item)}`);
+}
+
 export async function highlightsFlow(page: Page): Promise<void> {
   const { item, oldestHighlight } = await keepHighlightsAndNote(page);
 
@@ -121,6 +140,7 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await page.goto(`/items/${String(item)}`);
   await expect(mark).toBeInViewport();
   await removeKeepingMovedFocus(page, item, mark, oldestHighlight);
+  await expectKindCounts(page, item);
   await page.getByRole("button", { name: DELETE_LABEL, exact: true }).click();
   await page.getByRole("button", { name: DELETE_CONFIRM }).click();
   await expect(page).not.toHaveURL(new RegExp(`/items/${String(item)}`, "u"));

@@ -1,3 +1,4 @@
+import { groupedNumber } from "../../src/core/contract/format.ts";
 import type { HighlightsList } from "../../src/core/contract/highlights-page-wire.ts";
 import { filled } from "./filled.ts";
 import { type Filters, isFiltered, isSearching } from "./filters.ts";
@@ -35,10 +36,18 @@ function matchTemplate(words: MatchWords, total: number, text: string): string {
   return text === "" ? words.matching : words.matchingText;
 }
 
-function templateOf(words: HeadWords, total: number, shown: number | null, text: string): string {
-  if (shown === null) return total === 1 ? words.one : words.many;
+function matchLabel(
+  words: MatchWords,
+  counts: Readonly<{ total: number; shown: number }>,
+  text: string,
+): string {
+  const values = {
+    total: groupedNumber(counts.total),
+    shown: groupedNumber(counts.shown),
+    text,
+  };
 
-  return matchTemplate(words, total, text);
+  return filled(matchTemplate(words, counts.total, text), values);
 }
 
 export function headLabel(
@@ -47,9 +56,13 @@ export function headLabel(
   text: string,
 ): string {
   const { total, shown, unread = 0 } = counts;
-  const values = { total: String(total), shown: String(shown ?? 0), unread: String(unread), text };
 
-  return filled(templateOf(words, total, shown, text), values);
+  if (shown !== null) return matchLabel(words, { total, shown }, text);
+
+  return filled(total === 1 ? words.one : words.many, {
+    total: groupedNumber(total),
+    unread: groupedNumber(unread),
+  });
 }
 
 function kindTotals({
@@ -75,11 +88,10 @@ export function highlightsHeadText(
   if (!isFiltered(filters)) return kindTotals(counts);
 
   const text = isSearching(filters) ? filters.q.trim() : "";
-  const values = {
-    total: String(counts.total),
-    shown: String(matchedCount(counts, filters)),
-    text,
-  };
 
-  return filled(matchTemplate(HIGHLIGHTS_HEAD, counts.total, text), values);
+  return matchLabel(
+    HIGHLIGHTS_HEAD,
+    { total: counts.total, shown: matchedCount(counts, filters) },
+    text,
+  );
 }
