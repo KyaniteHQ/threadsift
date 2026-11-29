@@ -1,32 +1,51 @@
 import { type RefObject, useEffect, useState } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
+import { pixelsOf } from "./css-length.ts";
 
 const READING_LINE = 0.2;
 
-function atEnd(scroller: HTMLElement): boolean {
-  const { scrollTop, clientHeight, scrollHeight } = scroller;
+const pixels = (length: string): number => pixelsOf(length) ?? 0;
 
-  return scrollHeight > clientHeight && scrollTop + clientHeight >= scrollHeight - 1;
+const sectionsOf = (ids: readonly string[]): HTMLElement[] =>
+  ids.flatMap((id) => {
+    const section = document.querySelector(`#${CSS.escape(id)}`);
+
+    return section instanceof HTMLElement ? [section] : [];
+  });
+
+function landing(scroller: HTMLElement, section: HTMLElement): number {
+  return (
+    pixels(getComputedStyle(scroller).scrollPaddingTop) +
+    pixels(getComputedStyle(section).scrollMarginTop)
+  );
 }
 
 function sectionAt(scroller: HTMLElement, sections: readonly HTMLElement[]): string | null {
-  const view = scroller.getBoundingClientRect();
-  const line = atEnd(scroller) ? view.bottom : view.top + scroller.clientHeight * READING_LINE;
+  const [first] = sections;
 
-  return sections.findLast((section) => section.getBoundingClientRect().top <= line)?.id ?? null;
+  if (first === undefined) return null;
+
+  const line =
+    scroller.getBoundingClientRect().top +
+    Math.max(scroller.clientHeight * READING_LINE, landing(scroller, first) + 1);
+
+  return (
+    sections.findLast((section) => section.getBoundingClientRect().top <= line)?.id ?? first.id
+  );
 }
 
 function watchSections(
   scroller: HTMLElement,
-  sections: readonly HTMLElement[],
+  column: Element,
+  ids: readonly string[],
   show: (id: string | null) => void,
 ): () => void {
   let frame = 0;
 
   const measure = (): void => {
     frame = 0;
-    show(sectionAt(scroller, sections));
+    show(sectionAt(scroller, sectionsOf(ids)));
   };
 
   const schedule = (): void => {
@@ -35,8 +54,7 @@ function watchSections(
 
   const resized = new ResizeObserver(schedule);
   resized.observe(scroller);
-
-  for (const section of sections) resized.observe(section);
+  resized.observe(column);
 
   scroller.addEventListener("scroll", schedule, { passive: true });
   schedule();
@@ -57,16 +75,11 @@ export function useSectionInView(
 
   useEffect(() => {
     const scroller = anchor.current?.closest<HTMLElement>(".pg") ?? null;
+    const column = anchor.current?.parentElement ?? null;
 
-    if (!ready || scroller === null) return NOTHING;
+    if (!ready || scroller === null || column === null) return NOTHING;
 
-    const sections = ids.flatMap((id) => {
-      const section = document.querySelector(`#${CSS.escape(id)}`);
-
-      return section instanceof HTMLElement ? [section] : [];
-    });
-
-    return watchSections(scroller, sections, setCurrent);
+    return watchSections(scroller, column, ids, setCurrent);
   }, [anchor, ids, ready]);
 
   return current;

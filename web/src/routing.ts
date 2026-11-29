@@ -12,7 +12,6 @@ export const TOKENS_SETTINGS_PATH = `${SETTINGS_PATH}#${TOKENS_ID}`;
 export const BACKUP_SETTINGS_PATH = `${SETTINGS_PATH}#${BACKUP_ID}`;
 
 export const OBSIDIAN_ID = "obsidian";
-export const OBSIDIAN_SETTINGS_PATH = `${SETTINGS_PATH}#${OBSIDIAN_ID}`;
 
 const OBSIDIAN_ALIAS = "/settings/obsidian";
 
@@ -83,8 +82,14 @@ export function sectionOf(to: string): string {
 }
 
 export function settleSectionAddress(): void {
-  if (withoutTrailingSlash(window.location.pathname) === OBSIDIAN_ALIAS) {
-    window.history.replaceState(window.history.state, "", OBSIDIAN_SETTINGS_PATH);
+  const { pathname, search, hash } = window.location;
+
+  if (withoutTrailingSlash(pathname) === OBSIDIAN_ALIAS) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${SETTINGS_PATH}${search}${hash === "" ? `#${OBSIDIAN_ID}` : hash}`,
+    );
   }
 }
 

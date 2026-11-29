@@ -2,17 +2,18 @@ import { type MouseEvent, useCallback, useId, useRef } from "react";
 
 import { SETTINGS } from "./access-text.ts";
 import { Icon } from "./Icon.tsx";
+import { hasModifier } from "./routing.ts";
 import { SETTINGS_LINKS } from "./SettingsSections.tsx";
 import { useJumpMenu } from "./use-jump-menu.ts";
 import { useSectionInView } from "./use-section-in-view.ts";
 
 const SECTION_IDS = SETTINGS_LINKS.map(({ id }) => id);
 
-function focusHeading(event: MouseEvent<HTMLAnchorElement>): void {
-  const heading = document.querySelector(`${event.currentTarget.hash} h2`);
-
+function focusHeading(id: string): void {
   requestAnimationFrame(() => {
-    if (heading instanceof HTMLElement) heading.focus({ preventScroll: true });
+    document
+      .querySelector<HTMLElement>(`#${CSS.escape(`${id}-title`)}`)
+      ?.focus({ preventScroll: true });
   });
 }
 
@@ -24,8 +25,10 @@ export function SettingsRail({ ready }: Readonly<{ ready: boolean }>) {
 
   const follow = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || hasModifier(event)) return;
+
       close();
-      focusHeading(event);
+      focusHeading(event.currentTarget.hash.slice(1));
     },
     [close],
   );

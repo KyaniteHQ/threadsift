@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { sectionOf, settleSectionAddress } from "./routing.ts";
 
-const PAGE_TITLE = ".pg-title";
+const PASSIVE_FOCUS = ".pg-title, .st-rail *";
 
 function reveal(id: string): void {
   const target = id === "" ? null : document.querySelector(`#${CSS.escape(id)}`);
@@ -13,7 +13,7 @@ function reveal(id: string): void {
 
   const active = document.activeElement;
 
-  if (active === null || active === document.body || active.matches(PAGE_TITLE)) {
+  if (active === null || active === document.body || active.matches(PASSIVE_FOCUS)) {
     target.querySelector("h2")?.focus({ preventScroll: true });
   }
 }

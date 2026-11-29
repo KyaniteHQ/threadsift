@@ -157,6 +157,8 @@
   flex-direction: column;
   margin: 0 0 0 calc(var(--s3) * -1);
   padding: 0;
+  max-height: calc(var(--vh) - var(--mast-h) - var(--s5) * 2);
+  overflow-y: auto;
   list-style: none;
 }
 .st-rail-link {
@@ -184,7 +186,7 @@
 }
 .st-rail-link[aria-current="location"] {
   background: var(--acc-soft);
-  box-shadow: inset 0 0 0 1px var(--acc-ink);
+  box-shadow: inset 0 0 0 var(--hw) var(--acc-ink);
   color: var(--text);
   font-weight: 600;
 }
@@ -193,8 +195,8 @@
 }
 @media (forced-colors: active) {
   .st-rail-link[aria-current="location"] {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
+    outline: var(--hw) solid Highlight;
+    outline-offset: calc(var(--hw) * -1);
   }
 }
 .st-main {
@@ -206,6 +208,7 @@
   display: grid;
   grid-template-columns: var(--sec-head-w) minmax(0, 1fr);
   align-items: start;
+  align-content: start;
   column-gap: var(--s6);
   padding-block: var(--s6);
   border-block-start: var(--hw) solid var(--line);
@@ -433,10 +436,15 @@
 .cmd-box > .fld-err {
   grid-column: 1 / -1;
 }
+.cmd-word {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
 .cmd-ph {
-  padding-inline: 2px;
+  padding-inline: calc(var(--hw) * 2);
   background: var(--acc-soft);
-  outline: 1px dashed var(--ctl-line);
+  outline: var(--hw) dashed var(--ctl-line);
   outline-offset: 0;
   font-weight: 600;
 }
@@ -455,6 +463,7 @@
   flex: 1;
 }
 .toks {
+  max-inline-size: var(--measure-help);
   margin: 0;
   padding: 0;
   list-style: none;
