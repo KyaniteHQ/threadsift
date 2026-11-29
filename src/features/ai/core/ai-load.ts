@@ -69,17 +69,27 @@ async function modelLoaded(snapshot: Readonly<Snapshot>): Promise<Snapshot & Mod
   return { ...snapshot, ...(await saved.connect(sealer)) };
 }
 
+export function sealedKeyFor(
+  saved: Readonly<Stored> | undefined,
+  scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
+): string | null {
+  return saved !== undefined && saved.sealedKey !== null && keyApplies(saved, scope)
+    ? saved.sealedKey
+    : null;
+}
+
 export async function loadSavedKey(
   ports: SettingsPorts,
   scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
 ): Promise<string | undefined> {
   const [row] = await ports.db.select().from(settings).where(eq(settings.id, 1));
-  const saved = row === undefined ? undefined : StoredSettingsSchema.parse(row);
+  const sealed = sealedKeyFor(
+    row === undefined ? undefined : StoredSettingsSchema.parse(row),
+    scope,
+  );
   const sealer = ports.secrets;
 
-  if (saved === undefined || saved.sealedKey === null || sealer === null) return undefined;
+  if (sealed === null || sealer === null) return undefined;
 
-  if (!keyApplies(saved, scope)) return undefined;
-
-  return (await sealer.open(saved.sealedKey)) ?? undefined;
+  return (await sealer.open(sealed)) ?? undefined;
 }

@@ -99,7 +99,7 @@ const modelsRoute = createRoute({
     ...accessRefusals(OWNER_UNCACHED),
     200: jsonBody(
       ModelListSchema,
-      "The models (`listed`) or why none are listed (`unlisted`). A Provider's own 401 or 403 answers `unlisted` with `wrong-key`, or `key-needed` when no key was sent.",
+      "The models (`listed`, with `source` `provider`, `cli` or `fixed`; `fixed` is a list kept from a documentation page, and a CLI list has `unset`, the model that runs when Model is empty) or why none are listed (`unlisted`). A Provider's own 401 or 403 answers `unlisted` with `wrong-key`, or `key-needed` when no key was sent.",
     ),
     400: jsonBody(
       ErrorResponseSchema,

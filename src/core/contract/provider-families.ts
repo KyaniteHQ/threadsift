@@ -38,6 +38,7 @@ interface FamilyFacts {
 interface HttpFamily extends FamilyFacts {
   readonly kind: "http";
   readonly input: z.ZodType;
+  readonly lookup: z.ZodType;
 }
 
 interface BindingFamily extends FamilyFacts {
@@ -66,18 +67,21 @@ function httpFamily<
   const Id extends string,
   const Label extends string,
   const Url extends string | null,
-  const FieldSet extends Fields,
+  const FieldSet extends Fields & { readonly model: z.ZodType },
 >(family: {
   readonly id: Id;
   readonly label: Label;
   readonly url: Url;
   readonly fields: FieldSet;
 }) {
+  const { model: _model, ...lookupFields } = family.fields;
+
   return {
     kind: "http",
     ...family,
     names: namesOf(family.fields),
     input: z.strictObject({ provider: z.literal(family.id), ...family.fields }),
+    lookup: z.strictObject({ provider: z.literal(family.id), ...lookupFields }),
   } as const;
 }
 

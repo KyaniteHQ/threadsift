@@ -8,12 +8,12 @@ import {
   PROVIDERS,
   type ProviderOf,
   hasKind,
-  keyApplies,
   withoutTrailingSlashes,
 } from "../../../core/contract/provider-families.ts";
 import type { settings } from "../../../core/kernel/ai-settings-tables.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { sealedKeyFor } from "./ai-load.ts";
 import { allowsUrl, recommendationsOf, resolveCli, signedIn } from "./ai-run.ts";
 import type { Stored } from "./provider-row.ts";
 
@@ -65,14 +65,11 @@ export async function nextSettings(
 
   if (!allowsUrl(ports.ai, baseUrl)) return refusedAi("refused");
 
-  const same =
-    saved !== undefined &&
-    saved.sealedKey !== null &&
-    keyApplies(saved, { provider: input.provider, baseUrl });
+  const sealed = sealedKeyFor(saved, { provider: input.provider, baseUrl });
 
-  if (input.key === undefined && !same) return refusedAi("key-needed");
+  if (input.key === undefined && sealed === null) return refusedAi("key-needed");
 
-  const key = input.key ?? (same ? await sealer.open(saved.sealedKey) : null);
+  const key = input.key ?? (sealed === null ? null : await sealer.open(sealed));
 
   if (key === null) return refusedAi("secret-missing");
 

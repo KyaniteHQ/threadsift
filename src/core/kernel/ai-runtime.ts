@@ -5,7 +5,7 @@ import type {
   CliRecommendation,
   CliSelection,
 } from "../contract/ai-contract.ts";
-import type { ModelOption } from "../contract/ai-settings-contract.ts";
+import type { ModelOption, UnsetModel } from "../contract/ai-settings-contract.ts";
 import type { CliProvider } from "../contract/provider-families.ts";
 
 export type RunnerTask<Result, Kind extends AiTaskRequest<Result>["config"]["kind"]> = Omit<
@@ -24,6 +24,8 @@ export interface CliRunner {
   readonly provider: CliProvider;
   readonly recommendation: CliRecommendation | undefined;
   readonly models: readonly ModelOption[];
+  readonly listSource: "cli" | "fixed";
+  readonly unset: UnsetModel;
   readonly run: TaskRunner<"cli">;
   readonly resolve: (config: Readonly<CliAiConnection>) => CliSelection;
   readonly signedIn: () => Promise<boolean>;

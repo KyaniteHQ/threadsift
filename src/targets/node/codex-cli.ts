@@ -42,6 +42,8 @@ class CodexCli extends SlottedCli {
   readonly provider = PROVIDERS.codex.id;
   readonly recommendation;
   readonly models;
+  readonly listSource = "cli";
+  readonly unset;
   private readonly installation: Readonly<Installation>;
   private readonly catalog: Readonly<ToollessCatalog>;
 
@@ -62,6 +64,10 @@ class CodexCli extends SlottedCli {
       this.modelChoice(RECOMMENDED.model)?.levels.includes(RECOMMENDED.effort) === true
         ? RECOMMENDED
         : undefined;
+
+    const unset = this.modelChoice(this.recommendation?.model ?? "");
+
+    this.unset = { id: unset?.slug, efforts: unset?.levels };
   }
 
   protected async probe(signal: AbortSignal): Promise<SignIn> {

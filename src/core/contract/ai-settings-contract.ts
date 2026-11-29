@@ -4,15 +4,11 @@ import { AiRefusedSchema, CliRecommendationSchema } from "./ai-contract.ts";
 import { DigestSchema } from "./digest-schema.ts";
 import {
   AI_MODEL_MAX,
-  AI_URL_MAX,
   CliChoiceSchema,
   CliPreferenceSchema,
   CliProviderSchema,
   HttpProviderSchema,
-  KeyInputSchema,
-  PROVIDERS,
   ProviderSchema,
-  STORED_PROVIDERS,
   familiesOf,
 } from "./provider-families.ts";
 
@@ -73,9 +69,9 @@ export const AiSaveResponseSchema = z.union([AiSettingsViewSchema, AiRefusedSche
 
 export const MODEL_LIST_PAGES = 3;
 
-export const MODEL_LIST_SOURCES = ["provider", "cli", "fixed"] as const;
+const MODEL_LIST_SOURCES = ["provider", "cli", "fixed"] as const;
 
-export const MODEL_UNLISTED_REASONS = [
+const MODEL_UNLISTED_REASONS = [
   "key-needed",
   "wrong-key",
   "unreachable",
@@ -96,12 +92,22 @@ const ModelOptionSchema = z
 
 export type ModelOption = z.infer<typeof ModelOptionSchema>;
 
+const UnsetModelSchema = z
+  .object({
+    id: z.string().min(1).max(AI_MODEL_MAX).optional(),
+    efforts: z.array(z.string().min(1)).readonly().optional(),
+  })
+  .readonly();
+
+export type UnsetModel = z.infer<typeof UnsetModelSchema>;
+
 export const ModelListSchema = z.union([
   z
     .object({
       kind: z.literal("listed"),
       source: z.enum(MODEL_LIST_SOURCES),
       models: z.array(ModelOptionSchema).readonly(),
+      unset: UnsetModelSchema.optional(),
     })
     .readonly(),
   z.object({ kind: z.literal("unlisted"), reason: z.enum(MODEL_UNLISTED_REASONS) }).readonly(),
@@ -109,16 +115,10 @@ export const ModelListSchema = z.union([
 
 export type ModelList = z.infer<typeof ModelListSchema>;
 
-export const ModelListRequestSchema = z
-  .strictObject({
-    provider: z.enum(STORED_PROVIDERS),
-    baseUrl: z.url().max(AI_URL_MAX).optional(),
-    key: KeyInputSchema,
-  })
-  .refine(
-    ({ provider, baseUrl }) => "baseUrl" in PROVIDERS[provider].fields === (baseUrl !== undefined),
-    { message: "baseUrl is required for openai-compatible and refused for every other Provider." },
-  );
+export const ModelListRequestSchema = z.union([
+  ...familiesOf("http").map(({ lookup }) => lookup),
+  z.strictObject({ provider: z.enum(familiesOf("binding", "cli").map(({ id }) => id)) }),
+]);
 
 export type ModelListRequest = z.infer<typeof ModelListRequestSchema>;
 
