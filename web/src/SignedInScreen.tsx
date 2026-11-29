@@ -70,7 +70,11 @@ export function SignedInScreen({
   }, [navigate, loggedOut]);
 
   const place = placeOf(screen);
-  const shell = useMemo(() => ({ look, place, path, signedOut }), [look, place, path, signedOut]);
+  const { name } = screen;
+  const shell = useMemo(
+    () => ({ look, screen: name, place, path, signedOut }),
+    [look, name, place, path, signedOut],
+  );
 
   return (
     <ShellContext value={shell}>

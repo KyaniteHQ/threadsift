@@ -13,10 +13,10 @@ export function Masthead({
   hidden = false,
 }: Readonly<{ inert?: boolean; hidden?: boolean }>) {
   const shell = useShell();
-  const { look, place, path } = shell;
+  const { look, screen, place, path } = shell;
   const bar = useRef<HTMLDivElement>(null);
   const compact = useCompactMasthead(bar, look.narrow);
-  const panels = useMastheadPanels(inert ? null : path);
+  const panels = useMastheadPanels(inert ? null : screen);
 
   return (
     <header className="masthead" inert={inert} data-covered={hidden || undefined}>
