@@ -51,7 +51,7 @@ function useClearing(field: FieldState, clear: () => void): FieldState {
   return { ...field, change: changed };
 }
 
-function useModelFields(savedModel: string, savedEffort: string) {
+function useModelFields(provider: Provider, savedModel: string, savedEffort: string) {
   const modelField = useField(null, savedModel);
   const effortField = useField(null, savedEffort);
   const [modelTyped, setModelTyped] = useState(false);
@@ -65,7 +65,8 @@ function useModelFields(savedModel: string, savedEffort: string) {
   const typing = useCallback(() => {
     fail(null);
     setModelTyped(true);
-  }, [fail]);
+    if (!isCliProvider(provider)) setEffort("");
+  }, [fail, provider, setEffort]);
 
   const changeModel = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -240,7 +241,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     offered?.provider === "openai-compatible" ? offered.baseUrl : "",
   );
   const { model, effort, modelTyped, setModelTyped, changeModel, changeEffort, clearError } =
-    useModelFields(saved.model, saved.effort);
+    useModelFields(provider, saved.model, saved.effort);
   const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
   const { baseUrl, key, sendable, keyDropped, models } = useKeyedList(
     provider,

@@ -12,6 +12,7 @@ import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
 import { type FieldStatus, FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
+import { effortShown } from "./model-levels.ts";
 import type { SavedKey, useAiForm } from "./use-ai-form.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
@@ -144,7 +145,8 @@ function helpFor(
   fields: Fields,
   { publicOnly, savedKey }: Readonly<{ publicOnly: boolean; savedKey: SavedKey }>,
 ) {
-  if (name === "effort") return AI_TEXT.effortHelp;
+  if (name === "effort")
+    return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
 
   if (name === "key") return savedKey === "unreadable" ? undefined : keyHelp(fields.provider);
 
@@ -236,7 +238,10 @@ export function AiFields({
   savedKey: SavedKey;
 }>) {
   const cli = isCliProvider(fields.provider);
-  const names = cli && fields.cliChoice !== "custom" ? [] : PROVIDERS[fields.provider].names;
+  const names =
+    cli && fields.cliChoice !== "custom"
+      ? []
+      : PROVIDERS[fields.provider].names.filter((name) => name !== "effort" || effortShown(fields));
   const kinds = names.map((name) => ({
     name,
     kind: kindFor(name, fields.provider, publicOnly, savedKey !== "applies"),

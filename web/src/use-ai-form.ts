@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 
 import type { AiRefused } from "../../src/core/contract/ai-contract.ts";
-import { AiSettingsInputSchema } from "../../src/core/contract/ai-settings-contract.ts";
 import {
   GROK_BOT_PROVIDER,
   PROVIDERS,
@@ -11,14 +10,16 @@ import {
   keyApplies,
 } from "../../src/core/contract/provider-families.ts";
 import { type AiView, saveAiSettings, verifyAi } from "./ai-api.ts";
+import { modelRefusal, settingsInput } from "./ai-form-input.ts";
 import { AI_TEXT, CLI_TEXT, rejectedSentence, signedOutSentence } from "./ai-text.ts";
 import { filled } from "./filled.ts";
-import { FIELD_TEXT } from "./text.ts";
 import { useAiFields } from "./use-ai-fields.ts";
 import { type AiPhase, type Outcome, useAiPhase } from "./use-ai-phase.ts";
 import { useConnect } from "./use-connect.ts";
 
 function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean): string {
+  if (refusal.reason === "invalid-effort" && !isCliProvider(provider)) return AI_TEXT.effortRefused;
+
   if (refusal.reason === "invalid-effort")
     return refusal.levels !== undefined && refusal.levels.length > 0
       ? filled(AI_TEXT.invalidEffort, { levels: refusal.levels.join(", ") })
@@ -164,44 +165,6 @@ function savedKeyOf(
   const baseUrl = "baseUrl" in family.fields ? form.baseUrl : family.url;
 
   return keyApplies(settings, { provider: form.provider, baseUrl }) ? "applies" : "changed";
-}
-
-function settingsInput(fields: ReturnType<typeof useAiFields>) {
-  const { provider, preference: choice } = fields;
-  if (isCliProvider(provider)) {
-    const values =
-      choice === "custom" ? { model: fields.model.value, effort: fields.effort.value } : {};
-    return AiSettingsInputSchema.parse({ provider, choice, ...values });
-  }
-
-  const entries = PROVIDERS[provider].names.map((name) => {
-    const value = name === "key" ? fields.sendable : fields[name].value;
-    return [name, name === "key" && value === "" ? undefined : value];
-  });
-  return AiSettingsInputSchema.parse({ provider, ...Object.fromEntries(entries) });
-}
-
-function missingCustomOverrides(fields: Readonly<ReturnType<typeof useAiFields>>): boolean {
-  return (
-    isCliProvider(fields.provider) &&
-    fields.preference === "custom" &&
-    fields.model.value.trim() === "" &&
-    fields.effort.value.trim() === ""
-  );
-}
-
-function blankModel(fields: Readonly<ReturnType<typeof useAiFields>>): boolean {
-  return (
-    !isCliProvider(fields.provider) &&
-    "model" in PROVIDERS[fields.provider].fields &&
-    fields.model.value.trim() === ""
-  );
-}
-
-function modelRefusal(fields: Readonly<ReturnType<typeof useAiFields>>): string | null {
-  if (missingCustomOverrides(fields)) return AI_TEXT.customMissing;
-
-  return blankModel(fields) ? FIELD_TEXT.required : null;
 }
 
 function useSave(
