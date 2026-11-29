@@ -121,7 +121,7 @@
   --sel-w: 8rem;
   --tag-c: 0.13;                      /* tag colour chroma; lightness per theme (--tag-l), hue per tag (data-tag) */
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px;
+  --bar-h: 56px; --reader-bar-w: 960px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
@@ -300,7 +300,7 @@
 /* plain: list */
 :root, [data-layout] {
   --display-base: 1.5rem;
-  --thumb: 40px; --rail-w: 264px; --list-min: 300px; --list-w: 420px;
+  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
   --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
