@@ -189,6 +189,7 @@ export const SEARCH_PLACEHOLDER = "Title, post text, summary or tags";
 export const SKIP_LABEL = "Skip to items";
 export const RESIZE_RAIL_LABEL = "Resize filters pane";
 export const RESIZE_LIST_LABEL = "Resize item list pane";
+export const paneWidthText = (pixels: number): string => `${String(pixels)} pixels`;
 
 export const FILTER_GROUPS = {
   source: "Source",

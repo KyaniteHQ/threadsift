@@ -34,31 +34,80 @@ function edgesOf(side: HTMLElement): number {
   return EDGES.reduce((sum, edge) => sum + (pixelsOf(style[edge]) ?? 0), 0);
 }
 
-export function railFloorOf(lib: HTMLElement): number | null {
-  const side = lib.querySelector<HTMLElement>(".lib-side");
-  const control = side?.querySelector<HTMLElement>(".fl-seg");
+function railFloorOf(control: HTMLElement, scrollbar: number): number {
+  const side = control.closest<HTMLElement>(".lib-side");
 
-  if (side === null || side === undefined || control === null || control === undefined) {
-    return null;
+  return Math.ceil(oneLineWidth(control) + (side === null ? 0 : edgesOf(side)) + scrollbar);
+}
+
+interface Measured {
+  readonly control: HTMLElement;
+  readonly text: string;
+  readonly floor: number;
+}
+
+export class RailFloor {
+  #measured: Measured | null = null;
+  #scrollbar: number | null = null;
+
+  get floor(): number | null {
+    return this.#measured?.floor ?? null;
   }
 
-  return Math.ceil(oneLineWidth(control) + edgesOf(side) + scrollbarWidth());
+  forget(): void {
+    this.#measured = null;
+  }
+
+  update(lib: HTMLElement, reread: boolean): boolean {
+    const before = this.#measured;
+    const control = lib.querySelector<HTMLElement>(".lib-side .fl-seg");
+
+    if (control === null) {
+      this.#measured = null;
+    } else if (reread || before?.control !== control || before.text !== control.textContent) {
+      this.#scrollbar = reread || this.#scrollbar === null ? scrollbarWidth() : this.#scrollbar;
+      this.#measured = {
+        control,
+        text: control.textContent,
+        floor: railFloorOf(control, this.#scrollbar),
+      };
+    }
+
+    return this.floor !== (before?.floor ?? null);
+  }
 }
 
 export function watchRailFloor(
   lib: HTMLElement,
   app: HTMLElement,
-  changed: () => void,
+  changed: (reread: boolean) => void,
 ): () => void {
-  const content = new MutationObserver(changed);
-  const looks = new MutationObserver(changed);
+  const content = new MutationObserver(() => {
+    changed(false);
+  });
+  const looks = new MutationObserver(() => {
+    changed(true);
+  });
   const stop = new AbortController();
   const side = lib.querySelector(".lib-side");
 
   if (side !== null) content.observe(side, { subtree: true, childList: true, characterData: true });
 
   looks.observe(app, { attributes: true, attributeFilter: LOOK_ATTRIBUTES });
-  document.fonts.addEventListener("loadingdone", changed, { signal: stop.signal });
+  document.fonts.addEventListener(
+    "loadingdone",
+    () => {
+      changed(true);
+    },
+    { signal: stop.signal },
+  );
+  window.addEventListener(
+    "resize",
+    () => {
+      changed(true);
+    },
+    { signal: stop.signal },
+  );
 
   return () => {
     stop.abort();

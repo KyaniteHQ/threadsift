@@ -35,7 +35,7 @@
    from the layout, Open items as and the width) and data-bp (every width
    band the app is under: "narrow medium wide full" at 600px). While a List
    pane's handle is dragged, the root also carries data-resizing (rail or
-   list). In the List layout above --bp-medium the library's script sets --rail-w
+   list). In the List layout from --bp-medium up the library's script sets --rail-w
    and --list-w on the root: the saved width of each pane, held between its
    minimum and maximum and to the room the Reader keeps (--reader-min). The
    rail's minimum is not a token: the script measures the Read state control
@@ -51,7 +51,10 @@
    keeps above and below its line for the read mark's hit area, set on
    .it-strip), --fade-to (the colour a sideways-scrolling box fades into,
    set on its wrapper) and --pop-room (the height a Highlight popover may
-   take, set on .hl-pop by script).
+   take, set on .hl-pop by script) and, on a List pane's resize handle (.split),
+   --split-back and --split-ahead (how far its hit area reaches back over the pane
+   before the divider and ahead over the pane after it), --split-x (where the divider
+   sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it.
@@ -312,7 +315,7 @@
   --display-base: 1.5rem;
   --thumb: 40px; --rail-w: 264px; --list-min: 300px; --list-w: 420px;
   --rail-max: 400px; --list-max: 640px; --reader-min: 480px;
-  --split-hit: 9px; --split-line: 2px; --grip-dot: 3px; --grip-gap: 3px;
+  --split-ahead: 8px; --split-line: 2px; --grip-dot: 4px; --grip-gap: 3px;
   --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);

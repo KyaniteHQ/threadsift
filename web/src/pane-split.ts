@@ -1,113 +1,96 @@
+import { PaneDrag, POINTER_EVENTS, type Start } from "./pane-drag.ts";
 import {
+  PANE_WIDTHS_KEY,
   type Pane,
   type PaneBounds,
-  type Room,
+  type Saved,
+  type Tokens,
   type Widths,
+  boundsOf,
   drawnWidths,
   keyedWidth,
   rangeOf,
-  readBounds,
-  saveWidths,
-  savedWidths,
+  readSaved,
+  readTokens,
   widthOf,
+  writeSaved,
 } from "./pane-widths.ts";
-import { railFloorOf, watchRailFloor } from "./rail-floor.ts";
+import { RailFloor, watchRailFloor } from "./rail-floor.ts";
+import { paneWidthText } from "./text.ts";
 
 const PANES = ["rail", "list"] as const;
 const WIDTH_TOKENS: Readonly<Record<Pane, string>> = { rail: "--rail-w", list: "--list-w" };
 const NO_WIDTHS: Widths = { rail: 0, list: 0 };
-
-type Drag =
-  | { readonly kind: "idle" }
-  | {
-      readonly kind: "dragging";
-      readonly pane: Pane;
-      readonly pointerId: number;
-      readonly startWidth: number;
-      readonly startX: number;
-      readonly startSaved: number;
-    };
-
-const IDLE: Drag = { kind: "idle" };
-
-type PointerType =
-  | "pointerdown"
-  | "pointermove"
-  | "pointerup"
-  | "pointercancel"
-  | "lostpointercapture";
+const NOTHING_SAVED: Saved = { rail: null, list: null };
 
 interface Mounted {
   readonly lib: HTMLElement;
   readonly app: HTMLElement;
-  readonly tokens: PaneBounds;
+  readonly tokens: Tokens;
 }
 
 export class PaneSplits {
   readonly #handles = new Map<Pane, HTMLElement>();
+  readonly #floor = new RailFloor();
+  readonly #drag = new PaneDrag({
+    app: () => this.#mounted?.app ?? null,
+    drawn: (pane) => this.#drawn[pane],
+    saved: (pane) => this.#saved[pane],
+    show: (pane, wanted) => {
+      this.#setSaved(pane, this.#widthFor(pane, wanted));
+    },
+    settle: (pane, start, commit) => {
+      this.#settle(pane, start, commit);
+    },
+  });
   #mounted: Mounted | null = null;
-  #floor: number | null = null;
-  #saved = NO_WIDTHS;
+  #saved = NOTHING_SAVED;
   #drawn = NO_WIDTHS;
-  #drag: Drag = IDLE;
-  #wanted: number | null = null;
-  #frame = 0;
-
-  readonly #onEscape = (event: KeyboardEvent): void => {
-    const drag = this.#drag;
-
-    if (event.key !== "Escape" || drag.kind !== "dragging") return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    this.#wanted = null;
-    this.#saved = { ...this.#saved, [drag.pane]: drag.startSaved };
-    this.#end();
-  };
-
-  readonly #onBlur = (): void => {
-    this.#end();
-  };
 
   mount(lib: HTMLElement): () => void {
     const app = lib.closest<HTMLElement>(".app");
-    const tokens = readBounds(0);
+    const tokens = readTokens();
 
     if (app === null || tokens === null) return () => {};
 
     this.#mounted = { lib, app, tokens };
-    this.#floor = railFloorOf(lib);
-    this.#saved = savedWidths(tokens);
-    this.#apply();
+    this.#saved = readSaved(tokens);
+    this.#measure(true);
 
     const resizes = new ResizeObserver(() => {
       this.#apply();
     });
-    const unwatch = watchRailFloor(lib, app, () => {
-      this.#measure();
+    const unwatch = watchRailFloor(lib, app, (reread) => {
+      this.#measure(reread);
     });
+    const stop = new AbortController();
 
+    window.addEventListener(
+      "storage",
+      (event) => {
+        if (event.key === PANE_WIDTHS_KEY) this.#adopt();
+      },
+      { signal: stop.signal },
+    );
     resizes.observe(lib);
 
     return () => {
-      this.#end();
+      this.#drag.end(true);
+      stop.abort();
       unwatch();
       resizes.disconnect();
       app.style.removeProperty(WIDTH_TOKENS.rail);
       app.style.removeProperty(WIDTH_TOKENS.list);
       this.#mounted = null;
+      this.#floor.forget();
     };
   }
 
   attach(handle: HTMLElement, pane: Pane): () => void {
-    const down = (event: PointerEvent): void => {
-      this.#start(handle, pane, event);
-    };
-    const move = (event: PointerEvent): void => {
-      this.#move(event);
-    };
-    const release = (event: PointerEvent): void => {
-      this.#release(event);
+    const pointer = (event: PointerEvent): void => {
+      if (event.type === "pointerdown") this.#measure(true);
+
+      this.#drag.pointer(handle, pane, event);
     };
     const key = (event: KeyboardEvent): void => {
       this.#press(pane, event);
@@ -115,52 +98,37 @@ export class PaneSplits {
     const reset = (): void => {
       this.#reset(pane);
     };
-    const pointers: readonly (readonly [PointerType, (event: PointerEvent) => void])[] = [
-      ["pointerdown", down],
-      ["pointermove", move],
-      ["pointerup", release],
-      ["pointercancel", release],
-      ["lostpointercapture", release],
-    ];
+    const focus = (): void => {
+      this.#measure(true);
+    };
 
-    for (const [type, listener] of pointers) handle.addEventListener(type, listener);
+    for (const type of POINTER_EVENTS) handle.addEventListener(type, pointer);
 
     handle.addEventListener("keydown", key);
     handle.addEventListener("dblclick", reset);
+    handle.addEventListener("focus", focus);
     this.#handles.set(pane, handle);
     this.#apply();
 
     return () => {
-      if (this.#drag.kind === "dragging" && this.#drag.pane === pane) this.#end();
+      if (this.#drag.active === pane) this.#drag.end(true);
 
-      for (const [type, listener] of pointers) handle.removeEventListener(type, listener);
+      for (const type of POINTER_EVENTS) handle.removeEventListener(type, pointer);
 
       handle.removeEventListener("keydown", key);
       handle.removeEventListener("dblclick", reset);
+      handle.removeEventListener("focus", focus);
       this.#handles.delete(pane);
       this.#apply();
     };
   }
 
-  #room(lib: HTMLElement): Room {
-    return { width: lib.clientWidth };
-  }
-
   #bounds(mounted: Mounted): PaneBounds {
-    const { tokens } = mounted;
-
-    return { ...tokens, rail: { ...tokens.rail, min: this.#floor ?? 0 } };
+    return boundsOf(mounted.tokens, this.#floor.floor ?? 0);
   }
 
-  #measure(): void {
-    if (this.#mounted === null) return;
-
-    const floor = railFloorOf(this.#mounted.lib);
-
-    if (floor === this.#floor) return;
-
-    this.#floor = floor;
-    this.#apply();
+  #measure(reread: boolean): void {
+    if (this.#mounted !== null && this.#floor.update(this.#mounted.lib, reread)) this.#apply();
   }
 
   #apply(): void {
@@ -168,8 +136,7 @@ export class PaneSplits {
 
     const { lib, app } = this.#mounted;
     const bounds = this.#bounds(this.#mounted);
-    const room = this.#room(lib);
-    const drawn = drawnWidths(this.#saved, bounds, room);
+    const drawn = drawnWidths(this.#saved, bounds, lib.clientWidth);
     this.#drawn = drawn;
 
     for (const pane of PANES) {
@@ -178,99 +145,47 @@ export class PaneSplits {
 
       if (handle === undefined) continue;
 
-      const range = rangeOf(pane, bounds, room, drawn);
-      handle.hidden = range.min >= range.max || (pane === "rail" && this.#floor === null);
+      const range = rangeOf(pane, bounds, lib.clientWidth, drawn.rail);
+      handle.hidden = pane === "rail" && this.#floor.floor === null;
       handle.setAttribute("aria-valuenow", String(drawn[pane]));
+      handle.setAttribute("aria-valuetext", paneWidthText(drawn[pane]));
       handle.setAttribute("aria-valuemin", String(range.min));
       handle.setAttribute("aria-valuemax", String(range.max));
     }
   }
 
-  #choose(pane: Pane, width: number): void {
-    if (this.#mounted === null) return;
+  #adopt(): void {
+    if (this.#mounted === null || this.#drag.active !== null) return;
 
-    const bounds = this.#bounds(this.#mounted);
-    const chosen = widthOf(pane, width, bounds, this.#room(this.#mounted.lib), this.#drawn);
-    this.#saved = { ...this.#saved, [pane]: chosen };
+    this.#saved = readSaved(this.#mounted.tokens);
     this.#apply();
   }
 
-  #flush(): void {
-    cancelAnimationFrame(this.#frame);
-    this.#frame = 0;
+  #widthFor(pane: Pane, wanted: number): number {
+    if (this.#mounted === null) return this.#drawn[pane];
 
-    if (this.#drag.kind === "dragging" && this.#wanted !== null) {
-      this.#choose(this.#drag.pane, this.#wanted);
-    }
+    const room = this.#mounted.lib.clientWidth;
 
-    this.#wanted = null;
+    return widthOf(pane, wanted, this.#bounds(this.#mounted), room, this.#drawn.rail);
   }
 
-  #start(handle: HTMLElement, pane: Pane, event: PointerEvent): void {
-    if (event.button !== 0 || this.#drag.kind !== "idle" || this.#mounted === null) return;
-
-    handle.setPointerCapture(event.pointerId);
-    this.#drag = {
-      kind: "dragging",
-      pane,
-      pointerId: event.pointerId,
-      startWidth: this.#drawn[pane],
-      startX: event.clientX,
-      startSaved: this.#saved[pane],
-    };
-    handle.dataset["active"] = "";
-    this.#mounted.app.dataset["resizing"] = pane;
-    window.addEventListener("keydown", this.#onEscape, true);
-    window.addEventListener("blur", this.#onBlur);
+  #setSaved(pane: Pane, width: number | null): void {
+    this.#saved = { ...this.#saved, [pane]: width };
+    this.#apply();
   }
 
-  #move(event: PointerEvent): void {
-    const drag = this.#drag;
-
-    if (drag.kind !== "dragging" || event.pointerId !== drag.pointerId) return;
-
-    this.#wanted = drag.startWidth + event.clientX - drag.startX;
-
-    if (this.#frame === 0) {
-      this.#frame = requestAnimationFrame(() => {
-        this.#frame = 0;
-        this.#flush();
-      });
-    }
-  }
-
-  #release(event: PointerEvent): void {
-    if (this.#drag.kind === "dragging" && event.pointerId === this.#drag.pointerId) this.#end();
-  }
-
-  #end(): void {
-    const drag = this.#drag;
-
-    if (drag.kind !== "dragging") return;
-
-    this.#flush();
-    this.#drag = IDLE;
-    const handle = this.#handles.get(drag.pane);
-
-    if (handle?.hasPointerCapture(drag.pointerId) === true) {
-      handle.releasePointerCapture(drag.pointerId);
-    }
-
-    delete handle?.dataset["active"];
-    window.removeEventListener("keydown", this.#onEscape, true);
-    window.removeEventListener("blur", this.#onBlur);
-
-    if (this.#mounted !== null) {
-      delete this.#mounted.app.dataset["resizing"];
-      this.#apply();
-      saveWidths(this.#saved);
+  #settle(pane: Pane, start: Readonly<Start>, commit: boolean): void {
+    if (commit && this.#drawn[pane] !== start.width) {
+      writeSaved(pane, this.#saved[pane]);
+    } else {
+      this.#setSaved(pane, start.saved);
     }
   }
 
   #press(pane: Pane, event: KeyboardEvent): void {
     const modified = event.altKey || event.ctrlKey || event.metaKey;
 
-    if (this.#mounted === null || this.#drag.kind === "dragging" || modified) return;
+    if (this.#mounted === null || this.#drag.active !== null || modified) return;
 
     if (event.key === "Enter") {
       event.preventDefault();
@@ -279,22 +194,28 @@ export class PaneSplits {
       return;
     }
 
-    const bounds = this.#bounds(this.#mounted);
-    const range = rangeOf(pane, bounds, this.#room(this.#mounted.lib), this.#drawn);
-    const width = keyedWidth(event, this.#drawn[pane], range);
+    this.#measure(true);
 
-    if (width === null) return;
+    const room = this.#mounted.lib.clientWidth;
+    const range = rangeOf(pane, this.#bounds(this.#mounted), room, this.#drawn.rail);
+    const wanted = keyedWidth(event, this.#drawn[pane], range);
+
+    if (wanted === null) return;
 
     event.preventDefault();
-    this.#choose(pane, width);
-    saveWidths(this.#saved);
+
+    const width = this.#widthFor(pane, wanted);
+
+    if (width === this.#drawn[pane]) return;
+
+    this.#setSaved(pane, width);
+    writeSaved(pane, width);
   }
 
   #reset(pane: Pane): void {
-    if (this.#mounted === null || this.#drag.kind === "dragging") return;
+    if (this.#mounted === null || this.#drag.active !== null || this.#saved[pane] === null) return;
 
-    this.#saved = { ...this.#saved, [pane]: this.#mounted.tokens[pane].initial };
-    this.#apply();
-    saveWidths(this.#saved);
+    this.#setSaved(pane, null);
+    writeSaved(pane, null);
   }
 }
