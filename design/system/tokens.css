@@ -48,6 +48,14 @@
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it.
 
+   The frame. The masthead's row spans the window, and the List fills it:
+   its panes have no cap. The Grid and every page sit in --frame-w, centred.
+   The List's pane widths follow the window: --rail-w runs from 264px to
+   320px and --list-w from 420px to 560px (a clamp of the viewport width),
+   and both are registered as lengths so a script reads them in pixels.
+   --reader-bar-w caps the row of controls in the Reader bar of the List's
+   pane, centred in the pane.
+
    Literal values that stay in the component styles, on purpose:
    - the 1px rings (a box-shadow) of a focused, invalid, pressed or
      disabled control and of an open List row and Grid card, the 1px
@@ -121,7 +129,7 @@
   --sel-w: 8rem;
   --tag-c: 0.13;                      /* tag colour chroma; lightness per theme (--tag-l), hue per tag (data-tag) */
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px;
+  --bar-h: 56px; --reader-bar-w: 960px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
   --frame-pad: var(--s5);
@@ -294,11 +302,14 @@
   --measure: calc(var(--chars) * var(--cw) * 1em);
 }
 
+@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 264px; }
+@property --list-w { syntax: '<length>'; inherits: true; initial-value: 420px; }
+
 /* 3. Layouts. Each layout's sizes. --------------------------------------- */
 /* plain: list */
 :root, [data-layout] {
   --display-base: 1.5rem;
-  --thumb: 40px; --rail-w: 264px; --list-min: 300px; --list-w: 420px;
+  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
   --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
