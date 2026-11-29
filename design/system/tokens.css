@@ -1,7 +1,8 @@
 /* =====================================================================
    tokens.css: the Library's design tokens, the one source for every value
    in its design system. Every component uses these with no fallback values;
-   the app's script only sets attributes on the app's root.
+   the app's script only sets attributes on the app's root, and in List the two
+   widths --rail-w and --list-w.
 
    1. Fixed tokens: type, line heights, spacing, controls, icons, layers,
       motion.
@@ -32,7 +33,14 @@
    data-width, data-density, data-comments, data-accent, data-tags and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, Open items as and the width) and data-bp (every width
-   band the app is under: "narrow medium wide full" at 600px).
+   band the app is under: "narrow medium wide full" at 600px). While a List
+   pane's handle is dragged, the root also carries data-resizing (rail or
+   list). In the List layout above --bp-medium the library's script sets --rail-w
+   and --list-w on the root: the saved width of each pane, held between its
+   minimum and maximum and to the room the Reader keeps (--reader-min). The
+   rail's minimum is not a token: the script measures the Read state control
+   on one line and adds the rail's padding and edge. The item list's minimum is
+   --list-min.
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
@@ -134,6 +142,7 @@
   /* layers, bottom to top */
   --z-raise: 1;                       /* a card's whole-card link */
   --z-sticky: 3;                      /* the reader bar and the sheet's key hint */
+  --z-split: 4;                       /* a List pane's resize handle, over the reader bar's edge */
   --z-float: 6;                       /* the paste card over the grid */
   --z-mast: 10;
   --z-reader: 20;                     /* the full-page reader */
@@ -301,6 +310,8 @@
 :root, [data-layout] {
   --display-base: 1.5rem;
   --thumb: 40px; --rail-w: 264px; --list-min: 300px; --list-w: 420px;
+  --rail-max: 400px; --list-max: 640px; --reader-min: 480px;
+  --split-hit: 9px; --split-line: 2px; --grip-dot: 3px; --grip-gap: 3px;
   --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);

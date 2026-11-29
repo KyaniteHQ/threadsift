@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { Announcement } from "./Announcement.tsx";
 import { ListColumn } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
+import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
 import type { Route } from "./routing.ts";
 import { SkipButton } from "./SkipButton.tsx";
@@ -30,13 +31,14 @@ export function Library({
   const sheetOpen = hasReader && openItem !== null && look.reader === "sheet";
   const { steps, step, close } = side.reader;
   const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
+  const panes = useListPanes(root, look, hasReader);
 
   return (
     <>
       <SkipButton pane={view.listPane} inert={covered} />
       <Masthead inert={covered} hidden={paged} />
       <div ref={root} className={classes.join(" ")}>
-        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} />
+        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} panes={panes} />
         {hasReader ? (
           <ReaderPane
             item={openItem}
