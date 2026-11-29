@@ -1,10 +1,14 @@
 import { eq } from "drizzle-orm";
 
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
+import {
+  GROK_BOT_PROVIDER,
+  type HttpProvider,
+  keyApplies,
+} from "../../../core/contract/provider-families.ts";
 import { readRevision } from "../../../core/kernel/ai-settings-revision.ts";
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
-import type { AiPorts } from "../../../core/kernel/ports.ts";
+import type { AiPorts, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { UninitializedDatabase, settings } from "../../../core/kernel/schema.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
@@ -63,4 +67,29 @@ async function modelLoaded(snapshot: Readonly<Snapshot>): Promise<Snapshot & Mod
   if (saved === undefined) return { ...snapshot, state: "not-configured" };
 
   return { ...snapshot, ...(await saved.connect(sealer)) };
+}
+
+export function sealedKeyFor(
+  saved: Readonly<Stored> | undefined,
+  scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
+): string | null {
+  return saved !== undefined && saved.sealedKey !== null && keyApplies(saved, scope)
+    ? saved.sealedKey
+    : null;
+}
+
+export async function loadSavedKey(
+  ports: SettingsPorts,
+  scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
+): Promise<string | undefined> {
+  const [row] = await ports.db.select().from(settings).where(eq(settings.id, 1));
+  const sealed = sealedKeyFor(
+    row === undefined ? undefined : StoredSettingsSchema.parse(row),
+    scope,
+  );
+  const sealer = ports.secrets;
+
+  if (sealed === null || sealer === null) return undefined;
+
+  return (await sealer.open(sealed)) ?? undefined;
 }

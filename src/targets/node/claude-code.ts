@@ -29,7 +29,24 @@ export interface ClaudeEnvironment {
 const BINARY = "claude";
 const SONNET_5_5_VERSION = /^(\d+)\.(\d+)\.(\d+) \(Claude Code\)\s*$/u;
 const RECOMMENDED = { model: "claude-sonnet-5-5", effort: "medium" } as const;
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const ALIASES = ["fable", "opus", "sonnet", "haiku"] as const;
 const VERSION_UNKNOWN = "claude-version-unknown";
+const HELP_UNREADABLE = "claude-help-unreadable";
+const EFFORT_HELP = /--effort <level>[^(]*\(([^)]*)\)/u;
+
+function effortsInHelp(stdout: string): readonly string[] | undefined {
+  const printed = EFFORT_HELP.exec(stdout)?.[1];
+
+  if (printed === undefined) return undefined;
+
+  const levels = printed
+    .split(",")
+    .map((level) => level.trim())
+    .filter((level) => EFFORTS.some((known) => known === level));
+
+  return levels.length === 0 ? undefined : levels;
+}
 
 function supportsSonnet55(stdout: string): boolean | null {
   const parts = SONNET_5_5_VERSION.exec(stdout);
@@ -84,6 +101,9 @@ function taskArguments(
 class ClaudeCode extends SlottedCli {
   readonly provider = PROVIDERS["claude-code"].id;
   readonly recommendation;
+  readonly models;
+  readonly listSource = "fixed";
+  readonly unset;
   private readonly binary: string;
   private readonly environment: Readonly<ClaudeEnvironment>;
 
@@ -92,15 +112,19 @@ class ClaudeCode extends SlottedCli {
     environment: Readonly<ClaudeEnvironment>,
     slots: Slots,
     recommendation: typeof RECOMMENDED | undefined,
+    efforts: readonly string[] | undefined,
   ) {
     super(slots);
     this.binary = binary;
     this.environment = environment;
     this.recommendation = recommendation;
+
+    this.models = ALIASES.map((id) => ({ id, efforts }));
+    this.unset = { id: recommendation?.model, efforts };
   }
 
   protected modelChoice(slug: string) {
-    return { slug, levels: ["low", "medium", "high", "xhigh", "max"] } as const;
+    return { slug, levels: EFFORTS } as const;
   }
 
   protected async probe(signal: AbortSignal): Promise<SignIn> {
@@ -188,6 +212,15 @@ async function recommendationOf(binary: string) {
   return supports === true ? RECOMMENDED : undefined;
 }
 
+async function effortsOf(binary: string) {
+  const help = await spawnClaude(binary, ["--help"], {}, "", AbortSignal.timeout(PROBE_MS));
+  const levels = help.kind === "exited" && help.code === 0 ? effortsInHelp(help.stdout) : undefined;
+
+  if (levels === undefined) report(HELP_UNREADABLE, { kind: help.kind, exit: exitCode(help) });
+
+  return levels;
+}
+
 export async function claudeCode(environment: Readonly<ClaudeEnvironment>, slots: Slots) {
   const binary = await findBinary(environment.path, BINARY);
 
@@ -197,5 +230,9 @@ export async function claudeCode(environment: Readonly<ClaudeEnvironment>, slots
     recommendationOf(binary),
   );
 
-  return new ClaudeCode(binary, environment, slots, recommendation);
+  const efforts = await readOrAssume(undefined, { event: HELP_UNREADABLE, fields: {} }, () =>
+    effortsOf(binary),
+  );
+
+  return new ClaudeCode(binary, environment, slots, recommendation, efforts);
 }

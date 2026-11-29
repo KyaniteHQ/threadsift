@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useId } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
 import {
   AI_URL_MAX,
@@ -10,7 +10,8 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
-import { FormField, isMixed, RequiredLegend } from "./FormField.tsx";
+import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
+import { type FieldStatus, FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
 import type { SavedKey, useAiForm } from "./use-ai-form.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
@@ -61,6 +62,12 @@ function AiSelect({
 }>) {
   const id = useId();
   const helpId = help === undefined ? undefined : `${id}-help`;
+  const guarded = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      if (!disabled) change(event);
+    },
+    [disabled, change],
+  );
 
   return (
     <div className="fld">
@@ -79,7 +86,7 @@ function AiSelect({
         value={value}
         aria-describedby={helpId}
         aria-disabled={disabled || undefined}
-        onChange={disabled ? undefined : change}
+        onChange={guarded}
       >
         {children}
       </select>
@@ -122,10 +129,14 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
       recommendation === undefined
         ? fallback
         : AI_TEXT.recommendedModelHelp.replace("{model}", recommendation.model);
-    return catalogHelp === undefined ? model : `${model} ${catalogHelp}`;
+    return joined(model, catalogHelp);
   }
 
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
+}
+
+function keyHelp(provider: Provider): string {
+  return "baseUrl" in PROVIDERS[provider].fields ? AI_TEXT.keyHelpUrl : AI_TEXT.keyHelp;
 }
 
 function helpFor(
@@ -135,7 +146,7 @@ function helpFor(
 ) {
   if (name === "effort") return AI_TEXT.effortHelp;
 
-  if (name === "key") return savedKey === "unreadable" ? undefined : AI_TEXT.keyHelp;
+  if (name === "key") return savedKey === "unreadable" ? undefined : keyHelp(fields.provider);
 
   if (name === "model") return modelHelp(fields);
 
@@ -155,6 +166,44 @@ function kindFor(
   if (name === "model") return isCliProvider(provider) ? OPTIONAL_MODEL_KIND : FIELD_KINDS.model;
 
   return publicOnly ? PUBLIC_URL_KIND : FIELD_KINDS.baseUrl;
+}
+
+function keyStatus({ keyDropped }: Fields): FieldStatus {
+  return { text: keyDropped ? AI_TEXT.keyDropped : "", kind: "note" };
+}
+
+function AiField({
+  name,
+  kind,
+  fields,
+  marked,
+  disabled,
+  help,
+}: Readonly<{
+  name: keyof typeof FIELD_KINDS;
+  kind: ReturnType<typeof kindFor>;
+  fields: Fields;
+  marked: boolean;
+  disabled: boolean;
+  help: string | undefined;
+}>) {
+  const picker = { fields, kind, marked, disabled, help };
+
+  if (name === "model") return <ModelPicker {...picker} />;
+
+  if (name === "effort") return <EffortPicker {...picker} />;
+
+  return (
+    <FormField
+      field={fields[name]}
+      label={AI_TEXT[name]}
+      kind={kind}
+      marked={marked}
+      help={help}
+      left={fields.models.leave}
+      status={name === "key" ? keyStatus(fields) : undefined}
+    />
+  );
 }
 
 function AiProviderPicker({ fields, disabled }: Readonly<{ fields: Fields; disabled: boolean }>) {
@@ -201,12 +250,13 @@ export function AiFields({
       {cli ? <CliChoicePicker fields={fields} disabled={disabled} /> : null}
       {marked ? <RequiredLegend /> : null}
       {kinds.map(({ name, kind }) => (
-        <FormField
+        <AiField
           key={name}
-          field={fields[name]}
-          label={AI_TEXT[name]}
+          name={name}
           kind={kind}
+          fields={fields}
           marked={marked}
+          disabled={disabled}
           help={helpFor(name, fields, { publicOnly, savedKey })}
         />
       ))}

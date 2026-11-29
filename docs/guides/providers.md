@@ -1,6 +1,10 @@
 # Set up a Provider
 
-An API Provider needs only the fields Settings shows. Fill them in, press **Save**, then press **Verify**. This guide covers the Providers that need more setup: Claude Code and Codex, which run as command-line tools inside the container, and Grok Bot. It also covers the grok CLI that fetches X posts, and the tool that compares Providers.
+An API Provider needs only the fields Settings shows. Fill them in, press **Save**, then press **Verify**. Settings asks each API Provider for its models and offers them in **Model**; choose **Other…** to type a model the list does not hold. Workers AI and Claude Code offer a list that Threadsift keeps from the Provider's documentation, and Settings says so above it. Settings sends the API key you type only to the Base URL you typed it with, so after you change the Base URL, type the key again.
+
+A Base URL takes no query part (`?…`) and no fragment (`#…`), and Settings refuses one. Azure OpenAI works without one: use `https://<resource>.openai.azure.com/openai/v1/`, which needs no `api-version` ([Azure OpenAI v1 API](https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle)).
+
+This guide covers the Providers that need more setup: Claude Code and Codex, which run as command-line tools inside the container, and Grok Bot. It also covers the grok CLI that fetches X posts, and the tool that compares Providers.
 
 - [Choose a model and effort](#choose-a-model-and-effort)
 - [Use Claude Code on the container](#use-claude-code-on-the-container)
@@ -23,7 +27,10 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
 
 With Custom, a model alone uses the CLI's default effort, and an effort alone uses the recommended model. When there is no recommendation, Claude Code chooses its model and Codex uses the first visible model of its bundled catalog.
 
-Claude Code accepts the levels that `podman exec <container> claude --help` lists. Codex lists its levels and defaults under `supported_reasoning_levels` and `default_reasoning_level` in the output of `podman exec <container> codex debug models --bundled`.
+Under Custom, **Model** lists the models Threadsift knows for the CLI and **Effort** lists the levels of the chosen model. The first row of **Model** is the model that runs when you leave Model empty. When Threadsift names that model, the row says so, as in **Default (uses gpt-6.2-sol)**. The named model is the recommended model or, for Codex without a recommendation, the first model of its catalog. The row reads **CLI default** only when Claude Code starts with no model of its own choosing. **Model default** leaves the effort unset. Choose **Other…** to type another model name; Effort is then a text box, because Threadsift does not know that model's levels.
+
+- Codex lists the visible models of its bundled catalog, with their display names and levels. Run `podman exec <container> codex debug models --bundled` to see them, with `supported_reasoning_levels` and `default_reasoning_level`.
+- Claude Code has no command that lists models, so Threadsift offers the aliases `fable`, `opus`, `sonnet` and `haiku` from [Claude Code's model configuration](https://code.claude.com/docs/en/model-config), and the levels that `podman exec <container> claude --help` names for `--effort`, the same for every model. Settings says these names come from the documentation. That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`, and says Claude Code runs a level a model does not support as the highest level it supports at or below it. When `claude --help` cannot be run or read when the app starts, Effort is a text box.
 
 ## Use Claude Code on the container
 
