@@ -6,7 +6,7 @@ import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
 
-type Target = readonly [selector: string, side: "left" | "right"];
+type Target = readonly [selector: string, side: "left" | "right", measure?: "text"];
 
 type Line = Readonly<{ wordmark: number; button: number; content: number }>;
 
@@ -24,14 +24,21 @@ const LIBRARY: Target = [
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
+const RAIL_TEXT: Target = [".st-rail-link", "left", "text"];
 
 const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
   page.evaluate(
     (list) =>
-      list.map(([selector, side]) => {
-        const box = document.querySelector(selector)?.getBoundingClientRect();
+      list.map(([selector, side, measure]) => {
+        const element = document.querySelector(selector);
 
-        if (box === undefined) throw new Error(`no element matches ${selector}`);
+        if (element === null) throw new Error(`no element matches ${selector}`);
+
+        const range = document.createRange();
+
+        range.selectNodeContents(element);
+
+        const box = (measure === "text" ? range : element).getBoundingClientRect();
 
         return Math.round(box[side] * 10) / 10;
       }),
@@ -86,12 +93,14 @@ async function expectPage(
   page: Page,
   open: () => Promise<void>,
   line: Line,
-  more: readonly Target[] = [],
+  body: readonly Target[] = [PAGE_BODY],
 ): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
-  await Promise.all(more.map(([selector]) => expect(page.locator(selector)).toBeVisible()));
-  await expectEdges(page, [PAGE_TITLE, PAGE_BODY, ...more], line, line.content);
+  await Promise.all(
+    body.map(([selector]) => expect(page.locator(selector).first()).toBeAttached()),
+  );
+  await expectEdges(page, [PAGE_TITLE, ...body], line, line.content);
 }
 
 const visit = (page: Page, path: string) => async (): Promise<void> => {
@@ -180,20 +189,21 @@ async function everyScreen(page: Page, scene: Scene): Promise<void> {
   await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line);
   await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line);
   await expectPage(page, visit(page, "/import"), line);
-  await expectPage(page, visit(page, "/settings"), line);
-  await expectPage(page, visit(page, "/settings/obsidian"), line);
+  await expectPage(page, visit(page, "/settings"), line, [PAGE_BODY, RAIL_TEXT]);
+  await expectPage(page, visit(page, "/settings/obsidian"), line, [PAGE_BODY, RAIL_TEXT]);
   await inOpenItem(page, line);
 }
 
 async function emptyScreens(page: Page, scene: Scene): Promise<void> {
   const line = await lineOfGrid(page, scene);
+  const body = [PAGE_BODY, EMPTY_HEADING];
 
   await expectEdges(page, [EMPTY_HEADING], line, line.content);
 
-  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line, [EMPTY_HEADING]);
-  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line, [EMPTY_HEADING]);
-  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line, [EMPTY_HEADING]);
-  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line, body);
+  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line, body);
+  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line, body);
+  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line, body);
   await inList(page, line);
 }
 
