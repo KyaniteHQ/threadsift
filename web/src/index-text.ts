@@ -6,7 +6,7 @@ export const INDEX_PAGE = {
   loading: "Loading topics…",
   loadFailed: "Couldn’t load topics.",
   emptyHeading: "No topics yet",
-  emptyLine: "Each saved item gets a topic when Threadsift makes its digest.",
+  emptyLine: "A topic appears when an item’s digest names it.",
   loadMoreFailed: "Couldn’t load more topics.",
   sort: "Alphabetical",
 } as const;
