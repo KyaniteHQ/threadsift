@@ -272,7 +272,7 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   });
   await openFromMasthead(page, LOG_PAGE.masthead);
   await openOwnerMenu(page);
-  await expect(page.locator(".lg-line").first()).toBeVisible();
+  await expect(page.locator("tr.lg-row").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.unroute("**/api/log*");
 }
