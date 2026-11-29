@@ -406,6 +406,11 @@
   font-weight: 600;
   cursor: pointer;
 }
+@media (pointer: coarse) {
+  .tok-scope-name {
+    min-block-size: var(--target);
+  }
+}
 .tok-scope-name input {
   flex: none;
   inline-size: var(--s4);
