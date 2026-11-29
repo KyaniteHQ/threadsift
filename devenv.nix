@@ -64,6 +64,7 @@ in
     pkgs.podman
     pkgs.python3
     pkgs.curl
+    pkgs.util-linux
     browsers
   ];
 
