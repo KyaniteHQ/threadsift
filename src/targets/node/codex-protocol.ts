@@ -12,6 +12,7 @@ const CatalogSchema = z
         z
           .looseObject({
             slug: z.string(),
+            display_name: z.string().nullish(),
             priority: z.number(),
             visibility: z.string(),
             supported_reasoning_levels: z.array(z.looseObject({ effort: z.string() })),
@@ -72,6 +73,7 @@ export interface ToollessCatalog {
   readonly models: readonly {
     readonly visible: boolean;
     readonly slug: string;
+    readonly label: string | undefined;
     readonly levels: readonly string[];
   }[];
 }
@@ -84,9 +86,10 @@ export function toollessCatalog(stdout: string): ToollessCatalog | null {
   return {
     models: catalog.models
       .toSorted((a, b) => a.priority - b.priority)
-      .map(({ slug, visibility, supported_reasoning_levels }) => ({
+      .map(({ slug, display_name: name, visibility, supported_reasoning_levels }) => ({
         visible: visibility === "list",
         slug,
+        label: name === null || name === undefined || name === "" ? undefined : name,
         levels: supported_reasoning_levels.map(({ effort }) => effort),
       })),
     bytes: JSON.stringify({

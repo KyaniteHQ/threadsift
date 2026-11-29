@@ -162,7 +162,7 @@ One random token per connected agent: `tsa_` and 32 random bytes in base64url, s
 Provider keys, the pending OpenRouter Connect verifier, the GitHub token, the Grok Bot webhook key, the Vault mirror's token, the X API Bearer token and the owner's Reddit session cookie are sealed with AES-GCM (WebCrypto, on both targets) under `THREADSIFT_SECRET_KEY`, which the app reads from its environment and never shows.
 
 - No route returns the Grok Bot key. The address, which the bot's docs call partly secret, goes only to the owner's session, because `/api/settings` is closed to agent tokens.
-- A Save without a key keeps the stored key only when the address is unchanged, so a mistyped address never receives the old key.
+- A Save without a key keeps the stored key only when the Provider and the address are unchanged, so a mistyped address never receives the old key. The model is not part of that rule. The AI settings send a typed key only to the Base URL it was typed for, and clear it when the Base URL changes ([Web app](web-app.md#model-list)).
 - `openedSession` is the only code that opens the Reddit session. It passes the cookie to the adapter as an argument, in one `Cookie` header that goes only to `www.reddit.com`. The cookie never goes into a job row, a task input, an error or a log, and a redirect is never followed with it.
 - `GET /api/settings/reddit-account` answers a state and never the value. The state `unreadable` (the sealing key changed) sends no request.
 
