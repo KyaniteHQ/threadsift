@@ -391,7 +391,7 @@ a.btn { text-decoration: none; }
 .split:is(:hover, :focus-visible, [data-active])::after { opacity: 1; }
 .app .split:focus-visible { outline: none; }
 .app[data-resizing], .app[data-resizing] * { cursor: col-resize; -webkit-user-select: none; user-select: none; }
-@media (pointer: coarse) { .split { inset-inline-start: calc(var(--s4) - var(--target)); width: var(--target); } }   /* on a touch device the hit area is 44px wide and ends 16px inside the next pane, so it stays on the panes' padding and never covers a row's mark */
+@media (pointer: coarse) { .split { inset-inline-start: calc(var(--s4) - var(--target)); width: var(--target); } }
 @media (prefers-reduced-motion: no-preference) { .split::before { transition: background-color var(--dur-fade); } .split::after { transition: opacity var(--dur-fade), background-color var(--dur-fade); } .split[data-active]::before, .split[data-active]::after { transition: none; } }
 @media (forced-colors: active) {
   .split::before, .split::after { forced-color-adjust: none; background: CanvasText; }
