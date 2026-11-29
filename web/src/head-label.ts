@@ -1,7 +1,9 @@
+import { groupedNumber } from "../../src/core/contract/format.ts";
 import type { HighlightsList } from "../../src/core/contract/highlights-page-wire.ts";
 import { filled } from "./filled.ts";
 import { type Filters, isFiltered, isSearching } from "./filters.ts";
 import { matchedCount } from "./list-counts.ts";
+import { plural } from "./plural.ts";
 
 export const ITEM_HEAD = {
   one: "1 item, {unread} unread",
@@ -13,21 +15,39 @@ export const ITEM_HEAD = {
 } as const;
 
 export const HIGHLIGHTS_HEAD = {
-  one: "1 highlight or note",
-  many: "{total} highlights and notes",
   matching: "{shown} of {total} highlights and notes",
   matchingText: "{shown} of {total} highlights and notes matching “{text}”",
   matchingOne: "{shown} of 1 highlight or note",
   matchingTextOne: "{shown} of 1 highlight or note matching “{text}”",
 } as const;
 
+export const HIGHLIGHT_KINDS = {
+  highlight: { one: "1 highlight", many: "{count} highlights" },
+  note: { one: "1 note", many: "{count} notes" },
+} as const;
+
 type HeadWords = Readonly<Record<keyof typeof ITEM_HEAD, string>>;
 
-function templateOf(words: HeadWords, total: number, shown: number | null, text: string): string {
-  if (shown === null) return total === 1 ? words.one : words.many;
+type MatchWords = Pick<HeadWords, "matching" | "matchingText" | "matchingOne" | "matchingTextOne">;
+
+function matchTemplate(words: MatchWords, total: number, text: string): string {
   if (total === 1) return text === "" ? words.matchingOne : words.matchingTextOne;
 
   return text === "" ? words.matching : words.matchingText;
+}
+
+function matchLabel(
+  words: MatchWords,
+  counts: Readonly<{ total: number; shown: number }>,
+  text: string,
+): string {
+  const values = {
+    total: groupedNumber(counts.total),
+    shown: groupedNumber(counts.shown),
+    text,
+  };
+
+  return filled(matchTemplate(words, counts.total, text), values);
 }
 
 export function headLabel(
@@ -36,9 +56,27 @@ export function headLabel(
   text: string,
 ): string {
   const { total, shown, unread = 0 } = counts;
-  const values = { total: String(total), shown: String(shown ?? 0), unread: String(unread), text };
 
-  return filled(templateOf(words, total, shown, text), values);
+  if (shown !== null) return matchLabel(words, { total, shown }, text);
+
+  return filled(total === 1 ? words.one : words.many, {
+    total: groupedNumber(total),
+    unread: groupedNumber(unread),
+  });
+}
+
+function kindTotals({
+  highlights,
+  notes,
+}: Readonly<Pick<HighlightsList["counts"], "highlights" | "notes">>): string {
+  return [
+    highlights === 0
+      ? null
+      : plural(highlights, HIGHLIGHT_KINDS.highlight.one, HIGHLIGHT_KINDS.highlight.many),
+    notes === 0 ? null : plural(notes, HIGHLIGHT_KINDS.note.one, HIGHLIGHT_KINDS.note.many),
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
 }
 
 export function highlightsHeadText(
@@ -47,8 +85,13 @@ export function highlightsHeadText(
 ): string {
   if (counts.total === 0) return "";
 
-  const shown = isFiltered(filters) ? matchedCount(counts, filters) : null;
+  if (!isFiltered(filters)) return kindTotals(counts);
+
   const text = isSearching(filters) ? filters.q.trim() : "";
 
-  return headLabel(HIGHLIGHTS_HEAD, { total: counts.total, shown }, text);
+  return matchLabel(
+    HIGHLIGHTS_HEAD,
+    { total: counts.total, shown: matchedCount(counts, filters) },
+    text,
+  );
 }

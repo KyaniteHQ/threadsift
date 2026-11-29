@@ -5,7 +5,7 @@ import { emptyLibraryLayout, mastheadFlow, setUp, signOutAndIn } from "./access-
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { type TopicCase, openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
-import { failedLoadMore, logFlow } from "./log-flow.ts";
+import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
 import {
   markReadTwice,
   readXThread,
@@ -14,7 +14,7 @@ import {
   refusedWhileRestoreHolds,
   retryStaleReader,
 } from "./reader-flows.ts";
-import { savedItem } from "./saved-item.ts";
+import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
 
 const X_LINK = "https://x.com/someone/status/1234567890";
@@ -62,6 +62,13 @@ const INDEXED_TOPIC: TopicCase = {
   address: /\/topics\/indexing$/u,
 };
 
+const ARTICLE = {
+  link: ARTICLE_LINK,
+  title: ARTICLE_TITLE,
+  text: ARTICLE_TEXT,
+  sentence: SENTENCE,
+};
+
 const SMOKE_TIMEOUT_MS = 240_000;
 
 function cardTitle(page: Page, title: string): Locator {
@@ -86,21 +93,6 @@ async function pasteXLink(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-async function readSavedPage(page: Page): Promise<void> {
-  await savedItem(page.request, {
-    url: ARTICLE_LINK,
-    page: { markdown: ARTICLE_TEXT, title: ARTICLE_TITLE, author: "Ada Example" },
-  });
-  await page.reload();
-  await page
-    .locator("article.it")
-    .filter({ hasText: ARTICLE_TITLE })
-    .getByRole("link")
-    .first()
-    .click();
-  await expect(page.locator(".reader")).toContainText(SENTENCE);
-}
-
 test("a new Instance is set up, signed out of and into again, keeps a pasted X link across a reload and calls it already saved when pasted again, keeps an earlier copy in the Reader through a failed Try again, marks an Item read and unread again with two presses of m, opens a saved page in the Reader, shows the presses a held restore refuses, imports a list of links once and sends no batch for a list another page imported since its check, and opens the Topic pages of a dotted name and of a name made only of dots, lists its Topics on the Index, lists the Digests it published on the Log, and shows no Related Items without a Provider", async ({
   page,
   browser,
@@ -112,7 +104,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   await test.step("every answer tells search engines not to list the Instance, and the app page carries its security headers on / and on a deep address", () =>
     expectAnswerHeaders(page));
   await test.step("set up the owner with the setup code", () => setUp(page));
-  await test.step("choose Grid and List while the library is empty", () =>
+  await test.step("choose Grid and List while the library is empty, and see the empty library and the empty Index, Highlights, Proposals and Log pages keep the wordmark, the last button and one content line", () =>
     emptyLibraryLayout(page));
   await test.step("sign out and sign in again", () => signOutAndIn(page));
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
@@ -123,7 +115,9 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   await test.step("keep an earlier copy in the Reader through a failed Try again, ignore a second press while it reads, and close the Reader when the Item is gone", () =>
     retryStaleReader(page));
   await test.step("save a page through the API and read its text in the Reader", () =>
-    readSavedPage(page));
+    readSavedPage(page, ARTICLE));
+  await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, and clearing the search brings the same Item back at the same address", () =>
+    noReaderWithoutMatches(page, ARTICLE));
   await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion animates nothing", () =>
     readerMotion(page));
   await test.step("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were", () =>
@@ -142,6 +136,8 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     openIndex(page, browser, INDEXED_TOPIC, ARTICLE_TEXT));
   await test.step("follow the masthead's Log link, see ingest above topic, open the Item and the Topic page, reload, see a phone-width line wrap with two links at least 44px across and tall, open the Log and Item at their trailing-slash addresses, and delete the Item", () =>
     logFlow(page));
+  await test.step("a Log whose clock steps back across midnight in Newfoundland shows one table body and one heading for each local date", () =>
+    logDaysAcrossMidnight(page, browser));
   await test.step("a failed Load more on the Log keeps its rows and Try again reads the next page", () =>
     failedLoadMore(page));
   await test.step("the masthead names the Instance without its address and is the only banner, the Instance menu names the host and its five entries in order, Agent tokens and Backup open their Settings sections with the heading focused, the Layout toggle shows words on a wide window and icons with a tooltip on a phone that Escape hides from the toggle and from the search field, a larger browser font moves the pages into the menu instead of pushing the Instance button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page and the library list finish loading", () =>

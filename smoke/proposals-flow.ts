@@ -1,6 +1,7 @@
 import { type Page, expect } from "@playwright/test";
 
 import { PROPOSALS_PAGE, proposalsEmptyLine } from "../web/src/proposals-text.ts";
+import { AI_SETTINGS_LINK } from "../web/src/text.ts";
 import { atPhoneWidth, expectNoSidewaysScroll, openFromMasthead } from "./screen-checks.ts";
 
 export async function proposalsFlow(page: Page): Promise<void> {
@@ -10,6 +11,7 @@ export async function proposalsFlow(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name: PROPOSALS_PAGE.title })).toBeVisible();
   await expect(page.getByRole("heading", { name: PROPOSALS_PAGE.emptyHeading })).toBeVisible();
   await expect(page.getByText(proposalsEmptyLine(false, null))).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: AI_SETTINGS_LINK })).toBeVisible();
   await expect(page.getByText(PROPOSALS_PAGE.intro)).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Accept|Reject)/u })).toHaveCount(0);
 

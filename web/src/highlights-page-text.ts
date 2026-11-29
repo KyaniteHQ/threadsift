@@ -9,8 +9,7 @@ export const HIGHLIGHTS_PAGE = {
   loading: "Loading highlights and notes…",
   loadFailed: "Couldn’t load highlights and notes.",
   emptyHeading: "No highlights or notes yet",
-  emptyLine:
-    "In the reader, select a passage and choose Keep to add a highlight, or write in the Note box.",
+  emptyLine: "Select a passage in the reader and choose Keep, or write in the Note box.",
   sort: NEWEST_FIRST,
   noResults: "No highlights or notes match",
   kindHighlight: "Highlight",

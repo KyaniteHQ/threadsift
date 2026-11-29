@@ -1,11 +1,13 @@
 import { type MouseEvent, type ReactNode, useCallback, useRef } from "react";
 
-import { EmptyState, Skeleton } from "./ListBody.tsx";
+import { EmptyState } from "./EmptyState.tsx";
+import { Skeleton } from "./ListBody.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { PageFrame } from "./PageFrame.tsx";
+import type { Place } from "./PlaceLink.tsx";
 import type { PagedPage } from "./read-through.ts";
 import { RetryNotice } from "./RetryRegions.tsx";
-import { useFocusNewRows } from "./use-focus-new-rows.ts";
+import { CHILD_ROWS, type LoadedRows, useFocusNewRows } from "./use-focus-new-rows.ts";
 import type { Paged, PagedReady } from "./use-paged-read.ts";
 
 interface ListText {
@@ -20,10 +22,11 @@ interface ListText {
 export interface Listing<Page extends PagedPage, Row> {
   readonly text: ListText;
   readonly focus: string;
+  readonly rowSelector?: string;
   readonly head: (ready: PagedReady<Page>) => string;
   readonly intro?: string;
   readonly emptyLine: (ready: PagedReady<Page>) => string;
-  readonly emptyFoot?: (ready: PagedReady<Page>) => ReactNode;
+  readonly emptyLink: (ready: PagedReady<Page>) => Place | null;
   readonly rows: (ready: PagedReady<Page>) => readonly Row[];
 }
 
@@ -33,9 +36,42 @@ interface Source<Page extends PagedPage> {
   readonly loadMore: () => boolean;
 }
 
-interface Shown<Page extends PagedPage, Row> {
+export interface FrameProps<Row> {
+  readonly rows: readonly Row[];
+  readonly listRef: (node: HTMLElement | null) => void;
+  readonly draw: (row: Row) => ReactNode;
+}
+
+type Shown<Page extends PagedPage, Row> = {
   readonly listing: Listing<Page, Row>;
   readonly draw: (row: Row) => ReactNode;
+  readonly Frame?: (props: Readonly<FrameProps<Row>>) => ReactNode;
+};
+
+function RowList<Row>({ rows, listRef, draw }: Readonly<FrameProps<Row>>) {
+  return (
+    <ol ref={listRef} role="list" className="rl-list">
+      {rows.map((row) => draw(row))}
+    </ol>
+  );
+}
+
+function useRowFocus<Page extends PagedPage, Row>(
+  listing: Listing<Page, Row>,
+  loaded: Readonly<LoadedRows>,
+) {
+  const list = useRef<HTMLElement>(null);
+
+  const expectFocus = useFocusNewRows(list, loaded, {
+    link: listing.focus,
+    row: listing.rowSelector ?? CHILD_ROWS,
+  });
+
+  const listRef = useCallback((node: HTMLElement | null) => {
+    list.current = node;
+  }, []);
+
+  return { listRef, expectFocus };
 }
 
 function Rows<Page extends PagedPage, Row>({
@@ -43,10 +79,11 @@ function Rows<Page extends PagedPage, Row>({
   loadMore,
   listing,
   draw,
+  Frame = RowList,
 }: Readonly<{ ready: PagedReady<Page>; loadMore: () => boolean } & Shown<Page, Row>>) {
-  const list = useRef<HTMLOListElement>(null);
-  const { length } = listing.rows(ready);
-  const expectFocus = useFocusNewRows(list, { count: length, more: ready.more }, listing.focus);
+  const rows = listing.rows(ready);
+  const { length } = rows;
+  const { listRef, expectFocus } = useRowFocus(listing, { count: length, more: ready.more });
 
   const more = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
@@ -64,9 +101,7 @@ function Rows<Page extends PagedPage, Row>({
         <p className="label">{listing.text.sort}</p>
       </header>
       {listing.intro === undefined ? null : <p className="rl-intro">{listing.intro}</p>}
-      <ol ref={list} role="list" className="rl-list">
-        {listing.rows(ready).map((row) => draw(row))}
-      </ol>
+      <Frame rows={rows} listRef={listRef} draw={draw} />
       {ready.next === null ? null : (
         <LoadMore
           more={ready.more}
@@ -82,9 +117,10 @@ function Rows<Page extends PagedPage, Row>({
 function Body<Page extends PagedPage, Row>({
   state,
   loadMore,
-  listing,
-  draw,
+  ...shown
 }: Readonly<{ state: Paged<Page>; loadMore: () => boolean } & Shown<Page, Row>>) {
+  const { listing } = shown;
+
   switch (state.status) {
     case "loading":
       return <Skeleton label={listing.text.loading} row="rl-row" title="rl-title" />;
@@ -94,12 +130,14 @@ function Body<Page extends PagedPage, Row>({
       return listing.rows(state).length === 0 ? (
         <>
           {listing.intro === undefined ? null : <p className="rl-intro">{listing.intro}</p>}
-          <EmptyState heading={listing.text.emptyHeading} line={listing.emptyLine(state)}>
-            {listing.emptyFoot?.(state)}
-          </EmptyState>
+          <EmptyState
+            heading={listing.text.emptyHeading}
+            line={listing.emptyLine(state)}
+            link={listing.emptyLink(state)}
+          />
         </>
       ) : (
-        <Rows ready={state} loadMore={loadMore} listing={listing} draw={draw} />
+        <Rows ready={state} loadMore={loadMore} {...shown} />
       );
     default:
       return state satisfies never;
@@ -108,11 +146,11 @@ function Body<Page extends PagedPage, Row>({
 
 export function ListPage<Page extends PagedPage, Row>({
   source,
-  listing,
-  draw,
   notice = null,
+  ...shown
 }: Readonly<{ source: Source<Page>; notice?: string | null } & Shown<Page, Row>>) {
   const { state, retry, loadMore } = source;
+  const { listing } = shown;
   const loading = state.status === "loading";
 
   const retryLoad = useCallback(() => {
@@ -128,7 +166,7 @@ export function ListPage<Page extends PagedPage, Row>({
           text={listing.text.loadFailed}
           action={retryLoad}
         />
-        <Body state={state} loadMore={loadMore} listing={listing} draw={draw} />
+        <Body state={state} loadMore={loadMore} {...shown} />
       </main>
     </PageFrame>
   );

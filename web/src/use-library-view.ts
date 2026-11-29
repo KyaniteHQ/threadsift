@@ -8,6 +8,7 @@ import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
 import { type ReaderSide, useReaderSide } from "./use-reader-side.ts";
 import type { Look } from "./use-root.ts";
+import { useStaleSelection } from "./use-stale-selection.ts";
 
 export interface LibraryView {
   readonly root: RefObject<HTMLDivElement | null>;
@@ -29,7 +30,8 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
   const library = useLibrary();
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
-  const openItem = list.known.find((item) => item.id === route.openId) ?? null;
+  const { held, reveal } = useStaleSelection(list, route.openId, look.reader === "pane");
+  const openItem = held ? null : (list.known.find((item) => item.id === route.openId) ?? null);
   const covered = look.reader !== "pane" && openItem !== null;
   const attend = actions.attend;
 
@@ -46,6 +48,8 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
     root,
     focusSearch,
     covered,
+    held,
+    reveal,
   });
 
   const clearAll = useCallback(() => {

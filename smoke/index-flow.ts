@@ -50,6 +50,12 @@ export async function openIndex(
     await expect(page).toHaveURL(topic.address);
     await expect(page.getByRole("heading", { level: 1, name: topic.name })).toBeVisible();
 
+    await page.goto("/topics/no-such-topic");
+    await expect(page.getByRole("heading", { name: TOPIC_PAGE.notFoundHeading })).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("link", { name: INDEX_PAGE.masthead, exact: true }),
+    ).toBeVisible();
+
     await visitSignedOut(browser, "/topics");
   });
 }

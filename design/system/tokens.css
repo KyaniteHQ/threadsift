@@ -152,6 +152,7 @@
   --nh: 180; --nc: 0.005;
   --r1: 2px; --r2: 2px; --r3: 2px; --r4: 2px; --hw: 1px;
   --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
+  --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
   --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface);
   --seg-on: var(--acc); --seg-on-fg: var(--on-acc); --seg-on-press: var(--acc); --seg-on-ring: inset 0 0 0 1px var(--on-acc);
