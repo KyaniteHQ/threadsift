@@ -37,7 +37,9 @@ const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
     targets,
   );
 
-const padOf = (page: Page): Promise<number> =>
+type Rule = Readonly<{ pad: number; gutter: number; width: number }>;
+
+const ruleOf = (page: Page): Promise<Rule> =>
   page.evaluate(() => {
     const frame = document.querySelector(".frame");
 
@@ -48,11 +50,15 @@ const padOf = (page: Page): Promise<number> =>
     probe.style.width = "var(--frame-pad)";
     frame.append(probe);
 
-    const { width } = probe.getBoundingClientRect();
+    const pad = probe.getBoundingClientRect().width;
 
     probe.remove();
 
-    return width;
+    return {
+      pad,
+      gutter: Number(getComputedStyle(frame, "::after").width.replace("px", "")),
+      width: document.documentElement.clientWidth,
+    };
   });
 
 const libOverhang = (page: Page): Promise<[number, number]> =>
@@ -104,23 +110,47 @@ async function inList(page: Page, line: Line): Promise<void> {
   await page.goto("/");
 }
 
-async function lineOfGrid(page: Page, { framed }: Scene): Promise<Line> {
+function breaksTheRule(
+  { wordmark, button, content }: Line,
+  { pad, gutter, width }: Rule,
+  { framed }: Scene,
+): string[] {
+  const problems: string[] = [];
+
+  if (wordmark !== pad) problems.push(`wordmark ${wordmark} is not the frame padding ${pad}`);
+
+  if (button !== width - gutter - pad)
+    problems.push(`last button ${button} is not ${width} - ${gutter} - ${pad}`);
+
+  if (framed ? content <= wordmark : content !== wordmark)
+    problems.push(`content ${content} against wordmark ${wordmark}, framed ${framed}`);
+
+  return problems;
+}
+
+async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
   await page.goto("/");
   await pickLayout(page, GRID, "grid");
   await expect(page.locator(".lib")).toBeVisible();
 
-  const [wordmark = Number.NaN, button = Number.NaN, content = Number.NaN] = await edgesOf(page, [
-    WORDMARK,
-    BUTTON,
-    LIBRARY,
-  ]);
+  let line: Line | undefined;
 
-  expect(wordmark).toBe(await padOf(page));
+  await expect
+    .poll(async () => {
+      const [wordmark = Number.NaN, button = Number.NaN, content = Number.NaN] = await edgesOf(
+        page,
+        [WORDMARK, BUTTON, LIBRARY],
+      );
 
-  if (framed) expect(content).toBeGreaterThan(wordmark);
-  else expect(content).toBe(wordmark);
+      line = { wordmark, button, content };
 
-  return { wordmark, button, content };
+      return breaksTheRule(line, await ruleOf(page), scene);
+    })
+    .toEqual([]);
+
+  if (line === undefined) throw new Error("the Library in Grid was never measured");
+
+  return line;
 }
 
 async function everyScreen(page: Page, scene: Scene): Promise<void> {

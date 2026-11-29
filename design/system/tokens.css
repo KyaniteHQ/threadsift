@@ -48,14 +48,6 @@
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it.
 
-   The frame. The masthead's row spans the window, and the List fills it:
-   its panes have no cap. The Grid and every page sit in --frame-w, centred.
-   The List's pane widths follow the window: --rail-w runs from 264px to
-   320px and --list-w from 420px to 560px (a clamp of the viewport width),
-   and both are registered as lengths so a script reads them in pixels.
-   --reader-bar-w caps the row of controls in the Reader bar of the List's
-   pane, centred in the pane.
-
    Literal values that stay in the component styles, on purpose:
    - the 1px rings (a box-shadow) of a focused, invalid, pressed or
      disabled control and of an open List row and Grid card, the 1px
@@ -301,9 +293,6 @@
   --t-brand: max(var(--t-floor-ui), calc(var(--display-base) * var(--display-x)));
   --measure: calc(var(--chars) * var(--cw) * 1em);
 }
-
-@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 264px; }
-@property --list-w { syntax: '<length>'; inherits: true; initial-value: 420px; }
 
 /* 3. Layouts. Each layout's sizes. --------------------------------------- */
 /* plain: list */
