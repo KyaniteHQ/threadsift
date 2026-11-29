@@ -2,6 +2,7 @@ import { type Page, expect } from "@playwright/test";
 
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
 import { expectFitsPhone, openInstanceSettings } from "./screen-checks.ts";
+import { expectCurrentSection } from "./settings-rail-flow.ts";
 
 const ADDRESS = "https://api2.cursor.sh/automations/webhook/00000000-0000-4000-8000-000000000000";
 
@@ -42,8 +43,20 @@ export async function grokBotFlow(page: Page): Promise<void> {
   await expect(page.getByText(GROK_BOT_TEXT.keyNeeded)).toBeVisible();
 
   await keyField(page).fill(KEY);
+
+  const xRead = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/settings/x" &&
+      response.request().method() === "GET",
+  );
+
   await button(page, GROK_BOT_TEXT.save).click();
   await expect(page.getByText(GROK_BOT_TEXT.saved)).toBeVisible();
+  await xRead;
+  await page.locator(".pg").evaluate((scroller) => {
+    scroller.scrollTo(0, 0);
+  });
+  await expectCurrentSection(page, "Password");
   await expect(page.getByText(GROK_BOT_TEXT.stateSaved)).toBeVisible();
   await expect(button(page, GROK_BOT_TEXT.test)).not.toHaveAttribute("aria-describedby");
   await expect(keyField(page)).toHaveAttribute("placeholder", GROK_BOT_TEXT.keySavedPlaceholder);

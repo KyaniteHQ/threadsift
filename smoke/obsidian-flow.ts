@@ -5,7 +5,6 @@ import { type Page, expect } from "@playwright/test";
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
 import { expectFitsPhone } from "./screen-checks.ts";
-import { railFlow } from "./settings-rail-flow.ts";
 
 function folderIndexArrived(): Promise<boolean> {
   const name = `threadsift-smoke-${process.env["THREADSIFT_SMOKE_PORT"] ?? "8799"}`;
@@ -24,7 +23,7 @@ function folderIndexArrived(): Promise<boolean> {
 const vault = (page: Page) => page.getByRole("region", { name: OBSIDIAN_TEXT.title, exact: true });
 
 export async function obsidianFlow(page: Page): Promise<void> {
-  await railFlow(page);
+  await page.goto("/settings#obsidian");
   await expect(
     vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }),
   ).toHaveAccessibleDescription(OBSIDIAN_TEXT.missing);
