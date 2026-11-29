@@ -1,9 +1,12 @@
-import { type ChangeEvent, type KeyboardEvent, useCallback, useId } from "react";
+import { type ChangeEvent, type KeyboardEvent, useCallback, useId, useMemo } from "react";
 
 import type { ModelOption } from "../../src/core/contract/ai-settings-contract.ts";
 import { AI_TEXT, modelMatchCount } from "./ai-text.ts";
+import { filled } from "./filled.ts";
 
 export const MODEL_FILTER_OVER = 20;
+
+export const MODEL_ROWS_SHOWN = 100;
 
 const WORD_GAP = /\s+/u;
 
@@ -14,30 +17,54 @@ function wordsOf(query: string): readonly string[] {
     .filter((word) => word !== "");
 }
 
-export function modelsMatching(
+export function useModelMatches(
   options: readonly ModelOption[],
   query: string,
 ): readonly ModelOption[] {
-  const words = wordsOf(query);
+  const searchable = useMemo(
+    () =>
+      options.map((option) => ({
+        option,
+        text: `${option.label ?? ""} ${option.id}`.toLowerCase(),
+      })),
+    [options],
+  );
 
-  if (words.length === 0) return options;
+  return useMemo(() => {
+    const words = wordsOf(query);
 
-  return options.filter(({ id, label }) => {
-    const named = `${label ?? ""} ${id}`.toLowerCase();
+    if (words.length === 0) return options;
 
-    return words.every((word) => named.includes(word));
-  });
+    return searchable
+      .filter(({ text }) => words.every((word) => text.includes(word)))
+      .map(({ option }) => option);
+  }, [options, searchable, query]);
 }
 
 function keepFormOnEnter(event: KeyboardEvent<HTMLInputElement>): void {
   if (event.key === "Enter") event.preventDefault();
 }
 
+function countText(matches: number, shown: number): string {
+  if (matches === 0) return AI_TEXT.modelsNoMatch;
+
+  if (matches > shown)
+    return filled(AI_TEXT.modelsCapped, { shown: String(shown), count: String(matches) });
+
+  return modelMatchCount(matches);
+}
+
 export function ModelFilter({
   query,
   matches,
+  shown,
   change,
-}: Readonly<{ query: string; matches: number; change: (query: string) => void }>) {
+}: Readonly<{
+  query: string;
+  matches: number;
+  shown: number;
+  change: (query: string) => void;
+}>) {
   const id = useId();
 
   const edit = useCallback(
@@ -66,7 +93,7 @@ export function ModelFilter({
         />
       </div>
       <output className="fld-help" htmlFor={id}>
-        {wordsOf(query).length === 0 ? "" : modelMatchCount(matches)}
+        {countText(matches, shown)}
       </output>
     </div>
   );

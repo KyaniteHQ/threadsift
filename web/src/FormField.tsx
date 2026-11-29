@@ -82,7 +82,7 @@ function Input({
   described: string | undefined;
   browser: BrowserCheck;
   voice: ReturnType<typeof useRequiredVoice>;
-  left: ((value: string) => void) | undefined;
+  left: (() => void) | undefined;
 }>) {
   const { ref, value, error, change } = field;
   const { edit, blur } = useFieldEvents(browser, voice, change, left);
@@ -132,8 +132,9 @@ function FieldNotes({
         </p>
       )}
       {status === undefined ? null : (
-        <output className="fld-status" data-kind={status.kind}>
+        <output className="fld-status" id={`${id}-status`} data-kind={status.kind}>
           <span className="fld-status-text">{status.text}</span>
+          {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
           {status.retry === undefined ? null : (
             <button type="button" className="btn" onClick={status.retry.run}>
               {status.retry.label}
@@ -161,7 +162,7 @@ export function FormField({
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
-  left?: (value: string) => void;
+  left?: () => void;
   status?: FieldStatus | undefined;
 }>) {
   const id = useId();
@@ -171,6 +172,7 @@ export function FormField({
   const errorId = `${id}-error`;
   const failed = field.error !== null;
   const helpId = help === undefined ? null : `${id}-help`;
+  const statusId = status === undefined ? null : `${id}-status`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
   return (
@@ -185,7 +187,7 @@ export function FormField({
           left={left}
           id={id}
           kind={kind}
-          described={joined(helpId, failed ? errorId : null, needId)}
+          described={joined(helpId, statusId, failed ? errorId : null, needId)}
         />
         {children}
       </div>
@@ -240,7 +242,7 @@ function useFieldEvents(
   browser: BrowserCheck,
   voice: ReturnType<typeof useRequiredVoice>,
   change: FieldState["change"],
-  left: ((value: string) => void) | undefined,
+  left: (() => void) | undefined,
 ) {
   const { sync } = browser;
 
@@ -262,7 +264,7 @@ function useFieldEvents(
   const blur = useCallback(
     (event: SyntheticEvent<HTMLInputElement>) => {
       check(event);
-      left?.(event.currentTarget.value);
+      left?.();
     },
     [check, left],
   );

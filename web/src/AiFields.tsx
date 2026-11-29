@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useId } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
 import {
   AI_URL_MAX,
@@ -62,6 +62,12 @@ function AiSelect({
 }>) {
   const id = useId();
   const helpId = help === undefined ? undefined : `${id}-help`;
+  const guarded = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      if (!disabled) change(event);
+    },
+    [disabled, change],
+  );
 
   return (
     <div className="fld">
@@ -80,7 +86,7 @@ function AiSelect({
         value={value}
         aria-describedby={helpId}
         aria-disabled={disabled || undefined}
-        onChange={disabled ? undefined : change}
+        onChange={guarded}
       >
         {children}
       </select>
@@ -118,12 +124,12 @@ function CliChoicePicker({ fields, disabled }: Readonly<{ fields: Fields; disabl
 
 function modelHelp({ provider, recommendation }: Fields): string | undefined {
   if (isCliProvider(provider)) {
-    const { modelHelp: fallback, catalogHelp, listHelp } = CLI_TEXT[provider];
+    const { modelHelp: fallback, catalogHelp } = CLI_TEXT[provider];
     const model =
       recommendation === undefined
         ? fallback
         : AI_TEXT.recommendedModelHelp.replace("{model}", recommendation.model);
-    return joined(listHelp, model, catalogHelp);
+    return joined(model, catalogHelp);
   }
 
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
@@ -194,7 +200,7 @@ function AiField({
       kind={kind}
       marked={marked}
       help={help}
-      left={name === "key" ? fields.models.keyLeft : fields.models.baseUrlLeft}
+      left={fields.models.leave}
       status={name === "key" ? keyStatus(fields) : undefined}
     />
   );

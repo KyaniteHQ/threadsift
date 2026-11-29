@@ -2,6 +2,7 @@ import {
   type ChangeEvent,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -9,6 +10,7 @@ import {
 
 import { joined } from "./FormField.tsx";
 import { FIELD_TEXT } from "./text.ts";
+import { checkedOrFirst } from "./use-focus-across-swap.ts";
 
 export interface Choice {
   readonly value: string;
@@ -26,6 +28,7 @@ interface ChoiceListProps {
   readonly help?: string | undefined;
   readonly error?: string | null;
   readonly marked?: boolean;
+  readonly required?: boolean;
   readonly listRef: RefObject<HTMLDivElement | null>;
   readonly children?: ReactNode;
 }
@@ -33,20 +36,31 @@ interface ChoiceListProps {
 function useShowChecked(list: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const container = list.current;
-    const checked = container?.querySelector("input:checked")?.closest("label");
+    const row = container?.querySelector("input:checked")?.closest("label");
 
-    if (container && checked) container.scrollTo({ top: checked.offsetTop - container.offsetTop });
+    if (container && row)
+      container.scrollTo({
+        top: Math.max(0, row.offsetTop + row.offsetHeight - container.clientHeight),
+      });
   }, [list]);
 }
 
 function useFocusOnError(error: string | null, list: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (error === null) return;
-
-    const choice = list.current?.querySelector<HTMLInputElement>("input:checked, input");
-
-    choice?.focus();
+    if (error !== null) checkedOrFirst(list.current)?.focus();
   }, [error, list]);
+}
+
+function useUnlessDisabled(
+  disabled: boolean,
+  change: (event: ChangeEvent<HTMLInputElement>) => void,
+) {
+  return useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      if (!disabled) change(event);
+    },
+    [disabled, change],
+  );
 }
 
 function ChoiceRow({
@@ -70,7 +84,7 @@ function ChoiceRow({
         value={choice.value}
         checked={checked}
         aria-disabled={disabled || undefined}
-        onChange={disabled ? undefined : change}
+        onChange={change}
       />
       <span className="mc-text">
         <span className="mc-name">{choice.name}</span>
@@ -89,6 +103,7 @@ function ChoiceRows({
   listRef,
   described,
   invalid,
+  required,
   labelledBy,
 }: Readonly<{
   name: string;
@@ -99,8 +114,11 @@ function ChoiceRows({
   listRef: RefObject<HTMLDivElement | null>;
   described: string | undefined;
   invalid: boolean;
+  required: boolean;
   labelledBy: string;
 }>) {
+  const guarded = useUnlessDisabled(disabled, change);
+
   return (
     <div
       ref={listRef}
@@ -109,6 +127,7 @@ function ChoiceRows({
       aria-labelledby={labelledBy}
       aria-describedby={described}
       aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
     >
       {choices.map((choice) => (
         <ChoiceRow
@@ -117,10 +136,38 @@ function ChoiceRows({
           choice={choice}
           checked={choice.value === value}
           disabled={disabled}
-          change={change}
+          change={guarded}
         />
       ))}
     </div>
+  );
+}
+
+function ChoiceHead({
+  id,
+  label,
+  marked,
+  help,
+  helpId,
+}: Readonly<{
+  id: string;
+  label: string;
+  marked: boolean;
+  help: string | undefined;
+  helpId: string | null;
+}>) {
+  return (
+    <>
+      <span className="label" id={id}>
+        {label}
+        {marked ? <span aria-hidden="true">{FIELD_TEXT.mark}</span> : null}
+      </span>
+      {helpId === null ? null : (
+        <p className="fld-help" id={helpId}>
+          {help}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -134,6 +181,7 @@ export function ChoiceList({
   help,
   error = null,
   marked = false,
+  required = false,
   listRef,
   children,
 }: ChoiceListProps) {
@@ -146,15 +194,7 @@ export function ChoiceList({
 
   return (
     <div className="fld mc">
-      <span className="label" id={id}>
-        {label}
-        {marked ? <span aria-hidden="true">{FIELD_TEXT.mark}</span> : null}
-      </span>
-      {helpId === null ? null : (
-        <p className="fld-help" id={helpId}>
-          {help}
-        </p>
-      )}
+      <ChoiceHead id={id} label={label} marked={marked} help={help} helpId={helpId} />
       {children}
       <ChoiceRows
         name={name}
@@ -165,6 +205,7 @@ export function ChoiceList({
         listRef={listRef}
         described={joined(helpId, error === null ? null : errorId)}
         invalid={error !== null}
+        required={required}
         labelledBy={id}
       />
       <p className="fld-err" id={errorId} role="alert">

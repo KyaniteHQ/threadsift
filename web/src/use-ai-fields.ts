@@ -62,6 +62,11 @@ function useModelFields(savedModel: string, savedEffort: string) {
     fail(null);
   }, [fail]);
 
+  const typing = useCallback(() => {
+    fail(null);
+    setModelTyped(true);
+  }, [fail]);
+
   const changeModel = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const { value } = event.target;
@@ -83,7 +88,7 @@ function useModelFields(savedModel: string, savedEffort: string) {
   );
 
   return {
-    model: useClearing(modelField, clearError),
+    model: useClearing(modelField, typing),
     effort: useClearing(effortField, clearError),
     modelTyped,
     setModelTyped,
@@ -96,6 +101,7 @@ function useModelFields(savedModel: string, savedEffort: string) {
 interface BoundKey {
   readonly baseUrl: FieldState;
   readonly key: FieldState;
+  readonly sendable: string;
   readonly keyDropped: boolean;
 }
 
@@ -104,6 +110,7 @@ function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): 
   const [dropped, setDropped] = useState(false);
   const { change: changeBaseUrl } = baseUrl;
   const { change: changeKey, clear: clearKey } = key;
+  const addressNow = listIdOf(provider, baseUrl.value);
 
   const changedBaseUrl = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -120,11 +127,11 @@ function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): 
 
   const changedKey = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      setTypedFor(listIdOf(provider, baseUrl.value));
+      setTypedFor(event.target.value === "" ? null : addressNow);
       setDropped(false);
       changeKey(event);
     },
-    [provider, baseUrl.value, changeKey],
+    [addressNow, changeKey],
   );
 
   const cleared = useCallback(() => {
@@ -136,6 +143,7 @@ function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): 
   return {
     baseUrl: { ...baseUrl, change: changedBaseUrl },
     key: { ...key, change: changedKey, clear: cleared },
+    sendable: typedFor === addressNow ? key.value : "",
     keyDropped: dropped,
   };
 }
@@ -212,10 +220,10 @@ function savedOf(offered: AiView["settings"]): Saved {
 
 function useKeyedList(provider: Provider, savedBaseUrl: FieldState, revision: number) {
   const typedKey = useField();
-  const { baseUrl, key, keyDropped } = useBoundKey(provider, savedBaseUrl, typedKey);
-  const models = useModelList(provider, baseUrl.value, key.value, revision);
+  const { baseUrl, key, sendable, keyDropped } = useBoundKey(provider, savedBaseUrl, typedKey);
+  const models = useModelList({ provider, baseUrl: baseUrl.value, key: sendable }, revision);
 
-  return { baseUrl, key, keyDropped, models };
+  return { baseUrl, key, sendable, keyDropped, models };
 }
 
 export function useAiFields(view: AiView, stayOnPage: () => void) {
@@ -234,7 +242,11 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
   const { model, effort, modelTyped, setModelTyped, changeModel, changeEffort, clearError } =
     useModelFields(saved.model, saved.effort);
   const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
-  const { baseUrl, key, keyDropped, models } = useKeyedList(provider, savedBaseUrl, view.revision);
+  const { baseUrl, key, sendable, keyDropped, models } = useKeyedList(
+    provider,
+    savedBaseUrl,
+    view.revision,
+  );
 
   const changeProvider = useChangeProvider(saved, {
     setProvider,
@@ -258,6 +270,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     changeModel,
     changeEffort,
     key,
+    sendable,
     keyDropped,
     models,
     changeProvider,

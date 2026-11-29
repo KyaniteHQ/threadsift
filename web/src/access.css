@@ -563,7 +563,6 @@
   border-radius: var(--r2);
   background: var(--surface);
 }
-.mc-list:has(input:user-invalid),
 .mc-list[aria-invalid="true"] {
   box-shadow: 0 0 0 1px var(--ctl-line);
 }
@@ -642,26 +641,10 @@
   align-items: stretch;
   border-style: dashed;
 }
-.fld-status[data-kind="loading"]::after {
-  content: "";
-  display: block;
-  height: var(--hw);
-  background:
-    linear-gradient(var(--acc), var(--acc)) 0 0 / 30% 100% no-repeat,
-    var(--line);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .fld-status[data-kind="loading"]::after {
-    animation: wait-sweep var(--loop-pulse) var(--ease-move) infinite alternate;
-  }
-}
 @media (pointer: coarse) {
   .mc-row {
     min-block-size: var(--target);
   }
-}
-.app[data-bp~="phone"] .mc-row {
-  min-block-size: var(--target);
 }
 @media (forced-colors: active) {
   .mc-row:has(:checked) {

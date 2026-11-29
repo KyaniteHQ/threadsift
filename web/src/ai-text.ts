@@ -43,8 +43,6 @@ export const AI_TEXT = {
   claudeCodeKeyNotNeeded:
     "No API key is needed. Claude Code uses its own sign-in in this container.",
   claudeCodeModelHelp: "If you choose only an effort, Claude Code picks the model.",
-  claudeCodeListHelp:
-    "Claude Code doesn’t list its models, so these names come from its documentation. Choose Other… to enter another.",
   recommendedModelHelp: "If you choose only an effort, Threadsift uses {model}.",
   claudeCodeSignedOut:
     "Claude Code isn’t signed in. Run {command} in this instance’s container, then reload this page.",
@@ -95,7 +93,11 @@ export const AI_TEXT = {
   modelsEmpty: "The provider’s model list is empty. Enter a model name.",
   modelsRefused:
     "Threadsift rejected this Base URL. Check the Base URL to load models, or enter a model name.",
-  modelsFailed: "The model list didn’t load in time. You can enter a model name.",
+  modelsFailed: "Couldn’t load the model list. You can enter a model name.",
+  modelsFromDocs:
+    "These names come from the provider’s documentation, not from the provider. Choose Other… to enter another name.",
+  modelsCapped: "Showing {shown} of {count} models. Type to narrow the list.",
+  modelsNoMatch: "No models match. Choose Other… to enter a name.",
   modelsTryAgain: "Try again",
   modelFilter: "Filter models",
   modelMatchOne: "{count} model",
@@ -103,6 +105,7 @@ export const AI_TEXT = {
   otherModel: "Other…",
   otherModelLabel: "Model name",
   defaultModel: "CLI default",
+  unsetModel: "Default (uses {model})",
   defaultEffort: "Model default",
   invalidEffort:
     "This model rejected that effort level. Accepted levels: {levels}. Enter one or clear Effort, then save again.",
@@ -177,7 +180,6 @@ export const CLI_TEXT = {
     keyNotNeeded: AI_TEXT.claudeCodeKeyNotNeeded,
     modelHelp: AI_TEXT.claudeCodeModelHelp,
     catalogHelp: undefined,
-    listHelp: AI_TEXT.claudeCodeListHelp,
     signedOut: AI_TEXT.claudeCodeSignedOut,
     signInCommand: AI_TEXT.claudeCodeSignInCommand,
     rejected: AI_TEXT.claudeCodeRejected,
@@ -187,7 +189,6 @@ export const CLI_TEXT = {
     keyNotNeeded: AI_TEXT.codexKeyNotNeeded,
     modelHelp: AI_TEXT.codexModelHelp,
     catalogHelp: AI_TEXT.codexCatalogHelp,
-    listHelp: undefined,
     signedOut: AI_TEXT.codexSignedOut,
     signInCommand: AI_TEXT.codexSignInCommand,
     rejected: AI_TEXT.codexRejected,

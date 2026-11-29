@@ -175,7 +175,7 @@ function settingsInput(fields: ReturnType<typeof useAiFields>) {
   }
 
   const entries = PROVIDERS[provider].names.map((name) => {
-    const value = fields[name].value;
+    const value = name === "key" ? fields.sendable : fields[name].value;
     return [name, name === "key" && value === "" ? undefined : value];
   });
   return AiSettingsInputSchema.parse({ provider, ...Object.fromEntries(entries) });

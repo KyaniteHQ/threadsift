@@ -1,16 +1,19 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 export const MODEL_CONTROLS = ["model", "modelChoice"] as const;
 
 export const EFFORT_CONTROLS = ["effort"] as const;
 
-export function useFocusAcrossSwap(
-  mode: string,
-  names: readonly string[],
-  controls: () => readonly (HTMLElement | null)[],
-) {
+export function checkedOrFirst(list: HTMLElement | null): HTMLInputElement | null {
+  return (
+    list?.querySelector<HTMLInputElement>("input:checked") ??
+    list?.querySelector<HTMLInputElement>("input") ??
+    null
+  );
+}
+
+function useLastFocused() {
   const lastFocused = useRef<string | null>(null);
-  const shownMode = useRef(mode);
 
   useEffect(() => {
     const focused = () => {
@@ -37,6 +40,20 @@ export function useFocusAcrossSwap(
     };
   }, []);
 
+  return lastFocused;
+}
+
+export function useFocusAcrossSwap(
+  mode: string,
+  names: readonly string[],
+  {
+    list,
+    input,
+  }: Readonly<{ list: RefObject<HTMLElement | null>; input: RefObject<HTMLElement | null> }>,
+) {
+  const lastFocused = useLastFocused();
+  const shownMode = useRef(mode);
+
   useLayoutEffect(() => {
     const swapped = shownMode.current !== mode;
 
@@ -48,9 +65,11 @@ export function useFocusAcrossSwap(
 
     if (last === null || !names.includes(last)) return;
 
-    const shown = controls().filter((control) => control !== null);
+    const shown = [checkedOrFirst(list.current), input.current].filter(
+      (control) => control !== null,
+    );
     const same = shown.find((control) => control.getAttribute("name") === last);
 
     (same ?? shown[0])?.focus();
-  }, [mode, names, controls]);
+  }, [mode, names, list, input, lastFocused]);
 }

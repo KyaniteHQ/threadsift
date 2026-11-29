@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   type ModelList,
@@ -6,6 +6,7 @@ import {
   ModelListRequestSchema,
   type ModelOption,
   type ModelUnlistedReason,
+  type UnsetModel,
 } from "../../src/core/contract/ai-settings-contract.ts";
 import {
   PROVIDERS,
@@ -14,29 +15,37 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import { listAiModels } from "./ai-api.ts";
 
-export type ModelAnswer = ModelList | { readonly kind: "failed" };
+type ModelAnswer = ModelList | { readonly kind: "failed" };
 
-type Entry =
-  | { readonly kind: "loading" }
-  | { readonly kind: "answered"; readonly answer: ModelAnswer };
-
-type Entries = ReadonlyMap<string, Entry>;
-
-type Event =
-  | { readonly type: "asked"; readonly id: string }
-  | { readonly type: "answered"; readonly id: string; readonly answer: ModelAnswer };
-
-interface TypedKey {
+export interface LiveRequest {
+  readonly provider: Provider;
+  readonly baseUrl: string;
   readonly key: string;
-  readonly list: string;
 }
 
-function entriesAfter(entries: Readonly<Entries>, event: Readonly<Event>): Entries {
-  return new Map(entries).set(
-    event.id,
-    event.type === "asked" ? { kind: "loading" } : { kind: "answered", answer: event.answer },
-  );
+interface Snapshot {
+  readonly request: ModelListRequest | null;
+  readonly list: string;
+  readonly provider: Provider;
+  readonly revision: number;
+  readonly seq: number;
 }
+
+interface Settled {
+  readonly seq: number;
+  readonly answer: ModelAnswer;
+}
+
+export type ListView =
+  | { readonly kind: "idle" }
+  | { readonly kind: "loading" }
+  | {
+      readonly kind: "listed";
+      readonly models: readonly ModelOption[];
+      readonly source: "provider" | "cli" | "fixed";
+      readonly unset: UnsetModel | undefined;
+    }
+  | { readonly kind: "unlisted"; readonly reason: ModelUnlistedReason | "failed" };
 
 function hasBaseUrl(provider: Provider): boolean {
   return "baseUrl" in PROVIDERS[provider].fields;
@@ -46,26 +55,21 @@ export function listIdOf(provider: Provider, baseUrl: string): string {
   return hasBaseUrl(provider) ? `${provider} ${withoutTrailingSlashes(baseUrl.trim())}` : provider;
 }
 
-function requestOf(provider: Provider, baseUrl: string, key: string): ModelListRequest | null {
-  if (!("model" in PROVIDERS[provider].fields)) return null;
-
+function requestOf({ provider, baseUrl, key }: Readonly<LiveRequest>): ModelListRequest | null {
   const target = hasBaseUrl(provider) ? { provider, baseUrl } : { provider };
   const parsed = ModelListRequestSchema.safeParse(key === "" ? target : { ...target, key });
 
   return parsed.success ? parsed.data : null;
 }
 
-function answerId(
-  request: Readonly<ModelListRequest>,
-  { revision, attempt }: Readonly<{ revision: number; attempt: number }>,
-): string {
-  return JSON.stringify([
+function snapshotOf(live: Readonly<LiveRequest>, revision: number, seq: number): Snapshot {
+  return {
+    request: requestOf(live),
+    list: listIdOf(live.provider, live.baseUrl),
+    provider: live.provider,
     revision,
-    attempt,
-    request.provider,
-    request.baseUrl ?? null,
-    request.key ?? null,
-  ]);
+    seq,
+  };
 }
 
 async function answerOf(request: Readonly<ModelListRequest>): Promise<ModelAnswer> {
@@ -76,92 +80,76 @@ async function answerOf(request: Readonly<ModelListRequest>): Promise<ModelAnswe
   }
 }
 
-function sentKey(typed: Readonly<TypedKey> | null, list: string, key: string): string {
-  return typed !== null && typed.list === list && typed.key === key ? key : "";
-}
-
-function useAnswers(
-  request: Readonly<ModelListRequest> | null,
-  version: Readonly<{ revision: number; attempt: number }>,
-) {
-  const [entries, dispatch] = useReducer(entriesAfter, new Map<string, Entry>());
-  const asked = useRef(new Set<string>());
-  const id = request === null ? null : answerId(request, version);
+function useSettled(snapshot: Readonly<Snapshot>): ModelAnswer | undefined {
+  const [settled, setSettled] = useState<Settled | null>(null);
 
   useEffect(() => {
-    if (request === null || id === null || asked.current.has(id)) return;
-
-    asked.current.add(id);
-    dispatch({ type: "asked", id });
+    const { request, seq } = snapshot;
+    let current = true;
 
     const settle = async () => {
-      dispatch({ type: "answered", id, answer: await answerOf(request) });
+      if (request === null) return;
+
+      const answer = await answerOf(request);
+
+      if (current) setSettled({ seq, answer });
     };
 
     void settle();
-  }, [request, id]);
 
-  const entry = id === null ? undefined : entries.get(id);
+    return () => {
+      current = false;
+    };
+  }, [snapshot]);
 
-  return {
-    loading: id !== null && entry?.kind !== "answered",
-    answer: entry?.kind === "answered" ? entry.answer : undefined,
-  } as const;
+  return settled?.seq === snapshot.seq ? settled.answer : undefined;
 }
 
-export function useModelList(
-  provider: Provider,
-  initialBaseUrl: string,
-  key: string,
-  revision: number,
-) {
-  const [baseUrl, setBaseUrl] = useState(initialBaseUrl);
-  const [typed, setTyped] = useState<TypedKey | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const list = listIdOf(provider, baseUrl);
-  const sent = sentKey(typed, list, key);
-  const request = useMemo(() => requestOf(provider, baseUrl, sent), [provider, baseUrl, sent]);
-  const { loading, answer } = useAnswers(request, { revision, attempt });
+function viewOf(
+  { request, list }: Readonly<Snapshot>,
+  live: Readonly<LiveRequest>,
+  answer: ModelAnswer | undefined,
+): ListView {
+  if (list !== listIdOf(live.provider, live.baseUrl)) return { kind: "idle" };
 
-  const baseUrlLeft = useCallback((value: string) => {
-    setBaseUrl(value.trim());
-  }, []);
+  if (request === null)
+    return hasBaseUrl(live.provider) && live.baseUrl.trim() !== ""
+      ? { kind: "unlisted", reason: "refused" }
+      : { kind: "idle" };
 
-  const keyLeft = useCallback(
-    (value: string) => {
-      setTyped((last) => {
-        if (value === (last?.key ?? "")) return last;
+  if (answer === undefined) return { kind: "loading" };
 
-        return value === "" ? null : { key: value, list };
-      });
-    },
-    [list],
+  if (answer.kind === "failed") return { kind: "unlisted", reason: "failed" };
+
+  if (answer.kind === "unlisted") return { kind: "unlisted", reason: answer.reason };
+
+  return { kind: "listed", models: answer.models, source: answer.source, unset: answer.unset };
+}
+
+function sameSnapshot(first: Readonly<Snapshot>, second: Readonly<Snapshot>): boolean {
+  return (
+    first.list === second.list && JSON.stringify(first.request) === JSON.stringify(second.request)
   );
+}
+
+export function useModelList(live: Readonly<LiveRequest>, revision: number) {
+  const [snapshot, setSnapshot] = useState(() => snapshotOf(live, revision, 0));
+  const answer = useSettled(snapshot);
+
+  if (snapshot.provider !== live.provider || snapshot.revision !== revision)
+    setSnapshot(snapshotOf(live, revision, snapshot.seq + 1));
+
+  const leave = useCallback(() => {
+    setSnapshot((last) => {
+      const next = snapshotOf(live, revision, last.seq + 1);
+
+      return sameSnapshot(last, next) ? last : next;
+    });
+  }, [live, revision]);
 
   const retry = useCallback(() => {
-    setAttempt((count) => count + 1);
+    setSnapshot((last) => ({ ...last, seq: last.seq + 1 }));
   }, []);
 
-  return { loading, answer, baseUrlLeft, keyLeft, retry } as const;
-}
-
-export type ModelListState = ReturnType<typeof useModelList>;
-
-export type ListView =
-  | { readonly kind: "idle" }
-  | { readonly kind: "loading" }
-  | { readonly kind: "listed"; readonly models: readonly ModelOption[] }
-  | { readonly kind: "unlisted"; readonly reason: ModelUnlistedReason | "failed" };
-
-export function listViewOf({
-  loading,
-  answer,
-}: Readonly<Pick<ModelListState, "loading" | "answer">>): ListView {
-  if (loading) return { kind: "loading" };
-
-  if (answer === undefined) return { kind: "idle" };
-
-  if (answer.kind === "listed") return { kind: "listed", models: answer.models };
-
-  return { kind: "unlisted", reason: answer.kind === "failed" ? "failed" : answer.reason };
+  return { view: viewOf(snapshot, live, answer), leave, retry } as const;
 }
