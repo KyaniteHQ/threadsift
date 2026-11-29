@@ -1,20 +1,20 @@
-import { type Locator, type Page, expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
-import { PANE_WIDTHS_KEY } from "../web/src/pane-widths.ts";
-import { RESIZE_LIST_LABEL, RESIZE_RAIL_LABEL, paneWidthText } from "../web/src/text.ts";
-import { LIST, atViewport, pickLayout } from "./screen-checks.ts";
-
-type Facts = Readonly<{
-  room: number;
-  railMax: number;
-  railDefault: number;
-  listMin: number;
-  listMax: number;
-  listDefault: number;
-  readerMin: number;
-}>;
-
-type Drawn = Readonly<{ rail: number; list: number; reader: number }>;
+import { paneWidthText } from "../web/src/text.ts";
+import {
+  drawn,
+  facts,
+  gapFrom,
+  listHandle,
+  listLimit,
+  openList,
+  press,
+  railHandle,
+  railLimit,
+  stored,
+} from "./pane-checks.ts";
+import { followWindow } from "./pane-follow-flow.ts";
+import { atViewport } from "./screen-checks.ts";
 
 const LAPTOP = { width: 1284, height: 800 };
 const WIDE = { width: 2560, height: 800 };
@@ -23,85 +23,6 @@ const NARROW = { width: 1100, height: 800 };
 const FIRST_THREE_PANES = { width: 1080, height: 800 };
 const LAST_STACKED = { width: 1079, height: 800 };
 const DRAG_PX = 40;
-
-const railHandle = (page: Page) => page.getByRole("separator", { name: RESIZE_RAIL_LABEL });
-const listHandle = (page: Page) => page.getByRole("separator", { name: RESIZE_LIST_LABEL });
-
-const tokenPixels = (page: Page, token: string): Promise<number> =>
-  page.evaluate((name) => {
-    const probe = document.createElement("div");
-
-    probe.style.position = "absolute";
-    probe.style.width = `var(${name})`;
-    document.documentElement.append(probe);
-
-    const width = probe.getBoundingClientRect().width;
-
-    probe.remove();
-
-    return width;
-  }, token);
-
-const widthOf = (page: Page, selector: string): Promise<number> =>
-  page.locator(selector).evaluate((pane) => pane.getBoundingClientRect().width);
-
-const facts = async (page: Page): Promise<Facts> => {
-  const [room, railMax, railDefault, listMin, listMax, listDefault, readerMin] = await Promise.all([
-    page.locator(".lib").evaluate((lib) => lib.clientWidth),
-    tokenPixels(page, "--rail-max"),
-    tokenPixels(page, "--rail-w"),
-    tokenPixels(page, "--list-min"),
-    tokenPixels(page, "--list-max"),
-    tokenPixels(page, "--list-w"),
-    tokenPixels(page, "--reader-min"),
-  ]);
-
-  return { room, railMax, railDefault, listMin, listMax, listDefault, readerMin };
-};
-
-const drawn = async (page: Page): Promise<Drawn> => {
-  const [rail, list, reader] = await Promise.all([
-    widthOf(page, ".lib-side"),
-    widthOf(page, ".list"),
-    widthOf(page, ".reader-slot"),
-  ]);
-
-  return { rail, list, reader };
-};
-
-const stored = (page: Page): Promise<string | null> =>
-  page.evaluate((key) => localStorage.getItem(key), PANE_WIDTHS_KEY);
-
-const railLimit = (f: Facts): number => Math.min(f.railMax, f.room - f.listMin - f.readerMin);
-
-const listLimit = (f: Facts, rail: number): number =>
-  Math.max(f.listMin, Math.min(f.listMax, f.room - rail - f.readerMin));
-
-const gapFrom = async (page: Page, askedRail: number, askedList: number): Promise<Drawn> => {
-  const f = await facts(page);
-  const now = await drawn(page);
-  const rail = Math.min(askedRail, railLimit(f));
-  const list = Math.max(f.listMin, Math.min(askedList, f.room - rail - f.readerMin));
-
-  return {
-    rail: now.rail - rail,
-    list: now.list - list,
-    reader: now.reader - (f.room - rail - list),
-  };
-};
-
-async function press(handle: Locator, key: string): Promise<void> {
-  await handle.focus();
-  await handle.press(key);
-}
-
-async function openList(page: Page): Promise<void> {
-  await page.goto("/");
-  await pickLayout(page, LIST, "list");
-  await expect(page.locator(".reader-slot")).toBeVisible();
-  await expect(railHandle(page)).toBeVisible();
-  await expect(listHandle(page)).toBeVisible();
-}
 
 const readStateWrapsAt = (page: Page, width: number): Promise<boolean> =>
   page.locator(".app").evaluate((app, wanted) => {
@@ -227,47 +148,6 @@ async function keepReader(page: Page): Promise<void> {
   await expect(railHandle(page)).toBeVisible();
 }
 
-const defaultGap = async (page: Page): Promise<Drawn> => {
-  const f = await facts(page);
-  const now = await drawn(page);
-
-  return { rail: now.rail - f.railDefault, list: now.list - f.listDefault, reader: 0 };
-};
-
-const NO_GAP = { rail: 0, list: 0, reader: 0 };
-
-async function followWindow(page: Page): Promise<void> {
-  await openList(page);
-  await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
-
-  const wide = await facts(page);
-
-  await atViewport(page, LAPTOP, async () => {
-    await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
-
-    const laptop = await facts(page);
-
-    expect(laptop.railDefault).toBeLessThan(wide.railDefault);
-    expect(laptop.listDefault).toBeLessThan(wide.listDefault);
-  });
-  await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
-  await press(railHandle(page), "End");
-
-  const asked = (await drawn(page)).rail;
-
-  await atViewport(page, LAPTOP, async () => {
-    const laptop = await facts(page);
-
-    await expect
-      .poll(() => gapFrom(page, asked, laptop.listDefault))
-      .toEqual({ rail: 0, list: 0, reader: 0 });
-  });
-  await expect.poll(() => gapFrom(page, asked, wide.listDefault)).toEqual(NO_GAP);
-  await press(railHandle(page), "Enter");
-  await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
-  expect(await stored(page)).toBeNull();
-}
-
 async function handlesStartAt1080(page: Page): Promise<void> {
   await openList(page);
   await atViewport(page, FIRST_THREE_PANES, async () => {
@@ -287,13 +167,13 @@ async function handlesStartAt1080(page: Page): Promise<void> {
 }
 
 export async function paneSteps(page: Page): Promise<void> {
-  await test.step("in List the two handles are named separators whose value is the pane's width; Home, End and Enter move the filters pane to the smallest width that keeps the Read state control on one line, to the largest the window allows and to its default, and the item list to its largest, smallest and default width, as the page's layout and tokens compute them", () =>
+  await test.step("at 1284, 1680, 2560 and 3840px wide, in List the two handles are named separators whose value is the pane's width; Home, End and Enter move the filters pane to the smallest width that keeps the Read state control on one line, to the largest the window allows and to its default, and the item list to its largest, smallest and default width, as the page's layout and tokens compute them", () =>
     handlesReachTheirLimits(page));
-  await test.step("a click on a handle saves no width, Escape during a drag puts the pane back, a drag moves the pane by the pointer's distance and is saved by itself, the width survives a reload and a double press resets it", () =>
+  await test.step("at 1284, 1680, 2560 and 3840px wide, a click on a handle saves no width, Escape during a drag puts the pane back, a drag moves the pane by the pointer's distance and is saved by itself, the width survives a reload and a double press resets it", () =>
     dragSavesOnlyAMove(page));
   await test.step("with both panes at their largest width the Reader keeps 480px, and a window narrowed to 1100px takes the room from the item list first, then from the filters pane, keeps the handles and returns the saved widths when the window widens", () =>
     readerKeepsItsMinimum(page));
-  await test.step("a pane the owner never moved follows the window (264px and 420px at 1284px, 320px and 560px at 2560px, both ways of a resize), a filters pane the owner moved keeps its width through the resize while the item list gives way, and a reset returns to the window's default", () =>
+  await test.step("a pane the owner never moved follows the window by the rule (the filters pane 12.5% of the width between 264px and 320px, the item list 22% between 420px and 560px, each cut to what the Reader's 480px leaves) through a resize across 1080, 1100, 1284, 1680, 2240, 2560 and 3840px and back, a filters pane the owner moved keeps its width through the same resizes, and Enter puts it back on the rule", () =>
     atViewport(page, WIDE, () => followWindow(page)));
   await test.step("the handles are there from 1080px wide and gone at 1079px, where the panes stack", () =>
     handlesStartAt1080(page));
