@@ -18,7 +18,18 @@ const NOT_CHAT_PARTS: ReadonlySet<string> = new Set([
   "transcribe",
 ]);
 
+const ANTHROPIC_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
 const Supported = z.object({ supported: z.boolean() });
+
+const AnthropicEffortSchema = z.object({
+  supported: z.boolean(),
+  low: Supported.nullish(),
+  medium: Supported.nullish(),
+  high: Supported.nullish(),
+  xhigh: Supported.nullish(),
+  max: Supported.nullish(),
+});
 
 const AnthropicPageSchema = z.object({
   data: z.array(
@@ -26,7 +37,9 @@ const AnthropicPageSchema = z.object({
       id: z.string(),
       display_name: z.string().optional(),
       lifecycle: z.string().optional(),
-      capabilities: z.object({ structured_outputs: Supported }).nullish(),
+      capabilities: z
+        .object({ structured_outputs: Supported, effort: AnthropicEffortSchema.nullish() })
+        .nullish(),
     }),
   ),
   has_more: z.boolean().optional(),
@@ -35,10 +48,28 @@ const AnthropicPageSchema = z.object({
 
 const IdListSchema = z.object({ data: z.array(z.object({ id: z.string() })) });
 
-const XaiListSchema = z.object({ models: z.array(z.object({ id: z.string() })) });
+const XaiListSchema = z.object({
+  models: z.array(
+    z.object({
+      id: z.string(),
+      capabilities: z.object({ reasoning_effort: z.array(z.string()).nullish() }).nullish(),
+    }),
+  ),
+});
 
 const OpenRouterListSchema = z.object({
-  data: z.array(z.object({ id: z.string(), name: z.string().optional() })),
+  data: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string().optional(),
+      reasoning: z
+        .object({
+          supported_efforts: z.array(z.string().nullable()).nullish(),
+          mandatory: z.boolean().optional(),
+        })
+        .nullish(),
+    }),
+  ),
 });
 
 export interface Page {
@@ -53,8 +84,10 @@ interface Listing {
   readonly read: (text: string) => Page | null;
 }
 
-function option(id: string, label?: string): ModelOption {
-  return label === undefined || label === "" ? { id } : { id, label };
+function option(id: string, label?: string, efforts?: readonly string[]): ModelOption {
+  const named = label === undefined || label === "" ? { id } : { id, label };
+
+  return efforts === undefined || efforts.length === 0 ? named : { ...named, efforts };
 }
 
 function onePage(models: readonly ModelOption[]): Page {
@@ -63,6 +96,30 @@ function onePage(models: readonly ModelOption[]): Page {
 
 function bearer(key: string) {
   return { authorization: `Bearer ${key}` };
+}
+
+function anthropicEfforts(
+  effort: Readonly<z.infer<typeof AnthropicEffortSchema>> | null | undefined,
+): readonly string[] {
+  return effort?.supported === true
+    ? ANTHROPIC_EFFORTS.filter((level) => effort[level]?.supported === true)
+    : [];
+}
+
+interface OpenRouterReasoning {
+  readonly supported_efforts?: readonly (string | null)[] | null | undefined;
+  readonly mandatory?: boolean | undefined;
+}
+
+function openRouterEfforts(reasoning: OpenRouterReasoning | null | undefined): readonly string[] {
+  const reported = reasoning?.supported_efforts ?? [];
+
+  return reported
+    .toReversed()
+    .filter(
+      (level): level is string =>
+        level !== null && !(level === "none" && reasoning?.mandatory === true),
+    );
 }
 
 function anthropicPage(text: string): Page | null {
@@ -76,7 +133,9 @@ function anthropicPage(text: string): Page | null {
         (lifecycle ?? "active") === "active" &&
         (capabilities?.structured_outputs.supported ?? true),
     )
-    .map(({ id, display_name }) => option(id, display_name));
+    .map(({ id, display_name, capabilities }) =>
+      option(id, display_name, anthropicEfforts(capabilities?.effort)),
+    );
 
   return { models, after: page.has_more === true ? (page.last_id ?? null) : null };
 }
@@ -99,13 +158,23 @@ function idPage(text: string, keep: (id: string) => boolean): Page | null {
 function xaiPage(text: string): Page | null {
   const list = parsedJson(XaiListSchema, text);
 
-  return list === null ? null : onePage(list.models.map(({ id }) => option(id)));
+  return list === null
+    ? null
+    : onePage(
+        list.models.map(({ id, capabilities }) =>
+          option(id, undefined, [...new Set(capabilities?.reasoning_effort ?? [])]),
+        ),
+      );
 }
 
 function openRouterPage(text: string): Page | null {
   const list = parsedJson(OpenRouterListSchema, text);
 
-  return list === null ? null : onePage(list.data.map(({ id, name }) => option(id, name)));
+  return list === null
+    ? null
+    : onePage(
+        list.data.map(({ id, name, reasoning }) => option(id, name, openRouterEfforts(reasoning))),
+      );
 }
 
 export const LISTINGS: Readonly<Record<HttpProvider, Listing>> = {

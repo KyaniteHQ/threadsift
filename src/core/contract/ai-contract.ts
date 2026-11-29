@@ -129,6 +129,7 @@ export interface HttpAiConnection {
   readonly provider: HttpProvider;
   readonly baseUrl: string;
   readonly model: string;
+  readonly effort?: string | undefined;
   readonly key: string;
 }
 

@@ -7,6 +7,7 @@ import {
   Output,
   type FinishReason,
   APICallError,
+  InvalidArgumentError,
   NoObjectGeneratedError,
   NoOutputGeneratedError,
   JSONParseError,
@@ -30,12 +31,40 @@ const AI_CALL_OPTIONS = {
 } as const;
 
 const ZERO_OPENROUTER_PRICE = {
-  openrouter: {
-    provider: {
-      max_price: { prompt: "0", completion: "0", request: "0", image: "0", audio: "0" },
-    },
+  provider: {
+    max_price: { prompt: "0", completion: "0", request: "0", image: "0", audio: "0" },
   },
 };
+
+function openRouterOptions(effort: string | undefined, zeroPrice: boolean) {
+  if (effort === undefined) return zeroPrice ? { openrouter: ZERO_OPENROUTER_PRICE } : {};
+
+  const reasoning = { effort };
+
+  return { openrouter: zeroPrice ? { ...ZERO_OPENROUTER_PRICE, reasoning } : { reasoning } };
+}
+
+function providerOptions(
+  { provider, effort }: Readonly<HttpAiConnection>,
+  zeroOpenRouterPrice: boolean,
+) {
+  switch (provider) {
+    case "anthropic":
+      return effort === undefined ? {} : { anthropic: { effort } };
+    case "xai":
+      return effort === undefined ? {} : { xai: { reasoningEffort: effort } };
+    case "openrouter":
+      return openRouterOptions(effort, zeroOpenRouterPrice);
+    case "openai":
+    case "openai-compatible":
+      return {};
+    default: {
+      const exhaustive: never = provider;
+
+      return exhaustive;
+    }
+  }
+}
 
 function languageModel(config: Readonly<HttpAiConnection>, request: typeof fetch) {
   const settings = { baseURL: config.baseUrl, apiKey: config.key, fetch: aiTransport(request) };
@@ -78,8 +107,7 @@ export async function runHttp<Result>(
       prompt: task.input,
       abortSignal: signal,
       maxOutputTokens: task.maxOutputTokens,
-      providerOptions:
-        config.provider === "openrouter" && zeroOpenRouterPrice ? ZERO_OPENROUTER_PRICE : {},
+      providerOptions: providerOptions(config, zeroOpenRouterPrice),
       ...AI_CALL_OPTIONS,
     });
 
@@ -89,11 +117,23 @@ export async function runHttp<Result>(
   } catch (error) {
     if (signal.aborted) return refusedAi("timeout");
 
-    return executionRefusal(error, config.provider);
+    return executionRefusal(error, config);
   }
 }
 
-function executionRefusal(cause: unknown, provider: HttpAiConnection["provider"]) {
+function refusesEffort(cause: unknown, effort: string | undefined): boolean {
+  if (effort === undefined) return false;
+
+  if (InvalidArgumentError.isInstance(cause)) return true;
+
+  return (
+    APICallError.isInstance(cause) &&
+    (cause.statusCode === 400 || cause.statusCode === 422) &&
+    /effort/iu.test(cause.message)
+  );
+}
+
+function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiConnection>) {
   if (
     cause instanceof AiAddressRefused ||
     (APICallError.isInstance(cause) && cause.cause instanceof AiAddressRefused)
@@ -105,6 +145,9 @@ function executionRefusal(cause: unknown, provider: HttpAiConnection["provider"]
     rejectsKeyWith400(provider, cause.statusCode, cause.message)
   )
     return refusedAi("wrong-key", cause.statusCode);
+
+  if (refusesEffort(cause, effort))
+    return refusedAi("invalid-effort", APICallError.isInstance(cause) ? cause.statusCode : null);
 
   if (APICallError.isInstance(cause) && cause.statusCode !== undefined && cause.statusCode >= 400)
     return apiRefusal(cause.statusCode);
