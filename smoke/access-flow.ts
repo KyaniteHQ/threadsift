@@ -247,6 +247,7 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
     await route.continue();
   });
   await openFromMasthead(page, LOG_PAGE.masthead);
+  await expect(page.getByText(LOG_PAGE.loading)).toBeVisible();
   await openOwnerMenu(page);
   await expect(page.locator(".lg-line").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toBeVisible();
