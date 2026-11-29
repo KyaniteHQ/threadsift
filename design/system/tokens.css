@@ -124,6 +124,7 @@
   --bar-h: 56px; --reader-bar-w: 960px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
+  --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
   --frame-pad: var(--s5);
   --fold-show: 6;                     /* lines a folded comment shows */
   --code-show: 14;                    /* lines a folded code block shows */
@@ -292,6 +293,7 @@
   --t-display: max(var(--t-floor-ui), calc(var(--display-base) * var(--dz) * var(--display-x)));
   --t-brand: max(var(--t-floor-ui), calc(var(--display-base) * var(--display-x)));
   --measure: calc(var(--chars) * var(--cw) * 1em);
+  --measure-help: calc(var(--help-chars) * var(--cw) * 1em);
 }
 
 /* 3. Layouts. Each layout's sizes. --------------------------------------- */

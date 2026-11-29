@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 
-const PAGE_TITLE = ".pg-title";
+import { sectionOf, settleSectionAddress } from "./routing.ts";
+
+const PASSIVE_FOCUS = ".pg-title, .st-rail *";
 
 function reveal(id: string): void {
   const target = id === "" ? null : document.querySelector(`#${CSS.escape(id)}`);
@@ -11,7 +13,7 @@ function reveal(id: string): void {
 
   const active = document.activeElement;
 
-  if (active === null || active === document.body || active.matches(PAGE_TITLE)) {
+  if (active === null || active === document.body || active.matches(PASSIVE_FOCUS)) {
     target.querySelector("h2")?.focus({ preventScroll: true });
   }
 }
@@ -24,6 +26,9 @@ export function revealSectionAfterRender(id: string): void {
 
 export function useHashTarget(ready: boolean): void {
   useEffect(() => {
-    if (ready) reveal(window.location.hash.slice(1));
+    if (!ready) return;
+
+    reveal(sectionOf(window.location.href));
+    settleSectionAddress();
   }, [ready]);
 }

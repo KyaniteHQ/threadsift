@@ -1,27 +1,34 @@
-import { AI_SECTION } from "./AiSection.tsx";
+import { Fragment } from "react";
+
 import { BACKUP_SECTION } from "./BackupSection.tsx";
-import { GITHUB_SECTION } from "./GithubSection.tsx";
-import { GROK_BOT_SECTION } from "./GrokBotSection.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
-import { PasswordSection } from "./PasswordSection.tsx";
-import { RedditSections } from "./RedditSection.tsx";
+import { OBSIDIAN_SECTION, ObsidianSection } from "./ObsidianSection.tsx";
+import { PASSWORD_LINK, PasswordSection } from "./PasswordSection.tsx";
+import { PROVIDER_LINKS, ProviderSections } from "./ProviderSections.tsx";
+import { REDDIT_SECTIONS, RedditSections } from "./RedditSection.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
-import { TokensSection } from "./TokensSection.tsx";
-import { X_SECTION, useXRefresh } from "./XSection.tsx";
+import type { SectionLink, SettingsPart } from "./settings-part.ts";
+import { TOKENS_LINK, TokensSection } from "./TokensSection.tsx";
+
+const SETTINGS_PARTS: readonly SettingsPart[] = [
+  { links: [PASSWORD_LINK], draw: () => <PasswordSection /> },
+  { links: PROVIDER_LINKS, draw: (loaded) => <ProviderSections loaded={loaded} /> },
+  { links: REDDIT_SECTIONS, draw: (loaded) => <RedditSections loaded={loaded} /> },
+  { links: [TOKENS_LINK], draw: ({ tokens }) => <TokensSection initial={tokens} /> },
+  {
+    links: [OBSIDIAN_SECTION],
+    draw: ({ obsidian }) => <ObsidianSection initial={obsidian} />,
+  },
+  {
+    links: [BACKUP_SECTION],
+    draw: ({ backup }) => <LoadedSection {...BACKUP_SECTION} initial={backup} />,
+  },
+];
+
+export const SETTINGS_LINKS: readonly SectionLink[] = SETTINGS_PARTS.flatMap(({ links }) => links);
 
 export function SettingsSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
-  const { x, version, refresh } = useXRefresh(loaded.x);
-
-  return (
-    <>
-      <PasswordSection />
-      <LoadedSection {...AI_SECTION} initial={loaded.ai} />
-      <LoadedSection key={version} {...X_SECTION} initial={x} />
-      <LoadedSection {...GITHUB_SECTION} initial={loaded.github} />
-      <LoadedSection {...GROK_BOT_SECTION} initial={loaded.grokBot} after={refresh} />
-      <RedditSections loaded={loaded} />
-      <TokensSection initial={loaded.tokens} />
-      <LoadedSection {...BACKUP_SECTION} initial={loaded.backup} />
-    </>
-  );
+  return SETTINGS_PARTS.map(({ links, draw }) => (
+    <Fragment key={links.map(({ id }) => id).join(" ")}>{draw(loaded)}</Fragment>
+  ));
 }

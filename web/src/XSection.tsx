@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import type { XReaderChoice, XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
 import { Alert } from "./Alert.tsx";
 import { Command } from "./Command.tsx";
+import { DescriptionRow } from "./DescriptionRow.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
 import type { Loaded } from "./settings-load-types.ts";
@@ -132,26 +133,38 @@ function workerNote(view: Readonly<XSettingsView>): string {
   }
 }
 
-function CliRows({ view }: Readonly<{ view: XSettingsView }>) {
+function CliStates({ view }: Readonly<{ view: XSettingsView }>) {
+  if (view.state === "worker") return null;
+
+  return (
+    <>
+      <DescriptionRow name={X_TEXT.cliLabel} value={X_STATES[view.state]} />
+      {view.version === null ? null : (
+        <DescriptionRow name={X_TEXT.versionLabel} value={view.version} />
+      )}
+      {view.refusedUpdate === null ? null : (
+        <DescriptionRow name={X_TEXT.refusedLabel} value={view.refusedUpdate.version} />
+      )}
+    </>
+  );
+}
+
+function States({ view }: Readonly<{ view: XSettingsView }>) {
+  return (
+    <dl className="st-states">
+      <DescriptionRow name={X_TEXT.botLabel} value={BOT_STATES[view.bot]} />
+      <CliStates view={view} />
+    </dl>
+  );
+}
+
+function CliNotes({ view }: Readonly<{ view: XSettingsView }>) {
   if (view.state === "worker") return <p>{workerNote(view)}</p>;
 
   return (
     <>
-      <p>
-        {X_TEXT.cliLabel}: {X_STATES[view.state]}
-      </p>
-      {view.version === null ? null : (
-        <p>
-          {X_TEXT.versionLabel}: {view.version}
-        </p>
-      )}
       {view.refusedUpdate === null ? null : (
-        <>
-          <p>
-            {X_TEXT.refusedLabel}: {view.refusedUpdate.version}
-          </p>
-          <p className="fld-help">{REFUSED_REASONS[view.refusedUpdate.reason]}</p>
-        </>
+        <p className="fld-help">{REFUSED_REASONS[view.refusedUpdate.reason]}</p>
       )}
       <Note view={view} />
       {view.fetcher === null ? null : <p className="fld-help">{X_TEXT.noteSearch}</p>}
@@ -166,10 +179,8 @@ function XRows({
   return (
     <>
       <ReaderChoice view={view} changed={changed} />
-      <p>
-        {X_TEXT.botLabel}: {BOT_STATES[view.bot]}
-      </p>
-      <CliRows view={view} />
+      <States view={view} />
+      <CliNotes view={view} />
     </>
   );
 }

@@ -1,6 +1,5 @@
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
-import { OBSIDIAN_TEXT } from "./obsidian-text.ts";
 import {
   HIGHLIGHTS_PATH,
   IMPORT_PATH,
@@ -9,7 +8,6 @@ import {
   PROPOSALS_PATH,
   RESET_PATH,
   SETTINGS_PATH,
-  OBSIDIAN_PATH,
 } from "./routing.ts";
 import type { View } from "./session-state.ts";
 
@@ -18,7 +16,6 @@ const TITLES = {
   login: "Sign in to Threadsift",
   reset: "Reset password, Threadsift",
   settings: "Settings, Threadsift",
-  obsidian: `${OBSIDIAN_TEXT.title}, Threadsift`,
   highlights: "Highlights, Threadsift",
   import: "Import, Threadsift",
   index: "Index, Threadsift",
@@ -38,7 +35,6 @@ export type ScreenState =
   | Named<"login">
   | Named<"reset">
   | Named<"settings">
-  | Named<"obsidian">
   | Named<"highlights">
   | Named<"import">
   | Named<"index">
@@ -52,7 +48,6 @@ export type ScreenName = ScreenState["name"];
 
 const SIGNED_IN_SCREENS = [
   "settings",
-  "obsidian",
   "highlights",
   "import",
   "index",
@@ -72,8 +67,6 @@ export function isSignedInScreen(screen: Readonly<ScreenState>): screen is Signe
 }
 
 function signedInScreen(path: string): ScreenState {
-  if (path === OBSIDIAN_PATH) return { name: "obsidian" };
-
   if (path === SETTINGS_PATH) return { name: "settings" };
 
   if (path === HIGHLIGHTS_PATH) return { name: "highlights" };

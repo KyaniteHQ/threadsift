@@ -35,8 +35,17 @@ export async function atViewport(
   }
 }
 
-export const atPhoneWidth = (page: Page, steps: () => Promise<void>): Promise<void> =>
-  atViewport(page, PHONE, steps);
+const app = (page: Page) => page.locator(".app");
+
+const IN_PHONE_BAND = /\bphone\b/u;
+
+export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Promise<void> {
+  await atViewport(page, PHONE, async () => {
+    await expect(app(page)).toHaveAttribute("data-bp", IN_PHONE_BAND);
+    await steps();
+  });
+  await expect(app(page)).not.toHaveAttribute("data-bp", IN_PHONE_BAND);
+}
 
 const masthead = (page: Page) => page.getByRole("banner");
 

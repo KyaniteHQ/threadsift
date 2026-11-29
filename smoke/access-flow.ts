@@ -7,6 +7,7 @@ import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
 import { frameStaysPut } from "./frame-flow.ts";
+import { holdListRead, listReads } from "./held-reads.ts";
 import {
   GRID,
   LIST,
@@ -217,6 +218,7 @@ async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await page.goBack();
+  await expect(page.locator("article.it").first().getByRole("link").first()).toBeFocused();
   await openOwnerMenu(page);
   await expect(open).toHaveCount(1);
   await page.goForward();
@@ -254,11 +256,23 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   await page.unroute("**/api/log*");
 }
 
+async function menuSurvivesTheListLoading(page: Page): Promise<void> {
+  await page.goto("/");
+  await pickLayout(page, LIST, "list");
+  await page.route(listReads, holdListRead);
+  await page.goto("/");
+  await openOwnerMenu(page);
+  await expect(page).toHaveURL(/\/items\/\d+$/u);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.unroute(listReads, holdListRead);
+}
+
 export async function mastheadFlow(page: Page): Promise<void> {
   await instanceMenu(page);
   await layoutToggle(page);
   await mastheadFits(page);
   await panelClosesWhenMastheadIsCovered(page);
   await menuSurvivesAPageLoading(page);
+  await menuSurvivesTheListLoading(page);
   await frameStaysPut(page);
 }

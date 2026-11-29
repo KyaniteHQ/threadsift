@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { HighlightsPage } from "./HighlightsPage.tsx";
 import { IndexPage } from "./IndexPage.tsx";
-import { ImportPage, SettingsPage, LogPage, ProposalsPage, ObsidianPage } from "./lazy-pages.tsx";
+import { ImportPage, LogPage, ProposalsPage, SettingsPage } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { LIBRARY_PATH, type Route } from "./routing.ts";
@@ -22,7 +22,6 @@ function placeOf(screen: SignedInState): Place | null {
     case "topic":
       return "index";
     case "settings":
-    case "obsidian":
     case "import":
       return null;
     default:
@@ -37,8 +36,6 @@ function SignedInContent({
   route,
 }: Readonly<{ screen: SignedInState; look: Look; arrived: boolean; route: Route }>) {
   switch (screen.name) {
-    case "obsidian":
-      return <ObsidianPage />;
     case "settings":
       return <SettingsPage />;
     case "highlights":
@@ -73,7 +70,11 @@ export function SignedInScreen({
   }, [navigate, loggedOut]);
 
   const place = placeOf(screen);
-  const shell = useMemo(() => ({ look, place, path, signedOut }), [look, place, path, signedOut]);
+  const { name } = screen;
+  const shell = useMemo(
+    () => ({ look, screen: name, place, path, signedOut }),
+    [look, name, place, path, signedOut],
+  );
 
   return (
     <ShellContext value={shell}>

@@ -62,7 +62,7 @@ export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; rout
   usePageName(name);
 
   return (
-    <PageFrame title={name} ready={state.status !== "loading"} back="index">
+    <PageFrame title={name} ready={state.status !== "loading"} backToIndex>
       <main className="pg-col rl-col" aria-busy={state.status === "loading"}>
         <RetryNotice
           failed={state.status === "failed"}

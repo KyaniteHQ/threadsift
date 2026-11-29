@@ -1,0 +1,94 @@
+import { execFile } from "node:child_process";
+
+import { type Page, expect } from "@playwright/test";
+
+import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
+import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
+import { expectFitsPhone } from "./screen-checks.ts";
+
+function folderIndexArrived(): Promise<boolean> {
+  const name = `threadsift-smoke-${process.env["THREADSIFT_SMOKE_PORT"] ?? "8799"}`;
+  return new Promise((resolve) => {
+    execFile(
+      "podman",
+      ["exec", name, "test", "-f", "/tmp/Threadsift/Index.md"],
+      { timeout: 5000 },
+      (error) => {
+        resolve(error === null);
+      },
+    );
+  });
+}
+
+const vault = (page: Page) => page.getByRole("region", { name: OBSIDIAN_TEXT.title, exact: true });
+
+export async function obsidianFlow(page: Page): Promise<void> {
+  await page.goto("/settings#obsidian");
+  await expect(
+    vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }),
+  ).toHaveAccessibleDescription(OBSIDIAN_TEXT.missing);
+  await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
+  const destination = page.getByRole("radiogroup", { name: OBSIDIAN_TEXT.modeLabel });
+  if (process.env["THREADSIFT_TARGET"] === "container") {
+    await expect(destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode })).toBeChecked();
+    await destination.getByRole("radio", { name: OBSIDIAN_TEXT.folderMode }).check();
+    await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel).fill("/tmp");
+    await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
+    await expect(page.getByText(OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
+    await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
+    await expect(page.getByText(OBSIDIAN_TEXT.folderConfigured, { exact: true })).toBeVisible();
+    await expect.poll(folderIndexArrived, { timeout: 75_000, intervals: [1000] }).toBe(true);
+    await page.reload();
+    await expect(vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel)).toHaveValue("/tmp");
+    await expectFitsPhone(page);
+    await destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode }).check();
+  } else {
+    await expect(destination).toHaveCount(0);
+    const data = { mode: "folder", folder: "/vault" };
+    const [saved, verified] = await Promise.all([
+      page.request.put("/api/settings/obsidian", { data }),
+      page.request.post("/api/settings/obsidian/verify", { data }),
+    ]);
+    const refusal = { kind: "refused", reason: "folder-unavailable" };
+    expect(await saved.json()).toEqual(refusal);
+    expect(await verified.json()).toEqual(refusal);
+  }
+  await vault(page)
+    .getByLabel(OBSIDIAN_TEXT.repositoryLabel, { exact: true })
+    .fill("example/threadsift-vault");
+  await vault(page).getByLabel(OBSIDIAN_TEXT.branchLabel, { exact: true }).fill("main");
+  await vault(page)
+    .getByLabel(OBSIDIAN_TEXT.tokenLabel, { exact: true })
+    .fill("made-up-vault-token-for-local-smoke");
+  await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
+  await expect(page.getByText(OBSIDIAN_TEXT.saved, { exact: true })).toBeVisible();
+  await expect(vault(page).getByLabel(OBSIDIAN_TEXT.tokenLabel, { exact: true })).toHaveValue("");
+  await page.reload();
+  await expect(vault(page).getByLabel(OBSIDIAN_TEXT.repositoryLabel, { exact: true })).toHaveValue(
+    "example/threadsift-vault",
+  );
+  const settings = await page.request.get("/api/settings/obsidian");
+  expect(settings.status()).toBe(200);
+  expect(await settings.text()).not.toContain("made-up-vault-token-for-local-smoke");
+  const created = await page.request.post("/api/tokens", {
+    data: { name: "Vault settings refusal" },
+  });
+  expect(created.status()).toBe(201);
+  const token = CreatedTokenResponseSchema.parse(await created.json());
+  await Promise.all(
+    ["GET", "PUT", "DELETE", "POST"].map(async (method) => {
+      const endpoint =
+        method === "POST" ? "/api/settings/obsidian/verify" : "/api/settings/obsidian";
+      const refused = await page.request.fetch(endpoint, {
+        method,
+        headers: { authorization: `Bearer ${token.value}` },
+      });
+      expect(refused.status()).toBe(403);
+    }),
+  );
+  await page.request.delete(`/api/tokens/${String(token.token.id)}`);
+  await expectFitsPhone(page);
+  await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }).click();
+  await expect(page.getByText(OBSIDIAN_TEXT.removed, { exact: true })).toBeVisible();
+  await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
+}
