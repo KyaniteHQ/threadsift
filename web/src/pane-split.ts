@@ -58,6 +58,7 @@ export class PaneSplits {
     this.#measure(true);
 
     const resizes = new ResizeObserver(() => {
+      this.#reread();
       this.#apply();
     });
     const unwatch = watchRailFloor(lib, app, (reread) => {
@@ -121,6 +122,12 @@ export class PaneSplits {
       this.#handles.delete(pane);
       this.#apply();
     };
+  }
+
+  #reread(): void {
+    const tokens = readTokens();
+
+    if (this.#mounted !== null && tokens !== null) this.#mounted = { ...this.#mounted, tokens };
   }
 
   #bounds(mounted: Mounted): PaneBounds {

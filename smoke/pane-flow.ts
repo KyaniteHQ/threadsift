@@ -17,6 +17,8 @@ type Facts = Readonly<{
 type Drawn = Readonly<{ rail: number; list: number; reader: number }>;
 
 const LAPTOP = { width: 1284, height: 800 };
+const WIDE = { width: 2560, height: 800 };
+const WINDOWS = [LAPTOP, { width: 1680, height: 800 }, WIDE, { width: 3840, height: 800 }];
 const NARROW = { width: 1100, height: 800 };
 const FIRST_THREE_PANES = { width: 1080, height: 800 };
 const LAST_STACKED = { width: 1079, height: 800 };
@@ -118,8 +120,13 @@ const readStateWrapsAt = (page: Page, width: number): Promise<boolean> =>
     return rows > 1;
   }, width);
 
-const handlesReachTheirLimits = (page: Page): Promise<void> =>
-  atViewport(page, LAPTOP, () => reachLimits(page));
+const atEveryWindow = (page: Page, run: (page: Page) => Promise<void>): Promise<void> =>
+  WINDOWS.reduce(
+    (done, size) => done.then(() => atViewport(page, size, () => run(page))),
+    Promise.resolve(),
+  );
+
+const handlesReachTheirLimits = (page: Page): Promise<void> => atEveryWindow(page, reachLimits);
 
 async function reachLimits(page: Page): Promise<void> {
   await openList(page);
@@ -220,6 +227,47 @@ async function keepReader(page: Page): Promise<void> {
   await expect(railHandle(page)).toBeVisible();
 }
 
+const defaultGap = async (page: Page): Promise<Drawn> => {
+  const f = await facts(page);
+  const now = await drawn(page);
+
+  return { rail: now.rail - f.railDefault, list: now.list - f.listDefault, reader: 0 };
+};
+
+const NO_GAP = { rail: 0, list: 0, reader: 0 };
+
+async function followWindow(page: Page): Promise<void> {
+  await openList(page);
+  await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
+
+  const wide = await facts(page);
+
+  await atViewport(page, LAPTOP, async () => {
+    await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
+
+    const laptop = await facts(page);
+
+    expect(laptop.railDefault).toBeLessThan(wide.railDefault);
+    expect(laptop.listDefault).toBeLessThan(wide.listDefault);
+  });
+  await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
+  await press(railHandle(page), "End");
+
+  const asked = (await drawn(page)).rail;
+
+  await atViewport(page, LAPTOP, async () => {
+    const laptop = await facts(page);
+
+    await expect
+      .poll(() => gapFrom(page, asked, laptop.listDefault))
+      .toEqual({ rail: 0, list: 0, reader: 0 });
+  });
+  await expect.poll(() => gapFrom(page, asked, wide.listDefault)).toEqual(NO_GAP);
+  await press(railHandle(page), "Enter");
+  await expect.poll(() => defaultGap(page)).toEqual(NO_GAP);
+  expect(await stored(page)).toBeNull();
+}
+
 async function handlesStartAt1080(page: Page): Promise<void> {
   await openList(page);
   await atViewport(page, FIRST_THREE_PANES, async () => {
@@ -245,6 +293,8 @@ export async function paneSteps(page: Page): Promise<void> {
     dragSavesOnlyAMove(page));
   await test.step("with both panes at their largest width the Reader keeps 480px, and a window narrowed to 1100px takes the room from the item list first, then from the filters pane, keeps the handles and returns the saved widths when the window widens", () =>
     readerKeepsItsMinimum(page));
+  await test.step("a pane the owner never moved follows the window (264px and 420px at 1284px, 320px and 560px at 2560px, both ways of a resize), a filters pane the owner moved keeps its width through the resize while the item list gives way, and a reset returns to the window's default", () =>
+    atViewport(page, WIDE, () => followWindow(page)));
   await test.step("the handles are there from 1080px wide and gone at 1079px, where the panes stack", () =>
     handlesStartAt1080(page));
 }
