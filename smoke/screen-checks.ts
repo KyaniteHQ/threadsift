@@ -17,6 +17,23 @@ export async function expectTarget(target: Locator): Promise<void> {
   expect(box?.height).toBeGreaterThanOrEqual(TARGET_PX);
 }
 
+const BANDS = ["phone", "narrow", "medium", "wide"] as const;
+
+async function appHasMeasured(page: Page): Promise<void> {
+  await page.waitForFunction((bands) => {
+    const app = document.querySelector<HTMLElement>(".app");
+
+    if (app === null) return true;
+
+    const style = getComputedStyle(document.documentElement);
+    const under = bands.filter(
+      (band) => app.clientWidth < Number(style.getPropertyValue(`--bp-${band}`).replace("px", "")),
+    );
+
+    return app.dataset["bp"] === [...under, "full"].join(" ");
+  }, BANDS);
+}
+
 export async function atViewport(
   page: Page,
   size: Readonly<{ width: number; height: number }>,
@@ -27,11 +44,13 @@ export async function atViewport(
   if (entry === null) throw new Error("the smoke runs with a fixed viewport");
 
   await page.setViewportSize(size);
+  await appHasMeasured(page);
 
   try {
     await steps();
   } finally {
     await page.setViewportSize(entry);
+    await appHasMeasured(page);
   }
 }
 
