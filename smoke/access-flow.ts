@@ -218,6 +218,7 @@ async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await page.goBack();
+  await expect(page.locator("article.it").first().getByRole("link").first()).toBeFocused();
   await openOwnerMenu(page);
   await expect(open).toHaveCount(1);
   await page.goForward();
