@@ -445,6 +445,11 @@
 .app[data-bp~="narrow"] .cmd-copy {
   justify-self: start;
 }
+@media (pointer: coarse) {
+  .cmd-copy {
+    min-block-size: var(--target);
+  }
+}
 .app[data-bp~="phone"] .tok-create .btn {
   flex: 1;
 }
