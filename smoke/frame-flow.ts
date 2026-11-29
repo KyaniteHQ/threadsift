@@ -1,74 +1,101 @@
 import { type Page, expect } from "@playwright/test";
 
+import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
+import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
 
-type FrameEdges = Readonly<{ wordmark: number; button: number; content: number }>;
+type Target = readonly [selector: string, side: "left" | "right"];
+
+type Baseline = Readonly<{ wordmark: number; button: number }>;
 
 const WIDE = { width: 2560, height: 800 };
 
-const EDGES: ReadonlyArray<readonly [string, "left" | "right"]> = [
-  [".masthead .wordmark", "left"],
-  [".masthead .om-btn", "right"],
-  [
-    '.pg-title, [data-layout="list"] .lib-side > :first-child, [data-layout="grid"] .search',
-    "left",
-  ],
+const WORDMARK: Target = [".masthead .wordmark", "left"];
+const BUTTON: Target = [".masthead .om-btn", "right"];
+const LIBRARY: Target = [
+  '[data-layout="list"] .lib-side > :first-child, [data-layout="grid"] .search',
+  "left",
 ];
+const PAGE_TITLE: Target = [".pg-title", "left"];
+const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 
-async function frameEdges(page: Page): Promise<FrameEdges> {
-  const [wordmark, button, content] = await page.evaluate(
-    (targets) =>
-      targets.map(([selector, side]) => {
+const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
+  page.evaluate(
+    (list) =>
+      list.map(([selector, side]) => {
         const box = document.querySelector(selector)?.getBoundingClientRect();
 
-        return Math.round((box?.[side] ?? Number.NaN) * 10) / 10;
+        if (box === undefined) throw new Error(`no element matches ${selector}`);
+
+        return Math.round(box[side] * 10) / 10;
       }),
-    EDGES,
+    targets,
   );
 
-  return {
-    wordmark: wordmark ?? Number.NaN,
-    button: button ?? Number.NaN,
-    content: content ?? Number.NaN,
-  };
-}
-
-async function expectFrame(page: Page, home: FrameEdges): Promise<void> {
+async function expectEdges(
+  page: Page,
+  targets: readonly Target[],
+  { wordmark, button }: Baseline,
+): Promise<void> {
   await expect
-    .poll(() => frameEdges(page))
-    .toEqual({ wordmark: home.wordmark, button: home.button, content: home.wordmark });
+    .poll(() => edgesOf(page, [WORDMARK, BUTTON, ...targets]))
+    .toEqual([wordmark, button, ...targets.map(() => wordmark)]);
 }
 
-async function expectPage(page: Page, open: () => Promise<void>, home: FrameEdges): Promise<void> {
+async function expectPage(
+  page: Page,
+  open: () => Promise<void>,
+  baseline: Baseline,
+): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
-  await expectFrame(page, home);
+  await expectEdges(page, [PAGE_TITLE, PAGE_BODY], baseline);
 }
 
-async function frameOnEveryRoute(page: Page, layout: string, id: string): Promise<void> {
+const visit = (page: Page, path: string) => async (): Promise<void> => {
+  await page.goto(path);
+};
+
+const fromMasthead = (page: Page, name: string) => (): Promise<void> =>
+  openFromMasthead(page, name);
+
+async function inList(page: Page, baseline: Baseline): Promise<void> {
   await page.goto("/");
-  await pickLayout(page, layout, id);
+  await pickLayout(page, LIST, "list");
   await expect(page.locator(".lib")).toBeVisible();
-
-  const home = await frameEdges(page);
-
-  await expectFrame(page, home);
-  await expectPage(page, () => openFromMasthead(page, INDEX_PAGE.masthead), home);
-  await expectPage(page, () => openFromMasthead(page, LOG_PAGE.masthead), home);
-  await expectPage(
-    page,
-    async () => {
-      await page.goto("/settings");
-    },
-    home,
-  );
+  await expectEdges(page, [LIBRARY], baseline);
+  await page.locator("article.it").first().getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/items\/\d+$/u);
+  await expectEdges(page, [LIBRARY], baseline);
+  await page.goto("/");
 }
 
 export async function frameStaysPut(page: Page): Promise<void> {
   await atViewport(page, WIDE, async () => {
-    await frameOnEveryRoute(page, GRID, "grid");
-    await frameOnEveryRoute(page, LIST, "list");
+    await page.goto("/");
+    await pickLayout(page, GRID, "grid");
+    await expect(page.locator(".lib")).toBeVisible();
+
+    const [wordmark = Number.NaN, button = Number.NaN] = await edgesOf(page, [WORDMARK, BUTTON]);
+    const baseline = { wordmark, button };
+
+    await expectEdges(page, [LIBRARY], baseline);
+    await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), baseline);
+    await expectPage(
+      page,
+      async () => {
+        await page.locator('a[href^="/topics/"]').first().click();
+      },
+      baseline,
+    );
+    await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), baseline);
+    await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), baseline);
+    await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), baseline);
+    await expectPage(page, visit(page, "/import"), baseline);
+    await expectPage(page, visit(page, "/settings"), baseline);
+    await expectPage(page, visit(page, "/settings/obsidian"), baseline);
+    await inList(page, baseline);
   });
 }
