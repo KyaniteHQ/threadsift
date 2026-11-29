@@ -2,13 +2,13 @@ import { type RefObject, useCallback, useRef } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { isEmptyResult } from "./filters.ts";
 import { useLibrary } from "./library.ts";
 import { countsOf } from "./list-state.ts";
 import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
 import { type ReaderSide, useReaderSide } from "./use-reader-side.ts";
 import type { Look } from "./use-root.ts";
+import { useStaleSelection } from "./use-stale-selection.ts";
 
 export interface LibraryView {
   readonly root: RefObject<HTMLDivElement | null>;
@@ -30,9 +30,8 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
   const library = useLibrary();
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
-  const noMatches = list.status === "ready" && isEmptyResult(list.items.length, list.next);
-  const named = list.known.find((item) => item.id === route.openId) ?? null;
-  const openItem = noMatches && look.reader === "pane" ? null : named;
+  const { held, reveal } = useStaleSelection(list, route.openId, look.reader === "pane");
+  const openItem = held ? null : (list.known.find((item) => item.id === route.openId) ?? null);
   const covered = look.reader !== "pane" && openItem !== null;
   const attend = actions.attend;
 
@@ -49,6 +48,8 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
     root,
     focusSearch,
     covered,
+    held,
+    reveal,
   });
 
   const clearAll = useCallback(() => {

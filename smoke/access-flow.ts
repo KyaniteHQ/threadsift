@@ -5,16 +5,9 @@ import { FIELDS, LOGIN, SETTINGS, SETUP } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
-import {
-  CLEAR_SEARCH,
-  EMPTY_LIST,
-  INSTANCE_LABEL,
-  MENU_LABEL,
-  SEARCH_LABEL,
-  signedInLine,
-} from "../web/src/text.ts";
+import { EMPTY_LIST, INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
 import { frameStaysPut } from "./frame-flow.ts";
-import { holdListRead, listReads } from "./held-reads.ts";
+import { heldGet, listReads } from "./held-reads.ts";
 import {
   GRID,
   LIST,
@@ -185,18 +178,6 @@ export async function emptyLibraryLayout(page: Page): Promise<void> {
   await pickLayout(page, LIST, "list");
 }
 
-export async function noReaderWithoutMatches(page: Page): Promise<void> {
-  const reader = page.locator(".reader");
-
-  await expect(reader).toBeVisible();
-  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill("no item holds this text");
-  await expect(page.getByRole("button", { name: CLEAR_SEARCH })).toBeVisible();
-  await expect(reader).toHaveCount(0);
-  await expect(page.locator(".reader-ph")).toBeVisible();
-  await page.getByRole("button", { name: CLEAR_SEARCH }).click();
-  await expect(reader).toBeVisible();
-}
-
 async function mastheadFits(page: Page): Promise<void> {
   const width = 800;
   const nav = banner(page).getByRole("navigation");
@@ -262,30 +243,37 @@ async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
   await page.goto("/");
 }
 
+const logReads = (url: URL) => url.pathname === "/api/log";
+
 async function menuSurvivesAPageLoading(page: Page): Promise<void> {
+  const log = heldGet();
+
   await page.goto("/");
-  await page.route("**/api/log*", async (route) => {
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1500);
-    });
-    await route.continue();
-  });
+  await page.route(logReads, log.hold);
   await openFromMasthead(page, LOG_PAGE.masthead);
   await openOwnerMenu(page);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("tr.lg-row")).toHaveCount(0);
+  log.release();
   await expect(page.locator("tr.lg-row").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.unroute("**/api/log*");
+  await page.unroute(logReads, log.hold);
 }
 
 async function menuSurvivesTheListLoading(page: Page): Promise<void> {
+  const list = heldGet();
+
   await page.goto("/");
   await pickLayout(page, LIST, "list");
-  await page.route(listReads, holdListRead);
+  await page.route(listReads, list.hold);
   await page.goto("/");
   await openOwnerMenu(page);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).not.toHaveURL(/\/items\/\d+$/u);
+  list.release();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.unroute(listReads, holdListRead);
+  await page.unroute(listReads, list.hold);
 }
 
 export async function mastheadFlow(page: Page): Promise<void> {
