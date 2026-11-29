@@ -6,7 +6,7 @@ import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { EMPTY_LIST, INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
-import { frameStaysPut } from "./frame-flow.ts";
+import { emptyScreensStayPut, frameStaysPut } from "./frame-flow.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import {
   GRID,
@@ -176,6 +176,7 @@ export async function emptyLibraryLayout(page: Page): Promise<void> {
   await pickLayout(page, GRID, "grid");
   await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
   await pickLayout(page, LIST, "list");
+  await emptyScreensStayPut(page);
 }
 
 async function mastheadFits(page: Page): Promise<void> {

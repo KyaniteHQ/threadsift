@@ -23,6 +23,7 @@ const LIBRARY: Target = [
 ];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
+const EMPTY_HEADING: Target = [".empty h2", "left"];
 
 const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
   page.evaluate(
@@ -81,10 +82,16 @@ async function expectEdges(
     .toEqual([wordmark, button, ...targets.map(() => line)]);
 }
 
-async function expectPage(page: Page, open: () => Promise<void>, line: Line): Promise<void> {
+async function expectPage(
+  page: Page,
+  open: () => Promise<void>,
+  line: Line,
+  more: readonly Target[] = [],
+): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
-  await expectEdges(page, [PAGE_TITLE, PAGE_BODY], line, line.content);
+  await Promise.all(more.map(([selector]) => expect(page.locator(selector)).toBeVisible()));
+  await expectEdges(page, [PAGE_TITLE, PAGE_BODY, ...more], line, line.content);
 }
 
 const visit = (page: Page, path: string) => async (): Promise<void> => {
@@ -104,6 +111,10 @@ async function inList(page: Page, line: Line): Promise<void> {
   await pickLayout(page, LIST, "list");
   await expect(page.locator(".lib")).toBeVisible();
   await expectListFillsWindow(page, line);
+}
+
+async function inOpenItem(page: Page, line: Line): Promise<void> {
+  await inList(page, line);
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await expectListFillsWindow(page, line);
@@ -171,7 +182,24 @@ async function everyScreen(page: Page, scene: Scene): Promise<void> {
   await expectPage(page, visit(page, "/import"), line);
   await expectPage(page, visit(page, "/settings"), line);
   await expectPage(page, visit(page, "/settings/obsidian"), line);
+  await inOpenItem(page, line);
+}
+
+async function emptyScreens(page: Page, scene: Scene): Promise<void> {
+  const line = await lineOfGrid(page, scene);
+
+  await expectEdges(page, [EMPTY_HEADING], line, line.content);
+
+  await expectPage(page, fromMasthead(page, INDEX_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, HIGHLIGHTS_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, PROPOSALS_PAGE.masthead), line, [EMPTY_HEADING]);
+  await expectPage(page, fromMasthead(page, LOG_PAGE.masthead), line, [EMPTY_HEADING]);
   await inList(page, line);
+}
+
+export async function emptyScreensStayPut(page: Page): Promise<void> {
+  await atViewport(page, WIDER_THAN_THE_FRAME.size, () => emptyScreens(page, WIDER_THAN_THE_FRAME));
+  await atViewport(page, NOT_WIDER.size, () => emptyScreens(page, NOT_WIDER));
 }
 
 export async function frameStaysPut(page: Page): Promise<void> {
