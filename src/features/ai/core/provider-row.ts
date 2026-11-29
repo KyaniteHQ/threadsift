@@ -65,6 +65,7 @@ const HttpRowSchema = z
     model: z.string(),
     baseUrl: z.string(),
     sealedKey: z.string(),
+    effort: z.string().nullable(),
   })
   .transform(
     (row) =>
@@ -82,6 +83,7 @@ const HttpRowSchema = z
                   provider: row.provider,
                   baseUrl: row.baseUrl,
                   model: row.model,
+                  effort: row.effort ?? undefined,
                   key,
                 },
               };
@@ -90,6 +92,7 @@ const HttpRowSchema = z
           provider: row.provider,
           baseUrl: row.baseUrl,
           model: row.model,
+          effort: row.effort ?? "",
           keySet: true,
           keyReadable,
         }),

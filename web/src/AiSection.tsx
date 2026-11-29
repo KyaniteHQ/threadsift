@@ -13,6 +13,7 @@ import { AiFields } from "./AiFields.tsx";
 import { ConnectNotes, ConnectNotice } from "./ConnectControls.tsx";
 import { keyed } from "./keyed.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
+import { effortToSend } from "./model-levels.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { type SavedKey, isSignedOut, useAiForm } from "./use-ai-form.ts";
 import type { ActionButton } from "./use-settings-action.ts";
@@ -122,12 +123,14 @@ function ProviderNotes({
   savedKey,
   saveBlocked,
   saveReasonId,
+  effortChosen,
 }: Readonly<{
   view: AiView;
   provider: Provider;
   savedKey: SavedKey;
   saveBlocked: boolean;
   saveReasonId: string;
+  effortChosen: boolean;
 }>) {
   const signedOut =
     isCliProvider(provider) && isSignedOut(view, provider) ? signedOutParts(provider) : null;
@@ -158,7 +161,7 @@ function ProviderNotes({
           </p>
         </>
       ) : null}
-      {provider === "openrouter" ? <ConnectNotes view={view} /> : null}
+      {provider === "openrouter" ? <ConnectNotes view={view} effortChosen={effortChosen} /> : null}
     </>
   );
 }
@@ -184,6 +187,7 @@ function AiControls({
         savedKey={savedKey}
         saveBlocked={saveBlocked}
         saveReasonId={saveReasonId}
+        effortChosen={effortToSend(fields) !== ""}
       />
     </>
   );

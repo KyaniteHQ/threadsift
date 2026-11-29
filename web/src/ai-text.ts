@@ -84,6 +84,11 @@ export const AI_TEXT = {
   model: "Model",
   effort: "Effort",
   effortHelp: "If you choose only a model, the CLI uses that model’s default effort.",
+  effortHelpApi:
+    "The levels come from the provider’s model list for this model. Model default lets the provider use its own default, and a higher level can raise what it bills.",
+  effortRefused:
+    "The provider rejected this effort level. To clear it, enter the same or another model name in the Model field, then save again.",
+  connectEffortNote: "Connect doesn’t save Effort, so choose it again and save after connecting.",
   modelsLoading: "Loading models…",
   modelsKeyNeeded: "Enter an API key to show the model list, or enter a model name.",
   modelsWrongKey:

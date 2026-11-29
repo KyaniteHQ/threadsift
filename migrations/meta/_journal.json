@@ -127,6 +127,13 @@
       "when": 1795860327262,
       "tag": "0017_database_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795922168080,
+      "tag": "0018_http_effort",
+      "breakpoints": true
     }
   ]
 }

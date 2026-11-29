@@ -4,13 +4,15 @@ import { SECRET_INPUT_MAX } from "./secret-input.ts";
 
 export const AI_URL_MAX = 2048;
 export const AI_MODEL_MAX = 240;
+export const AI_EFFORT_MAX = 32;
 
 const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
 export const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
 const CliModel = z.string().trim().max(AI_MODEL_MAX);
-const CliEffort = z
+const Effort = z
   .string()
   .trim()
+  .max(AI_EFFORT_MAX)
   .transform((value) => (value === "" ? undefined : value))
   .optional();
 
@@ -22,7 +24,7 @@ export const CliPreferenceSchema = z.discriminatedUnion("choice", [
   z.strictObject({ choice: z.literal("recommended") }),
   z.strictObject({ choice: z.literal("cli-defaults") }),
   z
-    .strictObject({ choice: z.literal("custom"), model: CliModel.default(""), effort: CliEffort })
+    .strictObject({ choice: z.literal("custom"), model: CliModel.default(""), effort: Effort })
     .refine(({ model, effort }) => model !== "" || effort !== undefined, {
       message: "Custom requires a model or effort.",
     }),
@@ -67,14 +69,14 @@ function httpFamily<
   const Id extends string,
   const Label extends string,
   const Url extends string | null,
-  const FieldSet extends Fields & { readonly model: z.ZodType },
+  const FieldSet extends Fields & { readonly model: z.ZodType; readonly effort?: z.ZodType },
 >(family: {
   readonly id: Id;
   readonly label: Label;
   readonly url: Url;
   readonly fields: FieldSet;
 }) {
-  const { model: _model, ...lookupFields } = family.fields;
+  const { model: _model, effort: _effort, ...lookupFields } = family.fields;
 
   return {
     kind: "http",
@@ -85,17 +87,16 @@ function httpFamily<
   } as const;
 }
 
-function keyedFamily<const Id extends string, const Url extends string>(id: Id, url: Url) {
-  return httpFamily({
-    id,
-    label: id,
-    url,
-    fields: { key: KeyInputSchema, model: Model },
-  });
+function keyedFamily<
+  const Id extends string,
+  const Url extends string,
+  const FieldSet extends Fields & { readonly model: z.ZodType; readonly effort?: z.ZodType },
+>(id: Id, url: Url, fields: FieldSet) {
+  return httpFamily({ id, label: id, url, fields });
 }
 
 function cliFamily<const Id extends string, const Label extends string>(id: Id, label: Label) {
-  const fields = { model: CliModel, effort: CliEffort };
+  const fields = { model: CliModel, effort: Effort };
 
   return { kind: "cli", id, label, url: null, names: namesOf(fields), fields } as const;
 }
@@ -134,6 +135,9 @@ function described<
   return families;
 }
 
+const KEYED = { key: KeyInputSchema, model: Model } as const;
+const LEVELED = { ...KEYED, effort: Effort } as const;
+
 export const PROVIDERS = described({
   "openai-compatible": httpFamily({
     id: "openai-compatible",
@@ -141,10 +145,10 @@ export const PROVIDERS = described({
     url: null,
     fields: { baseUrl: z.url().max(AI_URL_MAX), key: KeyInputSchema, model: Model },
   }),
-  openrouter: keyedFamily("openrouter", "https://openrouter.ai/api/v1"),
-  anthropic: keyedFamily("anthropic", "https://api.anthropic.com/v1"),
-  openai: keyedFamily("openai", "https://api.openai.com/v1"),
-  xai: keyedFamily("xai", "https://api.x.ai/v1"),
+  openrouter: keyedFamily("openrouter", "https://openrouter.ai/api/v1", LEVELED),
+  anthropic: keyedFamily("anthropic", "https://api.anthropic.com/v1", LEVELED),
+  openai: keyedFamily("openai", "https://api.openai.com/v1", KEYED),
+  xai: keyedFamily("xai", "https://api.x.ai/v1", LEVELED),
   "workers-ai": bindingFamily("workers-ai", "workersAi"),
   "claude-code": cliFamily("claude-code", "claudeCode"),
   codex: cliFamily("codex", "codex"),
@@ -172,6 +176,10 @@ const [firstStored, ...otherStored] = familiesOf("http", "binding", "cli").map((
 if (firstStored === undefined) throw new Error("No Provider family is stored in settings");
 
 export const STORED_PROVIDERS = [firstStored, ...otherStored] as const;
+
+export const EFFORT_PROVIDERS = FAMILIES.filter((family) => "effort" in family.fields).map(
+  ({ id }) => id,
+);
 
 export const KEYLESS_PROVIDERS = familiesOf("binding", "cli").map(({ id }) => id);
 

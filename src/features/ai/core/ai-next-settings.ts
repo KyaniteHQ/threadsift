@@ -78,7 +78,7 @@ export async function nextSettings(
     model: input.model,
     baseUrl,
     sealedKey: await sealer.seal(key),
-    effort: null,
+    effort: "effort" in input ? (input.effort ?? null) : null,
     cliChoice: "custom",
   } as const;
 }

@@ -32,6 +32,7 @@ const HttpSettingsViewSchema = z.object({
   provider: HttpProviderSchema,
   baseUrl: z.string(),
   model: z.string(),
+  effort: z.string(),
   keySet: z.boolean(),
   keyReadable: z.boolean(),
 });

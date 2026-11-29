@@ -4,9 +4,17 @@ import type { AiView } from "./ai-api.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { Alert } from "./Alert.tsx";
 
-export function ConnectNotes({ view }: Readonly<{ view: AiView }>) {
+export function ConnectNotes({
+  view,
+  effortChosen,
+}: Readonly<{ view: AiView; effortChosen: boolean }>) {
   return (
-    <p className="fld-help">{view.connect ? AI_TEXT.connectHelp : AI_TEXT.connectUnavailable}</p>
+    <>
+      <p className="fld-help">{view.connect ? AI_TEXT.connectHelp : AI_TEXT.connectUnavailable}</p>
+      {view.connect && effortChosen ? (
+        <p className="fld-help">{AI_TEXT.connectEffortNote}</p>
+      ) : null}
+    </>
   );
 }
 

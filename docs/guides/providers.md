@@ -32,6 +32,23 @@ Under Custom, **Model** lists the models Threadsift knows for the CLI and **Effo
 - Codex lists the visible models of its bundled catalog, with their display names and levels. Run `podman exec <container> codex debug models --bundled` to see them, with `supported_reasoning_levels` and `default_reasoning_level`.
 - Claude Code has no command that lists models, so Threadsift offers the aliases `fable`, `opus`, `sonnet` and `haiku` from [Claude Code's model configuration](https://code.claude.com/docs/en/model-config), and the levels that `podman exec <container> claude --help` names for `--effort`, the same for every model. Settings says these names come from the documentation. That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`, and says Claude Code runs a level a model does not support as the highest level it supports at or below it. When `claude --help` cannot be run or read when the app starts, Effort is a text box.
 
+### Effort for an API Provider
+
+Anthropic, xAI and OpenRouter show an **Effort** list under **Model**, with **Model default** first, when the Provider's own model list reports levels for the chosen model. Threadsift offers exactly the levels the list reports. **Model default** sends no effort setting, so the Provider runs the model's own default.
+
+| Provider | Where the model list reports levels | What an AI task sends |
+|---|---|---|
+| Anthropic | `capabilities.effort` of [List Models](https://platform.claude.com/docs/en/api/models/list) | `output_config.effort` of the Messages API ([Effort](https://platform.claude.com/docs/en/build-with-claude/effort)) |
+| xAI | `capabilities.reasoning_effort` of [Models](https://docs.x.ai/developers/rest-api-reference/inference/models) | `reasoning.effort` of the Responses API ([Reasoning](https://docs.x.ai/developers/model-capabilities/text/reasoning)) |
+| OpenRouter | `reasoning.supported_efforts` of [Get models](https://openrouter.ai/docs/api/api-reference/models/get-models) | `reasoning.effort` ([Reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)) |
+| OpenAI, OpenAI-compatible URL | Not reported per model | Nothing. OpenAI documents `reasoning.effort` and says the supported values depend on the model ([Reasoning](https://developers.openai.com/api/docs/guides/reasoning)), but its list answers no levels. |
+
+- A model whose list entry reports no levels shows no Effort list. Choosing another model, or typing a model name with **Other…**, clears a level the new model does not report.
+- **Save** does not ask the Provider, so it accepts a level the Provider has stopped reporting. **Verify**, and the next AI task, show a refusal: **Verify** says so in one line, and a Digest that meets it fails with **Try again**. Press **Verify** after you save a level. To clear a refused level, type a model name in **Model** and save again, or choose **Model default** when the Effort list shows.
+- A higher level can raise what the Provider bills. Anthropic ties effort to the tokens Claude spends ([Effort](https://platform.claude.com/docs/en/build-with-claude/effort)), xAI bills reasoning tokens as part of the consumption ([Reasoning](https://docs.x.ai/developers/model-capabilities/text/reasoning)), and OpenRouter charges reasoning tokens as output tokens and counts them against the output limit ([Reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)). On OpenRouter a long reasoning can leave no room for the answer, and the Digest then ends as `cut-off`.
+- **none** and **Model default** differ. **none** is a level that xAI and OpenRouter report for some models, and it turns reasoning off. **Model default** sends no effort setting, so the Provider runs the model's own default, which can reason.
+- **Connect** for OpenRouter saves the key and the Model, not the Effort. Choose the Effort and press **Save** after connecting.
+
 ## Use Claude Code on the container
 
 1. Install Claude Code into the volume:

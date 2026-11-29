@@ -6,6 +6,7 @@ import { AI_TEXT } from "./ai-text.ts";
 import { type Choice, ChoiceList } from "./ChoiceList.tsx";
 import { filled } from "./filled.ts";
 import { type FieldStatus, FormField, joined } from "./FormField.tsx";
+import { effortToSend, effortsFor, levelsShown, typedModel } from "./model-levels.ts";
 import {
   MODEL_FILTER_OVER,
   MODEL_ROWS_SHOWN,
@@ -52,17 +53,6 @@ function statusOf(view: ListView, retry: () => void): FieldStatus {
   if (!RETRYABLE.has(view.reason)) return { text, kind: "stopped" };
 
   return { text, kind: "stopped", retry: { label: AI_TEXT.modelsTryAgain, run: retry } };
-}
-
-function typedModel(value: string, typed: boolean, options: readonly ModelOption[]): boolean {
-  return typed || !(value === "" || options.some(({ id }) => id === value));
-}
-
-function effortsFor(
-  { models, unset }: Readonly<Pick<Listed, "models" | "unset">>,
-  model: string,
-): readonly string[] | undefined {
-  return model === "" ? unset?.efforts : models.find(({ id }) => id === model)?.efforts;
 }
 
 function choiceOf({ id, label }: Readonly<ModelOption>): Choice {
@@ -123,18 +113,21 @@ function useModelSwap(fields: Fields, listed: boolean, typed: boolean) {
 }
 
 function useChooseModel(fields: Fields, listed: Listed | null) {
-  const { changeModel, effort } = fields;
+  const { changeModel, effort, provider } = fields;
+  const cli = isCliProvider(provider);
+  const chosen = effortToSend(fields);
 
   return useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const { value } = event.target;
       const levels =
         listed === null || value === ANOTHER_MODEL ? undefined : effortsFor(listed, value);
+      const kept = levels === undefined ? cli : levels.includes(chosen);
 
       changeModel(event);
-      if (levels !== undefined && !levels.includes(effort.value)) effort.set("");
+      if (!kept) effort.set("");
     },
-    [changeModel, effort, listed],
+    [changeModel, effort, listed, cli, chosen],
   );
 }
 
@@ -244,16 +237,6 @@ function effortChoices(levels: readonly string[]): readonly Choice[] {
   ];
 }
 
-function levelsShown(fields: Fields): readonly string[] | undefined {
-  const { view } = fields.models;
-
-  if (view.kind !== "listed") return undefined;
-
-  const { value } = fields.model;
-
-  return typedModel(value, fields.modelTyped, view.models) ? undefined : effortsFor(view, value);
-}
-
 export function EffortPicker({ fields, kind, marked, disabled, help }: PickerProps) {
   const levels = levelsShown(fields);
   const list = useRef<HTMLDivElement>(null);
@@ -279,7 +262,7 @@ export function EffortPicker({ fields, kind, marked, disabled, help }: PickerPro
       name="effort"
       label={AI_TEXT.effort}
       choices={effortChoices(levels)}
-      value={fields.effort.value}
+      value={effortToSend(fields)}
       change={fields.changeEffort}
       disabled={disabled}
       help={help}
