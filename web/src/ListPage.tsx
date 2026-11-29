@@ -39,19 +39,16 @@ interface Source<Page extends PagedPage> {
 export interface FrameProps<Row> {
   readonly rows: readonly Row[];
   readonly listRef: (node: HTMLElement | null) => void;
+  readonly draw: (row: Row) => ReactNode;
 }
 
-type Drawn<Row> =
-  | { readonly draw: (row: Row) => ReactNode; readonly Frame?: never }
-  | { readonly Frame: (props: Readonly<FrameProps<Row>>) => ReactNode; readonly draw?: never };
+type Shown<Page extends PagedPage, Row> = {
+  readonly listing: Listing<Page, Row>;
+  readonly draw: (row: Row) => ReactNode;
+  readonly Frame?: (props: Readonly<FrameProps<Row>>) => ReactNode;
+};
 
-type Shown<Page extends PagedPage, Row> = { readonly listing: Listing<Page, Row> } & Drawn<Row>;
-
-function RowList<Row>({
-  rows,
-  listRef,
-  draw,
-}: Readonly<FrameProps<Row> & { draw: (row: Row) => ReactNode }>) {
+function RowList<Row>({ rows, listRef, draw }: Readonly<FrameProps<Row>>) {
   return (
     <ol ref={listRef} role="list" className="rl-list">
       {rows.map((row) => draw(row))}
@@ -82,7 +79,7 @@ function Rows<Page extends PagedPage, Row>({
   loadMore,
   listing,
   draw,
-  Frame,
+  Frame = RowList,
 }: Readonly<{ ready: PagedReady<Page>; loadMore: () => boolean } & Shown<Page, Row>>) {
   const rows = listing.rows(ready);
   const { length } = rows;
@@ -104,11 +101,7 @@ function Rows<Page extends PagedPage, Row>({
         <p className="label">{listing.text.sort}</p>
       </header>
       {listing.intro === undefined ? null : <p className="rl-intro">{listing.intro}</p>}
-      {Frame === undefined ? (
-        <RowList rows={rows} listRef={listRef} draw={draw} />
-      ) : (
-        <Frame rows={rows} listRef={listRef} />
-      )}
+      <Frame rows={rows} listRef={listRef} draw={draw} />
       {ready.next === null ? null : (
         <LoadMore
           more={ready.more}

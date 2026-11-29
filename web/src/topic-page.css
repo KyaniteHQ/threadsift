@@ -40,9 +40,6 @@
 .tp-status p {
   margin: 0;
 }
-.tp-status .fl-link {
-  padding-inline: 0;
-}
 
 a.rd-topic {
   display: inline-flex;

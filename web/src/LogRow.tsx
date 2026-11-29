@@ -107,7 +107,10 @@ export const LogRow = memo(function LogRow({ entry }: Readonly<{ entry: LogEntry
         <time dateTime={new Date(entry.at).toISOString()}>{localTime(entry.at)}</time>
       </td>
       <td className="lg-change">{LOG_CHANGES[entry.action]}</td>
-      <td className="lg-subject" tabIndex={linked ? undefined : -1}>
+      <td
+        className={linked ? "lg-subject" : "lg-subject lg-focus"}
+        tabIndex={linked ? undefined : -1}
+      >
         {subject}
       </td>
       <td className="lg-details">{details}</td>

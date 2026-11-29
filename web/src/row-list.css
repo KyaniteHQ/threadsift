@@ -90,6 +90,11 @@
   align-items: center;
   min-block-size: var(--row-h);
 }
+@media (pointer: coarse) {
+  .hp-open {
+    min-block-size: var(--target);
+  }
+}
 .rl-row[data-read="false"] .rl-open {
   font-weight: var(--dw-strong);
 }

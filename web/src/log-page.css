@@ -37,6 +37,9 @@
 .lg-time {
   width: 1%;
   color: var(--muted);
+  font-family: var(--f-mono);
+  font-size: var(--t-label);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .lg-change {
@@ -68,17 +71,18 @@
   align-items: center;
   min-block-size: var(--row-h);
   color: var(--text);
+  font-weight: var(--dw-soft);
   overflow-wrap: anywhere;
   text-decoration: none;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 2px;
 }
 .lg-link:hover,
 .lg-link:focus-visible {
+  color: var(--acc-ink);
   text-decoration: underline;
-  text-decoration-color: var(--acc-ink);
 }
 .lg-link:focus-visible,
-.lg-subject:focus-visible {
+.lg-focus:focus-visible {
   outline: 2px solid var(--acc-ink);
   outline-offset: 2px;
   border-radius: var(--r1);
@@ -92,13 +96,12 @@
   justify-content: center;
   min-inline-size: var(--target);
 }
-.app[data-bp~="narrow"] .lg-table thead {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+@media (pointer: coarse) {
+  .lg-link {
+    justify-content: center;
+    min-block-size: var(--target);
+    min-inline-size: var(--target);
+  }
 }
 .app[data-bp~="narrow"] .lg-day th {
   display: block;

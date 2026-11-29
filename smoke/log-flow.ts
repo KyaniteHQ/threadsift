@@ -1,8 +1,7 @@
-import { type Locator, type Page, expect } from "@playwright/test";
+import { type Browser, type Locator, type Page, expect } from "@playwright/test";
 
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
-import { localDate } from "../web/src/log-date.ts";
 import { LOG_CHANGES, LOG_PAGE } from "../web/src/log-text.ts";
 import { DELETE_CONFIRM, DELETE_LABEL } from "../web/src/reader-text.ts";
 import { LOAD_MORE, RETRY_LABEL } from "../web/src/text.ts";
@@ -82,11 +81,15 @@ export async function logFlow(page: Page): Promise<void> {
     tags: LOGGED.tags,
   });
 
+  const saved = LogPageSchema.parse(await (await page.request.get("/api/log")).json()).entries[0];
+
   await openLogFromMasthead(page);
 
   const today = page.locator("tbody").first();
 
-  await expect(today.locator(".lg-day h3")).toHaveText(localDate(Date.now()));
+  await expect(today.locator(".lg-day h3")).toHaveText(
+    new Date(saved?.at ?? 0).toLocaleDateString("en-CA"),
+  );
   await expectCells(today.locator("tr.lg-row").first(), {
     change: LOG_CHANGES.ingest,
     subject: LONG_TITLE,
@@ -190,4 +193,40 @@ export async function failedLoadMore(page: Page): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(rows(page).nth(PAGE_SIZE)).toBeVisible();
   await expect(rows(page).nth(PAGE_SIZE).getByRole("link").first()).toBeFocused();
+}
+
+const ZONE = "America/St_Johns";
+
+const TIMES = ["2009-11-01T03:40:00Z", "2009-11-01T02:40:00Z", "2009-11-01T02:30:30Z"];
+
+const STEPPED_BACK = LogPageSchema.parse({
+  startedAt: Date.parse(TIMES[2] ?? ""),
+  next: null,
+  entries: TIMES.map((time, index) => ({
+    id: TIMES.length - index,
+    at: Date.parse(time),
+    action: "topic",
+    topic: { key: `stepped-${String(index)}`, name: `Stepped back ${String(index)}` },
+  })),
+});
+
+export async function logDaysAcrossMidnight(page: Page, browser: Browser): Promise<void> {
+  const context = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+    storageState: await page.context().storageState(),
+    timezoneId: ZONE,
+  });
+
+  try {
+    const zoned = await context.newPage();
+
+    await zoned.route("**/api/log*", (route) => route.fulfill({ json: STEPPED_BACK }));
+    await zoned.goto("/log");
+    await expect(zoned.locator("tr.lg-row")).toHaveCount(TIMES.length);
+    await expect(zoned.locator("tbody")).toHaveCount(2);
+    await expect(zoned.locator(".lg-day h3")).toHaveText(["2009-11-01", "2009-10-31"]);
+    await expect(zoned.locator("tbody").first().locator("tr.lg-row")).toHaveCount(2);
+  } finally {
+    await context.close();
+  }
 }
