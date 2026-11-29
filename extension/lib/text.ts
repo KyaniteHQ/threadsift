@@ -77,7 +77,7 @@ export const TEXT = {
     "Access to the address was denied, so the settings weren’t saved. The extension can’t save pages without it.",
   fillTitle: "Fill saved Reddit items",
   fillHint:
-    "When you open a Reddit post or comment in a tab, the extension saves the thread into any matching item that doesn’t have one yet. Nothing runs in the background. The browser will ask for access to reddit.com when you turn this on.",
+    "While on, the extension runs on every Reddit page, including background tabs, and reads only the page address. On a post or comment, it checks your instance and, if a matching item has no thread yet, reads and saves it. The browser will ask for access to reddit.com when you turn this on.",
   fillTurnOn: "Turn on",
   fillTurnOff: "Turn off",
   fillIsOn: "Filling is on.",
