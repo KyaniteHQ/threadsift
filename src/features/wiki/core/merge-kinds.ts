@@ -59,3 +59,22 @@ export function acrossKinds<Value>(pick: (spec: MergeKindSpec) => SQLWrapper): S
 
   return sql<Value>`coalesce(${sql.join(picked, sql`, `)})`;
 }
+
+export function mergeSide(spec: Readonly<MergeKindSpec>, end: "from" | "into") {
+  const { table, itemLink } = spec;
+  const id = spec[end];
+
+  return {
+    id: sql<number>`${id}`.as(`${end}_id`),
+    key: sql<string>`(select ${table.key} from ${table} where ${table.id} = ${id})`.as(
+      `${end}_key`,
+    ),
+    name: sql<string>`(select ${table.name} from ${table} where ${table.id} = ${id})`.as(
+      `${end}_name`,
+    ),
+    items:
+      sql<number>`(select count(${itemLink.item}) from ${itemLink.entry.table} where ${itemLink.entry} = ${id})`.as(
+        `${end}_items`,
+      ),
+  };
+}

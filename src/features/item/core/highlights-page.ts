@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { type SQL, and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
 import {
@@ -12,7 +12,14 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { digests, highlights, items, notes, searchParts } from "../../../core/kernel/schema.ts";
-import { type ItemFilters, facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
+import {
+  type ItemFilters,
+  type ItemScope,
+  facetCounts,
+  facetQueries,
+  itemConditions,
+} from "./item-filters.ts";
 import { partMatching } from "./search.ts";
 
 export interface HighlightsRead {
@@ -25,26 +32,31 @@ export interface HighlightsRead {
     | null;
 }
 
-function ownPart(terms: readonly string[], owner: Readonly<SQLWrapper>): SQL | undefined {
-  return terms.length === 0
-    ? undefined
-    : sql`exists (select 1 from ${searchParts} where ${owner} and ${partMatching(terms)})`;
+interface EntryMatches {
+  readonly highlight: SQL | undefined;
+  readonly note: SQL | undefined;
 }
 
-function highlightText(terms: readonly string[]): SQL | undefined {
-  return ownPart(terms, sql`${searchParts.highlightId} = ${highlights.id}`);
+async function entryMatches(db: Database, terms: readonly string[]): Promise<EntryMatches> {
+  if (terms.length === 0) return { highlight: undefined, note: undefined };
+
+  const [matches] = await db
+    .select({
+      highlights: sql<string>`json_group_array(${searchParts.highlightId}) filter (where ${searchParts.highlightId} is not null)`,
+      notes: sql<string>`json_group_array(${searchParts.itemId}) filter (where ${searchParts.kind} = 'note')`,
+    })
+    .from(searchParts)
+    .where(partMatching(terms));
+
+  return {
+    highlight: amongJson(highlights.id, matches?.highlights ?? "[]"),
+    note: amongJson(notes.itemId, matches?.notes ?? "[]"),
+  };
 }
 
-function noteText(terms: readonly string[]): SQL | undefined {
-  return ownPart(
-    terms,
-    sql`${searchParts.kind} = 'note' and ${searchParts.itemId} = ${notes.itemId}`,
-  );
-}
-
-function entryUnit(terms: readonly string[]): SQL<number> {
-  const ofHighlights = and(eq(highlights.itemId, items.id), highlightText(terms));
-  const ofNotes = and(eq(notes.itemId, items.id), isNotNull(notes.body), noteText(terms));
+function entryUnit(matches: Readonly<EntryMatches>): SQL<number> {
+  const ofHighlights = and(eq(highlights.itemId, items.id), matches.highlight);
+  const ofNotes = and(eq(notes.itemId, items.id), isNotNull(notes.body), matches.note);
 
   return sql<number>`coalesce(sum((select count(*) from ${highlights} where ${ofHighlights}) + (select count(*) from ${notes} where ${ofNotes})), 0)`;
 }
@@ -63,7 +75,7 @@ const ITEM_COLUMNS = {
   savedAt: sql<number>`${items.savedAt}`.as("saved_at"),
 };
 
-function highlightArm(db: Database, filters: Readonly<ItemFilters>, facets: Readonly<ItemFilters>) {
+function highlightArm(db: Database, filters: Readonly<ItemScope & EntryMatches>) {
   return db
     .select({
       kind: sql<EntryKind>`'highlight'`.as("kind"),
@@ -76,10 +88,10 @@ function highlightArm(db: Database, filters: Readonly<ItemFilters>, facets: Read
     .from(highlights)
     .innerJoin(items, eq(items.id, highlights.itemId))
     .leftJoin(digests, eq(digests.itemId, items.id))
-    .where(and(itemConditions(facets), highlightText(filters.terms)));
+    .where(and(itemConditions(filters), filters.highlight));
 }
 
-function noteArm(db: Database, filters: Readonly<ItemFilters>, facets: Readonly<ItemFilters>) {
+function noteArm(db: Database, filters: Readonly<ItemScope & EntryMatches>) {
   return db
     .select({
       kind: sql<EntryKind>`'note'`.as("kind"),
@@ -92,15 +104,15 @@ function noteArm(db: Database, filters: Readonly<ItemFilters>, facets: Readonly<
     .from(notes)
     .innerJoin(items, eq(items.id, notes.itemId))
     .leftJoin(digests, eq(digests.itemId, items.id))
-    .where(and(isNotNull(notes.body), itemConditions(facets), noteText(filters.terms)));
+    .where(and(isNotNull(notes.body), itemConditions(filters), filters.note));
 }
 
-function pageQuery(db: Database, filters: Readonly<ItemFilters>, cursor: PageCursor | null) {
-  const facets = { ...filters, terms: [] };
-
-  const entries = unionAll(highlightArm(db, filters, facets), noteArm(db, filters, facets)).as(
-    "entries",
-  );
+function pageQuery(
+  db: Database,
+  filters: Readonly<ItemScope & EntryMatches>,
+  cursor: PageCursor | null,
+) {
+  const entries = unionAll(highlightArm(db, filters), noteArm(db, filters)).as("entries");
 
   const before =
     cursor === null
@@ -141,16 +153,15 @@ export async function highlightsPage(
   filters: Readonly<ItemFilters>,
   cursor: PageCursor | null,
 ): Promise<HighlightsRead> {
+  const scope = { ...filters, match: undefined, ...(await entryMatches(db, filters.terms)) };
   if (cursor !== null) {
-    return { ...pageOf(await pageQuery(db, filters, cursor)), counts: null };
+    return { ...pageOf(await pageQuery(db, scope, cursor)), counts: null };
   }
 
-  const facets = { ...filters, terms: [] };
-
   const [rows, [highlightTotal], [noteTotal], ...counted] = await db.batch([
-    pageQuery(db, filters, null),
+    pageQuery(db, scope, null),
     ...entryTotals(db),
-    ...facetQueries(db, facets, () => entryUnit(filters.terms)),
+    ...facetQueries(db, scope, () => entryUnit(scope)),
   ]);
 
   const highlightCount = highlightTotal?.count ?? 0;

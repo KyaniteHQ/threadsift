@@ -1,6 +1,6 @@
 # Set up a Provider
 
-An API Provider needs only the fields Settings shows. Fill them in, press **Save**, then press **Verify**. Settings asks each API Provider for its models and offers them in **Model**; choose **Other…** to type a model the list does not hold. Workers AI and Claude Code offer a list that Threadsift keeps from the Provider's documentation, and Settings says so above it. Settings sends the API key you type only to the Base URL you typed it with, so after you change the Base URL, type the key again.
+An API Provider needs only the fields Settings shows. Fill them in, press **Save**, then press **Verify**. Settings asks each API Provider for its models and offers them in **Model**; choose **Other…** to type a model the list does not hold. Workers AI and Claude Code offer a list that Threadsift keeps from the Provider's documentation, and Settings says so above it. Settings sends the API key you type only to the Base URL you typed it with, so type it again if the new address requires one. For an OpenAI-compatible URL such as Ollama that accepts requests without authentication, leave **API key** blank.
 
 A Base URL takes no query part (`?…`) and no fragment (`#…`), and Settings refuses one. Azure OpenAI works without one: use `https://<resource>.openai.azure.com/openai/v1/`, which needs no `api-version` ([Azure OpenAI v1 API](https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle)).
 

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { Instance, ORIGIN, PASSWORD } from "./instance.ts";
+import { inOrder } from "./library-fixtures.ts";
 import { createAgentToken } from "./mcp-client.ts";
 
 const RESET_CODE = "a-reset-code-of-at-least-thirty-two-characters";
@@ -23,6 +25,9 @@ const reset = (instance: Instance, code: string, password = NEW_PASSWORD) =>
     headers: { origin: ORIGIN, "content-type": "application/json" },
     body: JSON.stringify({ code, password }),
   });
+
+const wrongResets = (instance: Instance, count: number) =>
+  Promise.all(Array.from({ length: count }, () => reset(instance, "wrong")));
 
 const withResetInstance = async (run: (instance: Instance) => Promise<void>) => {
   const instance = await Instance.start({ resetCode: RESET_CODE });
@@ -73,7 +78,7 @@ describe("a lost password is reset with the one-use code the server holds, and t
         ),
       );
 
-      assert.ok(wrong.every(({ status }) => status === 403 || status === 429));
+      assert.equal(wrong.filter(({ status }) => status === 403).length, LOCK_AFTER);
 
       const locked = await instance.send("POST", "/api/login", { password: PASSWORD });
 
@@ -144,4 +149,72 @@ describe("a reset answers 503 while the server holds no usable reset code", () =
       }
     });
   }
+});
+
+describe("the Instance counts attempts before checking the password or code", () => {
+  it("checks exactly ten parallel wrong reset codes and refuses the rest with 429", (t) =>
+    withResetInstance(async (instance) => {
+      const checks = t.mock.method(instance.core.crypto, "equal");
+      const now = Date.now();
+      const responses = await atClock(
+        () => now,
+        () => wrongResets(instance, 16),
+      );
+      assert.equal(checks.mock.callCount(), 10);
+      assert.equal(responses.filter(({ status }) => status === 403).length, 10);
+      assert.equal(responses.filter(({ status }) => status === 429).length, 6);
+    }));
+
+  it("locks reset for one minute, doubles each expired lock and stays at one hour", () =>
+    withResetInstance(async (instance) => {
+      let now = Date.now();
+      await atClock(
+        () => now,
+        async () => {
+          await wrongResets(instance, LOCK_AFTER - 1);
+
+          await inOrder([60, 120, 240, 480, 960, 1920, 3600, 3600], async (seconds) => {
+            assert.equal((await reset(instance, "wrong")).status, 403);
+            const deadline = now + seconds * 1000;
+            now = deadline - 1;
+            assert.equal((await reset(instance, "wrong")).status, 429);
+            now = deadline;
+          });
+          assert.equal((await reset(instance, "wrong")).status, 403);
+        },
+      );
+    }));
+
+  it("sends the remaining lock time rounded up to whole seconds in Retry-After", () =>
+    withResetInstance(async (instance) => {
+      let now = Date.now();
+      await atClock(
+        () => now,
+        async () => {
+          await wrongResets(instance, LOCK_AFTER);
+          now += 42_500;
+          const locked = await reset(instance, "wrong");
+
+          assert.equal(locked.status, 429);
+          assert.equal(locked.headers.get("Retry-After"), "18");
+        },
+      );
+    }));
+
+  it("clears the sign-in count only when the successful password check is the latest attempt", (t) =>
+    withResetInstance(async (instance) => {
+      const { crypto } = instance.core;
+      const derive = crypto.scrypt;
+      const checkThenCountAnotherAttempt: typeof derive = async (...args) => {
+        const key = await derive(...args);
+        assert.equal(await signIn(instance, WRONG_PASSWORD), 403);
+        return key;
+      };
+      t.mock.method(crypto, "scrypt", checkThenCountAnotherAttempt, { times: 1 });
+
+      assert.equal(await signIn(instance, PASSWORD), 204);
+      assert.equal(instance.database.rowCount("throttles", "kind = 'login' and failures = 2"), 1);
+      assert.equal(await signIn(instance, PASSWORD), 204);
+      assert.equal(instance.database.rowCount("throttles", "kind = 'login'"), 0);
+    }));
 });

@@ -21,27 +21,55 @@ export interface AiBinding {
   ) => Promise<Json>;
 }
 
+const INCOMPLETE_JSON = Symbol("incomplete-json");
+
+function unfinishedJson(text: string): boolean {
+  const closers: string[] = [];
+  let quoted = false;
+  let escaped = false;
+  if (!/^\s*[[{"]/u.test(text)) return false;
+  for (const char of text) {
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{") closers.push("}");
+    else if (char === "[") closers.push("]");
+    else if ((char === "}" || char === "]") && closers.pop() !== char) return false;
+  }
+
+  return quoted || closers.length > 0;
+}
+
 function parsedOrText(text: string) {
   try {
     return z.json().parse(JSON.parse(text));
   } catch {
+    if (unfinishedJson(text)) return INCOMPLETE_JSON;
+
     return text;
   }
 }
 
 const AnswerSchema = z.object({
-  response: z.union([z.string().transform(parsedOrText), z.json()]),
+  response: z.union([z.string().transform(parsedOrText), z.json()]).optional(),
+  finish_reason: z.string().nullish(),
+  usage: z.object({ completion_tokens: z.number().optional() }).nullish(),
 });
 
 const UPSTREAM_CODE = /^(?<code>\d{4}): /u;
 
-const REFUSALS = new Map<string, "model-not-found" | "timeout" | "provider-busy">([
+const REFUSALS = new Map<
+  string,
+  "model-not-found" | "timeout" | "provider-busy" | "provider-unavailable"
+>([
   ["5007", "model-not-found"],
   ["3042", "model-not-found"],
   ["3007", "timeout"],
   ["3008", "timeout"],
   ["3040", "provider-busy"],
-  ["3036", "provider-busy"],
+  ["3036", "provider-unavailable"],
 ]);
 
 function refusalOf(cause: unknown) {
@@ -81,9 +109,17 @@ async function runBinding<Result>(
     );
 
     if (!answer.success) return refusedAi("no-json");
-    const result = task.schema.safeParse(answer.data.response);
+    const { response, finish_reason, usage } = answer.data;
+    if (finish_reason === "length") return refusedAi("cut-off");
 
-    return result.success ? { kind: "done", result: result.data } : refusedAi("no-json");
+    const result = task.schema.safeParse(response);
+    if (result.success) return { kind: "done", result: result.data };
+
+    const tokens = usage?.completion_tokens;
+    const atLimit =
+      tokens === undefined ? response === INCOMPLETE_JSON : tokens >= task.maxOutputTokens;
+
+    return refusedAi((finish_reason ?? "") === "" && atLimit ? "cut-off" : "no-json");
   } catch (error) {
     if (signal.aborted) return refusedAi("timeout");
 

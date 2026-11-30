@@ -1,10 +1,12 @@
-import type { SQLWrapper } from "drizzle-orm";
+import { sql, type SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { Invalid, NotWaiting } from "../../../core/kernel/paste-outcome.ts";
+import { items, jobs } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import {
   awaitsThread,
+  hasNoThread,
   holdsAtLeastStored,
   ownerOf,
   repliesOf,
@@ -15,7 +17,20 @@ export interface ThreadPlace extends Link {
   readonly addedByToken: number | null;
 }
 
-export type Refusal = NotWaiting | Invalid<"content">;
+export type NeedsDelete = { readonly kind: "needs-delete" };
+
+export type ContentPolicy = "replace" | "only-without-content";
+export type ThreadPolicy = ContentPolicy | "fill";
+
+export function withoutContent(normalizedUrl: string) {
+  const { id } = ownerOf(normalizedUrl);
+
+  return sql`not exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl} and (${items.postText} is not null or ${items.postTextKey} is not null))
+    and ${hasNoThread(normalizedUrl)}
+    and not exists (select 1 from ${jobs} where ${jobs.itemId} = ${id} and ${jobs.page} is not null)`;
+}
+
+export type Refusal = NeedsDelete | NotWaiting | Invalid<"content">;
 
 export interface Requirement {
   readonly holds: Readonly<SQLWrapper>;
@@ -33,9 +48,12 @@ const FEWER_REPLIES: Invalid<"content"> = {
 export function requirementOf(
   place: Readonly<ThreadPlace>,
   thread: Readonly<StoredThread>,
-  fillOnly: boolean,
+  policy: ThreadPolicy,
 ): Requirement | undefined {
-  if (fillOnly) return { holds: awaitsThread(place.normalizedUrl), refusal: NOT_WAITING };
+  if (policy === "fill") return { holds: awaitsThread(place.normalizedUrl), refusal: NOT_WAITING };
+
+  if (policy === "only-without-content")
+    return { holds: withoutContent(place.normalizedUrl), refusal: { kind: "needs-delete" } };
 
   if (place.kind !== "x-post") return undefined;
 

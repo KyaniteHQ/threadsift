@@ -160,6 +160,41 @@ Measured on 2026-11-15 with grok 1.0.77 on the container:
 
 ## Parse time of a page
 
+The article parser fixture, the HTML documents in the tests and the oEmbed HTML samples reached a maximum depth of 8 elements and 1 image across 19 inputs. The reader accepts 128 levels and 512 images to leave room for deeper layouts and galleries. Defuddle's cost rises faster than the input size on both shapes. The check walks the parsed elements before title, media or text extraction.
+
+To repeat the measurement from the repository root in the development shell:
+
+```sh
+{ sed -n '/^const PARAGRAPH =/,/^<\/html>`;/p' test/parsers.test.ts
+  cat <<'JS'
+import { readFileSync, globSync } from 'node:fs';
+import { parseHTML } from 'linkedom';
+import { readArticle } from './src/core/kernel/article.ts';
+const pages = [HTML];
+for (const file of globSync('test/**/*.{html,json,ts}')) {
+  const text = readFileSync(file, 'utf8');
+  if (file.endsWith('.html')) pages.push(text);
+  else if (file.endsWith('.json')) {
+    const {html} = JSON.parse(text);
+    if (typeof html === 'string') pages.push(html);
+  } else for (const [,html] of text.matchAll(/"(<html>[^"\n]*<\/html>)"/gi)) pages.push(html);
+}
+let depth = 0, images = 0;
+for (const html of pages) {
+  const {document} = parseHTML(html);
+  for (let e of document.querySelectorAll('*')) {
+    let d = 1;
+    while ((e = e.parentElement)) d++;
+    depth = Math.max(depth, d);
+  }
+  images = Math.max(images, document.querySelectorAll('img').length);
+  await readArticle(html, 'https://example.org/');
+}
+console.log({pages:pages.length, depth, images});
+JS
+} | node --input-type=module
+```
+
 `projectText`, `scanMarkdown` and the Reader parse a page's Markdown with `GFM_PLUGINS`. The stock GFM parser takes seconds on one paragraph of many short lines of plain words. `projectText` on about 1 MB of one paragraph (Node 26.13.1, 2026-11-20, load average 5 to 17):
 
 | Page | Stock GFM | `GFM_PLUGINS` |
@@ -284,7 +319,11 @@ Measured on a throwaway pull request copy of the Worker (2026-11-07). A login wi
 
 ## Aborted list reads
 
-An aborted request ends the browser's side only. In a local Worker run (`wrangler dev`, one saved Item), a Playwright script, which the repository does not keep, typed the 6 characters `sqlite` into the search box and counted the `GET /api/items?q=` requests with the page events `requestfinished` and `requestfailed`. Before the ticket aborted a superseded read, 6 requests finished and none failed. After it, 1 finished and 5 failed with `net::ERR_ABORTED`, and the list showed one row and no alert. The local Worker log showed 6 finished handlers in both runs. Server cost was not measured. The run says nothing about a deployed Worker, where the request's work may be canceled when the client disconnects.
+In a local Worker with one saved Item, typing `sqlite` one character at a time started six handlers when each keystroke sent a request. Aborting superseded reads in the browser left one finished request and five marked `net::ERR_ABORTED`, but all six Worker handlers finished. With the typing pause, a local Chromium run against the Node app sent one list request for the six keystrokes.
+
+On Node, a library of 4,000 Items held 88,000 indexed parts, with 1,000 words of post text and 20 comments of 40 words per Item. For 26 distinct one-letter terms, the first-page request took 16 ms and the largest delay of a 20 ms interval timer was 11 ms. Repeating the prefix match for the page and its four facet counts took 12,194 ms and delayed the timer by 12,189 ms. A single-letter search took 11 ms with whole-token matching and 498 ms with repeated prefix matching. A two-letter prefix took 90 ms and 238 ms respectively.
+
+In a separate in-memory SQLite comparison on the same generated vocabulary, evaluating the 26 prefixes once took 7,493 ms. Matching whole tokens took 1 ms. The generated words were all at least three letters long, so no Item matched. Ignoring the one-letter terms took less than 1 ms and returned every Item. Whole-token matching keeps standalone letters searchable. These timings describe the local Node and SQLite runs. Deployed Worker cost remains unmeasured.
 
 ## Export entry count on Node 26.13.1
 

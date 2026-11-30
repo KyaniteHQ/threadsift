@@ -52,6 +52,8 @@ word_of() {
     bookmarks-cursor:404) echo none ;;
     *:400) echo invalid ;;
     *:401) echo unauthorized ;;
+    save:403)
+      if py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != "This agent token lacks the delete scope")' "$response" 2>/dev/null; then echo saved-copy-kept; else echo forbidden; fi ;;
     *:403) echo forbidden ;;
     *:409) echo closed ;;
     *:413) echo too-large ;;
@@ -156,6 +158,15 @@ opened_with() {
 
 holds_token() { [[ ! -f "$folder/token" || "$(< "$folder/token")" == "$1" ]]; }
 
+lock_task() {
+  local lock="$1"
+  shift
+  exec 8>> "$lock" || return 2
+  flock "$@" 8 &
+  wait "$!" || return 1
+  [[ /dev/fd/8 -ef "$lock" ]] || return 3
+}
+
 task_locked() {
   if ! command -v flock > /dev/null; then
     [[ -e "$HERE/state/told-no-flock" ]] && return 0
@@ -163,9 +174,16 @@ task_locked() {
     : > "$HERE/state/told-no-flock" || true
     return 0
   fi
-  exec 8> "$HERE/tmp/open-$1.lock" || stop failed "the lock of the task cannot be opened"
-  flock -w "$TASK_LOCK_WAIT" 8 &
-  wait "$!" || stop failed "another run held the task for $TASK_LOCK_WAIT seconds"
+  local lock="$HERE/tmp/open-$1.lock" deadline=$((SECONDS + TASK_LOCK_WAIT))
+  while (( SECONDS < deadline )); do
+    lock_task "$lock" -w "$((deadline - SECONDS))" && return 0
+    case $? in
+      2) stop failed "the lock of the task cannot be opened" ;;
+      3) continue ;;
+      *) break ;;
+    esac
+  done
+  stop failed "another run held the task for $TASK_LOCK_WAIT seconds"
 }
 
 mark_word() {
@@ -217,20 +235,26 @@ same_address() {
 aged() { [[ -n "$(find "$1" -maxdepth 0 -mmin "+$2" 2> /dev/null)" ]]; }
 
 pruned_task() {
-  local dir="$HERE/tasks/$1"
-  exec 8> "$HERE/tmp/open-$1.lock" || return 0
-  ! command -v flock > /dev/null || flock -n 8 || return 0
+  local dir="$HERE/tasks/$1" lock="$HERE/tmp/open-$1.lock"
+  command -v flock > /dev/null || return 0
+  lock_task "$lock" -n || return 0
   if aged "$dir/done" "$WEEK_MINUTES" || { [[ ! -e "$dir/done" ]] && aged "$dir/task.json" "$DAY_MINUTES"; }; then
     rm -rf -- "${dir:?}"
-    return 0
+  elif [[ -d "$dir" ]]; then
+    ! aged "$dir/token" "$DAY_MINUTES" || rm -f -- "${dir:?}"/token
+    find "$dir" -maxdepth 0 -type d -empty -mmin +"$DAY_MINUTES" -delete 2> /dev/null || return 0
   fi
-  ! aged "$dir/token" "$DAY_MINUTES" || rm -f -- "${dir:?}"/token
-  find "$dir" -maxdepth 0 -type d -empty -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
+  [[ -e "$dir" ]] || rm -f -- "$lock"
 }
 
 pruned_tasks() {
   local tasks="$HERE/tasks" rel id
   find "$HERE/tmp" -maxdepth 1 -type f ! -name 'open-*.lock' -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
+  while IFS= read -r id; do
+    [[ "$id" =~ ^open-([1-9][0-9]{0,15})\.lock$ ]] || continue
+    id="${BASH_REMATCH[1]}"
+    [[ -d "$tasks/$id" ]] || ( pruned_task "$id" )
+  done < <(find "$HERE/tmp" -maxdepth 1 -type f -name 'open-*.lock' -mmin +"$DAY_MINUTES" -printf '%f\n')
   find "$HERE" -maxdepth 3 -type f -name '*.part.*' -mmin +"$DAY_MINUTES" -delete 2> /dev/null || true
   find "$HERE" -mindepth 1 -maxdepth 1 -type d -name '.release-*' -mmin +"$DAY_MINUTES" -exec rm -rf -- {} + 2> /dev/null || true
   while IFS= read -r rel; do

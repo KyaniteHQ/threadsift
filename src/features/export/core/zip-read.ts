@@ -1,3 +1,4 @@
+import { ClassifiedError } from "../../../core/contract/classified-error.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { readExactly } from "../../../core/kernel/capped.ts";
 import { crc32 } from "./crc32.ts";
@@ -5,12 +6,9 @@ import { LOCAL_HEADER_BYTES, LOCAL_SIGNATURE } from "./zip.ts";
 
 export type ZipFault = "malformed" | "unsupported-method" | "bad-name" | "bad-checksum";
 
-export class ZipRefused extends Error {
-  readonly fault: ZipFault;
-
-  constructor(fault: ZipFault, message: string) {
-    super(message);
-    this.fault = fault;
+export class ZipRefused extends ClassifiedError<ZipFault> {
+  get fault(): ZipFault {
+    return this.detail;
   }
 }
 
@@ -30,6 +28,10 @@ export interface ZipDirectory {
   readonly entries: readonly ZipEntry[];
   readonly offset: number;
   readonly root: string;
+}
+
+export function entryKey(directory: Readonly<ZipDirectory>, entry: Readonly<ZipEntry>): string {
+  return entry.name.slice(directory.root.length + 1);
 }
 
 export function checkedEnd(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 
@@ -144,6 +144,42 @@ describe("the script runs the task commands of one task one at a time and ends e
     assert.equal((await holder).word, "absent");
     assert.deepEqual([ran.word, ran.code], ["failed", 2]);
     assert.match(ran.reasons, /another run held the task for 20 seconds/u);
+  });
+
+  it("keeps the agent token and task credential off child command lines", async () => {
+    const agent = "agent-command-line-canary";
+    const task = { id: 123, token: "task-command-line-canary" };
+    const event = world.folder.event(world.eventOf(task, "related_pick"));
+    const server = await silent();
+    const env = world.env(server.url, agent);
+
+    const childCommands = (pid: string): string[] => {
+      const children = readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").trim();
+      return children
+        .split(/\s+/u)
+        .filter(Boolean)
+        .flatMap((child) =>
+          [readFileSync(`/proc/${child}/cmdline`, "utf8")].concat(childCommands(child)),
+        );
+    };
+
+    const exposed: string[] = [];
+    const runs = [["check"], ["task-open", event]].map((args) => world.folder.launched(args, env));
+    try {
+      await until(() => server.open() === runs.length, "both curl requests reached the listener");
+      for (const running of runs) {
+        const commands = childCommands(String(running.pid()));
+        assert.ok(commands.some((command) => /(?:^|\/)curl\0/u.test(command)));
+        if (commands.some((command) => command.includes(agent))) exposed.push("agent token");
+        if (commands.some((command) => command.includes(task.token)))
+          exposed.push("task credential");
+      }
+    } finally {
+      for (const running of runs) running.signal("SIGTERM");
+      await server.stop();
+      await Promise.all(runs.map((running) => running.ran));
+    }
+    assert.deepEqual(exposed, [], "credentials found in child command lines");
   });
 
   const stopping = (signal: NodeJS.Signals, code: number) =>

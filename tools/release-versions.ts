@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
@@ -6,9 +7,13 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const TAG_PREFIX = "v";
 export const FIRST_STABLE = "1.0.0";
 
-const NUMBER = String.raw`0|[1-9]\d{0,14}`;
+const MAX_DIGITS = Number(
+  readFileSync(new URL("./release-number-digits", import.meta.url), "utf8"),
+);
+const POSITIVE = `[1-9][0-9]{0,${MAX_DIGITS - 1}}`;
+const NUMBER = `0|${POSITIVE}`;
 const SEMVER = new RegExp(
-  `^(?<major>${NUMBER})\\.(?<minor>${NUMBER})\\.(?<patch>${NUMBER})(?:-rc\\.(?<rc>[1-9]\\d{0,14}))?$`,
+  `^(?<major>${NUMBER})\\.(?<minor>${NUMBER})\\.(?<patch>${NUMBER})(?:-rc\\.(?<rc>${POSITIVE}))?$`,
   "u",
 );
 

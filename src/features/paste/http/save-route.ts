@@ -7,7 +7,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { ITEM_CAP, access } from "../../../http/access.ts";
 import { savedView } from "../../../http/item-view.ts";
 import {
-  PASTE_DIGEST_SCOPE,
+  PASTE_SCOPES,
   accessNote,
   accessRefusals,
   budgetRefusal,
@@ -16,7 +16,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { refusing } from "../../../http/refusals.ts";
-import { callerOf, requirePasteScopes } from "../../../http/token-scopes.ts";
+import { callerOf, heldScopes, requirePasteScopes } from "../../../http/token-scopes.ts";
 import { refusalOf } from "../core/paste-refusal.ts";
 import { paste } from "../core/paste.ts";
 import {
@@ -31,10 +31,10 @@ const saveItemRoute = createRoute({
   method: "post",
   path: "/api/items",
   middleware: SAVE_ITEM,
-  description: `${SAVE_ITEM_DESCRIPTION} ${accessNote(SAVE_ITEM, PASTE_DIGEST_SCOPE)}`,
+  description: `${SAVE_ITEM_DESCRIPTION} ${accessNote(SAVE_ITEM, PASTE_SCOPES)}`,
   request: { body: jsonRequest(SaveItemRequestSchema) },
   responses: {
-    ...accessRefusals(SAVE_ITEM, PASTE_DIGEST_SCOPE),
+    ...accessRefusals(SAVE_ITEM, PASTE_SCOPES),
     ...budgetRefusal("Nothing is saved.", BudgetRefusalSchema),
     201: jsonBody(
       SavedItemResponseSchema,
@@ -60,7 +60,13 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
 
     requirePasteScopes(c, digest !== undefined);
 
-    const saved = await paste(ports, url, callerOf(c), { digest, content, page, fill });
+    const saved = await paste(ports, url, callerOf(c), {
+      digest,
+      content,
+      page,
+      fill,
+      policy: heldScopes(c).includes("delete") ? "replace" : "only-without-content",
+    });
 
     if (saved.kind !== "saved") return refusing(c, refusalOf(saved));
 

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 
 import type { AiRefused } from "../../src/core/contract/ai-contract.ts";
 import {
+  keyOptional,
   GROK_BOT_PROVIDER,
   PROVIDERS,
   type Provider,
@@ -109,8 +110,12 @@ function signedOutText(view: Readonly<AiView>, provider: Provider): string | nul
     : null;
 }
 
-function saveUnavailable(view: Readonly<AiView>, provider: Provider): string | null {
-  if (!isKeyless(provider) && !view.secretReady) return AI_TEXT["secret-missing"];
+function saveUnavailable(
+  view: Readonly<AiView>,
+  provider: Provider,
+  { needsSecret }: Readonly<{ needsSecret: boolean }>,
+): string | null {
+  if (needsSecret && !isKeyless(provider) && !view.secretReady) return AI_TEXT["secret-missing"];
 
   return signedOutText(view, provider);
 }
@@ -122,7 +127,9 @@ function verifyUnavailable(view: Readonly<AiView>): string | null {
 
   if (holdsUnreadableKey(view)) return AI_TEXT.keyUnreadable;
 
-  return saveUnavailable(view, settings.provider);
+  return saveUnavailable(view, settings.provider, {
+    needsSecret: !("keySet" in settings) || !keyOptional(settings.provider) || settings.keySet,
+  });
 }
 
 function useVerify(view: AiView, { run, refuse }: Readonly<Pick<AiPhase, "run" | "refuse">>) {
@@ -160,17 +167,18 @@ function savedKeyOf(
 
   if (settings === null || !("keySet" in settings) || !settings.keySet) return "none";
 
-  if (holdsUnreadableKey(view)) return "unreadable";
-
   const family = PROVIDERS[form.provider];
   const baseUrl = "baseUrl" in family.fields ? form.baseUrl : family.url;
 
-  return keyApplies(settings, { provider: form.provider, baseUrl }) ? "applies" : "changed";
+  if (!keyApplies(settings, { provider: form.provider, baseUrl })) return "changed";
+
+  return holdsUnreadableKey(view) ? "unreadable" : "applies";
 }
 
 function useSave(
   view: AiView,
   fields: ReturnType<typeof useAiFields>,
+  unavailable: string | null,
   { run, refuse, clear }: Readonly<Pick<AiPhase, "run" | "refuse" | "clear">>,
   saved: (view: AiView) => void,
 ) {
@@ -178,8 +186,6 @@ function useSave(
     provider,
     key: { clear: clearKey },
   } = fields;
-  const unavailable = saveUnavailable(view, provider);
-
   const submit = useCallback(() => {
     if (unavailable !== null) {
       refuse(unavailable);
@@ -221,9 +227,13 @@ export function useAiForm(view: AiView, saved: (value: AiView) => void) {
   const { provider, baseUrl } = fields;
 
   const { verifyNow, verifyBlocked, verifyHint } = useVerify(view, flow);
-  const { submit, saveBlocked } = useSave(view, fields, flow, saved);
   const connect = useConnect(view, fields, flow);
   const savedKey = savedKeyOf(view, { provider, baseUrl: baseUrl.value });
+  const unavailable = saveUnavailable(view, provider, {
+    needsSecret: !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",
+  });
+
+  const { submit, saveBlocked } = useSave(view, fields, unavailable, flow, saved);
 
   return {
     fields,

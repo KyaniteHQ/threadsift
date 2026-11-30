@@ -10,7 +10,11 @@ import {
   REVALIDATED_HEADERS,
 } from "../../http/web-headers.ts";
 
-export function webRoutes(builtWebApp: string): Hono {
+interface WebEnv {
+  Variables: { staticFile?: string };
+}
+
+export function webRoutes(builtWebApp: string): Hono<WebEnv> {
   const webRoot = relative(process.cwd(), builtWebApp);
   const hashedAssetsDir = join(webRoot, "assets") + sep;
   const documentFile = join(webRoot, "index.html");
@@ -21,15 +25,26 @@ export function webRoutes(builtWebApp: string): Hono {
     return path === documentFile ? DOCUMENT_HEADERS : REVALIDATED_HEADERS;
   }
 
-  function onFound(path: string, context: Context): void {
-    for (const [name, value] of Object.entries(headersOf(path))) context.header(name, value);
+  function onFound(path: string, context: Context<WebEnv>): void {
+    context.set("staticFile", path);
   }
 
   const files = serveStatic({ root: webRoot, onFound });
   const document = serveStatic({ root: webRoot, path: "index.html", onFound });
-  const routes = new Hono();
+  const routes = new Hono<WebEnv>();
 
   routes.get("/index.html", (context) => context.redirect("/", 307));
+
+  routes.use("*", async (context, next) => {
+    await next();
+    const path = context.get("staticFile");
+
+    if (path !== undefined) {
+      for (const [name, value] of Object.entries(headersOf(path))) {
+        context.res.headers.set(name, value);
+      }
+    }
+  });
 
   routes.get("/_headers", (context, next) => document(context, next));
 

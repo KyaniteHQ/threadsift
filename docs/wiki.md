@@ -7,7 +7,7 @@ The wiki is the set of records the agent keeps beside the Items: the Topic pages
 - [Related Items](#related-items)
 - [The Log](#the-log)
 
-The [Vault mirror](architecture/vault-mirror.md) writes the Topic pages, the Index and the Log as Markdown. The vault's Log links to UTC month notes. Item notes link to their Topic pages and Related Items. A Topic page note lists all current Known disagreements, while the app shows the most recent 20.
+The [Vault mirror](architecture/vault-mirror.md) writes the Topic pages, the Index and the Log as Markdown. The vault's Log links to UTC month notes. Item notes link to their Topic pages and Related Items. The overview in a Topic page note links citations to the corresponding Item notes and omits unresolved marks. A Topic page note lists all current Known disagreements, while the app shows the most recent 20.
 
 ## Topic pages
 

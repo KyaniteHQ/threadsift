@@ -1,11 +1,16 @@
-import { type SQL, and, getTableColumns, sql } from "drizzle-orm";
+import { type SQL, and, eq, getTableColumns, sql } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
+import {
+  MISSING_TOPIC_LINKS,
+  RESTORE_BIND_BYTES,
+} from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
-import { type Row, rowsOf } from "./restore-lines.ts";
+import { topics, restoreRuns } from "../../../core/kernel/schema.ts";
+import type { Row } from "./restore-lines.ts";
 import { type TableSpec, tableSpec } from "./restore-registry.ts";
+import { tallied } from "./restore-unit.ts";
 
 const ROW = sql.raw("r");
 
@@ -77,9 +82,7 @@ function sourceOf(rows: readonly Readonly<Row>[]): Source {
     : jsonSource(json);
 }
 
-export function insertRows(db: Database, spec: Readonly<TableSpec>, lines: readonly Uint8Array[]) {
-  const source = sourceOf(rowsOf(lines));
-
+function inserting(db: Database, spec: Readonly<TableSpec>, source: Readonly<Source>) {
   const rows = db
     .select(selected(spec, source))
     .from(source.from)
@@ -102,6 +105,36 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, lines: reado
         .map(([key, column]) => [key, sql.raw(`excluded.${column.name}`)]),
     ),
   });
+}
+
+export function insertRows(
+  db: Database,
+  runId: number,
+  spec: Readonly<TableSpec>,
+  records: readonly Row[],
+) {
+  const source = sourceOf(records);
+  const ids =
+    spec.name === "items" || spec.name === "log_entries"
+      ? records.flatMap((row) => (row["topic_id"] === null ? [] : [row["topic_id"]]))
+      : [];
+  if (ids.length === 0) return [inserting(db, spec, source)];
+
+  const missing = sql`(select count(*) from json_each(${JSON.stringify(ids)}) where value not in (select ${topics.id} from ${topics}))`;
+  const optionalTopic: Source = {
+    from: source.from,
+    get: (name) =>
+      name === "topic_id"
+        ? sql`(select ${topics.id} from ${topics} where ${topics.id} = ${source.get(name)})`
+        : source.get(name),
+  };
+  return [
+    db
+      .update(restoreRuns)
+      .set({ dropped: tallied("dropped", MISSING_TOPIC_LINKS, missing) })
+      .where(eq(restoreRuns.id, runId)),
+    inserting(db, spec, optionalTopic),
+  ];
 }
 
 export function knownTable(name: string): TableSpec {

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
@@ -6,13 +6,14 @@ import {
   CountsSchema,
   KEPT_HIGHLIGHTS,
   MISSING_FILES,
+  MISSING_TOPIC_LINKS,
   RESTORED_FILES,
   type RestoreStatus,
   COPY_RESTORE_PHASES,
   RESTORE_PARTS_KEEP_MS,
 } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import { type Database, rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -43,20 +44,12 @@ export async function libraryIsEmpty(db: Database): Promise<boolean> {
   return found?.empty === 1;
 }
 
-async function newestRestore(db: Database): Promise<RestoreRow | null> {
-  const [newest] = await db.select().from(restoreRuns).orderBy(desc(restoreRuns.id)).limit(1);
-
-  return newest ?? null;
-}
-
 export async function isNewestRestore(db: Database, id: number): Promise<boolean> {
-  return (await newestRestore(db))?.id === id;
+  return (await rowWithHighestId(db, restoreRuns))?.id === id;
 }
 
-export async function restoreById(db: Database, id: number): Promise<RestoreRow | null> {
-  const [run] = await db.select().from(restoreRuns).where(eq(restoreRuns.id, id));
-
-  return run ?? null;
+export function restoreById(db: Database, id: number): Promise<RestoreRow | null> {
+  return rowById(db, restoreRuns, id);
 }
 
 async function receivedParts(
@@ -101,12 +94,13 @@ function countsOf(run: Readonly<RestoreRow>) {
   const { [RESTORED_FILES]: files = 0, ...restored } = CountsSchema.parse(JSON.parse(run.restored));
 
   const {
+    [MISSING_TOPIC_LINKS]: missingTopicLinks = 0,
     [MISSING_FILES]: missingFiles = 0,
     [KEPT_HIGHLIGHTS]: keptHighlights = 0,
     ...dropped
   } = CountsSchema.parse(JSON.parse(run.dropped));
 
-  return { restored, dropped, files, missingFiles, keptHighlights };
+  return { restored, dropped, files, missingFiles, missingTopicLinks, keptHighlights };
 }
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;
@@ -151,7 +145,7 @@ async function failedStatus(
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
   const libraryEmpty = await libraryIsEmpty(ports.db);
-  const run = await newestRestore(ports.db);
+  const run = await rowWithHighestId(ports.db, restoreRuns);
 
   if (run === null) return { state: "none", libraryEmpty };
 

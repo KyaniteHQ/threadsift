@@ -10,6 +10,16 @@ export type RecordRow = Readonly<Record<string, string | number | null>>;
 
 const FIRST_TABLES = ["topics", "tags"] as const;
 
+const carriedTables = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
+  spec.scope !== "per-item" && spec.scope !== "whole-table"
+    ? [{ table, parent: spec.scope.carriedBy, column: spec.scope.column, columns: spec.columns }]
+    : [],
+);
+
+function carriedBy(table: string) {
+  return carriedTables.find(({ parent }) => parent === table);
+}
+
 const ROW = "__row";
 
 const COUNT = "__count";
@@ -24,7 +34,11 @@ const PageRowSchema = z.record(z.string(), CellSchema);
 
 export const STREAMS: readonly string[] = [
   ...FIRST_TABLES,
-  ...Object.keys(BACKUP_TABLES).filter((name) => !FIRST_TABLES.some((first) => first === name)),
+  ...Object.keys(BACKUP_TABLES).filter(
+    (name) =>
+      !carriedTables.some(({ table }) => table === name) &&
+      !FIRST_TABLES.some((first) => first === name),
+  ),
   ITEM_FILES_STREAM,
 ];
 
@@ -32,14 +46,22 @@ function columnsOf(table: string): readonly string[] {
   return backupTable(table).columns;
 }
 
-export const STREAM_LIST = STREAMS.map((name) =>
-  name === ITEM_FILES_STREAM ? name : `${name}(${columnsOf(name).join(" ")})`,
-).join(",");
+const recordStreams = STREAMS.flatMap((name) => {
+  const carried = carriedBy(name);
+  return carried === undefined ? [name] : [name, carried.table];
+});
 
-function scopeOf(table: string): SQL {
-  return backupTable(table).scope === "per-item-digest-tasks"
-    ? sql`id in (select task_id from digests)`
-    : sql`1`;
+export const STREAM_LIST = recordStreams
+  .map((name) => (name === ITEM_FILES_STREAM ? name : `${name}(${columnsOf(name).join(" ")})`))
+  .join(",");
+
+function fieldsOf(table: string, columns: readonly string[]) {
+  return Object.fromEntries(
+    columns.map((name) => [
+      name,
+      sql`${sql.identifier(table)}.${sql.identifier(name)}`.as(`${table}_${name}`),
+    ]),
+  );
 }
 
 function identifiers(names: readonly string[]): SQL {
@@ -58,9 +80,20 @@ function sizeOf(columns: readonly string[]): SQL {
 
 interface TablePage {
   readonly rows: readonly RecordRow[];
+  readonly carried: { readonly table: string; readonly rows: readonly RecordRow[] } | null;
   readonly first: number;
   readonly last: number;
   readonly done: boolean;
+}
+
+function carriedRows(records: readonly { readonly parent?: unknown }[]): readonly RecordRow[] {
+  const parents = new Map<number, RecordRow>();
+  for (const record of records) {
+    const row = PageRowSchema.parse(record.parent);
+    const id = z.number().safeParse(row["id"]);
+    if (id.success) parents.set(id.data, row);
+  }
+  return [...parents.entries()].toSorted(([a], [b]) => a - b).map(([, row]) => row);
 }
 
 export async function tablePage(
@@ -70,25 +103,37 @@ export async function tablePage(
 ): Promise<TablePage> {
   const columns = columnsOf(table);
 
-  const windowed = sql`select ${identifiers(columns)}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${sizeOf(columns)} as ${sql.identifier(OWN)} from ${sql.identifier(table)} where ${scopeOf(table)} and rowid > ${after} order by rowid limit ${limit})`;
+  const carried = carriedBy(table);
+  const bytes =
+    carried === undefined
+      ? sizeOf(columns)
+      : sql`${sizeOf(columns)} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
+  const windowed = sql`select ${identifiers(columns)}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
 
-  const fields = Object.fromEntries(
-    [...columns, ROW, COUNT].map((name) => [name, sql`${sql.identifier(name)}`]),
-  );
+  const paged = sql`(${windowed}) as paged`;
+  const source =
+    carried === undefined
+      ? paged
+      : sql`${paged} left join ${sql.identifier(carried.table)} on ${sql.identifier(carried.table)}.id = paged.${sql.identifier(carried.column)}`;
+  const rowFields = fieldsOf("paged", [...columns, ROW, COUNT]);
+  const selection =
+    carried === undefined
+      ? { row: rowFields }
+      : { row: rowFields, parent: fieldsOf(carried.table, carried.columns) };
+  const page = db
+    .select(selection)
+    .from(source)
+    .where(sql`${sql.identifier(RUNNING)} - ${sql.identifier(OWN)} < ${budget}`)
+    .orderBy(sql`paged.${sql.identifier(ROW)}`);
 
-  const found = z.array(PageRowSchema).parse(
-    await db
-      .select(fields)
-      .from(sql`(${windowed}) as paged`)
-      .where(sql`${sql.identifier(RUNNING)} - ${sql.identifier(OWN)} < ${budget}`)
-      .orderBy(sql`${sql.identifier(ROW)}`),
-  );
-
+  const records = carried === undefined ? await page : (await db.batch([page]))[0];
+  const found = records.map(({ row }) => PageRowSchema.parse(row));
   const first = z.number().safeParse(found.at(0)?.[ROW]);
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
 
   return {
+    carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
     rows: found.map((row) =>
       Object.fromEntries(Object.entries(row).filter(([name]) => name !== ROW && name !== COUNT)),
     ),

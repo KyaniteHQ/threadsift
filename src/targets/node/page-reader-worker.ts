@@ -1,7 +1,9 @@
 import { parentPort } from "node:worker_threads";
 
+import type { PageRequest } from "../../core/kernel/page-reader.ts";
+import { PageUnreadable } from "../../core/kernel/page-unreadable.ts";
 import { answerPage } from "../../features/fetch/core/page-answer.ts";
-import type { Reply, RequestMessage } from "./page-reader-protocol.ts";
+import type { Reply } from "./page-reader-protocol.ts";
 
 if (parentPort === null) {
   throw new Error("the page reader runs only as a worker thread");
@@ -14,16 +16,16 @@ function send(answer: Readonly<Reply>): void {
   parent.postMessage(answer);
 }
 
-async function reply(request: Readonly<RequestMessage>): Promise<void> {
+async function reply(request: Readonly<PageRequest>): Promise<void> {
   try {
-    send({ id: request.id, ok: true, value: await answerPage(request) });
+    send({ ok: true, value: await answerPage(request) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "the page could not be read";
 
-    send({ id: request.id, ok: false, message });
+    send({ ok: false, unreadable: error instanceof PageUnreadable, message });
   }
 }
 
-parent.on("message", (message: RequestMessage) => {
+parent.on("message", (message: PageRequest) => {
   void reply(message);
 });

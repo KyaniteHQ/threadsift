@@ -1,6 +1,7 @@
 import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
 import {
+  keyOptional,
   AI_URL_MAX,
   AI_EFFORT_MAX,
   AI_MODEL_MAX,
@@ -137,10 +138,6 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
 }
 
-function keyHelp(provider: Provider): string {
-  return "baseUrl" in PROVIDERS[provider].fields ? AI_TEXT.keyHelpUrl : AI_TEXT.keyHelp;
-}
-
 function helpFor(
   name: keyof typeof FIELD_KINDS,
   fields: Fields,
@@ -149,7 +146,8 @@ function helpFor(
   if (name === "effort")
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
 
-  if (name === "key") return savedKey === "unreadable" ? undefined : keyHelp(fields.provider);
+  if (name === "key")
+    return savedKey === "unreadable" || keyOptional(fields.provider) ? undefined : AI_TEXT.keyHelp;
 
   if (name === "model") return modelHelp(fields);
 
@@ -245,7 +243,12 @@ export function AiFields({
       : PROVIDERS[fields.provider].names.filter((name) => name !== "effort" || effortShown(fields));
   const kinds = names.map((name) => ({
     name,
-    kind: kindFor(name, fields.provider, publicOnly, savedKey !== "applies"),
+    kind: kindFor(
+      name,
+      fields.provider,
+      publicOnly,
+      savedKey !== "applies" && (!keyOptional(fields.provider) || savedKey === "unreadable"),
+    ),
   }));
 
   const marked = isMixed(kinds.map(({ kind }) => kind));

@@ -1,11 +1,6 @@
 import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import {
-  FILE_ROUTE,
-  isImageRouteOf,
-  itemFilesPrefix,
-  keyOfFileRoute,
-} from "../../../core/contract/file-keys.ts";
+import { keyOfFileRoute } from "../../../core/contract/file-keys.ts";
 import { collapsed, splitLines } from "../../../core/contract/format.ts";
 import type { Kind, ReadState, Source } from "../../../core/contract/item-contract.ts";
 import {
@@ -22,12 +17,7 @@ import {
   handleOf,
 } from "../../../core/contract/reader-text.ts";
 import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
-import {
-  inlineImage,
-  mayHoldDestination,
-  rewriteImages,
-  scanMarkdown,
-} from "../../../core/kernel/markdown-images.ts";
+import { noteMarkdown } from "./note-markdown.ts";
 
 const SLUG_CODE_POINTS = 80;
 
@@ -67,6 +57,7 @@ export interface ItemNoteInput {
   readonly highlights: readonly NoteHighlight[];
   readonly note: string | null;
   readonly postText: string | null;
+  readonly storedImages: readonly string[];
   readonly comments: readonly CommentNode[];
 }
 
@@ -123,7 +114,11 @@ function depthPrefix(depth: number): string {
   return `${markers(depth + 1)} `;
 }
 
-function commentLines(node: Readonly<CommentNode>, source: Source): string[] {
+function commentLines(
+  node: Readonly<CommentNode>,
+  source: Source,
+  render: (body: string) => string,
+): string[] {
   const prefix = depthPrefix(node.depth);
 
   if (node.kind !== "comment") {
@@ -136,38 +131,25 @@ function commentLines(node: Readonly<CommentNode>, source: Source): string[] {
 
   return [
     ...(handle === "" ? [] : [`${prefix}**${plainMarkdown(handle)}**`, markers(node.depth + 1)]),
-    ...splitLines(node.body).map((line) => (line === "" ? markers(node.depth + 1) : prefix + line)),
+    ...splitLines(render(node.body)).map((line) =>
+      line === "" ? markers(node.depth + 1) : prefix + line,
+    ),
   ];
 }
 
-function commentSection(nodes: readonly CommentNode[], source: Source): string[] {
+function commentSection(
+  nodes: readonly CommentNode[],
+  source: Source,
+  render: (body: string) => string,
+): string[] {
   if (nodes.length === 0) return [];
 
   const lines = nodes.flatMap((node, at) => [
     ...(at === 0 ? [] : [markers(node.depth)]),
-    ...commentLines(node, source),
+    ...commentLines(node, source, render),
   ]);
 
   return [`## ${COMMENTS_TITLE}`, "", ...lines, ""];
-}
-
-function imagesBesideNote(text: string, itemId: number, omittedImages: readonly string[]): string {
-  if (!mayHoldDestination(text, FILE_ROUTE + itemFilesPrefix(itemId))) return text;
-
-  const { images } = scanMarkdown(text, false);
-
-  return rewriteImages(
-    text,
-    images
-      .filter(({ destination }) => isImageRouteOf(destination, itemId))
-      .map((image) => {
-        const key = keyOfFileRoute(image.destination) ?? "";
-        return {
-          image,
-          text: omittedImages.includes(key) ? "" : inlineImage(image, key.split("/").at(-1) ?? ""),
-        };
-      }),
-  );
 }
 
 interface ItemNoteOptions {
@@ -180,6 +162,15 @@ export function itemNote(
   { links, omittedImages }: ItemNoteOptions,
 ): string {
   const postText = input.postText === null || input.postText.trim() === "" ? null : input.postText;
+
+  const images = new Map(
+    input.storedImages.map((key) => [
+      key,
+      omittedImages.includes(key) ? null : key.split("/").at(-1),
+    ]),
+  );
+  const render = (text: string) =>
+    noteMarkdown(text, (url) => images.get(keyOfFileRoute(url) ?? ""));
 
   const body = [
     `# ${titleOf(input)}`,
@@ -194,15 +185,8 @@ export function itemNote(
     ),
     ...section(HIGHLIGHTS_TITLE, input.highlights.map(highlightLines)),
     ...(input.note === null ? [] : [`## ${NOTE_TITLE}`, "", plainMarkdown(input.note), ""]),
-    ...(postText === null
-      ? []
-      : [
-          `## ${SECTION_TITLES[input.kind]}`,
-          "",
-          imagesBesideNote(postText, input.id, omittedImages),
-          "",
-        ]),
-    ...commentSection(input.comments, input.source),
+    ...(postText === null ? [] : [`## ${SECTION_TITLES[input.kind]}`, "", render(postText), ""]),
+    ...commentSection(input.comments, input.source, render),
   ];
 
   return `${frontMatter(input)}\n\n${body.join("\n").trimEnd()}\n`;

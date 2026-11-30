@@ -5,6 +5,7 @@ import {
 } from "../../../core/contract/ai-contract.ts";
 import type { AiSettingsInput } from "../../../core/contract/ai-settings-contract.ts";
 import {
+  keyOptional,
   PROVIDERS,
   type ProviderOf,
   hasKind,
@@ -48,6 +49,23 @@ async function nextCliSettings(
   } as const;
 }
 
+async function nextSealedKey(
+  sealer: Sealer | null,
+  input: Readonly<Extract<ModelSettingsInput, { provider: ProviderOf<"http"> }>>,
+  sealed: string | null,
+): Promise<{ sealedKey: string } | AiRefused> {
+  if (keyOptional(input.provider) && input.key === undefined && sealed === null)
+    return { sealedKey: "" };
+
+  if (sealer === null) return refusedAi("secret-missing");
+
+  if (input.key === undefined && sealed === null) return refusedAi("key-needed");
+
+  const key = input.key ?? (sealed === null ? null : await sealer.open(sealed));
+
+  return key === null ? refusedAi("secret-missing") : { sealedKey: await sealer.seal(key) };
+}
+
 export async function nextSettings(
   ports: AiPorts,
   { sealer, saved }: Readonly<{ sealer: Sealer | null; saved: Stored | undefined }>,
@@ -58,8 +76,6 @@ export async function nextSettings(
 
   if (hasKind("cli", input)) return nextCliSettings(ports, { ...input, kind: "cli" }, saved);
 
-  if (sealer === null) return refusedAi("secret-missing");
-
   const baseUrl =
     "baseUrl" in input ? withoutTrailingSlashes(input.baseUrl) : PROVIDERS[input.provider].url;
 
@@ -67,17 +83,15 @@ export async function nextSettings(
 
   const sealed = sealedKeyFor(saved, { provider: input.provider, baseUrl });
 
-  if (input.key === undefined && sealed === null) return refusedAi("key-needed");
+  const credential = await nextSealedKey(sealer, input, sealed);
 
-  const key = input.key ?? (sealed === null ? null : await sealer.open(sealed));
-
-  if (key === null) return refusedAi("secret-missing");
+  if ("kind" in credential) return credential;
 
   return {
     provider: input.provider,
     model: input.model,
     baseUrl,
-    sealedKey: await sealer.seal(key),
+    ...credential,
     effort: "effort" in input ? (input.effort ?? null) : null,
     cliChoice: "custom",
   } as const;

@@ -9,7 +9,14 @@ import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { COMMENT_COUNT_COLUMNS, FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
-import { type ItemFilters, countQueries, filterCounts, itemConditions } from "./item-filters.ts";
+import {
+  type ItemFilters,
+  type ItemScope,
+  countQueries,
+  filterCounts,
+  itemConditions,
+  listScope,
+} from "./item-filters.ts";
 
 const VIEW_INPUT_COLUMNS = {
   ...DIGEST_SOURCE_COLUMNS,
@@ -81,7 +88,7 @@ export async function itemWhere(db: Database, at: SQL): Promise<ListedItemRow | 
 
 function pageQuery(
   db: Database,
-  filters: Readonly<ItemFilters>,
+  filters: Readonly<ItemScope>,
   cursor: Readonly<ItemCursor> | null,
 ) {
   const after =
@@ -100,16 +107,18 @@ export async function listItems(
   filters: Readonly<ItemFilters>,
   cursor: Readonly<ItemCursor> | null,
 ) {
+  const scope = await listScope(db, filters, { withCounts: cursor === null });
+
   if (cursor !== null) {
     return {
-      ...pageTail(await pageQuery(db, filters, cursor), PAGE_SIZE, formatCursor),
+      ...pageTail(await pageQuery(db, scope, cursor), PAGE_SIZE, formatCursor),
       counts: null,
     };
   }
 
   const [rows, ...counted] = await db.batch([
-    pageQuery(db, filters, null),
-    ...countQueries(db, filters),
+    pageQuery(db, scope, null),
+    ...countQueries(db, scope),
   ]);
 
   return { ...pageTail(rows, PAGE_SIZE, formatCursor), counts: filterCounts(counted) };

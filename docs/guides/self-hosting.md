@@ -6,6 +6,7 @@ Start a container Instance with the [README's container instructions](../../READ
 
 - [Pick an image tag](#pick-an-image-tag)
 - [Keep the secret key](#keep-the-secret-key)
+- [Clear a password or setup lock](#clear-a-password-or-setup-lock)
 - [Reach it from other devices](#reach-it-from-other-devices)
 - [Mount an Obsidian vault](#mount-an-obsidian-vault)
 - [Deploy with the Cloudflare button](#deploy-with-the-cloudflare-button)
@@ -37,6 +38,22 @@ When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the keys it
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 
+## Clear a password or setup lock
+
+Clear only the row for the action you need. Use `setup` for first-run setup, `reset` for a password reset, or `login` for sign-in and the signed-in owner's password change.
+
+For a container, open the data volume's existing database with SQLite on the host. Set `db` to the mounted database's path (inside the image it is `/data/threadsift.db`). This example clears the sign-in lock and prints the kind it cleared.
+
+```sh
+sqlite3 -ifexists "$db" "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
+```
+
+For Cloudflare, run Wrangler with the Instance's configuration and its D1 binding. Use `--remote` for the deployed Instance or `--local` for a local development database.
+
+```sh
+pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
+```
+
 ## Reach it from other devices
 
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
@@ -64,7 +81,7 @@ Use a GitHub account, `openssl`, and a Cloudflare account on the Workers Paid pl
 3. Select **Create private Git repository**.
 4. Run `openssl rand -hex 32` and paste the result into `THREADSIFT_SECRET_KEY`. Keep a private backup of the key for the lifetime of the Instance.
 5. Run `openssl rand -hex 16` and paste the result into `SETUP_CODE`.
-6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the build finishes, open the Worker URL. Enter the code on the setup page and choose an owner password.
+6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the deploy succeeds, open the Worker URL. Enter the code on the setup page and choose an owner password.
 7. [Set up updates](#update-a-cloudflare-copy).
 
 ### Fix an expired GitHub authorization
@@ -91,7 +108,7 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm exec wrangler login
    ```
 
-3. Turn on R2 in that account. The deploy command creates the D1 database, R2 bucket and Queue that the Worker configuration names, and applies the D1 migrations.
+3. Turn on R2 in that account. The deploy command builds the web app and checks the Worker bundle locally. It then creates the D1 database if needed, applies pending migrations, and deploys the Worker. Wrangler provisions the R2 bucket and Queue during deployment.
 4. Create the secrets file outside the checkout. This command stops if the file already exists.
 
    ```sh

@@ -8,6 +8,7 @@ import { plainMarkdown } from "../../../core/kernel/markdown-escape.ts";
 import { digests, items, topicPages, topics } from "../../../core/kernel/schema.ts";
 import { disagreementPage } from "../../wiki/core/known-disagreements.ts";
 import { topicIndexRows } from "../../wiki/core/topic-index.ts";
+import { citedTitles } from "../../wiki/core/topic-lookup.ts";
 import {
   WIKI_PAGE_ROWS,
   itemWikiLink,
@@ -35,7 +36,7 @@ export async function* topicLines(db: Database, topicId: number): AsyncGenerator
 
   if (topic === undefined) return;
 
-  yield topicWikiHeader(topic);
+  yield topicWikiHeader(topic, await citedTitles(db, topicId, topic.overview));
 
   yield* linesOf(
     (cursor: { readonly at: number; readonly id: number } | null) =>

@@ -74,6 +74,8 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(settled.digestTopic, DIGEST.topic);
     assert.ok((await listed("")).includes(saved.id));
     assert.deepEqual(await listed(`?q=${SECRET_WORD}`), [saved.id]);
+    assert.deepEqual(await listed("?q=a%20quok"), [saved.id]);
+    assert.deepEqual(await listed("?q=q"), []);
     assert.deepEqual(await listed("?q=unmentioned"), []);
 
     const reader = await instance.detail(saved.id);

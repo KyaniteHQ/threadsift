@@ -1,8 +1,9 @@
-export class VaultNoteFailure extends Error {
-  readonly reason: "file-missing" | "file-changed" | "file-too-large" | "log-unreadable";
+import { ClassifiedError } from "./classified-error.ts";
 
-  constructor(reason: VaultNoteFailure["reason"]) {
-    super(reason);
-    this.reason = reason;
+type VaultNoteReason = "file-missing" | "file-changed" | "file-too-large" | "log-unreadable";
+
+export class VaultNoteFailure extends ClassifiedError<VaultNoteReason> {
+  get reason(): VaultNoteReason {
+    return this.detail;
   }
 }

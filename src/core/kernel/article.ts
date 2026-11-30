@@ -5,10 +5,11 @@ import { z } from "zod";
 import type { EmbedLink } from "../contract/article-embed-links.ts";
 import { baseOf, replaceMedia, retainedVideos } from "../contract/article-media.ts";
 import { collapsed } from "../contract/format.ts";
-import { MIN_ARTICLE_WORDS } from "../contract/limits.ts";
+import { MAX_ARTICLE_DEPTH, MAX_ARTICLE_IMAGES, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { projectText } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
+import { PageUnreadable } from "./page-unreadable.ts";
 
 const ArticleReadingSchema = z.object({
   title: z.string(),
@@ -85,8 +86,30 @@ function assembled({
   };
 }
 
+function checkPageStructure(document: Document): void {
+  let images = 0;
+
+  function visit(parent: Document | Element, depth: number): void {
+    for (
+      let element = parent.firstElementChild;
+      element !== null;
+      element = element.nextElementSibling
+    ) {
+      if (element.localName.toLowerCase() === "img") images += 1;
+
+      if (depth > MAX_ARTICLE_DEPTH || images > MAX_ARTICLE_IMAGES) throw new PageUnreadable();
+
+      visit(element, depth + 1);
+    }
+  }
+
+  visit(document, 1);
+}
+
 export async function readArticle(html: string, url: string): Promise<ArticleReading> {
   const { document } = parseHTML(html);
+  checkPageStructure(document);
+
   const pageTitle = titleIn(document);
   const linked = replaceMedia(document, baseOf(document, url));
 

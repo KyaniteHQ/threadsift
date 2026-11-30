@@ -14,8 +14,8 @@ import {
   handleOf,
 } from "../../src/core/contract/reader-text.ts";
 import { useCommentFold } from "./comment-fold.ts";
-import { type Branch, nest } from "./comment-nesting.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
+import { LoadComments } from "./LoadComments.tsx";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { PostTextView } from "./post-text-module.ts";
 import {
@@ -29,6 +29,7 @@ import {
   isSameHandle,
   scoreLabel,
 } from "./reader-text.ts";
+import { type Branch, useCommentPages } from "./use-comment-pages.ts";
 
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
@@ -181,30 +182,36 @@ function classesOf(node: Readonly<CommentNode>, first: boolean): string {
 
 function Branches({
   branches,
+  load,
   owner,
   first,
 }: Readonly<{
   branches: readonly Branch[];
+  load: (id: string) => void;
   owner: Readonly<Pick<Item, "author" | "source">>;
   first: boolean;
 }>) {
   return (
     <ol role="list" className="tree">
-      {branches.map(({ node, replies }, index) => (
+      {branches.map(({ node, deferred, replies }, index) => (
         <li
           key={node.id}
           className={classesOf(node, first && index === 0)}
           style={depthStyle(node.depth)}
         >
-          <div className="cm-row">
-            <Node
-              node={node}
-              source={owner.source}
-              op={node.kind === "comment" && isSameHandle(node.author, owner.author)}
-            />
+          <div className="cm-row" tabIndex={-1}>
+            {deferred ? (
+              <LoadComments id={node.id} load={load} />
+            ) : (
+              <Node
+                node={node}
+                source={owner.source}
+                op={node.kind === "comment" && isSameHandle(node.author, owner.author)}
+              />
+            )}
           </div>
           {replies.length === 0 ? null : (
-            <Branches branches={replies} owner={owner} first={false} />
+            <Branches load={load} branches={replies} owner={owner} first={false} />
           )}
         </li>
       ))}
@@ -247,7 +254,7 @@ function CommentTree({
   section: { counts, note, needsProvider },
   nodes,
 }: Readonly<{ item: Item; section: Section; nodes: readonly CommentNode[] }>) {
-  const branches = nest(nodes);
+  const { branches, load } = useCommentPages(nodes, item.id);
 
   return (
     <section className="rd-comments">
@@ -259,7 +266,9 @@ function CommentTree({
       </div>
       {note === null ? null : <p className="rd-note">{note}</p>}
       {needsProvider ? <PlaceLink to="ai-settings" /> : null}
-      {branches.length === 0 ? null : <Branches branches={branches} owner={item} first />}
+      {branches.length === 0 ? null : (
+        <Branches load={load} branches={branches} owner={item} first />
+      )}
     </section>
   );
 }
@@ -274,6 +283,6 @@ export function Comments({ item, detail }: Readonly<{ item: Item; detail: ItemDe
   const section = sectionOf(detail.comments.view);
 
   return section === null ? null : (
-    <CommentTree item={item} section={section} nodes={detail.comments.nodes} />
+    <CommentTree key={item.id} item={item} section={section} nodes={detail.comments.nodes} />
   );
 }

@@ -2,10 +2,10 @@ import type { CliRunner } from "../../core/kernel/ai-runtime.ts";
 import type { LoadedFetcher } from "../../core/kernel/fetcher.ts";
 import { CAPACITY } from "./capacity.ts";
 import { type ClaudeEnvironment, claudeCode } from "./claude-code.ts";
-import { Slots } from "./cli-slots.ts";
 import { type CodexEnvironment, codexCli } from "./codex-cli.ts";
 import { loadFetchers } from "./fetcher-modules.ts";
 import { type GrokEnvironment, type StoppableXFetcher, grokXFetcher } from "./grok-x.ts";
+import { Slots } from "./slots.ts";
 
 export interface OperatorCodeOptions {
   readonly claude: Readonly<ClaudeEnvironment>;

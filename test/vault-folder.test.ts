@@ -44,8 +44,6 @@ const swept = <Value>(
     isDone,
   );
 
-const none = (left: readonly unknown[]) => left.length === 0;
-
 describe("the Folder Vault mirror writes the library under Threadsift in a mounted folder, and only files it wrote", () => {
   let instance: Instance;
   let vault: string;
@@ -76,7 +74,8 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     instance = await Instance.start();
     await instance.setUp();
     conflicted = await paste(instance, "conflicted", { title: "Conflicted", topic: "Reading" });
-    mirrored = await paste(instance, "mirrored", { title: "Mirrored", topic: "Reading" });
+    const postText = "**a** ![b](c) costs $5 at 50% off!";
+    mirrored = await paste(instance, "mirrored", { title: "Mirrored", postText });
   });
 
   after(async () => {
@@ -169,7 +168,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       "the Item note and the Index are written",
       instance,
       () => absent([noteOf(mirrored), "Threadsift/Index.md"]),
-      none,
+      (paths) => paths.length === 0,
     );
 
     const note = text(noteOf(mirrored));
@@ -183,7 +182,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       "the Topic page and the month Log are written",
       instance,
       () => absent([`${topicPage}.md`, `Threadsift/log/${month}.md`]),
-      none,
+      (paths) => paths.length === 0,
     );
 
     for (const line of [
@@ -192,6 +191,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       'url: "https://example.com/related/mirrored"',
       "## Summary",
       "A short summary.",
+      "**a** [b](<c>) costs $5 at 50% off!",
     ]) {
       assert.ok(note.includes(line), line);
     }

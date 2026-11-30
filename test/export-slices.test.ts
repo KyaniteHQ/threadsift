@@ -188,6 +188,7 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     assert.match(note, /Title of item-0/u);
     assert.match(note, /A short summary\./u);
     assert.match(note, /quartz seam/u);
+    assert.ok(note.includes(String.raw`50% of $5! \#reading \%\%hidden\%\% \=\=marked\=\=`));
     assert.equal(
       linesOf(entryOf(entries, `${root}records/items.1.jsonl`)).length,
       library.ids.length,

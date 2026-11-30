@@ -66,6 +66,8 @@ export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 
 export const RESTORED_FILES = "files";
 
+export const MISSING_TOPIC_LINKS = "missing-topic-links";
+
 export const MISSING_FILES = "missing-files";
 
 export const KEPT_HIGHLIGHTS = "highlights-as-exported";
@@ -196,6 +198,7 @@ export const RUN_COUNTS = {
   dropped: CountsSchema,
   files: WholeCount,
   missingFiles: WholeCount,
+  missingTopicLinks: WholeCount,
   keptHighlights: WholeCount,
 };
 

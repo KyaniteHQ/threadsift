@@ -63,7 +63,7 @@ function contextScore(text: string, selector: Readonly<Selector>, start: number)
   );
 }
 
-export function anchorIn(text: string, selector: Readonly<Selector>): Anchor {
+export function anchorIn(text: string, selector: Readonly<PlacedSelector>): Anchor {
   const starts = occurrences(text, selector.exact);
   const [only] = starts;
 
@@ -74,10 +74,16 @@ export function anchorIn(text: string, selector: Readonly<Selector>): Anchor {
   const scored = starts.map((start) => ({ start, score: contextScore(text, selector, start) }));
   const best = scored.reduce((most, { score }) => Math.max(most, score), 0);
   const top = scored.filter(({ score }) => score === best);
-  const [winner] = top;
+  const [first] = top;
 
-  return top.length === 1 && winner !== undefined
-    ? { status: "attached", start: codePointCount(text, winner.start) }
+  if (top.length === 1 && first !== undefined) {
+    return { status: "attached", start: codePointCount(text, first.start) };
+  }
+
+  const stored = unitIndexAt(text, selector.hint);
+
+  return top.some(({ start }) => start === stored)
+    ? { status: "attached", start: selector.hint }
     : { status: "ambiguous" };
 }
 

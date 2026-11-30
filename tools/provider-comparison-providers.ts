@@ -7,8 +7,8 @@ import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import { type AiRunner, runAi } from "../src/features/ai/core/ai-run.ts";
 import { claudeCode } from "../src/targets/node/claude-code.ts";
 import { findBinary } from "../src/targets/node/cli-process.ts";
-import { Slots } from "../src/targets/node/cli-slots.ts";
 import { codexCli } from "../src/targets/node/codex-cli.ts";
+import { Slots } from "../src/targets/node/slots.ts";
 import { unsetWhenEmpty } from "../src/targets/shared/settings.ts";
 import { bindingRunner } from "../src/targets/worker/ai-binding.ts";
 

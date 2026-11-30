@@ -127,7 +127,9 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     budget: EXPORT_SLICE_BYTES - progress.bytes,
   });
 
-  const taken = takenFrom(table, page.rows);
+  const taken = [takenFrom(table, page.rows)];
+  if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
+  const bytes = taken.reduce((sum, part) => sum + sizeOf(part), 0);
 
   const open =
     table === "items" && page.rows.length > 0
@@ -138,11 +140,13 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     ...progress,
     position: page.done ? progress.position + 1 : progress.position,
     cursor: page.done ? 0 : page.last,
-    bytes: progress.bytes + sizeOf(taken),
+    bytes: progress.bytes + bytes,
     openItems: progress.openItems + open,
-    perRow: page.done ? 0 : Math.ceil(sizeOf(taken) / page.rows.length),
-    taken: [...progress.taken, taken],
-    finished: page.done ? [...progress.finished, table] : progress.finished,
+    perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
+    taken: [...progress.taken, ...taken],
+    finished: page.done
+      ? [...progress.finished, ...taken.map((part) => part.table)]
+      : progress.finished,
   };
 }
 

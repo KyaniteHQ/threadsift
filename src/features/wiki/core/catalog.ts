@@ -14,6 +14,7 @@ import { loggedDigest, loggedTopic } from "../../../core/kernel/log-writes.ts";
 import {
   UninitializedDatabase,
   catalogVersion,
+  catalogVersionRow,
   items,
   itemTags,
   tags,
@@ -54,13 +55,6 @@ export async function pinnedCatalog(db: Database, digest: Readonly<Digest>) {
 
 const CATALOG_VERSION = sql<number>`(select version from ${catalogVersion} where id = 1)`;
 
-function versionRow(db: Database) {
-  return db
-    .select({ version: catalogVersion.version })
-    .from(catalogVersion)
-    .where(eq(catalogVersion.id, 1));
-}
-
 function versionOf(rows: readonly Readonly<{ version: number }>[]): number {
   const [row] = rows;
 
@@ -70,7 +64,7 @@ function versionOf(rows: readonly Readonly<{ version: number }>[]): number {
 }
 
 export async function readCatalogVersion(db: Database): Promise<number> {
-  return versionOf(await versionRow(db));
+  return versionOf(await catalogVersionRow(db));
 }
 
 export function catalogCurrent(version: number, entries: CatalogEntries) {
@@ -95,7 +89,7 @@ function topNames(db: Database, table: Readonly<SQLWrapper>, uses: Readonly<Uses
 
 export async function readCatalog(db: Database) {
   const [version, topicNames, tagNames] = await db.batch([
-    versionRow(db),
+    catalogVersionRow(db),
     topNames(db, topics, { all: TOPIC_USES, readable: READABLE_TOPIC_USES }),
     topNames(db, tags, { all: TAG_USES, readable: READABLE_TAG_USES }),
   ]);

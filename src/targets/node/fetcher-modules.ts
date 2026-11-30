@@ -9,6 +9,7 @@ import { errorClassOf, report } from "../../core/kernel/failure-log.ts";
 import { type Fetcher, type LoadedFetcher, isFetcher } from "../../core/kernel/fetcher.ts";
 import { NetworkFailure } from "../../core/kernel/network.ts";
 import { assertPublicHost, publicAddressesOf } from "../../core/kernel/public-host.ts";
+import { ownAddresses } from "./network.ts";
 
 function lookedUp(hostname: string, signal: AbortSignal): Promise<readonly LookupAddress[] | null> {
   return new Promise((resolve) => {
@@ -26,14 +27,17 @@ function lookedUp(hostname: string, signal: AbortSignal): Promise<readonly Looku
 }
 
 async function assertHostIsPublic(url: string, signal: AbortSignal): Promise<void> {
-  assertPublicHost(url);
+  let own: readonly string[] | undefined;
+  const interfaces = (): readonly string[] => (own ??= ownAddresses());
+  assertPublicHost(url, interfaces);
 
   const hostname = new URL(url).hostname.replaceAll(/^\[|\]$/gu, "");
   const addresses = await lookedUp(hostname, signal);
 
   if (signal.aborted) throw new NetworkFailure("timeout", "the fetch deadline passed");
 
-  const verdict = addresses === null ? null : publicAddressesOf("the plug-in host", addresses);
+  const verdict =
+    addresses === null ? null : publicAddressesOf("the plug-in host", addresses, interfaces());
 
   if (verdict?.kind === "refused") throw verdict.failure;
 }

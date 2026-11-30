@@ -109,6 +109,8 @@ The script reads every tracked Markdown file except these:
 
 It refuses a path, a link, a symbol paired with a path, or a line number that the code no longer matches. The tables `OTHER_PROJECT_SPANS` and `OTHER_PROJECT_SYMBOLS` in the script list, by doc, the spans that name another project's files.
 
+The check also reads tracked files under `src/`, `web/` and `extension/`. A GitHub link there to a file on Threadsift’s `main` branch must point to a tracked file, so a docs-only rename catches a stale guide link in Settings.
+
 ### `pnpm run check:versions`
 
 The release command's `check` fails when the image label carries another version than the app, and while the app's version is an untagged patch release, when a migration file changed since the newest stable tag ([CI, releases and rollback](ci-releases-and-rollback.md#versions-and-the-release-pull-request)).

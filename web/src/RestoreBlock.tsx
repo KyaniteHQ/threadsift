@@ -15,6 +15,7 @@ import {
 import type { Progress } from "./restore-upload.ts";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
+import { TOPIC_PAGE } from "./topic-text.ts";
 import { useFilePicker } from "./use-file-picker.ts";
 import { useHashTarget } from "./use-hash-target.ts";
 import type { useRestore } from "./use-restore.ts";
@@ -65,6 +66,9 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
           <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
           {total(view.dropped) > 0 ? (
             <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
+          ) : null}
+          {view.missingTopicLinks > 0 ? (
+            <p className="ai-meta">{TOPIC_PAGE.notFoundHeading}</p>
           ) : null}
           {view.missingFiles > 0 ? (
             <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>

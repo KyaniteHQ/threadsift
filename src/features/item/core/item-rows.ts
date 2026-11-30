@@ -80,7 +80,7 @@ export function insertResults<Rest extends readonly unknown[]>([
 
 export async function guardedItemWrite(
   db: Database,
-  condition: Readonly<SQLWrapper>,
+  condition: Readonly<SQLWrapper> | undefined,
   insert: readonly [BatchItem<"sqlite">, BatchItem<"sqlite">],
   rest: readonly BatchItem<"sqlite">[],
 ) {

@@ -1,4 +1,5 @@
 import { COMMENT_ID_MAX, CommentId, commentFullname, idOfCommentFullname } from "./comment-id.ts";
+import { parseJsonText } from "./json-text.ts";
 import { type WireChild, type WireComment, type WirePost, ThreadJson } from "./reddit-wire.ts";
 import type { ThreadAnswers } from "./thread-answers.ts";
 import { checkedMetadata, checkedText, refuse, refusing } from "./thread-refusal.ts";
@@ -25,10 +26,6 @@ function parentIdOf(fullname: string, postId: string): string | null {
     idOfCommentFullname(fullname) ??
     refuse(`the parent_id ${fullname} names neither the post nor a comment`)
   );
-}
-
-function repliesOf({ replies }: Readonly<WireComment>): readonly WireChild[] {
-  return replies === undefined || replies === "" ? [] : replies.data.children;
 }
 
 function pendingOf(
@@ -68,7 +65,7 @@ function walkPending(roots: readonly Pending[]): readonly Walked[] {
     walked.push({ comment: data, children: [], parentId, depth });
 
     for (const reply of pendingOf(
-      repliesOf(data),
+      child.replies,
       { fullname: commentFullname(data.id), id: data.id },
       depth + 1,
     ).toReversed()) {
@@ -217,16 +214,6 @@ interface Answer {
   readonly children: readonly WireChild[];
 }
 
-function parsedAnswer(content: string) {
-  try {
-    return ThreadJson.safeParse(JSON.parse(content));
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof RangeError) return refuse(NOT_READABLE);
-
-    throw error;
-  }
-}
-
 export function redditAnswerOf(
   post: WirePost,
   children: readonly WireChild[],
@@ -240,7 +227,7 @@ export function redditAnswerOf(
 }
 
 export function readAnswer(content: string, postId: string): Answer {
-  const parsed = parsedAnswer(content);
+  const parsed = parseJsonText(ThreadJson, content) ?? refuse(NOT_READABLE);
 
   if (!parsed.success) {
     return refuse(

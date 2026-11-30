@@ -36,12 +36,6 @@ const PROCESSOR = unified().use(remarkParse).use(GFM_PLUGINS);
 
 const TITLE_SPECIALS = /["\\]/gu;
 
-const ESCAPE_STARTS = ["\\", "&"] as const;
-
-export function mayHoldDestination(markdown: string, prefix: string): boolean {
-  return markdown.includes(prefix) || ESCAPE_STARTS.some((start) => markdown.includes(start));
-}
-
 function walk(root: Readonly<MarkdownNode>): MarkdownNode[] {
   const found: MarkdownNode[] = [];
   const pending: MarkdownNode[] = [root];
@@ -54,29 +48,33 @@ function walk(root: Readonly<MarkdownNode>): MarkdownNode[] {
   return found;
 }
 
-function definitionsOf(nodes: readonly MarkdownNode[]): (identifier: string) => string | undefined {
-  const definitions = new Map<string, string>();
+type Definition = (identifier: string) => MarkdownNode | undefined;
 
-  for (const { type, identifier, url } of nodes) {
-    if (type === "definition" && identifier !== undefined && !definitions.has(identifier)) {
-      definitions.set(identifier, url ?? "");
+function definitionsOf(nodes: readonly MarkdownNode[]): Definition {
+  const definitions = new Map<string, MarkdownNode>();
+  for (const node of nodes) {
+    if (
+      node.type === "definition" &&
+      node.identifier !== undefined &&
+      !definitions.has(node.identifier)
+    ) {
+      definitions.set(node.identifier, node);
     }
   }
-
   return (identifier) => definitions.get(identifier);
 }
 
 function destinationOf(
   node: Readonly<MarkdownNode>,
-  definition: (identifier: string) => string | undefined,
+  definition: Definition,
   direct: string,
 ): string | undefined {
-  return node.type === direct ? node.url : definition(node.identifier ?? "");
+  return node.type === direct ? node.url : definition(node.identifier ?? "")?.url;
 }
 
-function imageOf(
+export function imageOf(
   node: Readonly<MarkdownNode>,
-  definition: (identifier: string) => string | undefined,
+  definition: Definition,
 ): MarkdownImage | null {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
@@ -94,11 +92,16 @@ interface MarkdownScan {
 
 export const NOTHING_SCANNED: MarkdownScan = { images: [], links: [] };
 
+export function markdownTree(markdown: string) {
+  const nodes = walk(PROCESSOR.parse(markdown));
+  const definition = definitionsOf(nodes);
+  return { nodes, definition };
+}
+
 export function scanMarkdown(markdown: string, wantsLinks: boolean): MarkdownScan {
   if (!wantsLinks && !markdown.includes("![")) return NOTHING_SCANNED;
 
-  const nodes = walk(PROCESSOR.parse(markdown));
-  const definition = definitionsOf(nodes);
+  const { nodes, definition } = markdownTree(markdown);
 
   return {
     images: nodes
@@ -117,13 +120,14 @@ export function altText(alt: string): string {
   return escapeInline(collapsed(alt));
 }
 
-export function inlineImage(image: Readonly<MarkdownImage>, destination: string): string {
-  const title =
-    image.title === null
-      ? ""
-      : ` "${image.title.replaceAll(/\s+/gu, " ").replaceAll(TITLE_SPECIALS, "\\$&")}"`;
+export function resourceLink(label: string, destination: string, title: string | null): string {
+  const hint =
+    title === null ? "" : ` "${title.replaceAll(/\s+/gu, " ").replaceAll(TITLE_SPECIALS, "\\$&")}"`;
+  return `[${label}](${destination}${hint})`;
+}
 
-  return `![${altText(image.alt)}](${destination}${title})`;
+export function inlineImage(image: Readonly<MarkdownImage>, destination: string): string {
+  return `!${resourceLink(altText(image.alt), destination, image.title)}`;
 }
 
 export interface Edit {

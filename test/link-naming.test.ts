@@ -61,7 +61,7 @@ describe("the url filter of the Item list finds the Item that a Paste of the sam
   });
 
   it("finds the Item at an ordinary link's own address even when an alias row has that address as its key", async () => {
-    const ordinary = xLink(953);
+    const ordinary = "https://m.youtube.com/watch?list=PLabc&t=30&v=dQw4w9WgXcQ";
     const held = (await pasteVia(instance, ordinary)).saved.item.id;
     const other = (await pasteVia(instance, xLink(954))).saved.item.id;
 
@@ -71,6 +71,9 @@ describe("the url filter of the Item list finds the Item that a Paste of the sam
       xLink(954),
       other,
     );
+
+    const oldShare = "https://youtu.be/dQw4w9WgXcQ?si=old";
+    instance.database.exec("update items set normalized_url = ? where id = ?", oldShare, held);
 
     assert.deepEqual(await foundByUrl(ordinary), [held]);
     assert.equal((await pasteVia(instance, ordinary)).saved.item.id, held);

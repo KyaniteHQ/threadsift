@@ -7,6 +7,7 @@ import { publishSupplied } from "../../item/core/item-publish.ts";
 import { guardedItemWrite, itemInsert } from "../../item/core/item-rows.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import {
+  type ThreadPolicy,
   type Refusal,
   type Requirement,
   type ThreadPlace,
@@ -51,9 +52,9 @@ export async function publishThread(
   db: Database,
   place: Readonly<ThreadPlace>,
   thread: Readonly<StoredThread>,
-  { pendingDigest, fillOnly }: Readonly<{ pendingDigest: string | null; fillOnly: boolean }>,
+  { pendingDigest, policy }: Readonly<{ pendingDigest: string | null; policy: ThreadPolicy }>,
 ): Promise<Published> {
   const publication = await publishSupplied(db, place, thread, pendingDigest);
 
-  return commit(db, place, requirementOf(place, thread, fillOnly), publication);
+  return commit(db, place, requirementOf(place, thread, policy), publication);
 }

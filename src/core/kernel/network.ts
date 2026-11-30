@@ -1,3 +1,4 @@
+import { ClassifiedError } from "../contract/classified-error.ts";
 import type { GuardFailure } from "../contract/fetch-results.ts";
 
 export interface RateLimitHeaders {
@@ -74,12 +75,9 @@ export interface Network {
 
 export type NetworkFailureReason = Extract<GuardFailure, "refused" | "timeout">;
 
-export class NetworkFailure extends Error {
-  readonly reason: NetworkFailureReason;
-
-  constructor(reason: NetworkFailureReason, message: string) {
-    super(message);
-    this.reason = reason;
+export class NetworkFailure extends ClassifiedError<NetworkFailureReason> {
+  get reason(): NetworkFailureReason {
+    return this.detail;
   }
 }
 

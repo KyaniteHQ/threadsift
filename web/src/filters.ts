@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import type { ReadState, Source } from "../../src/core/contract/item-contract.ts";
 import { searchTerms } from "../../src/core/contract/search-terms.ts";
+import { useAfter } from "./use-form.ts";
 
 export interface Filters {
   readonly q: string;
@@ -15,6 +16,8 @@ export type Choice =
   | { readonly facet: "source"; readonly value: Source | null }
   | { readonly facet: "read"; readonly value: ReadState | null }
   | { readonly facet: "topic" | "tag"; readonly value: string | null };
+
+const SEARCH_PAUSE_MS = 200;
 
 const NO_FILTERS: Filters = { q: "", source: null, read: null, topic: null, tag: null };
 
@@ -73,11 +76,16 @@ export function useFilters() {
     setFilters((now) => withChoice(now, choice));
   }, []);
 
-  const search = useCallback((q: string) => {
-    setFilters((now) => ({ ...now, q }));
-  }, []);
+  const [searchText, search] = useState("");
+
+  const applySearch = useCallback(() => {
+    setFilters((now) => ({ ...now, q: searchText }));
+  }, [searchText]);
+
+  useAfter(searchText !== filters.q, SEARCH_PAUSE_MS, applySearch);
 
   const clear = useCallback(() => {
+    search("");
     setFilters(NO_FILTERS);
   }, []);
 
@@ -85,5 +93,5 @@ export function useFilters() {
     setFilters((now) => ({ ...NO_FILTERS, q: now.q }));
   }, []);
 
-  return { filters, query: queryOf(filters), choose, search, clear, clearChosen };
+  return { filters, searchText, query: queryOf(filters), choose, search, clear, clearChosen };
 }

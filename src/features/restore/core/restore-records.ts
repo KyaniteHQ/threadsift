@@ -12,7 +12,8 @@ import {
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import { type Lines, completeLines } from "./restore-lines.ts";
+import { type Lines, rowsOf, completeLines } from "./restore-lines.ts";
+import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
 import { insertRows, knownTable } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
@@ -116,6 +117,8 @@ export async function tablesUnit(
     line: at.line + lines.length,
   };
 
+  const records = rowsOf(lines);
+  const rows = spec.name === "items" ? postTextRows(release.directory, records) : records;
   return steppedUnit(
     db,
     run,
@@ -124,6 +127,6 @@ export async function tablesUnit(
       restored: tallied("restored", spec.name, sql`changes()`),
       dropped: tallied("dropped", spec.name, sql`${lines.length} - changes()`),
     },
-    [insertRows(db, spec, lines)],
+    insertRows(db, run.id, spec, rows),
   );
 }

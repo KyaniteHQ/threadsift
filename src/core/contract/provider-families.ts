@@ -139,12 +139,15 @@ const KEYED = { key: KeyInputSchema, model: Model } as const;
 const LEVELED = { ...KEYED, effort: Effort } as const;
 
 export const PROVIDERS = described({
-  "openai-compatible": httpFamily({
-    id: "openai-compatible",
-    label: "compatible",
-    url: null,
-    fields: { baseUrl: z.url().max(AI_URL_MAX), key: KeyInputSchema, model: Model },
-  }),
+  "openai-compatible": {
+    ...httpFamily({
+      id: "openai-compatible",
+      label: "compatible",
+      url: null,
+      fields: { baseUrl: z.url().max(AI_URL_MAX), key: KeyInputSchema, model: Model },
+    }),
+    optionalKey: true,
+  },
   openrouter: keyedFamily("openrouter", "https://openrouter.ai/api/v1", LEVELED),
   anthropic: keyedFamily("anthropic", "https://api.anthropic.com/v1", LEVELED),
   openai: keyedFamily("openai", "https://api.openai.com/v1", KEYED),
@@ -182,6 +185,16 @@ export const EFFORT_PROVIDERS = FAMILIES.filter((family) => "effort" in family.f
 );
 
 export const KEYLESS_PROVIDERS = familiesOf("binding", "cli").map(({ id }) => id);
+
+const OPTIONAL_KEY_PROVIDERS = FAMILIES.filter((family) => "optionalKey" in family).map(
+  ({ id }) => id,
+);
+
+export function keyOptional(
+  provider: Provider,
+): provider is (typeof OPTIONAL_KEY_PROVIDERS)[number] {
+  return OPTIONAL_KEY_PROVIDERS.some((id) => id === provider);
+}
 
 export function isKeyless(provider: Provider): boolean {
   return KEYLESS_PROVIDERS.some((keyless) => keyless === provider);

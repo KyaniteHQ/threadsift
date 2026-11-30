@@ -120,6 +120,7 @@ export class ScriptWorld {
   }
 
   eventOf(task: Readonly<{ id: number; token: string }>, kind: string): string {
+    this.folder.credentials.add(task.token);
     return JSON.stringify({ taskId: task.id, kind, callbackToken: task.token });
   }
 

@@ -27,6 +27,7 @@ const COUNT_MEANING = {
   dropped:
     "the rows left out, for each table, because a row had no parent row in the zip or repeated the key of an earlier row",
   files: "the stored files put back",
+  missingTopicLinks: "the Item and Log entry references cleared because their Topic was absent",
   missingFiles: "the file names that rows hold and the zip has no usable entry for",
   keptHighlights: `the Highlights that keep the status they were exported with, because the text to anchor them in was missing or above ${byteSize(RESTORE_ANCHOR_BYTES)}`,
 } satisfies Readonly<Record<keyof typeof RUN_COUNTS, string>>;

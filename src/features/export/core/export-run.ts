@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { type ExportStatus, isShownFailure } from "../../../core/contract/export-contract.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import { type Database, rowWithHighestId } from "../../../core/kernel/database.ts";
 import { closeRunJobs } from "../../../core/kernel/job-close.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { type ExportRow, exportRuns } from "../../../core/kernel/schema.ts";
@@ -9,12 +9,6 @@ import { removeExport } from "./export-cleanup.ts";
 import { exportRootName } from "./export-format.ts";
 import { endedExport } from "./export-job.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
-
-async function newestExport(db: Database): Promise<ExportRow | null> {
-  const [newest] = await db.select().from(exportRuns).orderBy(desc(exportRuns.id)).limit(1);
-
-  return newest ?? null;
-}
 
 function shown(run: Readonly<ExportRow>): boolean {
   return (
@@ -25,7 +19,7 @@ function shown(run: Readonly<ExportRow>): boolean {
 }
 
 export async function exportStatus(db: Database): Promise<ExportStatus> {
-  const run = await newestExport(db);
+  const run = await rowWithHighestId(db, exportRuns);
 
   if (run === null || !shown(run)) return { state: "none" };
 
@@ -77,7 +71,7 @@ type DeletedExport = "deleted" | "none";
 
 export async function deleteExport(ports: JobPorts): Promise<DeletedExport> {
   const { db } = ports;
-  const run = await newestExport(db);
+  const run = await rowWithHighestId(db, exportRuns);
 
   if (run === null || !shown(run)) return "none";
 

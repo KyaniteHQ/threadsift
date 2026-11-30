@@ -53,7 +53,7 @@ Slice `n` of attempt `g` writes `exports/<id>/part-<n>-<g>`, `exports/<id>/dir-<
 
 ### Records
 
-The slices read `topics` and `tags` first, then the other tables in `BACKUP_TABLES` order.
+The slices read `topics` and `tags` first, then the other tables in `BACKUP_TABLES` order. Each Digest page and the AI tasks it names come from one query. Their rows go into separate record files so the Restore can still read the tasks first.
 
 - A table is read in pages of at most `EXPORT_PAGE_ROWS` (2,000) rows in `rowid` order. A page also stops when its rows reach the room left in the slice, so a page of long comments stays inside the budget.
 - A slice ends at `EXPORT_SLICE_BYTES` (8 MiB) of rows. Local figures set the size (Measured runs). A slice at that size on a deployed Worker is unverified ([Open items and unverified claims](open-items-and-unverified-claims.md)).
@@ -76,9 +76,9 @@ Each read of an Item costs 11 D1 statements (the Reader's 10 and the list of sto
 
 - The entry name `note-<slug>.md` cannot collide with a stored name, which starts with `post-` or `img-`. The slug is cut at 80 code points and at 240 bytes, which keeps the file name under the 255-byte limit of common file systems.
 - Every front matter string is written by `JSON.stringify` and the front matter has no `title` key, so a hostile title or author cannot add a key.
-- The title, Summary, Key points, Highlight quotes, Note and comment authors are plain text in the Reader, so the note escapes their Markdown characters. The post text and comment bodies stay as stored.
+- The title, Summary, Key points, Highlight quotes, Note and comment authors are plain text in the Reader, so the note escapes Markdown and Obsidian delimiters in those fields. Percentages, prices and ordinary punctuation keep their spelling. Post text and comment bodies keep their Markdown formatting. Raw HTML, Obsidian embeds and comment delimiters appear as text.
 - The comments are Kept comments only. A comment that the Reader shows only because an attached Highlight holds it is not in the note, but its Highlight is. A Kept comment's ancestors that are not Kept appear as Context stubs, so the nesting reads correctly. The Reader's own headings, stub lines and `handleOf` come from the shared reader-text module.
-- An image link in the post text that names one of the Item's own files becomes the bare file name, so the folder works wherever it is copied.
+- An image in the post text or a Kept comment embeds the adjacent file if the Item stores it. Other Markdown images become links. The records and separate post text file keep the original content.
 
 ### Items that change during the export
 
@@ -90,6 +90,10 @@ Each read of an Item costs 11 D1 statements (the Reader's 10 and the list of sto
 ### Not a snapshot
 
 The slices read the live database over minutes, so a row written between two slices can appear in one table's file and not in a related one. The manifest's `openItems` counts the Items that had an open job when their page was read, because a Restore may see their text and Digest from different moments. An Item deleted after its page was read stays in the zip.
+
+- If a new Topic appears after the Export reads Topics, an Item or Log entry that names it comes back without that Topic. Backup shows “Topic not found”, and the Restore status counts these references in `missingTopicLinks`. A row missing a required parent still counts in `dropped`.
+- Publishing another Digest after a page was read leaves that page's Digest and its AI task together in the zip.
+- If a refresh replaces a file-backed post after the Item row was read, the Restore uses the named file when present. If the name is absent, it uses the one usable post text file for that Item and stores its key. With no usable file or several possible replacements, the Restore counts a missing file.
 
 ### One at a time, kept 24 hours
 
@@ -169,7 +173,7 @@ The zip reader imports nothing from Restore. It throws `ZipRefused` with its own
 
 ### Schema version
 
-Restore accepts only an Export of the running migration, because older Export zips are not supported. The manifest's `format` names the zip layout (`EXPORT_FORMAT`) and stays 1 while that layout holds. `migration` is the newest migration the Instance applied (`appliedMigration`), so every migration changes it, one that changes no record column included, and Restore refuses an older zip with `other-release` before it reads a record.
+Restore accepts an Export from an earlier build when its zip format, database migration and record columns match. The manifest's `format` names the zip layout (`EXPORT_FORMAT`) and stays 1 while that layout holds. `migration` is the newest migration the Instance applied (`appliedMigration`), so every migration changes it, one that changes no record column included, and Restore refuses a zip from a different migration with `other-release` before it reads a record.
 
 - The check validates the manifest before any library record is written.
 - `phaseUnit` compares the manifest's `migration` with the running one again before every unit of the `tables`, `files` and `finish` phases (`verifiedRelease`). The check reads the zip directory and the manifest once, and the unit uses those two reads, so a unit reads each of them once. A Restore that a deploy or a restart moved to a newer migration between two units therefore ends `failed` with `other-release` (and the same log line) before that unit writes, and not `done` with the rows of the changed tables counted as dropped. The rows written before that stay until the owner cancels the Restore, and the library stays held until then (While it runs).
@@ -177,9 +181,11 @@ Restore accepts only an Export of the running migration, because older Export zi
 
 ### Values
 
+- Before writing a library record, the check refuses an id or manifest sequence above `Number.MAX_SAFE_INTEGER` with `format`. Each non-null post text or image key must parse as that kind of file for the record’s own Item. Its job id uses the same positive decimal grammar as the Item id and must be a safe integer.
+
 - A duplicate member name in a line is read the way `JSON.parse` reads it (the last one), at the check and at the write, because the write binds the re-serialized row.
 - A row whose serialized form passes `RESTORE_BIND_BYTES` (1,900,000 bytes, under the 2,000,000 bytes a bound string may hold on D1) is inserted alone, with each column bound separately.
-- In a singleton table a repeated key updates the one row. In any other table a row that repeats a key of an earlier row is left out and counted in `restores.dropped`, like a row whose parent is missing, because the check keeps no per-key state (a staging table would hold every key of a library of millions of rows).
+- In a singleton table a repeated key updates the one row. In any other table a row that repeats a key of an earlier row is left out and counted in `restores.dropped`, like a row whose required parent is missing, because the check keeps no per-key state (a staging table would hold every key of a library of millions of rows).
 - A row that a CHECK or trigger refuses fails the slice.
 - `reddit_settings` is emptied by the finishing slice when the zip lacks it. `catalog_version` and `log_start` take the rows the zip holds, and a Cancel keeps them so the seeded catalog counter remains present and the Log keeps its start date.
 
@@ -193,7 +199,7 @@ The last slice raises each `AUTOINCREMENT` counter of `sqlite_sequence` to the e
 
 The `files` phase walks the file names that rows hold, not the zip. `NAMED_FILES`, which `cleanFiles` also uses, lists each `media.file_key` and `items.post_text_key` with its Item. A job reads up to the next 1,000 of them by `(Item id, key)` (`RESTORE_FILE_ENTRIES`, cursor `{ owner, key }`) and restores those that fit one `RESTORE_FILE_BYTES` (8 MiB) window (`windowOf`). It looks each name up in the zip's directory. The first unit waits, without counting an attempt, until no unit of an older cancelled Restore can still start a put, and then deletes everything under `items/` before its first put (Cancel and resume says why). Each unit starts no put once 10 minutes (`RESTORE_UNIT_DEADLINE_MS`) have passed since its attempt started.
 
-- A name that the zip lacks, a name outside its Item's folder, an image above 2 MiB (`IMAGE_MAX_BYTES`) and a post text file above 8 MiB (`ITEM_REQUEST_BYTES`) are counted as missing and not read. Those are the sizes the app stores, so no unit buffers an entry larger than the app itself writes.
+- The Item's post text key is resolved when the Item row is restored, so a retry of the files phase walks the same keys. An unresolved name that the zip lacks, an image above 2 MiB (`IMAGE_MAX_BYTES`) and a post text file above 8 MiB (`ITEM_REQUEST_BYTES`) are counted as missing and not read. Those are the sizes the app stores, so no unit buffers an entry larger than the app itself writes.
 - `entriesBytes` reads the span of one window with one read (`extentWith` sizes it: at most 8 MiB plus one entry), plus one read of the header and one of the data for an entry whose local header is longer than `LOCAL_HEADER_ROOM`. It checks each CRC-32 and each local header's name against the directory. A read per file would stream half a part for each one. `readDirectory` refuses a zip that holds one name twice.
 - A put of the same key and bytes can repeat, so a window read again writes the same objects.
 - `restored.files` counts the objects put and `dropped["missing-files"]` the names that no object answered. The status route shows them as `files` and `missingFiles`, so a table named `files` cannot collide with them.
@@ -201,7 +207,7 @@ The `files` phase walks the file names that rows hold, not the zip. `NAMED_FILES
 
 ### Job ids in keys
 
-A key holds the id of the job that stored it (`items/<id>/post-<job>-<attempt>.md`), and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice moves the `jobs` counter above the highest job id found in the restored names, so a later fetch on this Instance cannot write a key a restored Item names and then delete the restored object as superseded.
+A key holds the id of the job that stored it (`items/<id>/post-<job>-<attempt>.md`), and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id found in the restored names, so a later fetch on this Instance cannot write a key a restored Item names and then delete the restored object as superseded.
 
 ### Search
 
