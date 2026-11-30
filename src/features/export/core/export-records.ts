@@ -10,6 +10,8 @@ export type RecordRow = Readonly<Record<string, string | number | null>>;
 
 const FIRST_TABLES = ["topics", "tags"] as const;
 
+const TASKS = "ai_tasks";
+
 const ROW = "__row";
 
 const COUNT = "__count";
@@ -24,7 +26,11 @@ const PageRowSchema = z.record(z.string(), CellSchema);
 
 export const STREAMS: readonly string[] = [
   ...FIRST_TABLES,
-  ...Object.keys(BACKUP_TABLES).filter((name) => !FIRST_TABLES.some((first) => first === name)),
+  ...Object.keys(BACKUP_TABLES).filter(
+    (name) =>
+      backupTable(name).scope !== "per-item-digest-tasks" &&
+      !FIRST_TABLES.some((first) => first === name),
+  ),
   ITEM_FILES_STREAM,
 ];
 
@@ -32,14 +38,14 @@ function columnsOf(table: string): readonly string[] {
   return backupTable(table).columns;
 }
 
-export const STREAM_LIST = STREAMS.map((name) =>
-  name === ITEM_FILES_STREAM ? name : `${name}(${columnsOf(name).join(" ")})`,
-).join(",");
+const recordStreams = STREAMS.flatMap((name) => (name === "digests" ? [name, TASKS] : [name]));
 
-function scopeOf(table: string): SQL {
-  return backupTable(table).scope === "per-item-digest-tasks"
-    ? sql`id in (select task_id from digests)`
-    : sql`1`;
+export const STREAM_LIST = recordStreams
+  .map((name) => (name === ITEM_FILES_STREAM ? name : `${name}(${columnsOf(name).join(" ")})`))
+  .join(",");
+
+function fieldsOf(columns: readonly string[]) {
+  return Object.fromEntries(columns.map((name) => [name, sql`${sql.identifier(name)}`]));
 }
 
 function identifiers(names: readonly string[]): SQL {
@@ -58,6 +64,7 @@ function sizeOf(columns: readonly string[]): SQL {
 
 interface TablePage {
   readonly rows: readonly RecordRow[];
+  readonly tasks: readonly RecordRow[];
   readonly first: number;
   readonly last: number;
   readonly done: boolean;
@@ -70,25 +77,37 @@ export async function tablePage(
 ): Promise<TablePage> {
   const columns = columnsOf(table);
 
-  const windowed = sql`select ${identifiers(columns)}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${sizeOf(columns)} as ${sql.identifier(OWN)} from ${sql.identifier(table)} where ${scopeOf(table)} and rowid > ${after} order by rowid limit ${limit})`;
+  const bytes =
+    table === "digests"
+      ? sql`${sizeOf(columns)} + coalesce((select ${sizeOf(columnsOf(TASKS))} from ai_tasks where id = digests.task_id), 0)`
+      : sizeOf(columns);
+  const windowed = sql`select ${identifiers(columns)}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
 
-  const fields = Object.fromEntries(
-    [...columns, ROW, COUNT].map((name) => [name, sql`${sql.identifier(name)}`]),
-  );
+  const page = db
+    .select(fieldsOf([...columns, ROW, COUNT]))
+    .from(sql`(${windowed}) as paged`)
+    .where(sql`${sql.identifier(RUNNING)} - ${sql.identifier(OWN)} < ${budget}`)
+    .orderBy(sql`${sql.identifier(ROW)}`);
 
-  const found = z.array(PageRowSchema).parse(
-    await db
-      .select(fields)
-      .from(sql`(${windowed}) as paged`)
-      .where(sql`${sql.identifier(RUNNING)} - ${sql.identifier(OWN)} < ${budget}`)
-      .orderBy(sql`${sql.identifier(ROW)}`),
-  );
+  const [records, parents] =
+    table === "digests"
+      ? await db.batch([
+          page,
+          db
+            .select(fieldsOf(columnsOf(TASKS)))
+            .from(sql`${sql.identifier(TASKS)}`)
+            .where(sql`id in (select task_id from (${page}))`),
+        ])
+      : [await page, []];
+
+  const found = z.array(PageRowSchema).parse(records);
 
   const first = z.number().safeParse(found.at(0)?.[ROW]);
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
 
   return {
+    tasks: z.array(PageRowSchema).parse(parents),
     rows: found.map((row) =>
       Object.fromEntries(Object.entries(row).filter(([name]) => name !== ROW && name !== COUNT)),
     ),

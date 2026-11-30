@@ -6,6 +6,7 @@ import {
   CountsSchema,
   KEPT_HIGHLIGHTS,
   MISSING_FILES,
+  MISSING_TOPIC_LINKS,
   RESTORED_FILES,
   type RestoreStatus,
   COPY_RESTORE_PHASES,
@@ -101,12 +102,13 @@ function countsOf(run: Readonly<RestoreRow>) {
   const { [RESTORED_FILES]: files = 0, ...restored } = CountsSchema.parse(JSON.parse(run.restored));
 
   const {
+    [MISSING_TOPIC_LINKS]: missingTopicLinks = 0,
     [MISSING_FILES]: missingFiles = 0,
     [KEPT_HIGHLIGHTS]: keptHighlights = 0,
     ...dropped
   } = CountsSchema.parse(JSON.parse(run.dropped));
 
-  return { restored, dropped, files, missingFiles, keptHighlights };
+  return { restored, dropped, files, missingFiles, missingTopicLinks, keptHighlights };
 }
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;

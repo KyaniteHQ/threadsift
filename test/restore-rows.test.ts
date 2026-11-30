@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 
+import { z } from "zod";
+
 import {
   MARKED_PASSAGE,
   type SavedLibrary,
@@ -57,14 +59,22 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     assert.equal(done.restored["topics"], manifestOf(entries).tables["topics"]?.rows);
   });
 
-  it("leaves out a row whose parent is not in the zip, and the Item shows no Note", async () => {
+  it("keeps an Item without its missing Topic and leaves out a Note without its Item", async () => {
     const orphan = withLines("notes", (lines) =>
       lines.map((line) =>
         line.replace(`"item_id":${String(library.highlightedId)}`, '"item_id":9999'),
       ),
     );
 
-    const done = await restored(orphan);
+    const changed = withRecordLines(orphan, "items", (lines) =>
+      lines.map((line) => {
+        const row = z.looseObject({ id: z.number() }).parse(JSON.parse(line));
+        return row.id === library.highlightedId ? JSON.stringify({ ...row, topic_id: 9999 }) : line;
+      }),
+    );
+    const done = await restored(changed);
+
+    assert.equal(done.missingTopicLinks, 1);
 
     assert.equal(done.dropped["notes"], 1);
     assert.equal(done.restored["notes"], 0);
