@@ -67,11 +67,11 @@ _Avoid_: Job, prompt, request, AI call
 ### Sorting
 
 **Topic**:
-The one broad subject of an Item, from a list the agent keeps and grows. Topics keep their first spelling; `catalogKey` defines their identity.
+The one broad subject of an Item, from a list the agent keeps and grows. An incoming name loses default-ignorable Unicode characters. Topics keep the first spelling of that name, and `catalogKey` defines their identity.
 _Avoid_: Category, folder
 
 **Tag**:
-One of up to 3 short labels the agent sets on an Item; the UI never edits Tags. Tags keep their first spelling and use the same key rule as Topics.
+One of up to 3 short labels the agent sets on an Item; the UI never edits Tags. Tags follow the same naming and key rules as Topics.
 _Avoid_: Label, keyword
 
 **Read state**:

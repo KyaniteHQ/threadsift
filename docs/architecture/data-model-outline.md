@@ -355,6 +355,8 @@ A new link costs about 4 D1 queries and one queue send, and a short link adds 2 
 
 ## Catalog keys
 
+An incoming Digest strips Unicode `Default_Ignorable_Code_Point` characters from Topic and Tag names before trimming them. It refuses a name that is then empty. The first spelling of the cleaned name becomes the display name. Merges select existing catalog rows by id and keep the survivor’s stored name and key.
+
 `catalogKey` is the one key function for Topics and Tags. Digest publication and the `topic` and `tag` filters of `GET /api/items` all call it. It runs in JavaScript on both targets because SQLite has no case folding. The key of a name is, in this order: NFKC, Unicode full case folding, removal of U+0307 directly after an `i`, NFC, trim, and each run of whitespace collapsed to one space.
 
 - Folding `İ` (U+0130) gives `i` and U+0307 (`CaseFolding.txt`, status F), and the removal step drops that dot. `İ`, `I`, `i`, `I` with U+0307 and `i` with U+0307 all give `i`. Dotless `ı` has no entry in the C and F statuses, so it stays apart from `i`, and every other accent stays too: `café` and `cafe`, `ş` and `s` are different keys. The rule is not Turkic folding (status T), which would split `Istanbul` from `istanbul`, and it uses no locale. The removal covers a run of U+0307, because a key must give itself back when it is folded again.
