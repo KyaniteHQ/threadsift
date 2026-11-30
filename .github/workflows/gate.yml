@@ -238,6 +238,7 @@ jobs:
       - if: steps.mode.outputs.current == 'true' && steps.published.outputs.digest == ''
         name: Build the image
         env:
+          THREADSIFT_CACHE_FROM: ${{ env.PUBLISH == 'true' && github.ref == 'refs/heads/main' && env.IMAGE || '' }}
           THREADSIFT_CACHE_TO: ${{ env.PUBLISH == 'true' && github.ref == 'refs/heads/main' && env.IMAGE || '' }}
         run: devenv tasks run image:build --show-output
       - if: steps.mode.outputs.current == 'true' && env.PUBLISH != 'true'
