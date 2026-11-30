@@ -65,7 +65,7 @@ The generation and target identify the singleton lease. `currentVaultNotes` chec
 - The content reader reads one file at a time, and the GitHub adapter encodes it into the commit. Each attempt releases its encoded payload after its single commit.
 - `mirror_files` checkpoints each confirmed path with its Git blob SHA and queue sequence. A resumed attempt skips matching paths already present on the branch. An answer lost after publication is recovered by comparing the remote file SHA, so it creates no duplicate commit.
 - The deadline starts at claim time. Missing or changed stored files park only that subject for a minute and log the reason, so healthy subjects can drain.
-- The tree reader reads only needed nonrecursive subtrees, so an unrelated large vault does not require a complete recursive tree. Only paths whose Git blob SHA differs are sent, so an unchanged note creates no commit. Tree reads may overlap, and mutations are at least one second apart.
+- Publishing each Item note to GitHub lists the whole Items folder. If the listing exceeds the 8 MiB response cap in `vaultRequest`, the writer stops at the queued Item before it reaches Topic pages, the Index or the Log. No note publishes while that Item waits. A modelled listing of about 195 bytes per Item reached the cap near 43,000 Items. The size of GitHub’s real listing is unmeasured. Elsewhere the reader follows only the subtrees needed for the note. Only paths whose Git blob SHA differs are sent, so an unchanged note creates no commit. Tree reads may overlap, and mutations are at least one second apart.
 - GraphQL rate-limit errors are checked even on HTTP 200 ([GraphQL limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api)).
 - `rateLimitWait` reads `Retry-After` with `retryAfterMs` and cuts the wait to one hour, as the Paste path does ([Fetchers](fetchers.md), Cooldown and attempts). A 403 or 429 with no matching limit rule counts as a rate limit when it carries `Retry-After`, and a 429 counts without it. The wait is the header's time or, without one, a minute, and the lease takes the later of that time and its backoff.
 - The wait grows exponentially on repeated rate limits and survives lease expiry for the same sealed credential. When the cut ends a wait early, the next lease sends one real request after the hour. If GitHub still limits it, `rate_failures` grows, so the next wait is at least an hour again.
@@ -104,7 +104,7 @@ Sources: [Obsidian internal links](https://help.obsidian.md/links), [Obsidian al
 
 GitHub's [FileAddition and FileChanges](https://docs.github.com/en/graphql/reference/git#fileaddition) require full base64 contents and unique paths, and a deletion must name an existing path. The writer therefore:
 
-- reads only needed subtrees,
+- lists each folder on the path to the note, including the whole Items folder for an Item note,
 - adds an Item's assets in earlier commits, writes its note last, then deletes obsolete assets,
 - when it removes an Item, deletes the note before its assets, because removal reverses that dependency.
 

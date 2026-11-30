@@ -272,7 +272,7 @@ describe("the script makes a fresh delimiter and stores the text of a heredoc un
     assert.equal(existsSync(empty), false);
     assert.equal(existsSync(justMade), true);
     assert.deepEqual(readdirSync(orphan), []);
-    assert.equal(existsSync(lock), true);
+    assert.equal(existsSync(lock), false);
   });
 
   it("keeps a task folder that is due for deletion while another process holds the lock of its task and deletes it when the lock is free", async () => {
@@ -292,5 +292,6 @@ describe("the script makes a fresh delimiter and stores the text of a heredoc un
     assert.equal((await holder).word, "present");
     assert.equal(await run(["check"]), "ok");
     assert.equal(existsSync(abandoned), false);
+    assert.equal(existsSync(join(world.folder.path, "tmp", "open-888.lock")), false);
   });
 });

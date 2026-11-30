@@ -49,11 +49,13 @@ A security review ranks a finding higher when it touches a critical asset and an
 
 Other sections record these limits, and the owner accepts each one.
 
-- Anyone who reaches the sign-in can lock it for up to 1 hour ([Access](access-owner-login-agent-tokens-mcp.md#throttle)).
+- Anyone who can reach the Instance can lock first-run setup, sign-in or an enabled password reset for up to an hour at a time. The sign-in lock also blocks the signed-in owner from changing the password. See [Throttle](access-owner-login-agent-tokens-mcp.md#throttle) and [operator recovery](../guides/self-hosting.md#clear-a-password-or-setup-lock).
 - A plug-in runs without isolation ([Fetchers](fetchers.md#deadline)).
 - A public address that NAT or a floating address routes back to the host stays reachable when no interface visible to the container holds it ([Fetchers](fetchers.md#private-addresses)).
 - The Worker cannot check the address that a public name resolves to, and the local Worker has no name check ([Open items and unverified claims](open-items-and-unverified-claims.md#fetching-links)).
-- The Daily budget does not bound refreshes. Requests of one token at the same moment cannot pass it together, because each Item insert checks the count and refuses a token that no longer exists ([Access](access-owner-login-agent-tokens-mcp.md#daily-budget)).
+- Deleting an Item frees its place, so the Daily budget does not bound how many new Items a token with both `add` and `delete` can save in a day. Settings counts only the Items that token added today and that still exist. Refreshes do not count. Requests of one token at the same moment cannot pass it together, because each Item insert checks the count and refuses a token that no longer exists ([Access](access-owner-login-agent-tokens-mcp.md#daily-budget)).
+- On the container, someone with a stolen owner session can direct the OpenAI-compatible Provider, its model list and Verify to services the container can reach on the host or its private network. See [AI tasks and Providers](ai-tasks-and-providers.md#providers-and-executors).
+- The container image enables daily Grok CLI update checks. When an update is available, the app relies on the CLI’s updater and TLS for its origin and runs the downloaded release as the app’s user with access to the data volume. Set `THREADSIFT_GROK_AUTO_UPDATE=false` to turn off these checks. See [the Grok CLI update](fetchers.md#the-update).
 - A hostile post or reply can make the Grok CLI open a public page, which sends public post text and the Grok account's saved rules to a page that the attacker chose. A Grok account kept for the Instance limits what leaves ([Fetchers](fetchers.md#the-isolation-rule)).
 - The limit of 6 reply searches in the Grok CLI's prompt is a request to the model. The deadline and the 2 slots bound a run ([Fetchers](fetchers.md#grok-cli)).
 

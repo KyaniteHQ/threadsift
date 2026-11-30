@@ -43,7 +43,7 @@ The `throttles` table holds one row for each of `setup`, `login` and `reset`. On
 - A wrong setup code, password, current password or reset code answers 403 with its own `code` (`wrong-setup-code`, `wrong-password`, `wrong-current-password`, `wrong-reset-code`), never 401. RFC 9110 15.5.2 requires a `WWW-Authenticate` challenge in every 401, and a secret sent in the JSON body has no scheme to challenge with.
 - A success deletes the row only when it is the latest counted attempt, so a late success cannot clear a lock that newer attempts set.
 - The lock lives in the database, so a restart keeps it.
-- The lock is global, not per address, because behind a proxy the app has no address it can trust. Anyone who can reach the login can lock the owner out of signing in for up to an hour. Open sessions and agent tokens keep working.
+- The lock is global, not per address, because behind a proxy the app has no address it can trust. Anyone who can reach the Instance can lock first-run setup, sign-in or an enabled password reset for up to an hour at a time. The sign-in lock also blocks the signed-in owner from changing the password. The operator can [clear the affected lock](../guides/self-hosting.md#clear-a-password-or-setup-lock). Open sessions and agent tokens keep working.
 
 ## Change and reset the password
 
@@ -150,7 +150,7 @@ One random token per connected agent: `tsa_` and 32 random bytes in base64url, s
 
 `withinBudget` runs for `paste`, `pasteLink` and the batch through `admitted`, which also holds the Restore gate. `tokenItemsToday` supplies the same count to Settings.
 
-- The count is the Items a token added in the current UTC day. A deleted Item frees its place, a save that fails after the insert still counts, and a refresh never counts.
+- The count is the Items a token added in the current UTC day. Deleting an Item frees its place, so the Daily budget does not bound how many new Items a token with both `add` and `delete` can save in a day. Settings counts only the Items that token added today and that still exist. A save that fails after the insert still counts, and a refresh never counts.
 - The owner's session and tokens with no budget have no cap. A new token starts at 200 Items a day (`DEFAULT_TOKEN_BUDGET`).
 - Known links, short-link aliases included, do not count. A short link whose alias ends at a Reddit share link counts as possibly new, whatever Item sits under the short link, because the next Paste resolves it again and can add an Item.
 - A limited request reads the count once before saving and is refused whole when its possibly new Items would cross the cap. A refusal answers 429 with `code: budget-spent` and `Retry-After` until the next UTC midnight.
