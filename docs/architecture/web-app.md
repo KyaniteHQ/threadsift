@@ -41,7 +41,7 @@ Workers' `single-page-application` mode cannot do this, because it answers every
 | Hashed `/assets/*` | `public, max-age=31536000, immutable` |
 | `index.html` | `no-cache` |
 
-The container sets them in `webRoutes` and compresses with Hono's `compress` middleware. On Workers the platform compresses, and the build writes `_headers` from the same constants (Workers docs, Static Assets, Headers), so the two targets cannot drift. The container answers `/_headers` with the page and never serves that file. `/index.html` redirects to `/` with `307`.
+In the container, `webRoutes` sets the headers on the response for the file `serveStatic` found. Other static files, including the manifest and icons, get `no-cache`. Hono's `compress` middleware handles compression. On Workers the platform compresses, and the build writes `_headers` from the same constants (Workers docs, Static Assets, Headers), so the two targets cannot drift. The container answers `/_headers` with the page and never serves that file. `/index.html` redirects to `/` with `307`.
 
 `DOCUMENT_HEADERS` is the one source of the headers on the page. The container sets them on `index.html`, and the build writes them under `/` in `_headers`. That rule covers every page address on Workers, because the Worker answers a path such as `/items/5` with `ASSETS.fetch` of `/`, and the platform applies `_headers` to that response. A rule with a splat would put the policy on every asset too, because the rules of `_headers` add up.
 
