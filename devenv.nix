@@ -23,7 +23,11 @@ let
     export THREADSIFT_SMOKE_PORT=$((20000 + 0x$slot % 10000))
   '';
   buildImage = ''
-    podman build --jobs 0 --signature-policy ${podmanPolicy} "''${labels[@]}" \
+    pull=(--pull=never)
+    while read -r image; do
+      if [[ $image != *@sha256:* ]] || ! podman image exists "$image"; then pull=(); fi
+    done < <(awk '$1 == "FROM" { for (i = 2; $i ~ /^--/; i++); if (!($i in stages)) print $i; stages[$(i + 2)] }' Containerfile)
+    podman build "''${pull[@]}" --jobs 0 --signature-policy ${podmanPolicy} "''${labels[@]}" \
       ''${THREADSIFT_CACHE_FROM:+--cache-from "$THREADSIFT_CACHE_FROM"} \
       ''${THREADSIFT_CACHE_TO:+--cache-to "$THREADSIFT_CACHE_TO"} \
       --tag "$tag" --file Containerfile .

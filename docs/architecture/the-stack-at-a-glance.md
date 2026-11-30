@@ -22,7 +22,7 @@ The tools Threadsift uses and what each install target runs. The ports, which ca
 
 ## Licences
 
-AGPL-3.0-only code may use every production licence. `pnpm licenses list --prod` prints them.
+AGPL-3.0-only code may use every production licence. `pnpm licenses list --prod` prints them. The web assets also ship the font files of the Fontsource packages, which are development dependencies; `pnpm licenses list --dev` prints their licences.
 
 ## Why pnpm on Node, not Bun
 

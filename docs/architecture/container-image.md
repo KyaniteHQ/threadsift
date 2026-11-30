@@ -11,6 +11,10 @@ The `Containerfile` builds on the official `node:26-slim` image, pinned by diges
 
 Operators install the CLIs into the data volume, so no derived image is needed.
 
+Podman 6.1.4 asks the registry for the base image's manifest on every build, even when the local store holds the pinned digest: `podman --log-level=debug build` logs `Enforcing pull policy to "newer"`, and the build then waits on Docker Hub, which refuses the request once the anonymous limit of 100 pulls an hour is spent. The image build tasks therefore pass `--pull=never` when the store holds every image the `Containerfile` names in a `FROM`, each pinned by digest. In any other case Podman pulls as it does by default.
+
+The `Containerfile` uses `COPY --parents`, which needs Dockerfile syntax 1.20 or later in a Docker Buildx build ([Dockerfile reference, COPY](https://docs.docker.com/reference/dockerfile/#copy---parents)). It names no `# syntax=` line, because that line makes each Buildx build pull the frontend image, so an older BuildKit stops at the first `COPY --parents`.
+
 ## Version label
 
 The image's `org.opencontainers.image.version` label carries the release version, so `podman image inspect` shows which release an image holds. The release command writes it with every other version, and the gate fails when it differs from the app's ([CI, releases and rollback](ci-releases-and-rollback.md#versions-and-the-release-pull-request)).
@@ -19,11 +23,17 @@ The image's `org.opencontainers.image.version` label carries the release version
 
 The `packageManager` field carries the version and the SHA-512 hash of the pnpm tarball, in the form Corepack defines: `pnpm@<version>+sha512.<hex>`. The hash is the hex form of the `dist.integrity` that the npm registry lists for that version, so `sha512sum` of the downloaded `pnpm-<version>.tgz` equals it. Corepack in the devenv shell checks the same hash when it downloads pnpm, and does not check a copy that is already in its cache.
 
-`node:26-slim` ships no Corepack, because Node 25 and later do not bundle it ([Corepack](https://github.com/nodejs/corepack#readme)). The `base` stage therefore checks the tarball with what the image has, and installs no package and no helper to do it. A field in any other form, or a tarball that does not match the hash, stops the build.
+`node:26-slim` ships no Corepack, because Node 25 and later do not bundle it ([Corepack](https://github.com/nodejs/corepack#readme)). The `base` stage checks the downloaded tarball with `sha512sum` before installing pnpm. A field in any other form, or a tarball that does not match the hash, stops the build.
 
 The hash covers the pnpm wrapper tarball only. The pnpm 12 tarball holds a launcher, and the native binary comes from the `@pnpm/exe.<platform>` package that npm installs next to it. npm checks that package against the integrity in the registry's metadata, and the hash in `packageManager` does not pin it.
 
 Renovate keeps the hash current ([Dependency updates](dependency-updates.md)).
+
+## Production install
+
+The image holds no pnpm, no pnpm store, no lockfile and no workspace file, so the runtime stage mounts pnpm and the manifests from `base` for the one step that installs the production dependencies. The mounted `pnpm` is the native binary, which the pnpm package's install script places in the package folder when npm installs it in `base`. The mount therefore needs npm's global package folder and npm's install scripts left on in `base`, and the build stops with `not found` when either changes.
+
+The Fontsource packages are development dependencies, because Vite copies the font files into the web assets and the server reads none of them.
 
 ## The data volume
 
