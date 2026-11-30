@@ -1,9 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
+import { citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import { topicKeyOfSegment } from "../../../core/contract/topic-path.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { topics } from "../../../core/kernel/schema.ts";
+import { digests, items, topics } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Side } from "./merge-unit.ts";
 import { survivorOf } from "./pins.ts";
 
@@ -20,4 +22,21 @@ export async function topicOfKey(db: Database, text: string): Promise<Side | nul
   if (topic !== undefined) return topic;
 
   return survivorOf(db, "topic-merge", key);
+}
+
+interface Cited {
+  readonly id: number;
+  readonly title: string;
+}
+
+export function citedTitles(db: Database, topicId: number, text: string | null): Promise<Cited[]> {
+  const ids = text === null ? [] : citedIds(text);
+
+  if (ids.length === 0) return Promise.resolve([]);
+
+  return db
+    .select({ id: items.id, title: digests.title })
+    .from(items)
+    .innerJoin(digests, eq(digests.itemId, items.id))
+    .where(and(eq(items.topicId, topicId), among(items.id, ids)));
 }

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 
 import { type ItemCursor, formatCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
@@ -6,7 +6,6 @@ import {
   type BuiltFrom,
   type Overview,
   type TopicPage,
-  citedIds,
   overviewState,
 } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -15,7 +14,7 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/kernel/schema.ts";
 import { readDisagreements } from "./known-disagreements.ts";
 import { hasOpenOverview, notBuiltFrom } from "./topic-coverage.ts";
-import { topicOfKey } from "./topic-lookup.ts";
+import { citedTitles, topicOfKey } from "./topic-lookup.ts";
 
 function pageQuery(db: Database, topicId: number, cursor: Readonly<ItemCursor> | null) {
   const after =
@@ -65,23 +64,6 @@ function overviewReads(db: Database, topicId: number) {
       })
       .from(sql`(select 1)`),
   ]);
-}
-
-interface Cited {
-  readonly id: number;
-  readonly title: string;
-}
-
-function citedTitles(db: Database, topicId: number, text: string | null): Promise<Cited[]> {
-  const ids = text === null ? [] : citedIds(text);
-
-  if (ids.length === 0) return Promise.resolve([]);
-
-  return db
-    .select({ id: items.id, title: digests.title })
-    .from(items)
-    .innerJoin(digests, eq(digests.itemId, items.id))
-    .where(and(eq(items.topicId, topicId), inArray(items.id, ids)));
 }
 
 interface TopicOverviewRead {

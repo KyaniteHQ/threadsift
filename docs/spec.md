@@ -331,7 +331,7 @@ The agent builds the synthesis once, when an Item arrives, and keeps it current,
 
 ### Topic pages
 
-- Each Topic has a page with an overview of up to 5 lines that the agent writes, and the list of its Items with their Summary lines.
+- Each Topic has a page with an overview of up to 5 lines that the agent writes, and the list of its Items with their Summary lines. The overview links to cited Items in the Topic by title, including when it cites 100 or more Items.
 - While a Provider is saved, each new Digest opens one small agent call that revises the overview of that Item's Topic from the overview and the new Digest, or leaves it unchanged. The overview names the Items it was built from, so it never stands in for them.
 - The page is reached from the Topic in the Reader and in the filters pane. Its address holds the Topic's catalog key, so `İstanbul` and `istanbul` are one page.
 - The address of a Topic that an accepted merge removed shows the Topic it was merged into, and Try again acts on the survivor.
