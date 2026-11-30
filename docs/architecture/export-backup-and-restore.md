@@ -181,6 +181,8 @@ Restore accepts an Export from an earlier build when its zip format, database mi
 
 ### Values
 
+- Before writing a library record, the check refuses an id or manifest sequence above `Number.MAX_SAFE_INTEGER` with `format`. Each non-null post text or image key must parse as that kind of file for the record’s own Item. Its job id uses the same positive decimal grammar as the Item id and must be a safe integer.
+
 - A duplicate member name in a line is read the way `JSON.parse` reads it (the last one), at the check and at the write, because the write binds the re-serialized row.
 - A row whose serialized form passes `RESTORE_BIND_BYTES` (1,900,000 bytes, under the 2,000,000 bytes a bound string may hold on D1) is inserted alone, with each column bound separately.
 - In a singleton table a repeated key updates the one row. In any other table a row that repeats a key of an earlier row is left out and counted in `restores.dropped`, like a row whose required parent is missing, because the check keeps no per-key state (a staging table would hold every key of a library of millions of rows).
@@ -197,7 +199,7 @@ The last slice raises each `AUTOINCREMENT` counter of `sqlite_sequence` to the e
 
 The `files` phase walks the file names that rows hold, not the zip. `NAMED_FILES`, which `cleanFiles` also uses, lists each `media.file_key` and `items.post_text_key` with its Item. A job reads up to the next 1,000 of them by `(Item id, key)` (`RESTORE_FILE_ENTRIES`, cursor `{ owner, key }`) and restores those that fit one `RESTORE_FILE_BYTES` (8 MiB) window (`windowOf`). It looks each name up in the zip's directory. The first unit waits, without counting an attempt, until no unit of an older cancelled Restore can still start a put, and then deletes everything under `items/` before its first put (Cancel and resume says why). Each unit starts no put once 10 minutes (`RESTORE_UNIT_DEADLINE_MS`) have passed since its attempt started.
 
-- The Item's post text key is resolved when the Item row is restored, so a retry of the files phase walks the same keys. An unresolved name that the zip lacks, a name outside its Item's folder, an image above 2 MiB (`IMAGE_MAX_BYTES`) and a post text file above 8 MiB (`ITEM_REQUEST_BYTES`) are counted as missing and not read. Those are the sizes the app stores, so no unit buffers an entry larger than the app itself writes.
+- The Item's post text key is resolved when the Item row is restored, so a retry of the files phase walks the same keys. An unresolved name that the zip lacks, an image above 2 MiB (`IMAGE_MAX_BYTES`) and a post text file above 8 MiB (`ITEM_REQUEST_BYTES`) are counted as missing and not read. Those are the sizes the app stores, so no unit buffers an entry larger than the app itself writes.
 - `entriesBytes` reads the span of one window with one read (`extentWith` sizes it: at most 8 MiB plus one entry), plus one read of the header and one of the data for an entry whose local header is longer than `LOCAL_HEADER_ROOM`. It checks each CRC-32 and each local header's name against the directory. A read per file would stream half a part for each one. `readDirectory` refuses a zip that holds one name twice.
 - A put of the same key and bytes can repeat, so a window read again writes the same objects.
 - `restored.files` counts the objects put and `dropped["missing-files"]` the names that no object answered. The status route shows them as `files` and `missingFiles`, so a table named `files` cannot collide with them.
@@ -205,7 +207,7 @@ The `files` phase walks the file names that rows hold, not the zip. `NAMED_FILES
 
 ### Job ids in keys
 
-A key holds the id of the job that stored it (`items/<id>/post-<job>-<attempt>.md`), and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice moves the `jobs` counter above the highest job id found in the restored names, so a later fetch on this Instance cannot write a key a restored Item names and then delete the restored object as superseded.
+A key holds the id of the job that stored it (`items/<id>/post-<job>-<attempt>.md`), and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id found in the restored names, so a later fetch on this Instance cannot write a key a restored Item names and then delete the restored object as superseded.
 
 ### Search
 
