@@ -64,7 +64,7 @@ Use a GitHub account, `openssl`, and a Cloudflare account on the Workers Paid pl
 3. Select **Create private Git repository**.
 4. Run `openssl rand -hex 32` and paste the result into `THREADSIFT_SECRET_KEY`. Keep a private backup of the key for the lifetime of the Instance.
 5. Run `openssl rand -hex 16` and paste the result into `SETUP_CODE`.
-6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the build finishes, open the Worker URL. Enter the code on the setup page and choose an owner password.
+6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the deploy succeeds, open the Worker URL. Enter the code on the setup page and choose an owner password.
 7. [Set up updates](#update-a-cloudflare-copy).
 
 ### Fix an expired GitHub authorization
@@ -91,7 +91,7 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm exec wrangler login
    ```
 
-3. Turn on R2 in that account. The deploy command creates the D1 database, R2 bucket and Queue that the Worker configuration names, and applies the D1 migrations.
+3. Turn on R2 in that account. The deploy command builds the web app and checks the Worker bundle locally. It then creates the D1 database if needed, applies pending migrations, and deploys the Worker. Wrangler provisions the R2 bucket and Queue during deployment.
 4. Create the secrets file outside the checkout. This command stops if the file already exists.
 
    ```sh

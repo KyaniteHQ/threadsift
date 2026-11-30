@@ -15,7 +15,7 @@ The button copies the repository into the deployer's own GitHub account, "where 
 
 ## The CLI deploy
 
-`pnpm run deploy` builds the web app and deploys the Worker. D1 must exist before Wrangler can apply migrations, and provisioning during the Worker deploy happens too late. The command therefore creates a missing D1 database, applies the migrations without a confirmation prompt, and then runs `wrangler deploy --keep-vars`. The [self-hosting guide](../guides/self-hosting.md#deploy-on-cloudflare-with-the-cli) lists the steps.
+`pnpm run deploy` builds the web app and checks the Worker bundle locally with `wrangler deploy --dry-run` before it touches D1. D1 must exist before Wrangler can apply migrations, and provisioning during the Worker deploy happens too late. The command therefore creates a missing D1 database, applies the migrations without a confirmation prompt, and then runs `wrangler deploy --keep-vars`. The [self-hosting guide](../guides/self-hosting.md#deploy-on-cloudflare-with-the-cli) lists the steps.
 
 - It accepts JSON only and passes the secrets file to Wrangler unchanged. Wrangler's JSON path applies no environment override or expansion.
 - It refuses a secrets file with a value the Instance would not accept: an empty `THREADSIFT_SECRET_KEY` or `SETUP_CODE`, a `THREADSIFT_SECRET_KEY` of the wrong form, a `SETUP_CODE` or `PASSWORD_RESET_CODE` under its minimum length, or a `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO` that is not one of its two values. The check uses the rules the Instance applies when it reads those values, runs before anything is built or deployed, and names each broken rule. If you leave `THREADSIFT_SECRET_KEY` or `SETUP_CODE` out of the file, the Worker must already hold it, or the command stops. The other two are optional.
@@ -39,7 +39,7 @@ upstream release branch
    update branch  threadsift-update   (one PR into the copy's default branch)
         |  the deployer merges
         v
-   Workers Builds deploys the merge, and the deploy command runs new migrations
+   Workers Builds runs the deploy command: build, check the bundle, migrate D1, deploy
 ```
 
 - The workflow writes the copy's own resource ids back into the new Worker configuration by binding name, and lists new bindings in the pull request. The release supplies the config updater. Its command-line arguments keep their order, so older copies can call it: copy config, release config, pull request body.

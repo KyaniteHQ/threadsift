@@ -38,11 +38,12 @@ if [[ -n $notes ]]; then
   : "${IMAGE:?set IMAGE to the image name, as the release workflow does, to write the notes}"
 fi
 
-number='(0|[1-9][0-9]{0,8})'
-identifier='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+read -r max_digits < "$root/tools/release-number-digits"
+number="(0|[1-9][0-9]{0,$((max_digits - 1))})"
+identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 stable_pattern="^v$number\\.$number\\.$number\$"
 [[ $tag =~ ^v$number\.$number\.$number(-$identifier(\.$identifier)*)?$ ]] ||
-  fail "$tag is not a version tag: write v<major>.<minor>.<patch>, each number at most 9 digits, add -<pre-release> for a release candidate, and leave out +<build>"
+  fail "$tag is not a version tag: write v<major>.<minor>.<patch>, each number at most $max_digits digits, add -<pre-release> for a release candidate, and leave out +<build>"
 major=${BASH_REMATCH[1]}
 minor=${BASH_REMATCH[2]}
 patch=${BASH_REMATCH[3]}
@@ -52,7 +53,7 @@ candidate=true
 [[ ! $tag =~ $stable_pattern ]] || candidate=false
 
 key() {
-  printf '%09d%09d%09d' "$1" "$2" "$3"
+  printf '%0*d' "$max_digits" "$1" "$max_digits" "$2" "$max_digits" "$3"
 }
 own_key=$(key "$major" "$minor" "$patch")
 newer_any=
