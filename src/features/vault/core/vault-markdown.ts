@@ -5,7 +5,7 @@ import {
   type Overview,
 } from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
-import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
+import { joinNoteParts, plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
 import { vaultNotePath } from "./vault-paths.ts";
 
@@ -60,13 +60,11 @@ export function topicWikiHeader(
 
   if (overview === null) return heading;
   const links = new Map(cited.map((item) => [item.id, itemWikiLink(item)]));
-  const body = overviewTokens(overview)
-    .map((token) => {
-      const id = citationId(token);
-      return id === null ? plainMarkdown(token).replaceAll("!", "&#33;") : (links.get(id) ?? "");
-    })
-    .join("");
-  return `${heading}\n${body}\n`;
+  const parts = overviewTokens(overview).map((token) => {
+    const id = citationId(token);
+    return id === null ? plainMarkdown(token) : (links.get(id) ?? "");
+  });
+  return `${heading}\n${joinNoteParts(parts)}\n`;
 }
 
 export const WIKI_PAGE_ROWS = 500;

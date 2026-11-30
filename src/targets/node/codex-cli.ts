@@ -6,7 +6,6 @@ import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
 import { type SignIn, signInFrom } from "./cli-sign-in.ts";
-import type { Slots } from "./cli-slots.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import {
   type Installation,
@@ -18,6 +17,7 @@ import {
   taskArguments,
 } from "./codex-process.ts";
 import { type ToollessCatalog, loginStatusOf, readOutcome, surfaceOf } from "./codex-protocol.ts";
+import type { Slots } from "./slots.ts";
 import {
   type Attempt,
   STDOUT_CAP,

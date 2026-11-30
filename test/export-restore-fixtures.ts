@@ -15,7 +15,7 @@ export const MARKED_PASSAGE = "quartz seam";
 
 const LONG_LINE = "A long line of post text that fills the file stored beside the Item.\n\n";
 
-export const NOTE_BODY = "A note to bring back";
+export const NOTE_BODY = "A note to bring back: 50% of $5! #reading %%hidden%% ==marked==";
 
 interface LibraryCounts {
   readonly inlineText: number;

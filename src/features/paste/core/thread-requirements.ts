@@ -19,7 +19,7 @@ export interface ThreadPlace extends Link {
 
 export type NeedsDelete = { readonly kind: "needs-delete" };
 
-export type ContentPolicy = "replace" | "empty";
+export type ContentPolicy = "replace" | "only-without-content";
 export type ThreadPolicy = ContentPolicy | "fill";
 
 export function withoutContent(normalizedUrl: string) {
@@ -52,7 +52,7 @@ export function requirementOf(
 ): Requirement | undefined {
   if (policy === "fill") return { holds: awaitsThread(place.normalizedUrl), refusal: NOT_WAITING };
 
-  if (policy === "empty")
+  if (policy === "only-without-content")
     return { holds: withoutContent(place.normalizedUrl), refusal: { kind: "needs-delete" } };
 
   if (place.kind !== "x-post") return undefined;

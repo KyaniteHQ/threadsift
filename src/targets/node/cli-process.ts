@@ -6,7 +6,7 @@ import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
 import { errnoCodeOf, withCleanup } from "../../core/kernel/failure-log.ts";
 import { Capture } from "./cli-capture.ts";
-import { holdSlotUntil } from "./cli-slots.ts";
+import { holdSlotUntil } from "./slots.ts";
 
 const KILL_GRACE_MS = 5000;
 const STDERR_CAP = 64 * 1024;

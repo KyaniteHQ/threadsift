@@ -65,7 +65,7 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
       content,
       page,
       fill,
-      policy: heldScopes(c).includes("delete") ? "replace" : "empty",
+      policy: heldScopes(c).includes("delete") ? "replace" : "only-without-content",
     });
 
     if (saved.kind !== "saved") return refusing(c, refusalOf(saved));

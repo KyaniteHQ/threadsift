@@ -61,7 +61,7 @@ export async function savePaged(
   const writes = [...closeItemJobs(db, ownerOf(normalizedUrl).id), ...rest];
 
   const guard =
-    policy === "empty"
+    policy === "only-without-content"
       ? withoutContent(normalizedUrl)
       : link.source === "reddit"
         ? hasNoThread(normalizedUrl)

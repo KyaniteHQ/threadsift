@@ -61,7 +61,7 @@ export async function itemFilters(
 export async function listScope(
   db: Database,
   filters: Readonly<ItemFilters>,
-  withCounts: boolean,
+  { withCounts }: Readonly<{ withCounts: boolean }>,
 ): Promise<ItemScope> {
   if (filters.terms.length === 0) return { ...filters, match: undefined };
 

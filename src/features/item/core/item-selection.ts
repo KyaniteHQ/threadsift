@@ -107,7 +107,7 @@ export async function listItems(
   filters: Readonly<ItemFilters>,
   cursor: Readonly<ItemCursor> | null,
 ) {
-  const scope = await listScope(db, filters, cursor === null);
+  const scope = await listScope(db, filters, { withCounts: cursor === null });
 
   if (cursor !== null) {
     return {

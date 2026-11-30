@@ -52,6 +52,8 @@ word_of() {
     bookmarks-cursor:404) echo none ;;
     *:400) echo invalid ;;
     *:401) echo unauthorized ;;
+    save:403)
+      if py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != "This agent token lacks the delete scope")' "$response" 2>/dev/null; then echo saved-copy-kept; else echo forbidden; fi ;;
     *:403) echo forbidden ;;
     *:409) echo closed ;;
     *:413) echo too-large ;;

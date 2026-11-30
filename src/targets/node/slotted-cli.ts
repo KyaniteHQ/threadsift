@@ -13,7 +13,7 @@ import type { CliRunner, RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { type ProcessEnd, type UnfinishedEnd, answerWithin } from "./cli-process.ts";
 import type { ExitedEnd, SignIn } from "./cli-sign-in.ts";
-import { type Slots, inSlot } from "./cli-slots.ts";
+import { type Slots, inSlot } from "./slots.ts";
 
 export const STDOUT_CAP = 1024 * 1024;
 

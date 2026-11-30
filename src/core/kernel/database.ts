@@ -12,7 +12,7 @@ export type Database = BaseSQLiteDatabase<"async", unknown> & Pick<SqliteRemoteD
 
 type NumberedTable = SQLiteTable & { readonly id: SQLiteColumn };
 
-export async function newestRun<Table extends NumberedTable>(db: Database, table: Table) {
+export async function rowWithHighestId<Table extends NumberedTable>(db: Database, table: Table) {
   const [row] = await db.select().from(table).orderBy(desc(table.id)).limit(1);
 
   return row ?? null;

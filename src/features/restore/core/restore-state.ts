@@ -13,7 +13,7 @@ import {
   RESTORE_PARTS_KEEP_MS,
 } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { type Database, newestRun, rowById } from "../../../core/kernel/database.ts";
+import { type Database, rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -45,7 +45,7 @@ export async function libraryIsEmpty(db: Database): Promise<boolean> {
 }
 
 export async function isNewestRestore(db: Database, id: number): Promise<boolean> {
-  return (await newestRun(db, restoreRuns))?.id === id;
+  return (await rowWithHighestId(db, restoreRuns))?.id === id;
 }
 
 export function restoreById(db: Database, id: number): Promise<RestoreRow | null> {
@@ -145,7 +145,7 @@ async function failedStatus(
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
   const libraryEmpty = await libraryIsEmpty(ports.db);
-  const run = await newestRun(ports.db, restoreRuns);
+  const run = await rowWithHighestId(ports.db, restoreRuns);
 
   if (run === null) return { state: "none", libraryEmpty };
 

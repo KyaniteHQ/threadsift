@@ -12,8 +12,8 @@ import {
 } from "../../core/kernel/page-reader.ts";
 import { PageUnreadable } from "../../core/kernel/page-unreadable.ts";
 import { CAPACITY } from "./capacity.ts";
-import { Slots } from "./cli-slots.ts";
 import type { Reply } from "./page-reader-protocol.ts";
+import { Slots } from "./slots.ts";
 
 const WORKER_FILE = new URL("./page-reader-worker.ts", import.meta.url);
 

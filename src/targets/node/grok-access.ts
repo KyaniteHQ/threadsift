@@ -5,7 +5,6 @@ import {
 } from "../../core/contract/request-waits.ts";
 import { CAPACITY } from "./capacity.ts";
 import { within } from "./cli-process.ts";
-import { Slots, inSlot } from "./cli-slots.ts";
 import { type Refused, SURFACE_REFUSAL, internal } from "./grok-answer.ts";
 import type { BinaryIdentity } from "./grok-folders.ts";
 import type { GrokCli } from "./grok-process.ts";
@@ -18,6 +17,7 @@ import {
   permission,
 } from "./grok-proof.ts";
 import { trialOf } from "./grok-trial.ts";
+import { Slots, inSlot } from "./slots.ts";
 
 type Release = NonNullable<Awaited<ReturnType<Slots["acquire"]>>>;
 

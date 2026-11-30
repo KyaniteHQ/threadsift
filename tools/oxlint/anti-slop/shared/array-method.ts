@@ -1,6 +1,4 @@
-import type { ESTree, SourceCode, Variable } from "@oxlint/plugins";
-
-import { resolveVariable } from "./scope.ts";
+import type { ESTree, Scope, SourceCode, Variable } from "@oxlint/plugins";
 
 /** Unwrap syntax-only wrappers when inspecting array methods and accumulator references. */
 export function unwrapArrayExpression(node: ESTree.Node): ESTree.Node {
@@ -20,7 +18,14 @@ export function unwrapArrayExpression(node: ESTree.Node): ESTree.Node {
 /** Resolve a local binding by scope, not by identifier spelling. */
 export function resolveArrayBinding(sourceCode: SourceCode, node: ESTree.Node): Variable | null {
   node = unwrapArrayExpression(node);
-  return node.type === "Identifier" ? resolveVariable(sourceCode, node) : null;
+  if (node.type !== "Identifier") return null;
+  let scope: Scope | null = sourceCode.getScope(node);
+  while (scope !== null) {
+    const variable = scope.set.get(node.name);
+    if (variable !== undefined) return variable;
+    scope = scope.upper;
+  }
+  return null;
 }
 
 /** Read static method names, including computed string literals, without evaluating expressions. */

@@ -7,7 +7,7 @@ import { CHALLENGES } from "./bearer.ts";
 import { type CacheKind, cacheHeaders } from "./response-headers.ts";
 
 export const PASTE_SCOPES =
-  " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`, except for a thread fill.";
+  " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`, except for a thread fill. If the token lacks `delete`, the 403 response names that scope in `error`.";
 
 export function codeList(words: readonly string[]): string {
   const quoted = words.map((word) => `\`${word}\``);

@@ -10,7 +10,7 @@ import { readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import { findBinary, inEmptyFolder, runProcess } from "./cli-process.ts";
 import { type SignIn, signInFrom } from "./cli-sign-in.ts";
-import type { Slots } from "./cli-slots.ts";
+import type { Slots } from "./slots.ts";
 import {
   type Attempt,
   STDOUT_CAP,

@@ -23,17 +23,30 @@ export interface AiBinding {
 
 const INCOMPLETE_JSON = Symbol("incomplete-json");
 
+function unfinishedJson(text: string): boolean {
+  const closers: string[] = [];
+  let quoted = false;
+  let escaped = false;
+  if (!/^\s*[[{"]/u.test(text)) return false;
+  for (const char of text) {
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{") closers.push("}");
+    else if (char === "[") closers.push("]");
+    else if ((char === "}" || char === "]") && closers.pop() !== char) return false;
+  }
+
+  return quoted || closers.length > 0;
+}
+
 function parsedOrText(text: string) {
   try {
     return z.json().parse(JSON.parse(text));
-  } catch (error) {
-    if (
-      error instanceof SyntaxError &&
-      /^\s*[[{]/u.test(text) &&
-      (error.message === "Unexpected end of JSON input" ||
-        error.message.includes(`at position ${text.length} (line `))
-    )
-      return INCOMPLETE_JSON;
+  } catch {
+    if (unfinishedJson(text)) return INCOMPLETE_JSON;
 
     return text;
   }

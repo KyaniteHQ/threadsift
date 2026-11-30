@@ -1,6 +1,6 @@
-import { defineRule, type ESTree, type SourceCode } from "@oxlint/plugins";
-
 import { resolveVariable } from "./scope.ts";
+
+import type { ESTree, SourceCode } from "@oxlint/plugins";
 
 function isGlobalReflect(sourceCode: SourceCode, expression: ESTree.Expression): boolean {
   if (expression.type !== "Identifier" || expression.name !== "Reflect") return false;
@@ -9,7 +9,8 @@ function isGlobalReflect(sourceCode: SourceCode, expression: ESTree.Expression):
   return variable === null || variable.defs.length === 0;
 }
 
-function isGlobalReflectMethodCall(
+/** Reports whether a call target names one method on the global Reflect object. */
+export function isGlobalReflectMethodCall(
   sourceCode: SourceCode,
   callee: ESTree.Expression,
   methodName: string,
@@ -20,30 +21,4 @@ function isGlobalReflectMethodCall(
   return callee.computed
     ? property.type === "Literal" && property.value === methodName
     : property.type === "Identifier" && property.name === methodName;
-}
-
-export function reflectMethodRule({
-  method,
-  messageId,
-  description,
-  message,
-}: {
-  readonly method: "get" | "apply";
-  readonly messageId: string;
-  readonly description: string;
-  readonly message: string;
-}) {
-  return defineRule({
-    meta: { type: "problem", docs: { description }, messages: { [messageId]: message } },
-    createOnce(context) {
-      return {
-        CallExpression(node) {
-          if (node.callee.type === "Super" || node.callee.type === "V8IntrinsicExpression") return;
-          if (isGlobalReflectMethodCall(context.sourceCode, node.callee, method)) {
-            context.report({ node, messageId });
-          }
-        },
-      };
-    },
-  });
 }

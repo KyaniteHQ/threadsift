@@ -5,15 +5,11 @@ import { z } from "zod";
 import type { EmbedLink } from "../contract/article-embed-links.ts";
 import { baseOf, replaceMedia, retainedVideos } from "../contract/article-media.ts";
 import { collapsed } from "../contract/format.ts";
-import { MIN_ARTICLE_WORDS } from "../contract/limits.ts";
+import { MAX_ARTICLE_DEPTH, MAX_ARTICLE_IMAGES, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { projectText } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
 import { PageUnreadable } from "./page-unreadable.ts";
-
-const MAX_ELEMENT_DEPTH = 128;
-
-const MAX_IMAGES = 512;
 
 const ArticleReadingSchema = z.object({
   title: z.string(),
@@ -101,7 +97,7 @@ function checkPageStructure(document: Document): void {
     ) {
       if (element.localName.toLowerCase() === "img") images += 1;
 
-      if (depth > MAX_ELEMENT_DEPTH || images > MAX_IMAGES) throw new PageUnreadable();
+      if (depth > MAX_ARTICLE_DEPTH || images > MAX_ARTICLE_IMAGES) throw new PageUnreadable();
 
       visit(element, depth + 1);
     }

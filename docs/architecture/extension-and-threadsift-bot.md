@@ -215,6 +215,8 @@ Every Item view carries `fillable` (`FILLABLE_COLUMNS`). It is true for a Reddit
 
 ## The Threadsift bot
 
+Read and Add cover saving new links. If a supplied thread would replace saved content, the Instance requires Delete. The bot reads the missing scope in the refusal and reports `saved-copy-kept` so its user knows the original is still there.
+
 The bot's files live in the bot folder and call the same HTTP API and the AI task callbacks.
 
 ### Files

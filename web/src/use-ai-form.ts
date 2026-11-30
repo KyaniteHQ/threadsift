@@ -113,7 +113,7 @@ function signedOutText(view: Readonly<AiView>, provider: Provider): string | nul
 function saveUnavailable(
   view: Readonly<AiView>,
   provider: Provider,
-  needsSecret: boolean,
+  { needsSecret }: Readonly<{ needsSecret: boolean }>,
 ): string | null {
   if (needsSecret && !isKeyless(provider) && !view.secretReady) return AI_TEXT["secret-missing"];
 
@@ -127,11 +127,9 @@ function verifyUnavailable(view: Readonly<AiView>): string | null {
 
   if (holdsUnreadableKey(view)) return AI_TEXT.keyUnreadable;
 
-  return saveUnavailable(
-    view,
-    settings.provider,
-    !("keySet" in settings) || !keyOptional(settings.provider) || settings.keySet,
-  );
+  return saveUnavailable(view, settings.provider, {
+    needsSecret: !("keySet" in settings) || !keyOptional(settings.provider) || settings.keySet,
+  });
 }
 
 function useVerify(view: AiView, { run, refuse }: Readonly<Pick<AiPhase, "run" | "refuse">>) {
@@ -231,11 +229,9 @@ export function useAiForm(view: AiView, saved: (value: AiView) => void) {
   const { verifyNow, verifyBlocked, verifyHint } = useVerify(view, flow);
   const connect = useConnect(view, fields, flow);
   const savedKey = savedKeyOf(view, { provider, baseUrl: baseUrl.value });
-  const unavailable = saveUnavailable(
-    view,
-    provider,
-    !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",
-  );
+  const unavailable = saveUnavailable(view, provider, {
+    needsSecret: !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",
+  });
 
   const { submit, saveBlocked } = useSave(view, fields, unavailable, flow, saved);
 

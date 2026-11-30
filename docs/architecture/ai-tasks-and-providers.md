@@ -64,7 +64,7 @@ The Grok CLI is not an executor (CLI executors).
 ## Settings and secrets
 
 - **Sealed settings.** The sealer uses Web Crypto AES-GCM with a fresh 96-bit IV. `THREADSIFT_SECRET_KEY` is 32 random bytes written as 64 hex characters, supplied as an environment variable in the container or as a Worker secret.
-  - A missing or malformed key blocks Save and Verify of an HTTP Provider.
+  - A missing or malformed sealing key blocks Save and Verify when an HTTP Provider uses a key. An OpenAI-compatible Provider can run without either key.
   - A stored key that cannot be decrypted loads as `secret-missing`. It blocks Verify and a Save that carries no new key. A Save that carries a new API key seals it under the current key and replaces the row. The GitHub token and the Grok Bot key replace the same way.
   - Workers AI seals nothing, so its Save and Verify work without the key.
   - Responses reveal only whether a key is set. The executors return selected refusal categories and an HTTP status, never an SDK error object, because those objects can contain credentials.
@@ -164,7 +164,7 @@ The HTTP executor uses the `ai` package with `@ai-sdk/openai-compatible`, `@ai-s
 The Worker adds `workers-ai` to the list `providersOf` returns when its environment has an `AI` binding. The container never has one.
 
 - **Answer.** `response` is an object in JSON Mode and a string otherwise. The executor takes an object as it is and parses a string, then validates the result with the task's Zod schema, because the JSON Schema leaves out the Summary's two-line rule.
-- **Missing usage.** When the binding gives neither a finish reason nor an output token count, the executor treats a JSON object or array that ends mid-parse as cut off. Without those fields an unfinished answer cannot establish why generation stopped. Other schema failures remain retryable.
+- **Missing usage.** When the binding gives neither a finish reason nor an output token count, the executor treats an answer that ends inside a JSON string, object or array as cut off. Without those fields an unfinished answer cannot establish why generation stopped. Other schema failures remain retryable.
 - **Errors.** The binding throws `InferenceUpstreamError` (its `name` reads `AiError`) whose message starts with the internal code, as in `5007: No such model ...`. `bindingRunner` maps the codes below and logs one `ai-binding-unmapped` line for any other, with the code (or `none`) and the error class, never the message, the prompt or the input. An unmapped code stays `unreachable`.
 
 | Code | Category |

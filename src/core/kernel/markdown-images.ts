@@ -72,7 +72,10 @@ function destinationOf(
   return node.type === direct ? node.url : definition(node.identifier ?? "")?.url;
 }
 
-function imageOf(node: Readonly<MarkdownNode>, definition: Definition): MarkdownImage | null {
+export function imageOf(
+  node: Readonly<MarkdownNode>,
+  definition: Definition,
+): MarkdownImage | null {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   const destination = destinationOf(node, definition, "image");
@@ -89,11 +92,16 @@ interface MarkdownScan {
 
 export const NOTHING_SCANNED: MarkdownScan = { images: [], links: [] };
 
+export function markdownTree(markdown: string) {
+  const nodes = walk(PROCESSOR.parse(markdown));
+  const definition = definitionsOf(nodes);
+  return { nodes, definition };
+}
+
 export function scanMarkdown(markdown: string, wantsLinks: boolean): MarkdownScan {
   if (!wantsLinks && !markdown.includes("![")) return NOTHING_SCANNED;
 
-  const nodes = walk(PROCESSOR.parse(markdown));
-  const definition = definitionsOf(nodes);
+  const { nodes, definition } = markdownTree(markdown);
 
   return {
     images: nodes
@@ -112,7 +120,7 @@ export function altText(alt: string): string {
   return escapeInline(collapsed(alt));
 }
 
-function resourceLink(label: string, destination: string, title: string | null): string {
+export function resourceLink(label: string, destination: string, title: string | null): string {
   const hint =
     title === null ? "" : ` "${title.replaceAll(/\s+/gu, " ").replaceAll(TITLE_SPECIALS, "\\$&")}"`;
   return `[${label}](${destination}${hint})`;
@@ -135,60 +143,4 @@ export function rewriteImages(markdown: string, edits: readonly Edit[]): string 
   }
 
   return rewritten;
-}
-
-type BesideNote = (destination: string) => string | null | undefined;
-
-function noteImage(image: Readonly<MarkdownImage>, beside: BesideNote): string {
-  const name = beside(image.destination);
-  if (name === null) return "";
-  if (name !== undefined) return inlineImage(image, name);
-
-  const url = image.destination
-    .replaceAll("&", "&amp;")
-    .replaceAll(/[<>\\\s]/gu, encodeURIComponent);
-  const label = altText(image.alt || image.destination).replaceAll("%", "\\%");
-  return resourceLink(label, `<${url}>`, image.title);
-}
-
-export function noteMarkdown(markdown: string, beside: BesideNote): string {
-  if (!/(?:<|!\[|\[\[|%%)/u.test(markdown)) return markdown;
-
-  const nodes = walk(PROCESSOR.parse(markdown));
-  const definition = definitionsOf(nodes);
-  const parts: string[] = [];
-  let cursor = 0;
-
-  for (const node of nodes) {
-    const start = node.position?.start.offset;
-    const end = node.position?.end.offset;
-    if (start === undefined || end === undefined || start < cursor) continue;
-
-    const raw = markdown.slice(start, end);
-    let replacement: string;
-    if (node.type === "image" || node.type === "imageReference") {
-      const image = imageOf(node, definition);
-      if (image === null) continue;
-      const title = image.title ?? definition(node.identifier ?? "")?.title ?? null;
-      replacement = noteImage({ ...image, title }, beside);
-    } else if (node.type === "html" || node.type === "text") {
-      replacement = noteSyntax(raw.replaceAll("<", "&lt;"));
-    } else if (node.type === "code" || node.type === "inlineCode") {
-      replacement = raw;
-    } else {
-      continue;
-    }
-
-    parts.push(noteSyntax(markdown.slice(cursor, start)), replacement);
-    cursor = end;
-  }
-
-  return parts.join("") + noteSyntax(markdown.slice(cursor));
-}
-
-function noteSyntax(text: string): string {
-  return text
-    .replaceAll(/!(?=\[|!|$)/gu, "&#33;")
-    .replaceAll("[[", "&#91;&#91;")
-    .replaceAll(/%{2,}/gu, (marks) => "&#37;".repeat(marks.length));
 }

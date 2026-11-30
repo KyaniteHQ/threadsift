@@ -63,5 +63,5 @@ export async function savePage(
     policy,
   );
 
-  return saved ?? { kind: policy === "empty" ? "needs-delete" : "thread-kept" };
+  return saved ?? { kind: policy === "only-without-content" ? "needs-delete" : "thread-kept" };
 }

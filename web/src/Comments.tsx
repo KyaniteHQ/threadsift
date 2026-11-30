@@ -14,7 +14,6 @@ import {
   handleOf,
 } from "../../src/core/contract/reader-text.ts";
 import { useCommentFold } from "./comment-fold.ts";
-import { type Branch, useCommentPages } from "./comment-nesting.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { LoadComments } from "./LoadComments.tsx";
 import { PlaceLink } from "./PlaceLink.tsx";
@@ -30,6 +29,7 @@ import {
   isSameHandle,
   scoreLabel,
 } from "./reader-text.ts";
+import { type Branch, useCommentPages } from "./use-comment-pages.ts";
 
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);

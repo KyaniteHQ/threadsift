@@ -17,7 +17,7 @@ import {
   handleOf,
 } from "../../../core/contract/reader-text.ts";
 import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
-import { noteMarkdown } from "../../../core/kernel/markdown-images.ts";
+import { noteMarkdown } from "./note-markdown.ts";
 
 const SLUG_CODE_POINTS = 80;
 

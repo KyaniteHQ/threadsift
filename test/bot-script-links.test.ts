@@ -153,7 +153,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     assert.notEqual(id, undefined);
     assert.equal(added, `ok ${String(id)} /items/${String(id)}`);
-    assert.equal(await run(["save", xPost(), thread()]), "forbidden");
+    assert.equal(await run(["save", xPost(), thread()]), "saved-copy-kept");
 
     const canReplace = await world.tokenWith("replace thread", ["add", "delete"]);
     assert.equal(
