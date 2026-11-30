@@ -381,7 +381,7 @@ The bot keeps its own `bot-v<N>` numbering and its own release ([Extension and T
 
 It refuses, with the reason, and changes nothing when:
 
-- the tag is not `vX.Y.Z` or `vX.Y.Z-rc.N`, or a number in it has more than 15 digits;
+- the tag is not `vX.Y.Z` or `vX.Y.Z-rc.N`, or a number in it has more than 9 digits;
 - the version is not above the newest `v*` tag or the version the app already carries;
 - no stable tag exists yet and the version is not `v1.0.0` or one of its candidates;
 - the version, or the candidate of one, has a patch above 0 and the newest stable tag has another major or minor, so there is no release to patch;
