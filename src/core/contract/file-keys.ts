@@ -60,13 +60,15 @@ const TEMPORARY = new RegExp(
 export const POST_TEXT_STEM = "post-";
 export const IMAGE_STEM = "img-";
 
+const JOB_ID = `(?<jobId>${CANONICAL_NUMBER_SOURCE})`;
+
 const POST_TEXT = new RegExp(
-  `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${POST_TEXT_STEM}[0-9]+-[0-9]+\\.md$`,
+  `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${POST_TEXT_STEM}${JOB_ID}-[0-9]+\\.md$`,
   "u",
 );
 
 const IMAGE = new RegExp(
-  `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${IMAGE_STEM}[0-9]+-[0-9]+-[0-9]+\\.(?:${Object.values(IMAGE_EXTENSIONS).join("|")})$`,
+  `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${IMAGE_STEM}${JOB_ID}-[0-9]+-[0-9]+\\.(?:${Object.values(IMAGE_EXTENSIONS).join("|")})$`,
   "u",
 );
 
@@ -103,14 +105,21 @@ export function imageKey(prefix: string, position: number, extension: string): s
   return `${prefix}${String(position)}.${extension}`;
 }
 
+function itemFileMatching(
+  key: string,
+  pattern: Readonly<RegExp>,
+  kind: ItemFile["kind"],
+): ItemFile | null {
+  const groups = pattern.exec(key)?.groups;
+  const itemId = groups?.["itemId"];
+
+  return itemId !== undefined && Number.isSafeInteger(Number(groups?.["jobId"]))
+    ? { kind, itemId }
+    : null;
+}
+
 export function itemFileOf(key: string): ItemFile | null {
-  const post = POST_TEXT.exec(key)?.groups?.["itemId"];
-
-  if (post !== undefined) return { kind: "post-text", itemId: post };
-
-  const image = IMAGE.exec(key)?.groups?.["itemId"];
-
-  return image === undefined ? null : { kind: "image", itemId: image };
+  return itemFileMatching(key, POST_TEXT, "post-text") ?? itemFileMatching(key, IMAGE, "image");
 }
 
 export function isSweptKey(key: string): boolean {
