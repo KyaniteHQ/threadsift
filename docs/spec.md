@@ -283,7 +283,7 @@ Rules for the Digest:
 - A paragraph with an extreme number of Markdown parts shows its marks as plain characters, in the Reader and in a Highlight's quote alike ([Decisions and evidence](architecture/decisions-and-evidence.md), Parse time of a page).
 - **A failed later read.** When a later read of the Item fails, the Reader keeps the body it has and shows the failure. It offers Try again for a failed Item or one with a retry action. An X refresh that ends `unreadable` keeps the saved body and shows the fetch note without a button beside it.
 - **The bar** holds the Comments button, Mark read or unread, Open on the Item's Source and Delete, and it drops the key hint and then the button labels until it fits.
-- **Comments.** Replies nest under their parent, drawn in the Comment style the owner chose, and the Item author's comments carry an OP badge.
+- **Comments.** Replies nest under their parent, drawn in the Comment style the owner chose, and the Item author's comments carry an OP badge. In long threads, Load more opens the next group in place. Find in page searches the open groups. Returning to a saved place or jumping to a Highlight opens the group that holds it.
 - A comment taller than 8 lines folds to its first 6 lines, and keyboard focus that lands inside a fold opens it.
 - A Context stub marks a dropped parent or a parent missing from an X thread or a Reddit archive fill, and a stub that says "Further replies weren’t saved." marks replies behind a `more` stub.
 - The Comments button jumps to the section and shortens to "N of M" and then to the count as the bar narrows.
