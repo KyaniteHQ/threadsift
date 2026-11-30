@@ -38,7 +38,7 @@ one guarded batch: kind's writes, task completion, job close
 
 | Provider | Kind | Runs on |
 |---|---|---|
-| `openai-compatible` | `http` | Both targets. The Worker needs a public HTTPS address. The container also allows a private HTTP address, such as Ollama. |
+| `openai-compatible` | `http` | Both targets. The Worker needs a public HTTPS address. The container also allows a private HTTP address, such as Ollama. A key is optional. An empty string in the non-null HTTP key column means no key for this family. The compatible adapter then omits the Authorization header. |
 | `openrouter`, `anthropic`, `openai`, `xai` | `http` | Both targets. |
 | `workers-ai` | `binding` | The Worker only. |
 | `claude-code`, `codex` | `cli` | The container only. |

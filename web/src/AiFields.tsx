@@ -137,10 +137,6 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
 }
 
-function keyHelp(provider: Provider): string {
-  return "baseUrl" in PROVIDERS[provider].fields ? AI_TEXT.keyHelpUrl : AI_TEXT.keyHelp;
-}
-
 function helpFor(
   name: keyof typeof FIELD_KINDS,
   fields: Fields,
@@ -149,7 +145,10 @@ function helpFor(
   if (name === "effort")
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
 
-  if (name === "key") return savedKey === "unreadable" ? undefined : keyHelp(fields.provider);
+  if (name === "key")
+    return savedKey === "unreadable" || fields.provider === "openai-compatible"
+      ? undefined
+      : AI_TEXT.keyHelp;
 
   if (name === "model") return modelHelp(fields);
 
@@ -245,7 +244,13 @@ export function AiFields({
       : PROVIDERS[fields.provider].names.filter((name) => name !== "effort" || effortShown(fields));
   const kinds = names.map((name) => ({
     name,
-    kind: kindFor(name, fields.provider, publicOnly, savedKey !== "applies"),
+    kind: kindFor(
+      name,
+      fields.provider,
+      publicOnly,
+      savedKey !== "applies" &&
+        (fields.provider !== "openai-compatible" || savedKey === "unreadable"),
+    ),
   }));
 
   const marked = isMixed(kinds.map(({ kind }) => kind));

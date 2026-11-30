@@ -103,6 +103,8 @@ function keyStatus(provider: Provider, savedKey: SavedKey): string | null {
 
   if (isCliProvider(provider)) return CLI_TEXT[provider].keyNotNeeded;
 
+  if (provider === "openai-compatible" && savedKey === "changed") return null;
+
   return KEY_STATUS[savedKey];
 }
 
