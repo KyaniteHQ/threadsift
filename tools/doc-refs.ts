@@ -1,3 +1,5 @@
+import { unescape as decodePath } from "node:querystring";
+
 import {
   docLines,
   docPaths,
@@ -19,10 +21,14 @@ const OTHER_PROJECT_SPANS: ReadonlyMap<string, readonly string[]> = new Map([
 
 const OTHER_PROJECT_SYMBOLS: ReadonlySet<string> = new Set(["env.AI.run"]);
 
+const PRODUCT_FILE = /^(?:src|web|extension)\//u;
+const REPOSITORY_LINK =
+  /https:\/\/github\.com\/KyaniteHQ\/threadsift\/blob\/main\/((?:[^\s"'`<>?#()]|\([^\s"'`<>?#()]*\))+)/gu;
+
 const repository = readRepository();
 const failures: string[] = [];
 
-function fail(line: Readonly<DocLine>, what: string, reason: string): void {
+function fail(line: Pick<DocLine, "doc" | "number">, what: string, reason: string): void {
   failures.push(`${line.doc}:${line.number}: \`${what}\` ${reason}`);
 }
 
@@ -107,6 +113,22 @@ for (const doc of docPaths(repository)) {
 
     for (const pair of line.pairs) {
       checkSymbol(line, pair.symbol, pair.ref, repository);
+    }
+  }
+}
+
+for (const doc of repository.tracked) {
+  if (!PRODUCT_FILE.test(doc)) continue;
+
+  const content = readText(doc);
+
+  for (const match of content.matchAll(REPOSITORY_LINK)) {
+    const path = decodePath(match[1] ?? "");
+
+    if (!repository.tracked.has(path)) {
+      const number = content.slice(0, match.index).split("\n").length;
+
+      fail({ doc, number }, path, "is not tracked");
     }
   }
 }
