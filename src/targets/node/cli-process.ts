@@ -89,7 +89,9 @@ class Execution {
       detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
+  }
 
+  run(stdin: string): void {
     this.child.on("error", () => {
       this.failedToStart();
     });
@@ -107,14 +109,14 @@ class Execution {
     this.child.stdin.on("error", () => {
       this.stop();
     });
-    this.child.stdin.end(spec.stdin);
+    this.child.stdin.end(stdin);
     this.child.on("exit", (code) => {
       this.exited(code);
     });
     this.child.on("close", (code) => {
       this.closed(code);
     });
-    signal.addEventListener("abort", this.onAbort, { once: true });
+    this.signal.addEventListener("abort", this.onAbort, { once: true });
   }
 
   private overflowed(): void {
@@ -205,17 +207,20 @@ class Execution {
 export function runProcess(spec: Readonly<ProcessSpec>, signal: AbortSignal): Promise<ProcessEnd> {
   if (signal.aborted) return Promise.resolve({ kind: "aborted" });
 
-  const freed = Promise.withResolvers<void>();
-
-  holdSlotUntil(() => freed.promise);
-
   return new Promise((resolve) => {
-    void new Execution(spec, signal, {
-      answer: resolve,
-      free: () => {
-        freed.resolve();
-      },
-    });
+    const freed = Promise.withResolvers<void>();
+    let execution: Execution;
+
+    try {
+      execution = new Execution(spec, signal, { answer: resolve, free: freed.resolve });
+    } catch {
+      resolve({ kind: "spawn-failed" });
+
+      return;
+    }
+
+    holdSlotUntil(freed.promise);
+    execution.run(spec.stdin);
   });
 }
 

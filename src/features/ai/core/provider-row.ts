@@ -67,12 +67,16 @@ const HttpRowSchema = z
     sealedKey: z.string(),
     effort: z.string().nullable(),
   })
+  .transform((row) => ({
+    ...row,
+    sealedKey: row.provider === "openai-compatible" && row.sealedKey === "" ? null : row.sealedKey,
+  }))
   .transform(
     (row) =>
       ({
         ...row,
         connect: async (sealer: Readonly<Sealer> | null): Promise<ModelAi> => {
-          const key = sealer === null ? null : await sealer.open(row.sealedKey);
+          const key = row.sealedKey === null ? "" : ((await sealer?.open(row.sealedKey)) ?? null);
 
           return key === null
             ? { state: "secret-missing" }
@@ -93,7 +97,7 @@ const HttpRowSchema = z
           baseUrl: row.baseUrl,
           model: row.model,
           effort: row.effort ?? "",
-          keySet: true,
+          keySet: row.sealedKey !== null,
           keyReadable,
         }),
       }) as const,

@@ -38,7 +38,7 @@ one guarded batch: kind's writes, task completion, job close
 
 | Provider | Kind | Runs on |
 |---|---|---|
-| `openai-compatible` | `http` | Both targets. The Worker needs a public HTTPS address. The container also allows a private HTTP address, such as Ollama. |
+| `openai-compatible` | `http` | Both targets. The Worker needs a public HTTPS address. The container also allows a private HTTP address, such as Ollama. A key is optional. An empty string in the non-null HTTP key column means no key for this family. The compatible adapter then omits the Authorization header. |
 | `openrouter`, `anthropic`, `openai`, `xai` | `http` | Both targets. |
 | `workers-ai` | `binding` | The Worker only. |
 | `claude-code`, `codex` | `cli` | The container only. |
@@ -73,7 +73,7 @@ The Grok CLI is not an executor (CLI executors).
 - **CLI model and effort.** `SlottedCli.resolve` resolves the saved choice (Recommended, CLI defaults or Custom) for Verify and every AI task.
   - CLI defaults omits both overrides, so the task and its Digest record no model.
   - Settings offers Recommended only when the runner has a supported pair. A saved recommendation falls back to CLI defaults while its pair is unavailable, and the settings route refuses a new recommendation when the runner has none.
-  - Custom requires a model, an effort or both. [Default model in the spec](../spec.md#ai-providers) describes partial fields.
+  - Custom requires a model, an effort or both. Save checks both fields with `isReadableText` before trimming spaces. [Default model in the spec](../spec.md#ai-providers) describes partial fields.
   - If a catalog update removes a saved effort level, the runner refuses with `invalid-effort` and the accepted levels. An unknown model gives `model-not-found`.
 
 ## Model lists
@@ -145,6 +145,7 @@ The HTTP executor uses the `ai` package with `@ai-sdk/openai-compatible`, `@ai-s
 | xAI HTTP 400 whose message holds `Incorrect API key provided` | `wrong-key` |
 | HTTP 400 or 422 whose message names the Provider's effort parameter (`output_config.effort`, `reasoning.effort`, `reasoning_effort`, or `effort` in quotes), when the task sent a level; or the SDK's refusal of the `providerOptions` that carry the level, before any request | `invalid-effort` |
 | HTTP 400 or 422 otherwise, or text that is not valid JSON or fails the schema | `no-json` |
+| Workers AI reports a length finish, or returns an invalid answer with no finish reason and at least the requested output token count | `cut-off` |
 | HTTP 404 | `model-not-found` |
 | HTTP 429 or 5xx | `provider-busy` |
 | Any other status, or no status | `unreachable` |
@@ -163,15 +164,17 @@ The HTTP executor uses the `ai` package with `@ai-sdk/openai-compatible`, `@ai-s
 The Worker adds `workers-ai` to the list `providersOf` returns when its environment has an `AI` binding. The container never has one.
 
 - **Answer.** `response` is an object in JSON Mode and a string otherwise. The executor takes an object as it is and parses a string, then validates the result with the task's Zod schema, because the JSON Schema leaves out the Summary's two-line rule.
+- **Missing usage.** When the binding gives neither a finish reason nor an output token count, the executor treats a JSON object or array that ends mid-parse as cut off. Without those fields an unfinished answer cannot establish why generation stopped. Other schema failures remain retryable.
 - **Errors.** The binding throws `InferenceUpstreamError` (its `name` reads `AiError`) whose message starts with the internal code, as in `5007: No such model ...`. `bindingRunner` maps the codes below and logs one `ai-binding-unmapped` line for any other, with the code (or `none`) and the error class, never the message, the prompt or the input. An unmapped code stays `unreachable`.
 
 | Code | Category |
 |---|---|
 | `5007`, `3042` | `model-not-found` |
 | `3007`, `3008` | `timeout` |
-| `3040`, `3036` | `provider-busy` |
+| `3040` | `provider-busy` |
+| `3036` | `provider-unavailable` |
 
-- **Daily allocation.** Code `3036` means the daily allocation is used up. The recovery is to wait for the next day or choose another Provider. The closed task keeps only the refusal kind, not the code.
+- **Daily allocation.** Code `3036` means the daily allocation is used up. The job stops on the first refusal. The owner can wait for the next day or choose another Provider. The closed task keeps only the refusal kind, not the code.
 - **`unreachable` is not always the binding.** Several places close an AI task as `unreachable`: `bindingRunner` for an unmapped binding error, `applySettled` when the job's database write throws after the model answered (it logs `job-write-failed` with `databaseCode`), `verifyAi` and `execute` when recording a completion or a refusal throws (they log `verify-completion-failed` and `ai-task-run-failed` with the task id and the error class), and `runAi` when a target has no binding runner. Read the cause from the log line that is present, and never from the absence of another.
 - **Where a real call runs.** Only a deployed Worker calls the binding. Wrangler's remote session needs a token with a Workers Scripts permission, which would let a pull request's job write the account's Workers, so no local or CI run uses the binding. The smoke spec, the live check and `devenv up` start `wrangler dev --local`, where `env.AI.run` throws `Binding AI needs to be run remotely` and Verify ends as `unreachable`, with the task row recording `binding`, `workers-ai` and the model.
 
@@ -179,7 +182,7 @@ The Worker adds `workers-ai` to the list `providersOf` returns when its environm
 
 Claude Code and Codex share one run skeleton (`SlottedCli`). `startNode` registers a row only when it finds an executable on the app's `PATH` at start, so installing or removing a CLI needs a restart.
 
-- **Concurrency.** At most 2 CLI tasks run at once on an Instance, Verify and Digests together, across both CLIs (`CAPACITY.cliTasks`, because a plan is one person's quota). A task that waits for a slot spends its deadline.
+- **Concurrency.** At most 2 CLI tasks run at once on an Instance, Verify and Digests together, across both CLIs (`CAPACITY.cliTasks`, because a plan is one person's quota). A task that waits for a slot spends its deadline. A failed start frees the slot. Once a child starts, the slot stays taken until all its pipe cleanup finishes.
 - **Process.** Each argument is its own argument with `shell: false`, and the prompt goes on stdin. The run starts in a new empty folder. Output stops at 1 MiB on stdout and 64 KiB on stderr, and a run over a cap is killed and refused as `no-json`. The task deadline is the AI call deadline.
 - **Sign-in state.** Every AI settings load and every save of a CLI row runs a probe, which answers signed in, signed out or unknown: `claude auth status --json` (field `loggedIn`; output that does not parse is unknown) or `codex login status` (exit code 0 is signed in, exit code 1 with the line `Not logged in` on stderr is signed out, and any other result is unknown, including the exit code 1 of an unreadable `config.toml`). A probe that does not finish, or that a signal ends, is unknown for every CLI, also at its 15-second deadline when the child ignores `SIGTERM` (`answerWithin`). The settings count a CLI as signed in only when the probe answers signed in. The result is a local hint. A rejected token or an invented `auth.json` still reads as signed in, and only Verify proves that a model request works.
 - **Refusals.** A spawn failure is `cli-not-started`, an abort is `timeout`, and output over the cap is `no-json`, with no probe. A task probes sign-in once when its executor's parser leaves the run unclassified; each executor below lists those runs. Signed out is `not-configured`. Signed in and unknown are `unreachable`, so a job retries it, and Verify returns it after one attempt. A probe that gives no answer within its 15-second limit is unknown. The probe stops when the task's signal aborts, and the task then ends as `timeout`. A refusal of a run that held a slot logs one `cli-refused` line with the Provider, the category and the exit code, never stdout, stderr or the prompt. A task that aborts while it waits for a slot ends as `timeout` and logs no line.
