@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AiRefusedSchema, CliRecommendationSchema } from "./ai-contract.ts";
 import { DigestSchema } from "./digest-schema.ts";
+import { isReadableText } from "./plain-text.ts";
 import {
   AI_MODEL_MAX,
   CliChoiceSchema,
@@ -13,6 +14,7 @@ import {
 } from "./provider-families.ts";
 
 const [recommended, defaults, custom] = CliPreferenceSchema.options;
+const cliField = z.string().refine(isReadableText).optional();
 const cliProvider = { provider: CliProviderSchema };
 
 export const AiSettingsInputSchema = z.union([
@@ -21,7 +23,11 @@ export const AiSettingsInputSchema = z.union([
   z.discriminatedUnion("choice", [
     recommended.safeExtend(cliProvider),
     defaults.safeExtend(cliProvider),
-    custom.safeExtend(cliProvider),
+    custom.safeExtend({
+      ...cliProvider,
+      model: cliField.pipe(custom.shape.model),
+      effort: cliField.pipe(custom.shape.effort),
+    }),
   ]),
   ...familiesOf("bot").map(({ input }) => input),
 ]);

@@ -61,11 +61,9 @@ export class Slots {
   }
 }
 
-type Hold = () => Promise<void>;
+const holdsOfSlot = new AsyncLocalStorage<Promise<void>[]>();
 
-const holdsOfSlot = new AsyncLocalStorage<Hold[]>();
-
-export function holdSlotUntil(hold: Hold): void {
+export function holdSlotUntil(hold: Readonly<Promise<void>>): void {
   holdsOfSlot.getStore()?.push(hold);
 }
 
@@ -78,11 +76,11 @@ export async function inSlot<Result>(
 
   if (release === null) return null;
 
-  const holds: Hold[] = [];
+  const holds: Promise<void>[] = [];
 
   try {
     return await holdsOfSlot.run(holds, work);
   } finally {
-    void Promise.all(holds.map((hold) => hold())).then(release);
+    void Promise.allSettled(holds).then(release);
   }
 }
