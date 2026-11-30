@@ -215,7 +215,7 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 
 ### Article, Other and the one hop
 
-- **Article:** readable text extraction (Defuddle, Readability-style), or the page the Extension sent. A page is an Article when it is HTML and reads as 100 words or more; any other page is Other. A page over the reader's size cap is Other with no post text ([Fetchers](architecture/fetchers.md), Article). A fetched article page over the nesting or image limit ends `unreadable`. On the container, a page read that times out leaves other reads running or waiting for their turn. The Reader shows a long post text whole.
+- **Article:** readable text extraction (Defuddle, Readability-style), or the page the Extension sent. A page is an Article when it is HTML and reads as 100 words or more; any other page is Other. A page over the reader's size cap is Other with no post text ([Fetchers](architecture/fetchers.md), Article). A fetched article page over the nesting or image limit ends `unreadable`. The container reuses a thread after a successful page read. A failed or timed-out read leaves other reads running or waiting for their turn. The Reader shows a long post text whole.
 - **Other (YouTube and so on):** a Link-only Item with its title.
 - **One hop:** when a Reddit post links to an article or a GitHub repository, the Digest also reads that page's text, so the Summary says what the post was about. The link is the post's target, otherwise the first link in the post text. The page is fetched when the Digest runs, used for that Digest only and not saved. A page that cannot be read leaves the Digest to the post and its comments.
 

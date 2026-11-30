@@ -26,6 +26,6 @@ async function reply(request: Readonly<PageRequest>): Promise<void> {
   }
 }
 
-parent.once("message", (message: PageRequest) => {
+parent.on("message", (message: PageRequest) => {
   void reply(message);
 });

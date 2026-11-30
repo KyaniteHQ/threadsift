@@ -1,7 +1,7 @@
 import { Worker } from "node:worker_threads";
 
 import type { ArticleReading } from "../../core/kernel/article.ts";
-import { withCleanup } from "../../core/kernel/failure-log.ts";
+import { bestEffort } from "../../core/kernel/failure-log.ts";
 import { PageReadTimeout } from "../../core/kernel/page-read-timeout.ts";
 import {
   type PageReader,
@@ -17,16 +17,44 @@ import type { Reply } from "./page-reader-protocol.ts";
 
 const WORKER_FILE = new URL("./page-reader-worker.ts", import.meta.url);
 
+const TERMINATION_FAILURE = { event: "page-thread-termination-failed", fields: {} };
+
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 
 type Answered = string | Readonly<ArticleReading>;
 
 class PageThreads implements PageSource {
   private readonly slots = new Slots(CAPACITY.jobs);
+  private readonly idle = new Set<Worker>();
   private readonly shutdown = new AbortController();
 
   stop(): void {
     this.shutdown.abort();
+    for (const worker of this.idle) {
+      void bestEffort(TERMINATION_FAILURE, () => worker.terminate());
+    }
+    this.idle.clear();
+  }
+
+  private takeWorker(): Worker {
+    const { value: idle } = this.idle.values().next();
+
+    if (idle !== undefined) {
+      this.idle.delete(idle);
+      idle.ref();
+
+      return idle;
+    }
+
+    const worker = new Worker(WORKER_FILE);
+    const forget = (): void => {
+      this.idle.delete(worker);
+    };
+
+    worker.once("error", forget);
+    worker.once("exit", forget);
+
+    return worker;
   }
 
   private interrupted(): Error {
@@ -49,20 +77,30 @@ class PageThreads implements PageSource {
     try {
       if (signal.aborted) throw this.interrupted();
 
-      const worker = new Worker(WORKER_FILE);
+      const worker = this.takeWorker();
 
-      return await withCleanup(
-        { event: "page-thread-termination-failed", fields: {} },
-        () => this.read(worker, request, signal),
-        () => worker.terminate(),
-      );
+      try {
+        const answer = await this.read(worker, request, signal);
+
+        if (signal.aborted) throw this.interrupted();
+        if (worker.threadId !== -1) {
+          worker.unref();
+          this.idle.add(worker);
+        }
+
+        return answer;
+      } catch (error) {
+        await bestEffort(TERMINATION_FAILURE, () => worker.terminate());
+
+        throw error;
+      }
     } finally {
       release();
     }
   }
 
   private async read(
-    worker: Pick<Worker, "once" | "postMessage">,
+    worker: Pick<Worker, "once" | "off" | "postMessage">,
     request: Readonly<PageRequest>,
     signal: AbortSignal,
   ): Promise<Answered> {
@@ -71,22 +109,28 @@ class PageThreads implements PageSource {
       reject(this.interrupted());
     };
 
-    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- worker_threads ports have no target origin
-    worker.postMessage(request);
-    worker.once("error", reject);
-    worker.once("exit", (code) => {
+    const exited = (code: number): void => {
       reject(new Error(`the page reader stopped with code ${String(code)}`));
-    });
-    worker.once("message", (answer: Reply) => {
+    };
+    const replied = (answer: Reply): void => {
       if (answer.ok) resolve(answer.value);
       else if (answer.unreadable) reject(new PageUnreadable());
       else reject(new Error(answer.message));
-    });
+    };
 
+    worker.once("error", reject);
+    worker.once("exit", exited);
+    worker.once("message", replied);
     signal.addEventListener("abort", interrupt, { once: true });
     try {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- worker_threads ports have no target origin
+      worker.postMessage(request);
+
       return await promise;
     } finally {
+      worker.off("error", reject);
+      worker.off("exit", exited);
+      worker.off("message", replied);
       signal.removeEventListener("abort", interrupt);
     }
   }
