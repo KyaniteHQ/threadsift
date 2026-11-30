@@ -1,6 +1,6 @@
 import type { XCliBar } from "../../core/contract/x-settings-contract.ts";
 import { type Refused, SURFACE_UNCONFIRMED, refusalOf } from "./grok-answer.ts";
-import type { BinaryIdentity } from "./grok-folders.ts";
+import { type BinaryIdentity, sameFileIdentity } from "./grok-folders.ts";
 import type { RunRecord } from "./grok-process.ts";
 import { type ToolsVerdict, toolsVerdict } from "./grok-surface.ts";
 
@@ -21,12 +21,7 @@ export function sameBinary(
   first: Readonly<BinaryIdentity>,
   second: Readonly<BinaryIdentity> | null,
 ): boolean {
-  return (
-    second !== null &&
-    first.path === second.path &&
-    first.size === second.size &&
-    first.modifiedMs === second.modifiedMs
-  );
+  return sameFileIdentity(first, second, "path");
 }
 
 export function permission(proof: Readonly<Proof>, binary: Readonly<BinaryIdentity>): Permission {

@@ -19,7 +19,7 @@ import {
   tags,
   topics,
 } from "../../../core/kernel/schema.ts";
-import { amongJson } from "../../../core/kernel/sql-expressions.ts";
+import { amongJson, singletonCounter } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { CATALOG_NAME_LIMIT } from "./catalog-budget.ts";
 import { pinnedDigest } from "./pins.ts";
@@ -55,10 +55,7 @@ export async function pinnedCatalog(db: Database, digest: Readonly<Digest>) {
 const CATALOG_VERSION = sql<number>`(select version from ${catalogVersion} where id = 1)`;
 
 function versionRow(db: Database) {
-  return db
-    .select({ version: catalogVersion.version })
-    .from(catalogVersion)
-    .where(eq(catalogVersion.id, 1));
+  return singletonCounter(db, catalogVersion, { version: catalogVersion.version });
 }
 
 function versionOf(rows: readonly Readonly<{ version: number }>[]): number {

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
@@ -13,7 +13,7 @@ import {
   RESTORE_PARTS_KEEP_MS,
 } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import { type Database, newestRun, rowById } from "../../../core/kernel/database.ts";
 import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -44,20 +44,12 @@ export async function libraryIsEmpty(db: Database): Promise<boolean> {
   return found?.empty === 1;
 }
 
-async function newestRestore(db: Database): Promise<RestoreRow | null> {
-  const [newest] = await db.select().from(restoreRuns).orderBy(desc(restoreRuns.id)).limit(1);
-
-  return newest ?? null;
-}
-
 export async function isNewestRestore(db: Database, id: number): Promise<boolean> {
-  return (await newestRestore(db))?.id === id;
+  return (await newestRun(db, restoreRuns))?.id === id;
 }
 
-export async function restoreById(db: Database, id: number): Promise<RestoreRow | null> {
-  const [run] = await db.select().from(restoreRuns).where(eq(restoreRuns.id, id));
-
-  return run ?? null;
+export function restoreById(db: Database, id: number): Promise<RestoreRow | null> {
+  return rowById(db, restoreRuns, id);
 }
 
 async function receivedParts(
@@ -153,7 +145,7 @@ async function failedStatus(
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
   const libraryEmpty = await libraryIsEmpty(ports.db);
-  const run = await newestRestore(ports.db);
+  const run = await newestRun(ports.db, restoreRuns);
 
   if (run === null) return { state: "none", libraryEmpty };
 

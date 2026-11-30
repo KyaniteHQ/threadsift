@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { check, integer, sqliteTable } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "./database.ts";
+import { singletonCounter } from "./sql-expressions.ts";
 
 export const aiSettingsRevision = sqliteTable(
   "ai_settings_revision",
@@ -18,10 +19,7 @@ export const aiSettingsRevision = sqliteTable(
 export const CURRENT_REVISION = sql<number>`(select ${aiSettingsRevision.revision} from ${aiSettingsRevision} where ${aiSettingsRevision.id} = 1)`;
 
 export function readRevision(db: Database) {
-  return db
-    .select({ revision: aiSettingsRevision.revision })
-    .from(aiSettingsRevision)
-    .where(eq(aiSettingsRevision.id, 1));
+  return singletonCounter(db, aiSettingsRevision, { revision: aiSettingsRevision.revision });
 }
 
 export function bumpedRevision(db: Database) {

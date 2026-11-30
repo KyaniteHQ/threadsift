@@ -20,7 +20,7 @@ import { z } from "zod";
 import { RefusedUpdateSchema } from "../../core/contract/x-settings-contract.ts";
 import { bestEffort, errnoCodeOf, report, withCleanup } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-import type { BinaryIdentity } from "./grok-folders.ts";
+import { type BinaryIdentity, type FileStamp, sameFileIdentity } from "./grok-folders.ts";
 
 export const ATTEMPT_MS = 30 * 60_000;
 const STALE_MS = ATTEMPT_MS + 5 * 60_000;
@@ -33,9 +33,7 @@ const StateSchema = z.object({
 
 export type UpdateState = z.output<typeof StateSchema>;
 
-export interface Fingerprint {
-  readonly size: number;
-  readonly modifiedMs: number;
+export interface Fingerprint extends FileStamp {
   readonly inode: number;
   readonly sha256: string;
 }
@@ -255,16 +253,6 @@ export async function fingerprintOf(path: string): Promise<Fingerprint | null> {
   }
 }
 
-function sameFile(first: Readonly<Fingerprint>, second: Readonly<Fingerprint> | null): boolean {
-  return (
-    second !== null &&
-    first.size === second.size &&
-    first.modifiedMs === second.modifiedMs &&
-    first.inode === second.inode &&
-    first.sha256 === second.sha256
-  );
-}
-
 export type Swap =
   | { readonly kind: "changed" }
   | { readonly kind: "placed"; readonly binary: BinaryIdentity | null };
@@ -282,7 +270,8 @@ export async function swapped({
 }>): Promise<Swap> {
   const sameTarget = (await realpath(binary).catch(() => null)) === target;
 
-  if (!sameTarget || !sameFile(proved, await fingerprintOf(candidate))) return { kind: "changed" };
+  if (!sameTarget || !sameFileIdentity(proved, await fingerprintOf(candidate), "inode", "sha256"))
+    return { kind: "changed" };
 
   await rename(candidate, target);
 

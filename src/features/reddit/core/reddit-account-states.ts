@@ -7,7 +7,7 @@ import {
   leftOf,
   millisecondsOf,
 } from "../../../core/contract/reddit-http.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import { type Database, rowById } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueWoken, wakeWaitingFetches, wokenJobs } from "../../../core/kernel/job-waiting.ts";
 import {
@@ -49,10 +49,8 @@ export function resetAtOf(reset: string | null, now: number): number {
   return now + Math.min(usableResetMs(reset) ?? WAIT_CHECK_MS, WAIT_CHECK_MS);
 }
 
-export async function accountRow(db: Database): Promise<AccountRow | null> {
-  const [row] = await db.select().from(redditAccount).where(eq(redditAccount.id, ACCOUNT_ROW));
-
-  return row ?? null;
+export function accountRow(db: Database): Promise<AccountRow | null> {
+  return rowById(db, redditAccount, ACCOUNT_ROW);
 }
 
 export type AccountSession = Readonly<Pick<AccountRow, "sealedSession">>;

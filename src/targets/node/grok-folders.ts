@@ -11,10 +11,26 @@ export interface RunFolders extends ChildFolders {
   readonly promptFile: string;
 }
 
-export interface BinaryIdentity {
-  readonly path: string;
+export interface FileStamp {
   readonly size: number;
   readonly modifiedMs: number;
+}
+
+export interface BinaryIdentity extends FileStamp {
+  readonly path: string;
+}
+
+export function sameFileIdentity<Identity extends FileStamp>(
+  first: Readonly<Identity>,
+  second: Readonly<Identity> | null,
+  ...fields: readonly (keyof Identity)[]
+): boolean {
+  return (
+    second !== null &&
+    first.size === second.size &&
+    first.modifiedMs === second.modifiedMs &&
+    fields.every((field) => first[field] === second[field])
+  );
 }
 
 export function authFileOf(grokHome: string | undefined, dataDir: string): string {

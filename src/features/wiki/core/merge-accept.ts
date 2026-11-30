@@ -12,7 +12,7 @@ import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hol
 import { pins, proposals } from "../../../core/kernel/schema.ts";
 import { applyUnit } from "./merge-apply.ts";
 import { recordingFailure } from "./merge-failure.ts";
-import { MERGE } from "./merge-kinds.ts";
+import { MERGE, mergeSide } from "./merge-kinds.ts";
 import type { MergeKindSpec, MergeRow } from "./merge-unit.ts";
 import { proposalClaimed, revisionOf } from "./proposal-lifecycle.ts";
 
@@ -25,35 +25,22 @@ type RunAnswer = Extract<
   "done" | "accepting" | "unknown" | "merge-failed" | "not-open"
 >;
 
-function sideOf(spec: Readonly<MergeKindSpec>, end: "from" | "into") {
-  const { table } = spec;
-  const id = spec[end];
-
-  return {
-    id: sql<number>`${id}`.as(`${end}_id`),
-    key: sql<string>`(select ${table.key} from ${table} where ${table.id} = ${id})`.as(
-      `${end}_key`,
-    ),
-    name: sql<string>`(select ${table.name} from ${table} where ${table.id} = ${id})`.as(
-      `${end}_name`,
-    ),
-  };
-}
-
 async function readRow(db: Database, id: number, kind: MergeKind): Promise<MergeRow | undefined> {
   const spec: MergeKindSpec = MERGE[kind];
+  const from = mergeSide(spec, "from");
+  const into = mergeSide(spec, "into");
 
   const [row] = await db
     .select({
       state: proposals.state,
       cursor: proposals.cursor,
       revision: sql<number>`${revisionOf()}`.as("revision"),
-      fromId: sideOf(spec, "from").id,
-      fromKey: sideOf(spec, "from").key,
-      fromName: sideOf(spec, "from").name,
-      intoId: sideOf(spec, "into").id,
-      intoKey: sideOf(spec, "into").key,
-      intoName: sideOf(spec, "into").name,
+      fromId: from.id,
+      fromKey: from.key,
+      fromName: from.name,
+      intoId: into.id,
+      intoKey: into.key,
+      intoName: into.name,
     })
     .from(proposals)
     .innerJoin(spec.subject, eq(spec.subject.proposalId, proposals.id))

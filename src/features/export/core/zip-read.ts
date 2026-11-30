@@ -1,17 +1,13 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { readExactly } from "../../../core/kernel/capped.ts";
+import { ClassifiedError } from "../../../core/kernel/classified-error.ts";
 import { crc32 } from "./crc32.ts";
 import { LOCAL_HEADER_BYTES, LOCAL_SIGNATURE } from "./zip.ts";
 
 export type ZipFault = "malformed" | "unsupported-method" | "bad-name" | "bad-checksum";
 
-export class ZipRefused extends Error {
-  readonly fault: ZipFault;
-
-  constructor(fault: ZipFault, message: string) {
-    super(message);
-    this.fault = fault;
-  }
+export class ZipRefused extends ClassifiedError<ZipFault> {
+  readonly fault = this.detail;
 }
 
 export interface ZipSource {
