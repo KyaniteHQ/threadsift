@@ -457,12 +457,13 @@ Each agent token carries scopes that limit what it calls:
 | Scope | What it allows |
 |---|---|
 | `read` | Search and read Items, Topic pages, the Index, the Log, the Proposals, the Highlights page and stored images, and list the token's own scopes (`GET /api/scopes`). |
-| `add` | A Paste and a batch of links, and the Threadsift bot's report of its install. |
+| `add` | A Paste (with `delete` to replace stored content with caller-supplied text) and a batch of links, and the Threadsift bot's report of its install. |
 | `digest` | Queue a Digest or a Topic page overview again, and send a Digest with a Paste. |
-| `delete` | Delete an Item. |
+| `delete` | Delete an Item or, with `add`, replace its stored content with a supplied page or thread. |
 | `reddit` | Connect and disconnect the Reddit account through `/api/reddit-account` (reading it there needs `read`). |
 
 - The owner picks the scopes when creating the token, and a new token starts with `read` and `add`. Each scope's checkbox has its own line under the group that says what the scope allows. A call outside the token's scopes answers 403.
+- An agent token needs both `add` and `delete` to send a `page` or `content` for an Item that already holds content. Without `delete` the Paste saves nothing. A new link, an Item with no content, a Paste of the link alone and a Reddit thread fill keep their usual scope requirements.
 
 ### Token budget
 

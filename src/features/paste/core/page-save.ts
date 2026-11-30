@@ -12,8 +12,15 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
 import { refusedHost } from "../../item/core/admission.ts";
 import { type Saved, savePaged } from "./item-save.ts";
+import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
 
-export type PageSaveResult = Saved | Refused | Invalid<"page"> | TooLarge<"page"> | ThreadKept;
+export type PageSaveResult =
+  | NeedsDelete
+  | Saved
+  | Refused
+  | Invalid<"page">
+  | TooLarge<"page">
+  | ThreadKept;
 
 const NOT_A_PAGE_LINK =
   "only a link to an article, another web page, or a Reddit post or comment takes a page";
@@ -27,6 +34,7 @@ export async function savePage(
   digest: Digest | undefined,
   page: SuppliedPage,
   caller: Caller,
+  policy: ContentPolicy,
 ): Promise<PageSaveResult> {
   const refused = refusedHost(absoluteUrl);
 
@@ -52,7 +60,8 @@ export async function savePage(
     { originalUrl: absoluteUrl, address: absoluteUrl, digest, addedByToken: tokenIdOf(caller) },
     await storedLink(ports.db, absoluteUrl),
     page,
+    policy,
   );
 
-  return saved ?? { kind: "thread-kept" };
+  return saved ?? { kind: policy === "empty" ? "needs-delete" : "thread-kept" };
 }

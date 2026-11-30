@@ -6,10 +6,12 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
 import { type Saved, savedItem } from "./item-save.ts";
 import { parsedThread } from "./thread-input.ts";
+import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
 import { publishThread } from "./thread-save.ts";
 import { threadSourceOf } from "./thread-source.ts";
 
 export type ThreadPasteResult =
+  | NeedsDelete
   | Saved
   | Invalid<"content" | "fill">
   | NotWaiting
@@ -33,12 +35,12 @@ export async function saveThread(
   {
     digest,
     answers,
-    fillOnly,
+    policy,
     caller,
   }: Readonly<{
     digest: Digest | undefined;
     answers: ThreadAnswers;
-    fillOnly: boolean;
+    policy: ContentPolicy | "fill";
     caller: Caller;
   }>,
 ): Promise<ThreadPasteResult> {
@@ -46,7 +48,7 @@ export async function saveThread(
 
   const source = threadSourceOf(absoluteUrl);
 
-  if (fillOnly && source.kind === "x") return FILL_IS_REDDIT_ONLY;
+  if (policy === "fill" && source.kind === "x") return FILL_IS_REDDIT_ONLY;
 
   const parsed = parsedThread(source, answers);
 
@@ -64,7 +66,7 @@ export async function saveThread(
 
   const published = await publishThread(db, place, parsed.thread, {
     pendingDigest: digest === undefined ? null : JSON.stringify(digest),
-    fillOnly,
+    policy,
   });
 
   if (published.kind !== "published") return published;

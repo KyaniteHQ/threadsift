@@ -55,6 +55,8 @@ The 400, 403, 413 and 415 of each route in `GET /api/openapi.json` come from the
 
 ## A Paste
 
+A supplied `page` or `content` that replaces stored content needs an owner session or a token with both `add` and `delete`. Without `delete`, the Instance answers 403 and writes nothing. A link alone, a first save of content and `fill: true` keep their usual rules.
+
 `POST /api/items` takes `url` and, optionally, a `digest`, `fill`, and at most one of `content` and `page`.
 
 - `content` is the `.json` of a Reddit thread (one text, or 1 to 101 texts with the answers behind its `more` stubs, each up to 4 MiB) or, for an X link, exactly one JSON text of the post and its replies (`XThreadSchema`, at most 500 replies). A `content` that does not parse as a thread of the link answers 400. So does an X thread with fewer replies than the saved one, because the saved thread stays.
@@ -63,7 +65,7 @@ The 400, 403, 413 and 415 of each route in `GET /api/openapi.json` come from the
 - A link whose host is not globally reachable answers 400.
 - The answer is 201 for a new Item and 200 for a known one it refreshed. It is 409 when a `page` meets a Reddit thread already saved, and 503 when a Restore holds the library and the write would store an Item.
 
-`refusalOf` gives the status, code and text of every refusal that `paste`, `pasteLink` and the whole-call refusals of a batch (unknown token, spent budget, Restore) answer with. The routes render it with `refusing`, and the MCP `add` tool reads its `kind`. A refused host inside a batch is an entry of its results. A request that fails validation or scope answers before a Paste runs. `pasteLink` takes a link alone and answers only the kinds a link can meet. `paste` takes `content`, `page` and `fill` as well.
+`refusalOf` gives the status, code and text of every refusal that `paste`, `pasteLink` and the whole-call refusals of a batch (unknown token, spent budget, Restore) answer with. The routes render it with `refusing`, and the MCP `add` tool reads its `kind`. A refused host inside a batch is an entry of its results. A request that fails validation or the initial scope check answers before a Paste runs. `pasteLink` takes a link alone and answers only the kinds a link can meet. `paste` takes `content`, `page` and `fill` as well.
 
 ## Batches and the import cursor
 

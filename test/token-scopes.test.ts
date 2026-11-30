@@ -19,6 +19,7 @@ const CALLS = [
   "topic",
   "paste",
   "batch",
+  "replacePage",
   "pasteWithDigest",
   "batchWithDigest",
   "digest",
@@ -34,6 +35,7 @@ const OWNER_STATUS = {
   topic: 200,
   paste: 201,
   batch: 200,
+  replacePage: 200,
   pasteWithDigest: 201,
   batchWithDigest: 200,
   digest: 200,
@@ -53,7 +55,10 @@ const TOKENS: readonly { readonly scopes?: string[]; readonly allowed: readonly 
   { scopes: ["add"], allowed: ADD },
   { scopes: ["read", "digest"], allowed: [...READ, "digest", "overview"] },
   { scopes: ["read", "delete"], allowed: [...READ, "delete"] },
-  { scopes: ["read", "add", "digest"], allowed: CALLS.filter((call) => call !== "delete") },
+  {
+    scopes: ["read", "add", "digest"],
+    allowed: CALLS.filter((call) => call !== "delete" && call !== "replacePage"),
+  },
   { scopes: ALL, allowed: CALLS },
   { scopes: ["read", "reddit"], allowed: READ },
 ];
@@ -70,6 +75,13 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
 
   const [kept, gone] = await Promise.all([saved("1"), saved("2")]);
   const cursor = { name: `cursor${tag}`, cursor: "1" };
+
+  const url = `https://example.com/page-${tag}`;
+  await paste(instance, tag, { url, title: "Stored page" });
+  const replacement = await send("POST", "/api/items", {
+    url,
+    page: { title: "Revised page", markdown: "Revised text." },
+  });
 
   const [list, head, topic, added, batch, addedWithDigest, batchWithDigest, digest, overview, del] =
     await Promise.all([
@@ -95,6 +107,7 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
       topic: topic.status,
       paste: added.status,
       batch: batch.status,
+      replacePage: replacement.status,
       pasteWithDigest: addedWithDigest.status,
       batchWithDigest: batchWithDigest.status,
       digest: digest.status,
