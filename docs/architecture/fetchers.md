@@ -54,7 +54,7 @@ A 403 or 429 is a primary limit when `x-ratelimit-remaining` is `0`, and a secon
 
 ## Reddit
 
-The title, author and community come from oEmbed. The thread comes from the first source that works: the Extension's `.json` content, `content` sent with a Paste, the connected account (self-hosted builds only, when its session works), or the archive fill. The Extension's `page` is the fallback when its `.json` request failed. One `.json` parser (`parseRedditThread`) reads the Extension's content, a Paste's content and the account fetch, and the archive fill builds the same wire types for the same thread builder. A `more` stub whose replies were not fetched becomes a Context stub.
+The title, author and community come from oEmbed. The thread comes from the first source that works: the Extension's `.json` content, `content` sent with a Paste, the connected account (self-hosted builds only, when its session works), or the archive fill. The Extension's `page` is the fallback when its `.json` request failed. One `.json` parser (`parseRedditThread`) reads the Extension's content, a Paste's content and the account fetch, and the archive fill builds the same wire types for the same thread builder. Both validate one reply Listing at a time, so nesting adds no call stack frames and needs no depth cutoff. A `more` stub whose replies were not fetched becomes a Context stub.
 
 ### Archive fill
 

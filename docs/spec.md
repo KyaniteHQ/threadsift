@@ -173,6 +173,7 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 - A pasted Reddit link becomes a Link-only Item with its title, author and subreddit from Reddit's oEmbed endpoint.
 - On Save, the Extension reads the thread's `.json` with one signed-in request from the owner's tab, fetches the replies behind each `more` stub, and sends the thread's answer and the reply answers together in one request. A reply that still fails becomes a Context stub that says it was not saved ([Fetchers](architecture/fetchers.md), Reddit). When the `.json` request fails, or its answers cannot be assembled into one thread, the Extension falls back to the Reddit extractor of Defuddle on the rendered page.
 - With "Fill saved Reddit items" turned on in the Extension's settings, a Reddit tab that loads or navigates to the post or comment of a Reddit Item without a saved thread saves it the same way, and never overwrites a saved thread. While such an Item is not processing, the Reader says its thread is not saved yet and how to fill it ([Extension and Threadsift bot](architecture/extension-and-threadsift-bot.md)).
+- A supplied Reddit thread or an archive fill keeps replies at every depth in the answer.
 - Without the Extension, the owner can send the text of the post's `.json` page from their own browser as `content` of `POST /api/items`. The paste box has no field for it.
 
 ### Archive fill (self-hosted builds)
