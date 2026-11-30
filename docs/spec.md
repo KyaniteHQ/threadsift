@@ -58,7 +58,7 @@ Threadsift has two aims:
 - **Threadsift bot.** A public Grok Bot template that any Grok Bot user can install. Its skill files live in this repository.
 - **Reddit.** Thread content comes from the owner's own signed-in tab (the Extension) and, in the self-hosted builds, from the owner's connected Reddit account and then the Arctic Shift archive. The server fetches no thread from reddit.com otherwise. In a Reddit tab the Extension reads a thread on a Save press and, only while "Fill saved Reddit items" is on (off by default), when the tab loads or navigates to a post or comment, a background tab included ([Reddit post or comment](#reddit-post-or-comment)).
 - **Delete.** The owner can delete an Item from the Reader, after a confirmation. Deleting removes the Item, its Digest, its stored images, its Highlights, its Note and the Log entries that name it. Agents use `DELETE /api/items/:id`.
-- **Search.** Full-text search covers title, post text, Kept comments (not the comments the Reader shows before a Digest covers the thread), the Digest's clean title, Summary, Tags, a GitHub repository's description and topics, Highlights and Notes.
+- **Search.** Full-text search covers title, post text, Kept comments (not the comments the Reader shows before a Digest covers the thread), the Digest's clean title, Summary, Tags, a GitHub repository's description and topics, Highlights and Notes. The search box waits for a pause in typing. A one-character word matches a whole token. Longer words match prefixes, and every word must match.
 - **Who changes what.** The owner changes only Read state, Highlights and Notes, accepts or rejects Proposals, and can delete an Item. The agent sets everything else.
 
 ## The Extension
@@ -301,7 +301,7 @@ Rules for the Digest:
 ## Highlights, Notes and the Highlights page
 
 - In the Reader, the owner selects text in the post text or a comment the Reader shows to keep it as a Highlight, and writes one free-text Note per Item. Highlights stay marked in the Reader.
-- When a refresh changes the text so a Highlight no longer matches, or matches two places equally well, the Highlight is kept and marked as no longer found in the Item.
+- When a refresh finds several equally good matches for a Highlight, the match at its stored place wins. If none of those matches starts there, or the passage is gone, the Item keeps the Highlight and marks it as no longer found.
 - Only the owner's session keeps or removes a Highlight and writes a Note. An agent token reads both with the Item and never changes them. A refresh, a new Digest or an agent never rewrites a Highlight's quote or a Note.
 - A Note is plain text of up to 10,000 code points, saved with the Save button or Ctrl or Cmd with Enter.
 - When the Note changed elsewhere since the owner loaded it, the save is refused and the Reader shows the newer Note beside the owner's text, with a choice to keep the owner's text or take the newer one. Text the owner typed and did not save stays in that browser for the Item in the same database. Another database at the same address does not show it, and a Restore drops it, because it gives the database a new name when it finishes.
@@ -337,7 +337,7 @@ The agent builds the synthesis once, when an Item arrives, and keeps it current,
 
 ### Topic pages
 
-- Each Topic has a page with an overview of up to 5 lines that the agent writes, and the list of its Items with their Summary lines.
+- Each Topic has a page with an overview of up to 5 lines that the agent writes, and the list of its Items with their Summary lines. The overview links to cited Items in the Topic by title, including when it cites 100 or more Items.
 - While a Provider is saved, each new Digest opens one small agent call that revises the overview of that Item's Topic from the overview and the new Digest, or leaves it unchanged. The overview names the Items it was built from, so it never stands in for them.
 - The page is reached from the Topic in the Reader and in the filters pane. Its address holds the Topic's catalog key, so `İstanbul` and `istanbul` are one page.
 - The address of a Topic that an accepted merge removed shows the Topic it was merged into, and Try again acts on the survivor.

@@ -15,6 +15,7 @@ interface ListToolsProps {
   readonly list: ListState;
   readonly filters: Filters;
   readonly field: RefObject<HTMLInputElement | null>;
+  readonly searchText: string;
   readonly search: (text: string) => void;
   readonly hint: string | null;
   readonly leave: () => void;
@@ -35,7 +36,7 @@ function headText(list: Readonly<Ready>, filters: Readonly<Filters>): string {
 
 function Tools({
   list,
-  filters,
+  searchText,
   field,
   search,
   hint,
@@ -59,7 +60,7 @@ function Tools({
   return (
     <>
       <SearchField
-        value={filters.q}
+        value={searchText}
         label={SEARCH_LABEL}
         placeholder={SEARCH_PLACEHOLDER}
         field={field}

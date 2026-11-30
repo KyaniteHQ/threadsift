@@ -38,7 +38,7 @@ export const mergesOf = (page: Readonly<ProposalPage>): readonly MergeProposal[]
 export const textHolding = (passage: string): string => `${BEFORE}${passage}${AFTER}`;
 
 const textHoldingTwice = (passage: string): string =>
-  `${textHolding(passage)}\n\n${textHolding(passage)}`;
+  `New introduction.\n\n${textHolding(passage)}\n\n${textHolding(passage)}`;
 
 function pasteHolding(
   instance: Instance,

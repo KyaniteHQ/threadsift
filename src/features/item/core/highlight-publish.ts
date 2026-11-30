@@ -96,7 +96,7 @@ function anchorOf(
   after: Readonly<DisplayedAfter>,
   project: Project,
 ): Anchor | null {
-  const selector = { exact: row.exact, prefix: row.prefix, suffix: row.suffix };
+  const selector = { ...row, hint: row.start ?? row.hint };
 
   if (row.commentId === null) {
     return after.post === undefined ? null : anchorIn(project(null, after.post ?? ""), selector);
