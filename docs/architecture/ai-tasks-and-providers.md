@@ -145,6 +145,7 @@ The HTTP executor uses the `ai` package with `@ai-sdk/openai-compatible`, `@ai-s
 | xAI HTTP 400 whose message holds `Incorrect API key provided` | `wrong-key` |
 | HTTP 400 or 422 whose message names the Provider's effort parameter (`output_config.effort`, `reasoning.effort`, `reasoning_effort`, or `effort` in quotes), when the task sent a level; or the SDK's refusal of the `providerOptions` that carry the level, before any request | `invalid-effort` |
 | HTTP 400 or 422 otherwise, or text that is not valid JSON or fails the schema | `no-json` |
+| Workers AI reports a length finish, or returns an invalid answer with no finish reason and at least the requested output token count | `cut-off` |
 | HTTP 404 | `model-not-found` |
 | HTTP 429 or 5xx | `provider-busy` |
 | Any other status, or no status | `unreachable` |
@@ -163,15 +164,17 @@ The HTTP executor uses the `ai` package with `@ai-sdk/openai-compatible`, `@ai-s
 The Worker adds `workers-ai` to the list `providersOf` returns when its environment has an `AI` binding. The container never has one.
 
 - **Answer.** `response` is an object in JSON Mode and a string otherwise. The executor takes an object as it is and parses a string, then validates the result with the task's Zod schema, because the JSON Schema leaves out the Summary's two-line rule.
+- **Missing usage.** When the binding gives neither a finish reason nor an output token count, the executor treats a JSON object or array that ends mid-parse as cut off. Without those fields an unfinished answer cannot establish why generation stopped. Other schema failures remain retryable.
 - **Errors.** The binding throws `InferenceUpstreamError` (its `name` reads `AiError`) whose message starts with the internal code, as in `5007: No such model ...`. `bindingRunner` maps the codes below and logs one `ai-binding-unmapped` line for any other, with the code (or `none`) and the error class, never the message, the prompt or the input. An unmapped code stays `unreachable`.
 
 | Code | Category |
 |---|---|
 | `5007`, `3042` | `model-not-found` |
 | `3007`, `3008` | `timeout` |
-| `3040`, `3036` | `provider-busy` |
+| `3040` | `provider-busy` |
+| `3036` | `provider-unavailable` |
 
-- **Daily allocation.** Code `3036` means the daily allocation is used up. The recovery is to wait for the next day or choose another Provider. The closed task keeps only the refusal kind, not the code.
+- **Daily allocation.** Code `3036` means the daily allocation is used up. The job stops on the first refusal. The owner can wait for the next day or choose another Provider. The closed task keeps only the refusal kind, not the code.
 - **`unreachable` is not always the binding.** Several places close an AI task as `unreachable`: `bindingRunner` for an unmapped binding error, `applySettled` when the job's database write throws after the model answered (it logs `job-write-failed` with `databaseCode`), `verifyAi` and `execute` when recording a completion or a refusal throws (they log `verify-completion-failed` and `ai-task-run-failed` with the task id and the error class), and `runAi` when a target has no binding runner. Read the cause from the log line that is present, and never from the absence of another.
 - **Where a real call runs.** Only a deployed Worker calls the binding. Wrangler's remote session needs a token with a Workers Scripts permission, which would let a pull request's job write the account's Workers, so no local or CI run uses the binding. The smoke spec, the live check and `devenv up` start `wrangler dev --local`, where `env.AI.run` throws `Binding AI needs to be run remotely` and Verify ends as `unreachable`, with the task row recording `binding`, `workers-ai` and the model.
 
