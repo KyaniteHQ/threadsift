@@ -5,6 +5,7 @@
 ## bot-v15
 
 - The bot removes a task’s lock file when it deletes the task folder. It also clears locks older than a day whose task folder is gone.
+- When the Instance keeps an Item's saved content because the agent token has no Delete scope, `save` prints `saved-copy-kept` instead of `forbidden`, and the skill tells the owner that replacing saved content needs a token with Delete.
 
 ## bot-v14
 
