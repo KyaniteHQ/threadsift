@@ -6,6 +6,7 @@ Start a container Instance with the [README's container instructions](../../READ
 
 - [Pick an image tag](#pick-an-image-tag)
 - [Keep the secret key](#keep-the-secret-key)
+- [Clear a password or setup lock](#clear-a-password-or-setup-lock)
 - [Reach it from other devices](#reach-it-from-other-devices)
 - [Mount an Obsidian vault](#mount-an-obsidian-vault)
 - [Deploy with the Cloudflare button](#deploy-with-the-cloudflare-button)
@@ -36,6 +37,22 @@ When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the keys it
 - With a valid key set, save each key again in Settings. Save the X API Bearer token again with `PUT /api/settings/x-api`. Each new save replaces the unreadable key. A key saved under a replacement opens only with that replacement, so after you put the original key back, enter those keys again.
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
+
+## Clear a password or setup lock
+
+Clear only the row for the action you need. Use `setup` for first-run setup, `reset` for a password reset, or `login` for sign-in and the signed-in owner's password change.
+
+For a container, open the data volume's existing database with SQLite on the host. Set `db` to the mounted database's path (inside the image it is `/data/threadsift.db`). This example clears the sign-in lock and prints the kind it cleared.
+
+```sh
+sqlite3 -ifexists "$db" "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
+```
+
+For Cloudflare, run Wrangler with the Instance's configuration and its D1 binding. Use `--remote` for the deployed Instance or `--local` for a local development database.
+
+```sh
+pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
+```
 
 ## Reach it from other devices
 

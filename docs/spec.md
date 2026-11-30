@@ -166,7 +166,7 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 - A Paste can carry the thread: `POST /api/items` with `{url, content}` for an X link takes one JSON text of the post and its replies (`XThreadSchema`), keeps every supplied reply, is not checked against X and stores it like a Reddit thread.
 - The container checks the grok CLI before it reads X posts with it, and again whenever the binary changes: a test run, and a probe run that asks for a file write, a file read and a shell command. A CLI that lists a local tool or acts on a file is not used, whatever its version.
 - Once a day the container updates the grok CLI with the CLI's own update command, checks the new version the same way, and switches to it only when it passes. X links are read with the version in use meanwhile. The X posts section of Settings shows the version in use, and a skipped newer version with the reason. The image sets `THREADSIFT_GROK_AUTO_UPDATE=true`, `false` turns the update off, and a Node target started outside the image leaves it off ([Fetchers](architecture/fetchers.md), The update).
-- The Cloudflare build has no CLI and does not offer `grok-cli`, so there X needs the webhook or the X API. A saved `grok-cli` choice, such as one a Restore brings, stays as it is: Settings shows it with a note that the grok CLI cannot run on Cloudflare, and X links end Link-only with the grok CLI note. On Cloudflare that note follows the chosen reader: Auto names the Grok Bot and, with a token saved, the X API; Grok Bot names the Grok Bot; X API says only the X API reads.
+- The Cloudflare build has no CLI and does not offer `grok-cli`, so there X needs the webhook or the X API. If the database already holds a `grok-cli` choice, the Worker keeps it: Settings shows it with a note that the grok CLI cannot run on Cloudflare, and X links end Link-only with the grok CLI note. On Cloudflare that note follows the chosen reader: Auto names the Grok Bot and, with a token saved, the X API; Grok Bot names the Grok Bot; X API says only the X API reads.
 
 ### Reddit post or comment
 
@@ -465,7 +465,7 @@ Each agent token carries scopes that limit what it calls:
 
 ### Token budget
 
-Each agent token has a daily budget of new Items. Only a new Item counts, because each one costs the Provider one Digest call, or X credit when the X API reads it, which the X API limits bound; a link the library already holds, a refused host, a read and a search do not.
+The Daily budget counts new Items, which can use Provider calls or X credit. Deleting an Item frees its place, so the Daily budget does not bound how many new Items a token with both `add` and `delete` can save in a day. Settings counts only the Items that token added today and that still exist. A known link, a refused host, a read and a search do not count.
 
 - The day is a fixed UTC day. A spent token gets 429 with a `Retry-After` of the seconds until 00:00 UTC, and the MCP tool `add` returns an error result with `code: budget-spent`.
 - A new token starts at 200 Items a day. The owner can set another whole number above 0, or no budget, when making the token and afterwards in Settings. A token with no budget set is unlimited.

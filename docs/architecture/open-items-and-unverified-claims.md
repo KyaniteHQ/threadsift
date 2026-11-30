@@ -35,6 +35,8 @@ Not verified:
 
 ## Vault mirror
 
+Publishing each Item note to GitHub lists the whole Items folder. If the listing exceeds the 8 MiB response cap in `vaultRequest`, the writer stops at the queued Item before it reaches Topic pages, the Index or the Log. No note publishes while that Item waits. A modelled listing of about 195 bytes per Item reached the cap near 43,000 Items. The size of GitHub’s real listing is unmeasured. See [Vault mirror](vault-mirror.md).
+
 Not verified on either install target: a real GitHub `Retry-After` answer followed by a wait and a completed drain. Imports of 600 Items and two probes of 450 impossible-head mutations drew no rate refusal, and sending more load to force one is not an option. The proof needs a naturally returned `Retry-After`, a queued note kept through that deadline, an early tick that makes no GitHub attempt and a later tick that publishes the note, on each target ([Vault mirror](vault-mirror.md)).
 
 ## Fetching links
@@ -278,7 +280,7 @@ Not verified:
 
 ## Access, HTTP and screens
 
-- Open: the login throttle is global. Ten wrong passwords lock sign-in for 60 seconds, doubling to 1 hour, for the owner too, because the app has no client address it can trust behind a proxy or a Cloudflare route. A stranger who reaches the login can keep the owner out of the sign-in screen, while open sessions and agent tokens keep working. A per-address count would need a trusted forwarded-for header, which neither target guarantees ([Access](access-owner-login-agent-tokens-mcp.md), Throttle).
+- Open: the throttle counts attempts across the Instance for each kind. Anyone who can reach the Instance can lock first-run setup, sign-in or an enabled password reset for up to an hour at a time. The sign-in lock also blocks the signed-in owner from changing the password. The operator can [clear the affected lock](../guides/self-hosting.md#clear-a-password-or-setup-lock). Open sessions and agent tokens keep working. A per-address count would need a trusted forwarded-for header, which neither target guarantees ([Access](access-owner-login-agent-tokens-mcp.md), Throttle).
 - A request body well over 64 MiB on the container, or one that crosses a proxy. The 413 carries `Connection: close`, and RFC 9112 section 9.6 warns the client can get a reset before it reads the answer while it is still sending. Only bodies of exactly 64 MiB and of 64 MiB plus one byte on loopback ran, and each client received the 413.
 - Two setups at the same moment. Neither local runtime interleaves two requests between the owner check and the insert, so the `ON CONFLICT DO NOTHING` on the `owner` row is what keeps one owner, and deployed D1 can interleave them.
 - The CPU milliseconds of a password change on a deployed Worker (two scrypt runs in one request). It answered 204 in 1.6 s of wall time with no CPU-limit error.
