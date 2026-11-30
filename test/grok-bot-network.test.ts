@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { NetworkFailure } from "../src/core/kernel/network.ts";
 import { nodeNetwork } from "../src/targets/node/network.ts";
 import { workerNetwork } from "../src/targets/worker/network.ts";
-import { ownPrivateHostName } from "./own-host-name.ts";
+import { ownRefusedHostName } from "./own-host-name.ts";
 
 const PRIVATE_HOSTS = ["https://127.0.0.1/h", "https://[::1]/h", "https://a.localhost/h"];
 
@@ -28,8 +28,8 @@ describe("each target's post refuses a host that is not public before anything i
 });
 
 describe("the container's post checks the address a name resolves to when it connects", () => {
-  it("refuses this machine's own host name when it resolves only to private addresses", async () => {
-    const name = await ownPrivateHostName();
+  it("refuses this machine's own host name when it resolves only to non-global or host interface addresses", async () => {
+    const name = await ownRefusedHostName();
 
     await assert.rejects(
       nodeNetwork.post(`https://${name}/h`, "{}", AbortSignal.timeout(2000), {}),

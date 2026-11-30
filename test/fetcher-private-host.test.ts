@@ -5,7 +5,7 @@ import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts
 import { NetworkFailure } from "../src/core/kernel/network.ts";
 import { fetcherFile, recordOf } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
-import { ownPrivateHostName } from "./own-host-name.ts";
+import { ownRefusedHostName } from "./own-host-name.ts";
 
 const MODULE = fetcherFile("private-host.mts");
 
@@ -20,7 +20,7 @@ describe("a link whose host resolves only to addresses the Instance may not reac
   after(() => instance.close());
 
   it("answers refused for this machine's own host name and asks no plug-in", async () => {
-    const name = await ownPrivateHostName();
+    const name = await ownRefusedHostName();
 
     const address = `http://${name}/guide`;
 

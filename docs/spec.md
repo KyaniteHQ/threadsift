@@ -146,6 +146,8 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 
 ## Fetchers
 
+- On the container, a guarded fetch excludes the host’s interface addresses for a pasted link and every redirect, whether the link uses a literal address or a name ([Fetchers](architecture/fetchers.md#private-addresses)).
+
 ### X post
 
 - The owner chooses which reader fetches X links: `auto` (the default), `grok-bot`, `grok-cli` or `x-api` (`PUT /api/settings/x`). Settings, X posts, offers `x-api` only while it is the saved choice. Under `auto`, a usable Grok Bot webhook goes first, then the container's installed grok CLI, then the X API when a Bearer token is saved ([Fetchers](architecture/fetchers.md), X). `GET /api/settings/x` names the reader `auto` uses now and why.

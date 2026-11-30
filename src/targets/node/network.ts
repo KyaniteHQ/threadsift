@@ -1,6 +1,7 @@
 import { lookup } from "node:dns";
 import { type IncomingMessage, type RequestOptions, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { networkInterfaces } from "node:os";
 import { type Readable, type Transform, pipeline } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
@@ -14,7 +15,7 @@ import {
   type WireResponse,
   withCallerHeaders,
 } from "../../core/kernel/network.ts";
-import { publicAddressesOf } from "../../core/kernel/public-host.ts";
+import { assertPublicHost, publicAddressesOf } from "../../core/kernel/public-host.ts";
 
 const ACCEPT_ENCODING = "gzip, deflate, br";
 const IDENTITY = "identity";
@@ -31,6 +32,12 @@ const DECODERS: ReadonlyMap<string, () => Transform> = new Map([
 
 type AddressLookup = NonNullable<RequestOptions["lookup"]>;
 
+export function ownAddresses(): readonly string[] {
+  return Object.values(networkInterfaces()).flatMap(
+    (entries) => entries?.map(({ address }) => address) ?? [],
+  );
+}
+
 const globalAddressesOnly: AddressLookup = (hostname, options, callback) => {
   lookup(hostname, { ...options, all: true }, (error, resolved) => {
     if (error !== null) {
@@ -39,7 +46,16 @@ const globalAddressesOnly: AddressLookup = (hostname, options, callback) => {
       return;
     }
 
-    const verdict = publicAddressesOf(hostname, resolved);
+    let own: readonly string[];
+    try {
+      own = ownAddresses();
+    } catch {
+      callback(new NetworkFailure("refused", "the host interfaces are unavailable"), []);
+
+      return;
+    }
+
+    const verdict = publicAddressesOf(hostname, resolved, own);
 
     if (verdict.kind === "refused") {
       callback(verdict.failure, []);
@@ -80,6 +96,8 @@ function exchange({
   body,
 }: Readonly<Exchange<AddressLookup>>): Promise<WireResponse> {
   return new Promise<WireResponse>((resolve, reject) => {
+    assertPublicHost(url, ownAddresses());
+
     const send = new URL(url).protocol === "https:" ? httpsRequest : httpRequest;
 
     const request = send(
