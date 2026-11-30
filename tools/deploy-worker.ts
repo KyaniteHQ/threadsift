@@ -131,35 +131,36 @@ function deploy(): void {
   const supplied = secretsFile === undefined ? {} : secretsOf(secretsFile);
   checkSecrets(supplied);
 
-  if (values["dry-run"] !== true) {
-    for (const database of config.d1_databases) {
-      if (database.database_id === undefined) {
-        const name = database.database_name;
-        if (name === undefined) {
-          throw new DeployError(
-            `D1 binding ${database.binding} needs database_id or database_name in wrangler.jsonc.`,
-          );
-        }
-        const existing = pnpm(
-          [...WRANGLER, "d1", "info", name, "--json"],
-          true,
-          `Couldn't find a D1 DB named '${name}'`,
-        );
-        if (existing === null) {
-          pnpm([...WRANGLER, "d1", "create", name, "--no-update-config"]);
-        }
-      }
-      pnpm([...WRANGLER, "d1", "migrations", "apply", database.binding, "--remote"]);
-    }
-  }
-  pnpm(["run", "build"]);
-  pnpm([
+  const deployArgs = [
     ...WRANGLER,
     "deploy",
     "--keep-vars",
     ...(secretsFile === undefined ? [] : ["--secrets-file", secretsFile]),
-    ...(values["dry-run"] === true ? ["--dry-run"] : []),
-  ]);
+  ];
+  pnpm(["run", "build"]);
+  pnpm([...deployArgs, "--dry-run"]);
+  if (values["dry-run"] === true) return;
+
+  for (const database of config.d1_databases) {
+    if (database.database_id === undefined) {
+      const name = database.database_name;
+      if (name === undefined) {
+        throw new DeployError(
+          `D1 binding ${database.binding} needs database_id or database_name in wrangler.jsonc.`,
+        );
+      }
+      const existing = pnpm(
+        [...WRANGLER, "d1", "info", name, "--json"],
+        true,
+        `Couldn't find a D1 DB named '${name}'`,
+      );
+      if (existing === null) {
+        pnpm([...WRANGLER, "d1", "create", name, "--no-update-config"]);
+      }
+    }
+    pnpm([...WRANGLER, "d1", "migrations", "apply", database.binding, "--remote"]);
+  }
+  pnpm(deployArgs);
 }
 
 try {
