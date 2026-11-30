@@ -160,6 +160,41 @@ Measured on 2026-11-15 with grok 1.0.77 on the container:
 
 ## Parse time of a page
 
+The article parser fixture, the HTML documents in the tests and the oEmbed HTML samples reached a maximum depth of 8 elements and 1 image across 19 inputs. The reader accepts 128 levels and 512 images to leave room for deeper layouts and galleries. Defuddle's cost rises faster than the input size on both shapes. The check walks the parsed elements before title, media or text extraction.
+
+To repeat the measurement from the repository root in the development shell:
+
+```sh
+{ sed -n '/^const PARAGRAPH =/,/^<\/html>`;/p' test/parsers.test.ts
+  cat <<'JS'
+import { readFileSync, globSync } from 'node:fs';
+import { parseHTML } from 'linkedom';
+import { readArticle } from './src/core/kernel/article.ts';
+const pages = [HTML];
+for (const file of globSync('test/**/*.{html,json,ts}')) {
+  const text = readFileSync(file, 'utf8');
+  if (file.endsWith('.html')) pages.push(text);
+  else if (file.endsWith('.json')) {
+    const {html} = JSON.parse(text);
+    if (typeof html === 'string') pages.push(html);
+  } else for (const [,html] of text.matchAll(/"(<html>[^"\n]*<\/html>)"/gi)) pages.push(html);
+}
+let depth = 0, images = 0;
+for (const html of pages) {
+  const {document} = parseHTML(html);
+  for (let e of document.querySelectorAll('*')) {
+    let d = 1;
+    while ((e = e.parentElement)) d++;
+    depth = Math.max(depth, d);
+  }
+  images = Math.max(images, document.querySelectorAll('img').length);
+  await readArticle(html, 'https://example.org/');
+}
+console.log({pages:pages.length, depth, images});
+JS
+} | node --input-type=module
+```
+
 `projectText`, `scanMarkdown` and the Reader parse a page's Markdown with `GFM_PLUGINS`. The stock GFM parser takes seconds on one paragraph of many short lines of plain words. `projectText` on about 1 MB of one paragraph (Node 26.13.1, 2026-11-20, load average 5 to 17):
 
 | Page | Stock GFM | `GFM_PLUGINS` |

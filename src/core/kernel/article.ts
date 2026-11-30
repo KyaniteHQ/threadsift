@@ -9,6 +9,11 @@ import { MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { projectText } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
+import { PageUnreadable } from "./page-unreadable.ts";
+
+const MAX_ELEMENT_DEPTH = 128;
+
+const MAX_IMAGES = 512;
 
 const ArticleReadingSchema = z.object({
   title: z.string(),
@@ -85,8 +90,30 @@ function assembled({
   };
 }
 
+function checkPageStructure(document: Document): void {
+  let images = 0;
+
+  function visit(parent: Document | Element, depth: number): void {
+    for (
+      let element = parent.firstElementChild;
+      element !== null;
+      element = element.nextElementSibling
+    ) {
+      if (element.localName.toLowerCase() === "img") images += 1;
+
+      if (depth > MAX_ELEMENT_DEPTH || images > MAX_IMAGES) throw new PageUnreadable();
+
+      visit(element, depth + 1);
+    }
+  }
+
+  visit(document, 1);
+}
+
 export async function readArticle(html: string, url: string): Promise<ArticleReading> {
   const { document } = parseHTML(html);
+  checkPageStructure(document);
+
   const pageTitle = titleIn(document);
   const linked = replaceMedia(document, baseOf(document, url));
 

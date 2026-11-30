@@ -16,6 +16,7 @@ import { type GuardOutcome, type Page, loggedFailureOf } from "../../../core/ker
 import type { MarkdownImage } from "../../../core/kernel/markdown-images.ts";
 import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { PageReader } from "../../../core/kernel/page-reader.ts";
+import { PageUnreadable } from "../../../core/kernel/page-unreadable.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 
 export interface Repository {
@@ -172,6 +173,8 @@ export async function readOrTimeOut(
     if (error instanceof PageReadTimeout) {
       return { status: "timeout" };
     }
+
+    if (error instanceof PageUnreadable) return { status: "unreadable" };
 
     throw error;
   }
