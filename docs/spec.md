@@ -297,7 +297,7 @@ Rules for the Digest:
 ## Highlights, Notes and the Highlights page
 
 - In the Reader, the owner selects text in the post text or a comment the Reader shows to keep it as a Highlight, and writes one free-text Note per Item. Highlights stay marked in the Reader.
-- When a refresh changes the text so a Highlight no longer matches, or matches two places equally well, the Highlight is kept and marked as no longer found in the Item.
+- When a refresh finds several equally good matches for a Highlight, the match at its stored place wins. If none of those matches starts there, or the passage is gone, the Item keeps the Highlight and marks it as no longer found.
 - Only the owner's session keeps or removes a Highlight and writes a Note. An agent token reads both with the Item and never changes them. A refresh, a new Digest or an agent never rewrites a Highlight's quote or a Note.
 - A Note is plain text of up to 10,000 code points, saved with the Save button or Ctrl or Cmd with Enter.
 - When the Note changed elsewhere since the owner loaded it, the save is refused and the Reader shows the newer Note beside the owner's text, with a choice to keep the owner's text or take the newer one. Text the owner typed and did not save stays in that browser for the Item in the same database. Another database at the same address does not show it, and a Restore drops it, because it gives the database a new name when it finishes.

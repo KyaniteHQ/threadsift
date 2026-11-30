@@ -159,11 +159,11 @@ A paragraph that holds 20,000 parse events (`PARAGRAPH_EVENT_CAP`) stops reading
 
 **Selector and matcher.** The selector follows the W3C Web Annotation [`TextQuoteSelector`](https://www.w3.org/TR/annotation-model/#text-quote-selector): `exact` and up to 32 code points of `prefix` and `suffix` (`CONTEXT_CODE_POINTS`), cut at the edges of the target. `hint` is the place of `exact` in the projection of the revision it was made on. Offsets are in code points, so a browser, `node:sqlite` and D1 agree on text with emoji.
 
-Two rules differ from Hypothesis's client. The quote must match exactly, with no fuzzy search. `hint` is checked once, when a Highlight is created, and never ranks matches after that, because a position moves with every edit. `anchorIn` finds every occurrence of `exact` in the new projection:
+Creation checks the quote and its context at `hint`. On refresh, `anchorIn` finds every exact occurrence in the new projection. Edits can move a passage, so a stronger context match takes precedence over position.
 
 - None means `gone`.
 - One means `attached`, whatever its context.
-- Several are scored by the whole code points of the stored prefix that end where the match starts plus the whole code points of the stored suffix that begin where it ends. The single best score attaches, and a tie for the best score means `ambiguous`, never the first one.
+- Several are scored by the whole code points of the stored prefix that end where the match starts plus the whole code points of the stored suffix that begin where it ends. A unique best match attaches. When several matches share the best score, the one at the stored `start` attaches. An unattached Highlight uses its original `hint` because it has no current start. If none of the tied matches starts at that position, the Highlight is `ambiguous`.
 
 **Create.** `POST` takes the target, the revision the owner read and the selector. One guarded batch (`guardedWrite`) inserts the Highlight with `RETURNING` and adds its search part. Its guard holds only while the target still has that revision and no attached Highlight of the same passage exists, so two identical creates sent at once save one row, and the second create finds the saved row. The response names the row that `RETURNING` gave, never a row found by its anchor, which a publication can move.
 
