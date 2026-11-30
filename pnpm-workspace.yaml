@@ -3,6 +3,8 @@ packages:
 catalog:
   defuddle: 0.19.13
   zod: 4.6.7
+overrides:
+  "@esbuild-kit/core-utils@3.3.2>esbuild": 0.25.12
 allowBuilds:
   esbuild: true
   workerd: true
