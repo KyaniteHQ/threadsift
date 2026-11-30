@@ -29,7 +29,7 @@ export function HighlightsTools({
   return (
     <>
       <SearchField
-        value={filters.q}
+        value={filtering.searchText}
         label={HIGHLIGHTS_PAGE.searchLabel}
         placeholder={HIGHLIGHTS_PAGE.searchPlaceholder}
         field={field}

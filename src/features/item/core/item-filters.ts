@@ -13,6 +13,7 @@ import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { type Naming, namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { matching } from "./search.ts";
 
 export interface ItemFilters {
@@ -23,6 +24,8 @@ export interface ItemFilters {
   readonly tag: string | undefined;
   readonly link: Naming | undefined;
 }
+
+export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match?: SQL | undefined };
 
 interface TypedFilters {
   readonly q?: string | undefined;
@@ -52,7 +55,24 @@ export function itemFilters(typed: Readonly<TypedFilters>): ItemFilters {
   };
 }
 
-function facetConditions(filters: Readonly<ItemFilters>): Readonly<Record<Facet, SQL | undefined>> {
+export async function listScope(
+  db: Database,
+  filters: Readonly<ItemFilters>,
+  withCounts: boolean,
+): Promise<ItemScope> {
+  if (filters.terms.length === 0) return filters;
+
+  const match = matching(filters.terms);
+  if (!withCounts) return { ...filters, match };
+
+  const [row] = await db
+    .select({ ids: sql<string>`json_group_array(${items.id})` })
+    .from(items)
+    .where(match);
+  return { ...filters, match: amongJson(items.id, row?.ids ?? "[]") };
+}
+
+function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, SQL | undefined>> {
   const { source, read, topic, tag } = filters;
 
   return {
@@ -69,13 +89,13 @@ function facetConditions(filters: Readonly<ItemFilters>): Readonly<Record<Facet,
   };
 }
 
-export function itemConditions(filters: Readonly<ItemFilters>, skipping?: Facet): SQL | undefined {
+export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): SQL | undefined {
   const chosen = Object.entries(facetConditions(filters))
     .filter(([facet]) => facet !== skipping)
     .map(([, condition]) => condition);
 
   return and(
-    filters.terms.length === 0 ? undefined : matching(filters.terms),
+    filters.match,
     filters.link === undefined ? undefined : namedItem(filters.link),
     ...chosen,
   );
@@ -85,7 +105,7 @@ type Unit = () => SQL<number>;
 
 function keyCounts<Column extends typeof items.source | typeof items.readState>(
   db: Database,
-  filters: Readonly<ItemFilters>,
+  filters: Readonly<ItemScope>,
   facet: "source" | "read",
   column: Column,
   unit: Unit,
@@ -97,7 +117,7 @@ function keyCounts<Column extends typeof items.source | typeof items.readState>(
     .groupBy(column);
 }
 
-function topicCounts(db: Database, filters: Readonly<ItemFilters>, unit: Unit) {
+function topicCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return db
     .select({ id: items.topicId, count: unit() })
     .from(items)
@@ -105,7 +125,7 @@ function topicCounts(db: Database, filters: Readonly<ItemFilters>, unit: Unit) {
     .groupBy(items.topicId);
 }
 
-function tagCounts(db: Database, filters: Readonly<ItemFilters>, unit: Unit) {
+function tagCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return db
     .select({ id: itemTags.tagId, count: unit() })
     .from(itemTags)
@@ -134,7 +154,7 @@ function totals(db: Database) {
     .from(items);
 }
 
-export function facetQueries(db: Database, filters: Readonly<ItemFilters>, unit: Unit) {
+export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return [
     keyCounts(db, filters, "source", items.source, unit),
     catalogRows(db, "topic"),
@@ -144,7 +164,7 @@ export function facetQueries(db: Database, filters: Readonly<ItemFilters>, unit:
   ] as const;
 }
 
-export function countQueries(db: Database, filters: Readonly<ItemFilters>) {
+export function countQueries(db: Database, filters: Readonly<ItemScope>) {
   const [sources, topicList, topicCounted, tagList, tagCounted] = facetQueries(db, filters, count);
 
   return [

@@ -12,7 +12,7 @@ import {
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { startsPair } from "../../../core/contract/code-points.ts";
+import { codePointCount, startsPair } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsTitleAndSummary } from "../../../core/kernel/digest-stored.ts";
@@ -66,18 +66,18 @@ function chunkPostText(text: string): readonly string[] {
   return chunks.filter((chunk) => chunk.trim() !== "");
 }
 
-function prefixQueries(terms: readonly string[]): readonly string[] {
-  return terms.map((term) => `"${term}"*`);
+function termQueries(terms: readonly string[]): readonly string[] {
+  return terms.map((term) => (codePointCount(term) === 1 ? `"${term}"` : `"${term}"*`));
 }
 
 export function matching(terms: readonly string[]): SQL {
-  const wanted = JSON.stringify(prefixQueries(terms));
+  const wanted = JSON.stringify(termQueries(terms));
 
-  return sql`${items.id} in (select ${searchParts.itemId} from json_each(${wanted}) as wanted join search_index on search_index match wanted.value join ${searchParts} on ${searchParts.id} = search_index.rowid group by ${searchParts.itemId} having count(distinct wanted.key) = json_array_length(${wanted}))`;
+  return sql`${items.id} in (select ${searchParts.itemId} from json_each(${wanted}) as wanted join search_index on search_index match wanted.value join ${searchParts} on ${searchParts.id} = search_index.rowid group by ${searchParts.itemId} having count(distinct wanted.key) = ${terms.length})`;
 }
 
 export function partMatching(terms: readonly string[]): SQL {
-  const query = prefixQueries(terms).join(" ");
+  const query = termQueries(terms).join(" ");
 
   return sql`${searchParts.id} in (select rowid from search_index where search_index match ${query})`;
 }

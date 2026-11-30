@@ -58,7 +58,7 @@ Threadsift has two aims:
 - **Threadsift bot.** A public Grok Bot template that any Grok Bot user can install. Its skill files live in this repository.
 - **Reddit.** Thread content comes from the owner's own signed-in tab (the Extension) and, in the self-hosted builds, from the owner's connected Reddit account and then the Arctic Shift archive. The server fetches no thread from reddit.com otherwise. In a Reddit tab the Extension reads a thread on a Save press and, only while "Fill saved Reddit items" is on (off by default), when the tab loads or navigates to a post or comment, a background tab included ([Reddit post or comment](#reddit-post-or-comment)).
 - **Delete.** The owner can delete an Item from the Reader, after a confirmation. Deleting removes the Item, its Digest, its stored images, its Highlights, its Note and the Log entries that name it. Agents use `DELETE /api/items/:id`.
-- **Search.** Full-text search covers title, post text, Kept comments (not the comments the Reader shows before a Digest covers the thread), the Digest's clean title, Summary, Tags, a GitHub repository's description and topics, Highlights and Notes.
+- **Search.** Full-text search covers title, post text, Kept comments (not the comments the Reader shows before a Digest covers the thread), the Digest's clean title, Summary, Tags, a GitHub repository's description and topics, Highlights and Notes. The search box waits for a pause in typing. A one-character word matches a whole token. Longer words match prefixes, and every word must match.
 - **Who changes what.** The owner changes only Read state, Highlights and Notes, accepts or rejects Proposals, and can delete an Item. The agent sets everything else.
 
 ## The Extension

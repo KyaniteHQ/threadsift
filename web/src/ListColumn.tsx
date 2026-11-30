@@ -102,6 +102,7 @@ export function ListColumn({
         query={library.query}
         active={!covered}
         field={searchField}
+        searchText={library.searchText}
         search={library.search}
         hint={
           look.reader !== "pane" || (openItem !== null && side.reader.hintInBar) ? null : HINT_LIST

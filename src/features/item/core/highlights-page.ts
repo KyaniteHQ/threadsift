@@ -63,7 +63,7 @@ const ITEM_COLUMNS = {
   savedAt: sql<number>`${items.savedAt}`.as("saved_at"),
 };
 
-function highlightArm(db: Database, filters: Readonly<ItemFilters>, facets: Readonly<ItemFilters>) {
+function highlightArm(db: Database, filters: Readonly<ItemFilters>) {
   return db
     .select({
       kind: sql<EntryKind>`'highlight'`.as("kind"),
@@ -76,10 +76,10 @@ function highlightArm(db: Database, filters: Readonly<ItemFilters>, facets: Read
     .from(highlights)
     .innerJoin(items, eq(items.id, highlights.itemId))
     .leftJoin(digests, eq(digests.itemId, items.id))
-    .where(and(itemConditions(facets), highlightText(filters.terms)));
+    .where(and(itemConditions(filters), highlightText(filters.terms)));
 }
 
-function noteArm(db: Database, filters: Readonly<ItemFilters>, facets: Readonly<ItemFilters>) {
+function noteArm(db: Database, filters: Readonly<ItemFilters>) {
   return db
     .select({
       kind: sql<EntryKind>`'note'`.as("kind"),
@@ -92,15 +92,11 @@ function noteArm(db: Database, filters: Readonly<ItemFilters>, facets: Readonly<
     .from(notes)
     .innerJoin(items, eq(items.id, notes.itemId))
     .leftJoin(digests, eq(digests.itemId, items.id))
-    .where(and(isNotNull(notes.body), itemConditions(facets), noteText(filters.terms)));
+    .where(and(isNotNull(notes.body), itemConditions(filters), noteText(filters.terms)));
 }
 
 function pageQuery(db: Database, filters: Readonly<ItemFilters>, cursor: PageCursor | null) {
-  const facets = { ...filters, terms: [] };
-
-  const entries = unionAll(highlightArm(db, filters, facets), noteArm(db, filters, facets)).as(
-    "entries",
-  );
+  const entries = unionAll(highlightArm(db, filters), noteArm(db, filters)).as("entries");
 
   const before =
     cursor === null
@@ -145,12 +141,10 @@ export async function highlightsPage(
     return { ...pageOf(await pageQuery(db, filters, cursor)), counts: null };
   }
 
-  const facets = { ...filters, terms: [] };
-
   const [rows, [highlightTotal], [noteTotal], ...counted] = await db.batch([
     pageQuery(db, filters, null),
     ...entryTotals(db),
-    ...facetQueries(db, facets, () => entryUnit(filters.terms)),
+    ...facetQueries(db, filters, () => entryUnit(filters.terms)),
   ]);
 
   const highlightCount = highlightTotal?.count ?? 0;
