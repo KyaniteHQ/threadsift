@@ -1,4 +1,9 @@
 import { collapsed } from "../../../core/contract/format.ts";
+import {
+  citationId,
+  overviewTokens,
+  type Overview,
+} from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
 import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
@@ -47,13 +52,21 @@ export function itemWikiSections({ item, topicId }: ItemLinks) {
   return [topic, related].flatMap((lines) => (lines.length === 0 ? [] : lines.concat("")));
 }
 
-export function topicWikiHeader({
-  name,
-  overview,
-}: Readonly<{ name: string; overview: string | null }>) {
+export function topicWikiHeader(
+  { name, overview }: Readonly<{ name: string; overview: string | null }>,
+  cited: Overview["cited"] = [],
+) {
   const heading = `---\naliases: [${yamlScalar(name)}]\n---\n\n# ${plainMarkdown(collapsed(name))}\n`;
 
-  return overview === null ? heading : `${heading}\n${plainMarkdown(overview)}\n`;
+  if (overview === null) return heading;
+  const links = new Map(cited.map((item) => [item.id, itemWikiLink(item)]));
+  const body = overviewTokens(overview)
+    .map((token) => {
+      const id = citationId(token);
+      return id === null ? plainMarkdown(token).replaceAll("!", "&#33;") : (links.get(id) ?? "");
+    })
+    .join("");
+  return `${heading}\n${body}\n`;
 }
 
 export const WIKI_PAGE_ROWS = 500;

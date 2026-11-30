@@ -76,9 +76,9 @@ Each read of an Item costs 11 D1 statements (the Reader's 10 and the list of sto
 
 - The entry name `note-<slug>.md` cannot collide with a stored name, which starts with `post-` or `img-`. The slug is cut at 80 code points and at 240 bytes, which keeps the file name under the 255-byte limit of common file systems.
 - Every front matter string is written by `JSON.stringify` and the front matter has no `title` key, so a hostile title or author cannot add a key.
-- The title, Summary, Key points, Highlight quotes, Note and comment authors are plain text in the Reader, so the note escapes their Markdown characters. The post text and comment bodies stay as stored.
+- The title, Summary, Key points, Highlight quotes, Note and comment authors are plain text in the Reader, so the note escapes Markdown and Obsidian syntax in those fields. Post text and comment bodies keep their Markdown formatting. Raw HTML, Obsidian embeds and comment delimiters appear as text.
 - The comments are Kept comments only. A comment that the Reader shows only because an attached Highlight holds it is not in the note, but its Highlight is. A Kept comment's ancestors that are not Kept appear as Context stubs, so the nesting reads correctly. The Reader's own headings, stub lines and `handleOf` come from the shared reader-text module.
-- An image link in the post text that names one of the Item's own files becomes the bare file name, so the folder works wherever it is copied.
+- An image in the post text or a Kept comment embeds the adjacent file if the Item stores it. Other Markdown images become links. The records and separate post text file keep the original content.
 
 ### Items that change during the export
 

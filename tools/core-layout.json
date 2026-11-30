@@ -94,6 +94,8 @@
       "proposal-kinds.ts",
       "scheduled-claim.ts",
       "topic-index.ts",
+      "topic-lookup.ts",
+      "topic-page.ts",
       "topic-overview-job.ts",
       "topic-overview-kind.ts"
     ],

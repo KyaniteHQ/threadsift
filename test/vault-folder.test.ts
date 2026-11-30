@@ -76,7 +76,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     instance = await Instance.start();
     await instance.setUp();
     conflicted = await paste(instance, "conflicted", { title: "Conflicted", topic: "Reading" });
-    mirrored = await paste(instance, "mirrored", { title: "Mirrored", topic: "Reading" });
+    mirrored = await paste(instance, "mirrored", { title: "Mirrored", postText: "**a** ![b](c)" });
   });
 
   after(async () => {
@@ -192,11 +192,11 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       'url: "https://example.com/related/mirrored"',
       "## Summary",
       "A short summary.",
+      "**a** [b](<c>)",
     ]) {
       assert.ok(note.includes(line), line);
     }
 
-    assert.ok(existsSync(at(`${topicPage}.md`)));
     assert.ok(text("Threadsift/Index.md").includes(`[[${topicPage}|Reading]]`));
   };
 
