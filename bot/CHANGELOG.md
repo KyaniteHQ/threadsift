@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v15
+
+- The bot removes a task’s lock file when it deletes the task folder. It also clears locks older than a day whose task folder is gone.
+
 ## bot-v14
 
 - The bot updates itself to the release the Threadsift Instance expects. After the bot answers a webhook task, and when a bookmark sync reads its cursor, the script reports the bot's version to the Instance and asks which release it expects, and it stops that step after 2 minutes. When automatic install is on in Threadsift Settings, which it is by default, the script installs that release only when it is newer than the bot's. It fetches the release's `RELEASE.sha256`, checks it against the hash the Instance names, and installs nothing unless every file it lists matches: the script, `setup.md`, `update.md`, this changelog, both routine texts and the skill. A routine run may not rewrite a skill, so the new skill waits in `~/threadsift/skill/` and the bot saves it at your next Threadsift request in its chat, then says so once. A release whose hashes do not match installs nothing, and the bot tells you once. When the Instance expects an older release, the bot installs nothing and tells you once; "update threadsift" moves it back, but never below bot-v14. The update never changes a routine; a release that changes a routine's text tells you, and "update threadsift" applies it. "update threadsift" now installs the release the Instance expects, not the newest tag, and no longer asks first. The routine texts now allow every one-time alert the skill names. Update the Threadsift Instance first: an Instance from before this release has no bot release to name, and the bot then stays on its version.

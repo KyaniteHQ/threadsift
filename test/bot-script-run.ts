@@ -45,12 +45,14 @@ const blockedOn = (file: string): number => {
 };
 
 export interface Launched {
+  readonly pid: () => number;
   readonly signal: (name: NodeJS.Signals) => void;
   readonly ended: () => boolean;
   readonly ran: Promise<Ran>;
 }
 
 export class ScriptFolder {
+  readonly credentials = new Set<string>();
   readonly path = mkdtempSync(join(tmpdir(), "threadsift-script-"));
 
   constructor() {
@@ -215,12 +217,21 @@ export class ScriptFolder {
       cwd: this.path,
     };
 
+    const agent = env["THREADSIFT_AGENT_TOKEN"];
+    if (agent !== undefined && agent !== "") this.credentials.add(agent);
+
     let child: ChildProcess | undefined;
     let ended = false;
 
-    const ran = new Promise<Ran>((resolve) => {
+    const ran = new Promise<Ran>((resolve, reject) => {
       child = execFile(program, [...args], options, (error, stdout, stderr) => {
         ended = true;
+        if (
+          [...this.credentials].some((token) => stdout.includes(token) || stderr.includes(token))
+        ) {
+          reject(new Error("a bot credential appeared in script output"));
+          return;
+        }
         resolve({
           word: stdout.trim(),
           reasons: stderr,
@@ -233,6 +244,10 @@ export class ScriptFolder {
     });
 
     return {
+      pid: () => {
+        if (child?.pid === undefined) throw new Error("the script has no process id");
+        return child.pid;
+      },
       signal: (name) => {
         child?.kill(name);
       },
