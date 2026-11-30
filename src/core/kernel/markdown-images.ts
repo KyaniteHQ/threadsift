@@ -54,30 +54,31 @@ function walk(root: Readonly<MarkdownNode>): MarkdownNode[] {
   return found;
 }
 
-function definitionsOf(nodes: readonly MarkdownNode[]): (identifier: string) => string | undefined {
-  const definitions = new Map<string, string>();
+type Definition = (identifier: string) => MarkdownNode | undefined;
 
-  for (const { type, identifier, url } of nodes) {
-    if (type === "definition" && identifier !== undefined && !definitions.has(identifier)) {
-      definitions.set(identifier, url ?? "");
+function definitionsOf(nodes: readonly MarkdownNode[]): Definition {
+  const definitions = new Map<string, MarkdownNode>();
+  for (const node of nodes) {
+    if (
+      node.type === "definition" &&
+      node.identifier !== undefined &&
+      !definitions.has(node.identifier)
+    ) {
+      definitions.set(node.identifier, node);
     }
   }
-
   return (identifier) => definitions.get(identifier);
 }
 
 function destinationOf(
   node: Readonly<MarkdownNode>,
-  definition: (identifier: string) => string | undefined,
+  definition: Definition,
   direct: string,
 ): string | undefined {
-  return node.type === direct ? node.url : definition(node.identifier ?? "");
+  return node.type === direct ? node.url : definition(node.identifier ?? "")?.url;
 }
 
-function imageOf(
-  node: Readonly<MarkdownNode>,
-  definition: (identifier: string) => string | undefined,
-): MarkdownImage | null {
+function imageOf(node: Readonly<MarkdownNode>, definition: Definition): MarkdownImage | null {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   const destination = destinationOf(node, definition, "image");
@@ -117,13 +118,14 @@ export function altText(alt: string): string {
   return escapeInline(collapsed(alt));
 }
 
-export function inlineImage(image: Readonly<MarkdownImage>, destination: string): string {
-  const title =
-    image.title === null
-      ? ""
-      : ` "${image.title.replaceAll(/\s+/gu, " ").replaceAll(TITLE_SPECIALS, "\\$&")}"`;
+function resourceLink(label: string, destination: string, title: string | null): string {
+  const hint =
+    title === null ? "" : ` "${title.replaceAll(/\s+/gu, " ").replaceAll(TITLE_SPECIALS, "\\$&")}"`;
+  return `[${label}](${destination}${hint})`;
+}
 
-  return `![${altText(image.alt)}](${destination}${title})`;
+export function inlineImage(image: Readonly<MarkdownImage>, destination: string): string {
+  return `!${resourceLink(altText(image.alt), destination, image.title)}`;
 }
 
 export interface Edit {
@@ -139,4 +141,60 @@ export function rewriteImages(markdown: string, edits: readonly Edit[]): string 
   }
 
   return rewritten;
+}
+
+type BesideNote = (destination: string) => string | null | undefined;
+
+function noteImage(image: Readonly<MarkdownImage>, beside: BesideNote): string {
+  const name = beside(image.destination);
+  if (name === null) return "";
+  if (name !== undefined) return inlineImage(image, name);
+
+  const url = image.destination
+    .replaceAll("&", "&amp;")
+    .replaceAll(/[<>\\\s]/gu, encodeURIComponent);
+  const label = altText(image.alt || image.destination).replaceAll("%", "\\%");
+  return resourceLink(label, `<${url}>`, image.title);
+}
+
+export function noteMarkdown(markdown: string, beside: BesideNote): string {
+  if (!/(?:<|!\[|\[\[|%%)/u.test(markdown)) return markdown;
+
+  const nodes = walk(PROCESSOR.parse(markdown));
+  const definition = definitionsOf(nodes);
+  const parts: string[] = [];
+  let cursor = 0;
+
+  for (const node of nodes) {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start === undefined || end === undefined || start < cursor) continue;
+
+    const raw = markdown.slice(start, end);
+    let replacement: string;
+    if (node.type === "image" || node.type === "imageReference") {
+      const image = imageOf(node, definition);
+      if (image === null) continue;
+      const title = image.title ?? definition(node.identifier ?? "")?.title ?? null;
+      replacement = noteImage({ ...image, title }, beside);
+    } else if (node.type === "html" || node.type === "text") {
+      replacement = noteSyntax(raw.replaceAll("<", "&lt;"));
+    } else if (node.type === "code" || node.type === "inlineCode") {
+      replacement = raw;
+    } else {
+      continue;
+    }
+
+    parts.push(noteSyntax(markdown.slice(cursor, start)), replacement);
+    cursor = end;
+  }
+
+  return parts.join("") + noteSyntax(markdown.slice(cursor));
+}
+
+function noteSyntax(text: string): string {
+  return text
+    .replaceAll(/!(?=\[|!|$)/gu, "&#33;")
+    .replaceAll("[[", "&#91;&#91;")
+    .replaceAll(/%{2,}/gu, (marks) => "&#37;".repeat(marks.length));
 }

@@ -1,5 +1,5 @@
 import type { CommentNode } from "../../../core/contract/comment-view.ts";
-import { parseFileKey } from "../../../core/contract/file-keys.ts";
+import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
 import type { ItemDetail } from "./item-detail.ts";
 import type { ItemNoteInput } from "./item-note.ts";
 
@@ -52,7 +52,11 @@ function ownedBy(itemId: number, key: string): boolean {
   return parseFileKey(key)?.itemId === String(itemId);
 }
 
-function noteInputOf(item: PlannedRead["item"], comments: readonly CommentNode[]): ItemNoteInput {
+function noteInputOf(
+  item: PlannedRead["item"],
+  comments: readonly CommentNode[],
+  stored: readonly StoredFile[],
+): ItemNoteInput {
   return {
     id: item.id,
     source: item.source,
@@ -76,6 +80,7 @@ function noteInputOf(item: PlannedRead["item"], comments: readonly CommentNode[]
     note: item.note.body,
     postText: item.postText,
     comments,
+    storedImages: stored.flatMap(({ key }) => (itemFileOf(key)?.kind === "image" ? [key] : [])),
   };
 }
 
@@ -102,7 +107,7 @@ export function itemFilePlan({
   return {
     kind: "planned",
     plan: {
-      note: noteInputOf(item, keptNodes()),
+      note: noteInputOf(item, keptNodes(), stored),
       postText:
         postTextKey === null || postText === null ? null : { key: postTextKey, text: postText },
       stored,

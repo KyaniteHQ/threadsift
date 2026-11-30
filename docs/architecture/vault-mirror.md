@@ -95,7 +95,8 @@ A wikilink uses Obsidian's vault-relative path form, without `.md`, for example 
 
 - Obsidian 1.15.1 renders brackets, pipes and ampersands literally in that text. An invisible word joiner separates consecutive brackets and keeps a final closing bracket inside the label.
 - The Item or Topic note also sets its name in the `aliases` list for lookup in Obsidian. Neither the path nor a link's resolution depends on an alias or a plugin.
-- The Log keeps historical names as text, so a Topic merge can drop its old note without leaving links in the history.
+- The Item note uses the same [Markdown and stored-image rules as the Export](export-backup-and-restore.md#item-notes-images-and-post-text). The Topic overview links each citation to its Item note by title and drops marks for Items the Topic page no longer cites.
+- The Log escapes Markdown and Obsidian syntax and keeps historical names as text, so a Topic merge can drop its old note without leaving links in the history.
 
 Sources: [Obsidian internal links](https://help.obsidian.md/links), [Obsidian aliases](https://help.obsidian.md/aliases), [vault-relative link setting](https://help.obsidian.md/settings#Files+and+links).
 

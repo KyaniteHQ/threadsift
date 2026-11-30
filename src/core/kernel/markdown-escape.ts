@@ -17,7 +17,10 @@ export function escapeInline(text: string): string {
 export function plainMarkdown(text: string): string {
   return splitLines(text)
     .map((line) =>
-      escapeInline(line).replace(BLOCK_MARKER, "$1\\$2").replace(LIST_NUMBER, "$1\\$2"),
+      escapeInline(line)
+        .replaceAll(/[%#=$]/gu, "\\$&")
+        .replace(BLOCK_MARKER, "$1\\$2")
+        .replace(LIST_NUMBER, "$1\\$2"),
     )
     .join("\n");
 }
