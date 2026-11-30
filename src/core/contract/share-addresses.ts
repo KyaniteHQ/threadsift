@@ -30,20 +30,27 @@ function videoId({
   return null;
 }
 
+export function queryKey(pair: string): string {
+  return new URLSearchParams(pair).keys().next().value ?? "";
+}
+
+export function filteredQuery(search: string, keep: (pair: string) => boolean): string {
+  return search
+    .slice(1)
+    .split("&")
+    .filter((pair) => keep(pair))
+    .join("&");
+}
+
 export function youtubeAddress(address: string): string {
   const url = new URL(address);
   const id = videoId(url);
 
   if (id === null) {
-    const kept = url.search
-      .slice(1)
-      .split("&")
-      .filter((pair) => {
-        const key = new URLSearchParams(pair).keys().next().value;
-
-        return key !== "t" && (key !== "list" || url.pathname === "/playlist");
-      });
-    url.search = kept.join("&");
+    url.search = filteredQuery(url.search, (pair) => {
+      const key = queryKey(pair);
+      return key !== "t" && (key !== "list" || url.pathname === "/playlist");
+    });
   } else {
     url.hostname = "youtube.com";
     url.pathname = "/watch";

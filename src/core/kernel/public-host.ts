@@ -1,4 +1,4 @@
-import { isExternalAddress, isRefusedHost } from "../contract/addresses.ts";
+import { externalAddressCheck, isRefusedHost } from "../contract/addresses.ts";
 import { NetworkFailure } from "./network.ts";
 
 interface Resolved {
@@ -9,7 +9,7 @@ type PublicAddresses<Address extends Resolved> =
   | { readonly kind: "public"; readonly addresses: [Address, ...Address[]] }
   | { readonly kind: "refused"; readonly failure: NetworkFailure };
 
-export function assertPublicHost(url: string, own?: readonly string[]): void {
+export function assertPublicHost(url: string, own?: () => readonly string[]): void {
   if (isRefusedHost(new URL(url).hostname, own)) {
     const reason =
       own === undefined
@@ -25,7 +25,8 @@ export function publicAddressesOf<Address extends Resolved>(
   resolved: readonly Address[],
   own: readonly string[],
 ): PublicAddresses<Address> {
-  const [first, ...rest] = resolved.filter(({ address }) => isExternalAddress(address, own));
+  const external = externalAddressCheck(own);
+  const [first, ...rest] = resolved.filter(({ address }) => external(address));
 
   return first === undefined
     ? {

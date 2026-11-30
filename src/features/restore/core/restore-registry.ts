@@ -2,7 +2,7 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import { itemFileOf } from "../../../core/contract/file-keys.ts";
+import { isItemFile } from "../../../core/contract/file-keys.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
@@ -214,22 +214,18 @@ function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerd
   return "valid";
 }
 
-const FileReference = z.string().transform(itemFileOf);
+const FILE_REFERENCES = {
+  items: { key: "post_text_key", owner: "id", kind: "post-text" },
+  media: { key: "file_key", owner: "item_id", kind: "image" },
+} as const;
 
 function validFileReference(table: string, row: Readonly<Row>): boolean {
   if (table !== "items" && table !== "media") return true;
-
-  const post = table === "items";
-  const key = row[post ? "post_text_key" : "file_key"];
-
-  if (key === null) return true;
-
-  const file = FileReference.safeParse(key).data;
-
-  return (
-    file?.kind === (post ? "post-text" : "image") &&
-    file.itemId === String(row[post ? "id" : "item_id"])
-  );
+  const { key, owner, kind } = FILE_REFERENCES[table];
+  const value = row[key];
+  if (value === null) return true;
+  const parsed = z.string().safeParse(value);
+  return parsed.success && isItemFile(parsed.data, kind, String(row[owner]));
 }
 
 export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {

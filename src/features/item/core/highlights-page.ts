@@ -12,7 +12,13 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { digests, highlights, items, notes, searchParts } from "../../../core/kernel/schema.ts";
-import { type ItemFilters, facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
+import {
+  type ItemFilters,
+  type ItemScope,
+  facetCounts,
+  facetQueries,
+  itemConditions,
+} from "./item-filters.ts";
 import { partMatching } from "./search.ts";
 
 export interface HighlightsRead {
@@ -63,7 +69,7 @@ const ITEM_COLUMNS = {
   savedAt: sql<number>`${items.savedAt}`.as("saved_at"),
 };
 
-function highlightArm(db: Database, filters: Readonly<ItemFilters>) {
+function highlightArm(db: Database, filters: Readonly<ItemFilters & ItemScope>) {
   return db
     .select({
       kind: sql<EntryKind>`'highlight'`.as("kind"),
@@ -79,7 +85,7 @@ function highlightArm(db: Database, filters: Readonly<ItemFilters>) {
     .where(and(itemConditions(filters), highlightText(filters.terms)));
 }
 
-function noteArm(db: Database, filters: Readonly<ItemFilters>) {
+function noteArm(db: Database, filters: Readonly<ItemFilters & ItemScope>) {
   return db
     .select({
       kind: sql<EntryKind>`'note'`.as("kind"),
@@ -95,7 +101,11 @@ function noteArm(db: Database, filters: Readonly<ItemFilters>) {
     .where(and(isNotNull(notes.body), itemConditions(filters), noteText(filters.terms)));
 }
 
-function pageQuery(db: Database, filters: Readonly<ItemFilters>, cursor: PageCursor | null) {
+function pageQuery(
+  db: Database,
+  filters: Readonly<ItemFilters & ItemScope>,
+  cursor: PageCursor | null,
+) {
   const entries = unionAll(highlightArm(db, filters), noteArm(db, filters)).as("entries");
 
   const before =
@@ -137,14 +147,15 @@ export async function highlightsPage(
   filters: Readonly<ItemFilters>,
   cursor: PageCursor | null,
 ): Promise<HighlightsRead> {
+  const scope = { ...filters, match: undefined };
   if (cursor !== null) {
-    return { ...pageOf(await pageQuery(db, filters, cursor)), counts: null };
+    return { ...pageOf(await pageQuery(db, scope, cursor)), counts: null };
   }
 
   const [rows, [highlightTotal], [noteTotal], ...counted] = await db.batch([
-    pageQuery(db, filters, null),
+    pageQuery(db, scope, null),
     ...entryTotals(db),
-    ...facetQueries(db, filters, () => entryUnit(filters.terms)),
+    ...facetQueries(db, scope, () => entryUnit(filters.terms)),
   ]);
 
   const highlightCount = highlightTotal?.count ?? 0;

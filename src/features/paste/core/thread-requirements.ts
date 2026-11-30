@@ -20,6 +20,7 @@ export interface ThreadPlace extends Link {
 export type NeedsDelete = { readonly kind: "needs-delete" };
 
 export type ContentPolicy = "replace" | "empty";
+export type ThreadPolicy = ContentPolicy | "fill";
 
 export function withoutContent(normalizedUrl: string) {
   const { id } = ownerOf(normalizedUrl);
@@ -47,7 +48,7 @@ const FEWER_REPLIES: Invalid<"content"> = {
 export function requirementOf(
   place: Readonly<ThreadPlace>,
   thread: Readonly<StoredThread>,
-  policy: ContentPolicy | "fill",
+  policy: ThreadPolicy,
 ): Requirement | undefined {
   if (policy === "fill") return { holds: awaitsThread(place.normalizedUrl), refusal: NOT_WAITING };
 

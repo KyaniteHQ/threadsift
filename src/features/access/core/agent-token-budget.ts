@@ -5,7 +5,7 @@ import {
   type BudgetSpent,
   type TokenBudget,
 } from "../../../core/contract/agent-token-contract.ts";
-import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import { type Link, aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
@@ -117,21 +117,20 @@ export async function budgetAnswered<Saved>(
 }
 
 async function possiblyNew(db: Database, urls: readonly string[]): Promise<number> {
-  const links = new Set<string>();
+  const links = new Map<string, Link>();
 
   for (const url of urls) {
-    if (!isRefusedLink(url)) links.add(parseLink(url).normalizedUrl);
+    if (isRefusedLink(url)) continue;
+    const link = parseLink(url);
+    links.set(link.normalizedUrl, link);
   }
 
   if (links.size === 0) return 0;
 
-  const listed = [...links];
+  const listed = [...links.keys()];
 
   const [stored, aliases] = await Promise.all([
-    storedAddresses(
-      db,
-      listed.map((address) => parseLink(address)),
-    ),
+    storedAddresses(db, [...links.values()]),
     db
       .select({ key: itemAliases.normalizedUrl, address: itemAliases.address })
       .from(itemAliases)

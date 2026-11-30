@@ -1,5 +1,11 @@
 import { desc, eq } from "drizzle-orm";
-import type { BaseSQLiteDatabase, SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
+import type {
+  BaseSQLiteDatabase,
+  SelectedFields,
+  SQLiteColumn,
+  SQLiteTable,
+  SQLiteSelectBuilder,
+} from "drizzle-orm/sqlite-core";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 
 export type Database = BaseSQLiteDatabase<"async", unknown> & Pick<SqliteRemoteDatabase, "batch">;
@@ -13,7 +19,15 @@ export async function newestRun<Table extends NumberedTable>(db: Database, table
 }
 
 export async function rowById<Table extends NumberedTable>(db: Database, table: Table, id: number) {
-  const [row] = await db.select().from(table).where(eq(table.id, id));
+  const [row] = await selectById<Table, undefined>(db.select(), table, id);
 
   return row ?? null;
+}
+
+export function selectById<Table extends NumberedTable, Fields extends SelectedFields | undefined>(
+  select: Readonly<SQLiteSelectBuilder<Fields, "async", unknown>>,
+  table: Table,
+  id: number,
+) {
+  return select.from(table).where(eq(table.id, id));
 }

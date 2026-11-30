@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import { type Database, selectById } from "./database.ts";
+
 export const topics = sqliteTable("topics", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   key: text("key").notNull().unique(),
@@ -23,3 +25,7 @@ export const catalogVersion = sqliteTable(
 );
 
 export type CatalogTable = typeof topics | typeof tags;
+
+export function catalogVersionRow(db: Database) {
+  return selectById(db.select({ version: catalogVersion.version }), catalogVersion, 1);
+}

@@ -18,26 +18,18 @@ export interface AliasedItem extends Link {
 
 const held = alias(items, "held");
 
-export async function storedAddresses(
+export function storedAddresses(
   db: Database,
   links: readonly Link[],
 ): Promise<Map<string, string>> {
-  const exact = await db
-    .select({ key: items.normalizedUrl })
-    .from(items)
-    .where(
-      among(
-        items.normalizedUrl,
-        links.map((link) => link.normalizedUrl),
-      ),
-    );
-  const found = new Map(exact.map(({ key }) => [key, key]));
-  const missing = links.filter(({ normalizedUrl }) => !found.has(normalizedUrl));
-  const paths = [...new Set(missing.flatMap((link) => storedAddressPaths(link)))];
+  const keys = links.map(({ normalizedUrl }) => normalizedUrl);
+  const paths = [...new Set(links.flatMap((link) => storedAddressPaths(link)))];
+  return matchingAddresses(db, keys, paths);
+}
 
-  if (paths.length === 0) return found;
-
-  const wanted = new Set(missing.map(({ normalizedUrl }) => normalizedUrl));
+async function matchingAddresses(db: Database, keys: readonly string[], paths: readonly string[]) {
+  const wanted = new Set(keys);
+  const exact = among(items.normalizedUrl, keys);
   const candidates = sql`select ${held.normalizedUrl} from json_each(${JSON.stringify(paths)}) as path
     cross join ${items} as ${held}
     where ${held.normalizedUrl} = path.value or
@@ -45,23 +37,26 @@ export async function storedAddresses(
   const rows = await db
     .select({ key: items.normalizedUrl })
     .from(items)
-    .where(sql`${items.normalizedUrl} in (${candidates})`)
+    .where(paths.length === 0 ? exact : sql`${exact} or ${items.normalizedUrl} in (${candidates})`)
     .orderBy(asc(items.id));
-
+  const found = new Map<string, string>();
   for (const { key } of rows) {
+    if (wanted.has(key)) {
+      found.set(key, key);
+      continue;
+    }
     const identity = parseLink(key).normalizedUrl;
-
-    if (wanted.delete(identity)) found.set(identity, key);
+    if (wanted.has(identity) && !found.has(identity)) found.set(identity, key);
   }
-
   return found;
 }
 
 export async function storedLink(db: Database, address: string): Promise<Link> {
   const link = parseLink(address);
-  if (storedAddressPaths(link).length === 0) return link;
+  const paths = storedAddressPaths(link);
+  if (paths.length === 0) return link;
 
-  const known = await storedAddresses(db, [link]);
+  const known = await matchingAddresses(db, [link.normalizedUrl], paths);
 
   return { ...link, normalizedUrl: known.get(link.normalizedUrl) ?? link.normalizedUrl };
 }

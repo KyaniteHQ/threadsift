@@ -1,4 +1,5 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { parseJsonText } from "../../../core/contract/json-text.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 import {
   type ThreadRefusal,
@@ -205,19 +206,8 @@ function readThread(
   answer: string,
   schema: typeof XThreadSchema | typeof XBotThreadSchema,
 ): ThreadRead {
-  let json: unknown;
-
-  try {
-    json = JSON.parse(answer);
-  } catch (error) {
-    if (error instanceof SyntaxError || error instanceof RangeError) {
-      return { kind: "refused", reason: NOT_READABLE, logged: "not-json" };
-    }
-
-    throw error;
-  }
-
-  const parsed = schema.safeParse(json);
+  const parsed = parseJsonText(schema, answer);
+  if (parsed === null) return { kind: "refused", reason: NOT_READABLE, logged: "not-json" };
 
   if (parsed.success) return { kind: "value", value: parsed.data };
 

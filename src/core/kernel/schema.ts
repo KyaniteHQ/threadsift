@@ -76,7 +76,7 @@ export { xVerifications } from "./x-verification-tables.ts";
 
 export { aiTasks } from "./ai-task-tables.ts";
 
-export { catalogVersion, tags, topics } from "./catalog-tables.ts";
+export { catalogVersionRow, catalogVersion, tags, topics } from "./catalog-tables.ts";
 
 export { digests } from "./digest-tables.ts";
 

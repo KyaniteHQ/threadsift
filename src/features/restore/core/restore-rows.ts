@@ -114,8 +114,10 @@ export function insertRows(
   records: readonly Row[],
 ) {
   const source = sourceOf(records);
-  if (spec.name !== "items" && spec.name !== "log_entries") return [inserting(db, spec, source)];
-  const ids = records.flatMap((row) => (row["topic_id"] === null ? [] : [row["topic_id"]]));
+  const ids =
+    spec.name === "items" || spec.name === "log_entries"
+      ? records.flatMap((row) => (row["topic_id"] === null ? [] : [row["topic_id"]]))
+      : [];
   if (ids.length === 0) return [inserting(db, spec, source)];
 
   const missing = sql`(select count(*) from json_each(${JSON.stringify(ids)}) where value not in (select ${topics.id} from ${topics}))`;

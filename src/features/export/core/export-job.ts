@@ -4,7 +4,7 @@ import {
   EXPORT_SLICE_DEADLINE_MS,
   type ExportFailure,
 } from "../../../core/contract/export-contract.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import { type Database, rowById } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { ClaimedExport, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { openingUnowned, unownedRun } from "../../../core/kernel/job-rows.ts";
@@ -62,11 +62,7 @@ function checkpoint(
 }
 
 function runOf(db: Database, address: string): Promise<ExportRow | null> {
-  return unownedRun("export", address, async (id) => {
-    const [run] = await db.select().from(exportRuns).where(eq(exportRuns.id, id));
-
-    return run;
-  });
+  return unownedRun("export", address, (id) => rowById(db, exportRuns, id));
 }
 
 export function endedExport(db: Database, which: Readonly<SQLWrapper>, reason: ExportFailure) {

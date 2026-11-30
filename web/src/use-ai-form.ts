@@ -2,6 +2,7 @@ import { useCallback } from "react";
 
 import type { AiRefused } from "../../src/core/contract/ai-contract.ts";
 import {
+  keyOptional,
   GROK_BOT_PROVIDER,
   PROVIDERS,
   type Provider,
@@ -129,7 +130,7 @@ function verifyUnavailable(view: Readonly<AiView>): string | null {
   return saveUnavailable(
     view,
     settings.provider,
-    settings.provider !== "openai-compatible" || settings.keySet,
+    !("keySet" in settings) || !keyOptional(settings.provider) || settings.keySet,
   );
 }
 
@@ -233,7 +234,7 @@ export function useAiForm(view: AiView, saved: (value: AiView) => void) {
   const unavailable = saveUnavailable(
     view,
     provider,
-    provider !== "openai-compatible" || fields.sendable !== "" || savedKey === "applies",
+    !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",
   );
 
   const { submit, saveBlocked } = useSave(view, fields, unavailable, flow, saved);

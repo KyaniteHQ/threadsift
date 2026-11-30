@@ -1,11 +1,6 @@
 import { COMMENT_ID_MAX, CommentId, commentFullname, idOfCommentFullname } from "./comment-id.ts";
-import {
-  type WireChild,
-  type WireComment,
-  type WirePost,
-  parseRedditJson,
-  ThreadJson,
-} from "./reddit-wire.ts";
+import { parseJsonText } from "./json-text.ts";
+import { type WireChild, type WireComment, type WirePost, ThreadJson } from "./reddit-wire.ts";
 import type { ThreadAnswers } from "./thread-answers.ts";
 import { checkedMetadata, checkedText, refuse, refusing } from "./thread-refusal.ts";
 
@@ -232,7 +227,7 @@ export function redditAnswerOf(
 }
 
 export function readAnswer(content: string, postId: string): Answer {
-  const parsed = parseRedditJson(ThreadJson, content) ?? refuse(NOT_READABLE);
+  const parsed = parseJsonText(ThreadJson, content) ?? refuse(NOT_READABLE);
 
   if (!parsed.success) {
     return refuse(

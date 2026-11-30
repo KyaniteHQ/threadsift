@@ -1,6 +1,7 @@
 import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
 import {
+  keyOptional,
   AI_URL_MAX,
   AI_EFFORT_MAX,
   AI_MODEL_MAX,
@@ -146,9 +147,7 @@ function helpFor(
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
 
   if (name === "key")
-    return savedKey === "unreadable" || fields.provider === "openai-compatible"
-      ? undefined
-      : AI_TEXT.keyHelp;
+    return savedKey === "unreadable" || keyOptional(fields.provider) ? undefined : AI_TEXT.keyHelp;
 
   if (name === "model") return modelHelp(fields);
 
@@ -248,8 +247,7 @@ export function AiFields({
       name,
       fields.provider,
       publicOnly,
-      savedKey !== "applies" &&
-        (fields.provider !== "openai-compatible" || savedKey === "unreadable"),
+      savedKey !== "applies" && (!keyOptional(fields.provider) || savedKey === "unreadable"),
     ),
   }));
 

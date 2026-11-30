@@ -96,7 +96,7 @@ function exchange({
   body,
 }: Readonly<Exchange<AddressLookup>>): Promise<WireResponse> {
   return new Promise<WireResponse>((resolve, reject) => {
-    assertPublicHost(url, ownAddresses());
+    assertPublicHost(url, ownAddresses);
 
     const send = new URL(url).protocol === "https:" ? httpsRequest : httpRequest;
 

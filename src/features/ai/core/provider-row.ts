@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { AiSettingsView } from "../../../core/contract/ai-settings-contract.ts";
 import {
+  keyOptional,
   BindingProviderSchema,
   CliChoiceSchema,
   CliPreferenceSchema,
@@ -67,41 +68,38 @@ const HttpRowSchema = z
     sealedKey: z.string(),
     effort: z.string().nullable(),
   })
-  .transform((row) => ({
-    ...row,
-    sealedKey: row.provider === "openai-compatible" && row.sealedKey === "" ? null : row.sealedKey,
-  }))
-  .transform(
-    (row) =>
-      ({
-        ...row,
-        connect: async (sealer: Readonly<Sealer> | null): Promise<ModelAi> => {
-          const key = row.sealedKey === null ? "" : ((await sealer?.open(row.sealedKey)) ?? null);
+  .transform((row) => {
+    const sealedKey = keyOptional(row.provider) && row.sealedKey === "" ? null : row.sealedKey;
+    return {
+      ...row,
+      sealedKey,
+      connect: async (sealer: Readonly<Sealer> | null): Promise<ModelAi> => {
+        const key = sealedKey === null ? "" : ((await sealer?.open(sealedKey)) ?? null);
 
-          return key === null
-            ? { state: "secret-missing" }
-            : {
-                state: "ready",
-                config: {
-                  kind: "http",
-                  provider: row.provider,
-                  baseUrl: row.baseUrl,
-                  model: row.model,
-                  effort: row.effort ?? undefined,
-                  key,
-                },
-              };
-        },
-        view: (keyReadable: boolean): AiSettingsView["settings"] => ({
-          provider: row.provider,
-          baseUrl: row.baseUrl,
-          model: row.model,
-          effort: row.effort ?? "",
-          keySet: row.sealedKey !== null,
-          keyReadable,
-        }),
-      }) as const,
-  );
+        return key === null
+          ? { state: "secret-missing" }
+          : {
+              state: "ready",
+              config: {
+                kind: "http",
+                provider: row.provider,
+                baseUrl: row.baseUrl,
+                model: row.model,
+                effort: row.effort ?? undefined,
+                key,
+              },
+            };
+      },
+      view: (keyReadable: boolean): AiSettingsView["settings"] => ({
+        provider: row.provider,
+        baseUrl: row.baseUrl,
+        model: row.model,
+        effort: row.effort ?? "",
+        keySet: sealedKey !== null,
+        keyReadable,
+      }),
+    } as const;
+  });
 
 export const StoredSettingsSchema = z.union([BindingRowSchema, CliRowSchema, HttpRowSchema]);
 

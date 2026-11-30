@@ -25,7 +25,7 @@ export interface ItemFilters {
   readonly link: Naming | undefined;
 }
 
-export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match?: SQL | undefined };
+export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match: SQL | undefined };
 
 interface TypedFilters {
   readonly q?: string | undefined;
@@ -63,7 +63,7 @@ export async function listScope(
   filters: Readonly<ItemFilters>,
   withCounts: boolean,
 ): Promise<ItemScope> {
-  if (filters.terms.length === 0) return filters;
+  if (filters.terms.length === 0) return { ...filters, match: undefined };
 
   const match = matching(filters.terms);
   if (!withCounts) return { ...filters, match };

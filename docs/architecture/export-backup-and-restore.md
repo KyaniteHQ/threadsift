@@ -53,7 +53,7 @@ Slice `n` of attempt `g` writes `exports/<id>/part-<n>-<g>`, `exports/<id>/dir-<
 
 ### Records
 
-The slices read `topics` and `tags` first, then the other tables in `BACKUP_TABLES` order. Each Digest page and the AI tasks it names come from one database transaction. Their rows go into separate record files so the Restore can still read the tasks first.
+The slices read `topics` and `tags` first, then the other tables in `BACKUP_TABLES` order. Each Digest page and the AI tasks it names come from one query. Their rows go into separate record files so the Restore can still read the tasks first.
 
 - A table is read in pages of at most `EXPORT_PAGE_ROWS` (2,000) rows in `rowid` order. A page also stops when its rows reach the room left in the slice, so a page of long comments stays inside the budget.
 - A slice ends at `EXPORT_SLICE_BYTES` (8 MiB) of rows. Local figures set the size (Measured runs). A slice at that size on a deployed Worker is unverified ([Open items and unverified claims](open-items-and-unverified-claims.md)).

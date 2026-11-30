@@ -103,7 +103,7 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
     if (bottom !== null && bottom > top) {
       const above = box.top < top;
 
-      const body = block.closest<HTMLElement>(".cm .md");
+      const body = commentBodyOf(block);
 
       return {
         index: body === null ? index : [...body.children].indexOf(block),
@@ -123,9 +123,7 @@ export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boo
   const candidates =
     anchor.comment === undefined
       ? blocks
-      : blocks.filter(
-          (block) => block.closest<HTMLElement>(".md")?.dataset["target"] === anchor.comment,
-        );
+      : blocks.filter((block) => commentBodyOf(block)?.dataset["target"] === anchor.comment);
   const saved = candidates[anchor.index];
 
   const block =
@@ -142,4 +140,8 @@ export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boo
   slot.scrollTop += target - anchor.offset - topOf(slot);
 
   return true;
+}
+
+function commentBodyOf(block: Element): HTMLElement | null {
+  return block.closest<HTMLElement>(".cm .md");
 }

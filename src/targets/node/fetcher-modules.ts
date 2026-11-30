@@ -27,7 +27,9 @@ function lookedUp(hostname: string, signal: AbortSignal): Promise<readonly Looku
 }
 
 async function assertHostIsPublic(url: string, signal: AbortSignal): Promise<void> {
-  assertPublicHost(url, ownAddresses());
+  let own: readonly string[] | undefined;
+  const interfaces = (): readonly string[] => (own ??= ownAddresses());
+  assertPublicHost(url, interfaces);
 
   const hostname = new URL(url).hostname.replaceAll(/^\[|\]$/gu, "");
   const addresses = await lookedUp(hostname, signal);
@@ -35,7 +37,7 @@ async function assertHostIsPublic(url: string, signal: AbortSignal): Promise<voi
   if (signal.aborted) throw new NetworkFailure("timeout", "the fetch deadline passed");
 
   const verdict =
-    addresses === null ? null : publicAddressesOf("the plug-in host", addresses, ownAddresses());
+    addresses === null ? null : publicAddressesOf("the plug-in host", addresses, interfaces());
 
   if (verdict?.kind === "refused") throw verdict.failure;
 }

@@ -5,6 +5,7 @@ import {
 } from "../../../core/contract/ai-contract.ts";
 import type { AiSettingsInput } from "../../../core/contract/ai-settings-contract.ts";
 import {
+  keyOptional,
   PROVIDERS,
   type ProviderOf,
   hasKind,
@@ -53,7 +54,7 @@ async function nextSealedKey(
   input: Readonly<Extract<ModelSettingsInput, { provider: ProviderOf<"http"> }>>,
   sealed: string | null,
 ): Promise<{ sealedKey: string } | AiRefused> {
-  if (input.provider === "openai-compatible" && input.key === undefined && sealed === null)
+  if (keyOptional(input.provider) && input.key === undefined && sealed === null)
     return { sealedKey: "" };
 
   if (sealer === null) return refusedAi("secret-missing");

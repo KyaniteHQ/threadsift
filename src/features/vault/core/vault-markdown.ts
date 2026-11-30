@@ -54,7 +54,7 @@ export function itemWikiSections({ item, topicId }: ItemLinks) {
 
 export function topicWikiHeader(
   { name, overview }: Readonly<{ name: string; overview: string | null }>,
-  cited: Overview["cited"] = [],
+  cited: Overview["cited"],
 ) {
   const heading = `---\naliases: [${yamlScalar(name)}]\n---\n\n# ${plainMarkdown(collapsed(name))}\n`;
 

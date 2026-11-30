@@ -75,40 +75,8 @@ export function commentChildren(comment: z.ZodType<z.output<typeof CommentData>>
 
 const Listing = Replies.extend({ data: z.object({ children: commentChildren(CommentData) }) });
 
-export function parseRedditJson<Schema extends z.ZodType>(schema: Schema, text: string) {
-  let value: unknown;
-
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-
-    throw error;
-  }
-
-  return schema.safeParse(value);
-}
-
-const JsonMembers = z.union([
-  z.union([z.string(), z.number(), z.boolean(), z.null()]).transform(() => []),
-  z.array(z.unknown()),
-  z.record(z.string(), z.unknown()).transform((record) => Object.values(record)),
-]);
-
 const PostUrl = z
   .unknown()
-  .refine((value) => {
-    const pending = [value];
-
-    while (pending.length > 0) {
-      const members = JsonMembers.safeParse(pending.pop());
-
-      if (!members.success) return false;
-      for (const nested of members.data) pending.push(nested);
-    }
-
-    return true;
-  })
   .optional()
   .transform((value) => z.string().safeParse(value).data ?? null);
 

@@ -79,21 +79,24 @@ class PageThreads implements PageSource {
 
       const worker = this.takeWorker();
 
+      let answer: Reply;
       try {
-        const answer = await this.read(worker, request, signal);
+        answer = await this.read(worker, request, signal);
 
         if (signal.aborted) throw this.interrupted();
         if (worker.threadId !== -1) {
           worker.unref();
           this.idle.add(worker);
         }
-
-        return answer;
       } catch (error) {
         await bestEffort(TERMINATION_FAILURE, () => worker.terminate());
 
         throw error;
       }
+
+      if (answer.ok) return answer.value;
+      if (answer.unreadable) throw new PageUnreadable();
+      throw new Error(answer.message);
     } finally {
       release();
     }
@@ -103,8 +106,8 @@ class PageThreads implements PageSource {
     worker: Pick<Worker, "once" | "off" | "postMessage">,
     request: Readonly<PageRequest>,
     signal: AbortSignal,
-  ): Promise<Answered> {
-    const { promise, resolve, reject } = Promise.withResolvers<Answered>();
+  ): Promise<Reply> {
+    const { promise, resolve, reject } = Promise.withResolvers<Reply>();
     const interrupt = (): void => {
       reject(this.interrupted());
     };
@@ -112,15 +115,9 @@ class PageThreads implements PageSource {
     const exited = (code: number): void => {
       reject(new Error(`the page reader stopped with code ${String(code)}`));
     };
-    const replied = (answer: Reply): void => {
-      if (answer.ok) resolve(answer.value);
-      else if (answer.unreadable) reject(new PageUnreadable());
-      else reject(new Error(answer.message));
-    };
-
     worker.once("error", reject);
     worker.once("exit", exited);
-    worker.once("message", replied);
+    worker.once("message", resolve);
     signal.addEventListener("abort", interrupt, { once: true });
     try {
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- worker_threads ports have no target origin
@@ -130,7 +127,7 @@ class PageThreads implements PageSource {
     } finally {
       worker.off("error", reject);
       worker.off("exit", exited);
-      worker.off("message", replied);
+      worker.off("message", resolve);
       signal.removeEventListener("abort", interrupt);
     }
   }

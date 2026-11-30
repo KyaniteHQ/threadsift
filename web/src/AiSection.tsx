@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
 import {
+  keyOptional,
   type Provider,
   GROK_BOT_PROVIDER,
   PROVIDERS,
@@ -103,7 +104,7 @@ function keyStatus(provider: Provider, savedKey: SavedKey): string | null {
 
   if (isCliProvider(provider)) return CLI_TEXT[provider].keyNotNeeded;
 
-  if (provider === "openai-compatible" && savedKey === "changed") return null;
+  if (keyOptional(provider) && savedKey === "changed") return null;
 
   return KEY_STATUS[savedKey];
 }

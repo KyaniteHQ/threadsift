@@ -23,6 +23,7 @@ import {
   type ZipEntry,
   type ZipSource,
   entriesBytes,
+  entryKey,
   extentWith,
 } from "../../export/core/zip-read.ts";
 import { NAMED_FILES } from "./named-files.ts";
@@ -110,7 +111,7 @@ function putEach(
           throw new Error(`The files unit reached its deadline before ${entry.name}`);
         }
 
-        return store.put(entry.name.slice(directory.root.length + 1), bytes);
+        return store.put(entryKey(directory, entry), bytes);
       }),
     Promise.resolve(),
   );

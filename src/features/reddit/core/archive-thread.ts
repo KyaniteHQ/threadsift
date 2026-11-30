@@ -1,11 +1,11 @@
 import { z } from "zod";
 
+import { parseJsonText } from "../../../core/contract/json-text.ts";
 import type { RedditRef } from "../../../core/contract/links.ts";
 import { checkedIds, redditAnswerOf, walkArchive } from "../../../core/contract/reddit-tree.ts";
 import {
   CommentData,
   commentChildren,
-  parseRedditJson,
   WirePostSchema,
 } from "../../../core/contract/reddit-wire.ts";
 import { refusing } from "../../../core/contract/thread-refusal.ts";
@@ -26,7 +26,6 @@ const NonFinite = z.literal([Infinity, -Infinity]).transform(() => null);
 const ArchivePost = z
   .looseObject({
     selftext: z.string().nullish(),
-    url: z.union([z.string(), z.unknown().transform(() => null)]).optional(),
     num_comments: z.union([NonFinite, z.unknown()]).optional(),
   })
   .transform(
@@ -42,17 +41,17 @@ export function parseArchiveThread(
   treeText: string,
   ref: Readonly<RedditRef>,
 ): ParsedThread | null {
-  const posts = parseRedditJson(ArchivePosts, postText);
-  const tree = parseRedditJson(ArchiveTree, treeText);
+  const posts = parseJsonText(ArchivePosts, postText)?.data;
+  const tree = parseJsonText(ArchiveTree, treeText)?.data;
 
-  if (posts?.success !== true || tree?.success !== true) return null;
+  if (posts === undefined || tree === undefined) return null;
 
-  const [post] = posts.data.data;
+  const [post] = posts.data;
 
   if (post === null) return null;
 
   const read = refusing(() => {
-    const { children } = redditAnswerOf(post, tree.data.data, ref.postId);
+    const { children } = redditAnswerOf(post, tree.data, ref.postId);
 
     checkedPost(post);
 

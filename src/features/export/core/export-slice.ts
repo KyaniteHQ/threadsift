@@ -128,7 +128,7 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
   });
 
   const taken = [takenFrom(table, page.rows)];
-  if (table === "digests") taken.push(takenFrom("ai_tasks", page.tasks));
+  if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
   const bytes = taken.reduce((sum, part) => sum + sizeOf(part), 0);
 
   const open =

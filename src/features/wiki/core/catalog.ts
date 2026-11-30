@@ -14,12 +14,13 @@ import { loggedDigest, loggedTopic } from "../../../core/kernel/log-writes.ts";
 import {
   UninitializedDatabase,
   catalogVersion,
+  catalogVersionRow,
   items,
   itemTags,
   tags,
   topics,
 } from "../../../core/kernel/schema.ts";
-import { amongJson, singletonCounter } from "../../../core/kernel/sql-expressions.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { CATALOG_NAME_LIMIT } from "./catalog-budget.ts";
 import { pinnedDigest } from "./pins.ts";
@@ -54,10 +55,6 @@ export async function pinnedCatalog(db: Database, digest: Readonly<Digest>) {
 
 const CATALOG_VERSION = sql<number>`(select version from ${catalogVersion} where id = 1)`;
 
-function versionRow(db: Database) {
-  return singletonCounter(db, catalogVersion, { version: catalogVersion.version });
-}
-
 function versionOf(rows: readonly Readonly<{ version: number }>[]): number {
   const [row] = rows;
 
@@ -67,7 +64,7 @@ function versionOf(rows: readonly Readonly<{ version: number }>[]): number {
 }
 
 export async function readCatalogVersion(db: Database): Promise<number> {
-  return versionOf(await versionRow(db));
+  return versionOf(await catalogVersionRow(db));
 }
 
 export function catalogCurrent(version: number, entries: CatalogEntries) {
@@ -92,7 +89,7 @@ function topNames(db: Database, table: Readonly<SQLWrapper>, uses: Readonly<Uses
 
 export async function readCatalog(db: Database) {
   const [version, topicNames, tagNames] = await db.batch([
-    versionRow(db),
+    catalogVersionRow(db),
     topNames(db, topics, { all: TOPIC_USES, readable: READABLE_TOPIC_USES }),
     topNames(db, tags, { all: TAG_USES, readable: READABLE_TAG_USES }),
   ]);

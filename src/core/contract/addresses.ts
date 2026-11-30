@@ -137,7 +137,7 @@ function isGlobalIpv6(address: bigint): boolean {
   );
 }
 
-export function isGlobalAddress(address: string): boolean {
+function isGlobalAddress(address: string): boolean {
   if (address.includes(":")) {
     const parsed = parseIpv6(address);
 
@@ -157,13 +157,13 @@ function destinationAddress(address: string): bigint | null {
   return ipv4 === null ? null : NAT64.network | ipv4;
 }
 
+export function externalAddressCheck(own: readonly string[]): (address: string) => boolean {
+  const local = new Set(own.map((address) => destinationAddress(address)));
+  return (address) => isGlobalAddress(address) && !local.has(destinationAddress(address));
+}
+
 export function isExternalAddress(address: string, own: readonly string[]): boolean {
-  if (!isGlobalAddress(address)) return false;
-  if (own.length === 0) return true;
-
-  const destination = destinationAddress(address);
-
-  return !own.some((local) => destinationAddress(local) === destination);
+  return own.length === 0 ? isGlobalAddress(address) : externalAddressCheck(own)(address);
 }
 
 export function withoutTrailingDot(hostname: string): string {
@@ -182,13 +182,13 @@ function isLocalhostName(hostname: string): boolean {
   return name === "localhost" || name.endsWith(".localhost");
 }
 
-export function isRefusedHost(hostname: string, own: readonly string[] = []): boolean {
+export function isRefusedHost(hostname: string, own?: () => readonly string[]): boolean {
   if (hostname.startsWith("[")) {
-    return !isExternalAddress(hostname.slice(1, -1), own);
+    return !isExternalAddress(hostname.slice(1, -1), own?.() ?? []);
   }
 
   if (IPV4_LITERAL.test(hostname)) {
-    return !isExternalAddress(hostname, own);
+    return !isExternalAddress(hostname, own?.() ?? []);
   }
 
   return isLocalhostName(hostname);

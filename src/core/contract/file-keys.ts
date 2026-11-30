@@ -122,6 +122,11 @@ export function itemFileOf(key: string): ItemFile | null {
   return itemFileMatching(key, POST_TEXT, "post-text") ?? itemFileMatching(key, IMAGE, "image");
 }
 
+export function isItemFile(key: string, kind: ItemFile["kind"], itemId: string): boolean {
+  const file = itemFileOf(key);
+  return file?.kind === kind && file.itemId === itemId;
+}
+
 export function isSweptKey(key: string): boolean {
   return itemFileOf(key) !== null;
 }
@@ -249,9 +254,7 @@ export function keyOfFileRoute(path: string): string | null {
 export function isImageRouteOf(path: string, itemId: number): boolean {
   const key = keyOfFileRoute(path);
 
-  const file = key === null ? null : itemFileOf(key);
-
-  return file?.kind === "image" && file.itemId === String(itemId);
+  return key !== null && isItemFile(key, "image", String(itemId));
 }
 
 export function isOwnerId(id: string): boolean {

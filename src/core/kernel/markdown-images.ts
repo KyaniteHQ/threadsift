@@ -36,12 +36,6 @@ const PROCESSOR = unified().use(remarkParse).use(GFM_PLUGINS);
 
 const TITLE_SPECIALS = /["\\]/gu;
 
-const ESCAPE_STARTS = ["\\", "&"] as const;
-
-export function mayHoldDestination(markdown: string, prefix: string): boolean {
-  return markdown.includes(prefix) || ESCAPE_STARTS.some((start) => markdown.includes(start));
-}
-
 function walk(root: Readonly<MarkdownNode>): MarkdownNode[] {
   const found: MarkdownNode[] = [];
   const pending: MarkdownNode[] = [root];

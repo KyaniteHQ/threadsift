@@ -1,6 +1,9 @@
 import { PROPOSAL_REWRITES, type Rewrite } from "./restore-rewrites.ts";
 
-type BackupScope = "per-item" | "per-item-digest-tasks" | "whole-table";
+type BackupScope =
+  | "per-item"
+  | "whole-table"
+  | { readonly carriedBy: string; readonly column: string };
 
 export type Singleton = "keep" | "reset";
 
@@ -155,7 +158,7 @@ export const BACKUP_TABLES = {
     leftOut: [],
   },
   ai_tasks: {
-    scope: "per-item-digest-tasks",
+    scope: { carriedBy: "digests", column: "task_id" },
     columns: [
       "id",
       "kind",

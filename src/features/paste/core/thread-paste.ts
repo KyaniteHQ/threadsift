@@ -6,7 +6,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
 import { type Saved, savedItem } from "./item-save.ts";
 import { parsedThread } from "./thread-input.ts";
-import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
+import type { ThreadPolicy, NeedsDelete } from "./thread-requirements.ts";
 import { publishThread } from "./thread-save.ts";
 import { threadSourceOf } from "./thread-source.ts";
 
@@ -40,7 +40,7 @@ export async function saveThread(
   }: Readonly<{
     digest: Digest | undefined;
     answers: ThreadAnswers;
-    policy: ContentPolicy | "fill";
+    policy: ThreadPolicy;
     caller: Caller;
   }>,
 ): Promise<ThreadPasteResult> {

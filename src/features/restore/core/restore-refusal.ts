@@ -1,9 +1,11 @@
+import { ClassifiedError } from "../../../core/contract/classified-error.ts";
 import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
-import { ClassifiedError } from "../../../core/kernel/classified-error.ts";
 import { type ZipFault, ZipRefused } from "../../export/core/zip-read.ts";
 
 export class RestoreRefused extends ClassifiedError<RestoreRefusal> {
-  readonly code = this.detail;
+  get code(): RestoreRefusal {
+    return this.detail;
+  }
 }
 
 const REFUSAL_OF_FAULT: Readonly<Record<ZipFault, RestoreRefusal>> = {

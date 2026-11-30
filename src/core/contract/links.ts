@@ -1,7 +1,14 @@
 import { isRefusedHost, withoutTrailingDot } from "./addresses.ts";
 import { GITHUB_NON_OWNER_PATHS } from "./github-owners.ts";
 import { type Kind, type Source, SOURCE_OF_KIND } from "./item-contract.ts";
-import { hasShareToken, youtubeAddress, VIDEO_HOSTS, YOUTUBE_HOSTS } from "./share-addresses.ts";
+import {
+  filteredQuery,
+  queryKey,
+  hasShareToken,
+  youtubeAddress,
+  VIDEO_HOSTS,
+  YOUTUBE_HOSTS,
+} from "./share-addresses.ts";
 
 export interface Link {
   readonly normalizedUrl: string;
@@ -46,7 +53,7 @@ const REDDIT_ID = /^[a-zA-Z\d]+$/u;
 const REDDIT_SHARE_PATH = /^\/r\/[^/]+\/s\/[a-zA-Z\d]+\/?$/u;
 
 export function isTrackingParam(pair: string, host: string): boolean {
-  const key = (new URLSearchParams(pair).keys().next().value ?? "").toLowerCase();
+  const key = queryKey(pair).toLowerCase();
 
   return (
     key.startsWith("utm_") ||
@@ -80,12 +87,8 @@ function canonicalHost(rawHost: string): string {
 
 function untrackedQuery(url: Readonly<Pick<URL, "search" | "hostname">>): string {
   const host = canonicalHost(url.hostname);
-  const kept = url.search
-    .slice(1)
-    .split("&")
-    .filter((pair) => pair !== "" && !isTrackingParam(pair, host));
-
-  return kept.length > 0 ? `?${kept.join("&")}` : "";
+  const kept = filteredQuery(url.search, (pair) => pair !== "" && !isTrackingParam(pair, host));
+  return kept === "" ? "" : `?${kept}`;
 }
 
 export function withoutGitSuffix(name: string): string {
