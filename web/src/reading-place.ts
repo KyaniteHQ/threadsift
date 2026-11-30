@@ -11,6 +11,7 @@ const PLACES_MAX = 100;
 
 const AnchorSchema = z.object({
   index: WholeCount,
+  comment: z.string().optional(),
   text: z.string(),
   fraction: z.number().min(0).max(1),
   offset: z.number().nonnegative(),
@@ -102,8 +103,11 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
     if (bottom !== null && bottom > top) {
       const above = box.top < top;
 
+      const body = block.closest<HTMLElement>(".cm .md");
+
       return {
-        index,
+        index: body === null ? index : [...body.children].indexOf(block),
+        comment: body?.dataset["target"],
         text: passageOf(block),
         fraction: above && box.height > 0 ? (top - box.top) / box.height : 0,
         offset: above ? 0 : box.top - top,
@@ -116,12 +120,18 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
 
 export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boolean {
   const blocks = [...slot.querySelectorAll(ANCHORS)];
-  const saved = blocks[anchor.index];
+  const candidates =
+    anchor.comment === undefined
+      ? blocks
+      : blocks.filter(
+          (block) => block.closest<HTMLElement>(".md")?.dataset["target"] === anchor.comment,
+        );
+  const saved = candidates[anchor.index];
 
   const block =
     saved !== undefined && passageOf(saved) === anchor.text
       ? saved
-      : blocks.find((each) => passageOf(each) === anchor.text);
+      : candidates.find((each) => passageOf(each) === anchor.text);
 
   if (block === undefined) return false;
 

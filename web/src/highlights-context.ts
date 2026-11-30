@@ -63,7 +63,7 @@ export function useOpenOnReveal(
   matches: (reveal: Readonly<Reveal>) => boolean,
 ): readonly [boolean, Dispatch<SetStateAction<boolean>>] {
   const { reveal } = useHighlights();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => reveal !== null && matches(reveal));
   const [seen, setSeen] = useState(reveal);
 
   if (reveal !== seen) {
