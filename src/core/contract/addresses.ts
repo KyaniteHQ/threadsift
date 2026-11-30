@@ -149,6 +149,23 @@ export function isGlobalAddress(address: string): boolean {
   return parsed !== null && isGlobalIpv4(parsed);
 }
 
+function destinationAddress(address: string): bigint | null {
+  if (address.includes(":")) return parseIpv6(address);
+
+  const ipv4 = parseIpv4(address);
+
+  return ipv4 === null ? null : NAT64.network | ipv4;
+}
+
+export function isExternalAddress(address: string, own: readonly string[]): boolean {
+  if (!isGlobalAddress(address)) return false;
+  if (own.length === 0) return true;
+
+  const destination = destinationAddress(address);
+
+  return !own.some((local) => destinationAddress(local) === destination);
+}
+
 export function withoutTrailingDot(hostname: string): string {
   let end = hostname.length;
 
@@ -165,13 +182,13 @@ function isLocalhostName(hostname: string): boolean {
   return name === "localhost" || name.endsWith(".localhost");
 }
 
-export function isRefusedHost(hostname: string): boolean {
+export function isRefusedHost(hostname: string, own: readonly string[] = []): boolean {
   if (hostname.startsWith("[")) {
-    return !isGlobalAddress(hostname.slice(1, -1));
+    return !isExternalAddress(hostname.slice(1, -1), own);
   }
 
   if (IPV4_LITERAL.test(hostname)) {
-    return !isGlobalAddress(hostname);
+    return !isExternalAddress(hostname, own);
   }
 
   return isLocalhostName(hostname);

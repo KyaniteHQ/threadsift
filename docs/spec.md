@@ -146,6 +146,8 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 
 ## Fetchers
 
+- On the container, a guarded fetch excludes the host’s interface addresses for a pasted link and every redirect, whether the link uses a literal address or a name ([Fetchers](architecture/fetchers.md#private-addresses)).
+
 ### X post
 
 - The owner chooses which reader fetches X links: `auto` (the default), `grok-bot`, `grok-cli` or `x-api` (`PUT /api/settings/x`). Settings, X posts, offers `x-api` only while it is the saved choice. Under `auto`, a usable Grok Bot webhook goes first, then the container's installed grok CLI, then the X API when a Bearer token is saved ([Fetchers](architecture/fetchers.md), X). `GET /api/settings/x` names the reader `auto` uses now and why.
@@ -173,6 +175,7 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 - A pasted Reddit link becomes a Link-only Item with its title, author and subreddit from Reddit's oEmbed endpoint.
 - On Save, the Extension reads the thread's `.json` with one signed-in request from the owner's tab, fetches the replies behind each `more` stub, and sends the thread's answer and the reply answers together in one request. A reply that still fails becomes a Context stub that says it was not saved ([Fetchers](architecture/fetchers.md), Reddit). When the `.json` request fails, or its answers cannot be assembled into one thread, the Extension falls back to the Reddit extractor of Defuddle on the rendered page.
 - With "Fill saved Reddit items" turned on in the Extension's settings, a Reddit tab that loads or navigates to the post or comment of a Reddit Item without a saved thread saves it the same way, and never overwrites a saved thread. While such an Item is not processing, the Reader says its thread is not saved yet and how to fill it ([Extension and Threadsift bot](architecture/extension-and-threadsift-bot.md)).
+- A supplied Reddit thread or an archive fill keeps replies at every depth in the answer.
 - Without the Extension, the owner can send the text of the post's `.json` page from their own browser as `content` of `POST /api/items`. The paste box has no field for it.
 
 ### Archive fill (self-hosted builds)
@@ -211,7 +214,7 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 
 ### Article, Other and the one hop
 
-- **Article:** readable text extraction (Defuddle, Readability-style), or the page the Extension sent. A page is an Article when it is HTML and reads as 100 words or more; any other page is Other. A page over the reader's size cap is Other with no post text ([Fetchers](architecture/fetchers.md), Article). The Reader shows a long post text whole.
+- **Article:** readable text extraction (Defuddle, Readability-style), or the page the Extension sent. A page is an Article when it is HTML and reads as 100 words or more; any other page is Other. A page over the reader's size cap is Other with no post text ([Fetchers](architecture/fetchers.md), Article). A fetched article page over the nesting or image limit ends `unreadable`. On the container, a page read that times out leaves other reads running or waiting for their turn. The Reader shows a long post text whole.
 - **Other (YouTube and so on):** a Link-only Item with its title.
 - **One hop:** when a Reddit post links to an article or a GitHub repository, the Digest also reads that page's text, so the Summary says what the post was about. The link is the post's target, otherwise the first link in the post text. The page is fetched when the Digest runs, used for that Digest only and not saved. A page that cannot be read leaves the Digest to the post and its comments.
 
