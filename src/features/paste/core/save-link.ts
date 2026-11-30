@@ -1,5 +1,5 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import { aliasAnswers, parseLink } from "../../../core/contract/links.ts";
+import { aliasAnswers } from "../../../core/contract/links.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { aliasedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Refused } from "../../../core/kernel/paste-outcome.ts";
@@ -61,7 +61,7 @@ export async function saveItem(
 
   const addedByToken = tokenIdOf(caller);
 
-  const naming = namingOf(absoluteUrl);
+  const naming = await namingOf(ports.db, absoluteUrl);
 
   if (naming.kind === "alias") {
     return saveShortLink(
@@ -75,7 +75,7 @@ export async function saveItem(
     (await saveLinked(
       ports,
       { originalUrl: absoluteUrl, address: absoluteUrl, digest, addedByToken },
-      parseLink(absoluteUrl),
+      naming.link,
       existing,
     )) ?? saveItem(ports, absoluteUrl, digest, existing, caller)
   );

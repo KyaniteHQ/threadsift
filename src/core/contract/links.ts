@@ -1,6 +1,7 @@
 import { isRefusedHost, withoutTrailingDot } from "./addresses.ts";
 import { GITHUB_NON_OWNER_PATHS } from "./github-owners.ts";
 import { type Kind, type Source, SOURCE_OF_KIND } from "./item-contract.ts";
+import { hasShareToken, youtubeAddress, VIDEO_HOSTS, YOUTUBE_HOSTS } from "./share-addresses.ts";
 
 export interface Link {
   readonly normalizedUrl: string;
@@ -36,15 +37,6 @@ const SHORT_LINK_HOSTS: ReadonlySet<string> = new Set([
   "is.gd",
 ]);
 
-const VIDEO_HOSTS: ReadonlySet<string> = new Set([
-  "youtube.com",
-  "m.youtube.com",
-  "music.youtube.com",
-  "youtu.be",
-  "youtube-nocookie.com",
-  "vimeo.com",
-]);
-
 const GITHUB_NAME = /^[\w.-]+$/u;
 const GIT_SUFFIX = ".git";
 const X_STATUS_PATH = /^\/(?:[^/]+|i\/web)\/status\/(\d+)(?:\/|$)/u;
@@ -59,6 +51,7 @@ export function isTrackingParam(pair: string, host: string): boolean {
   return (
     key.startsWith("utm_") ||
     TRACKING_PARAMS.has(key) ||
+    (key === "si" && hasShareToken(host)) ||
     (X_HOSTS.has(host) && X_ONLY_TRACKING_PARAMS.has(key))
   );
 }
@@ -230,6 +223,9 @@ export function parsedLinkOf(absoluteUrl: string): ParsedLink {
 
   if (kind === "github-repo" && segments.length === 2) {
     url.pathname = repositoryRootPath(segments);
+    url.search = "";
+  } else if (YOUTUBE_HOSTS.has(host)) {
+    url.href = youtubeAddress(url.href);
   }
 
   return { link: { normalizedUrl: url.href, kind, source: SOURCE_OF_KIND[kind] }, reddit: null };

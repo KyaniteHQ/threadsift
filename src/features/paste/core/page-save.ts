@@ -1,11 +1,12 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import { needsResolving, parseLink, takesPage } from "../../../core/contract/links.ts";
+import { needsResolving, takesPage } from "../../../core/contract/links.ts";
 import {
   PAGE_BYTES,
   type SuppliedPage,
   UNSUPPORTED_PAGE_LINK,
   pageBytes,
 } from "../../../core/contract/supplied-page.ts";
+import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { Invalid, Refused, ThreadKept, TooLarge } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
@@ -49,7 +50,7 @@ export async function savePage(
   const saved = await savePaged(
     ports,
     { originalUrl: absoluteUrl, address: absoluteUrl, digest, addedByToken: tokenIdOf(caller) },
-    parseLink(absoluteUrl),
+    await storedLink(ports.db, absoluteUrl),
     page,
   );
 
