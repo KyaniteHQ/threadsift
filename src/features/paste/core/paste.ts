@@ -9,8 +9,10 @@ import { admitted } from "../../item/core/admission.ts";
 import { type PageSaveResult, savePage } from "./page-save.ts";
 import { type SaveResult, saveItem } from "./save-link.ts";
 import { FILL_NEEDS_CONTENT, type ThreadPasteResult, saveThread } from "./thread-paste.ts";
+import type { ContentPolicy } from "./thread-requirements.ts";
 
 interface Supplied {
+  readonly policy: ContentPolicy;
   readonly digest?: Digest | undefined;
   readonly content?: ThreadAnswers | undefined;
   readonly page?: SuppliedPage | undefined;
@@ -27,7 +29,7 @@ function savedBy(
   ports: Ports,
   absoluteUrl: string,
   caller: Caller,
-  { digest, content, page, fill }: Readonly<Supplied>,
+  { digest, content, page, fill, policy }: Readonly<Supplied>,
 ): Promise<Pasted> {
   if (fill === true && content === undefined) {
     return Promise.resolve(FILL_NEEDS_CONTENT);
@@ -35,7 +37,7 @@ function savedBy(
 
   if (page !== undefined) {
     return content === undefined
-      ? savePage(ports, absoluteUrl, digest, page, caller)
+      ? savePage(ports, absoluteUrl, digest, page, caller, policy)
       : Promise.resolve({ kind: "invalid", field: "page", reason: ONE_OF_TWO });
   }
 
@@ -44,7 +46,7 @@ function savedBy(
   return saveThread(ports, absoluteUrl, {
     digest,
     answers: content,
-    fillOnly: fill === true,
+    policy: fill === true ? "fill" : policy,
     caller,
   });
 }

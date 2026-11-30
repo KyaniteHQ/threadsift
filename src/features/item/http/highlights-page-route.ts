@@ -36,7 +36,11 @@ export function registerHighlightsPageRoute(app: OpenAPIHono, ports: Ports): voi
   app.openapi(listHighlightsRoute, async (c) => {
     const { cursor = null, ...typed } = c.req.valid("query");
 
-    const { counts, ...page } = await highlightsPage(ports.db, itemFilters(typed), cursor);
+    const { counts, ...page } = await highlightsPage(
+      ports.db,
+      await itemFilters(ports.db, typed),
+      cursor,
+    );
 
     return c.json(withCounts(page, counts), 200);
   });

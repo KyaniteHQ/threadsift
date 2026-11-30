@@ -15,7 +15,8 @@ export function spellingOf({
   normalizedUrl,
   originalUrl,
 }: Readonly<Pick<LinkPlace, "normalizedUrl" | "originalUrl">>): string {
-  return URL.canParse(originalUrl) && parseLink(originalUrl).normalizedUrl === normalizedUrl
+  return URL.canParse(originalUrl) &&
+    parseLink(originalUrl).normalizedUrl === parseLink(normalizedUrl).normalizedUrl
     ? originalUrl
     : normalizedUrl;
 }

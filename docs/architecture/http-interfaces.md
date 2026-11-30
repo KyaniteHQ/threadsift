@@ -50,10 +50,12 @@ The 400, 403, 413 and 415 of each route in `GET /api/openapi.json` come from the
 
 - With no `cursor` it also answers the counts the filter pane shows. Each group's counts apply the search and the other groups' filters but not its own group, so a count equals what choosing that value leaves.
 - Search splits `q` into runs of letters and digits. Each run is a prefix match, and every run must match.
-- The `url` filter finds the Item a link names, by the rule a Paste reads too. For a short link or a Reddit share link, that is the Item its stored alias names, or the Item under the link itself when it has no alias. For any other link, it is the Item whose normalized URL is the link's. The filter reads only what is stored: a Paste of a short link whose alias ends at a Reddit share link resolves the link again and can reach another Item, which the filter finds only after that Paste. The Extension uses it, with the `fillable` flag, to fill a Link-only Reddit Item.
+- The `url` filter finds the Item a link names, by the rule a Paste reads too. For a short link or a Reddit share link, that is the Item its stored alias names, or the Item under the link itself when it has no alias. For any other link, it follows the [Item identity rule](data-model-outline.md#item-identity), including for a stored share address. The filter reads only what is stored: a Paste of a short link whose alias ends at a Reddit share link resolves the link again and can reach another Item, which the filter finds only after that Paste. The Extension uses it, with the `fillable` flag, to fill a Link-only Reddit Item.
 - Each Item carries `commentCount`, which counts the comments the Reader shows ([the spec](../spec.md), Comment filter).
 
 ## A Paste
+
+A supplied `page` or `content` that replaces stored content needs an owner session or a token with both `add` and `delete`. Without `delete`, the Instance answers 403 and writes nothing. A link alone, a first save of content and `fill: true` keep their usual rules.
 
 `POST /api/items` takes `url` and, optionally, a `digest`, `fill`, and at most one of `content` and `page`.
 
@@ -63,7 +65,7 @@ The 400, 403, 413 and 415 of each route in `GET /api/openapi.json` come from the
 - A link whose host is not globally reachable answers 400.
 - The answer is 201 for a new Item and 200 for a known one it refreshed. It is 409 when a `page` meets a Reddit thread already saved, and 503 when a Restore holds the library and the write would store an Item.
 
-`refusalOf` gives the status, code and text of every refusal that `paste`, `pasteLink` and the whole-call refusals of a batch (unknown token, spent budget, Restore) answer with. The routes render it with `refusing`, and the MCP `add` tool reads its `kind`. A refused host inside a batch is an entry of its results. A request that fails validation or scope answers before a Paste runs. `pasteLink` takes a link alone and answers only the kinds a link can meet. `paste` takes `content`, `page` and `fill` as well.
+`refusalOf` gives the status, code and text of every refusal that `paste`, `pasteLink` and the whole-call refusals of a batch (unknown token, spent budget, Restore) answer with. The routes render it with `refusing`, and the MCP `add` tool reads its `kind`. A refused host inside a batch is an entry of its results. A request that fails validation or the initial scope check answers before a Paste runs. `pasteLink` takes a link alone and answers only the kinds a link can meet. `paste` takes `content`, `page` and `fill` as well.
 
 ## Batches and the import cursor
 

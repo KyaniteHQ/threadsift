@@ -9,6 +9,7 @@ import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/l
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
+import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Closed, unlessHeld } from "../../../core/kernel/restore-hold.ts";
 import { agentTokens, itemAliases, items } from "../../../core/kernel/schema.ts";
@@ -126,15 +127,18 @@ async function possiblyNew(db: Database, urls: readonly string[]): Promise<numbe
 
   const listed = [...links];
 
-  const [heldItems, aliases] = await Promise.all([
-    db.select({ key: items.normalizedUrl }).from(items).where(among(items.normalizedUrl, listed)),
+  const [stored, aliases] = await Promise.all([
+    storedAddresses(
+      db,
+      listed.map((address) => parseLink(address)),
+    ),
     db
       .select({ key: itemAliases.normalizedUrl, address: itemAliases.address })
       .from(itemAliases)
       .where(among(itemAliases.normalizedUrl, listed)),
   ]);
 
-  const known = new Set(heldItems.map(({ key }) => key));
+  const known = new Set(stored.keys());
 
   for (const { key, address } of aliases) {
     if (aliasAnswers(address)) known.add(key);

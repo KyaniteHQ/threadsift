@@ -100,7 +100,7 @@ For `owner` and a scope route the gate checks, in order:
 
 Credentials come before the cap, so a call with no access and a large body gets 401, not 413. `anyone` and `callback` routes run `csrf`, then the cap. A `HEAD` request to `GET /api/ai-tasks/{id}` takes the same credential step as its `GET` and gets the same answer without the body (RFC 9110, 9.3.2).
 
-A check that needs the parsed body reads who calls from `principal`. A `digest` sent with a Paste needs the `digest` scope besides `add` (`requirePasteScopes`, for `POST /api/items` and for each entry of `POST /api/items/batch`).
+A check that needs the parsed body reads who calls from `principal`. A `digest` sent with a Paste needs the `digest` scope besides `add` (`requirePasteScopes`, for `POST /api/items` and for each entry of `POST /api/items/batch`). A token also needs `delete` when its supplied page or thread would replace stored content. The save checks for content in the write batch. A Reddit thread fill keeps its existing guard.
 
 ### Bearer challenges
 

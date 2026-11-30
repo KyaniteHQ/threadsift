@@ -1,5 +1,6 @@
 import {
   BUDGET_SPENT,
+  lacksScope,
   type BudgetSpent,
   UNKNOWN_TOKEN,
 } from "../../../core/contract/agent-token-contract.ts";
@@ -19,6 +20,7 @@ import type {
 } from "../../../core/kernel/paste-outcome.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { type UnknownToken, retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
+import type { NeedsDelete } from "./thread-requirements.ts";
 
 const REFUSED_HOST = "url: the host is not globally reachable";
 
@@ -38,6 +40,7 @@ const THREAD_KEPT = "page: the saved thread stays";
 const NOT_WAITING = "fill: no Item with this link is waiting for its thread";
 
 type Unsaved =
+  | NeedsDelete
   | UnknownToken
   | BudgetSpent
   | Closed
@@ -48,6 +51,11 @@ type Unsaved =
   | ThreadKept;
 
 export type Refusal =
+  | {
+      readonly kind: "needs-delete";
+      readonly status: 403;
+      readonly body: { readonly error: string };
+    }
   | {
       readonly kind: "unknown-token";
       readonly status: 401;
@@ -94,9 +102,11 @@ export function refusalOf(outcome: Readonly<UnknownToken | BudgetSpent | Closed>
 export function refusalOf(outcome: Readonly<Unsaved>): Refusal;
 export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
   switch (outcome.kind) {
-    case "unknown-token": {
+    case "needs-delete":
+      return { kind: outcome.kind, status: 403, body: { error: lacksScope("delete") } };
+
+    case "unknown-token":
       return { kind: outcome.kind, status: 401, body: { error: UNKNOWN_TOKEN } };
-    }
 
     case "budget-spent": {
       return {
@@ -107,17 +117,14 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
       };
     }
 
-    case "restoring": {
+    case "restoring":
       return { kind: outcome.kind, status: 503, body: PASTE_RESTORING_REFUSAL };
-    }
 
-    case "refused": {
+    case "refused":
       return { kind: outcome.kind, status: 400, body: { error: REFUSED_HOST, fetch: "refused" } };
-    }
 
-    case "too-large": {
+    case "too-large":
       return { kind: outcome.kind, status: 413, body: { error: TOO_LARGE[outcome.field] } };
-    }
 
     case "invalid": {
       return {
@@ -127,13 +134,11 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
       };
     }
 
-    case "not-waiting": {
+    case "not-waiting":
       return { kind: outcome.kind, status: 409, body: { error: NOT_WAITING } };
-    }
 
-    case "thread-kept": {
+    case "thread-kept":
       return { kind: outcome.kind, status: 409, body: { error: THREAD_KEPT } };
-    }
 
     default: {
       const exhaustive: never = outcome;

@@ -77,7 +77,7 @@ export function refusing(
 export function refusing(
   c: Context,
   refusal: Readonly<Refusal>,
-): Answer<401> | Answer<429> | Answer<503> | Answer<400> | Answer<409 | 413>;
+): Answer<401> | Answer<429> | Answer<503> | Answer<400> | Answer<403> | Answer<409 | 413>;
 export function refusing(c: Context, refusal: Readonly<Refusal>) {
   switch (refusal.status) {
     case 401: {
@@ -97,6 +97,9 @@ export function refusing(c: Context, refusal: Readonly<Refusal>) {
     case 400: {
       return c.json(refusal.body, 400);
     }
+
+    case 403:
+      return c.json(refusal.body, 403);
 
     case 409:
     case 413: {

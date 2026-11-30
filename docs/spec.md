@@ -225,7 +225,8 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 
 - Each Item has one identity, its normalized URL, and pasting a known URL again refreshes that Item.
 - A link loses its fragment, credentials, `www.` and tracking parameters, and keeps its scheme and the case of its path, so `http` and `https` make two Items.
-- Three Sources have their own rule. An X post is its status id, so x.com and twitter.com, any handle and a media suffix give one Item, while a reply or a quote is another Item. A GitHub repository-root link ignores case and a `.git` suffix, and a deep link is its own Item. A Reddit post or comment id is lower-cased, and a comment is not its post.
+- An X post is its status id, so x.com and twitter.com, any handle and a media suffix give one Item, while a reply or a quote is another Item. A GitHub repository-root link ignores case, a `.git` suffix and the query, and a deep link is its own Item. A Reddit post or comment id is lower-cased, and a comment is not its post.
+- YouTube watch, mobile watch and `youtu.be` links to one video share an Item. A start time and a playlist on a video link do not change it. A playlist page keeps its playlist id. YouTube and Spotify share tokens (`si`) do not change an Item.
 - A short link and a Reddit share link are no identity. The Paste follows the redirects, the Item is the page it leads to, and the short link is kept as an alias. Pasting it again or pressing Try again refreshes that Item at its saved address even if the short link now points elsewhere or has died. An alias that ends at a share link names no post or comment, so the Paste resolves the short link again. The Item moves to the post or comment it leads to. When another Item already holds that post or comment, the alias moves to that Item. When the Item is no longer a failed Item under the share link, the Paste saves a new Item. A lookup of the short link in the Item list (`url`) finds the Item its alias names at that moment, before any new resolution.
 - A short link that cannot be resolved is saved under the short link with the failure as its fetch result. A timeout or network error on a new Item ends `failed`, and any other failure leaves a `ready` Link-only Item. The next Paste resolves it again ([Fetchers](architecture/fetchers.md), URLs and short links).
 
@@ -458,12 +459,13 @@ Each agent token carries scopes that limit what it calls:
 | Scope | What it allows |
 |---|---|
 | `read` | Search and read Items, Topic pages, the Index, the Log, the Proposals, the Highlights page and stored images, and list the token's own scopes (`GET /api/scopes`). |
-| `add` | A Paste and a batch of links, and the Threadsift bot's report of its install. |
+| `add` | A Paste (with `delete` to replace stored content with caller-supplied text) and a batch of links, and the Threadsift bot's report of its install. |
 | `digest` | Queue a Digest or a Topic page overview again, and send a Digest with a Paste. |
-| `delete` | Delete an Item. |
+| `delete` | Delete an Item or, with `add`, replace its stored content with a supplied page or thread. |
 | `reddit` | Connect and disconnect the Reddit account through `/api/reddit-account` (reading it there needs `read`). |
 
 - The owner picks the scopes when creating the token, and a new token starts with `read` and `add`. Each scope's checkbox has its own line under the group that says what the scope allows. A call outside the token's scopes answers 403.
+- An agent token needs both `add` and `delete` to send a `page` or `content` for an Item that already holds content. Without `delete` the Paste saves nothing. A new link, an Item with no content, a Paste of the link alone and a Reddit thread fill keep their usual scope requirements.
 
 ### Token budget
 

@@ -3,14 +3,12 @@ import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import {
   type Around,
   type Existing,
   type Paste,
   type Saved,
   guardedItemWrite,
-  insertResults,
   holdsNoItem,
   itemAt,
   knownItem,
@@ -18,6 +16,7 @@ import {
   writeQueued,
 } from "../../item/core/item-rows.ts";
 import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
+import { type ContentPolicy, withoutContent } from "./thread-requirements.ts";
 
 export type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 export { type ShortLinkPaste, saveResolution, saveResolved } from "./short-link-save.ts";
@@ -54,23 +53,20 @@ export async function savePaged(
   paste: Readonly<Paste>,
   link: Readonly<Link>,
   page: Readonly<SuppliedPage>,
+  policy: ContentPolicy,
 ): Promise<Saved | null> {
   const { db } = ports;
   const { normalizedUrl } = link;
   const { insert, rest } = queuedRows(db, paste, link, JSON.stringify(page));
   const writes = [...closeItemJobs(db, ownerOf(normalizedUrl).id), ...rest];
 
-  if (link.source === "reddit") {
-    const inserted = await guardedItemWrite(db, hasNoThread(normalizedUrl), insert, writes);
+  const guard =
+    policy === "empty"
+      ? withoutContent(normalizedUrl)
+      : link.source === "reddit"
+        ? hasNoThread(normalizedUrl)
+        : undefined;
+  const inserted = await guardedItemWrite(db, guard, insert, writes);
 
-    return inserted === null ? null : savedItem(ports, normalizedUrl, inserted.length > 0);
-  }
-
-  const written = await heldBatch(db, [...insert, ...writes] as const);
-
-  return savedItem(
-    ports,
-    normalizedUrl,
-    written !== null && insertResults(written).inserted.length > 0,
-  );
+  return inserted === null ? null : savedItem(ports, normalizedUrl, inserted.length > 0);
 }

@@ -41,14 +41,17 @@ function keyOf(typed: string | undefined): string | undefined {
   return key === "" ? undefined : key;
 }
 
-export function itemFilters(typed: Readonly<TypedFilters>): ItemFilters {
+export async function itemFilters(
+  db: Database,
+  typed: Readonly<TypedFilters>,
+): Promise<ItemFilters> {
   return {
     terms: searchTerms(typed.q ?? ""),
     source: typed.source,
     read: typed.read,
     topic: keyOf(typed.topic),
     tag: keyOf(typed.tag),
-    link: typed.url === undefined ? undefined : namingOf(typed.url),
+    link: typed.url === undefined ? undefined : await namingOf(db, typed.url),
   };
 }
 
