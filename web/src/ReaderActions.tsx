@@ -5,7 +5,14 @@ import { CommentsButton } from "./CommentsButton.tsx";
 import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
-import { HINT_PANE, MARK_READ, MARK_UNREAD, OPEN_LABELS } from "./reader-text.ts";
+import {
+  HINT_PANE,
+  HINT_PANE_CONTENTS,
+  MARK_READ,
+  MARK_UNREAD,
+  OPEN_LABELS,
+} from "./reader-text.ts";
+import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
@@ -28,15 +35,17 @@ export function ReaderActions({
   controls,
   look,
   panel,
+  side,
 }: Readonly<{
   item: Item;
   controls: ReaderControls;
   look: Look;
   panel: PanelState;
+  side: SideForm;
 }>) {
   const { mode, toggleRead, remove } = controls;
   const read = item.readState === "read";
-  const comments = item.commentCount;
+  const comments = side.commentsListed ? null : item.commentCount;
 
   const toggle = useCallback(() => {
     toggleRead(item);
@@ -46,7 +55,7 @@ export function ReaderActions({
     <div className="rd-actions">
       {mode === "pane" ? (
         <p className="rd-hint" aria-hidden="true">
-          {HINT_PANE}
+          {side.contentsShown ? HINT_PANE_CONTENTS : HINT_PANE}
         </p>
       ) : null}
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}

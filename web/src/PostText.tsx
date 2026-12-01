@@ -1,14 +1,15 @@
-import { type ComponentProps, memo, useEffect, useId, useMemo, useRef } from "react";
+import { type ComponentProps, memo, useId, useMemo, useRef } from "react";
 import Markdown from "react-markdown";
 
 import { GFM_PLUGINS } from "../../src/core/contract/gfm-markdown.ts";
 import { readerUrl } from "../../src/core/contract/reader-url.ts";
 import { type MarkSpan, markPlugins } from "./highlight-marks.ts";
+import type { PostHeading } from "./post-headings.ts";
 import { POST_TEXT_COMPONENTS } from "./PostTextComponents.tsx";
 import { FOOTNOTES_LABEL, footnoteBackLabel } from "./reader-text.ts";
 import { FootnoteScope } from "./ReaderLink.tsx";
-import { watchFades } from "./scroll-fades.ts";
 import { NO_IMAGES, PictureScope, type SizedImages, usePictures } from "./StoredPicture.tsx";
+import { usePostTextRoot } from "./use-post-text-root.ts";
 
 const FOOTNOTES: NonNullable<ComponentProps<typeof Markdown>["remarkRehypeOptions"]> = {
   footnoteLabel: FOOTNOTES_LABEL,
@@ -22,12 +23,14 @@ export const PostText = memo(function PostText({
   spans,
   itemId = null,
   images = NO_IMAGES,
+  onHeadings = null,
 }: Readonly<{
   text: string;
   targetKey: string;
   spans: readonly MarkSpan[];
   itemId?: number | null;
   images?: SizedImages;
+  onHeadings?: ((headings: readonly PostHeading[]) => void) | null;
 }>) {
   const root = useRef<HTMLDivElement>(null);
   const scope = useId();
@@ -37,7 +40,7 @@ export const PostText = memo(function PostText({
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);
   const rehype = useMemo(() => markPlugins(spans, itemId), [spans, itemId]);
 
-  useEffect(() => (root.current === null ? undefined : watchFades(root.current)), []);
+  usePostTextRoot(root, onHeadings);
 
   return (
     <div ref={root} className="md" data-target={targetKey}>

@@ -3,13 +3,27 @@ import { type RefObject, useCallback } from "react";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { Attention } from "./ItemRow.tsx";
+import { scrollAndFocus } from "./jump-to-comments.ts";
 import type { Writes } from "./library.ts";
 import type { ListState } from "./list-state.ts";
+import type { Shortcut } from "./reader-shortcuts.ts";
 import type { Route } from "./routing.ts";
 import { useAutoOpen } from "./use-auto-open.ts";
 import { useLibraryKeys } from "./use-library-keys.ts";
 import { type ReaderState, useReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
+
+function jumpTo(root: RefObject<HTMLDivElement | null>, shortcut: Shortcut): boolean {
+  const target = root.current?.querySelector<HTMLElement>(
+    `.reader-slot [aria-keyshortcuts~="${shortcut}"]`,
+  );
+
+  if (target === null || target === undefined) return false;
+
+  scrollAndFocus(target, "nearest");
+
+  return true;
+}
 
 function useKeyActions({
   list,
@@ -19,6 +33,7 @@ function useKeyActions({
   held,
   reader,
   focusSearch,
+  root,
 }: Readonly<{
   list: ListState;
   openId: number | null;
@@ -27,6 +42,7 @@ function useKeyActions({
   held: boolean;
   reader: ReaderState;
   focusSearch: () => void;
+  root: RefObject<HTMLDivElement | null>;
 }>) {
   useLibraryKeys({
     openId: held ? null : openId,
@@ -40,6 +56,7 @@ function useKeyActions({
     },
     close: held ? NOTHING : reader.close,
     focusSearch,
+    jump: (shortcut) => !held && jumpTo(root, shortcut),
   });
 }
 
@@ -121,6 +138,7 @@ export function useReaderSide({
     held,
     reader,
     focusSearch,
+    root,
   });
 
   return { reader, leaveSearch };

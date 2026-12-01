@@ -56,7 +56,10 @@
    take, set on .hl-pop by script) and, on a List pane's resize handle (.split),
    --split-back and --split-ahead (how far its hit area reaches back over the pane
    before the divider and ahead over the pane after it), --split-x (where the divider
-   sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line).
+   sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
+   .reader, --rd-wide (the reading column, the column gap and the side column together),
+   --rd-fit (--rd-wide and the side padding: the width a Reader needs for its side
+   column, registered as a length in section 3 so script reads it in pixels).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it.
@@ -135,12 +138,13 @@
   --sel-w: 8rem;
   --tag-c: 0.13;                      /* tag colour chroma; lightness per theme (--tag-l), hue per tag (data-tag) */
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px; --reader-bar-w: 960px;
+  --bar-h: 56px; --reader-bar-w: 960px; --side-w: 320px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
   --frame-pad: var(--s5);
   --fold-show: 6;                     /* lines a folded comment shows */
+  --note-lines: 3; --contents-rows: 4;
   --code-show: 14;                    /* lines a folded code block shows */
   /* motion: an item growing out of its card and back, and every fade or small turn */
   --dur-move: 280ms; --dur-fade: 200ms; --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -301,7 +305,8 @@
 :root, .app, [data-theme], [data-accent] { --acc: oklch(var(--acc-l) var(--acc-c) var(--ah)); --press: color-mix(in oklab, var(--text) 4%, var(--surface-2)); --acc-hover: color-mix(in oklab, var(--acc) 90%, var(--text)); --press-soft: color-mix(in oklab, var(--text) 4%, var(--acc-soft)); }
 
 /* Worked out from the inputs above, declared again on every element where an input can
-   change: the body, title, reading and display sizes, and the reading column. */
+   change: the body, title, reading and display sizes, the reading column, and the reading
+   column at the reading size (--measure-read). */
 :root, .app, [data-layout], [data-theme], [data-font], [data-size], [data-width], [data-density], [data-accent] {
   --t-body: max(var(--t-floor-ui), calc(var(--t-body-base) * var(--tz)));
   --t-title: max(var(--t-floor-ui), calc(var(--t-title-base) * var(--dz) * var(--tz)));
@@ -309,12 +314,14 @@
   --t-display: max(var(--t-floor-ui), calc(var(--display-base) * var(--dz) * var(--display-x)));
   --t-brand: max(var(--t-floor-ui), calc(var(--display-base) * var(--display-x)));
   --measure: calc(var(--chars) * var(--cw) * 1em);
+  --measure-read: calc(var(--chars) * var(--cw) * var(--t-read));
   --measure-help: calc(var(--help-chars) * var(--cw) * 1em);
 }
 
 /* 3. Layouts. Each layout's sizes. --------------------------------------- */
 @property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --list-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
 /* plain: list */
 :root, [data-layout] {
   --display-base: 1.5rem;

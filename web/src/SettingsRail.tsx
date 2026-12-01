@@ -1,26 +1,27 @@
 import { type MouseEvent, useCallback, useId, useRef } from "react";
 
 import { SETTINGS } from "./access-text.ts";
+import { elementById } from "./element-by-id.ts";
 import { Icon } from "./Icon.tsx";
 import { hasModifier } from "./routing.ts";
 import { SETTINGS_LINKS } from "./SettingsSections.tsx";
 import { useJumpMenu } from "./use-jump-menu.ts";
-import { useSectionInView } from "./use-section-in-view.ts";
+import { PAGE_SECTIONS, locateIds, useSectionInView } from "./use-section-in-view.ts";
 
 const SECTION_IDS = SETTINGS_LINKS.map(({ id }) => id);
 
+const locateSections = () => locateIds(SECTION_IDS);
+
 function focusHeading(id: string): void {
   requestAnimationFrame(() => {
-    document
-      .querySelector<HTMLElement>(`#${CSS.escape(`${id}-title`)}`)
-      ?.focus({ preventScroll: true });
+    elementById(`${id}-title`)?.focus({ preventScroll: true });
   });
 }
 
 export function SettingsRail({ ready }: Readonly<{ ready: boolean }>) {
   const nav = useRef<HTMLElement>(null);
   const listId = useId();
-  const current = useSectionInView(nav, SECTION_IDS, ready);
+  const current = useSectionInView(nav, locateSections, ready, PAGE_SECTIONS);
   const { button, open, toggle, close } = useJumpMenu(nav);
 
   const follow = useCallback(

@@ -2,17 +2,37 @@ import { type RefObject, useEffect, useState } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { pixelsOf } from "./css-length.ts";
+import { elementById } from "./element-by-id.ts";
 
 const READING_LINE = 0.2;
 
+interface SectionFrame {
+  readonly scroller: string;
+  readonly column: string | null;
+  readonly lastAtEnd: boolean;
+}
+
+export const PAGE_SECTIONS: SectionFrame = { scroller: ".pg", column: null, lastAtEnd: false };
+
+export const READER_SECTIONS: SectionFrame = {
+  scroller: ".reader-slot",
+  column: ".rd-main",
+  lastAtEnd: true,
+};
+
 const pixels = (length: string): number => pixelsOf(length) ?? 0;
 
-const sectionsOf = (ids: readonly string[]): HTMLElement[] =>
-  ids.flatMap((id) => {
-    const section = document.querySelector(`#${CSS.escape(id)}`);
+export type Located = readonly [key: string, section: HTMLElement];
 
-    return section instanceof HTMLElement ? [section] : [];
+export type Locate = () => readonly Located[];
+
+export function locateIds(ids: readonly string[]): readonly Located[] {
+  return ids.flatMap((id) => {
+    const section = elementById(id);
+
+    return section === null ? [] : [[id, section] as const];
   });
+}
 
 function landing(scroller: HTMLElement, section: HTMLElement): number {
   return (
@@ -21,31 +41,44 @@ function landing(scroller: HTMLElement, section: HTMLElement): number {
   );
 }
 
-function sectionAt(scroller: HTMLElement, sections: readonly HTMLElement[]): string | null {
+function atEnd(scroller: HTMLElement): boolean {
+  const { scrollTop, clientHeight, scrollHeight } = scroller;
+
+  return scrollTop > 0 && scrollTop + clientHeight >= scrollHeight - 1;
+}
+
+function sectionAt(
+  scroller: HTMLElement,
+  sections: readonly Located[],
+  lastAtEnd: boolean,
+): string | null {
   const [first] = sections;
 
   if (first === undefined) return null;
 
+  if (lastAtEnd && atEnd(scroller)) return (sections.at(-1) ?? first)[0];
+
   const line =
     scroller.getBoundingClientRect().top +
-    Math.max(scroller.clientHeight * READING_LINE, landing(scroller, first) + 1);
+    Math.max(scroller.clientHeight * READING_LINE, landing(scroller, first[1]) + 1);
 
   return (
-    sections.findLast((section) => section.getBoundingClientRect().top <= line)?.id ?? first.id
+    sections.findLast(([, section]) => section.getBoundingClientRect().top <= line)?.[0] ?? first[0]
   );
 }
 
 function watchSections(
   scroller: HTMLElement,
   column: Element,
-  ids: readonly string[],
-  show: (id: string | null) => void,
+  locate: Locate,
+  lastAtEnd: boolean,
+  show: (key: string | null) => void,
 ): () => void {
   let frame = 0;
 
   const measure = (): void => {
     frame = 0;
-    show(sectionAt(scroller, sectionsOf(ids)));
+    show(sectionAt(scroller, locate(), lastAtEnd));
   };
 
   const schedule = (): void => {
@@ -68,19 +101,22 @@ function watchSections(
 
 export function useSectionInView(
   anchor: RefObject<HTMLElement | null>,
-  ids: readonly string[],
+  locate: Locate,
   ready: boolean,
+  frame: SectionFrame,
 ): string | null {
   const [current, setCurrent] = useState<string | null>(null);
 
   useEffect(() => {
-    const scroller = anchor.current?.closest<HTMLElement>(".pg") ?? null;
-    const column = anchor.current?.parentElement ?? null;
+    const nav = anchor.current;
+    const scroller = nav?.closest<HTMLElement>(frame.scroller) ?? null;
+    const column =
+      (frame.column === null ? nav?.parentElement : scroller?.querySelector(frame.column)) ?? null;
 
     if (!ready || scroller === null || column === null) return NOTHING;
 
-    return watchSections(scroller, column, ids, setCurrent);
-  }, [anchor, ids, ready]);
+    return watchSections(scroller, column, locate, frame.lastAtEnd, setCurrent);
+  }, [anchor, locate, ready, frame]);
 
   return current;
 }

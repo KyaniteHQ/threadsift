@@ -4,10 +4,12 @@ import { SECTION_TITLES } from "../../src/core/contract/reader-text.ts";
 import { Comments, drawsCommentText } from "./Comments.tsx";
 import { POST_KEY } from "./highlight-target.ts";
 import { PostTextView } from "./post-text-module.ts";
+import { type SectionIds, postTextOf } from "./reader-sections.ts";
 import { FILL_NOTE, NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { Related } from "./Related.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
+import type { ReportHeadings } from "./side-column.ts";
 import { CARD_TITLES, waitTitle } from "./text.ts";
 
 function waitsForThread(item: Readonly<Item>): boolean {
@@ -25,22 +27,25 @@ function missingTextNote(item: Readonly<Item>, hasLink: boolean): string | null 
   return hasLink ? null : NO_POST_TEXT;
 }
 
-function hasPostText(text: string | null): text is string {
-  return text !== null && text.trim() !== "";
-}
-
 export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
-  return hasPostText(detail.postText) || drawsCommentText(detail.comments);
+  return postTextOf(detail) !== null || drawsCommentText(detail.comments);
 }
 
 export function Original({
   item,
   detail,
   now,
-}: Readonly<{ item: Item; detail: ItemDetail; now: number }>) {
-  const text = detail.postText;
-  const hasText = hasPostText(text);
-  const note = hasText ? null : missingTextNote(item, detail.link !== null);
+  ids,
+  onHeadings,
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  now: number;
+  ids: SectionIds;
+  onHeadings: ReportHeadings | null;
+}>) {
+  const text = postTextOf(detail);
+  const note = text === null ? missingTextNote(item, detail.link !== null) : null;
 
   return (
     <>
@@ -53,14 +58,22 @@ export function Original({
         <p className="rd-note">{archiveNote(detail.comments.archive, now)}</p>
       )}
       {note === null ? null : <p className="rd-note">{note}</p>}
-      {hasText ? (
-        <section className="rd-orig">
-          <h3 className="rd-h">{SECTION_TITLES[item.kind]}</h3>
-          <PostTextView text={text} targetKey={POST_KEY} itemId={item.id} images={detail.images} />
+      {text === null ? null : (
+        <section id={ids.post} className="rd-orig">
+          <h3 className="rd-h" tabIndex={-1}>
+            {SECTION_TITLES[item.kind]}
+          </h3>
+          <PostTextView
+            text={text}
+            targetKey={POST_KEY}
+            itemId={item.id}
+            images={detail.images}
+            onHeadings={onHeadings}
+          />
         </section>
-      ) : null}
-      <Comments item={item} detail={detail} />
-      <Related entries={detail.related} />
+      )}
+      <Related entries={detail.related} id={ids.related} />
+      <Comments item={item} detail={detail} id={ids.comments} />
     </>
   );
 }

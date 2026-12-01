@@ -94,6 +94,12 @@ function runOnDatabase(statement: string): Promise<void> {
   });
 }
 
+export function relatedItem(itemId: number, relatedId: number, reason: string): Promise<void> {
+  return runOnDatabase(
+    `insert into related_items (item_id, related_id, position, reason) values (${String(itemId)}, ${String(relatedId)}, 0, '${reason.replaceAll("'", "''")}')`,
+  );
+}
+
 export async function whileRestoreHolds(act: () => Promise<void>): Promise<void> {
   const now = String(Date.now());
 

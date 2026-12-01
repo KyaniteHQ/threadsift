@@ -30,12 +30,15 @@ export function ReaderFiled({
   );
 }
 
-export function ReaderSummary({ digest }: Readonly<{ digest: NonNullable<ItemDetail["digest"]> }>) {
+export function ReaderSummary({
+  digest,
+  id,
+}: Readonly<{ digest: NonNullable<ItemDetail["digest"]>; id: string }>) {
   const labelId = useId();
 
   return (
-    <aside className="rd-agent" aria-labelledby={labelId}>
-      <h3 id={labelId} className="label">
+    <aside id={id} className="rd-agent" aria-labelledby={labelId}>
+      <h3 id={labelId} className="label" tabIndex={-1}>
         {SUMMARY_LABEL}
       </h3>
       <p className="rd-summary">{digest.summary}</p>

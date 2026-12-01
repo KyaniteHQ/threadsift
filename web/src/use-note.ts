@@ -51,6 +51,7 @@ function view(state: Readonly<NoteState>) {
     tooLong,
     canSave,
     dirty,
+    bare: state.draft === "" && (state.saved.body ?? "") === "",
   };
 }
 

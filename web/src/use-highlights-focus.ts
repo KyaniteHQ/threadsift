@@ -22,6 +22,7 @@ export function useEntryKeys(list: RefObject<HTMLOListElement | null>): void {
     toggle: NOTHING,
     close: NOTHING,
     focusSearch,
+    jump: () => false,
   });
 }
 

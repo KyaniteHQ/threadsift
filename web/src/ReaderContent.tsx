@@ -1,14 +1,30 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { HighlightsProvider } from "./Highlights.tsx";
-import { NoteBox } from "./NoteBox.tsx";
+import type { SectionIds } from "./reader-sections.ts";
 import { READER_FAILED, READER_STALE } from "./reader-text.ts";
 import { Agent } from "./ReaderColumn.tsx";
 import { Original } from "./ReaderOriginal.tsx";
+import { ReaderSideContent } from "./ReaderSideContent.tsx";
 import { AlertRegion, StatusRegion } from "./RetryRegions.tsx";
+import type { SideSlot } from "./side-column.ts";
 import type { Copy, DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
+
+function useSectionIds(): SectionIds {
+  const base = useId();
+
+  return useMemo(
+    () => ({
+      summary: `${base}summary`,
+      post: `${base}post`,
+      related: `${base}related`,
+      comments: `${base}comments`,
+    }),
+    [base],
+  );
+}
 
 function copyOf(state: DetailState): Copy | null {
   return state.status === "ready" ? state.copy : null;
@@ -56,6 +72,7 @@ export function ReaderContent({
   item,
   state,
   actions,
+  side,
   announce,
   tryAgain,
   now,
@@ -63,22 +80,24 @@ export function ReaderContent({
   item: Item;
   state: Extract<DetailState, { status: "ready" }>;
   actions: DetailActions;
+  side: SideSlot;
   announce: (text: string) => void;
   tryAgain: RetryOpened;
   now: number;
 }>) {
+  const { detail } = state;
+  const ids = useSectionIds();
+
   return (
-    <>
-      <HighlightsProvider
-        itemId={item.id}
-        view={state.detail.highlights}
-        actions={actions}
-        announce={announce}
-      >
-        <Agent item={item} detail={state.detail} tryAgain={tryAgain} />
-        <Original item={item} detail={state.detail} now={now} />
-      </HighlightsProvider>
-      <NoteBox key={item.id} itemId={item.id} initial={state.detail.note} />
-    </>
+    <HighlightsProvider
+      itemId={item.id}
+      view={detail.highlights}
+      actions={actions}
+      announce={announce}
+    >
+      <Agent item={item} detail={detail} summaryId={ids.summary} tryAgain={tryAgain} />
+      <Original item={item} detail={detail} now={now} ids={ids} onHeadings={side.report} />
+      <ReaderSideContent item={item} detail={detail} side={side} ids={ids} />
+    </HighlightsProvider>
   );
 }

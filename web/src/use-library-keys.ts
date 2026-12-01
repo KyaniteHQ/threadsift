@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from "react";
 
 import { DELETE_DIALOG_CLASS } from "./DeleteItem.tsx";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
+import { type Shortcut, SHORTCUTS } from "./reader-shortcuts.ts";
 import { onItem } from "./routing.ts";
 
 const TYPING = `input, textarea, select, ${PANEL_SELECTOR}, [popover], [contenteditable]`;
@@ -17,7 +18,12 @@ interface KeyActions {
   readonly toggle: (id: number) => void;
   readonly close: () => void;
   readonly focusSearch: () => void;
+  readonly jump: (shortcut: Shortcut) => boolean;
 }
+
+const JUMPS: ReadonlyMap<string, Shortcut> = new Map(
+  Object.values(SHORTCUTS).map((shortcut) => [shortcut.toLowerCase(), shortcut]),
+);
 
 function rowIdOf(target: Element | null): number | null {
   const key = target?.closest<HTMLElement>("article.it")?.dataset["key"];
@@ -28,6 +34,12 @@ function rowIdOf(target: Element | null): number | null {
 
 function inPasteBox(event: KeyboardEvent): boolean {
   return event.composedPath().some((node) => node instanceof Element && node.matches(".paste"));
+}
+
+function jumpsTo(key: string, actions: KeyActions): boolean {
+  const shortcut = JUMPS.get(key.toLowerCase());
+
+  return shortcut !== undefined && actions.jump(shortcut);
 }
 
 function press(event: KeyboardEvent, target: Element | null, actions: KeyActions): void {
@@ -56,6 +68,8 @@ function press(event: KeyboardEvent, target: Element | null, actions: KeyActions
   } else if (key === "/" && !actions.covered) {
     event.preventDefault();
     actions.focusSearch();
+  } else if (jumpsTo(key, actions)) {
+    event.preventDefault();
   } else if (
     key === "Escape" &&
     onItem() &&
