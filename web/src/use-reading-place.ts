@@ -3,7 +3,14 @@ import { type RefObject, useLayoutEffect } from "react";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { useDatabase } from "./database-context.ts";
 import { useArrivals } from "./place-arrival.ts";
-import { type PlaceOwner, anchorAt, keepPlace, placeOf, scrollToAnchor } from "./reading-place.ts";
+import {
+  type PlaceOwner,
+  anchorAt,
+  keepPlace,
+  placeOf,
+  scrollToAnchor,
+  watchNavigation,
+} from "./reading-place.ts";
 
 const SAVE_DELAY_MS = 400;
 
@@ -83,6 +90,9 @@ function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): () => boolean
     },
     { passive: true, signal },
   );
+  watchNavigation(slot, signal, () => {
+    moved = true;
+  });
 
   return () => moved || scrolledByOwner();
 }

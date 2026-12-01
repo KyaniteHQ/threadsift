@@ -92,8 +92,14 @@ function digestNote(item: Readonly<Item>, hasDigest: boolean): string | null {
 export function Agent({
   item,
   detail,
+  summaryId,
   tryAgain,
-}: Readonly<{ item: Item; detail: ItemDetail; tryAgain: RetryOpened }>) {
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  summaryId: string;
+  tryAgain: RetryOpened;
+}>) {
   const note = digestNote(item, detail.digest !== null);
 
   if (detail.digest === null && note === DIGEST_PENDING && item.retry === null)
@@ -101,7 +107,7 @@ export function Agent({
 
   return (
     <>
-      {detail.digest === null ? null : <ReaderSummary digest={detail.digest} />}
+      {detail.digest === null ? null : <ReaderSummary digest={detail.digest} id={summaryId} />}
       {note === null ? null : (
         <Note item={item} text={note} withRetry={item.retry !== null} tryAgain={tryAgain} />
       )}

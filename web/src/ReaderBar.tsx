@@ -6,6 +6,7 @@ import { Icon } from "./Icon.tsx";
 import { leaveOf } from "./reader-text.ts";
 import { ReaderActions } from "./ReaderActions.tsx";
 import { followProgress } from "./reading-progress.ts";
+import type { SideForm } from "./side-column.ts";
 import { useBarFit } from "./use-bar-fit.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
@@ -38,10 +39,25 @@ const STEPS: Readonly<Record<BarMode, BarSteps>> = {
   ],
 };
 
-function fitSignature(item: Readonly<Item>, mode: BarMode, settingsKey: string): string {
+function fitSignature(
+  item: Readonly<Item>,
+  mode: BarMode,
+  settingsKey: string,
+  { beside, contentsShown, commentsListed }: Readonly<SideForm>,
+): string {
   const { id, readState, commentCount } = item;
 
-  return [id, readState, commentCount?.shown, commentCount?.total, mode, settingsKey].join("|");
+  return [
+    id,
+    readState,
+    commentCount?.shown,
+    commentCount?.total,
+    mode,
+    settingsKey,
+    beside,
+    contentsShown,
+    commentsListed,
+  ].join("|");
 }
 
 function useProgress(bar: RefObject<HTMLElement | null>): void {
@@ -58,17 +74,19 @@ export function ReaderBar({
   controls,
   look,
   panel,
+  side,
 }: Readonly<{
   item: Item;
   controls: ReaderControls;
   look: Look;
   panel: PanelState;
+  side: SideForm;
 }>) {
   const { mode, settingsKey, close, hintPlaced } = controls;
   const bar = useRef<HTMLDivElement>(null);
   const leave = leaveOf(mode === "sheet", look.settings.layout === "grid");
 
-  useBarFit(bar, STEPS[mode], fitSignature(item, mode, settingsKey), hintPlaced);
+  useBarFit(bar, STEPS[mode], fitSignature(item, mode, settingsKey, side), hintPlaced);
   useProgress(bar);
 
   return (
@@ -82,7 +100,7 @@ export function ReaderBar({
           </span>
         </button>
       )}
-      <ReaderActions item={item} controls={controls} look={look} panel={panel} />
+      <ReaderActions item={item} controls={controls} look={look} panel={panel} side={side} />
       <i className="rd-progress" aria-hidden="true" />
     </div>
   );

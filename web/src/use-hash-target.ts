@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 
+import { elementById } from "./element-by-id.ts";
 import { sectionOf, settleSectionAddress } from "./routing.ts";
 
 const PASSIVE_FOCUS = ".pg-title, .st-rail *";
 
 function reveal(id: string): void {
-  const target = id === "" ? null : document.querySelector(`#${CSS.escape(id)}`);
+  const target = id === "" ? null : elementById(id);
 
   if (target === null) return;
 

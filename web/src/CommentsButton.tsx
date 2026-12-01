@@ -1,6 +1,7 @@
 import { type MouseEvent, useCallback } from "react";
 
 import type { CommentCount } from "../../src/core/contract/comment-view.ts";
+import { focusHeir } from "./focus-heir.ts";
 import { Icon } from "./Icon.tsx";
 import { jumpToComments } from "./jump-to-comments.ts";
 import { commentsButtonLabels } from "./reader-text.ts";
@@ -14,6 +15,7 @@ export function CommentsButton({ counts }: Readonly<{ counts: CommentCount }>) {
 
   return (
     <button
+      ref={focusHeir}
       type="button"
       className="btn btn-plain rd-cm full"
       aria-label={labels.full}

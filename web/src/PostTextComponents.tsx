@@ -9,6 +9,7 @@ import {
 import { type HastNode, TEXT } from "../../src/core/contract/text-projection.ts";
 import { type CodePart, CodeBlock } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
+import type { HeadingTag } from "./post-headings.ts";
 import { tableName } from "./reader-text.ts";
 import { FootnoteScope, type Generated, Link, classed, scoped } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
@@ -49,12 +50,13 @@ function Heading({
   id,
   className,
   children,
-}: Readonly<Generated & { tag: "h4" | "h5" | "h6"; base: string }>) {
+}: Readonly<Generated & { tag: HeadingTag; base: string }>) {
   const scope = use(FootnoteScope);
 
   return (
     <Tag
       id={scoped(scope, id)}
+      tabIndex={-1}
       className={classed(base, className)}
       {...{ [FOOTNOTE_LABEL]: id === FOOTNOTE_LABEL_ID ? "" : undefined }}
     >

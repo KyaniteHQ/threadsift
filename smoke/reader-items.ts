@@ -13,7 +13,7 @@ export const THREAD_TITLE = "Online backups for a busy database file";
 export const FACT =
   "Run sqlite3 app.db '.backup copy.db', then run PRAGMA integrity_check on the copy.";
 
-const reply = (id: string, parentId: string, author: string, text: string) => ({
+export const reply = (id: string, parentId: string, author: string, text: string) => ({
   id,
   parentId,
   author,
