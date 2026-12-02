@@ -1,14 +1,19 @@
 import { useCallback, useMemo } from "react";
 
-import { HighlightsPage } from "./HighlightsPage.tsx";
-import { IndexPage } from "./IndexPage.tsx";
-import { ImportPage, LogPage, ProposalsPage, SettingsPage } from "./lazy-pages.tsx";
+import {
+  HighlightsPage,
+  ImportPage,
+  IndexPage,
+  LogPage,
+  ProposalsPage,
+  SettingsPage,
+  TopicPage,
+} from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { LIBRARY_PATH, type Route } from "./routing.ts";
 import type { SignedInState } from "./screens.ts";
 import { type Place, ShellContext } from "./shell-context.ts";
-import { TopicPage } from "./TopicPage.tsx";
 import type { Look } from "./use-root.ts";
 
 function placeOf(screen: SignedInState): Place | null {

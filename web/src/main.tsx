@@ -25,7 +25,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
-import { preloadPage } from "./lazy-pages.tsx";
+import { preloadLinked, preloadPage } from "./lazy-pages.tsx";
 import { currentPath } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
 
@@ -36,6 +36,8 @@ if (container === null) {
 }
 
 preloadPage(currentPath());
+container.addEventListener("pointerover", preloadLinked);
+container.addEventListener("focusin", preloadLinked);
 
 const settings = storedSettings();
 

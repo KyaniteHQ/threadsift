@@ -1,8 +1,8 @@
 import { type ReactNode, useId, useRef } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { Reader } from "./lazy-pages.tsx";
 import { ArrivalsContext, useNewArrivals } from "./place-arrival.ts";
-import { Reader } from "./Reader.tsx";
 import { Placed } from "./ReaderPlaced.tsx";
 import { Placeholder } from "./ReaderPlaceholder.tsx";
 import { SharedItem } from "./SharedItem.tsx";
