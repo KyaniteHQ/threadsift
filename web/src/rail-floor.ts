@@ -2,21 +2,7 @@ import { SETTINGS } from "../../design/system/settings-table.ts";
 import { pixelsOf } from "./css-length.ts";
 
 const LOOK_ATTRIBUTES = SETTINGS.map((row) => row.attribute);
-const EDGES = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"] as const;
-
-function scrollbarWidth(): number {
-  const probe = document.createElement("div");
-
-  probe.style.cssText =
-    "position: absolute; visibility: hidden; width: 100px; height: 100px; overflow: scroll";
-  document.body.append(probe);
-
-  const width = probe.offsetWidth - probe.clientWidth;
-
-  probe.remove();
-
-  return width;
-}
+const PADDINGS = ["paddingLeft", "paddingRight"] as const;
 
 function oneLineWidth(control: HTMLElement): number {
   control.style.width = "max-content";
@@ -30,14 +16,15 @@ function oneLineWidth(control: HTMLElement): number {
 
 function edgesOf(side: HTMLElement): number {
   const style = getComputedStyle(side);
+  const paddings = PADDINGS.reduce((sum, edge) => sum + (pixelsOf(style[edge]) ?? 0), 0);
 
-  return EDGES.reduce((sum, edge) => sum + (pixelsOf(style[edge]) ?? 0), 0);
+  return paddings + side.offsetWidth - side.clientWidth;
 }
 
-function railFloorOf(control: HTMLElement, scrollbar: number): number {
+function railFloorOf(control: HTMLElement): number {
   const side = control.closest<HTMLElement>(".lib-side");
 
-  return Math.ceil(oneLineWidth(control) + (side === null ? 0 : edgesOf(side)) + scrollbar);
+  return Math.ceil(oneLineWidth(control) + (side === null ? 0 : edgesOf(side)));
 }
 
 interface Measured {
@@ -48,7 +35,6 @@ interface Measured {
 
 export class RailFloor {
   #measured: Measured | null = null;
-  #scrollbar: number | null = null;
 
   get floor(): number | null {
     return this.#measured?.floor ?? null;
@@ -65,12 +51,7 @@ export class RailFloor {
     if (control === null) {
       this.#measured = null;
     } else if (reread || before?.control !== control || before.text !== control.textContent) {
-      this.#scrollbar = reread || this.#scrollbar === null ? scrollbarWidth() : this.#scrollbar;
-      this.#measured = {
-        control,
-        text: control.textContent,
-        floor: railFloorOf(control, this.#scrollbar),
-      };
+      this.#measured = { control, text: control.textContent, floor: railFloorOf(control) };
     }
 
     return this.floor !== (before?.floor ?? null);

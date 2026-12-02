@@ -64,12 +64,12 @@ typography:
     lineHeight: 1.4
     letterSpacing: "0.06em"
   code:
-    fontFamily: "'Commit Mono', ui-monospace, monospace"
+    fontFamily: "'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.5
   strip:
-    fontFamily: "'Commit Mono', ui-monospace, monospace"
+    fontFamily: "'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.4
@@ -208,7 +208,7 @@ Dark and Sepia redefine every neutral and the accent's lightness and chroma in `
 
 ## Typography
 
-Schibsted Grotesk sets titles, lists, labels and reading text, and Commit Mono sets code. The Font setting swaps in five other pairs. The wordmark keeps Schibsted Grotesk, the brand's face, under every Font and Style.
+Schibsted Grotesk sets titles, lists, labels and reading text, and Commit Mono sets code. The Font setting swaps in five other pairs. Until a mono face loads, a local Menlo or DejaVu Sans Mono, scaled to the same character width, stands in (`Mono Fallback`), so the kept strip and code keep their width when the face arrives. The wordmark keeps Schibsted Grotesk, the brand's face, under every Font and Style.
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Thread" in ink and "sift" in the accent ink, in the masthead and on the sign-in screen, in Schibsted Grotesk at weight 600 and -0.015em tracking (`--f-brand`, `--brand-w`, `--brand-ls`). Its size is the Display size of the layout with the 0.85 scale under 760px (`--display-x`) and without the Font's display factor, so no Font or Style changes the wordmark. It has no minimum against Headline; only the 12px text floor holds it. Until Schibsted Grotesk loads, a local Arial Bold, scaled to the same width, stands in (`Schibsted Grotesk Fallback`).
@@ -248,7 +248,7 @@ The app measures its own width and writes every band it is under to `data-bp` (`
 
 The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows, Library Grid cards, panes, the summary box and the repository block are flat and separated by hairlines and the sunk surface; a Grid card answers hover by darkening its edge, never by lifting. The sheet's side buttons and the focused skip button carry the low shadow (`--shadow`), and the Grid cards of the Styles other than Library carry their Style's own shadow (`--card-shadow`). The Look panel, the Instance menu, the reader sheet and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. In the Library Style the reader sheet has a 1px strong-hairline edge in every Theme; in the other Styles only Dark adds it, so the sheet shows against the scrim. The masthead has no shadow: a hairline parts it from the screen.
 
-The paste card floats under the paste box in List's sidebar from `--bp-medium` (1080px) up, and under the Grid's paste box from 760px up. Below those widths it sits in the page flow between the paste box and the list, with no shadow, so the list moves down while it shows and no row is ever under it. In the sidebar it adds to the sidebar's scroll height, so a window shorter than the card scrolls the sidebar.
+The paste card floats under the paste box at every width, in List and in Grid, so no row or card moves when it opens or closes. It covers the first rows under the paste box while it shows, and it closes itself or with Dismiss. In List's sidebar, from `--bp-medium` (1080px) up, it adds to the sidebar's scroll height, so a window shorter than the card scrolls the sidebar.
 
 ### Named Rules
 **The Lifted Only Rule.** A shadow means the element sits above the page: a floating layer. Rows, Library Grid cards, panes and boxes inside the reader stay flat.
