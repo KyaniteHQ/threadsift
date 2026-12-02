@@ -2,7 +2,20 @@
 
 [The spec](../spec.md) states what the app does. This page holds the reasons behind its product decisions and the measured or sourced facts the spec leaves out. A fact here carries the command, address or source that shows it. [Open items and unverified claims](open-items-and-unverified-claims.md) holds a fact no run has proven.
 
-Contents: [Product decisions](#product-decisions), [Design review](#design-review), [Reddit](#reddit), [AI providers](#ai-providers), [Grok Bot](#grok-bot), [The hosted product](#the-hosted-product), [X developer terms](#x-developer-terms), [Full-archive search window](#full-archive-search-window), [What the X API counter counts](#what-the-x-api-counter-counts), [The library wiki](#the-library-wiki), [Trigger depth on D1](#trigger-depth-on-d1), [Worker HTML cap](#worker-html-cap), [X replies read by the Grok CLI](#x-replies-read-by-the-grok-cli), [Parse time of a page](#parse-time-of-a-page), [Worker: ports and app built for each request](#worker-ports-and-app-built-for-each-request), [CPU of a login and a fetch job](#cpu-of-a-login-and-a-fetch-job), [Aborted list reads](#aborted-list-reads), [Export entry count on Node 26.13.1](#export-entry-count-on-node-26131), [Highlights page order](#highlights-page-order), [Reading place at a close](#reading-place-at-a-close), [A navigation that never commits](#a-navigation-that-never-commits), [GitHub token expiry in the prefilled link](#github-token-expiry-in-the-prefilled-link).
+Contents: [Product decisions](#product-decisions), [Design review](#design-review), [Reddit](#reddit), [AI providers](#ai-providers), [Grok Bot](#grok-bot), [The hosted product](#the-hosted-product), [X developer terms](#x-developer-terms), [Full-archive search window](#full-archive-search-window), [What the X API counter counts](#what-the-x-api-counter-counts), [The library wiki](#the-library-wiki), [Trigger depth on D1](#trigger-depth-on-d1), [Worker HTML cap](#worker-html-cap), [X replies read by the Grok CLI](#x-replies-read-by-the-grok-cli), [Parse time of a page](#parse-time-of-a-page), [Worker: ports and app built for each request](#worker-ports-and-app-built-for-each-request), [CPU of a login and a fetch job](#cpu-of-a-login-and-a-fetch-job), [Aborted list reads](#aborted-list-reads), [Export entry count on Node 26.13.1](#export-entry-count-on-node-26131), [Highlights page order](#highlights-page-order), [Reading place at a close](#reading-place-at-a-close), [A navigation that never commits](#a-navigation-that-never-commits), [GitHub token expiry in the prefilled link](#github-token-expiry-in-the-prefilled-link), [Payment processor approval](#payment-processor-approval).
+
+## Payment processor approval
+
+- **Processor:** Paddle  
+- **Product description:** Service that stores user‑generated content and forwards it to an AI vendor.  
+- **Payout country:** Türkiye (bank account in Turkey)  
+- **Approval:** Written confirmation from Paddle dated **2024‑11‑29** confirming that the product is acceptable and payouts to a Turkish bank are permitted.
+
+## Tax & invoicing (accountant's note)
+
+- The merchant of record invoices Paddle for the gross amount received.  
+- VAT and other sales taxes are handled by the merchant in the buyer's jurisdiction; no Turkish VAT is applied on the payout.  
+- The accountant's detailed response is stored in the owner's private notes (not publicly disclosed).
 
 ## Product decisions
 
