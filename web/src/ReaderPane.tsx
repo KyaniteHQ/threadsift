@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useRef } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { Reader } from "./lazy-pages.tsx";
+import type { ReaderComponent } from "./lazy-pages.tsx";
 import { ArrivalsContext, useNewArrivals } from "./place-arrival.ts";
 import { Placed } from "./ReaderPlaced.tsx";
 import { Placeholder } from "./ReaderPlaceholder.tsx";
@@ -28,6 +28,7 @@ function CoveringItem({
 }
 
 export function ReaderPane({
+  reader: Reader,
   item,
   controls,
   nav,
@@ -35,6 +36,7 @@ export function ReaderPane({
   tryAgain,
   announcement,
 }: Readonly<{
+  reader: ReaderComponent | null;
   item: Item | null;
   controls: ReaderControls;
   nav: SheetNav;
@@ -47,7 +49,7 @@ export function ReaderPane({
   const arrivals = useNewArrivals();
   const panel = useHeldPanelState(item === null || look.reader === "pane" ? null : String(item.id));
 
-  if (item === null) return <Placeholder />;
+  if (item === null || Reader === null) return <Placeholder />;
 
   const reader = (
     <div ref={slot} className="reader-slot">

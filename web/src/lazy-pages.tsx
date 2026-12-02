@@ -1,4 +1,4 @@
-import { type ComponentType, lazy } from "react";
+import { type ComponentType, lazy, use, useEffect } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
@@ -14,33 +14,52 @@ import {
   pathOf,
 } from "./routing.ts";
 
-const LOADERS = {
-  [SETTINGS_PATH]: () => import("./SettingsPage.tsx").then((m) => m.SettingsPage),
-  [IMPORT_PATH]: () => import("./ImportPage.tsx").then((m) => m.ImportPage),
-  [LOG_PATH]: () => import("./LogPage.tsx").then((m) => m.LogPage),
-  [PROPOSALS_PATH]: () => import("./ProposalsPage.tsx").then((m) => m.ProposalsPage),
-  [HIGHLIGHTS_PATH]: () => import("./HighlightsPage.tsx").then((m) => m.HighlightsPage),
-  [INDEX_PATH]: () => import("./IndexPage.tsx").then((m) => m.IndexPage),
-};
+function once<Loaded>(load: () => Promise<Loaded>): () => Promise<Loaded> {
+  let loading: Promise<Loaded> | null = null;
 
-const loadTopicPage = () => import("./TopicPage.tsx").then((m) => m.TopicPage);
+  return () => {
+    loading ??= load().catch(unavailable);
 
-const loadReader = () => import("./Reader.tsx").then((m) => m.Reader);
-
-type LazyPath = keyof typeof LOADERS;
-
-function isLazyPath(path: string): path is LazyPath {
-  return Object.hasOwn(LOADERS, path);
+    return loading;
+  };
 }
 
-export function preloadReader(): void {
-  loadReader().catch(NOTHING);
-}
+const settingsPage = once(() => import("./SettingsPage.tsx").then((m) => m.SettingsPage));
+
+const importPage = once(() => import("./ImportPage.tsx").then((m) => m.ImportPage));
+
+const logPage = once(() => import("./LogPage.tsx").then((m) => m.LogPage));
+
+const proposalsPage = once(() => import("./ProposalsPage.tsx").then((m) => m.ProposalsPage));
+
+const highlightsPage = once(() => import("./HighlightsPage.tsx").then((m) => m.HighlightsPage));
+
+const indexPage = once(() => import("./IndexPage.tsx").then((m) => m.IndexPage));
+
+const topicPage = once(() => import("./TopicPage.tsx").then((m) => m.TopicPage));
+
+const readerChunk = once(() => import("./Reader.tsx").then((m) => m.Reader));
+
+export type ReaderComponent = Awaited<ReturnType<typeof readerChunk>>;
+
+const CHUNKS: readonly Readonly<{
+  names: (path: string) => boolean;
+  load: () => Promise<object>;
+}>[] = [
+  { names: (path) => path === SETTINGS_PATH, load: settingsPage },
+  { names: (path) => path === IMPORT_PATH, load: importPage },
+  { names: (path) => path === LOG_PATH, load: logPage },
+  { names: (path) => path === PROPOSALS_PATH, load: proposalsPage },
+  { names: (path) => path === HIGHLIGHTS_PATH, load: highlightsPage },
+  { names: (path) => path === INDEX_PATH, load: indexPage },
+  { names: (path) => topicKeyOf(path) !== null, load: topicPage },
+  { names: (path) => itemIdOf(path) !== null, load: readerChunk },
+];
 
 export function preloadPage(path: string): void {
-  if (isLazyPath(path)) LOADERS[path]().catch(NOTHING);
-  else if (topicKeyOf(path) !== null) loadTopicPage().catch(NOTHING);
-  else if (itemIdOf(path) !== null) preloadReader();
+  CHUNKS.find(({ names }) => names(path))
+    ?.load()
+    .catch(NOTHING);
 }
 
 export function preloadLinked({ target }: Readonly<Pick<Event, "target">>): void {
@@ -53,22 +72,28 @@ export function preloadLinked({ target }: Readonly<Pick<Event, "target">>): void
   }
 }
 
-function page<Props extends object>(load: () => Promise<ComponentType<Props>>) {
-  return lazy(() => load().then((component) => ({ default: component }), unavailable));
+export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {
+  useEffect(() => {
+    if (beside) readerChunk().catch(NOTHING);
+  }, [beside]);
+
+  return openId === null ? null : use(readerChunk());
 }
 
-export const SettingsPage = page(LOADERS[SETTINGS_PATH]);
+function page<Props extends object>(load: () => Promise<ComponentType<Props>>) {
+  return lazy(() => load().then((component) => ({ default: component })));
+}
 
-export const ImportPage = page(LOADERS[IMPORT_PATH]);
+export const SettingsPage = page(settingsPage);
 
-export const LogPage = page(LOADERS[LOG_PATH]);
+export const ImportPage = page(importPage);
 
-export const ProposalsPage = page(LOADERS[PROPOSALS_PATH]);
+export const LogPage = page(logPage);
 
-export const HighlightsPage = page(LOADERS[HIGHLIGHTS_PATH]);
+export const ProposalsPage = page(proposalsPage);
 
-export const IndexPage = page(LOADERS[INDEX_PATH]);
+export const HighlightsPage = page(highlightsPage);
 
-export const TopicPage = page(loadTopicPage);
+export const IndexPage = page(indexPage);
 
-export const Reader = page(loadReader);
+export const TopicPage = page(topicPage);

@@ -1,7 +1,7 @@
-import { Suspense, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 
 import { Announcement } from "./Announcement.tsx";
-import { preloadReader } from "./lazy-pages.tsx";
+import { useReaderChunk } from "./lazy-pages.tsx";
 import { ListColumn } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { useListPanes } from "./PaneSplit.tsx";
@@ -34,9 +34,7 @@ export function Library({
   const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
   const panes = useListPanes(root, look, hasReader);
 
-  useEffect(() => {
-    if (look.reader === "pane") preloadReader();
-  }, [look.reader]);
+  const reader = useReaderChunk(route.openId, hasReader && look.reader === "pane");
 
   return (
     <>
@@ -44,18 +42,17 @@ export function Library({
       <Masthead inert={covered} hidden={paged} />
       <div ref={root} className={classes.join(" ")}>
         <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} panes={panes} />
-        <Suspense fallback={null}>
-          {hasReader ? (
-            <ReaderPane
-              item={openItem}
-              controls={side.reader.controls}
-              nav={nav}
-              look={look}
-              tryAgain={view.actions.retryOpened}
-              announcement={side.reader.announcement}
-            />
-          ) : null}
-        </Suspense>
+        {hasReader ? (
+          <ReaderPane
+            reader={reader}
+            item={openItem}
+            controls={side.reader.controls}
+            nav={nav}
+            look={look}
+            tryAgain={view.actions.retryOpened}
+            announcement={side.reader.announcement}
+          />
+        ) : null}
         {sheetOpen ? null : <Announcement {...side.reader.announcement} />}
       </div>
     </>
