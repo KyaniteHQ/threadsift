@@ -30,7 +30,7 @@
   background: var(--surface);
   font-size: var(--t-body);
 }
-.auth .fld > .fld-err[role="alert"]:empty:last-child {
+.auth form .fld:not(:has(~ .fld)) > .fld-err[role="alert"]:empty:last-child {
   position: static;
   min-block-size: 1lh;
 }

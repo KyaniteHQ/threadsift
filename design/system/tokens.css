@@ -153,7 +153,7 @@
   --z-raise: 1;                       /* a card's whole-card link */
   --z-sticky: 3;                      /* the reader bar and the sheet's key hint */
   --z-split: 4;                       /* a List pane's resize handle, over the reader bar's edge */
-  --z-float: 6;                       /* the paste card over the grid */
+  --z-float: 6;                       /* the paste card */
   --z-mast: 10;
   --z-reader: 20;                     /* the full-page reader */
   --z-scrim: 20;                      /* the dimmed grid behind the sheet */

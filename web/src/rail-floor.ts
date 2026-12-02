@@ -1,8 +1,6 @@
 import { SETTINGS } from "../../design/system/settings-table.ts";
-import { pixelsOf } from "./css-length.ts";
 
 const LOOK_ATTRIBUTES = SETTINGS.map((row) => row.attribute);
-const PADDINGS = ["paddingLeft", "paddingRight"] as const;
 
 function oneLineWidth(control: HTMLElement): number {
   control.style.width = "max-content";
@@ -14,17 +12,12 @@ function oneLineWidth(control: HTMLElement): number {
   return width;
 }
 
-function edgesOf(side: HTMLElement): number {
-  const style = getComputedStyle(side);
-  const paddings = PADDINGS.reduce((sum, edge) => sum + (pixelsOf(style[edge]) ?? 0), 0);
-
-  return paddings + side.offsetWidth - side.clientWidth;
-}
-
 function railFloorOf(control: HTMLElement): number {
   const side = control.closest<HTMLElement>(".lib-side");
+  const room = control.getBoundingClientRect().width;
+  const edges = side === null ? 0 : side.getBoundingClientRect().width - room;
 
-  return Math.ceil(oneLineWidth(control) + (side === null ? 0 : edgesOf(side)));
+  return Math.ceil(oneLineWidth(control) + edges);
 }
 
 interface Measured {
@@ -69,10 +62,16 @@ export function watchRailFloor(
   const looks = new MutationObserver(() => {
     changed(true);
   });
+  const room = new ResizeObserver(() => {
+    changed(true);
+  });
   const stop = new AbortController();
   const side = lib.querySelector(".lib-side");
 
-  if (side !== null) content.observe(side, { subtree: true, childList: true, characterData: true });
+  if (side !== null) {
+    content.observe(side, { subtree: true, childList: true, characterData: true });
+    room.observe(side);
+  }
 
   looks.observe(app, { attributes: true, attributeFilter: LOOK_ATTRIBUTES });
   document.fonts.addEventListener(
@@ -93,6 +92,7 @@ export function watchRailFloor(
   return () => {
     stop.abort();
     content.disconnect();
+    room.disconnect();
     looks.disconnect();
   };
 }

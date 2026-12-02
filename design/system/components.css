@@ -201,6 +201,7 @@ a.btn { text-decoration: none; }
 .tone-warn { color: var(--warn); }
 .paste-card { position: absolute; top: calc(100% + var(--s2)); inset-inline: 0; z-index: var(--z-float); box-shadow: var(--shadow-lg); }
 .app[data-layout="grid"]:not([data-bp~="narrow"]) .paste-card { inset-inline: auto 0; width: min(var(--paste-w), 100%); }
+.app[data-layout="list"][data-bp~="medium"]:not([data-bp~="narrow"]) .paste-card { max-block-size: calc(var(--vh) - var(--mast-h) - var(--target) - var(--s5) - var(--s3)); overflow-y: auto; }
 
 /* 4. Filters ------------------------------------------------------------- */
 .fl { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
@@ -459,7 +460,7 @@ a.btn { text-decoration: none; }
 .rd-cm:not(.full) { gap: var(--s1); padding: 0 var(--s2); }
 .rd-cm.digits { padding: 0; }
 .rd-cm.digits .rd-cm-ic { display: none; }
-.rd-bar :is(button, a) { scroll-margin-block-end: var(--vh); }
+.rd-bar :is(button, a):not(dialog *) { scroll-margin-block-end: var(--vh); }
 .rd-actions { display: flex; align-items: center; gap: var(--s2); min-width: 0; margin-inline-start: auto; }
 .rd-hint { min-width: 0; margin-block: 0; margin-inline: 0 var(--s1); overflow: hidden; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); text-align: end; white-space: nowrap; }   /* whole or not at all: the bar drops it before it would be cut */
 .rd-bar.icons .rd-act { width: var(--ctl-h); padding: 0; }

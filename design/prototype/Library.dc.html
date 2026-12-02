@@ -162,7 +162,6 @@ body { margin: 0; }
 .L-cards .filters-slot { grid-area: filters; }
 .L-cards .paste { grid-area: paste; }
 .L-cards .paste-card { position: absolute; top: calc(100% + var(--s2)); right: 0; z-index: var(--z-float); width: min(var(--paste-w), 100%); border-radius: var(--r2); box-shadow: var(--shadow-lg); }   /* floats over the grid, which doesn't move */
-.L-cards[data-bp~="narrow"] .paste-card { position: static; width: auto; box-shadow: none; }   /* under 760px: a full-width row in the page */
 .L-cards .list-head { grid-area: lhead; }
 .L-cards .list { grid-area: list; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); align-items: start; gap: var(--s5); }
 .L-cards .empty, .L-cards .noresults { grid-column: 1 / -1; justify-self: center; }
