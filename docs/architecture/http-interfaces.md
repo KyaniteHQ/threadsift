@@ -79,6 +79,8 @@ A supplied `page` or `content` that replaces stored content needs an owner sessi
 
 The Instance saves the cursor only after every link has an outcome, so a call that dies half way leaves the old cursor, and the repeat answers `known` for the links already saved. `GET /api/imports/{name}` reads it back, and an agent token calls both ([Data model outline](data-model-outline.md), the import cursor).
 
+`PUT /api/imports/x-bookmarks-marker` stores the bookmark window without saving a link. It needs Add scope. The body holds the ordered pages as a cursor (commas between digit-string ids, semicolons between pages, `-` for an empty window) and the `previousUpdatedAt` from the marker read, or null for its first write. The window fits up to 20 pages of 100 ids. A successful write answers 204. A stale revision answers 409 and keeps the newer window. The ordinary batch cursor keeps its 256-character limit.
+
 ## Digest, status and reads
 
 - `POST /api/items/:id/digest` queues a Digest over the stored text and never fetches the Item's own link (a Reddit post's linked page is read again for the Digest). It does nothing while a Digest is open or the Item is failed.

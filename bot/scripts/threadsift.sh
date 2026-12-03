@@ -18,7 +18,6 @@ TASK_LOCK_WAIT=20
 DAY_MINUTES=1440
 WEEK_MINUTES=10080
 TAG='^bot-v(0|[1-9][0-9]{0,8})$'
-BOOKMARK_MARKER='[0-9]{1,30}(?:,[0-9]{1,30}){0,2}:[0-9a-f]{64}'
 SHA='^[0-9a-f]{64}$'
 FIRST_SELF_UPDATING=14
 UPDATE_DEADLINE=120
@@ -34,6 +33,7 @@ route_of() {
     topics) method=GET; template="/api/topics"; credential=agent ;;
     search) method=GET; template="/api/items"; credential=agent ;;
     save) method=POST; template="/api/items"; credential=agent ;;
+    bookmarks-finish) method=PUT; template="/api/imports/x-bookmarks-marker"; credential=agent ;;
     bookmarks-cursor) method=GET; template="/api/imports/{name}"; credential=agent ;;
     bookmarks-send) method=POST; template="/api/items/batch"; credential=agent ;;
     task-open) method=GET; template="/api/ai-tasks/{id}"; credential=task ;;
@@ -48,7 +48,7 @@ route_of() {
 word_of() {
   case "$command:$1" in
     check:200|topics:200|search:200|task-open:200|bookmarks-cursor:200|bookmarks-send:200|update:200) echo ok ;;
-    task-answer:204|task-intake:204|task-error:204|save:201) echo ok ;;
+    bookmarks-finish:204|task-answer:204|task-intake:204|task-error:204|save:201) echo ok ;;
     save:200) echo duplicate ;;
     bookmarks-cursor:404) echo none ;;
     *:400) echo invalid ;;
@@ -461,12 +461,26 @@ elif [[ "$credential" == task ]]; then
   path="${template//\{id\}/$id}"
 fi
 
+run_key=""
+case "$command:$second" in
+  bookmarks-cursor:*|bookmarks-finish:*) run_key="$first" ;;
+  bookmarks-send:page|bookmarks-send:all) run_key="$third" ;;
+esac
+run_file=""
+if [[ -n "$run_key" || "$command" == bookmarks-finish || "$command:$second" == bookmarks-send:page || "$command:$second" == bookmarks-send:all ]]; then
+  [[ "$run_key" =~ ^[0-9a-f]{32}$ ]] || stop bad-input "use the hex of this run's mark"
+  run_file="$HERE/tmp/.bookmarks-$run_key"
+  exec 9>> "$run_file.lock"
+  flock -w "$TASK_LOCK_WAIT" 9 || stop failed "bookmark run is busy"
+  if [[ "$command" == bookmarks-cursor ]]; then
+    [[ ! -e "$run_file" ]] || stop bad-input "use a fresh mark"
+  else
+    [[ -f "$run_file" ]] || stop bad-input "start with bookmarks-cursor"
+  fi
+fi
 if [[ "$command" == bookmarks-cursor ]]; then
-  case "$first" in
-    "") import_name=x-bookmarks ;;
-    marker) import_name=x-bookmarks-marker ;;
-    *) stop bad-input "bookmarks-cursor takes no word or marker" ;;
-  esac
+  import_name=x-bookmarks
+  [[ -z "$run_key" ]] || import_name=x-bookmarks-marker
   path="${template//\{name\}/$import_name}"
 fi
 
@@ -496,19 +510,32 @@ print(text)
 ' "$query_file")" || stop bad-input "the query must be one line"
     options=(--get --data-urlencode "q=$query")
     ;;
+  bookmarks-finish)
+    py -c '
+import json, sys
+run = json.load(open(sys.argv[1]))
+if run["origin"] != sys.argv[2]:
+    sys.exit(1)
+cursor = ";".join(",".join(page) for page in run["pages"]) or "-"
+json.dump({"cursor": cursor, "previousUpdatedAt": run["revision"]}, sys.stdout)
+' "$run_file" "$(hash_of "$URL")" > "$request" || stop bad-input "invalid bookmark run"
+    options=(--header "Content-Type: application/json" --data-binary "@$request")
+    ;;
   save|task-intake|task-answer|task-error|bookmarks-send)
     mode="$command"
     arg1="" arg2=""
     case "$command" in
       save) arg1="$link_file"; arg2="$thread_file" ;;
       bookmarks-send)
-        case "$second:$third" in
+        option="$third"
+        [[ -z "$run_file" ]] || option=""
+        case "$second:$option" in
           :) ;;
           page:) import_name=page ;;
-          marker:) import_name=x-bookmarks-marker ;;
+          all:) import_name=all ;;
           cursor:) import_name=x-bookmarks ;;
           cursor:all) import_name=x-bookmarks-all ;;
-          *) stop bad-input "use page to check and send a sync page, marker to save the first page signature and three ids, cursor for the first id, or cursor all for Import all" ;;
+          *) stop bad-input "use page or all with the run mark, cursor for a legacy top id, or cursor all for the Import all top id" ;;
         esac
         arg1="$ids_file"; arg2="$import_name"
         ;;
@@ -518,8 +545,8 @@ print(text)
         ;;
       *) arg1="$answer_file" ;;
     esac
-    if ! py - "$mode" "$arg1" "$arg2" "$work/page" "$BOOKMARK_MARKER" > "$request" 2> "$work/reasons" <<'PY'
-import hashlib, json, re, sys
+    if ! py - "$mode" "$arg1" "$arg2" "$work" "$run_file" "$(hash_of "$URL")" > "$request" 2> "$work/reasons" <<'PY'
+import json, re, sys
 
 mode, first, extra = sys.argv[1:4]
 
@@ -538,41 +565,46 @@ try:
         body = {"result": load(first)}
     elif mode == "bookmarks-send":
         found = load(first)
-        keys = {"ids", "marker", "seen"} if extra == "page" else {"ids"}
-        ids = found.get("ids") if isinstance(found, dict) and found.keys() == keys else None
+        ids = found.get("ids") if isinstance(found, dict) and found.keys() == {"ids"} else None
         if not (isinstance(ids, list) and 1 <= len(ids) <= 100 and all(isinstance(each, str) and re.fullmatch(r"[0-9]{1,30}", each) for each in ids)):
-            sys.exit("expected 1 to 100 post ids as digit strings and the fields for this command")
-        if extra in ("page", "x-bookmarks-marker"):
-            signature = hashlib.sha256(",".join(ids).encode("ascii")).hexdigest()
-            anchors = list(dict.fromkeys(ids))[:3]
-            marker = ",".join(anchors) + ":" + signature
-        if extra == "page":
-            previous, seen = found["marker"], found["seen"]
-            if previous == "none":
-                marked = []
-            elif isinstance(previous, str) and re.fullmatch(sys.argv[5], previous):
-                marked = previous.split(":")[0].split(",")
-            else:
-                sys.exit("invalid bookmark marker")
-            if seen != "none" and seen not in marked:
-                sys.exit("invalid previously seen bookmark")
-            hits = set(marked).intersection(ids)
-            if seen != "none":
-                hits.add(seen)
-            if marker == previous:
-                state = "same"
-                ids = []
-            elif len(hits) >= 2:
-                state = "stop"
-            else:
-                state = next(iter(hits), "none")
-            with open(sys.argv[4], "w") as page:
-                page.write(state)
-        saving_marker = extra == "x-bookmarks-marker"
-        links = ids[:1] if saving_marker else ids
+            sys.exit("expected 1 to 100 post ids as digit strings")
+        if extra in ("page", "all"):
+            work, path, origin = sys.argv[4:7]
+            run = load(path)
+            if run["origin"] != origin or run["mode"] not in (None, extra) or run["stopped"]:
+                sys.exit("invalid bookmark run")
+            pages = run["pages"]
+            state = "more"
+            links = ids
+            if extra == "page":
+                old = run["previous"]
+                known = {value for page in old for value in page}
+                seen = {value for page in pages for value in page}
+                legacy = run["legacy"]
+                if legacy in ids:
+                    links = ids[:ids.index(legacy)]
+                    state = "stop"
+                elif ids[-1] in known:
+                    state = "stop"
+                elif not pages and old and len(ids) > 1 and ids[:-1] == old[0][1:]:
+                    state = "stop"
+                links = [value for value in dict.fromkeys(links) if value not in known and value not in seen]
+            if len(pages) < 20:
+                pages.append(ids)
+            if extra == "page" and len(pages) == 20 and state == "more":
+                state = "limit"
+            run.update(mode=extra, stopped=state != "more")
+            with open(work + "/next", "w") as handle:
+                json.dump(run, handle)
+            with open(work + "/page", "w") as handle:
+                handle.write(state)
+        else:
+            links = ids
         body = {"links": [{"url": f"https://x.com/i/status/{each}"} for each in links]}
-        if extra and extra != "page":
-            body["import"] = {"name": extra, "cursor": marker if saving_marker else ids[0]}
+        if extra and extra not in ("page", "all"):
+            body["import"] = {"name": extra, "cursor": ids[0]}
+        if not links:
+            sys.exit(0)
     else:
         with open(first) as handle:
             link = handle.read().rstrip("\n")
@@ -594,8 +626,9 @@ PY
       said bad-input
       exit 2
     fi
-    if [[ -f "$work/page" && "$(< "$work/page")" == same ]]; then
-      said "ok 0 0 0 same"
+    if [[ -f "$work/page" && ! -s "$request" ]]; then
+      stored_file "$work/next" "$run_file" || stop failed "cannot record the page"
+      said "ok 0 0 0 $(< "$work/page")"
       exit 0
     fi
     options=(--header "Content-Type: application/json" --data-binary "@$request")
@@ -831,6 +864,33 @@ print(item)
 ' "$response" 2> /dev/null)" && word="$word $saved_id /items/$saved_id" || word=failed
 fi
 
+if [[ "$command" == bookmarks-cursor && -n "$run_file" && ( "$word" == ok || "$word" == none ) ]]; then
+  legacy=none
+  if [[ "$word" == none ]]; then
+    legacy="$(bash "$HERE/threadsift.sh" bookmarks-cursor 9>&-)" || { said "$legacy"; exit 1; }
+    [[ "$legacy" == none || "$legacy" =~ ^[0-9]{1,30}$ ]] || { said "$legacy"; exit 1; }
+  fi
+  if ! py - "$word" "$response" "$legacy" "$(hash_of "$URL")" > "$work/start" <<'PY'
+import json, re, sys
+pages = []
+revision = None
+if sys.argv[1] == "ok":
+    stored = json.load(open(sys.argv[2]))
+    revision = stored["updatedAt"]
+    raw = stored["cursor"]
+    if raw != "-":
+        pages = [page.split(",") for page in raw.split(";")]
+    if not isinstance(revision, int) or len(pages) > 20 or any(len(page) > 100 or any(not re.fullmatch(r"[0-9]{1,30}", value) for value in page) for page in pages):
+        sys.exit(1)
+json.dump(dict(previous=pages, revision=revision, legacy=sys.argv[3], origin=sys.argv[4], pages=[], mode=None, stopped=False), sys.stdout)
+PY
+  then stop failed "invalid bookmark marker"; fi
+  stored_file "$work/start" "$run_file" || stop failed "cannot start the bookmark run"
+  said ok
+  [[ "$word" != ok ]] || again auto
+  exit 0
+fi
+
 if [[ "$word" == ok ]]; then
   case "$command" in
     search|topics)
@@ -840,18 +900,17 @@ if [[ "$word" == ok ]]; then
       fi
       ;;
     bookmarks-cursor)
-      word="$(py -c '
-import json, re, sys
-cursor = json.load(open(sys.argv[1]))["cursor"]
-pattern = sys.argv[3] if sys.argv[2] == "marker" else r"[0-9]{1,30}"
-if not re.fullmatch(pattern, cursor):
-    sys.exit(1)
-print(cursor)
-' "$response" "$first" "$BOOKMARK_MARKER")" || word=failed
+      word="$(py -c 'import json,re,sys; print(re.fullmatch(r"[0-9]{1,30}", json.load(open(sys.argv[1]))["cursor"]).group(0))' "$response" 2> /dev/null)" || word=failed
+      ;;
+    bookmarks-finish)
+      rm -f -- "$run_file"
       ;;
     bookmarks-send)
       word="ok $(py -c 'import json,sys; r=[each["outcome"] for each in json.load(open(sys.argv[1]))["results"]]; print(r.count("added"), r.count("known"), r.count("refused"))' "$response")"
-      [[ ! -f "$work/page" ]] || word+=" $(< "$work/page")"
+      if [[ -f "$work/page" ]]; then
+        stored_file "$work/next" "$run_file" || stop failed "cannot record the page"
+        word+=" $(< "$work/page")"
+      fi
       ;;
     update)
       if read -r expected_tag manifest auto_on < <(expected_of "$response"); then

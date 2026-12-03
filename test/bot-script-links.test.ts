@@ -202,7 +202,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
     assert.equal(await run(["topics", "ABC"]), "bad-input");
   });
 
-  it("saves bookmarks by post id, keeps the legacy and Import all cursors, and reads past one moved bookmark until a second marker id appears", async () => {
+  it("saves bookmarks by post id and keeps distinct single-id cursors for the older skill and Import all", async () => {
     const three = ["2000000000000000001", "2000000000000000002", "2000000000000000003"] as const;
 
     assert.equal(await run(["bookmarks-cursor"]), "none");
@@ -225,21 +225,6 @@ describe("the script checks the connection, saves, searches and lists topics, an
     );
     assert.equal(await run(["bookmarks-cursor"]), "2000000000000000003");
     assert.equal(await cursorOf("x-bookmarks-all"), "2000000000000000002");
-
-    assert.equal(await run(["bookmarks-cursor", "marker"]), "none");
-    assert.equal(await run(["bookmarks-send", await ids(three), "marker"]), "ok 0 1 0");
-
-    const marker = await run(["bookmarks-cursor", "marker"]);
-    const page = async (list: readonly string[], seen = "none") =>
-      run([
-        "bookmarks-send",
-        await world.folder.made("bookmarks", JSON.stringify({ ids: list, marker, seen })),
-        "page",
-      ]);
-
-    assert.equal(await page(three), "ok 0 0 0 same");
-    assert.equal(await page([three[0], "2000000000000000004"]), `ok 1 1 0 ${three[0]}`);
-    assert.equal(await page(["2000000000000000005", three[1]], three[0]), "ok 1 1 0 stop");
   });
 
   it("sends the ids of the example in the skill, and answers bad-input and changes neither the library nor the cursor for a file that is not 1 to 100 post ids or for an unknown bookmark command option", async () => {

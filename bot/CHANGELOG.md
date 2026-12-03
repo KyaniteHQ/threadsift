@@ -4,7 +4,7 @@
 
 ## bot-v16
 
-- Bookmark sync remembers three ids from the first page and waits for two to appear before it stops. Removing one bookmark and adding it again no longer hides new bookmarks behind it. The first sync after updating builds the marker.
+- Bookmark sync skips ids it saw on the last clean run, including bookmarks whose Items you deleted. Re-adding the old top bookmark no longer hides new bookmarks on the page. The first sync after updating keeps the old stop position while it builds the marker. “Import all my bookmarks” reaches older posts below the pages the sync reads.
 
 ## bot-v15
 
