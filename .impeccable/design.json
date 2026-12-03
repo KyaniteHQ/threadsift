@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-27T23:31:16Z",
+  "generatedAt": "2026-12-03T13:37:28Z",
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
@@ -233,7 +233,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The wordmark (in the app bar and on the sign-in screen), the reader title, the page headings such as Settings and Import, and the empty-library heading. 24px in List, 30px in Grid, 0.85 under 760px, except that the reader title and the page headings never go under --rd-title-min (1.1) times Headline, 22px at the default 16px browser font. The two wordmarks and the empty-library heading keep the 0.85 scale. These three have no minimum against Headline, because they are not reading headings, so at a very small browser font they can fall under it; only the 12px text floor (--t-floor-ui) holds them."
+        "purpose": "Reader titles and page headings use the selected Font’s display face. Workbench uses Commit Mono. The wordmark has its own size and keeps Schibsted Grotesk in every Style."
       },
       "headline": {
         "displayName": "Headline",
@@ -241,11 +241,11 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Item titles in rows and cards. An unread title takes --dw-strong, 700 in the default Library pair; Instrument Serif and the Cal.com Style have one display weight, so there the Read state mark alone marks it, in the Item list, in Grid and on a Topic page."
+        "purpose": "Item titles use the selected Font’s display face. Read titles take --dw-soft and unread titles take --dw-strong."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Post, comment and summary text in the reading column, at the Text width measure."
+        "purpose": "Post, comment and summary text at the Text width measure. Library and Workbench read in Schibsted Grotesk. Broadsheet reads in Source Serif 4."
       },
       "body-list": {
         "displayName": "Body list",
@@ -272,12 +272,12 @@
       {
         "name": "shadow",
         "value": "0 1px 2px oklch(0.2 0 0 / 0.05), 0 6px 20px oklch(0.2 0 0 / 0.06)",
-        "purpose": "Low: the sheet's side buttons, the focused skip button and the Grid cards of the Styles other than Library (Light theme)."
+        "purpose": "The Sheet’s side buttons and the focused skip button. Broadsheet replaces the shadow with a 1px strong-hairline edge."
       },
       {
         "name": "shadow-lg",
         "value": "0 18px 50px oklch(0.2 0 0 / 0.22)",
-        "purpose": "High: the settings panel, the reader sheet and the floating paste card (Light theme)."
+        "purpose": "Floating panels, the Reader sheet and the paste card. Broadsheet outlines these layers without a blurred shadow."
       }
     ],
     "motion": [
@@ -379,7 +379,7 @@
       "name": "Grid card",
       "kind": "card",
       "refersTo": "grid-card",
-      "description": "A Grid card is a cell of one ruled table in the Library Style: flat, with no corner and no shadow, sharing its hairlines with its neighbours. The kept bar and the kept strip open it above the stored picture, then the title and the byline. On hover its edge darkens to the control line and it never lifts; the open card takes the soft tint and the accent-ink edge. Every other Style keeps separate cards with the Style's own radius and shadow, and a gap.",
+      "description": "A Grid card is a cell of one ruled table in every Style: flat, with no corner and no shadow, sharing its hairlines with its neighbours. The kept bar and the kept strip open it above the stored picture, then the title and the byline. On hover its edge darkens to the control line and it never lifts; the open card takes the soft tint and the accent-ink edge. Every other Style keeps separate cards with the Style's own radius and shadow, and a gap.",
       "html": "<article class=\"ds-card\" style=\"--kept: 0.5\"><i class=\"ds-card-share\"></i><p class=\"ds-card-strip\"><i class=\"ds-card-mark\"></i>X &middot; @someone &middot; Kept 2 of 4</p><div class=\"ds-card-pic\"></div><p class=\"ds-card-title\">A saved post with a stored picture</p><p class=\"ds-card-byline\">saved today &middot; Databases</p></article>",
       "css": ".ds-card { box-sizing: border-box; display: grid; overflow: hidden; border: 0 solid var(--line); border-width: var(--card-hw); border-radius: var(--card-r); background: var(--surface); box-shadow: var(--card-shadow); padding-bottom: var(--s4); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); --img-ratio: 16 / 10; } .ds-card:hover { outline: var(--hw) solid var(--ctl-line); outline-offset: calc(var(--hw) * -1); } .ds-card:active { background: var(--press); } .ds-card-share { height: 3px; background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept) * 100%) 100% no-repeat; } .ds-card-strip { display: flex; align-items: center; gap: var(--s2); margin: 0; padding: var(--s2) var(--s4); color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); line-height: var(--lh-label); } .ds-card-mark { width: var(--mark); height: var(--mark); border: var(--hw) solid var(--acc); border-radius: var(--r4); background: var(--acc); } .ds-card-pic { aspect-ratio: var(--img-ratio); background: var(--surface-2); } .ds-card-title { margin: var(--s3) var(--s4) 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-strong); letter-spacing: var(--dls); word-spacing: var(--dws); line-height: var(--lh-title); text-wrap: balance; } .ds-card-byline { margin: calc(var(--s1) * var(--k) * 1.5) var(--s4) 0; color: var(--muted); }"
     },
@@ -448,7 +448,7 @@
       },
       {
         "name": "The Lifted Only Rule",
-        "body": "A shadow means the element sits above the page: a floating layer. Rows, Library Grid cards, panes and boxes inside the reader stay flat.",
+        "body": "A shadow means the element sits above the page: a floating layer. Rows, Grid cards, panes and boxes inside the reader stay flat.",
         "section": "elevation"
       }
     ],
@@ -468,7 +468,7 @@
       "**Don't** build a SaaS dashboard: gradient hero cards, number tiles, or icons in coloured circles.",
       "**Don't** fill an area larger than a control with the full accent. Use the soft tint.",
       "**Don't** scroll the app root, and don't use media queries for width. Read `data-bp`.",
-      "**Don't** give List rows, Library Grid cards, panes or reader boxes an elevation shadow."
+      "**Don't** give List rows, Grid cards, panes or reader boxes an elevation shadow."
     ]
   }
 }
