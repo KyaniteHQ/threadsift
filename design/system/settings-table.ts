@@ -1,5 +1,3 @@
-export const GROUPS = ["Reading", "Overall look", "Items, tags and comments"] as const;
-
 const FONTS = [
   { id: "library", label: "Schibsted Grotesk + Commit Mono" },
   { id: "broadsheet", label: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
@@ -28,8 +26,7 @@ interface Setting {
   readonly key: string;
   readonly label: string;
   readonly attribute: `data-${string}`;
-  readonly kind: "segments" | "select" | "swatches";
-  readonly group: (typeof GROUPS)[number] | null;
+  readonly kind: "tiles" | "segments" | "select" | "swatches";
   readonly onPage?: boolean;
   readonly look: boolean;
   readonly default: string;
@@ -48,7 +45,6 @@ export const THEME = setting({
   label: "Theme",
   attribute: "data-theme",
   kind: "segments",
-  group: "Reading",
   look: false,
   default: "light",
   options: [
@@ -65,7 +61,6 @@ export const LAYOUT = setting({
   label: "Layout",
   attribute: "data-layout",
   kind: "segments",
-  group: null,
   look: false,
   default: "list",
   options: [
@@ -79,8 +74,7 @@ export const STYLE = setting({
   onPage: true,
   label: "Style",
   attribute: "data-style",
-  kind: "select",
-  group: "Overall look",
+  kind: "tiles",
   look: true,
   default: "library",
   options: [
@@ -92,13 +86,22 @@ export const STYLE = setting({
 
 export const SETTINGS = [
   LAYOUT,
+  STYLE,
   THEME,
+  setting({
+    key: "accent",
+    label: "Accent",
+    attribute: "data-accent",
+    kind: "swatches",
+    look: true,
+    default: "moss",
+    options: ACCENTS,
+  }),
   setting({
     key: "font",
     label: "Font",
     attribute: "data-font",
     kind: "select",
-    group: "Reading",
     look: true,
     default: "library",
     options: FONTS,
@@ -108,7 +111,6 @@ export const SETTINGS = [
     label: "Text size",
     attribute: "data-size",
     kind: "segments",
-    group: "Reading",
     look: true,
     default: "medium",
     options: [
@@ -122,7 +124,6 @@ export const SETTINGS = [
     label: "Text width",
     attribute: "data-width",
     kind: "segments",
-    group: "Reading",
     look: true,
     default: "medium",
     options: [
@@ -131,29 +132,16 @@ export const SETTINGS = [
       { id: "wide", label: "Wide" },
     ],
   }),
-  STYLE,
-  setting({
-    key: "accent",
-    label: "Accent",
-    attribute: "data-accent",
-    kind: "swatches",
-    group: "Overall look",
-    look: true,
-    default: "moss",
-    options: ACCENTS,
-  }),
   setting({
     key: "density",
     label: "Density",
     attribute: "data-density",
     kind: "segments",
-    group: "Overall look",
     look: true,
     default: "compact",
     options: [
       { id: "compact", label: "Compact" },
       { id: "comfortable", label: "Comfortable" },
-      { id: "roomy", label: "Roomy" },
     ],
   }),
   setting({
@@ -161,53 +149,11 @@ export const SETTINGS = [
     label: "Card images",
     attribute: "data-images",
     kind: "segments",
-    group: "Items, tags and comments",
     look: true,
     default: "on",
     options: [
       { id: "on", label: "On" },
       { id: "off", label: "Off" },
-    ],
-  }),
-  setting({
-    key: "tags",
-    label: "Tag style",
-    attribute: "data-tags",
-    kind: "segments",
-    group: "Items, tags and comments",
-    look: true,
-    default: "dots",
-    options: [
-      { id: "chips", label: "Chips" },
-      { id: "text", label: "Text" },
-      { id: "dots", label: "Dots" },
-    ],
-  }),
-  setting({
-    key: "comments",
-    label: "Comment style",
-    attribute: "data-comments",
-    kind: "segments",
-    group: "Items, tags and comments",
-    look: true,
-    default: "lines",
-    options: [
-      { id: "lines", label: "Indented lines" },
-      { id: "cards", label: "Cards" },
-      { id: "rail", label: "Rail" },
-    ],
-  }),
-  setting({
-    key: "openAs",
-    label: "Open items as",
-    attribute: "data-open-as",
-    kind: "segments",
-    group: "Items, tags and comments",
-    look: false,
-    default: "page",
-    options: [
-      { id: "page", label: "Page" },
-      { id: "sheet", label: "Sheet" },
     ],
   }),
 ] as const;

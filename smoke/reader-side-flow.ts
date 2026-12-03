@@ -224,7 +224,7 @@ async function inSheet(page: Page, steps: () => Promise<void>): Promise<void> {
     ([key, value]) => {
       localStorage.setItem(key, value);
     },
-    [STORAGE_KEY, JSON.stringify({ layout: "grid", openAs: "sheet" })] as const,
+    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
 
   try {

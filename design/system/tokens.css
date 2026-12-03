@@ -12,10 +12,10 @@
    settings table (SETTINGS in design/system/settings-table.ts).
 
    The app's root carries every attribute, built from the settings table:
-   data-layout, data-open-as, data-style, data-theme, data-font, data-size,
-   data-width, data-density, data-comments, data-accent, data-tags and
+   data-layout, data-style, data-theme, data-font, data-size,
+   data-width, data-density, data-accent and
    data-images; and two the app works out: data-reader (pane, page or sheet:
-   from the layout, Open items as and the width) and data-bp (every width
+   from the layout, width and Sheet expansion) and data-bp (every width
    band the app is under: "narrow medium wide full" at 600px). While a List
    pane's handle is dragged, the root also carries data-resizing (rail or
    list). --rail-w and --list-w are the panes' default widths, a clamp that follows
@@ -112,8 +112,9 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
-  --dot: 10px; --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --av: 26px; --ind: 22px; --ind-max: 25%; --media-max: 560px;
+  --dot: 10px; --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
+  --strip-end: 65%;
   --pop-w: 25rem;
   --menu-w: 17rem;
   --dlg-w: 26rem;                     /* a confirmation dialog, such as Delete */
@@ -152,7 +153,7 @@
 /* The look ------------------------------------------------------------ */
 
 /* plain: library */
-:root, .app {
+:root, .app, [data-style] {
   --nh: 180; --nc: 0.005;
   --r1: 2px; --r2: 2px; --r3: 2px; --r4: 2px; --hw: 1px;
   --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
@@ -200,7 +201,6 @@
 /* plain: compact */
 :root, [data-density] { --k: 0.75; --t-body-base: 0.84375rem; --t-title-base: 0.9375rem; }
 [data-density="comfortable"] { --k: 1; --t-body-base: 0.90625rem; --t-title-base: 1.03125rem; }
-[data-density="roomy"] { --k: 1.25; --t-body-base: 0.96875rem; --t-title-base: 1.125rem; }
 
 /* Accent: the hue. Its lightness and chroma come with the theme (--acc-l,
    --acc-c); the colour itself (--acc) is worked out below, on every element that carries
@@ -212,41 +212,13 @@
 [data-accent="iris"] { --ah: 300; }
 [data-accent="teal"] { --ah: 200; }
 
-/* Comment style. --cm-guide is the indent guide drawn left of each reply (the
-   comment tree sizes it by depth) and --cm-guide-x its offset; --cm-pad and --cm-stub-pad pad
-   a kept comment and a context stub; --cm-box, --cm-stub-box, --cm-radius and --cm-bg draw
-   them; --cm-gap is the space between comments; --cm-split is the rule above each new
-   top-level thread and --cm-split-gap the space above it; --cm-av shows the avatar (Rail only).
-   Each option's phone values (under 480px) follow it. */
-/* plain: lines */
-:root, [data-comments] {
+:root {
   --cm-guide: repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--ind)); --cm-guide-x: var(--s1);
   --cm-pad: var(--s3) 0 var(--s3) var(--s3); --cm-stub-pad: var(--s2) 0 var(--s2) var(--s3);
   --cm-box: 0; --cm-stub-box: 0; --cm-radius: 0; --cm-bg: transparent; --cm-gap: 0;
-  --cm-split: var(--hw) solid var(--line); --cm-split-gap: var(--s2); --cm-av: none;
+  --cm-split: var(--hw) solid var(--line); --cm-split-gap: var(--s2);
 }
-[data-comments="cards"] {
-  --cm-guide: none;
-  --cm-pad: var(--s3) var(--s4); --cm-stub-pad: var(--s2) var(--s3);
-  --cm-box: var(--hw) solid var(--line); --cm-stub-box: var(--hw) dashed var(--line-2); --cm-radius: var(--r2); --cm-bg: var(--surface); --cm-gap: var(--s2);
-  --cm-split: 0; --cm-split-gap: 0;
-}
-[data-bp~="phone"][data-comments="cards"] { --cm-pad: var(--s3); }
-[data-comments="rail"] {
-  --cm-guide: repeating-linear-gradient(to right, transparent 0 calc(var(--av) / 2 - 1px), var(--line-2) calc(var(--av) / 2 - 1px) calc(var(--av) / 2), transparent calc(var(--av) / 2) var(--ind));
-  --cm-guide-x: 0px;
-  --cm-pad: var(--s3) 0 var(--s3) calc(var(--av) + var(--s3)); --cm-stub-pad: var(--s2) 0 var(--s2) calc(var(--av) + var(--s3));
-  --cm-split: 0; --cm-split-gap: 0; --cm-av: grid;
-}
-[data-bp~="phone"][data-comments="rail"] { --cm-pad: var(--s3) 0 var(--s3) calc(var(--av) + var(--s2)); --cm-stub-pad: var(--s2) 0 var(--s2) calc(var(--av) + var(--s2)); }
 
-/* Tag style: dots (a coloured dot before the name), text ("#name") or chips.
-   --tag-pad and --tag-pad-y pad a chip around its name, and --tag-gap is the space between a
-   dot and the name. */
-/* plain: dots */
-:root, [data-tags] { --tag-dot: inline-block; --tag-mark: none; --tag-gap: var(--s1); --tag-pad: 0px; --tag-pad-y: 0px; --tag-box: 0; --tag-bg: transparent; --tag-fg: var(--muted); }
-[data-tags="text"] { --tag-dot: none; --tag-mark: '#'; --tag-gap: 0px; }
-[data-tags="chips"] { --tag-dot: none; --tag-pad: var(--s2); --tag-pad-y: calc(var(--s1) / 2); --tag-box: var(--hw) solid var(--line); --tag-bg: var(--surface-2); --tag-fg: var(--text); }
 [data-tag="0"] { --tag-h: 20; }
 [data-tag="1"] { --tag-h: 60; }
 [data-tag="2"] { --tag-h: 105; }
@@ -359,7 +331,7 @@
   --display-x: 1;
 }
 .app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --dot-hit: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; --av: 22px; }
+.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --dot-hit: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
 
 /* Styles -------------------------------------------------------------- */
 [data-style="broadsheet"] {

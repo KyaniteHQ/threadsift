@@ -191,7 +191,7 @@ export async function readerMotion(page: Page): Promise<void> {
     ([key, value]) => {
       localStorage.setItem(key, value);
     },
-    [STORAGE_KEY, JSON.stringify({ layout: "grid", openAs: "sheet" })] as const,
+    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
   await page.goto("/");
 

@@ -254,3 +254,5 @@ export function scoreLabel(score: number, source: Source): string {
 export function isSameHandle(first: string | null, second: string | null): boolean {
   return first !== null && second !== null && first.toLowerCase() === second.toLowerCase();
 }
+
+export const EXPAND_READER = "Open in full-page reader";

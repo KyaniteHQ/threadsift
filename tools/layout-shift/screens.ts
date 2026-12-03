@@ -26,8 +26,7 @@ const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 
 const VARIANTS = {
   list: { layout: "list" },
-  "grid-page": { layout: "grid", openAs: "page" },
-  "grid-sheet": { layout: "grid", openAs: "sheet" },
+  grid: { layout: "grid" },
   "list-broadsheet-font": { layout: "list", font: "broadsheet" },
   "list-broadsheet": { ...choose(DEFAULTS, "style", "broadsheet"), layout: "list", theme: "sepia" },
 } as const;
@@ -72,13 +71,12 @@ type ItemPath = (key: string) => string;
 
 const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/", "library"),
-  screen("grid-page", "/", "library"),
+  screen("grid", "/", "library"),
   screen("list", item("four-bay"), "Reader, Reddit thread"),
   screen("list", item("ups"), "Reader, article with a picture"),
   screen("list", item("local-first"), "Reader, X post"),
-  screen("grid-page", item("four-bay"), "Reader, Reddit thread"),
-  screen("grid-sheet", item("four-bay"), "Reader, Reddit thread"),
-  screen("grid-sheet", item("ups"), "Reader, article with a picture"),
+  screen("grid", item("four-bay"), "Reader, Reddit thread"),
+  screen("grid", item("ups"), "Reader, article with a picture"),
   screen("list", "/topics", "Index"),
   screen("list", "/topics/home%20servers", "Topic page"),
   screen("list", "/highlights", "Highlights page"),
@@ -95,18 +93,17 @@ const loads = (item: ItemPath): readonly Screen[] => [
 
 const flows = (item: ItemPath): readonly Screen[] => [
   screen("list", "/", "open and close an Item", openAndClose("list")),
-  screen("grid-page", "/", "open and close an Item", openAndClose("grid-page")),
-  screen("grid-sheet", "/", "open and close an Item", openAndClose("grid-sheet")),
+  screen("grid", "/", "open and close an Item", openAndClose("grid")),
   screen("list", "/", "filter and search", filterAndSearch),
-  screen("grid-page", "/", "filter and search", filterAndSearch),
+  screen("grid", "/", "filter and search", filterAndSearch),
   screen("list", "/", "Paste", paste("list")),
-  screen("grid-sheet", "/", "Paste", paste("grid-sheet")),
+  screen("grid", "/", "Paste", paste("grid")),
   screen("list", "/", "change Layout", changeLayout),
-  screen("list", "/", "change Look settings on the library", changeLook),
-  screen("list", item("four-bay"), "change Look settings in the Reader", changeLook),
+  screen("list", "/", "change Look settings on the library", changeLook(".mh-row")),
+  screen("list", item("four-bay"), "change Look settings in the Reader", changeLook(".rd-bar")),
   screen("list", item("four-bay"), "Reader actions", readerActions),
-  screen("grid-sheet", item("four-bay"), "Reader actions", readerActions),
-  screen("grid-page", item("four-bay"), "focus in the Reader bar", focusInReaderBar),
+  screen("grid", item("four-bay"), "Reader actions", readerActions),
+  screen("grid", item("four-bay"), "focus in the Reader bar", focusInReaderBar),
   screen("list", "/settings", "Settings actions", settingsActions),
   screen("list", "/import", "Import run", importRun),
   screen("list", "/highlights", "Highlights page actions", highlightsActions),

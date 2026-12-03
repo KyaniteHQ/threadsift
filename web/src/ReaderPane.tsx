@@ -47,7 +47,7 @@ export function ReaderPane({
   const slot = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const arrivals = useNewArrivals();
-  const panel = useHeldPanelState(item === null || look.reader === "pane" ? null : String(item.id));
+  const panel = useHeldPanelState(item === null ? null : String(item.id));
 
   if (item === null || Reader === null) return <Placeholder />;
 

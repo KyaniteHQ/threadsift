@@ -94,13 +94,13 @@ export async function capture(
     ...choose(DEFAULTS, "style", shot.style),
     theme,
     layout: shot.layout,
-    openAs: "page",
   });
 
   try {
     await page.goto(`${instance.base}${shot.path(ids)}`);
     await settled();
     if (shot.jumpToComments) {
+      await page.getByRole("button", { name: "Open in full-page reader" }).click();
       await page.getByRole("button", { name: /^Comments/u }).click();
       await scrollEnded();
       await settled();
@@ -123,7 +123,7 @@ export async function keepHighlights(
     rig,
     instance,
     { width: 1280, height: 800 },
-    { theme: "light", layout: "list", openAs: "page", style: "library" },
+    { theme: "light", layout: "list", style: "library" },
   );
 
   try {
