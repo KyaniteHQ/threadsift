@@ -50,7 +50,7 @@ A key that no Topic has and no `topic-merge` Pin holds answers 404. A key held o
 - The Topic has an Item with a Digest.
 - No `topic_overview` job that is not `done` names the Topic (`jobs.topic_id`).
 
-The batch picks the owner of the new job inside one SQL subquery (the lowest-id Item with a Digest in the Topic), and both the guard and the job insert use it, because an owner picked before the batch could leave the Topic in between. After the guard, the batch inserts the job and clears the failure marker.
+The batch picks the owner of the new job inside one SQL subquery (the Topic's Item with a Digest, newest `saved_at`, then `id`), and both the guard and the job insert use it, because an owner picked before the batch could leave the Topic in between. After the guard, the batch inserts the job and clears the failure marker.
 
 When the guard fails, `startOverview` reads the Provider, the owner and the open run once and returns one of four answers.
 

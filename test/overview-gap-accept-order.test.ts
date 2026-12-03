@@ -31,8 +31,8 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     made = await pasteTopics(instance, {
       Elsewhere: ["e1"],
       Moving: ["m1", "m2"],
-      Origin: ["o1"],
       Arrival: ["r1"],
+      Origin: ["o1"],
       Queueing: ["q1", "q2"],
       "Single call": ["s1", "s2"],
     });
@@ -49,7 +49,7 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     );
   };
 
-  it("starts the run for the remaining Item when another Item moved to another Topic, and opens none for the other Topic", async () => {
+  it("starts the run for the Topic's current newest Item when the newest Item moved to another Topic, and opens none for the other Topic", async () => {
     const [older, newest] = made["Moving"] ?? [];
 
     assert.ok(older !== undefined && newest !== undefined);
@@ -65,13 +65,13 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     assert.deepEqual(gapRows(instance), []);
   });
 
-  it("starts a run for the Topic when its lowest-id Item arrived with a run still open for its old Topic, and leaves that run on the old Topic", async () => {
+  it("starts a run for the Topic when its newest Item arrived with a run still open for its old Topic, and leaves that run on the old Topic", async () => {
     const [arriving] = made["Origin"] ?? [];
 
     assert.ok(arriving !== undefined);
     queueOverview(instance, arriving);
     instance.database.exec(
-      "update items set topic_id = (select id from topics where name = 'Arrival') where id = ?",
+      "update items set topic_id = (select id from topics where name = 'Arrival'), saved_at = 9999999999999 where id = ?",
       arriving,
     );
 
@@ -100,10 +100,10 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     removeProposals(instance);
   });
 
-  it("clears the failure marker, starts one run for the lowest-id Item and deletes the row", async () => {
-    const [first] = made["Single call"] ?? [];
+  it("clears the failure marker, starts one run for the newest Item and deletes the row", async () => {
+    const [, newest] = made["Single call"] ?? [];
 
-    assert.ok(first !== undefined);
+    assert.ok(newest !== undefined);
     storePage(instance, "Single call", { builtFrom: [], failure: "gave-up" });
 
     const id = proposeGap(instance, "Single call");
@@ -111,7 +111,7 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     const answer = await accept(instance, id);
 
     assert.equal(answer.status, 200);
-    assert.deepEqual(jobOwners(instance), [...owners, first]);
+    assert.deepEqual(jobOwners(instance), [...owners, newest]);
     assert.equal(failureOf(instance, "Single call"), null);
     assert.deepEqual(
       gapRows(instance).filter((row) => row.id === id),
