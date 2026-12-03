@@ -93,6 +93,11 @@ fieldset.fl-g {
   column-gap: min(var(--grid-gap), var(--s4));
 }
 
+.reader-surface,
+.reader-surface > div {
+  display: contents;
+}
+
 dialog.sheet {
   position: fixed;
   inset: 0;

@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
 
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { ReadStateRequestSchema } from "../src/core/contract/item-route-wire.ts";
@@ -18,7 +18,7 @@ import {
   THREAD_LINK,
   THREAD_TITLE,
 } from "./reader-items.ts";
-import { MOTION_ITEM, closeScrolledSheet, motionOf, watchMotion } from "./reader-motion-flow.ts";
+import { MOTION_ITEM, checkGridSheet, motionOf, watchMotion } from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -191,7 +191,7 @@ export async function readerMotion(page: Page): Promise<void> {
     ([key, value]) => {
       localStorage.setItem(key, value);
     },
-    [STORAGE_KEY, JSON.stringify({ layout: "grid", openAs: "sheet" })] as const,
+    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
   await page.goto("/");
 
@@ -221,8 +221,7 @@ export async function readerMotion(page: Page): Promise<void> {
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reduced = await motionOf(page, () => card.click(), 1);
-  await test.step("focusing Close keeps the Sheet scrolled and closing it preserves the saved reading place", () =>
-    closeScrolledSheet(page, id));
+  await checkGridSheet(page, id, card);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   expect(

@@ -187,15 +187,15 @@ _Avoid_: Import (of a zip), recovery, migration
 ### Settings
 
 **Layout**:
-How the library lists Items: List (filters, Item list and Reader as three panes) or Grid (a card grid).
+How the library lists Items: List (filters, Item list and Reader as three panes) or Grid (a card grid). The owner switches Layout beside the search field.
 _Avoid_: View mode
 
-**Reader style**:
-How Grid opens an Item: Page (full page) or Sheet (a centred sheet over the dimmed grid); the setting is labelled "Open items as".
-_Avoid_: Open mode, modal
+**Sheet**:
+The Reader that opens over the Grid from 1080px wide. Its expand button opens the same Item as a full page. Below 1080px, Grid opens the page directly.
+_Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Density, Comment style, Accent, Tag style and Card images.
+The settings that change only appearance: Style, Font, Text size, Text width, Density, Accent and Card images.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -203,5 +203,5 @@ One of three materials for the same components: Library, Broadsheet or Workbench
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that returns every Look setting to its default and leaves Layout, Reader style and Theme alone.
+The action that returns every Look setting to its default and preserves Layout and Theme.
 _Avoid_: Reset settings, restore defaults
