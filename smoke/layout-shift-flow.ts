@@ -1,6 +1,14 @@
-import { type Browser, type Page, expect } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  expect,
+} from "@playwright/test";
 
 import { ADD_LABEL, NOTICES, PASTE_LABEL } from "../web/src/text.ts";
+import { watchContext } from "./document-checks.ts";
+import { afterTwoFrames } from "./reader-side-items.ts";
 import { PHONE } from "./screen-checks.ts";
 
 const SLOW_4G = {
@@ -18,62 +26,74 @@ interface LayoutShift extends PerformanceEntry {
   readonly sources: readonly { readonly node: Node | null }[];
 }
 
-async function shiftsOn(page: Page, screen: string): Promise<string[]> {
-  await expect(page.getByRole("heading").first()).toBeVisible();
-  await page.waitForLoadState("networkidle");
+type ShiftsOn = (page: Page, screen: string, arrived: Locator) => Promise<string[]>;
 
-  return page.evaluate(
-    async ({ name, limit }) => {
-      await document.fonts.ready;
+async function watchShifts(context: BrowserContext): Promise<ShiftsOn> {
+  const shifts: string[] = [];
 
-      const observer = new PerformanceObserver(() => {});
+  await context.addInitScript(
+    (report: (value: number, moved: string) => void) => {
+      new PerformanceObserver((list) => {
+        const entries = list
+          .getEntries()
+          .filter(
+            (entry): entry is LayoutShift =>
+              "value" in entry && "hadRecentInput" in entry && "sources" in entry,
+          );
 
-      observer.observe({ type: "layout-shift", buffered: true });
-
-      const entries = observer.takeRecords();
-
-      observer.disconnect();
-
-      return entries
-        .filter((entry): entry is LayoutShift => "hadRecentInput" in entry)
-        .filter((entry) => !entry.hadRecentInput && entry.value > limit)
-        .map((entry) => {
+        for (const entry of entries) {
           const node = entry.sources[0]?.node;
           const moved = node instanceof Element ? node : node?.parentElement;
 
-          return `${name}: ${entry.value.toFixed(4)} ${moved?.className ?? ""}`;
-        });
+          if (!entry.hadRecentInput) report(entry.value, moved?.className ?? "");
+        }
+      }).observe({ type: "layout-shift", buffered: true });
     },
-    { name: screen, limit: LIMIT },
+    (value: number, moved: string) => {
+      if (value > LIMIT) shifts.push(`${value.toFixed(4)} ${moved}`);
+    },
+    { exposeFunctions: true },
   );
+
+  return async (page, screen, arrived) => {
+    await expect(arrived.first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await afterTwoFrames(page);
+
+    return shifts.splice(0).map((shift) => `${screen}: ${shift}`);
+  };
 }
 
-async function refusedPaste(page: Page): Promise<void> {
-  const card = page.locator(".paste-card").filter({ hasText: NOTICES.invalid });
-
+async function refusedPaste(page: Page): Promise<Locator> {
   await page.getByRole("textbox", { name: PASTE_LABEL }).fill("not a link");
   await page.getByRole("button", { name: ADD_LABEL }).click();
-  await expect(card).toBeVisible();
+
+  return page.locator(".paste-card").filter({ hasText: NOTICES.invalid });
 }
 
-async function hrefOf(page: Page, link: string): Promise<string> {
-  return (await page.locator(link).first().getAttribute("href")) ?? "";
-}
+async function addressOf(link: Locator, expected: RegExp): Promise<string> {
+  await expect(link).toHaveAttribute("href", expected);
 
-async function shiftsAt(page: Page, screen: string, address: string): Promise<string[]> {
-  await page.goto(address);
+  const address = await link.getAttribute("href");
 
-  return shiftsOn(page, screen);
+  if (address === null) throw new Error("The link lost its address");
+
+  return address;
 }
 
 export async function noLayoutShift(page: Page, browser: Browser): Promise<void> {
   const context = await browser.newContext({
     baseURL: new URL(page.url()).origin,
-    storageState: await page.context().storageState(),
+    storageState: { cookies: await page.context().cookies(), origins: [] },
     viewport: PHONE,
   });
 
   try {
+    const expectNoViolations = await watchContext(context);
+    const shiftsOn = await watchShifts(context);
     const phone = await context.newPage();
     const network = await context.newCDPSession(phone);
 
@@ -81,18 +101,34 @@ export async function noLayoutShift(page: Page, browser: Browser): Promise<void>
     await network.send("Network.setCacheDisabled", { cacheDisabled: true });
     await network.send("Network.emulateNetworkConditions", SLOW_4G);
     await phone.goto("/");
+    await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
 
-    const item = await hrefOf(phone, "article.it a");
+    const library = await shiftsOn(phone, "library", phone.locator("article.it"));
+    const item = await addressOf(phone.locator("article.it a.it-open").first(), /^\/items\/\d+$/u);
+    const paste = await shiftsOn(phone, "refused Paste", await refusedPaste(phone));
 
-    await refusedPaste(phone);
+    await phone.goto("/topics");
 
-    const library = await shiftsOn(phone, "library and a refused Paste");
-    const index = await shiftsAt(phone, "Index", "/topics");
-    const topic = await shiftsAt(phone, "Topic page", await hrefOf(phone, ".ix-it a"));
-    const settings = await shiftsAt(phone, "Settings", "/settings");
-    const reader = await shiftsAt(phone, "Reader", item);
+    const index = await shiftsOn(phone, "Index", phone.locator("article.ix-it"));
 
-    expect([...library, ...index, ...topic, ...settings, ...reader]).toEqual([]);
+    await phone.goto(await addressOf(phone.locator(".ix-it a").first(), /^\/topics\/./u));
+
+    const topic = await shiftsOn(phone, "Topic page", phone.locator("article.rl-row[data-read]"));
+
+    await phone.goto("/settings");
+
+    const settings = await shiftsOn(
+      phone,
+      "Settings",
+      phone.locator('main.st-main[aria-busy="false"] h2'),
+    );
+
+    await phone.goto(item);
+
+    const reader = await shiftsOn(phone, "Reader", phone.locator(".rd-nt"));
+
+    expect([...library, ...paste, ...index, ...topic, ...settings, ...reader]).toEqual([]);
+    await expectNoViolations(phone);
   } finally {
     await context.close();
   }

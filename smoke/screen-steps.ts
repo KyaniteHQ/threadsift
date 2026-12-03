@@ -9,6 +9,6 @@ export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);
-  await test.step("at 390px on a slow connection with the cache off, the library with a refused Paste that shows its card, the Index, a Topic page, Settings and the Reader each settle with no layout shift above 0.001 that no press caused", () =>
+  await test.step("at 390px on a slow connection with the cache off, the library with a refused Paste that shows its card, the Index, a Topic page, Settings and the Reader each settle with no layout shift above 0.001 later than 500 ms after a press", () =>
     noLayoutShift(page, browser));
 }
