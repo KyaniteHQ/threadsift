@@ -316,16 +316,19 @@ a.btn { text-decoration: none; }
 }
 [data-layout="list"] .it-media { align-self: start; width: var(--thumb); height: var(--thumb); margin-top: calc(var(--s1) * var(--k)); border-radius: var(--r1); }
 
-[data-layout="grid"] .it { grid-template-columns: var(--s4) minmax(0, 1fr) var(--s4); grid-template-areas: "share share share" ". meta ." "media media media" ". title ." ". byline ." ". note ."; align-content: start; padding-bottom: var(--s4); overflow: clip; border: 0 solid var(--line); border-width: var(--card-hw); border-radius: var(--card-r); background: var(--surface); box-shadow: var(--card-shadow); }
+[data-layout="grid"] .items > li, [data-layout="grid"] .items > li > .it { display: grid; grid-row: span 6; grid-template-rows: subgrid; }
+[data-layout="grid"] .it { grid-template-columns: var(--s4) minmax(0, 1fr) var(--s4); grid-template-areas: "share share share" ". meta ." "media media media" ". title ." ". byline ." ". note ."; padding-bottom: var(--s4); overflow: clip; border: 0 solid var(--line); border-width: var(--card-hw); border-radius: var(--card-r); background: var(--surface); box-shadow: var(--card-shadow); }
 [data-layout="grid"] .it-strip { padding-block: max(var(--s2), var(--dot-room)); }
 [data-layout="grid"] .it-title { margin-top: var(--s1); }
-[data-layout="grid"] .it:has(> .it-media:not(.it-tile)) .it-title { margin-top: var(--s3); }
+[data-layout="grid"] .it-end { display: contents; }
+[data-layout="grid"] .it-byline { grid-area: byline; align-content: end; }
+[data-layout="grid"] .it-fail { grid-area: note; }
 [data-layout="grid"] .it:hover { outline: var(--hw) solid var(--ctl-line); outline-offset: calc(var(--hw) * -1); }
 @media (forced-colors: none) { [data-layout="grid"] .it:has(.it-open:active) { background: var(--press); } }
 [data-layout="grid"] .it.open, [data-layout="grid"] .it.open:hover { background: var(--acc-soft); box-shadow: inset 0 0 0 1px var(--acc-ink), var(--card-shadow); }
 @media (forced-colors: none) { [data-layout="grid"] .it.open:has(.it-open:active) { background: var(--press-soft); } }
 @media (forced-colors: active) { [data-layout="grid"] .it.open { border: 3px solid Highlight; } }
-[data-layout="grid"] .it-media { aspect-ratio: var(--img-ratio); }
+[data-layout="grid"] .it-media { aspect-ratio: var(--img-ratio); margin-bottom: var(--s2); }
 [data-layout="grid"] .it-tile { display: none; }
 [data-layout="grid"] .lib .it-meta { margin-top: var(--s4); }
 [data-layout="grid"] .it-proc { border-style: dashed; box-shadow: none; }
