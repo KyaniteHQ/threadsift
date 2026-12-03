@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { STORAGE_KEY } from "../design/system/settings.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
@@ -37,10 +38,10 @@ export async function gridRows(page: Page): Promise<void> {
   await sequence(["library", "broadsheet", "workbench"], async (style) => {
     await sequence(["on", "off"], async (images) => {
       await page.evaluate(
-        (settings) => {
-          localStorage.setItem("threadsift.settings", JSON.stringify(settings));
+        ([key, settings]) => {
+          localStorage.setItem(key, settings);
         },
-        { layout: "grid", style, font: style, images },
+        [STORAGE_KEY, JSON.stringify({ layout: "grid", style, font: style, images })] as const,
       );
       await page.goto("/");
       await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
