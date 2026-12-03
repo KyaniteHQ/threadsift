@@ -6,28 +6,32 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { digests, items } from "../../../core/kernel/schema.ts";
-import { hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
-import { openingOverview, overviewOpened } from "./topic-overview-run.ts";
+import { digests } from "../../../core/kernel/schema.ts";
+import { hasOpenOverview, openOverviewJob, overviewOwner } from "./topic-coverage.ts";
+import { openingOverview } from "./topic-departure.ts";
+import { overviewOpened } from "./topic-overview-run.ts";
 
 type OverviewStart =
   | { readonly kind: "started" | "no-provider" | "no-items" | "stale" }
   | { readonly kind: "open"; readonly jobId: number }
   | Closed;
 
-function newestOwner(topicId: number): SQL {
-  return sql`(select owner.id from ${items} as owner join ${digests} as kept on kept.item_id = owner.id where owner.topic_id = ${topicId} order by owner.saved_at desc, owner.id desc limit 1)`;
+function digestedOwner(topicId: number): SQL {
+  return overviewOwner(
+    topicId,
+    sql`exists (select 1 from ${digests} where ${digests.itemId} = member.id)`,
+  );
 }
 
 function overviewStartable(topicId: number): SQL {
-  return sql`${providerSet()} and ${newestOwner(topicId)} is not null and not ${hasOpenOverview(topicId)}`;
+  return sql`${providerSet()} and ${digestedOwner(topicId)} is not null and not ${hasOpenOverview(topicId)}`;
 }
 
 async function refusalOf(ports: JobPorts, topicId: number): Promise<OverviewStart> {
   const [facts] = await ports.db
     .select({
       provider: sql<number>`${providerSet()}`,
-      owner: sql<number | null>`${newestOwner(topicId)}`,
+      owner: sql<number | null>`${digestedOwner(topicId)}`,
       openJob: sql<number | null>`${openOverviewJob(topicId)}`,
     })
     .from(sql`(select 1)`);
@@ -53,7 +57,11 @@ export async function startOverview(
     return await whileOpen(async (): Promise<OverviewStart> => {
       const written = await heldBatch(
         db,
-        [openingOverview(db, newestOwner(topicId)), ...after, overviewOpened(db, topicId)] as const,
+        [
+          openingOverview(db, digestedOwner(topicId)),
+          ...after,
+          overviewOpened(db, topicId),
+        ] as const,
         sql`${overviewStartable(topicId)} and ${when}`,
       );
 

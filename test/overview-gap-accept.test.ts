@@ -43,7 +43,7 @@ describe("Accept of an overview-gap row", () => {
 
   after(() => instance.close());
 
-  it("starts one run owned by the Topic's newest Item with a Digest, deletes the row, and the run reaches no model and its task fails as unreachable", async () => {
+  it("starts one run owned by the Topic's lowest-id Item with a Digest, deletes the row, and the run reaches no model and its task fails as unreachable", async () => {
     const [first, newest] = made["Started"] ?? [];
 
     assert.ok(first !== undefined && newest !== undefined);
@@ -56,7 +56,7 @@ describe("Accept of an overview-gap row", () => {
     const answer = await accept(instance, id);
 
     assert.deepEqual([answer.status, answer.body], [200, JSON.stringify({ state: "done" })]);
-    assert.deepEqual(jobOwners(instance), [newest]);
+    assert.deepEqual(jobOwners(instance), [first]);
     assert.deepEqual(gapRows(instance), []);
     assert.equal((await accept(instance, id)).status, 404);
 

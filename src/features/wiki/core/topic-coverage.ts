@@ -6,6 +6,10 @@ import { digests, items, jobs, topicPages, topics } from "../../../core/kernel/s
 
 type TopicRef = number | Readonly<SQLWrapper>;
 
+export function overviewOwner(topicId: TopicRef, eligible: SQL = sql`1`): SQL {
+  return sql`(select min(member.id) from ${items} as member where member.topic_id = ${topicId} and ${eligible})`;
+}
+
 function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
 }

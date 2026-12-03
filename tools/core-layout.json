@@ -93,11 +93,11 @@
       "proposal-job.ts",
       "proposal-kinds.ts",
       "scheduled-claim.ts",
+      "topic-departure.ts",
       "topic-index.ts",
       "topic-lookup.ts",
       "topic-overview-job.ts",
-      "topic-overview-kind.ts",
-      "topic-overview-run.ts"
+      "topic-overview-kind.ts"
     ],
     "github": [
       "github-api-wire.ts",

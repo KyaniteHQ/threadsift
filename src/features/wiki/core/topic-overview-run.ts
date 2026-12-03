@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, and, eq, isNotNull, notExists, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, and, eq, notExists, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { type SubqueryWithSelection, alias } from "drizzle-orm/sqlite-core";
 
@@ -10,41 +10,8 @@ import { jobIsOpen, opening } from "../../../core/kernel/job-rows.ts";
 import { jobIs, jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { aiTasks, items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
-import { coverageGaps, hasBuiltItem, openOverviewJob, removedItemIds } from "./topic-coverage.ts";
+import { coverageGaps, overviewOwner } from "./topic-coverage.ts";
 import { overviewContextField } from "./topic-overview-context.ts";
-
-export function openingOverview(
-  db: Database,
-  itemId: number | Readonly<SQLWrapper>,
-  when: SQL = sql`1`,
-) {
-  return opening(db, {
-    kind: "topic_overview",
-    address: sql`${items.originalUrl}`,
-    now: Date.now(),
-    where: and(eq(items.id, itemId), isNotNull(items.topicId), providerSet(), when) ?? sql`0`,
-    topicId: sql`${items.topicId}`,
-  });
-}
-
-export function departingOverview(db: Database, itemId: number, nextKey?: string) {
-  const topic = sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
-  const leaving =
-    nextKey === undefined
-      ? sql`1`
-      : sql`${topic} <> (select id from ${topics} where key = ${nextKey})`;
-  const remaining = sql`(select min(member.id) from ${items} as member where member.topic_id = ${topic} and member.id <> ${itemId})`;
-  return [
-    db
-      .delete(topicPages)
-      .where(and(eq(topicPages.topicId, topic), leaving, sql`${remaining} is null`)),
-    openingOverview(
-      db,
-      remaining,
-      sql`${leaving} and (${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)})) and ${openOverviewJob(topic, nextKey === undefined ? itemId : undefined)} is null`,
-    ),
-  ] as const;
-}
 
 export function continuingOverview(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
   return opening(db, {
@@ -53,7 +20,7 @@ export function continuingOverview(db: Database, topicId: number, when: Readonly
     now: Date.now(),
     where:
       and(
-        sql`${items.id} = (select min(member.id) from ${items} as member where member.topic_id = ${topicId})`,
+        sql`${items.id} = ${overviewOwner(topicId)}`,
         providerSet(),
         coverageGaps(topicId),
         when,
