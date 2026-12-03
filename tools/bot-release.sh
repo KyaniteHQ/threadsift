@@ -74,6 +74,14 @@ sums_at() {
   git -C "$root" show "$1:bot/SHA256SUMS"
 }
 
+fetch_tag() {
+  local depth=()
+  if [[ "$(git -C "$root" rev-parse --is-shallow-repository)" == true ]]; then
+    depth=(--depth=1)
+  fi
+  git -C "$root" fetch --quiet --no-tags "${depth[@]}" origin "$1"
+}
+
 released_tag() {
   local tag status=0
   tag="$(pinned TAG)"
@@ -84,7 +92,7 @@ released_tag() {
   git -C "$root" ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1 || status=$?
   case "$status" in
     0)
-      git -C "$root" fetch --quiet --depth=1 origin "refs/tags/$tag:refs/tags/$tag" > /dev/null 2>&1 || status=$?
+      fetch_tag "refs/tags/$tag:refs/tags/$tag" > /dev/null 2>&1 || status=$?
       ;;
     2)
       return 0
@@ -161,7 +169,7 @@ case "$mode" in
       2) echo "the bot release $tag that this Instance expects is not tagged on origin; push the tag before releasing the Instance" >&2; exit 1 ;;
       *) echo "could not look up the tag $tag on origin (git exit $status), so the release state is unknown" >&2; exit 1 ;;
     esac
-    git -C "$root" fetch --quiet --depth=1 origin "refs/tags/$tag" > /dev/null 2>&1 || { echo "could not fetch the tag $tag from origin" >&2; exit 1; }
+    fetch_tag "refs/tags/$tag" > /dev/null 2>&1 || { echo "could not fetch the tag $tag from origin" >&2; exit 1; }
     [[ "$(manifest_hash_at FETCH_HEAD)" == "$(manifest_hash)" ]] || { echo "the tag $tag on origin holds other released files than bot/RELEASE.sha256 names" >&2; exit 1; }
     ;;
   *)
