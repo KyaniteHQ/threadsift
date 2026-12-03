@@ -104,7 +104,7 @@ export function Sheet({
     [host],
   );
   return (
-    <>
+    <div className="reader-surface">
       <div className="reader-surface" ref={modal ? undefined : attach} />
       <dialog ref={dialog} className="sheet" aria-labelledby={modal ? titleId : undefined}>
         <div className="reader-surface" ref={modal ? attach : undefined} />
@@ -116,6 +116,6 @@ export function Sheet({
         ) : null}
       </dialog>
       {createPortal(children, host)}
-    </>
+    </div>
   );
 }
