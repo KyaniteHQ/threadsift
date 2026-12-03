@@ -1,9 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 
+import { departingOverview } from "../../features/wiki/core/topic-overview-run.ts";
 import { itemFilesPrefix } from "../contract/file-keys.ts";
 import { logFailure } from "../kernel/failure-log.ts";
 import { listedKeys } from "../kernel/file-pages.ts";
 import type { FileStore } from "../kernel/file-store.ts";
+import { enqueueRows } from "../kernel/job-rows.ts";
 import { wokenBotWaits } from "../kernel/job-waiting.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { items } from "../kernel/schema.ts";
@@ -19,17 +21,13 @@ async function deleteFilesQuietly(files: FileStore, itemId: number): Promise<voi
   }
 }
 
-function rowsOfLast(results: readonly unknown[]): number {
-  const last = results.at(-1);
-
-  return Array.isArray(last) ? last.length : 0;
-}
-
 export async function deleteItem(
-  { db, files }: Readonly<Pick<Ports, "db" | "files">>,
+  ports: Readonly<Pick<Ports, "db" | "files" | "jobs">>,
   id: number,
 ): Promise<boolean> {
-  const results = await db.batch([
+  const { db, files } = ports;
+  const [, opened, ...rest] = await db.batch([
+    ...departingOverview(db, id),
     ...STALE.itemDeleted(db, id),
     wokenBotWaits(db, {
       moved: { kind: "library" },
@@ -37,10 +35,12 @@ export async function deleteItem(
       when: sql`exists (select 1 from ${items} where ${items.id} = ${id})`,
     }),
     db.delete(items).where(eq(items.id, id)).returning({ id: items.id }),
-  ]);
+  ] as const);
 
-  if (rowsOfLast(results) === 0) return false;
+  const deleted = rest.at(-1);
+  if (!Array.isArray(deleted) || deleted.length === 0) return false;
 
+  await enqueueRows(ports, opened);
   await deleteFilesQuietly(files, id);
 
   return true;

@@ -96,7 +96,8 @@
       "topic-index.ts",
       "topic-lookup.ts",
       "topic-overview-job.ts",
-      "topic-overview-kind.ts"
+      "topic-overview-kind.ts",
+      "topic-overview-run.ts"
     ],
     "github": [
       "github-api-wire.ts",

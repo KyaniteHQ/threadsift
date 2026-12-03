@@ -10,6 +10,10 @@ function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
 }
 
+export function hasBuiltItem(topicId: TopicRef, itemId: number): SQL {
+  return sql`exists (select 1 from ${builtFrom(topicId)} as built where json_extract(built.value, '$.item') = ${itemId})`;
+}
+
 export function notBuiltFrom(
   topicId: TopicRef,
   itemId: Readonly<SQLWrapper>,
@@ -69,8 +73,8 @@ export function digestedCount(topicId: TopicRef): SQL {
   return sql`(select count(*) from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} and ${providerMayRead(sql`member.id`)})`;
 }
 
-export function openOverviewJob(topicId: TopicRef): SQL {
-  return sql`(select open_overview.id from ${jobs} as open_overview where open_overview.kind = 'topic_overview' and ${jobOpen(sql`open_overview.state`)} and open_overview.topic_id = ${topicId} order by open_overview.id limit 1)`;
+export function openOverviewJob(topicId: TopicRef, excludingOwner?: number): SQL {
+  return sql`(select open_overview.id from ${jobs} as open_overview where open_overview.kind = 'topic_overview' and ${jobOpen(sql`open_overview.state`)} and open_overview.topic_id = ${topicId} ${excludingOwner === undefined ? sql`` : sql`and open_overview.item_id <> ${excludingOwner}`} order by open_overview.id limit 1)`;
 }
 
 export function hasOpenOverview(topicId: TopicRef): SQL {
