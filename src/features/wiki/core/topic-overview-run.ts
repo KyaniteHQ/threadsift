@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, and, eq, isNotNull, notExists, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, and, eq, notExists, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { type SubqueryWithSelection, alias } from "drizzle-orm/sqlite-core";
 
@@ -10,18 +10,8 @@ import { jobIsOpen, opening } from "../../../core/kernel/job-rows.ts";
 import { jobIs, jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { aiTasks, items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
-import { coverageGaps } from "./topic-coverage.ts";
+import { coverageGaps, overviewOwner } from "./topic-coverage.ts";
 import { overviewContextField } from "./topic-overview-context.ts";
-
-export function openingOverview(db: Database, itemId: number | Readonly<SQLWrapper>) {
-  return opening(db, {
-    kind: "topic_overview",
-    address: sql`${items.originalUrl}`,
-    now: Date.now(),
-    where: and(eq(items.id, itemId), isNotNull(items.topicId), providerSet()) ?? sql`0`,
-    topicId: sql`${items.topicId}`,
-  });
-}
 
 export function continuingOverview(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
   return opening(db, {
@@ -30,7 +20,7 @@ export function continuingOverview(db: Database, topicId: number, when: Readonly
     now: Date.now(),
     where:
       and(
-        sql`${items.id} = (select min(member.id) from ${items} as member where member.topic_id = ${topicId})`,
+        sql`${items.id} = ${overviewOwner(topicId)}`,
         providerSet(),
         coverageGaps(topicId),
         when,

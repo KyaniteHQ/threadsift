@@ -8,6 +8,7 @@ Start a container Instance with the [README's container instructions](../../READ
 - [Keep the secret key](#keep-the-secret-key)
 - [Clear a password or setup lock](#clear-a-password-or-setup-lock)
 - [Reach it from other devices](#reach-it-from-other-devices)
+- [Let another person through Cloudflare Access](#let-another-person-through-cloudflare-access)
 - [Mount an Obsidian vault](#mount-an-obsidian-vault)
 - [Deploy with the Cloudflare button](#deploy-with-the-cloudflare-button)
 - [Deploy on Cloudflare with the CLI](#deploy-on-cloudflare-with-the-cli)
@@ -59,6 +60,98 @@ pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM throttles WHERE
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
 Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. Without it, the app refuses MCP requests that come through the public host, and OpenRouter's Connect button does not work. With the line set, your proxy must pass the original `Host` header unchanged, because the app compares it with the public host for MCP requests and for OpenRouter's Connect. The app refuses an MCP request whose host is not the public host, including `localhost`. An MCP client that sends `Origin` must send the public origin. Open Settings at the public address before you press **Connect**, because Connect starts only from a page at that address. If the value is not one origin, the container exits at start. An origin is an `https://` address with no path, or an `http://` address on `localhost`, `127.0.0.1` or `[::1]`. Every later run that passes `--env-file` keeps the line.
+
+## Let another person through Cloudflare Access
+
+Follow these steps after you set the owner password, when a Cloudflare Access application guards your host and an Allow policy on that application lists email addresses. Cloudflare Access decides who reaches the app. The app keeps one owner, so a person you add reaches the sign-in screen, and only the owner password opens the library from there. Anyone who reaches the sign-in screen can lock sign-in for up to an hour by entering wrong passwords. [Clear a password or setup lock](#clear-a-password-or-setup-lock) says how to clear the lock.
+
+The commands call the Cloudflare API with your account's [Global API key](https://developers.cloudflare.com/fundamentals/api/get-started/keys/), which can change everything in the account, and they need `curl` and `jq`. Run every command in one shell, from one folder. The commands use these endpoints: [List zones](https://developers.cloudflare.com/api/resources/zones/methods/list/), [List Access applications](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/list/), [Get an Access application](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/get/), [Get an application policy](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/subresources/policies/methods/get/), [Update an application policy](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/subresources/policies/methods/update/), [List identity providers](https://developers.cloudflare.com/api/resources/zero_trust/subresources/identity_providers/methods/list/) and [Add an identity provider](https://developers.cloudflare.com/api/resources/zero_trust/subresources/identity_providers/methods/create/).
+
+1. Create a file named `cf.headers` with three lines: `X-Auth-Email: <your Cloudflare login email>`, `X-Auth-Key: <your Global API key>` and `Content-Type: application/json`. The key then never appears in a command.
+2. Make the file readable only by you:
+
+   ```sh
+   chmod 600 cf.headers
+   ```
+
+3. Set the placeholders. `<your zone>` is the domain that Cloudflare manages for your host, such as `example.com`.
+
+   ```sh
+   ZONE='<your zone>' HOST='<your host>' EMAIL='<their email address>'
+   API=https://api.cloudflare.com/client/v4
+   ```
+
+4. Find the IDs of the account, the Cloudflare Access application and its Allow policy:
+
+   ```sh
+   ACCOUNT=$(curl -sS -H @cf.headers "$API/zones?name=$ZONE" | jq -r '.result[0].account.id')
+   APP=$(curl -sS -H @cf.headers "$API/accounts/$ACCOUNT/access/apps?per_page=100" | jq -r --arg host "$HOST" '.result[] | select(.domain == $host or (.self_hosted_domains // [] | index($host))) | .id')
+   POLICY=$(curl -sS -H @cf.headers "$API/accounts/$ACCOUNT/access/apps/$APP" | jq -r '.result.policies[] | select(.decision == "allow") | .id')
+   URL="$API/accounts/$ACCOUNT/access/apps/$APP/policies/$POLICY"
+   ```
+
+5. Check the IDs. The first command prints `ok` when each ID is one value. The second prints `false` when the policy belongs to this application only. If you see anything else, stop: these steps cover one application with one Allow policy of its own, and a reusable policy changes every application that uses it.
+
+   ```sh
+   [ "$(printf '%s\n' "$ACCOUNT" "$APP" "$POLICY" | grep -cxE '[0-9a-f-]{32,36}')" = 3 ] && echo ok || echo stop
+   curl -sS -H @cf.headers "$URL" | jq '.result.reusable'
+   ```
+
+6. List the login methods of the account, and the ones the application accepts:
+
+   ```sh
+   curl -sS -H @cf.headers "$API/accounts/$ACCOUNT/access/identity_providers" | jq -c '.result[] | {id, type, restrict_to_account_members: .config.restrict_to_account_members}'
+   curl -sS -H @cf.headers "$API/accounts/$ACCOUNT/access/apps/$APP" | jq -c '.result.allowed_idps'
+   ```
+
+   These steps expect `[]` from the second command, which means the application accepts every login method in the account. The `cloudflare` method signs in with a Cloudflare account. While `restrict_to_account_members` is `true`, only members of your Cloudflare account can use it ([Cloudflare login method](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/cloudflare/)). If the list has a `onetimepin` entry, go to step 8.
+7. Add the one-time PIN method, so the person can sign in with a code that Cloudflare Access emails to them. Cloudflare Access sends the code only to an address that a policy allows ([One-time PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)). The method belongs to the whole account, so every application that accepts all login methods offers it too. Expect `"success":true`.
+
+   ```sh
+   jq -n '{name: "One-time PIN login", type: "onetimepin", config: {}}' | curl -sS -X POST -H @cf.headers --data-binary @- "$API/accounts/$ACCOUNT/access/identity_providers" | jq -c '{success, errors}'
+   ```
+
+8. Save the policy before you change it:
+
+   ```sh
+   curl -sS -H @cf.headers "$URL" > policy-before.json
+   ```
+
+9. Add the address. A PUT replaces the whole policy, so the command reads the policy again, changes only `include`, and leaves out the fields that Cloudflare sets itself. A second run still leaves one entry for the address. Expect `"success":true`.
+
+   ```sh
+   curl -sS -H @cf.headers "$URL" | jq --arg email "$EMAIL" '.result | .include = (.include - [{email: {email: $email}}] + [{email: {email: $email}}]) | del(.id, .uid, .created_at, .updated_at, .reusable)' | curl -sS -X PUT -H @cf.headers --data-binary @- "$URL" | jq -c '{success, errors}'
+   ```
+
+10. Compare the policy with the saved copy. The step is done when the diff shows only the new `include` entry and `updated_at`.
+
+    ```sh
+    diff <(jq -S .result policy-before.json) <(curl -sS -H @cf.headers "$URL" | jq -S .result)
+    ```
+
+The person opens `https://<your host>`, enters the address, selects **Send login code**, and enters the code from the email.
+
+### Remove an address
+
+Run steps 3, 4, 5 and 8. Then run this command, which keeps the other entries. Expect `"success":true`.
+
+```sh
+curl -sS -H @cf.headers "$URL" | jq --arg email "$EMAIL" '.result | .include = (.include - [{email: {email: $email}}]) | del(.id, .uid, .created_at, .updated_at, .reusable)' | curl -sS -X PUT -H @cf.headers --data-binary @- "$URL" | jq -c '{success, errors}'
+```
+
+Run step 10. The step is done when the diff shows only the removed entry and `updated_at`.
+
+Another Include rule of the policy, such as an email domain or a group, can still let the person in. A person who has already signed in keeps access until the session ends. To end it at once, revoke that person's session under **Team & Resources** > **Users** in Zero Trust. **Revoke existing tokens** on the application ends every session, yours included ([Session management](https://developers.cloudflare.com/cloudflare-one/identity/users/session-management/)).
+
+### Undo a change
+
+Send the saved copy back. Expect `"success":true`.
+
+```sh
+jq '.result | del(.id, .uid, .created_at, .updated_at, .reusable)' policy-before.json | curl -sS -X PUT -H @cf.headers --data-binary @- "$URL" | jq -c '{success, errors}'
+```
+
+Run step 10. The step is done when the diff shows only `updated_at`.
 
 ## Mount an Obsidian vault
 
