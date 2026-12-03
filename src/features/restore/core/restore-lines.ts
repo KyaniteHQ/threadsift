@@ -38,6 +38,12 @@ export function completeLines(
   return { lines, consumed: Math.min(from, window.length) };
 }
 
+export function consumedBytes({ lines, consumed }: Readonly<Lines>, count: number): number {
+  const next = lines[count];
+  const first = lines[0];
+  return first === undefined || next === undefined ? consumed : next.byteOffset - first.byteOffset;
+}
+
 export function parsedJsonBytes<Schema extends z.ZodType>(
   schema: Schema,
   bytes: Uint8Array,

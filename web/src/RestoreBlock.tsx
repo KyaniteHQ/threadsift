@@ -8,6 +8,7 @@ import {
   failureLabel,
   interruptedLabel,
   missingFilesLabel,
+  missingTopicLabel,
   phaseLabel,
   soFarLabel,
   uploadingLabel,
@@ -15,7 +16,6 @@ import {
 import type { Progress } from "./restore-upload.ts";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
-import { TOPIC_PAGE } from "./topic-text.ts";
 import { useFilePicker } from "./use-file-picker.ts";
 import { useHashTarget } from "./use-hash-target.ts";
 import type { useRestore } from "./use-restore.ts";
@@ -60,22 +60,22 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
       );
-    case "done":
+    case "done": {
+      const topicNotice = missingTopicLabel(view.topicRows);
       return (
         <>
           <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
           {total(view.dropped) > 0 ? (
             <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
           ) : null}
-          {view.missingTopicLinks > 0 ? (
-            <p className="ai-meta">{TOPIC_PAGE.notFoundHeading}</p>
-          ) : null}
+          {topicNotice === null ? null : <p className="ai-meta">{topicNotice}</p>}
           {view.missingFiles > 0 ? (
             <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
           ) : null}
           <p className="ai-meta">{RESTORE_TEXT.enterAgain}</p>
         </>
       );
+    }
     case "failed":
       return <Alert text={failureLabel(view.failure, view)} />;
     case "none":

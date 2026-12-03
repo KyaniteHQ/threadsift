@@ -146,8 +146,10 @@ function helpFor(
   if (name === "effort")
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
 
-  if (name === "key")
-    return savedKey === "unreadable" || keyOptional(fields.provider) ? undefined : AI_TEXT.keyHelp;
+  if (name === "key") {
+    const help = keyOptional(fields.provider) ? AI_TEXT.optionalKeyHelp : AI_TEXT.keyHelp;
+    return savedKey === "unreadable" ? undefined : help;
+  }
 
   if (name === "model") return modelHelp(fields);
 

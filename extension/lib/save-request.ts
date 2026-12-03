@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
+import { lacksScope } from "../../src/core/contract/agent-token-contract.ts";
+import { ErrorResponseSchema, BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
 import { type SaveItemInput, SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
 import { UNSUPPORTED_PAGE_LINK } from "../../src/core/contract/supplied-page.ts";
@@ -67,7 +68,9 @@ async function stateOf(
     case 401:
       return { kind: "token-refused" };
     case 403:
-      return { kind: "scope-refused" };
+      return (await instanceAnswer(response, ErrorResponseSchema))?.error === lacksScope("delete")
+        ? { kind: "delete-refused" }
+        : { kind: "scope-refused" };
     case 409:
       return { kind: "thread-kept" };
     case 413:

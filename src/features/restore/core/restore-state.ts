@@ -7,6 +7,7 @@ import {
   KEPT_HIGHLIGHTS,
   MISSING_FILES,
   MISSING_TOPIC_LINKS,
+  missingTopicTally,
   RESTORED_FILES,
   type RestoreStatus,
   COPY_RESTORE_PHASES,
@@ -91,16 +92,31 @@ export async function holdsEveryPart(
 }
 
 function countsOf(run: Readonly<RestoreRow>) {
-  const { [RESTORED_FILES]: files = 0, ...restored } = CountsSchema.parse(JSON.parse(run.restored));
+  const {
+    [RESTORED_FILES]: files = 0,
+    [missingTopicTally("items")]: items = 0,
+    [missingTopicTally("log_entries")]: logEntries = 0,
+    ...restored
+  } = CountsSchema.parse(JSON.parse(run.restored));
 
   const {
-    [MISSING_TOPIC_LINKS]: missingTopicLinks = 0,
+    [MISSING_TOPIC_LINKS]: unclassified = 0,
     [MISSING_FILES]: missingFiles = 0,
     [KEPT_HIGHLIGHTS]: keptHighlights = 0,
     ...dropped
   } = CountsSchema.parse(JSON.parse(run.dropped));
 
-  return { restored, dropped, files, missingFiles, missingTopicLinks, keptHighlights };
+  return {
+    restored,
+    dropped,
+    files,
+    missingFiles,
+    keptHighlights,
+    topicRows:
+      unclassified === 0
+        ? ({ kind: "counted", items, logEntries } as const)
+        : ({ kind: "combined", count: unclassified + items + logEntries } as const),
+  };
 }
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;

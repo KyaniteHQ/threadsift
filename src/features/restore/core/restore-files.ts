@@ -157,7 +157,7 @@ export async function filesUnit(
 
   return steppedUnit(db, run, {
     cursor: JSON.stringify(window.last),
-    restored: tallied("restored", RESTORED_FILES, window.stored.length),
-    dropped: tallied("dropped", MISSING_FILES, window.missing),
+    restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
+    dropped: tallied("dropped", [[MISSING_FILES, window.missing]]),
   });
 }
