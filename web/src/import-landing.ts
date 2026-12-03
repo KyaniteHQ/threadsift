@@ -1,4 +1,4 @@
-import type { ImportState } from "../../src/core/contract/import-contract.ts";
+import type { BatchImportState } from "../../src/core/contract/import-contract.ts";
 import { doneOf } from "../../src/core/contract/import-list.ts";
 import { pause } from "../../src/core/contract/pause.ts";
 import { readImportState } from "./import-api.ts";
@@ -10,12 +10,15 @@ export type Landing = "landed" | "stopped" | "lost" | "unreachable";
 export interface Attempt {
   readonly name: string;
   readonly through: number;
-  readonly before: Readonly<ImportState> | null;
+  readonly before: Readonly<BatchImportState> | null;
 }
 
 const CURSOR_READ_FAILURES_MAX = 3;
 
-function landedIn(state: Readonly<ImportState> | null, { through, before }: Readonly<Attempt>) {
+function landedIn(
+  state: Readonly<BatchImportState> | null,
+  { through, before }: Readonly<Attempt>,
+) {
   return (
     state !== null &&
     doneOf(state.cursor) >= through &&
