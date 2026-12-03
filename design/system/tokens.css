@@ -19,7 +19,7 @@
    band the app is under: "narrow medium wide full" at 600px). While a List
    pane's handle is dragged, the root also carries data-resizing (rail or
    list). --rail-w and --list-w are the panes' default widths, a clamp that follows
-   the window and is registered as a length in section 3. In the List layout from
+   the window and is registered as a length. In the List layout from
    --bp-medium up the library's script sets both on the root, in pixels: the
    width the owner chose for a pane, or its default, held between its minimum
    and maximum (--rail-max, --list-max) and to the room the Reader keeps
@@ -42,7 +42,7 @@
    sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
    .reader, --rd-wide (the reading column, the column gap and the side column together),
    --rd-fit (--rd-wide and the side padding: the width a Reader needs for its side
-   column, registered as a length in section 3 so script reads it in pixels).
+   column, registered as a length so script reads it in pixels).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it.
