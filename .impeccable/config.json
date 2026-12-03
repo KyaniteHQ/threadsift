@@ -30,20 +30,6 @@
         "files": ["http://127.0.0.1:*/**"],
         "createdAt": "2026-11-27T22:12:17.000Z",
         "reason": "Sepia is the one warm Theme (DESIGN.md, Colors): its page colour is a reading choice the owner kept on 2026-11-28. An ignore names a rule, a value and files, never a Theme, and this rule reports no value, so the entry waives the rule only on running-app scans at the local loopback address, where the page colour is computed; a Light or Dark scan there reports no cream-palette, and a source file or another host is never waived"
-      },
-      {
-        "rule": "repeated-container-text",
-        "value": "*",
-        "files": ["http://127.0.0.1:*/items/*"],
-        "createdAt": "2026-12-03T13:34:56.257Z",
-        "reason": "In the Article Sheet the kept strip names the current Item’s Source, the Article heading introduces its text after the Digest, and the Related Item names its own Source. The detector reports no match value for these labels."
-      },
-      {
-        "rule": "text-occlusion",
-        "value": "*",
-        "files": ["http://127.0.0.1:*/", "http://127.0.0.1:*/items/*"],
-        "createdAt": "2026-12-03T13:34:56.718Z",
-        "reason": "The Look settings popover covers the Grid or List Reader beneath it until Escape closes it. The detector reports the covered text without a match value and cannot scope this exception to an open popover."
       }
     ]
   }
