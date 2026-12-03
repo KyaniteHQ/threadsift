@@ -1,11 +1,14 @@
-import type { Page } from "@playwright/test";
+import { type Browser, type Page, test } from "@playwright/test";
 
+import { noLayoutShift } from "./layout-shift-flow.ts";
 import { paneSteps } from "./pane-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
 
-export async function screenSteps(page: Page): Promise<void> {
+export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);
+  await test.step("at 390px on a slow connection with the cache off, the library with a refused Paste that shows its card, the Index, a Topic page, Settings and the Reader each settle with no layout shift above 0.001 that no press caused", () =>
+    noLayoutShift(page, browser));
 }

@@ -4,7 +4,7 @@ import { LAYOUT } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
 
-const PHONE = { width: 390, height: 844 };
+export const PHONE = { width: 390, height: 844 };
 
 export const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
 
