@@ -1,7 +1,3 @@
-.hp-col .search {
-  min-height: 0;
-}
-
 .hp-kind {
   display: flex;
   font-size: var(--t-meta);
