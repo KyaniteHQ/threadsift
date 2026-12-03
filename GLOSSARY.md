@@ -190,9 +190,9 @@ _Avoid_: Import (of a zip), recovery, migration
 How the library lists Items: List (filters, Item list and Reader as three panes) or Grid (a card grid). The owner switches Layout beside the search field.
 _Avoid_: View mode
 
-**Reader style**:
-How an Item opens in Grid. From 1080px wide it opens in a Sheet over the Grid, with a button to expand it into a page. Below that width it opens as a page.
-_Avoid_: Open mode, modal
+**Sheet**:
+The Reader that opens over the Grid from 1080px wide. Its expand button opens the same Item as a full page. Below 1080px, Grid opens the page directly.
+_Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
 The settings that change only appearance: Style, Font, Text size, Text width, Density, Accent and Card images.

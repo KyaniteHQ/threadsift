@@ -18,7 +18,7 @@ import {
   THREAD_LINK,
   THREAD_TITLE,
 } from "./reader-items.ts";
-import { MOTION_ITEM, motionOf, watchMotion } from "./reader-motion-flow.ts";
+import { MOTION_ITEM, expandGridReader, motionOf, watchMotion } from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -223,6 +223,7 @@ export async function readerMotion(page: Page): Promise<void> {
   const reduced = await motionOf(page, () => card.click(), 1);
   await page.keyboard.press("Escape");
   await expect(page.locator(".reader-slot")).toHaveCount(0);
+  await expandGridReader(page, card);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   expect(

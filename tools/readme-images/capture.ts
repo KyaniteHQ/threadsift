@@ -1,4 +1,5 @@
 import { choose, DEFAULTS } from "../../design/system/settings.ts";
+import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { type Rig, SCALE } from "./rig.ts";
@@ -100,7 +101,7 @@ export async function capture(
     await page.goto(`${instance.base}${shot.path(ids)}`);
     await settled();
     if (shot.jumpToComments) {
-      await page.getByRole("button", { name: "Open in full-page reader" }).click();
+      await page.getByRole("button", { name: EXPAND_READER }).click();
       await page.getByRole("button", { name: /^Comments/u }).click();
       await scrollEnded();
       await settled();

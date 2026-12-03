@@ -7,7 +7,8 @@ import { settingsSteps } from "./settings-steps.ts";
 import { styleChoices } from "./style-choices.ts";
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
-  await test.step("choose each Style and change its Font and Accent", () => styleChoices(page));
+  await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
+    styleChoices(page));
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);

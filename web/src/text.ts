@@ -259,3 +259,5 @@ export const FIELD_TEXT = {
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
   mark: " *",
 } as const;
+
+export const LOOK_MARK = "Aa";

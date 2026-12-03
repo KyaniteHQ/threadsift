@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
+import { SETTINGS } from "../design/system/settings-table.ts";
+import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { pickLayout } from "./screen-checks.ts";
 
@@ -18,10 +20,13 @@ export async function styleChoices(page: Page): Promise<void> {
     ],
     async (legacy) => {
       await page.evaluate(
-        (stored) => {
-          localStorage.setItem("threadsift.settings", JSON.stringify(stored));
+        ([key, stored]) => {
+          localStorage.setItem(key, JSON.stringify(stored));
         },
-        { ...legacy, style: "monocle", accent: "rust", density: "roomy" },
+        [
+          STORAGE_KEY,
+          { ...legacy, layout: "grid", style: "monocle", accent: "rust", density: "roomy" },
+        ] as const,
       );
       await page.reload();
       await expect(root).toHaveAttribute("data-style", "library");
@@ -31,12 +36,21 @@ export async function styleChoices(page: Page): Promise<void> {
       await expect(root).not.toHaveAttribute("data-tags");
       await expect(root).not.toHaveAttribute("data-comments");
       await expect(root).not.toHaveAttribute("data-open-as");
+      if (legacy.openAs === "page") {
+        await page.locator("article.it .it-open").first().click();
+        await expect(page.locator("dialog.sheet:modal .rd-title")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page).toHaveURL(/\/$/u);
+      }
     },
   );
   await pickLayout(page, "Grid", "grid");
   const opener = page.getByRole("button", { name: "Look settings" }).first();
   const panel = page.getByRole("dialog", { name: "Look settings" });
-  await opener.press("Enter");
+  await page.locator(".mh-nav").getByRole("link").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(panel.getByRole("radio", { name: "Library" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(root).toHaveAttribute("data-style", "broadsheet");
@@ -44,6 +58,25 @@ export async function styleChoices(page: Page): Promise<void> {
   await expect(opener).toBeFocused();
   await page.keyboard.press("Enter");
   const style = panel.getByRole("radiogroup", { name: "Style", exact: true });
+  const sample = panel.locator(".st-sample");
+  const paragraph = sample.locator("p");
+  const row = sample.locator(".st-sample-row");
+  const strip = sample.locator(".it-share");
+  const beforeSize = await paragraph.evaluate((p) => getComputedStyle(p).fontSize);
+  const beforePadding = await row.evaluate((r) => getComputedStyle(r).paddingBlockStart);
+  await expect(row.locator(".ic")).toBeVisible();
+  await sequence(
+    [
+      ["library", /Schibsted Grotesk/u, /Schibsted Grotesk/u],
+      ["broadsheet", /Source Serif 4/u, /Schibsted Grotesk/u],
+      ["workbench", /Schibsted Grotesk/u, /Commit Mono/u],
+    ] as const,
+    async ([id, reading, display]) => {
+      const tile = style.locator(`.st-tile[data-style="${id}"]`);
+      await expect(tile).toHaveCSS("font-family", reading);
+      await expect(tile.locator(".st-letter")).toHaveCSS("font-family", display);
+    },
+  );
   await sequence(
     [
       ["Theme", "Sepia", "data-theme", "sepia"],
@@ -60,6 +93,10 @@ export async function styleChoices(page: Page): Promise<void> {
       await expect(root).toHaveAttribute(attribute, value);
     },
   );
+  await expect(paragraph).not.toHaveCSS("font-size", beforeSize);
+  await expect(row).not.toHaveCSS("padding-block-start", beforePadding);
+  await expect(row.locator(".ic")).toBeHidden();
+  await expect(strip).toBeVisible();
   const font = panel.getByRole("combobox", { name: "Font" });
   await style.getByRole("radio", { name: "Library" }).check();
   const check = async (
@@ -85,7 +122,10 @@ export async function styleChoices(page: Page): Promise<void> {
     await expect(root).toHaveCSS("--ah", "145");
     await font.selectOption(override);
     await expect(root).toHaveAttribute("data-font", override);
+    await expect(paragraph).toHaveCSS("font-family", new RegExp(textFace, "u"));
+    const moss = await strip.evaluate((bar) => getComputedStyle(bar).backgroundImage);
     await panel.getByRole("radio", { name: "Cobalt" }).check();
+    await expect(strip).not.toHaveCSS("background-image", moss);
     await expect(root).toHaveCSS("--f-read", new RegExp(textFace, "u"));
     await expect(root).toHaveCSS("--ah", "258");
     await expect(root).toHaveAttribute("data-accent", "cobalt");
@@ -93,15 +133,27 @@ export async function styleChoices(page: Page): Promise<void> {
   };
   await check("broadsheet", "library", "Source Serif 4", "Schibsted Grotesk");
   await check("workbench", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
-  await check("library", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
   await page.reload();
-  await expect(root).toHaveAttribute("data-style", "library");
+  await expect(root).toHaveAttribute("data-style", "workbench");
   await expect(root).toHaveAttribute("data-font", "broadsheet");
   await expect(root).toHaveCSS("--ah", "258");
   await page.getByRole("button", { name: "Look settings" }).first().click();
   await panel.getByRole("button", { name: "Reset look" }).click();
-  await expect(root).toHaveAttribute("data-theme", "sepia");
-  await expect(root).toHaveAttribute("data-layout", "grid");
+  const expectReset = async () => {
+    await sequence(
+      SETTINGS.filter((setting) => setting.look),
+      async ({ attribute, key }) => {
+        await expect(root).toHaveAttribute(attribute, DEFAULTS[key]);
+      },
+    );
+    await expect(root).toHaveAttribute("data-theme", "sepia");
+    await expect(root).toHaveAttribute("data-layout", "grid");
+    await expect(root).toHaveCSS("--ah", "145");
+  };
+  await expectReset();
+  await page.reload();
+  await expectReset();
+  await opener.click();
   await panel.getByRole("radio", { name: "Light", exact: true }).check();
   await page.keyboard.press("Escape");
   await pickLayout(page, "List", "list");

@@ -6,6 +6,7 @@ import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
 import { narrowAt } from "./bands.ts";
 import { unavailable } from "./module-unavailable.ts";
+import { readerPlaceOf } from "./reader-place.ts";
 import {
   HIGHLIGHTS_PATH,
   IMPORT_PATH,
@@ -82,7 +83,11 @@ function preloadReader(): void {
 export function preloadEntry(path: string, settings: Readonly<Settings>, width: number): void {
   preloadPage(path);
 
-  if (path === LIBRARY_PATH && settings.layout === "list" && !narrowAt(width)) preloadReader();
+  if (
+    path === LIBRARY_PATH &&
+    readerPlaceOf({ settings, narrow: narrowAt(width), gridAsPage: false }) === "pane"
+  )
+    preloadReader();
 }
 
 export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {

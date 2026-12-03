@@ -12,7 +12,7 @@ import {
 } from "../../design/system/settings-table.ts";
 import { Icon } from "./Icon.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
-import { LOOK_SAMPLE_TITLE, LOOK_SAMPLE_TEXT } from "./text.ts";
+import { LOOK_MARK, LOOK_SAMPLE_TITLE, LOOK_SAMPLE_TEXT } from "./text.ts";
 
 type Choose = (key: SettingKey, id: string) => void;
 
@@ -108,7 +108,7 @@ function Tile(props: ChoiceProps) {
     >
       <ChoiceInput {...props} />
       <span className="st-letter" aria-hidden="true">
-        Aa
+        {LOOK_MARK}
       </span>
       <span>{props.option.label}</span>
     </label>
@@ -239,14 +239,15 @@ export function SettingsRows({
   useEffect(() => {
     for (const option of STYLE.options) void loadFaces(FONT_FACES[option.writes.font]);
   }, []);
-  return SETTINGS.filter((row) => row.key !== "layout").map((row) => (
+  return SETTINGS.filter((row) => !("panel" in row && row.panel === "omit")).map((row) => (
     <Fragment key={row.key}>
       <Row row={row} settings={settings} themeNote={themeNote} idBase={idBase} choose={choose} />
-      {row.kind === "tiles" ? (
+      {"panel" in row && row.panel === "sample" ? (
         <div className="st-sample" data-font={settings.font}>
+          <span className="it-share" aria-hidden="true" />
           <div className="st-sample-row">
             <Icon name="picture" className="ic" />
-            <strong>{LOOK_SAMPLE_TITLE}</strong>
+            <span>{LOOK_SAMPLE_TITLE}</span>
           </div>
           <p>{LOOK_SAMPLE_TEXT}</p>
         </div>

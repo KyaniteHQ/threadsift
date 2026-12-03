@@ -1,5 +1,7 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 import { z } from "zod";
+
+import { EXPAND_READER } from "../web/src/reader-text.ts";
 
 const MotionsSchema = z.array(
   z.object({ done: z.boolean(), moved: z.array(z.string()), changing: z.number() }),
@@ -85,4 +87,42 @@ export async function motionOf(page: Page, act: () => Promise<void>, readers: nu
     .toBe(true);
 
   return (await motions(page)).slice(since);
+}
+
+export async function expandGridReader(page: Page, card: Locator): Promise<void> {
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("Grid smoke requires a viewport");
+  const root = page.locator(".app");
+  const expand = page.getByRole("button", { name: EXPAND_READER });
+  const resize = (width: number) => page.setViewportSize({ width, height: viewport.height });
+  await resize(1079);
+  await card.click();
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await expect(expand).toHaveCount(0);
+  await resize(1080);
+  await expect(root).toHaveAttribute("data-reader", "sheet");
+  const address = page.url();
+  const navigation = () =>
+    page.evaluate(() => ({
+      entries: history.length,
+      storage: Object.entries(localStorage),
+    }));
+  const before = await navigation();
+  await expand.click();
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await expect(page.locator(".rd-title")).toBeFocused();
+  await expect(page).toHaveURL(address);
+  expect(await navigation()).toEqual(before);
+  await resize(1079);
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await resize(1080);
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/u);
+  await page.goForward();
+  await expect(page).toHaveURL(address);
+  await expect(page.locator("dialog.sheet:modal .rd-title")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/u);
+  await resize(viewport.width);
 }

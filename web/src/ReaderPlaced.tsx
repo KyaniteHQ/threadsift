@@ -18,12 +18,12 @@ export function Placed({
   announcement: AnnouncementState;
   children: ReactNode;
 }>) {
-  return place === "sheet" ? (
-    <Sheet titleId={titleId} nav={nav}>
-      {children}
-      <Announcement {...announcement} />
-    </Sheet>
-  ) : (
+  return place === "pane" ? (
     children
+  ) : (
+    <Sheet modal={place === "sheet"} titleId={titleId} nav={nav}>
+      {children}
+      {place === "sheet" ? <Announcement {...announcement} /> : null}
+    </Sheet>
   );
 }

@@ -97,6 +97,11 @@ fieldset.fl-g {
   display: grid;
 }
 
+dialog.reader-page[open] {
+  display: contents;
+  color: inherit;
+}
+
 dialog.sheet {
   position: fixed;
   inset: 0;

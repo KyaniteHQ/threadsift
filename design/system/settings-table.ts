@@ -27,6 +27,7 @@ interface Setting {
   readonly label: string;
   readonly attribute: `data-${string}`;
   readonly kind: "tiles" | "segments" | "select" | "swatches";
+  readonly panel?: "omit" | "sample";
   readonly onPage?: boolean;
   readonly look: boolean;
   readonly default: string;
@@ -57,6 +58,7 @@ export const THEME = setting({
 
 export const LAYOUT = setting({
   key: "layout",
+  panel: "omit",
   onPage: true,
   label: "Layout",
   attribute: "data-layout",
@@ -71,6 +73,7 @@ export const LAYOUT = setting({
 
 export const STYLE = setting({
   key: "style",
+  panel: "sample",
   onPage: true,
   label: "Style",
   attribute: "data-style",

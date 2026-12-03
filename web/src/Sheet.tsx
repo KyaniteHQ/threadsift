@@ -59,36 +59,51 @@ function SideButton({
   );
 }
 
-function useSheet(close: () => void) {
+function useSheet(close: () => void, modal: boolean) {
   const dialog = useRef<HTMLDialogElement>(null);
 
-  useModalDialog(dialog, close, (element, signal, latest) => {
-    watchDismissal(
-      element,
-      () => {
-        latest()();
-      },
-      signal,
-    );
-  });
+  useModalDialog(
+    dialog,
+    close,
+    (element, signal, latest) => {
+      watchDismissal(
+        element,
+        () => {
+          latest()();
+        },
+        signal,
+      );
+    },
+    modal,
+  );
 
-  useFieldAnnouncementsIn(dialog);
+  useFieldAnnouncementsIn(dialog, modal);
 
   return dialog;
 }
 
 export function Sheet({
+  modal,
   titleId,
   nav,
   children,
-}: Readonly<{ titleId: string; nav: SheetNav; children: ReactNode }>) {
-  const dialog = useSheet(nav.close);
+}: Readonly<{ modal: boolean; titleId: string; nav: SheetNav; children: ReactNode }>) {
+  const dialog = useSheet(nav.close, modal);
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby={titleId}>
+    <dialog
+      ref={dialog}
+      className={modal ? "sheet" : "reader-page"}
+      role={modal ? undefined : "presentation"}
+      aria-labelledby={modal ? titleId : undefined}
+    >
       {children}
-      <SideButton side="previous" enabled={nav.steps.previous} step={nav.step} />
-      <SideButton side="next" enabled={nav.steps.next} step={nav.step} />
+      {modal ? (
+        <>
+          <SideButton side="previous" enabled={nav.steps.previous} step={nav.step} />
+          <SideButton side="next" enabled={nav.steps.next} step={nav.step} />
+        </>
+      ) : null}
     </dialog>
   );
 }

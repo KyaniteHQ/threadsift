@@ -80,8 +80,7 @@
      strip and the room the strip keeps for it, the offset that centres the
      square before a strip or byline part on the part's first line, the padding that centres
      the revealed token in a field-high box, the margin that centres a tag's dot on the first line
-     of its name, and a tag's corner radius (half a line plus its padding
-     and hairline border, so a wrapped Chips name stays inside the pill);
+     of its name;
    - 100vw in the maximum width of the Look panel, the Instance menu and a confirmation
      dialog;
    - the 2px underline offset of links and text buttons, and the 1px side
@@ -112,9 +111,9 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
-  --dot: 10px; --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
+  --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
-  --strip-end: 65%;
+  --strip-share: 0.65;
   --pop-w: 25rem;
   --menu-w: 17rem;
   --dlg-w: 26rem;                     /* a confirmation dialog, such as Delete */
@@ -212,10 +211,9 @@
 [data-accent="iris"] { --ah: 300; }
 [data-accent="teal"] { --ah: 200; }
 
-:root {
+:root, .app {
   --cm-guide: repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--ind)); --cm-guide-x: var(--s1);
   --cm-pad: var(--s3) 0 var(--s3) var(--s3); --cm-stub-pad: var(--s2) 0 var(--s2) var(--s3);
-  --cm-box: 0; --cm-stub-box: 0; --cm-radius: 0; --cm-bg: transparent; --cm-gap: 0;
   --cm-split: var(--hw) solid var(--line); --cm-split-gap: var(--s2);
 }
 

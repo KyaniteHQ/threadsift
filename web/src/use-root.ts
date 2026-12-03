@@ -40,7 +40,11 @@ export function useRoot(onLayoutChange: () => void, initial: Settings, path: str
     narrow,
     medium,
     expand,
-    reader: readerPlaceOf(look.settings, narrow, expanded === path || medium),
+    reader: readerPlaceOf({
+      settings: look.settings,
+      narrow,
+      gridAsPage: expanded === path || medium,
+    }),
     ...look,
   };
 }
