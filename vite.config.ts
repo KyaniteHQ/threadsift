@@ -6,6 +6,8 @@ import { workerHeadersPlugin } from "./tools/worker-headers.ts";
 
 const apiUrl = process.env["THREADSIFT_API_URL"] ?? "http://127.0.0.1:8080";
 
+const SHARED = /\/(web\/src|design\/system|src\/core\/contract)\//u;
+
 export default defineConfig({
   root: "web",
   plugins: [react(), themeScriptPlugin(), workerHeadersPlugin()],
@@ -17,7 +19,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "zod", test: /(node_modules\/zod\/|zod-jitless)/u, priority: 2 },
-            { name: "shared", test: /\/(web\/src|design\/system)\//u, minShareCount: 2 },
+            { name: "shared", test: SHARED, minShareCount: 2, tags: ["$initial"] },
           ],
         },
       },

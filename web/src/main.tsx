@@ -25,7 +25,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
-import { preloadPage } from "./lazy-pages.tsx";
+import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
 import { currentPath } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
 
@@ -35,9 +35,11 @@ if (container === null) {
   throw new Error("web/index.html has no #root element");
 }
 
-preloadPage(currentPath());
-
 const settings = storedSettings();
+
+preloadEntry(currentPath(), settings, container.clientWidth);
+container.addEventListener("pointerover", preloadLinked);
+container.addEventListener("focusin", preloadLinked);
 
 createRoot(container).render(
   <StrictMode>

@@ -18,6 +18,10 @@ function bandsOf(width: number, limits: readonly number[] | null): string[] {
   return [...under, "full"];
 }
 
+export function narrowAt(width: number): boolean {
+  return bandsOf(width, readBreakpoints()).includes("narrow");
+}
+
 export function useBands(root: RefObject<HTMLElement | null>): string[] {
   const [bands, setBands] = useState(["full"]);
   useLayoutEffect(() => {

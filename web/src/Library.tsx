@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { Announcement } from "./Announcement.tsx";
+import { useReaderChunk } from "./lazy-pages.tsx";
 import { ListColumn } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { useListPanes } from "./PaneSplit.tsx";
@@ -33,6 +34,8 @@ export function Library({
   const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
   const panes = useListPanes(root, look, hasReader);
 
+  const reader = useReaderChunk(route.openId, hasReader && look.reader === "pane");
+
   return (
     <>
       <SkipButton pane={view.listPane} inert={covered} />
@@ -41,6 +44,7 @@ export function Library({
         <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} panes={panes} />
         {hasReader ? (
           <ReaderPane
+            reader={reader}
             item={openItem}
             controls={side.reader.controls}
             nav={nav}
