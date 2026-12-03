@@ -3,12 +3,10 @@ import { type SQL, and, desc, eq, sql } from "drizzle-orm";
 import { type ItemCursor, formatCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { DIGEST_SOURCE_COLUMNS, DIGEST_VIEW_COLUMNS } from "../../../core/kernel/digest-stored.ts";
+import { DIGEST_VIEW_COLUMNS } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
-import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
-import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
-import { COMMENT_COUNT_COLUMNS, FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
+import { FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
 import {
   type ItemFilters,
   type ItemScope,
@@ -17,13 +15,7 @@ import {
   itemConditions,
   listScope,
 } from "./item-filters.ts";
-
-const VIEW_INPUT_COLUMNS = {
-  ...DIGEST_SOURCE_COLUMNS,
-  ...WAIT_VIEW_COLUMNS,
-  ...COMMENT_COUNT_COLUMNS,
-  ...IMAGE_VIEW_COLUMNS,
-};
+import { COVER_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
 const ITEM_IDENTITY = {
   id: items.id,
@@ -63,6 +55,7 @@ export function selectItems<Fields extends typeof LISTED_COLUMNS>(db: Database, 
       ...DIGEST_VIEW_COLUMNS,
       inputs: VIEW_INPUT_COLUMNS,
       ...FILLABLE_COLUMNS,
+      ...COVER_COLUMNS,
       stars: githubRepos.stars,
     })
     .from(items)

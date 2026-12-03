@@ -12,6 +12,10 @@ export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
 export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.number().int() });
 
+export const FirstKeptSchema = z
+  .object({ author: z.string().nullable(), text: z.string() })
+  .readonly();
+
 export const ItemBaseSchema = z.object({
   id: z.number().int(),
   source: z.enum(SOURCES),
@@ -29,6 +33,10 @@ export const ItemBaseSchema = z.object({
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
   readState: z.enum(READ_STATES),
+  language: z.string().nullable(),
+  description: z.string().nullable(),
+  excerpt: z.string().nullable(),
+  firstKept: FirstKeptSchema.nullable(),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),
   wait: WaitSchema.nullable(),

@@ -1,15 +1,15 @@
 import { type RefObject, memo, useCallback, useEffect, useId, useRef, useState } from "react";
 
+import type { Settings } from "../../design/system/settings-table.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { Icon } from "./Icon.tsx";
+import { ItemCover } from "./ItemCover.tsx";
 import { KeptBar, KeptStrip } from "./ItemRowLines.tsx";
 import { type RowIds, Status, controlName, linkName, rowIds } from "./ItemRowParts.tsx";
 import { ROW_MARK_READ, ROW_MARK_UNREAD } from "./reader-text.ts";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
-import { tagHue } from "./tag-hue.ts";
 
 function rowClasses(item: Readonly<Item>, isOpen: boolean): string {
   return [
@@ -46,18 +46,6 @@ function CardImage({
         decoding="async"
         onError={fail}
       />
-    </div>
-  );
-}
-
-function Tile({ item }: Readonly<{ item: Item }>) {
-  return (
-    <div
-      className="it-media it-tile"
-      data-tag={item.digestTopic === null ? undefined : tagHue(item.digestTopic)}
-      aria-hidden="true"
-    >
-      <Icon name={`source-${item.source}`} className="ic" />
     </div>
   );
 }
@@ -158,7 +146,7 @@ function RowTitle({
 export const ItemRow = memo(function ItemRow({
   item,
   now,
-  cardImages,
+  mediaLayout,
   eager,
   isOpen,
   attention,
@@ -169,7 +157,7 @@ export const ItemRow = memo(function ItemRow({
 }: Readonly<{
   item: Item;
   now: number;
-  cardImages: boolean;
+  mediaLayout: Settings["layout"] | null;
   eager: boolean;
   isOpen: boolean;
   attention: Attention;
@@ -182,7 +170,7 @@ export const ItemRow = memo(function ItemRow({
   const link = useRef<HTMLAnchorElement>(null);
   const ids = rowIds(useId());
   const [broken, setBroken] = useState<string | null>(null);
-  const image = shownImage(item, cardImages, broken);
+  const image = shownImage(item, mediaLayout !== null, broken);
   useAttention(row, link, attention, attended);
 
   return (
@@ -194,7 +182,7 @@ export const ItemRow = memo(function ItemRow({
       </div>
       <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />
       {image === null ? (
-        cardImages && <Tile item={item} />
+        mediaLayout !== null && <ItemCover item={item} layout={mediaLayout} />
       ) : (
         <CardImage image={image} eager={eager} broke={setBroken} />
       )}

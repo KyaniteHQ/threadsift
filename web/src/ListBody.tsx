@@ -1,5 +1,6 @@
 import { type RefObject, memo, useEffect, useRef } from "react";
 
+import type { Settings } from "../../design/system/settings-table.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
@@ -93,7 +94,7 @@ export function ListHead({ label, sort }: Readonly<{ label: string; sort: string
 }
 
 interface RowProps {
-  readonly cardImages: boolean;
+  readonly mediaLayout: Settings["layout"] | null;
   readonly openId: number | null;
   readonly attention: Attention;
   readonly attended: () => void;
@@ -113,7 +114,7 @@ function ListedRow({
     <ItemRow
       item={item}
       now={loadedAt}
-      cardImages={shared.cardImages}
+      mediaLayout={shared.mediaLayout}
       eager={eager}
       isOpen={item.id === shared.openId}
       attention={item.id === shared.attention?.id ? shared.attention : null}

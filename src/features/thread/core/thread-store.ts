@@ -200,6 +200,12 @@ export async function fewerThanStored(
 
 const OF_READ_THREAD = sql`${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${readGeneration(items.id)}) and ${threadComments.kind} = 'comment'`;
 
+export function firstKeptExcerpt(characters: number) {
+  return sql`(select json_object('author', ${threadComments.author}, 'text', substr(${threadComments.body}, 1, ${characters}))
+    from ${threadComments} where ${OF_READ_THREAD} and ${threadComments.kept} = 1 and ${threadComments.body} is not null
+    order by ${threadComments.position} limit 1)`;
+}
+
 export const COMMENT_COUNT_COLUMNS = {
   commentsPublished: sql<boolean>`${digestCoversThread(items.id)}`
     .mapWith(Boolean)

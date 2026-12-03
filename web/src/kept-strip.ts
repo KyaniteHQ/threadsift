@@ -24,7 +24,7 @@ function sourceLabel(item: Readonly<Item>): readonly string[] {
 }
 
 function stripNamesAuthor(item: Readonly<Item>): boolean {
-  return item.kind === "github-repo" || (item.kind === "x-post" && whereOf(item).startsWith("@"));
+  return item.kind === "x-post" && whereOf(item).startsWith("@");
 }
 
 function keptShare(item: Readonly<Item>): number {
@@ -38,14 +38,22 @@ export function keptBarStyle(item: Readonly<Item>): CSSProperties {
 }
 
 export function bylineHandle(item: Readonly<Item>): string {
+  if (item.kind === "github-repo") return whereOf(item);
+
   return stripNamesAuthor(item) ? "" : handleOf(item.source, item.author);
 }
 
 export function stripParts(item: Readonly<Item>): readonly string[] {
+  if (item.kind === "github-repo")
+    return item.language === null ? sourceLabel(item) : [...sourceLabel(item), item.language];
+
   return [...sourceLabel(item), whereOf(item), ...commentNote(item)];
 }
 
 export function readerStrip(item: Readonly<Item>): ReaderStrip {
+  if (item.kind === "github-repo")
+    return { parts: [...sourceLabel(item), whereOf(item)], author: "" };
+
   if (item.source === "x" && item.author !== null)
     return {
       parts: [...sourceLabel(item), ...commentNote(item)],
