@@ -41,7 +41,7 @@
           "design/prototype/Tweaks.dc.html"
         ],
         "createdAt": "2026-12-03T14:31:14.988Z",
-        "reason": "Agent verified the exported prototype in Chromium. The Compare shell fills its viewport, its centered heading has 10px vertical clearance, Settings segments have 10px, and the compact Tweaks controls center their labels inside 24px buttons. The detector flags the wrappers."
+        "reason": "The exported Compare template fills the viewport and centers each pane heading. The Settings template centers its segment labels, and the Tweaks template centers its labels in compact buttons. The spacing detector flags their wrappers."
       }
     ]
   }
