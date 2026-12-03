@@ -71,8 +71,8 @@ function proposalsWithoutSubject(db: Database, run: Readonly<RestoreRow>) {
     db
       .update(restoreRuns)
       .set({
-        restored: tallied("restored", "proposals", sql`-changes()`),
-        dropped: tallied("dropped", "proposals", sql`changes()`),
+        restored: tallied("restored", [["proposals", sql`-changes()`]]),
+        dropped: tallied("dropped", [["proposals", sql`changes()`]]),
       })
       .where(and(eq(restoreRuns.id, run.id), sql`changes() > 0`)),
   ];

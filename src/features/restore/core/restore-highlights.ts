@@ -105,7 +105,7 @@ export async function highlightsUnit(
     steppedUnit(
       db,
       run,
-      kept === 0 ? set : { ...set, dropped: tallied("dropped", KEPT_HIGHLIGHTS, kept) },
+      kept === 0 ? set : { ...set, dropped: tallied("dropped", [[KEPT_HIGHLIGHTS, kept]]) },
       writes,
     ),
     holds,

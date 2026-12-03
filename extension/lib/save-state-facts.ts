@@ -67,6 +67,7 @@ export const SAVE_STATE_FACTS = {
   "access-missing": notSaved(TEXT.accessMissing, "settings", { leavesRedditUnknown: false }),
   "page-blocked": notSaved(TEXT.pageBlocked, "retry", { leavesRedditUnknown: true }),
   "token-refused": notSaved(TEXT.tokenRefused, "settings", { leavesRedditUnknown: false }),
+  "delete-refused": notSaved(TEXT.deleteRefused, "settings", { leavesRedditUnknown: true }),
   "scope-refused": notSaved(TEXT.scopeRefused, "settings", { leavesRedditUnknown: true }),
   "too-large": notSaved(TEXT.tooLarge, "none", { leavesRedditUnknown: true }),
   "private-link": notSaved(TEXT.privateLink, "none", { leavesRedditUnknown: true }),

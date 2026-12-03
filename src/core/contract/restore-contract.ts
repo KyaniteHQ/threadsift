@@ -68,6 +68,10 @@ export const RESTORED_FILES = "files";
 
 export const MISSING_TOPIC_LINKS = "missing-topic-links";
 
+export function missingTopicTally(table: string): string {
+  return `${table.replaceAll("_", "-")}-without-topic`;
+}
+
 export const MISSING_FILES = "missing-files";
 
 export const KEPT_HIGHLIGHTS = "highlights-as-exported";
@@ -198,7 +202,10 @@ export const RUN_COUNTS = {
   dropped: CountsSchema,
   files: WholeCount,
   missingFiles: WholeCount,
-  missingTopicLinks: WholeCount,
+  topicRows: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("counted"), items: WholeCount, logEntries: WholeCount }),
+    z.object({ kind: z.literal("combined"), count: WholeCount }),
+  ]),
   keptHighlights: WholeCount,
 };
 

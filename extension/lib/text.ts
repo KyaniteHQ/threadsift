@@ -11,6 +11,8 @@ export const TEXT = {
   pageBlocked:
     "Couldn’t read this page. It may not be a web page, or the browser may block extensions on it.",
   tokenRefused: "Threadsift rejected the saved agent token. It is wrong or was revoked.",
+  deleteRefused:
+    "Couldn’t replace this item because the agent token doesn’t include Delete. The saved item stays as it was. To replace it, create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings and enter the token in Threadsift extension settings. Delete is needed for replacement only.",
   scopeRefused:
     "Couldn’t save this page. The saved agent token needs the Read and Add scopes. Create a token with them under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   tooLarge: "The text on this page is too long to save.",
