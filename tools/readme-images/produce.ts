@@ -1,5 +1,6 @@
 import { renderAll } from "./render.ts";
 import type { Resources } from "./resources.ts";
+import { launchRig } from "./rig.ts";
 import { seeded } from "./seeded.ts";
 
 export async function produce(
@@ -8,7 +9,8 @@ export async function produce(
   out: string,
   held: Resources,
 ): Promise<void> {
-  const { instance, rig, ids } = await seeded(root, scratch, held);
+  const { rig } = held.own(await launchRig(scratch), (launched) => launched.close());
+  const { instance, ids } = await seeded(root, rig, held);
 
   await renderAll(rig, instance, ids, out);
 }

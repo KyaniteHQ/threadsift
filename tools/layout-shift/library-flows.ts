@@ -8,18 +8,21 @@ const ItemsSchema = z.object({ items: z.array(z.looseObject({ id: z.number() }))
 
 const ROWS = "article.it a.it-open";
 
-async function removeItems(page: Page, marks: readonly string[]): Promise<void> {
+async function added(page: Page, marks: readonly string[]): Promise<readonly { id: number }[]> {
   const answer: unknown = await page.evaluate(async () => {
     const response = await fetch("/api/items");
     const body: unknown = await response.json();
 
     return body;
   });
-  const added = ItemsSchema.parse(answer).items.filter((item) =>
+
+  return ItemsSchema.parse(answer).items.filter((item) =>
     marks.some((mark) => JSON.stringify(item).includes(mark)),
   );
+}
 
-  await sequence(added, async ({ id }) => {
+async function removeItems(page: Page, marks: readonly string[]): Promise<void> {
+  await sequence(await added(page, marks), async ({ id }) => {
     await page.evaluate(
       async (path) => {
         await fetch(path, { method: "DELETE" });
@@ -27,6 +30,10 @@ async function removeItems(page: Page, marks: readonly string[]): Promise<void> 
       `/api/items/${String(id)}`,
     );
   });
+
+  const left = await added(page, marks);
+
+  if (left.length > 0) throw new Error(`${String(left.length)} added Items are still there`);
 }
 
 export const openAndClose =
@@ -113,22 +120,22 @@ export const paste =
           ]
         : [];
 
-    try {
-      await inTurn(page, tools, [
-        ["paste a new X link", add(link)],
-        wait(page, 8000),
-        ["paste the same link again", add(link)],
-        wait(page, 8000),
-        ["close the Item the known link opened", () => page.keyboard.press("Escape")],
-        ["paste text that is no link", add("not a link")],
-        wait(page, 7000),
-        ["paste a link that cannot be fetched", add(unreachable)],
-        ...overSheet,
-        wait(page, 8000),
-      ]);
-    } finally {
-      await removeItems(page, [stamp.slice(-12), unreachable.slice(8, 40)]);
-    }
+    await inTurn(page, tools, [
+      ["paste a new X link", add(link)],
+      wait(page, 8000),
+      ["paste the same link again", add(link)],
+      wait(page, 8000),
+      ["close the Item the known link opened", () => page.keyboard.press("Escape")],
+      ["paste text that is no link", add("not a link")],
+      wait(page, 7000),
+      ["paste a link that cannot be fetched", add(unreachable)],
+      ...overSheet,
+      wait(page, 8000),
+      [
+        "remove the pasted Items",
+        () => removeItems(page, [stamp.slice(-12), unreachable.slice(8, 40)]),
+      ],
+    ]);
   };
 
 export const changeLayout: Steps = (page, tools) =>
@@ -175,19 +182,17 @@ export const importRun: Steps = async (page, tools) => {
     (digit) => `https://x.com/shiftsweep_madeup_handle/status/8${digit}${stamp}`,
   );
 
-  try {
-    await inTurn(page, tools, [
-      [
-        "type three links",
-        () => page.getByRole("textbox", { name: "Links" }).fill(links.join("\n")),
-      ],
-      ["Start import", () => button(page, "Start import").click()],
-      wait(page, 11_000),
-    ]);
-  } finally {
-    await removeItems(
-      page,
-      links.map((link) => link.slice(-11)),
-    );
-  }
+  await inTurn(page, tools, [
+    ["type three links", () => page.getByRole("textbox", { name: "Links" }).fill(links.join("\n"))],
+    ["Start import", () => button(page, "Start import").click()],
+    wait(page, 11_000),
+    [
+      "remove the imported Items",
+      () =>
+        removeItems(
+          page,
+          links.map((link) => link.slice(-11)),
+        ),
+    ],
+  ]);
 };

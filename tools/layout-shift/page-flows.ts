@@ -1,5 +1,8 @@
+import { randomBytes } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 
+import { LOGIN } from "../../web/src/access-text.ts";
 import { type Press, type Steps, button, choose, inTurn, select, wait } from "./presses.ts";
 
 export const readerActions: Steps = (page, tools) => {
@@ -159,13 +162,12 @@ export const signInRefusals: Steps = (page, tools) => {
       async () => {
         await page.locator("input[type=password]").first().fill("a-wrong-made-up-passphrase");
         await signIn.click();
+        await page.getByText(LOGIN.wrong).waitFor();
       },
     ],
     wait(page, 3000),
   ]);
 };
-
-const PASSWORD = "a-made-up-passphrase-for-the-sweep";
 
 function codePresses(page: Page, code: string): readonly Press[] {
   const codeBox = page.getByRole("textbox", { name: "Setup code" });
@@ -184,16 +186,17 @@ function codePresses(page: Page, code: string): readonly Press[] {
 }
 
 function passwordPresses(page: Page): readonly Press[] {
+  const password = randomBytes(16).toString("hex");
   const confirm = page.getByRole("textbox", { name: "Confirm password" });
   const create = (confirmed: string) => async () => {
-    await page.getByRole("textbox", { name: "Password", exact: true }).fill(PASSWORD);
+    await page.getByRole("textbox", { name: "Password", exact: true }).fill(password);
     await confirm.fill(confirmed);
     await button(page, "Create password").click();
   };
 
   return [
-    ["passwords that differ", create(PASSWORD.slice(0, -1))],
-    ["matching passwords", create(PASSWORD)],
+    ["passwords that differ", create(password.slice(0, -1))],
+    ["matching passwords", create(password)],
     wait(page, 5000),
   ];
 }

@@ -78,6 +78,7 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
     env: {
       PATH: dirname(process.execPath),
       HOME: home,
+      HOST: "127.0.0.1",
       PORT: String(port),
       DATA_DIR: dataDir,
       SETUP_CODE: code,

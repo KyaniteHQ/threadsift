@@ -68,55 +68,75 @@ const screen = (variant: Variant, path: string, name: string, steps?: Steps): Sc
   steps,
 });
 
-function seededScreens(ids: Readonly<Record<string, number>>): readonly Screen[] {
-  const item = (key: string) => `/items/${String(ids[key])}`;
-  const thread = item("four-bay");
+type ItemPath = (key: string) => string;
 
-  return [
-    screen("list", "/", "library"),
-    screen("grid-page", "/", "library"),
-    screen("list", thread, "Reader, Reddit thread"),
-    screen("list", item("ups"), "Reader, article with a picture"),
-    screen("list", item("keebs"), "Reader, X post"),
-    screen("grid-page", thread, "Reader, Reddit thread"),
-    screen("grid-sheet", thread, "Reader, Reddit thread"),
-    screen("grid-sheet", item("ups"), "Reader, article with a picture"),
-    screen("list", "/topics", "Index"),
-    screen("list", "/topics/home%20servers", "Topic page"),
-    screen("list", "/highlights", "Highlights page"),
-    screen("list", "/proposals", "Proposals page"),
-    screen("list", "/log", "Log"),
-    screen("list", "/import", "Import"),
-    screen("list", "/settings", "Settings"),
-    screen("list", "/settings#backup", "Settings, Backup"),
-    screen("list-news", thread, "Reader, stored Font"),
-    screen("list-monocle", "/", "library, stored Style"),
-    screen("signed-out", "/", "sign-in"),
-    screen("signed-out", "/reset", "reset password"),
-    screen("list", "/", "open and close an Item", openAndClose("list")),
-    screen("grid-page", "/", "open and close an Item", openAndClose("grid-page")),
-    screen("grid-sheet", "/", "open and close an Item", openAndClose("grid-sheet")),
-    screen("list", "/", "filter and search", filterAndSearch),
-    screen("grid-page", "/", "filter and search", filterAndSearch),
-    screen("list", "/", "Paste", paste("list")),
-    screen("grid-sheet", "/", "Paste", paste("grid-sheet")),
-    screen("list", "/", "change Layout", changeLayout),
-    screen("list", "/", "change Look settings on the library", changeLook),
-    screen("list", thread, "change Look settings in the Reader", changeLook),
-    screen("list", thread, "Reader actions", readerActions),
-    screen("grid-sheet", thread, "Reader actions", readerActions),
-    screen("grid-page", thread, "focus in the Reader bar", focusInReaderBar),
-    screen("list", "/settings", "Settings actions", settingsActions),
-    screen("list", "/import", "Import run", importRun),
-    screen("list", "/highlights", "Highlights page actions", highlightsActions),
-    screen("list", "/", "page to page", pageToPage),
-    screen("signed-out", "/", "sign-in refusals", signInRefusals),
-  ];
+const loads = (item: ItemPath): readonly Screen[] => [
+  screen("list", "/", "library"),
+  screen("grid-page", "/", "library"),
+  screen("list", item("four-bay"), "Reader, Reddit thread"),
+  screen("list", item("ups"), "Reader, article with a picture"),
+  screen("list", item("local-first"), "Reader, X post"),
+  screen("grid-page", item("four-bay"), "Reader, Reddit thread"),
+  screen("grid-sheet", item("four-bay"), "Reader, Reddit thread"),
+  screen("grid-sheet", item("ups"), "Reader, article with a picture"),
+  screen("list", "/topics", "Index"),
+  screen("list", "/topics/home%20servers", "Topic page"),
+  screen("list", "/highlights", "Highlights page"),
+  screen("list", "/proposals", "Proposals page"),
+  screen("list", "/log", "Log"),
+  screen("list", "/import", "Import"),
+  screen("list", "/settings", "Settings"),
+  screen("list", "/settings#backup", "Settings, Backup"),
+  screen("list-news", item("four-bay"), "Reader, stored Font"),
+  screen("list-monocle", "/", "library, stored Style"),
+  screen("signed-out", "/", "sign-in"),
+  screen("signed-out", "/reset", "reset password"),
+];
+
+const flows = (item: ItemPath): readonly Screen[] => [
+  screen("list", "/", "open and close an Item", openAndClose("list")),
+  screen("grid-page", "/", "open and close an Item", openAndClose("grid-page")),
+  screen("grid-sheet", "/", "open and close an Item", openAndClose("grid-sheet")),
+  screen("list", "/", "filter and search", filterAndSearch),
+  screen("grid-page", "/", "filter and search", filterAndSearch),
+  screen("list", "/", "Paste", paste("list")),
+  screen("grid-sheet", "/", "Paste", paste("grid-sheet")),
+  screen("list", "/", "change Layout", changeLayout),
+  screen("list", "/", "change Look settings on the library", changeLook),
+  screen("list", item("four-bay"), "change Look settings in the Reader", changeLook),
+  screen("list", item("four-bay"), "Reader actions", readerActions),
+  screen("grid-sheet", item("four-bay"), "Reader actions", readerActions),
+  screen("grid-page", item("four-bay"), "focus in the Reader bar", focusInReaderBar),
+  screen("list", "/settings", "Settings actions", settingsActions),
+  screen("list", "/import", "Import run", importRun),
+  screen("list", "/highlights", "Highlights page actions", highlightsActions),
+  screen("list", "/", "page to page", pageToPage),
+  screen("signed-out", "/", "sign-in refusals", signInRefusals),
+];
+
+function seededScreens(ids: Readonly<Record<string, number>>): readonly Screen[] {
+  const item = (key: string) => {
+    const id = ids[key];
+
+    if (id === undefined) throw new Error(`The seeded library has no Item ${key}`);
+
+    return `/items/${String(id)}`;
+  };
+
+  return [...loads(item), ...flows(item)];
 }
 
-const only = process.env["LAYOUT_SHIFT_ONLY"];
+function newInstanceWidth(): keyof typeof WIDTHS {
+  const named = process.env["LAYOUT_SHIFT_WIDTH"] ?? "phone";
 
-const width = process.env["LAYOUT_SHIFT_WIDTH"] === "desktop" ? "desktop" : "phone";
+  if (named !== "phone" && named !== "desktop") {
+    throw new Error(`LAYOUT_SHIFT_WIDTH is ${named}; it takes phone or desktop`);
+  }
+
+  return named;
+}
+
+const width = newInstanceWidth();
 
 const screens =
   "ids" in info
@@ -127,6 +147,6 @@ export default {
   baseURL: info.base,
   out: process.env["LAYOUT_SHIFT_OUT"] ?? join(tmpdir(), "threadsift-layout-shift"),
   widths: "ids" in info ? WIDTHS : { [width]: WIDTHS[width] },
-  screens:
-    only === undefined ? screens : screens.filter(({ name }) => new RegExp(only, "u").test(name)),
+  video: "ids" in info,
+  screens,
 };
