@@ -62,7 +62,10 @@ export function ReaderActions({
       {mode === "pane" ? null : <LookPanel look={look} panel={panel} />}
       <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
         <ReadIcon read={read} />
-        <span className="rd-act-l">{read ? MARK_UNREAD : MARK_READ}</span>
+        <span className="rd-act-l swap">
+          <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
+          <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
+        </span>
       </button>
       <a
         className="btn btn-plain rd-act"

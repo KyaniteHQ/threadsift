@@ -129,7 +129,7 @@
   --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 600; --brand-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
   --dot: 10px; --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --av: 26px; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
   --pop-w: 25rem;
@@ -153,7 +153,7 @@
   --z-raise: 1;                       /* a card's whole-card link */
   --z-sticky: 3;                      /* the reader bar and the sheet's key hint */
   --z-split: 4;                       /* a List pane's resize handle, over the reader bar's edge */
-  --z-float: 6;                       /* the paste card over the grid */
+  --z-float: 6;                       /* the paste card */
   --z-mast: 10;
   --z-reader: 20;                     /* the full-page reader */
   --z-scrim: 20;                      /* the dimmed grid behind the sheet */
@@ -163,6 +163,7 @@
   --vh: 100dvh;
 }
 @font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 100 900; size-adjust: 102.9%; ascent-override: 94.95%; descent-override: 25.07%; line-gap-override: 0%; }
+@font-face { font-family: 'Mono Fallback'; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono'); font-weight: 100 900; size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
 
 /* 2. The look ------------------------------------------------------------ */
 
@@ -185,32 +186,32 @@
 /* plain: library */
 :root, [data-font] {
   --f-display: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
-  --f-read: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-mono: 'Commit Mono', ui-monospace, monospace;
+  --f-read: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-mono: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 600; --dw-soft: 560; --dw-strong: 700; --dz: 1; --dls: -0.015em; --dws: 0.05em; --rz: 1; --cw: 0.47;
 }
 [data-font="plex"] {
   --f-display: 'IBM Plex Sans', system-ui, sans-serif; --f-ui: 'IBM Plex Sans', system-ui, sans-serif;
-  --f-read: 'IBM Plex Sans', system-ui, sans-serif; --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --f-read: 'IBM Plex Sans', system-ui, sans-serif; --f-mono: 'IBM Plex Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw-soft: 500; --dls: -0.01em; --dws: 0em; --cw: 0.453;
 }
 [data-font="news"] {
   --f-display: 'Newsreader Variable', 'Newsreader', Georgia, serif; --f-ui: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif; --f-read: 'Newsreader Variable', 'Newsreader', Georgia, serif;
-  --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --f-mono: 'IBM Plex Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw-soft: 400; --dw-strong: 600; --dz: 1.08; --dls: -0.012em; --dws: 0em; --rz: 1.08; --cw: 0.42;
 }
 [data-font="brico"] {
   --f-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif; --f-ui: 'Figtree Variable', 'Figtree', system-ui, sans-serif; --f-read: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
-  --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 700; --dw-soft: 500; --dls: -0.02em; --dws: 0em; --cw: 0.47;
 }
 [data-font="inst"] {
   --f-display: 'Instrument Serif', Georgia, serif; --f-ui: 'Geist Variable', 'Geist', system-ui, sans-serif; --f-read: 'Geist Variable', 'Geist', system-ui, sans-serif;
-  --f-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --f-mono: 'Geist Mono Variable', 'Geist Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 400; --dw-soft: 400; --dw-strong: 400; --dz: 1.22; --dls: -0.005em; --dws: 0em; --cw: 0.461;
 }
 [data-font="mono"] {
-  --f-display: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; --f-ui: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; --f-read: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
-  --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --f-display: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --f-ui: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --f-read: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
+  --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 700; --dw-soft: 400; --dz: 0.92; --dls: -0.02em; --dws: 0em; --rz: 1.06; --cw: 0.44;
 }
 
@@ -411,7 +412,7 @@
 }
 [data-style="anthropic"] {
   --f-display: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif; --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif; --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 400; --dw-strong: 600; --dz: 1.08; --dls: 0em; --rz: 1.06; --cw: 0.41; --ls-label: 0.06em;
   --r1: 2px; --r2: 8px; --r3: 24px; --tag-c: 0.07;
   &[data-theme="light"] {
@@ -436,7 +437,7 @@
 
 [data-style="slash"] {
   --f-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 500; --dw-strong: 700; --dz: 1.08; --dls: 0.01em; --rz: 1; --cw: 0.48; --ls-label: 0.04em;
   --r1: 2px; --r2: 10px; --r3: 10px; --tag-c: 0;
   &[data-theme="light"] {
@@ -461,7 +462,7 @@
 
 [data-style="modal"] {
   --f-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'Fira Mono', ui-monospace, monospace; --dw: 500;
+  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'Fira Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 500;
   --dw-soft: 400; --dw-strong: 600; --dz: 1; --dls: -0.012em; --rz: 1; --cw: 0.48; --ls-label: 0.05em;
   --r1: 4px; --r2: 12px; --r3: 8px; --tag-c: 0;
   &[data-theme="light"] {
@@ -486,7 +487,7 @@
 
 [data-style="mymind"] {
   --f-display: 'Playfair Display Variable', 'Playfair Display', Georgia, serif; --f-ui: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
-  --f-read: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif; --f-mono: 'DM Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif; --f-mono: 'DM Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 400; --dw-strong: 600; --dz: 1.1; --dls: -0.03em; --rz: 1.04; --cw: 0.42; --ls-label: 0.1em;
   --r1: 6px; --r2: 12px; --r3: 16px; --tag-c: 0.13;
   &[data-theme="light"] {
@@ -513,7 +514,7 @@
 
 [data-style="monocle"] {
   --f-display: 'Spectral', Georgia, serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Spectral', Georgia, serif; --f-mono: 'IBM Plex Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'Spectral', Georgia, serif; --f-mono: 'IBM Plex Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 400; --dw-strong: 700; --dz: 1.04; --dls: -0.02em; --rz: 1.04; --cw: 0.44; --ls-label: 0.075em;
   --r1: 0px; --r2: 0px; --r3: 0px; --tag-c: 0;
   &[data-theme="light"] {
@@ -538,7 +539,7 @@
 
 [data-style="linear"] {
   --f-display: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace; --dw: 500;
+  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 500;
   --dw-soft: 400; --dw-strong: 600; --dz: 1; --dls: -0.012em; --rz: 1; --cw: 0.48; --ls-label: 0.04em;
   --r1: 4px; --r2: 6px; --r3: 12px; --tag-c: 0.12;
   &[data-theme="light"] {
@@ -590,7 +591,7 @@
 
 [data-style="cursor"] {
   --f-display: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'EB Garamond Variable', 'EB Garamond', Georgia, serif; --f-mono: 'IBM Plex Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'EB Garamond Variable', 'EB Garamond', Georgia, serif; --f-mono: 'IBM Plex Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 400; --dw-strong: 500; --dz: 1; --dls: -0.02em; --rz: 1.12; --cw: 0.38; --ls-label: 0.05em;
   --r1: 2px; --r2: 4px; --r3: 4px; --tag-c: 0.11;
   &[data-theme="light"] {
@@ -618,7 +619,7 @@
 
 [data-style="steep"] {
   --f-display: 'Newsreader Variable', 'Newsreader', Georgia, serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'Roboto Mono Variable', 'Roboto Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'Roboto Mono Variable', 'Roboto Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 400; --dw-strong: 500; --dz: 1.14; --dls: -0.015em; --rz: 1; --cw: 0.48; --ls-label: 0.04em;
   --r1: 6px; --r2: 14px; --r3: 24px; --tag-c: 0;
   &[data-theme="light"] {
@@ -646,7 +647,7 @@
 
 [data-style="cal-com"] {
   --f-display: 'Cal Sans', system-ui, sans-serif; --f-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace; --dw: 400;
+  --f-read: 'Inter Variable', 'Inter', system-ui, sans-serif; --f-mono: 'Geist Mono Variable', 'Geist Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace; --dw: 400;
   --dw-soft: 400; --dw-strong: 400; --dz: 1; --dls: 0.01em; --rz: 1; --cw: 0.48; --ls-label: 0.04em;
   --r1: 4px; --r2: 8px; --r3: 12px; --tag-c: 0;
   &[data-theme="light"] {
