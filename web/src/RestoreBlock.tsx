@@ -56,7 +56,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
     case "running":
       return (
         <p className="ai-meta">
-          {phaseLabel(view.phase)}
+          {phaseLabel(view)}
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
       );

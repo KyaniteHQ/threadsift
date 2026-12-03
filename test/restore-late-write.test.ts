@@ -17,6 +17,7 @@ import {
   startedToFiles,
 } from "./late-write-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { restoreStatus } from "./restore-fixtures.ts";
 
 describe("a cancelled Restore's files unit that writes late", () => {
   let zips: Awaited<ReturnType<typeof lateWriteZips>>;
@@ -41,11 +42,16 @@ describe("a cancelled Restore's files unit that writes late", () => {
 
     await cancelledWhileHeld(target, zips.first, held.reached);
     await startedToFiles(target, zips.second);
+    const waiting = await restoreStatus(target);
+
     held.release();
     await held.landed;
     settledOlderRestores(target);
     await doneAfterRetries(target);
 
+    assert.ok(waiting.state === "running" && waiting.phase === "files");
+    assert.ok(waiting.fileWait !== null);
+    assert.ok(waiting.fileWait.until > Date.now());
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 

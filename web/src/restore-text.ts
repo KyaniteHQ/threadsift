@@ -55,6 +55,11 @@ const PHASE_TEXT = {
   finish: "Finishing…",
 } as const satisfies Record<RunningPhase, string>;
 
+const FILE_WAIT_ONE = "Waiting so any earlier file writes can finish, about 1 minute left";
+
+const FILE_WAIT_MANY =
+  "Waiting so any earlier file writes can finish, about {minutes} minutes left";
+
 const SO_FAR = "{records} so far";
 
 const DONE_ONE_RECORD = "1 item (1 record total)";
@@ -176,8 +181,15 @@ export function interruptedLabel(received: number, parts: number): string {
   return plural(parts, INTERRUPTED_ONE, INTERRUPTED_MANY, { done: groupedNumber(received) });
 }
 
-export function phaseLabel(phase: RunningPhase): string {
-  return PHASE_TEXT[phase];
+export function phaseLabel({
+  phase,
+  fileWait,
+}: Readonly<Extract<RestoreStatus, { state: "running" }>>): string {
+  return fileWait === null
+    ? PHASE_TEXT[phase]
+    : plural(fileWait.minutesLeft, FILE_WAIT_ONE, FILE_WAIT_MANY, {
+        minutes: groupedNumber(fileWait.minutesLeft),
+      });
 }
 
 export function soFarLabel(records: number): string {

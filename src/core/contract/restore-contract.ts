@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
-import { DAY_MS } from "./time-units.ts";
+import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
 export const RESTORE_STATES = ["uploading", "running", "done", "failed", "cancelled"] as const;
@@ -43,6 +43,13 @@ const RESTORE_MAX_PARTS = Math.ceil(RESTORE_MAX_BYTES / RESTORE_PART_BYTES);
 export const RESTORE_UNIT_DEADLINE_MS = 600_000;
 
 export const RESTORE_SETTLE_MS = RESTORE_UNIT_DEADLINE_MS + CLAIM_MARGIN_MS;
+
+export function fileWaitAfter(lastUpdate: number | null, now: number) {
+  if (lastUpdate === null) return null;
+
+  const until = Math.min(lastUpdate, now) + RESTORE_SETTLE_MS;
+  return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
+}
 
 export const RESTORE_PARTS_KEEP_MS = DAY_MS;
 
@@ -225,6 +232,9 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     ...Library,
     id: Id,
     phase: z.enum(COPY_RESTORE_PHASES),
+    fileWait: z
+      .object({ until: z.number().int(), minutesLeft: z.number().int().positive() })
+      .nullable(),
     ...RUN_COUNTS,
   }),
   z.object({ state: z.literal("cancelling"), ...Library, id: Id }),

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
@@ -12,6 +12,7 @@ import {
   type RestoreStatus,
   COPY_RESTORE_PHASES,
   RESTORE_PARTS_KEEP_MS,
+  fileWaitAfter,
 } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { type Database, rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
@@ -159,6 +160,17 @@ async function failedStatus(
   };
 }
 
+export async function fileWait(db: Database, id: number) {
+  const [older] = await db
+    .select({ at: sql<number | null>`max(${restoreRuns.updatedAt})` })
+    .from(restoreRuns)
+    .where(
+      and(lt(restoreRuns.id, id), notInArray(restoreRuns.phase, ["upload", "check", "tables"])),
+    );
+
+  return fileWaitAfter(older?.at ?? null, Date.now());
+}
+
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
   const libraryEmpty = await libraryIsEmpty(ports.db);
   const run = await rowWithHighestId(ports.db, restoreRuns);
@@ -175,7 +187,9 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
 
       const phase = CopyPhaseSchema.parse(run.phase);
 
-      return { state: "running", libraryEmpty, id, phase, ...countsOf(run) };
+      const wait = phase === "files" ? await fileWait(ports.db, id) : null;
+
+      return { state: "running", libraryEmpty, id, phase, fileWait: wait, ...countsOf(run) };
     }
 
     case "done": {
