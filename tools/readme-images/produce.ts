@@ -1,10 +1,6 @@
-import { keepHighlights } from "./capture.ts";
-import { startInstance } from "./instance.ts";
 import { renderAll } from "./render.ts";
 import type { Resources } from "./resources.ts";
-import { launchRig } from "./rig.ts";
-import { seedLibrary } from "./seed.ts";
-import { startStubProvider } from "./stub-provider.ts";
+import { seeded } from "./seeded.ts";
 
 export async function produce(
   root: string,
@@ -12,11 +8,7 @@ export async function produce(
   out: string,
   held: Resources,
 ): Promise<void> {
-  const provider = held.own(await startStubProvider(), (stub) => stub.stop());
-  const instance = await startInstance(root, scratch, held);
-  const { rig } = held.own(await launchRig(scratch), (launched) => launched.close());
-  const ids = await seedLibrary(rig, instance, provider);
+  const { instance, rig, ids } = await seeded(root, scratch, held);
 
-  await keepHighlights(rig, instance, ids);
   await renderAll(rig, instance, ids, out);
 }
