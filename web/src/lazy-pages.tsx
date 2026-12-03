@@ -1,13 +1,17 @@
 import { type ComponentType, lazy, use, useEffect } from "react";
 
+import type { Settings } from "../../design/system/settings-table.ts";
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
+import { narrowAt } from "./bands.ts";
 import { unavailable } from "./module-unavailable.ts";
+import { readerPlaceOf } from "./reader-place.ts";
 import {
   HIGHLIGHTS_PATH,
   IMPORT_PATH,
   INDEX_PATH,
+  LIBRARY_PATH,
   LOG_PATH,
   PROPOSALS_PATH,
   SETTINGS_PATH,
@@ -56,7 +60,7 @@ const CHUNKS: readonly Readonly<{
   { names: (path) => itemIdOf(path) !== null, load: readerChunk },
 ];
 
-export function preloadPage(path: string): void {
+function preloadPage(path: string): void {
   CHUNKS.find(({ names }) => names(path))
     ?.load()
     .catch(NOTHING);
@@ -72,8 +76,14 @@ export function preloadLinked({ target }: Readonly<Pick<Event, "target">>): void
   }
 }
 
-export function preloadReader(): void {
+function preloadReader(): void {
   readerChunk().catch(NOTHING);
+}
+
+export function preloadEntry(path: string, settings: Readonly<Settings>, width: number): void {
+  preloadPage(path);
+
+  if (path === LIBRARY_PATH && readerPlaceOf(settings, narrowAt(width)) === "pane") preloadReader();
 }
 
 export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {

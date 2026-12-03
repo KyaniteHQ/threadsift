@@ -25,10 +25,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
-import { narrowAt } from "./bands.ts";
-import { preloadLinked, preloadPage, preloadReader } from "./lazy-pages.tsx";
-import { readerPlaceOf } from "./reader-place.ts";
-import { LIBRARY_PATH, currentPath } from "./routing.ts";
+import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
+import { currentPath } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
 
 const container = document.querySelector("#root");
@@ -38,14 +36,8 @@ if (container === null) {
 }
 
 const settings = storedSettings();
-const path = currentPath();
 
-preloadPage(path);
-
-if (path === LIBRARY_PATH && readerPlaceOf(settings, narrowAt(container.clientWidth)) === "pane") {
-  preloadReader();
-}
-
+preloadEntry(currentPath(), settings, container.clientWidth);
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);
 
