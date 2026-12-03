@@ -18,6 +18,7 @@ TASK_LOCK_WAIT=20
 DAY_MINUTES=1440
 WEEK_MINUTES=10080
 TAG='^bot-v(0|[1-9][0-9]{0,8})$'
+BOOKMARK_MARKER='[0-9]{1,30}(?:,[0-9]{1,30}){0,2}:[0-9a-f]{64}'
 SHA='^[0-9a-f]{64}$'
 FIRST_SELF_UPDATING=14
 UPDATE_DEADLINE=120
@@ -460,7 +461,14 @@ elif [[ "$credential" == task ]]; then
   path="${template//\{id\}/$id}"
 fi
 
-[[ "$command" != bookmarks-cursor ]] || path="${template//\{name\}/x-bookmarks}"
+if [[ "$command" == bookmarks-cursor ]]; then
+  case "$first" in
+    "") import_name=x-bookmarks ;;
+    marker) import_name=x-bookmarks-marker ;;
+    *) stop bad-input "bookmarks-cursor takes no word or marker" ;;
+  esac
+  path="${template//\{name\}/$import_name}"
+fi
 
 [[ "$token" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || stop bad-input "bad credential"
 
@@ -496,9 +504,11 @@ print(text)
       bookmarks-send)
         case "$second:$third" in
           :) ;;
+          page:) import_name=page ;;
+          marker:) import_name=x-bookmarks-marker ;;
           cursor:) import_name=x-bookmarks ;;
           cursor:all) import_name=x-bookmarks-all ;;
-          *) stop bad-input "the words after the file are cursor, or cursor all" ;;
+          *) stop bad-input "use page to check and send a sync page, marker to save the first page signature and three ids, cursor for the first id, or cursor all for Import all" ;;
         esac
         arg1="$ids_file"; arg2="$import_name"
         ;;
@@ -508,8 +518,8 @@ print(text)
         ;;
       *) arg1="$answer_file" ;;
     esac
-    if ! py - "$mode" "$arg1" "$arg2" > "$request" 2> "$work/reasons" <<'PY'
-import json, re, sys
+    if ! py - "$mode" "$arg1" "$arg2" "$work/page" "$BOOKMARK_MARKER" > "$request" 2> "$work/reasons" <<'PY'
+import hashlib, json, re, sys
 
 mode, first, extra = sys.argv[1:4]
 
@@ -528,12 +538,41 @@ try:
         body = {"result": load(first)}
     elif mode == "bookmarks-send":
         found = load(first)
-        ids = found.get("ids") if isinstance(found, dict) and list(found) == ["ids"] else None
+        keys = {"ids", "marker", "seen"} if extra == "page" else {"ids"}
+        ids = found.get("ids") if isinstance(found, dict) and found.keys() == keys else None
         if not (isinstance(ids, list) and 1 <= len(ids) <= 100 and all(isinstance(each, str) and re.fullmatch(r"[0-9]{1,30}", each) for each in ids)):
-            sys.exit("the file must hold only ids, 1 to 100 post ids as digit strings")
-        body = {"links": [{"url": f"https://x.com/i/status/{each}"} for each in ids]}
-        if extra:
-            body["import"] = {"name": extra, "cursor": ids[0]}
+            sys.exit("expected 1 to 100 post ids as digit strings and the fields for this command")
+        if extra in ("page", "x-bookmarks-marker"):
+            signature = hashlib.sha256(",".join(ids).encode("ascii")).hexdigest()
+            anchors = list(dict.fromkeys(ids))[:3]
+            marker = ",".join(anchors) + ":" + signature
+        if extra == "page":
+            previous, seen = found["marker"], found["seen"]
+            if previous == "none":
+                marked = []
+            elif isinstance(previous, str) and re.fullmatch(sys.argv[5], previous):
+                marked = previous.split(":")[0].split(",")
+            else:
+                sys.exit("invalid bookmark marker")
+            if seen != "none" and seen not in marked:
+                sys.exit("invalid previously seen bookmark")
+            hits = set(marked).intersection(ids)
+            if seen != "none":
+                hits.add(seen)
+            if marker == previous:
+                state = "same"
+                ids = []
+            elif len(hits) >= 2:
+                state = "stop"
+            else:
+                state = next(iter(hits), "none")
+            with open(sys.argv[4], "w") as page:
+                page.write(state)
+        saving_marker = extra == "x-bookmarks-marker"
+        links = ids[:1] if saving_marker else ids
+        body = {"links": [{"url": f"https://x.com/i/status/{each}"} for each in links]}
+        if extra and extra != "page":
+            body["import"] = {"name": extra, "cursor": marker if saving_marker else ids[0]}
     else:
         with open(first) as handle:
             link = handle.read().rstrip("\n")
@@ -554,6 +593,10 @@ PY
       cat "$work/reasons" >&2
       said bad-input
       exit 2
+    fi
+    if [[ -f "$work/page" && "$(< "$work/page")" == same ]]; then
+      said "ok 0 0 0 same"
+      exit 0
     fi
     options=(--header "Content-Type: application/json" --data-binary "@$request")
     ;;
@@ -797,10 +840,18 @@ if [[ "$word" == ok ]]; then
       fi
       ;;
     bookmarks-cursor)
-      word="$(py -c 'import json,re,sys; print(re.fullmatch(r"[0-9]{1,30}", json.load(open(sys.argv[1]))["cursor"]).group(0))' "$response" 2> /dev/null)" || word=failed
+      word="$(py -c '
+import json, re, sys
+cursor = json.load(open(sys.argv[1]))["cursor"]
+pattern = sys.argv[3] if sys.argv[2] == "marker" else r"[0-9]{1,30}"
+if not re.fullmatch(pattern, cursor):
+    sys.exit(1)
+print(cursor)
+' "$response" "$first" "$BOOKMARK_MARKER")" || word=failed
       ;;
     bookmarks-send)
       word="ok $(py -c 'import json,sys; r=[each["outcome"] for each in json.load(open(sys.argv[1]))["results"]]; print(r.count("added"), r.count("known"), r.count("refused"))' "$response")"
+      [[ ! -f "$work/page" ]] || word+=" $(< "$work/page")"
       ;;
     update)
       if read -r expected_tag manifest auto_on < <(expected_of "$response"); then

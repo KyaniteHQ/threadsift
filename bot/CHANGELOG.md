@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v16
+
+- Bookmark sync remembers three ids from the first page and waits for two to appear before it stops. Removing one bookmark and adding it again no longer hides new bookmarks behind it. The first sync after updating builds the marker.
+
 ## bot-v15
 
 - The bot removes a task’s lock file when it deletes the task folder. It also clears locks older than a day whose task folder is gone.
