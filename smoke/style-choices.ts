@@ -28,7 +28,7 @@ export async function styleChoices(page: Page): Promise<void> {
       await expect(root).toHaveAttribute("data-style", material);
       await expect(root).toHaveCSS("--hw", material === "broadsheet" ? "2px" : "1px");
       await expect(root).toHaveCSS("--r2", material === "broadsheet" ? "0px" : "2px");
-      await expect(root).toHaveCSS("--nc", material === "workbench" ? "0" : "0.005");
+      await expect(root).toHaveCSS("--nc", material === "workbench" ? "0" : /^0?\.005$/u);
     };
     await style.selectOption(material);
     await expectMaterial();
