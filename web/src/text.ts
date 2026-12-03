@@ -82,6 +82,8 @@ export const RETRY_LABEL = "Try again";
 
 export const CARD_TITLES = {
   reading: "Reading the link…",
+  digesting: "Making the digest…",
+  digested: "Added with digest",
   added: "Added",
   refreshed: "Already saved and refreshed",
   unchanged: "Already saved",
@@ -230,7 +232,8 @@ export const CLEAR_SEARCH = "Clear search";
 
 export const EMPTY_LIST = {
   heading: "No items yet",
-  line: "Paste a link and press Add.",
+  line: "Paste a link to keep it for reading.",
+  noProvider: "Links can be saved now, but making digests needs a provider.",
 } as const;
 
 export const SOURCE_LABELS: Readonly<Record<Source, string>> = {

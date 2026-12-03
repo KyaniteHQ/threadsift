@@ -7,6 +7,7 @@ import { type Attention, ItemRow } from "./ItemRow.tsx";
 import type { More } from "./list-paging.ts";
 import type { ListState } from "./list-state.ts";
 import { LoadMore } from "./LoadMore.tsx";
+import { PlaceLink } from "./PlaceLink.tsx";
 import { SharedItem } from "./SharedItem.tsx";
 import { EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
 import { useNearEnd } from "./use-near-end.ts";
@@ -229,8 +230,24 @@ export const ListBody = memo(function ListBody({
   }
 
   if (exhausted) {
-    return <EmptyState heading={EMPTY_LIST.heading} line={EMPTY_LIST.line} />;
+    return (
+      <EmptyState
+        heading={EMPTY_LIST.heading}
+        line={list.counts.providerSaved ? EMPTY_LIST.line : EMPTY_LIST.noProvider}
+        link={list.counts.providerSaved ? null : "ai-settings"}
+      />
+    );
   }
 
-  return <LoadedList list={list} more={more} shared={shared} />;
+  return (
+    <>
+      <LoadedList list={list} more={more} shared={shared} />
+      {list.counts.providerSaved ? null : (
+        <div className="empty">
+          <p>{EMPTY_LIST.noProvider}</p>
+          <PlaceLink to="ai-settings" />
+        </div>
+      )}
+    </>
+  );
 });

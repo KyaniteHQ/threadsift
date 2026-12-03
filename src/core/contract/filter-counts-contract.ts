@@ -13,6 +13,7 @@ function counted<Key extends z.ZodType<string>>(key: Key) {
 }
 
 export const FilterCountsSchema = z.object({
+  providerSaved: z.boolean(),
   total: z.number().int(),
   unread: z.number().int(),
   sources: counted(z.enum(SOURCES)),

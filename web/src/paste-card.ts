@@ -96,12 +96,13 @@ export function noteOf(item: Readonly<Item>): NoticeKey | null {
   return noteOfResult(item.fetch);
 }
 
-type SavedOutcome = "added" | "refreshed" | "unchanged";
+type SavedOutcome = "added" | "digested" | "refreshed" | "unchanged";
 
 type SavedAs = Readonly<{ known: boolean; refreshed: boolean }>;
 
 function savedOutcomeOf(item: Readonly<Item>, saved: Readonly<SavedAs>): SavedOutcome {
-  if (!saved.known) return "added";
+  if (!saved.known)
+    return item.digestTitle !== null && item.digestOutcome === "none" ? "digested" : "added";
 
   return saved.refreshed && item.fetch === "ok" ? "refreshed" : "unchanged";
 }
@@ -120,13 +121,15 @@ function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
   const note = noteOf(item);
   const outcome = savedOutcomeOf(item, saved);
 
+  const title = outcome === "digested" ? item.digestTitle : item.title;
+
   return {
     ...savedLook(note, outcome),
     title: CARD_TITLES[outcome],
-    name: item.title ?? whereOf(item),
+    name: title ?? whereOf(item),
     note: note === null ? null : NOTICES[note],
     wait: null,
-    itemTitle: item.title,
+    itemTitle: title,
     alert: false,
     closes: true,
     actions: "open",
@@ -135,11 +138,12 @@ function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
 
 function readingFace(item: Readonly<Item>): Face {
   const { wait } = item;
+  const progress = item.digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 
   return {
     icon: "spin",
     tone: "tone-acc",
-    title: wait === null ? CARD_TITLES.reading : waitTitle(wait),
+    title: wait === null ? progress : waitTitle(wait),
     name: item.title ?? whereOf(item),
     note: wait === null ? null : waitText(wait, Date.now()),
     wait,
