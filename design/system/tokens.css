@@ -4,15 +4,6 @@
    the app's script only sets attributes on the app's root, and in List the two
    widths --rail-w and --list-w.
 
-   1. Fixed tokens: type, line heights, spacing, controls, icons, layers,
-      motion.
-   2. The look: every option of every look setting (Style, Font, Text size, Text
-      width, Density, Accent, Comment style, Tag style, Card images), picked
-      by an attribute on the app's root.
-   3. Layouts: List and Grid (data-layout).
-   4. Themes: Light, Dark and Sepia (data-theme).
-   5. Widths: the breakpoints and grid columns, and the values that change at
-      each width (data-bp).
    Who owns a default. This file owns what each option looks like. Every
    setting's default option is its plain value, declared on :root and on any
    element carrying the setting's attribute, and its block names it in a
@@ -102,7 +93,7 @@
      side padding of the reader bar's phone position text.
    ===================================================================== */
 
-/* 1. Fixed tokens -------------------------------------------------------
+/* Fixed tokens -------------------------------------------------------
    Nine type sizes: label, meta, code (code blocks, the one exception to the
    16px reading floor), body (list text), title (list titles), read (post,
    comment and summary text, never under 16px), h2 (section headings in the
@@ -150,13 +141,14 @@
   --z-scrim: 20;                      /* the dimmed grid behind the sheet */
   --z-sheet: 21;                      /* the sheet */
   --z-sheet-nav: 22;                  /* the sheet's side buttons */
+  --float-edge: 1px;
   --z-popover: 40;
   --vh: 100dvh;
 }
 @font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 100 900; size-adjust: 102.9%; ascent-override: 94.95%; descent-override: 25.07%; line-gap-override: 0%; }
 @font-face { font-family: 'Mono Fallback'; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono'); font-weight: 100 900; size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
 
-/* 2. The look ------------------------------------------------------------ */
+/* The look ------------------------------------------------------------ */
 
 /* plain: library */
 :root, .app {
@@ -190,10 +182,6 @@
   --dw: 700; --dw-soft: 500; --dz: 0.92; --dws: 0em; --dls: -0.02em;
 }
 
-/* Text size: one factor (--tz) that scales the list's body and title sizes and the reading size.
-   The reading size keeps its 16px floor (--t-floor), so Small never takes it under 16px; label and
-   meta text do not scale. Small is 0.9 so the smallest list text (13.5px body, and the Workbench pair's
-   15px title at its 0.92 size factor) stays at 12px or more. */
 /* plain: medium */
 :root, [data-size] { --tz: 1; }
 [data-size="small"] { --tz: 0.9; }
@@ -258,10 +246,6 @@
 :root, [data-tags] { --tag-dot: inline-block; --tag-mark: none; --tag-gap: var(--s1); --tag-pad: 0px; --tag-pad-y: 0px; --tag-box: 0; --tag-bg: transparent; --tag-fg: var(--muted); }
 [data-tags="text"] { --tag-dot: none; --tag-mark: '#'; --tag-gap: 0px; }
 [data-tags="chips"] { --tag-dot: none; --tag-pad: var(--s2); --tag-pad-y: calc(var(--s1) / 2); --tag-box: var(--hw) solid var(--line); --tag-bg: var(--surface-2); --tag-fg: var(--text); }
-/* A tag's hue: one of eight, picked by data-tag on the tag (the app hashes the tag's name to
-   0 to 7, so a tag keeps its colour everywhere). A List row's Topic tile takes the same hues,
-   hashed from the Topic's name, and the Style's tag chroma (--tag-c), so a Style whose tags
-   carry no colour draws an untinted tile. */
 [data-tag="0"] { --tag-h: 20; }
 [data-tag="1"] { --tag-h: 60; }
 [data-tag="2"] { --tag-h: 105; }
@@ -294,7 +278,7 @@
   --measure-help: calc(var(--help-chars) * var(--cw) * 1em);
 }
 
-/* 3. Layouts. Each layout's sizes. --------------------------------------- */
+/* Layouts. Each layout's sizes. --------------------------------------- */
 @property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --list-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
@@ -317,7 +301,7 @@
   --sheet-now: min(var(--sheet-w), calc(100% - var(--side-gap) * 2));
 }
 
-/* 4. Themes. --acc-l and --acc-c are the accent's lightness and chroma. ---- */
+/* Themes. --acc-l and --acc-c are the accent's lightness and chroma. ---- */
 /* plain: light */
 :root, [data-theme] {
   color-scheme: light;
@@ -358,7 +342,7 @@
   --reader-bg: var(--bg);
 }
 
-/* 5. Widths --------------------------------------------------------------
+/* Widths --------------------------------------------------------------
    The breakpoints: one table, read by the app's script, which measures the app's own width
    and marks its root with data-bp. The Grid fits as many columns as --card-min allows.
      band     under
@@ -376,9 +360,9 @@
 .app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --dot-hit: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; --av: 22px; }
 
-/* 6. Styles -------------------------------------------------------------- */
+/* Styles -------------------------------------------------------------- */
 [data-style="broadsheet"] {
   --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px;
-  --shadow: 0 0 0 1px var(--line-2); --shadow-lg: var(--shadow);
+  --shadow: none; --shadow-lg: none;
 }
 [data-style="workbench"] { --nc: 0; }

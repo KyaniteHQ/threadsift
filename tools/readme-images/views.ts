@@ -1,3 +1,4 @@
+import type { Settings } from "../../design/system/settings-table.ts";
 import type { Ids } from "./seed.ts";
 
 export type Theme = "light" | "dark" | "sepia";
@@ -8,7 +9,7 @@ export interface Shot {
   readonly width: number;
   readonly height: number;
   readonly layout: "list" | "grid";
-  readonly style: string;
+  readonly style: Settings["style"];
   readonly themes: readonly Theme[];
   readonly jumpToComments: boolean;
 }
@@ -71,10 +72,14 @@ export const SHOTS: readonly Shot[] = [
   },
 ];
 
-function styleShot(style: string, theme: Theme): Shot {
+function styleShot(
+  style: Settings["style"],
+  theme: Theme,
+  path: Shot["path"] = () => "/topics/home%20servers",
+): Shot {
   return {
     name: `styles-${style}`,
-    path: () => "/topics/home%20servers",
+    path,
     ...PAGE_OF_THE_STYLES,
     layout: "list",
     style,
@@ -85,6 +90,6 @@ function styleShot(style: string, theme: Theme): Shot {
 
 export const STYLE_SHOTS: readonly Shot[] = [
   styleShot("library", "light"),
-  styleShot("broadsheet", "sepia"),
+  styleShot("broadsheet", "sepia", itemPath("four-bay")),
   styleShot("workbench", "dark"),
 ];

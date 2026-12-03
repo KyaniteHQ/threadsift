@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { STORAGE_KEY } from "../../design/system/settings.ts";
+import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { readInfo } from "./info.ts";
 import {
   changeLayout,
@@ -29,7 +29,7 @@ const VARIANTS = {
   "grid-page": { layout: "grid", openAs: "page" },
   "grid-sheet": { layout: "grid", openAs: "sheet" },
   "list-broadsheet-font": { layout: "list", font: "broadsheet" },
-  "list-broadsheet": { layout: "list", style: "broadsheet", font: "broadsheet", theme: "sepia" },
+  "list-broadsheet": { ...choose(DEFAULTS, "style", "broadsheet"), layout: "list", theme: "sepia" },
 } as const;
 
 type Variant = keyof typeof VARIANTS | "signed-out";

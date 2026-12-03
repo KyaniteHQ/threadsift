@@ -12,12 +12,6 @@
     "ignoreFiles": [],
     "ignoreValues": [
       {
-        "rule": "overused-font",
-        "value": "instrument sans",
-        "createdAt": "2026-11-04T13:28:56.219Z",
-        "reason": "The owner keeps Instrument Sans as the sans of the Newsreader font pair (2026-11-04)"
-      },
-      {
         "rule": "side-tab",
         "value": "*",
         "files": ["design/system/components.css"],

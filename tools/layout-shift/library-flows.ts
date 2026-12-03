@@ -162,9 +162,9 @@ export const changeLook: Steps = (page, tools) => {
     pick("Theme", "Dark"),
     pick("Accent", "Cobalt"),
     [
-      "Font Broadsheet",
+      "Font Workbench",
       select(panel.getByRole("combobox", { name: "Font" }), {
-        label: "Schibsted + Source Serif",
+        label: "Commit Mono + Schibsted Grotesk",
       }),
     ],
     wait(page, 3000),

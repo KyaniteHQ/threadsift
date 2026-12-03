@@ -1,3 +1,4 @@
+import { choose, DEFAULTS } from "../../design/system/settings.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { type Rig, SCALE } from "./rig.ts";
@@ -90,11 +91,10 @@ export async function capture(
   file: string,
 ): Promise<void> {
   const { page, settled, scrollEnded, close } = await openContext(rig, instance, shot, {
+    ...choose(DEFAULTS, "style", shot.style),
     theme,
     layout: shot.layout,
     openAs: "page",
-    style: shot.style,
-    font: shot.style,
   });
 
   try {
