@@ -1,5 +1,8 @@
+import { use, useEffect, useState } from "react";
+
 import type { Counts, RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { Alert } from "./Alert.tsx";
+import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
 import { Icon } from "./Icon.tsx";
 import {
   RESTORE_TEXT,
@@ -9,7 +12,7 @@ import {
   interruptedLabel,
   missingFilesLabel,
   missingTopicLabel,
-  phaseLabel,
+  runningLabel,
   soFarLabel,
   uploadingLabel,
 } from "./restore-text.ts";
@@ -47,6 +50,20 @@ function statusLine(view: RestoreStatus, progress: Progress | null): string | nu
   }
 }
 
+function FileWait({ text }: Readonly<{ text: string }>) {
+  const voice = use(FieldVoiceContext);
+  const announce = voice?.announce;
+  const retract = voice?.retract;
+  const [first] = useState(text);
+
+  useEffect(() => {
+    announce?.(first);
+    return () => retract?.(first);
+  }, [announce, retract, first]);
+
+  return <p className="ai-meta">{text}</p>;
+}
+
 function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Progress | null }>) {
   if (progress !== null) return null;
 
@@ -54,9 +71,11 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
     case "uploading":
       return <p className="ai-meta">{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
+      if (view.fileWait !== null) return <FileWait key={view.id} text={runningLabel(view)} />;
+
       return (
         <p className="ai-meta">
-          {phaseLabel(view.phase)}
+          {runningLabel(view)}
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
       );
