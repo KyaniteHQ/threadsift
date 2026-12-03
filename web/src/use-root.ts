@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import { useBands } from "./bands.ts";
@@ -9,6 +9,7 @@ export interface Look {
   readonly phone: boolean;
   readonly narrow: boolean;
   readonly medium: boolean;
+  readonly expand: () => void;
   readonly reader: ReaderPlace;
   readonly settings: Settings;
   readonly themeNote: string | null;
@@ -16,11 +17,18 @@ export interface Look {
   readonly reset: () => void;
 }
 
-export function useRoot(onLayoutChange: () => void, initial: Settings) {
+export function useRoot(onLayoutChange: () => void, initial: Settings, path: string) {
   const ref = useRef<HTMLDivElement>(null);
   const bands = useBands(ref);
   const { attributes, ...look } = useSettings(onLayoutChange, initial);
   const narrow = bands.includes("narrow");
+  const medium = bands.includes("medium");
+
+  const [expanded, setExpanded] = useState<string | null>(null);
+  if (expanded !== null && expanded !== path) setExpanded(null);
+  const expand = useCallback(() => {
+    setExpanded(path);
+  }, [path]);
 
   return {
     ref,
@@ -30,8 +38,13 @@ export function useRoot(onLayoutChange: () => void, initial: Settings) {
     },
     phone: bands.includes("phone"),
     narrow,
-    medium: bands.includes("medium"),
-    reader: readerPlaceOf(look.settings, narrow),
+    medium,
+    expand,
+    reader: readerPlaceOf({
+      settings: look.settings,
+      narrow,
+      gridAsPage: expanded === path || medium,
+    }),
     ...look,
   };
 }

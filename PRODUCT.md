@@ -61,11 +61,11 @@ These rules hold for every text a person reads in the web app, the browser exten
    - Good: "Add", "Clear filters", "Open on Reddit"
 6. **Say each fact once, in the fewest words that keep it.** Do not repeat the heading, the label or the button in the text beside it. Write one idea per sentence.
    - Bad: "Reset look puts the look settings back to their defaults" beside the Reset look button
-   - Good: "Theme and Open items as stay the same."
+   - Good: "Theme stays the same."
 7. **Threadsift speaks of itself in the third person, and uses "you" only for instructions or to clarify ownership.** Write "Threadsift" only when naming the actor adds clarity, and never write "we" or "I". The Threadsift bot is the one exception: it speaks in chat as itself, so it may say "I" there. Use "you" or "your" when giving an instruction or distinguishing the person's own input or account (such as a password or an unsaved note), never as filler on ordinary labels.
    - Bad: "We couldn’t reach your website."
    - Good: "Couldn’t reach the website."
-8. **Use ordinary sentence case, and punctuation that marks the kind of text.** Capitalize only the first word, proper nouns (such as Threadsift, Reddit, X, GitHub, Grok Bot and named styles, themes or accents like Library or Sepia) and exact UI labels when pointing to a screen or control (such as Settings, Open items as or Try again). A full sentence ends with a period, or a question mark when asking; a label, button, heading, title, count or short status fragment does not. Use ’ for an apostrophe, … after an action that is still running, and · only between the parts of one inline metadata line.
+8. **Use ordinary sentence case, and punctuation that marks the kind of text.** Capitalize only the first word, proper nouns (such as Threadsift, Reddit, X, GitHub, Grok Bot and named styles, themes or accents like Library or Sepia) and exact UI labels when pointing to a screen or control (such as Settings, Card images or Try again). A full sentence ends with a period, or a question mark when asking; a label, button, heading, title, count or short status fragment does not. Use ’ for an apostrophe, … after an action that is still running, and · only between the parts of one inline metadata line.
    - Bad: "Load More Items."
    - Good: "Load more items", "Saving…"
 9. **Use plain words that work in every layout, theme and device.** Avoid developer jargon (such as "payload", "endpoint" or "JSON") unless the person must enter or match a technical value. Never refer to colour, screen position or input device ("green", "on the left", "above", "click", "tap"); name the control or section instead.

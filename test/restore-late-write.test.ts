@@ -17,6 +17,7 @@ import {
   startedToFiles,
 } from "./late-write-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { restoreStatus } from "./restore-fixtures.ts";
 
 describe("a cancelled Restore's files unit that writes late", () => {
   let zips: Awaited<ReturnType<typeof lateWriteZips>>;
@@ -40,12 +41,24 @@ describe("a cancelled Restore's files unit that writes late", () => {
     const held = holdingKey(t);
 
     await cancelledWhileHeld(target, zips.first, held.reached);
+    const updatedAt = target.database.count(
+      "select updated_at as n from restores where state = 'cancelled'",
+    );
+    t.mock.method(Date, "now", () => updatedAt + 1);
     await startedToFiles(target, zips.second);
+    const waiting = await restoreStatus(target);
+    const nextAttempt = target.database.count(
+      "select next_attempt_at as n from jobs where kind = 'restore' and state = 'queued'",
+    );
+
     held.release();
     await held.landed;
     settledOlderRestores(target);
     await doneAfterRetries(target);
 
+    assert.ok(waiting.state === "running" && waiting.phase === "files");
+    assert.deepEqual(waiting.fileWait, { until: updatedAt + RESTORE_SETTLE_MS, minutesLeft: 12 });
+    assert.equal(nextAttempt, waiting.fileWait.until);
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 

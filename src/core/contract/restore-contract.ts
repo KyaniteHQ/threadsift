@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
-import { DAY_MS } from "./time-units.ts";
+import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
 export const RESTORE_STATES = ["uploading", "running", "done", "failed", "cancelled"] as const;
@@ -15,6 +15,8 @@ export const COPY_RESTORE_PHASES = [
   "highlights",
   "finish",
 ] as const;
+
+export const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
 
 export const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
 
@@ -224,7 +226,17 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     state: z.literal("running"),
     ...Library,
     id: Id,
-    phase: z.enum(COPY_RESTORE_PHASES),
+    phase: CopyPhaseSchema,
+    fileWait: z
+      .object({
+        until: z.number().int(),
+        minutesLeft: z
+          .number()
+          .int()
+          .positive()
+          .max(RESTORE_SETTLE_MS / MINUTE_MS),
+      })
+      .nullable(),
     ...RUN_COUNTS,
   }),
   z.object({ state: z.literal("cancelling"), ...Library, id: Id }),

@@ -1,5 +1,6 @@
 import { type Browser, type Page, test } from "@playwright/test";
 
+import { gridRows } from "./grid-rows.ts";
 import { noLayoutShift } from "./layout-shift-flow.ts";
 import { paneSteps } from "./pane-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
@@ -7,7 +8,10 @@ import { settingsSteps } from "./settings-steps.ts";
 import { styleChoices } from "./style-choices.ts";
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
-  await test.step("choose each Style and change its Font and Accent", () => styleChoices(page));
+  await test.step("Grid cards share their row height, title position and footer edge at four widths, with and without pictures", () =>
+    gridRows(page));
+  await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
+    styleChoices(page));
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);
