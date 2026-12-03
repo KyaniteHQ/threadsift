@@ -84,25 +84,13 @@ fieldset.fl-g {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
   align-items: var(--grid-align);
-  gap: var(--grid-gap);
+  column-gap: var(--grid-gap);
   border: 0 solid var(--line);
   border-width: var(--grid-rule) 0 0 var(--grid-rule);
 }
 
 [data-layout="grid"][data-bp~="narrow"] .items {
-  gap: min(var(--grid-gap), var(--s4));
-}
-
-[data-layout="grid"] .items > li {
-  display: grid;
-  grid-row: span 6;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-}
-
-[data-layout="grid"] .items > li > .it {
-  grid-row: 1 / -1;
-  grid-template-rows: subgrid;
+  column-gap: min(var(--grid-gap), var(--s4));
 }
 
 dialog.sheet {
