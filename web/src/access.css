@@ -717,3 +717,11 @@
 .app[data-demo] .frame {
   contain: layout;
 }
+
+.app:has(.sheet:modal) > .demo-notice {
+  visibility: hidden;
+}
+
+.app[data-demo] :is(.rd-hint, .list-hint) {
+  display: none;
+}

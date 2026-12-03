@@ -35,7 +35,6 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
       data-reader={look.reader}
       data-demo={view.state === "demo" || undefined}
     >
-      {view.state === "demo" ? <p className="demo-notice">This is a read-only demo.</p> : null}
       <PageNameContext value={setName}>
         <ShareContext value={handoff}>
           <Suspense fallback={null}>
