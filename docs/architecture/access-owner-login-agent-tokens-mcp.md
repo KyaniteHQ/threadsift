@@ -82,7 +82,7 @@ Each route declares who may call it with `access(...)`, and the same statement s
 | Class | Who may call |
 |---|---|
 | `owner` | The owner's session alone. An agent token gets 403, because Read state, Highlights, the Note, Settings, Export, Restore and the Proposal decisions are the owner's |
-| A scope: `read`, `add`, `digest`, `delete`, `reddit` | The owner's session (not limited by scopes), or an agent token that holds the scope (403 otherwise). `POST /api/items/batch` and `GET /api/imports/{name}` are scope routes, so an agent token reaches both ([Data model outline](data-model-outline.md), the import cursor). `PUT /api/bot/install` is the one scope route that refuses the owner's session: it needs an agent token with `add` |
+| A scope: `read`, `add`, `digest`, `delete`, `reddit` | The owner's session (not limited by scopes), or an agent token that holds the scope (403 otherwise). `POST /api/items/batch` and `PUT /api/imports/x-bookmarks-marker` require Add. Reading `GET /api/imports/{name}` requires Read ([Data model outline](data-model-outline.md), the import cursor). `PUT /api/bot/install` is the one scope route that refuses the owner's session: it needs an agent token with `add` |
 | `anyone` | The session check, the first-run setup, the sign-in and the password reset |
 | `callback` | The three Grok Bot task routes ([The task callback credential](#the-task-callback-credential)) |
 | `self` | `/mcp` and `/share`, which check their own caller. The gate only caps the body. `ownCheck(...)` puts the route's own check in front of the gate |

@@ -13,8 +13,14 @@ export const ImportNameSchema = z
     `1 to ${String(IMPORT_NAME_MAX)} letters, digits, \`.\`, \`_\` and \`-\``,
   );
 
+export const BOOKMARK_IMPORT = "x-bookmarks-marker";
+
+const BatchImportName = ImportNameSchema.refine((name) => name !== BOOKMARK_IMPORT, {
+  message: "This name is reserved for the bookmark marker",
+});
+
 export const ImportSchema = z.object({
-  name: ImportNameSchema,
+  name: BatchImportName,
   cursor: z.string().min(1).max(IMPORT_CURSOR_MAX),
 });
 
@@ -31,41 +37,32 @@ export const UnguardedImportSchema = z.strictObject({
 
 export const ImportWriteSchema = z.union([GuardedImportSchema, UnguardedImportSchema]);
 
-export const BOOKMARK_IMPORT = "x-bookmarks-marker";
-
 const BOOKMARK_PAGES = 20;
 const POST_ID_LENGTH = 30;
 const BOOKMARK_WINDOW_MAX = BOOKMARK_PAGES * BATCH_LINKS_MAX * (POST_ID_LENGTH + 1);
-const PostId = z
-  .string()
-  .regex(/^[0-9]+$/u)
-  .max(POST_ID_LENGTH);
+const postId = `[0-9]{1,${String(POST_ID_LENGTH)}}`;
+const page = `${postId}(?:,${postId}){0,${String(BATCH_LINKS_MAX - 1)}}`;
 
-const BookmarkWindow = z
+export const BookmarkWindowSchema = z
   .string()
   .max(BOOKMARK_WINDOW_MAX)
-  .refine((value) => {
-    if (value === "-") return true;
-    const pages = value.split(";");
-    return (
-      pages.length <= BOOKMARK_PAGES &&
-      pages.every((page) => {
-        const ids = page.split(",");
-        return ids.length <= BATCH_LINKS_MAX && ids.every((id) => PostId.safeParse(id).success);
-      })
-    );
-  });
+  .regex(new RegExp(`^(?:-|${page}(?:;${page}){0,${String(BOOKMARK_PAGES - 1)}})$`, "u"))
+  .brand<"BookmarkWindow">();
+
+export type BookmarkWindow = z.infer<typeof BookmarkWindowSchema>;
 
 export const BookmarkMarkerWrite = z.strictObject({
-  cursor: BookmarkWindow,
+  cursor: BookmarkWindowSchema,
   previousUpdatedAt: z.number().int().nullable(),
 });
 
+export const BatchImportStateSchema = ImportSchema.extend({ updatedAt: z.number().int() });
+
 export const ImportStateSchema = z.union([
-  ImportSchema.extend({ updatedAt: z.number().int() }),
+  BatchImportStateSchema.extend({ name: BatchImportName.brand<"BatchImportName">() }),
   z.object({
     name: z.literal(BOOKMARK_IMPORT),
-    cursor: BookmarkWindow,
+    cursor: BookmarkWindowSchema,
     updatedAt: z.number().int(),
   }),
 ]);
@@ -73,5 +70,7 @@ export const ImportStateSchema = z.union([
 export type ImportWrite = z.infer<typeof ImportWriteSchema>;
 
 export type ImportCursor = z.infer<typeof ImportSchema>;
+
+export type BatchImportState = z.infer<typeof BatchImportStateSchema>;
 
 export type ImportState = z.infer<typeof ImportStateSchema>;

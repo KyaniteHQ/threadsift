@@ -152,6 +152,108 @@ stored_file() {
   part_of "$2" && cat -- "$1" > "$made" && mv -T -- "$made" "$2"
 }
 
+bookmark_io() {
+  py - "$work" "$run_file" "$ids_file" "$(hash_of "$URL")" "$@" <<'PY'
+import json, re, sys
+from itertools import chain
+from pathlib import Path
+
+work, path, source, origin, action, *args = sys.argv[1:]
+work = Path(work)
+page_size, page_limit, id_length = 100, 20, 30
+post_id = re.compile(r"[0-9]{1,%d}" % id_length)
+
+def load(path):
+    with open(path) as handle:
+        return json.load(handle)
+
+def write(name, value):
+    with (work / name).open("w") as handle:
+        json.dump(value, handle)
+
+def valid_page(ids):
+    return isinstance(ids, list) and 1 <= len(ids) <= page_size and all(isinstance(i, str) and post_id.fullmatch(i) for i in ids)
+
+def start(status, legacy):
+    old, revision = [], None
+    if status == "ok":
+        stored = load(work / "response")
+        revision = stored["updatedAt"]
+        if type(revision) is not int:
+            sys.exit("invalid marker revision")
+        pages = [page.split(",") for page in stored["cursor"].split(";")]
+        if len(pages) <= page_limit and all(valid_page(page) for page in pages):
+            old = pages
+    write("start", dict(previous=old, revision=revision, legacy=legacy, origin=origin, pages=[], mode=None, stopped=False))
+
+def finish(run):
+    if not run["pages"]:
+        print("empty")
+        return
+    window = dict.fromkeys(chain.from_iterable(run["pages"]))
+    for value in chain.from_iterable(run["previous"]):
+        if len(window) >= page_size * page_limit:
+            break
+        window[value] = None
+    ids = list(window)
+    cursor = ";".join(",".join(ids[i:i+page_size]) for i in range(0, len(ids), page_size))
+    write("request", {"cursor": cursor, "previousUpdatedAt": run["revision"]})
+    print("send")
+
+def shifted(ids, previous):
+    head = previous[:len(ids)]
+    if len(head) != len(ids) or len(ids) < 2:
+        return False
+    return any(ids[:-1] == head[:i] + head[i+1:] for i in range(len(head)))
+
+def page(run, ids, mode):
+    if run["mode"] not in (None, mode) or run["stopped"]:
+        sys.exit("invalid bookmark run")
+    pages, old = run["pages"], run["previous"]
+    state, links = "more", ids
+    if mode == "page":
+        known = set(chain.from_iterable(old))
+        seen = set(chain.from_iterable(pages))
+        if run["legacy"] in ids:
+            links = ids[:ids.index(run["legacy"])]
+            state = "stop"
+        elif ids[-1] in known or (not pages and old and shifted(ids, old[0])):
+            state = "stop"
+        links = [i for i in dict.fromkeys(links) if i not in known and i not in seen]
+    if len(pages) < page_limit:
+        pages.append(ids)
+    if mode == "page" and len(pages) == page_limit and state == "more":
+        state = "limit"
+    run.update(mode=mode, stopped=state != "more")
+    write("next", run)
+    return links, state
+
+def send(mode, run):
+    data = load(source)
+    if not isinstance(data, dict) or data.keys() != {"ids"} or not valid_page(data["ids"]):
+        sys.exit("expected a page of post ids")
+    ids = data["ids"]
+    links, state = page(run, ids, mode) if run is not None else (ids, "")
+    if links:
+        body = {"links": [{"url": f"https://x.com/i/status/{i}"} for i in links]}
+        if run is None and mode:
+            body["import"] = {"name": mode, "cursor": ids[0]}
+        write("request", body)
+    print("send" if links else "skip", state)
+
+if action == "start":
+    start(*args)
+else:
+    run = load(path) if path else None
+    if run is not None and run["origin"] != origin:
+        sys.exit("invalid bookmark run")
+    if action == "finish":
+        finish(run)
+    else:
+        send(args[0], run)
+PY
+}
+
 opened_with() {
   [[ -f "$folder/task.json" && ! -f "$folder/done" && -f "$folder/token" ]] || return 1
   [[ "$(< "$folder/token")" == "$1" && -n "$(find "$folder/task.json" -maxdepth 0 -mmin -60)" ]]
@@ -470,6 +572,7 @@ run_file=""
 if [[ -n "$run_key" || "$command" == bookmarks-finish || "$command:$second" == bookmarks-send:page || "$command:$second" == bookmarks-send:all ]]; then
   [[ "$run_key" =~ ^[0-9a-f]{32}$ ]] || stop bad-input "use the hex of this run's mark"
   run_file="$HERE/tmp/.bookmarks-$run_key"
+  command -v flock > /dev/null || stop failed "flock is missing"
   exec 9>> "$run_file.lock"
   flock -w "$TASK_LOCK_WAIT" 9 || stop failed "bookmark run is busy"
   if [[ "$command" == bookmarks-cursor ]]; then
@@ -511,41 +614,46 @@ print(text)
     options=(--get --data-urlencode "q=$query")
     ;;
   bookmarks-finish)
-    py -c '
-import json, sys
-run = json.load(open(sys.argv[1]))
-if run["origin"] != sys.argv[2]:
-    sys.exit(1)
-cursor = ";".join(",".join(page) for page in run["pages"]) or "-"
-json.dump({"cursor": cursor, "previousUpdatedAt": run["revision"]}, sys.stdout)
-' "$run_file" "$(hash_of "$URL")" > "$request" || stop bad-input "invalid bookmark run"
+    action="$(bookmark_io finish)" || stop bad-input "invalid bookmark run"
+    if [[ "$action" == empty ]]; then
+      rm -f -- "$run_file"
+      said ok
+      exit 0
+    fi
     options=(--header "Content-Type: application/json" --data-binary "@$request")
     ;;
-  save|task-intake|task-answer|task-error|bookmarks-send)
+  bookmarks-send)
+    option="$third"
+    [[ -z "$run_file" ]] || option=""
+    case "$second:$option" in
+      :) ;;
+      page:) import_name=page ;;
+      all:) import_name=all ;;
+      cursor:) import_name=x-bookmarks ;;
+      cursor:all) import_name=x-bookmarks-all ;;
+      *) stop bad-input "use page or all with the run mark, cursor for a legacy top id, or cursor all for the Import all top id" ;;
+    esac
+    decision="$(bookmark_io send "$import_name")" || stop bad-input "invalid bookmark page or run"
+    read -r action page_state <<< "$decision"
+    if [[ "$action" == skip ]]; then
+      stored_file "$work/next" "$run_file" || stop failed "cannot record the page"
+      said "ok 0 0 0 $page_state"
+      exit 0
+    fi
+    options=(--header "Content-Type: application/json" --data-binary "@$request")
+    ;;
+  save|task-intake|task-answer|task-error)
     mode="$command"
     arg1="" arg2=""
     case "$command" in
       save) arg1="$link_file"; arg2="$thread_file" ;;
-      bookmarks-send)
-        option="$third"
-        [[ -z "$run_file" ]] || option=""
-        case "$second:$option" in
-          :) ;;
-          page:) import_name=page ;;
-          all:) import_name=all ;;
-          cursor:) import_name=x-bookmarks ;;
-          cursor:all) import_name=x-bookmarks-all ;;
-          *) stop bad-input "use page or all with the run mark, cursor for a legacy top id, or cursor all for the Import all top id" ;;
-        esac
-        arg1="$ids_file"; arg2="$import_name"
-        ;;
       task-error)
         reason_of "$second" || stop bad-input "unknown reason word"
         arg1="$sentence"
         ;;
       *) arg1="$answer_file" ;;
     esac
-    if ! py - "$mode" "$arg1" "$arg2" "$work" "$run_file" "$(hash_of "$URL")" > "$request" 2> "$work/reasons" <<'PY'
+    if ! py - "$mode" "$arg1" "$arg2" > "$request" 2> "$work/reasons" <<'PY'
 import json, re, sys
 
 mode, first, extra = sys.argv[1:4]
@@ -563,48 +671,6 @@ try:
             sys.exit("the answer must be a JSON object")
     elif mode == "task-answer":
         body = {"result": load(first)}
-    elif mode == "bookmarks-send":
-        found = load(first)
-        ids = found.get("ids") if isinstance(found, dict) and found.keys() == {"ids"} else None
-        if not (isinstance(ids, list) and 1 <= len(ids) <= 100 and all(isinstance(each, str) and re.fullmatch(r"[0-9]{1,30}", each) for each in ids)):
-            sys.exit("expected 1 to 100 post ids as digit strings")
-        if extra in ("page", "all"):
-            work, path, origin = sys.argv[4:7]
-            run = load(path)
-            if run["origin"] != origin or run["mode"] not in (None, extra) or run["stopped"]:
-                sys.exit("invalid bookmark run")
-            pages = run["pages"]
-            state = "more"
-            links = ids
-            if extra == "page":
-                old = run["previous"]
-                known = {value for page in old for value in page}
-                seen = {value for page in pages for value in page}
-                legacy = run["legacy"]
-                if legacy in ids:
-                    links = ids[:ids.index(legacy)]
-                    state = "stop"
-                elif ids[-1] in known:
-                    state = "stop"
-                elif not pages and old and len(ids) > 1 and ids[:-1] == old[0][1:]:
-                    state = "stop"
-                links = [value for value in dict.fromkeys(links) if value not in known and value not in seen]
-            if len(pages) < 20:
-                pages.append(ids)
-            if extra == "page" and len(pages) == 20 and state == "more":
-                state = "limit"
-            run.update(mode=extra, stopped=state != "more")
-            with open(work + "/next", "w") as handle:
-                json.dump(run, handle)
-            with open(work + "/page", "w") as handle:
-                handle.write(state)
-        else:
-            links = ids
-        body = {"links": [{"url": f"https://x.com/i/status/{each}"} for each in links]}
-        if extra and extra not in ("page", "all"):
-            body["import"] = {"name": extra, "cursor": ids[0]}
-        if not links:
-            sys.exit(0)
     else:
         with open(first) as handle:
             link = handle.read().rstrip("\n")
@@ -625,11 +691,6 @@ PY
       cat "$work/reasons" >&2
       said bad-input
       exit 2
-    fi
-    if [[ -f "$work/page" && ! -s "$request" ]]; then
-      stored_file "$work/next" "$run_file" || stop failed "cannot record the page"
-      said "ok 0 0 0 $(< "$work/page")"
-      exit 0
     fi
     options=(--header "Content-Type: application/json" --data-binary "@$request")
     ;;
@@ -870,21 +931,7 @@ if [[ "$command" == bookmarks-cursor && -n "$run_file" && ( "$word" == ok || "$w
     legacy="$(bash "$HERE/threadsift.sh" bookmarks-cursor 9>&-)" || { said "$legacy"; exit 1; }
     [[ "$legacy" == none || "$legacy" =~ ^[0-9]{1,30}$ ]] || { said "$legacy"; exit 1; }
   fi
-  if ! py - "$word" "$response" "$legacy" "$(hash_of "$URL")" > "$work/start" <<'PY'
-import json, re, sys
-pages = []
-revision = None
-if sys.argv[1] == "ok":
-    stored = json.load(open(sys.argv[2]))
-    revision = stored["updatedAt"]
-    raw = stored["cursor"]
-    if raw != "-":
-        pages = [page.split(",") for page in raw.split(";")]
-    if not isinstance(revision, int) or len(pages) > 20 or any(len(page) > 100 or any(not re.fullmatch(r"[0-9]{1,30}", value) for value in page) for page in pages):
-        sys.exit(1)
-json.dump(dict(previous=pages, revision=revision, legacy=sys.argv[3], origin=sys.argv[4], pages=[], mode=None, stopped=False), sys.stdout)
-PY
-  then stop failed "invalid bookmark marker"; fi
+  bookmark_io start "$word" "$legacy" || stop failed "invalid bookmark marker revision"
   stored_file "$work/start" "$run_file" || stop failed "cannot start the bookmark run"
   said ok
   [[ "$word" != ok ]] || again auto
@@ -907,9 +954,9 @@ if [[ "$word" == ok ]]; then
       ;;
     bookmarks-send)
       word="ok $(py -c 'import json,sys; r=[each["outcome"] for each in json.load(open(sys.argv[1]))["results"]]; print(r.count("added"), r.count("known"), r.count("refused"))' "$response")"
-      if [[ -f "$work/page" ]]; then
+      if [[ -n "$page_state" ]]; then
         stored_file "$work/next" "$run_file" || stop failed "cannot record the page"
-        word+=" $(< "$work/page")"
+        word+=" $page_state"
       fi
       ;;
     update)

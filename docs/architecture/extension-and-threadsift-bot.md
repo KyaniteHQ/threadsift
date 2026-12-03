@@ -245,6 +245,8 @@ The webhook body comes from outside, so no value of it becomes a shell word. The
 
 ### The script
 
+- A marked `bookmarks-cursor` starts a run in `tmp/.bookmarks-<hex>`. Commands for the same run lock its sibling lock file on descriptor 9. The one-day sweep removes abandoned run and lock files. `bookmarks-send` takes `page` for sync or `all` for Import all. After the last successful page, `bookmarks-finish` saves the window against the revision read at the start.
+
 The bot's script reads the Instance address from `THREADSIFT_URL` and the agent token from `THREADSIFT_AGENT_TOKEN`, builds every address from them and sends with `curl --disable` (no `.curlrc`) and `--max-redirs 0`.
 
 - A link, a query and an answer come from a file that `write` made, and every file argument has to resolve inside the `tmp` folder. The script deletes each file argument when it ends. `write` takes a name that matches `^[a-z][a-z0-9-]{0,31}-[0-9a-f]{32}\.(json|txt)$`, so `search.json` and `topics.json` can never be written, and at most 8 MiB in total, which protects the disk.

@@ -4,7 +4,7 @@ import { webUrlOf } from "./addresses.ts";
 import type { BatchRequestSchema } from "./batch-wire.ts";
 import { hex, utf8Length } from "./encoding.ts";
 import { splitLines } from "./format.ts";
-import type { ImportSchema, ImportState } from "./import-contract.ts";
+import type { ImportSchema, BatchImportState } from "./import-contract.ts";
 import { BODY_LIMIT_BYTES } from "./limits.ts";
 import { linkIn } from "./shared-link.ts";
 
@@ -57,7 +57,7 @@ export type ImportRequest = Readonly<{
   >;
 }>;
 
-export type SavedCursor = Readonly<Pick<ImportState, "cursor" | "updatedAt">>;
+export type SavedCursor = Readonly<Pick<BatchImportState, "cursor" | "updatedAt">>;
 
 export type Resume =
   | { readonly kind: "fresh" }

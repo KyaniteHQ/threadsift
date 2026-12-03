@@ -4,6 +4,7 @@ import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   BOOKMARK_IMPORT,
   BookmarkMarkerWrite,
+  BookmarkWindowSchema,
   ImportNameSchema,
   ImportStateSchema,
 } from "../../../core/contract/import-contract.ts";
@@ -17,7 +18,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { restoring } from "../../../http/refusals.ts";
-import { readImport, saveImport } from "../core/import-cursor.ts";
+import { readImport, saveBookmarkMarker } from "../core/import-cursor.ts";
 
 const NO_IMPORT = "No cursor is saved under this name";
 
@@ -60,22 +61,19 @@ const bookmarkMarkerRoute = createRoute({
 export function registerImportRoute(app: OpenAPIHono, ports: Ports): void {
   app.openapi(bookmarkMarkerRoute, async (c) => {
     const { cursor, previousUpdatedAt } = c.req.valid("json");
-    const stored = await readImport(ports.db, BOOKMARK_IMPORT);
-    const conflict = { error: "Another run replaced the bookmark marker" };
-
-    if ((stored?.updatedAt ?? null) !== previousUpdatedAt) return c.json(conflict, 409);
-
-    const guard =
-      stored === undefined
-        ? { previous: null }
-        : { previous: stored.cursor, previousUpdatedAt: stored.updatedAt };
-    const saved = await saveImport(ports.db, { name: BOOKMARK_IMPORT, cursor, ...guard });
-    if (saved !== null && "kind" in saved) return restoring(c);
-    return saved?.cursor === cursor ? c.body(null, 204) : c.json(conflict, 409);
+    const result = await saveBookmarkMarker(ports.db, cursor, previousUpdatedAt);
+    if (result === "restoring") return restoring(c);
+    if (result === "stale")
+      return c.json({ error: "Another run replaced the bookmark marker" }, 409);
+    return c.body(null, 204);
   });
   app.openapi(getImportRoute, async (c) => {
     const found = await readImport(ports.db, c.req.valid("param").name);
 
-    return found === undefined ? c.json({ error: NO_IMPORT }, 404) : c.json(found, 200);
+    if (found === undefined) return c.json({ error: NO_IMPORT }, 404);
+    if (found.name === BOOKMARK_IMPORT && !BookmarkWindowSchema.safeParse(found.cursor).success) {
+      found.cursor = "-";
+    }
+    return c.json(ImportStateSchema.parse(found), 200);
   });
 }

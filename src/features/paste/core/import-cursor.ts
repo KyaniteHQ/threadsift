@@ -1,15 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import type {
-  ImportCursor,
-  ImportState,
-  ImportWrite,
+import {
+  BOOKMARK_IMPORT,
+  type BookmarkWindow,
+  type ImportCursor,
+  type ImportWrite,
 } from "../../../core/contract/import-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { type Closed, heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { imports } from "../../../core/kernel/schema.ts";
 
-export async function readImport(db: Database, name: string): Promise<ImportState | undefined> {
+export async function readImport(db: Database, name: string) {
   const [found] = await db
     .select({ name: imports.name, cursor: imports.cursor, updatedAt: imports.updatedAt })
     .from(imports)
@@ -42,15 +43,12 @@ function cursorWrite(db: Database, write: Readonly<ImportWrite>) {
     );
 }
 
-async function writtenWhileOpen(db: Database, write: Readonly<ImportWrite>): Promise<boolean> {
-  return !isClosed(await whileOpen(() => heldBatch(db, [cursorWrite(db, write)] as const)));
-}
-
 export async function saveImport(
   db: Database,
   write: Readonly<ImportWrite>,
 ): Promise<ImportCursor | null | Closed> {
-  if (!(await writtenWhileOpen(db, write))) return { kind: "restoring" };
+  const outcome = await whileOpen(() => heldBatch(db, [cursorWrite(db, write)] as const));
+  if (isClosed(outcome)) return outcome;
 
   const { name, cursor, previous } = write;
 
@@ -59,4 +57,21 @@ export async function saveImport(
   const stored = await readImport(db, name);
 
   return stored === undefined ? null : { name, cursor: stored.cursor };
+}
+
+export async function saveBookmarkMarker(
+  db: Database,
+  cursor: BookmarkWindow,
+  previousUpdatedAt: number | null,
+): Promise<"saved" | "stale" | "restoring"> {
+  const stored = await readImport(db, BOOKMARK_IMPORT);
+  if ((stored?.updatedAt ?? null) !== previousUpdatedAt) return "stale";
+  const guard =
+    stored === undefined
+      ? { previous: null }
+      : { previous: stored.cursor, previousUpdatedAt: stored.updatedAt };
+  const write = cursorWrite(db, { name: BOOKMARK_IMPORT, cursor, ...guard });
+  const result = await whileOpen(() => heldBatch(db, [write.returning()] as const));
+  if (isClosed(result)) return "restoring";
+  return result !== null && result[0].length > 0 ? "saved" : "stale";
 }
