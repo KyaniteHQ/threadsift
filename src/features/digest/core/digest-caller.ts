@@ -4,6 +4,7 @@ import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-
 import { startCallerTask } from "../../ai/core/ai-tasks.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
 import type { DigestInput } from "./digest-input.ts";
+import { emptyInput } from "./digest-prepare.ts";
 import { publishedByCaller } from "./digest-publish.ts";
 import { DIGEST_TASK } from "./digest-task.ts";
 
@@ -16,6 +17,8 @@ export async function attemptCaller(
     anchors,
   }: Readonly<{ pendingDigest: string; anchors: Readonly<AnchorSnapshot> }>,
 ): Promise<JobOutcome> {
+  if (!item.hasContent) return emptyInput(ports.db, item);
+
   const digest = parseStoredDigest(pendingDigest);
 
   const taskId = await startCallerTask(

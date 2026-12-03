@@ -36,10 +36,9 @@ const topicPage = (instance: Instance) => instance.read("GET", TOPIC_PATH, Topic
 const saveAndPublish = (instance: Instance, slug: string) =>
   paste(instance, slug, { title: slug, topic: TOPIC });
 
-async function removeAndRewrite(instance: Instance, id: number): Promise<void> {
+async function deleteWithProvider(instance: Instance, id: number): Promise<void> {
   await saveProvider(instance);
   assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
-  assert.equal((await instance.send("POST", `${TOPIC_PATH}/overview`)).status, 202);
 }
 
 function summary({ overview, topic }: Awaited<ReturnType<typeof topicPage>>) {
@@ -53,7 +52,7 @@ function summary({ overview, topic }: Awaited<ReturnType<typeof topicPage>>) {
 }
 
 async function removeAndWrite(instance: Instance, id: number) {
-  await removeAndRewrite(instance, id);
+  await deleteWithProvider(instance, id);
 
   return summary(
     await until(
@@ -147,7 +146,7 @@ describe("a removal that leaves no overview line sends the remaining Items to th
       builtFrom: "all",
       overview: `About the cited one [${String(cited)}]`,
     });
-    await removeAndRewrite(instance, cited);
+    await deleteWithProvider(instance, cited);
 
     const page = await until(
       "the overview is built from no Item",

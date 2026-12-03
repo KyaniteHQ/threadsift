@@ -29,10 +29,12 @@ The address of a Topic page is `/topics/<key>`, where `<key>` is the Topic's cat
 | Rename of the Topic's first spelling | The key and the ids stay. |
 | Refresh or new Digest of an Item | The Digest's AI task id changes, so the next overview run counts the Item as not yet built from. |
 | Export and Restore | Items keep their ids and Restore keeps `digests.task_id`, so `built_from` still compares right, although the Export drops the `ai_tasks` row of a Digest that a newer one replaced. |
-| Deleting an Item | `deleteItem` removes no `topic_pages` row, because the page holds the Item id only inside JSON. The next run finds the ids in `built_from` that no longer belong to the Topic (`removedItemIds`), takes them out of the overview text before the model call and stores an overview without them. A run reads at most 200 removed ids besides the ones the overview text cites. A run that leaves removed ids behind opens the next one while a Provider is saved. |
-| Moving an Item to another Topic | The same as a delete for the old Topic. |
+| Deleting an Item | If the overview lists this Item or an earlier departure among its sources and a Provider is saved, the deletion queues a run in the same write, unless another Item already owns an open run for the Topic. The run drops the Item's citation from shared lines and removes lines it alone supported. When the last Item leaves, the write clears the stored overview even without a Provider. |
+| Moving an Item to another Topic | Publishing the new Digest does the same cleanup for the old Topic. |
 | An accepted disagreement of two Items | Listed while both Items sit under the Topic and still carry the Digests in the Pin. A Topic merge leaves it listed under the surviving Topic. A new Digest of either Item, or a move out of the Topic, hides it. Deleting either Item deletes the Pin. See Identity in [Proposals](proposals.md). |
 | Merge of two Topics | The losing Topic's page goes with its row, and its Items move to the kept Topic, which counts them as uncovered at its next run. See Accept in [Proposals](proposals.md) and Catalog keys in the [data model outline](architecture/data-model-outline.md). |
+
+Before asking the model, the run prunes the cited ids and up to 200 other removed ids. When it adds no Digest, it stores the pruned text without a model call. When it also adds a Digest, a refusal keeps the previously stored text. If more removed ids remain, the run opens a continuation while a Provider is saved. With Items still in the Topic and no Provider saved, deletion and Digest publication leave the stored overview in place. Saving a Provider alone starts no run. After saving one, Try again, a new Digest in the Topic or a merge into the Topic can start cleanup.
 
 ### Known disagreements
 

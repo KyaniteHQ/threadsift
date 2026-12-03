@@ -8,7 +8,8 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { digests, items } from "../../../core/kernel/schema.ts";
 import { hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
-import { openingOverview, overviewOpened } from "./topic-overview-run.ts";
+import { openingOverview } from "./topic-departure.ts";
+import { overviewOpened } from "./topic-overview-run.ts";
 
 type OverviewStart =
   | { readonly kind: "started" | "no-provider" | "no-items" | "stale" }

@@ -24,7 +24,7 @@ import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { CATALOG_NAME_LIMIT } from "./catalog-budget.ts";
 import { pinnedDigest } from "./pins.ts";
-import { openingOverview } from "./topic-overview-run.ts";
+import { departingOverview, openingOverview } from "./topic-departure.ts";
 
 function catalogEntries(digest: Readonly<Digest>) {
   const names = new Map<string, { readonly key: string; readonly name: string }>();
@@ -118,11 +118,13 @@ export function retired(db: Database, table: CatalogTable, id: number, gone: SQL
 
 function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, title: string) {
   const keys = entries.tagKeys;
+  const nextTopic = sql`(select id from ${topics} where key = ${entries.topic.key})`;
 
   return [
     db.insert(topics).values(entries.topic).onConflictDoNothing({ target: topics.key }),
     bumpVersion(db),
     ...loggedTopic(db, entries.topic.key),
+    ...departingOverview(db, itemId, nextTopic),
     ...STALE.digestLinked(db, { itemId, title, topicKey: entries.topic.key }),
     db
       .insert(tags)
@@ -138,10 +140,7 @@ function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, ti
       )
       .onConflictDoNothing({ target: tags.key }),
     bumpVersion(db),
-    db
-      .update(items)
-      .set({ topicId: sql`(select id from ${topics} where key = ${entries.topic.key})` })
-      .where(eq(items.id, itemId)),
+    db.update(items).set({ topicId: nextTopic }).where(eq(items.id, itemId)),
     db
       .delete(itemTags)
       .where(
