@@ -8,6 +8,7 @@ sums="$bot/SHA256SUMS"
 manifest="$bot/RELEASE.sha256"
 expected="$root/src/features/bot/core/expected-bot-release.ts"
 mode="${1:-refresh}"
+release_number='(0|[1-9][0-9]{0,8})'
 
 computed_sums() {
   (cd "$bot" && sha256sum setup.md update.md) 
@@ -59,7 +60,7 @@ manifest_written() {
 }
 
 numbered() {
-  [[ "$(< "$bot/VERSION")" =~ ^(0|[1-9][0-9]{0,8})$ ]] || { echo "bot/VERSION must hold a whole number with no leading zero" >&2; exit 1; }
+  [[ "$(< "$bot/VERSION")" =~ ^${release_number}$ ]] || { echo "bot/VERSION must hold a whole number with no leading zero" >&2; exit 1; }
 }
 
 pinned() {
@@ -154,7 +155,7 @@ case "$mode" in
     numbered
     version="$(< "$bot/VERSION")"
     tag="$(pinned TAG)"
-    [[ "$tag" =~ ^bot-v(0|[1-9][0-9]{0,8})$ ]] || { echo "SKILL.md pins $tag, which is not a bot-v<N> tag" >&2; exit 1; }
+    [[ "$tag" =~ ^bot-v${release_number}$ ]] || { echo "SKILL.md pins $tag, which is not a bot-v<N> tag" >&2; exit 1; }
     [[ "$tag" == "bot-v$version" ]] || { echo "SKILL.md pins tag $tag but bot/VERSION is $version" >&2; exit 1; }
     [[ "$(computed_sums | digest_of)" == "$(sums_hash)" ]] || { echo "bot/SHA256SUMS does not match setup.md, update.md and scripts/threadsift.sh; run tools/bot-release.sh" >&2; exit 1; }
     [[ "$(pinned SUMS_SHA256)" == "$(sums_hash)" ]] || { echo "SKILL.md pins another SHA256SUMS hash; run tools/bot-release.sh" >&2; exit 1; }
