@@ -91,7 +91,7 @@ Each read of an Item costs 11 D1 statements (the Reader's 10 and the list of sto
 
 The slices read the live database over minutes, so a row written between two slices can appear in one table's file and not in a related one. The manifest's `openItems` counts the Items that had an open job when their page was read, because a Restore may see their text and Digest from different moments. An Item deleted after its page was read stays in the zip.
 
-- If a new Topic appears after the Export reads Topics, an Item or Log entry that names it comes back without that Topic. Backup shows “Topic not found”, and the Restore status counts these references in `missingTopicLinks`. A row missing a required parent still counts in `dropped`.
+- If a new Topic appears after the Export reads Topics, an Item or Log entry that names it comes back without that Topic. Backup gives the separate counts from `withoutTopic` and uses the total in `missingTopicLinks` for a Restore that recorded only that total. A row missing a required parent still counts in `dropped`.
 - Publishing another Digest after a page was read leaves that page's Digest and its AI task together in the zip.
 - If a refresh replaces a file-backed post after the Item row was read, the Restore uses the named file when present. If the name is absent, it uses the one usable post text file for that Item and stores its key. With no usable file or several possible replacements, the Restore counts a missing file.
 

@@ -1,16 +1,13 @@
-import { type SQL, and, eq, getTableColumns, sql } from "drizzle-orm";
+import { type SQL, and, getTableColumns, sql } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import {
-  MISSING_TOPIC_LINKS,
-  RESTORE_BIND_BYTES,
-} from "../../../core/contract/restore-contract.ts";
+import { MISSING_TOPIC_ROWS, RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
-import { topics, restoreRuns } from "../../../core/kernel/schema.ts";
+import { topics } from "../../../core/kernel/schema.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import type { Row } from "./restore-lines.ts";
 import { type TableSpec, tableSpec } from "./restore-registry.ts";
-import { tallied } from "./restore-unit.ts";
 
 const ROW = sql.raw("r");
 
@@ -82,7 +79,8 @@ function sourceOf(rows: readonly Readonly<Row>[]): Source {
     : jsonSource(json);
 }
 
-function inserting(db: Database, spec: Readonly<TableSpec>, source: Readonly<Source>) {
+export function insertRows(db: Database, spec: Readonly<TableSpec>, records: readonly Row[]) {
+  const source = sourceOf(records);
   const rows = db
     .select(selected(spec, source))
     .from(source.from)
@@ -107,34 +105,24 @@ function inserting(db: Database, spec: Readonly<TableSpec>, source: Readonly<Sou
   });
 }
 
-export function insertRows(
-  db: Database,
-  runId: number,
-  spec: Readonly<TableSpec>,
-  records: readonly Row[],
-) {
-  const source = sourceOf(records);
-  const ids =
-    spec.name === "items" || spec.name === "log_entries"
-      ? records.flatMap((row) => (row["topic_id"] === null ? [] : [row["topic_id"]]))
-      : [];
-  if (ids.length === 0) return [inserting(db, spec, source)];
-
-  const missing = sql`(select count(*) from json_each(${JSON.stringify(ids)}) where value not in (select ${topics.id} from ${topics}))`;
-  const optionalTopic: Source = {
-    from: source.from,
-    get: (name) =>
-      name === "topic_id"
-        ? sql`(select ${topics.id} from ${topics} where ${topics.id} = ${source.get(name)})`
-        : source.get(name),
-  };
-  return [
-    db
-      .update(restoreRuns)
-      .set({ dropped: tallied("dropped", MISSING_TOPIC_LINKS, missing) })
-      .where(eq(restoreRuns.id, runId)),
-    inserting(db, spec, optionalTopic),
-  ];
+export async function topicBatch(db: Database, table: string, records: readonly Row[]) {
+  if (table !== "items" && table !== "log_entries") return { records, tally: null };
+  const ids = records.flatMap((row) => (row["topic_id"] === null ? [] : [row["topic_id"]]));
+  if (ids.length === 0) return { records, tally: null };
+  const found = await db
+    .select({ id: topics.id })
+    .from(topics)
+    .where(amongJson(topics.id, JSON.stringify(ids)));
+  const present = new Set<unknown>([null, ...found.map(({ id }) => id)]);
+  const missing = !present.has(records[0]?.["topic_id"]);
+  const boundary = records.findIndex((row) => present.has(row["topic_id"]) === missing);
+  const batch = boundary === -1 ? records : records.slice(0, boundary);
+  return missing
+    ? {
+        records: batch.map((row) => ({ ...row, topic_id: null })),
+        tally: MISSING_TOPIC_ROWS[table],
+      }
+    : { records: batch, tally: null };
 }
 
 export function knownTable(name: string): TableSpec {

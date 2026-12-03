@@ -68,6 +68,11 @@ export const RESTORED_FILES = "files";
 
 export const MISSING_TOPIC_LINKS = "missing-topic-links";
 
+export const MISSING_TOPIC_ROWS = {
+  items: "items-without-topic",
+  log_entries: "log-entries-without-topic",
+} as const;
+
 export const MISSING_FILES = "missing-files";
 
 export const KEPT_HIGHLIGHTS = "highlights-as-exported";
@@ -199,6 +204,7 @@ export const RUN_COUNTS = {
   files: WholeCount,
   missingFiles: WholeCount,
   missingTopicLinks: WholeCount,
+  withoutTopic: z.object({ items: WholeCount, logEntries: WholeCount }).optional(),
   keptHighlights: WholeCount,
 };
 

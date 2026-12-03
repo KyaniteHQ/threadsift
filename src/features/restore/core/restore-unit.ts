@@ -8,11 +8,16 @@ import { type Ending, mirrorAfter } from "../../../core/kernel/restore-hold.ts";
 import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
 import { restoreById } from "./restore-state.ts";
 
-export function tallied(column: "restored" | "dropped", name: string, delta: SQL | number): SQL {
+export function tallied(
+  column: "restored" | "dropped",
+  name: string,
+  delta: SQL | number,
+  counts: Readonly<SQLWrapper> = restoreRuns[column],
+): SQL {
   const held = restoreRuns[column];
   const path = sql.raw(`'$."${name}"'`);
 
-  return sql`json_set(${held}, ${path}, coalesce(json_extract(${held}, ${path}), 0) + ${delta})`;
+  return sql`json_set(${counts}, ${path}, coalesce(json_extract(${held}, ${path}), 0) + ${delta})`;
 }
 
 function partKeysOf(run: Readonly<Pick<RestoreRow, "id" | "parts">>): readonly string[] {

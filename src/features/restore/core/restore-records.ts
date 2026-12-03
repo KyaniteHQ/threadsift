@@ -15,7 +15,7 @@ import { type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.t
 import { type Lines, rowsOf, completeLines } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
-import { insertRows, knownTable } from "./restore-rows.ts";
+import { insertRows, knownTable, topicBatch } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
@@ -110,23 +110,33 @@ export async function tablesUnit(
 
   const { lines, consumed } = await windowLines(source, at);
 
+  const batch = await topicBatch(db, spec.name, rowsOf(lines));
+  const size = batch.records.length;
+  const bytes =
+    size === lines.length
+      ? consumed
+      : lines.slice(0, size).reduce((sum, line) => sum + line.length + 1, 0);
   const next: Cursor = {
     file: at.file,
     entry: at.entry,
-    offset: at.offset + consumed,
-    line: at.line + lines.length,
+    offset: at.offset + bytes,
+    line: at.line + size,
   };
 
-  const records = rowsOf(lines);
+  const { records } = batch;
   const rows = spec.name === "items" ? postTextRows(release.directory, records) : records;
+  const restored = tallied("restored", spec.name, sql`changes()`);
   return steppedUnit(
     db,
     run,
     {
       cursor: JSON.stringify(next),
-      restored: tallied("restored", spec.name, sql`changes()`),
-      dropped: tallied("dropped", spec.name, sql`${lines.length} - changes()`),
+      restored:
+        batch.tally === null
+          ? restored
+          : tallied("restored", batch.tally, sql`changes()`, restored),
+      dropped: tallied("dropped", spec.name, sql`${size} - changes()`),
     },
-    insertRows(db, run.id, spec, rows),
+    [insertRows(db, spec, rows)],
   );
 }

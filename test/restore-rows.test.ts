@@ -72,9 +72,19 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
         return row.id === library.highlightedId ? JSON.stringify({ ...row, topic_id: 9999 }) : line;
       }),
     );
-    const done = await restored(changed);
+    const withLog = withRecordLines(changed, "log_entries", ([first, ...rest]) => {
+      assert.ok(first !== undefined);
+      const entry = JSON.stringify({
+        ...z.looseObject({}).parse(JSON.parse(first)),
+        topic_id: 9999,
+      });
+      return [entry, ...rest, entry];
+    });
+    const done = await restored(withLog);
 
-    assert.equal(done.missingTopicLinks, 1);
+    assert.deepEqual(done.withoutTopic, { items: 1, logEntries: 1 });
+    assert.equal(done.missingTopicLinks, 2);
+    assert.equal(done.dropped["log_entries"], 1);
 
     assert.equal(done.dropped["notes"], 1);
     assert.equal(done.restored["notes"], 0);

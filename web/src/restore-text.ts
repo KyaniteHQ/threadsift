@@ -4,6 +4,7 @@ import type {
   RestoreErrorCode,
   RestoreFailure,
   RestoreRefusal,
+  RestoreStatus,
   RunningPhase,
 } from "../../src/core/contract/restore-contract.ts";
 import { filled } from "./filled.ts";
@@ -198,4 +199,43 @@ export function droppedLabel(dropped: number): string {
 
 export function missingFilesLabel(missing: number): string {
   return plural(missing, MISSING_FILES_ONE, MISSING_FILES_MANY);
+}
+
+const TOPIC_NOTICE = {
+  itemOne: "The zip omitted topics. {items} item came back without its topic. Read it in Library.",
+  itemMany:
+    "The zip omitted topics. {items} items came back without their topics. Read them in Library.",
+  logOne: "The zip omitted topics. {logs} log entry came back without its topic. Read it in Log.",
+  logMany:
+    "The zip omitted topics. {logs} log entries came back without their topics. Read them in Log.",
+  bothOneOne:
+    "The zip omitted topics. {items} item and {logs} log entry came back without their topics. Read the item in Library and the log entry in Log.",
+  bothOneMany:
+    "The zip omitted topics. {items} item and {logs} log entries came back without their topics. Read the item in Library and the log entries in Log.",
+  bothManyOne:
+    "The zip omitted topics. {items} items and {logs} log entry came back without their topics. Read the items in Library and the log entry in Log.",
+  bothManyMany:
+    "The zip omitted topics. {items} items and {logs} log entries came back without their topics. Read the items in Library and the log entries in Log.",
+  totalOne:
+    "The zip omitted topics. {count} item or log entry came back without its topic. Read an item in Library or a log entry in Log.",
+  totalMany:
+    "The zip omitted topics. {count} records (items or log entries) came back without their topics. Read items in Library or log entries in Log.",
+};
+
+export function missingTopicLabel({
+  missingTopicLinks,
+  withoutTopic,
+}: Readonly<Extract<RestoreStatus, { state: "done" }>>): string {
+  if (withoutTopic === undefined)
+    return plural(missingTopicLinks, TOPIC_NOTICE.totalOne, TOPIC_NOTICE.totalMany);
+  const { items, logEntries } = withoutTopic;
+  const itemForm = items === 1 ? "One" : "Many";
+  const logForm = logEntries === 1 ? "One" : "Many";
+  const template =
+    items === 0
+      ? TOPIC_NOTICE[`log${logForm}`]
+      : logEntries === 0
+        ? TOPIC_NOTICE[`item${itemForm}`]
+        : TOPIC_NOTICE[`both${itemForm}${logForm}`];
+  return filled(template, { items: groupedNumber(items), logs: groupedNumber(logEntries) });
 }

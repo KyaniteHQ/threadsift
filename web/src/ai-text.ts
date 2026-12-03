@@ -123,6 +123,8 @@ export const AI_TEXT = {
     "Threadsift cleared the key because Base URL changed. Enter it again for the new address.",
   keyUnreadable:
     "This instance can no longer open the saved API key. Enter the API key again and save to replace it, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
+  optionalKeyHelp:
+    "A key is optional. Leave blank to keep a saved key for the same Provider and Base URL. If either changes, the old key isn’t sent.",
   keyHelp:
     "Leave blank to keep the saved key while Provider stays the same. Enter a key if you change Provider.",
   connect: "Connect",
