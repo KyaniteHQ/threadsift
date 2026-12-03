@@ -94,6 +94,7 @@ export async function capture(
     layout: shot.layout,
     openAs: "page",
     style: shot.style,
+    font: shot.style,
   });
 
   try {

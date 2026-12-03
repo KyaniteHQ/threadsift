@@ -250,11 +250,6 @@ export function starsLabel(count: number): string {
 
 export const SAVED_COMMENT = "Saved comment";
 
-const STYLE_NOTE = "{style} sets Font and Accent. Choose Library to change them.";
-
-export function styleNote(style: string): string {
-  return filled(STYLE_NOTE, { style });
-}
 export const OPEN_AS_NARROW_NOTE = "Items open as a full page at this width.";
 export const DIGEST_FAILED = "Digest failed";
 export const DIGEST_UPDATE_FAILED = "Digest update failed";

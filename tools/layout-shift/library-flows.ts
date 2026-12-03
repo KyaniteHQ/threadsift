@@ -162,13 +162,16 @@ export const changeLook: Steps = (page, tools) => {
     pick("Theme", "Dark"),
     pick("Accent", "Cobalt"),
     [
-      "Font Newsreader",
+      "Font Broadsheet",
       select(panel.getByRole("combobox", { name: "Font" }), {
-        label: "Newsreader + Instrument Sans",
+        label: "Schibsted + Source Serif",
       }),
     ],
     wait(page, 3000),
-    ["Style Monocle", select(panel.getByRole("combobox", { name: "Style" }), { label: "Monocle" })],
+    [
+      "Style Broadsheet",
+      select(panel.getByRole("combobox", { name: "Style" }), { label: "Broadsheet" }),
+    ],
     wait(page, 3000),
     ["Reset look", () => button(panel, "Reset look").click()],
     pick("Theme", "Light"),

@@ -13,7 +13,6 @@ interface Setting {
   readonly kind: "segments" | "select" | "swatches";
   readonly group: (typeof GROUPS)[number] | null;
   readonly onPage?: boolean;
-  readonly setByStyle?: boolean;
   readonly look: boolean;
   readonly default: string;
   readonly options: readonly [Option, ...Option[]];
@@ -57,12 +56,27 @@ export const LAYOUT = setting({
   ],
 });
 
+export const STYLE = setting({
+  key: "style",
+  onPage: true,
+  label: "Style",
+  attribute: "data-style",
+  kind: "select",
+  group: "Overall look",
+  look: true,
+  default: "library",
+  options: [
+    { id: "library", label: "Library" },
+    { id: "broadsheet", label: "Broadsheet" },
+    { id: "workbench", label: "Workbench" },
+  ],
+});
+
 export const SETTINGS = [
   LAYOUT,
   THEME,
   setting({
     key: "font",
-    setByStyle: true,
     label: "Font",
     attribute: "data-font",
     kind: "select",
@@ -71,11 +85,8 @@ export const SETTINGS = [
     default: "library",
     options: [
       { id: "library", label: "Schibsted Grotesk + Commit Mono" },
-      { id: "plex", label: "IBM Plex Sans + Plex Mono" },
-      { id: "news", label: "Newsreader + Instrument Sans" },
-      { id: "brico", label: "Bricolage Grotesque + Figtree" },
-      { id: "inst", label: "Instrument Serif + Geist" },
-      { id: "mono", label: "JetBrains Mono + Source Serif" },
+      { id: "broadsheet", label: "Schibsted + Source Serif" },
+      { id: "workbench", label: "Commit Mono" },
     ],
   }),
   setting({
@@ -106,32 +117,9 @@ export const SETTINGS = [
       { id: "wide", label: "Wide" },
     ],
   }),
-  setting({
-    key: "style",
-    onPage: true,
-    label: "Style",
-    attribute: "data-style",
-    kind: "select",
-    group: "Overall look",
-    look: true,
-    default: "library",
-    options: [
-      { id: "library", label: "Library" },
-      { id: "anthropic", label: "Anthropic" },
-      { id: "slash", label: "Slash" },
-      { id: "modal", label: "Modal" },
-      { id: "mymind", label: "mymind" },
-      { id: "monocle", label: "Monocle" },
-      { id: "linear", label: "Linear" },
-      { id: "switch-lit", label: "Switch-Lit" },
-      { id: "cursor", label: "Cursor" },
-      { id: "steep", label: "Steep" },
-      { id: "cal-com", label: "Cal.com" },
-    ],
-  }),
+  STYLE,
   setting({
     key: "accent",
-    setByStyle: true,
     label: "Accent",
     attribute: "data-accent",
     kind: "swatches",

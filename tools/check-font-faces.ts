@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { SETTINGS } from "../design/system/settings-table.ts";
-import { FACES, FONT_FACES, STYLE_FACES, type FaceId } from "../design/system/style-faces.ts";
+import { FACES, FONT_FACES, type FaceId } from "../design/system/style-faces.ts";
 import { type Rule, rulesOf } from "./check-font-faces-css.ts";
 
 const STACKS = ["--f-display", "--f-ui", "--f-read", "--f-mono"] as const;
@@ -16,64 +15,34 @@ interface Choice {
   readonly label: string;
   readonly faces: readonly FaceId[];
   readonly stacks: Readonly<Record<string, readonly string[]>>;
-  readonly setsFonts: boolean;
 }
 
 function readSource(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
-function settingRow(key: "style" | "font") {
-  const row = SETTINGS.find((candidate) => candidate.key === key);
-
-  if (row === undefined) throw new Error(`settings-table.ts has no ${key} row`);
-
-  return row;
-}
-
-function selectorsOf(key: "style" | "font", id: string): readonly string[] {
-  const { attribute, default: fallback } = settingRow(key);
-
-  if (key === "font") return [`[${attribute}]`, `[${attribute}="${id}"]`];
-
-  return id === fallback ? [] : [`[${attribute}="${id}"]`];
-}
-
-function everySelector(): ReadonlySet<string> {
-  const ids = { style: Object.keys(STYLE_FACES), font: Object.keys(FONT_FACES) };
-
-  return new Set([
-    ":root",
-    ...ids.style.flatMap((id) => selectorsOf("style", id)),
-    ...ids.font.flatMap((id) => selectorsOf("font", id)),
-  ]);
-}
-
-function choicesOf(
-  rules: readonly Rule[],
-  key: "style" | "font",
-  rows: Readonly<Record<string, readonly FaceId[]>>,
-): Choice[] {
-  const { label, default: fallback } = settingRow(key);
-
-  return Object.entries(rows).map(([id, faces]) => {
-    const selectors = selectorsOf(key, id);
-
-    return {
-      label: `${label} ${id}`,
-      faces,
-      stacks: Object.fromEntries(
-        rules
-          .filter((rule) => rule.selectors.some((selector) => selectors.includes(selector)))
-          .flatMap((rule) => rule.stacks),
-      ),
-      setsFonts: !(key === "style" && id === fallback),
-    };
-  });
+function choicesOf(rules: readonly Rule[]): Choice[] {
+  return Object.entries(FONT_FACES).map(([id, faces]) => ({
+    label: `Font ${id}`,
+    faces,
+    stacks: Object.fromEntries(
+      rules
+        .filter(
+          (rule) =>
+            rule.selectors.includes("[data-font]") ||
+            rule.selectors.includes(`[data-font="${id}"]`),
+        )
+        .flatMap((rule) => rule.stacks),
+    ),
+  }));
 }
 
 function unmodeledStacks(css: string, rules: readonly Rule[]): string[] {
-  const known = everySelector();
+  const known = new Set([
+    ":root",
+    "[data-font]",
+    ...Object.keys(FONT_FACES).map((id) => `[data-font="${id}"]`),
+  ]);
 
   const modeled = rules
     .filter((rule) => rule.selectors.every((selector) => known.has(selector)))
@@ -84,25 +53,8 @@ function unmodeledStacks(css: string, rules: readonly Rule[]): string[] {
   return found === modeled
     ? []
     : [
-        `tokens.css: ${found - modeled} of ${found} font stack declarations sit outside a top-level rule of :root, [data-font], [data-font="id"] or [data-style="id"] of a Style other than Library, which the check does not model`,
+        `tokens.css: ${found - modeled} of ${found} font stack declarations sit outside a top-level rule of :root, [data-font], [data-font="id"], which the check does not model`,
       ];
-}
-
-function styleBeforeFont(rules: readonly Rule[]): string[] {
-  const { attribute } = settingRow("style");
-
-  const styled = (rule: Rule) =>
-    rule.stacks.length > 0 &&
-    rule.selectors.some((selector) => selector.startsWith(`[${attribute}`));
-
-  const firstStyle = rules.findIndex((rule) => styled(rule));
-  const lastFont = rules.findLastIndex((rule) => rule.stacks.length > 0 && !styled(rule));
-
-  return firstStyle !== -1 && lastFont > firstStyle
-    ? [
-        `tokens.css: a rule that sets Font stacks comes after the first Style rule, so it would override the Style's fonts`,
-      ]
-    : [];
 }
 
 function stylesheetsOf(face: string, text: string): string[] {
@@ -149,7 +101,7 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
 
 function missingStacks(choice: Choice): string[] {
   return STACKS.flatMap((stack) =>
-    !choice.setsFonts || stack in choice.stacks ? [] : [`${choice.label}: no block sets ${stack}`],
+    stack in choice.stacks ? [] : [`${choice.label}: no block sets ${stack}`],
   );
 }
 
@@ -207,10 +159,7 @@ const css = readSource("../design/system/tokens.css").replaceAll(/\/\*[\s\S]*?\*
 const entryImports = readSource("../web/src/main.tsx");
 const rules = rulesOf(css, STACKS);
 
-const choices = [
-  ...choicesOf(rules, "style", STYLE_FACES),
-  ...choicesOf(rules, "font", FONT_FACES),
-];
+const choices = choicesOf(rules);
 
 const faces = Object.entries(FACES).map(
   ([face, load]) => [face, declaredFamilies(face, String(load), entryImports)] as const,
@@ -221,7 +170,6 @@ const declared = Object.fromEntries(faces.map(([face, { families }]) => [face, f
 const problems = [
   ...faces.flatMap(([, { problems: found }]) => found),
   ...unmodeledStacks(css, rules),
-  ...styleBeforeFont(rules),
   ...brandProblems(css, entryImports),
   ...choices.flatMap((choice) => [
     ...missingStacks(choice),
@@ -236,5 +184,5 @@ if (problems.length > 0) {
 }
 
 process.stdout.write(
-  `Font faces: ${choices.length} Styles and Fonts, and the wordmark, match the stacks in tokens.css\n`,
+  `Font faces: ${choices.length} Fonts, and the wordmark, match the stacks in tokens.css\n`,
 );

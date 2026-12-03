@@ -1,5 +1,6 @@
 import {
   SETTINGS,
+  STYLE,
   type Option,
   type SettingKey,
   type SettingRow,
@@ -29,10 +30,6 @@ function build(valueOf: (row: SettingRow) => string): Settings {
 }
 
 export const DEFAULTS = build((row) => row.default);
-
-export function isSetByStyle(settings: Settings, row: SettingRow): boolean {
-  return "setByStyle" in row && row.setByStyle && settings.style !== DEFAULTS.style;
-}
 
 export const STORAGE_KEY = "threadsift.settings";
 
@@ -65,6 +62,13 @@ export function serialize(settings: Settings): string {
 }
 
 export function choose(settings: Settings, key: SettingKey, id: string): Settings {
+  if (key === "style") {
+    const style = STYLE.options.find((option) => option.id === id);
+    return style === undefined
+      ? settings
+      : { ...settings, style: style.id, font: style.id, accent: DEFAULTS.accent };
+  }
+
   return build((row) =>
     row.key === key ? (optionOf(row, id)?.id ?? settings[row.key]) : settings[row.key],
   );

@@ -28,8 +28,8 @@ const VARIANTS = {
   list: { layout: "list" },
   "grid-page": { layout: "grid", openAs: "page" },
   "grid-sheet": { layout: "grid", openAs: "sheet" },
-  "list-news": { layout: "list", font: "news" },
-  "list-monocle": { layout: "list", style: "monocle", theme: "sepia" },
+  "list-broadsheet-font": { layout: "list", font: "broadsheet" },
+  "list-broadsheet": { layout: "list", style: "broadsheet", font: "broadsheet", theme: "sepia" },
 } as const;
 
 type Variant = keyof typeof VARIANTS | "signed-out";
@@ -87,8 +87,8 @@ const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/import", "Import"),
   screen("list", "/settings", "Settings"),
   screen("list", "/settings#backup", "Settings, Backup"),
-  screen("list-news", item("four-bay"), "Reader, stored Font"),
-  screen("list-monocle", "/", "library, stored Style"),
+  screen("list-broadsheet-font", item("four-bay"), "Reader, stored Font"),
+  screen("list-broadsheet", "/", "library, stored Style"),
   screen("signed-out", "/", "sign-in"),
   screen("signed-out", "/reset", "reset password"),
 ];

@@ -199,7 +199,7 @@ The settings that change only appearance: Style, Font, Text size, Text width, De
 _Avoid_: Preferences, theme settings
 
 **Style**:
-A whole look (fonts, colours, radii, shadows) chosen as one Look setting; while a Style other than Library is on, its fonts and accent replace Font and Accent.
+One of three materials for the same components: Library, Broadsheet or Workbench. Choosing a Style sets its Font and Accent. Either can then be changed.
 _Avoid_: Skin, preset
 
 **Reset look**:

@@ -85,6 +85,6 @@ function styleShot(style: string, theme: Theme): Shot {
 
 export const STYLE_SHOTS: readonly Shot[] = [
   styleShot("library", "light"),
-  styleShot("monocle", "sepia"),
-  styleShot("modal", "dark"),
+  styleShot("broadsheet", "sepia"),
+  styleShot("workbench", "dark"),
 ];
