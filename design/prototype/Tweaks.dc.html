@@ -21,7 +21,7 @@ body{margin:0}
 .tw {
   --tw-bg: #17181b; --tw-fg: #ececed; --tw-muted: #b9bdc5; --tw-faint: #9ea4ae; --tw-line: #2f3136;
   --tw-ctl: #232529; --tw-ctl-hover: #2e3136; --tw-ctl-line: #44474e; --tw-on-bg: #f1f1f2; --tw-on-fg: #111215; --tw-ring: #8fb8ff;
-  --tw-font: 'Geist', system-ui, sans-serif; --tw-mono: 'Geist Mono', ui-monospace, monospace;
+  --tw-font: 'Schibsted Grotesk Variable', system-ui, sans-serif; --tw-mono: 'Commit Mono', ui-monospace, monospace;
   --tw-t: 12.5px; --tw-t-s: 12px; --tw-w: 352px; --tw-gap: 16px; --tw-pad: 12px; --tw-r: 14px; --tw-r-s: 7px; --tw-h: 28px;
   position: fixed; right: var(--tw-gap); bottom: var(--tw-gap); z-index: 100; width: var(--tw-w); max-height: calc(100vh - var(--tw-gap) * 2); overflow-y: auto;
   display: flex; flex-direction: column; gap: 5px; padding: 10px var(--tw-pad) var(--tw-pad); border: 1px solid var(--tw-line); border-radius: var(--tw-r);
@@ -82,7 +82,7 @@ body{margin:0}
 <sc-if value="{{compare}}" hint-placeholder-val="{{ false }}">
 <div class="tw-row"><span class="tw-l">Left</span><select class="tw-sel" aria-label="Left side" value="{{left}}" onChange="{{onLeft}}"><sc-for list="{{sideOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.value}}">{{o.label}}</option></sc-for></select></div>
 <div class="tw-row"><span class="tw-l">Right</span><select class="tw-sel" aria-label="Right side" value="{{right}}" onChange="{{onRight}}"><sc-for list="{{sideOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.value}}">{{o.label}}</option></sc-for></select></div>
-<p class="tw-note">Each side is its own copy of the app, drawn at 50%, with its own settings (also under its gear) and open item. A combination changes only Layout and Open items as, a style only the Style; a preset sets everything.</p>
+<p class="tw-note">Each side is its own copy of the app, drawn at 50%, with its own settings (also under its gear) and open item.</p>
 </sc-if>
 <p class="tw-note">Layout, style, theme, font, width, density, comment style, accent, tags and images are the app's own settings, under the gear in its header and in the reader bar. Presets, Shuffle and loading act on the left (or only) app. Keys: T panel · j k move · Enter open · m read · / search · ← → previous/next and Esc back when an item covers the grid</p>
 </aside>

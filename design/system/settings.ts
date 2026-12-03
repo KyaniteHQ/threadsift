@@ -1,6 +1,5 @@
 import {
   SETTINGS,
-  STYLE,
   type Option,
   type SettingKey,
   type SettingRow,
@@ -62,16 +61,12 @@ export function serialize(settings: Settings): string {
 }
 
 export function choose(settings: Settings, key: SettingKey, id: string): Settings {
-  if (key === "style") {
-    const style = STYLE.options.find((option) => option.id === id);
-    return style === undefined
-      ? settings
-      : { ...settings, style: style.id, font: style.id, accent: DEFAULTS.accent };
-  }
+  const row = SETTINGS.find((candidate) => candidate.key === key);
+  const option = row && optionOf(row, id);
+  if (!option) return settings;
 
-  return build((row) =>
-    row.key === key ? (optionOf(row, id)?.id ?? settings[row.key]) : settings[row.key],
-  );
+  const values = { ...settings, ...option.writes, [key]: option.id };
+  return build((setting) => values[setting.key]);
 }
 
 export function resetLook(settings: Settings): Settings {

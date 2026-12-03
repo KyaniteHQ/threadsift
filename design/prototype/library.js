@@ -37,22 +37,20 @@ var LIB = (function () {
 
   /* ---------------------------------------------------------------------------
      1. The app's settings. Every look option's values live in tokens.css, picked by an
-     attribute on the app's root (data-font="news" and so on); these tables hold only each
+     attribute on the app's root (data-font="broadsheet" and so on); these tables hold only each
      option's id and its label in the settings panel.
      --------------------------------------------------------------------------- */
-  // Style: a whole look from a reference (tokens.css, one [data-style] block each). Library is the
-  // plain look; any other style sets the fonts and the accent itself (the Font and Accent rows are off).
-  var STYLES = [{ id: 'library', label: 'Library' }, { id: 'anthropic', label: 'Anthropic' }, { id: 'slash', label: 'Slash' }, { id: 'modal', label: 'Modal' }, { id: 'mymind', label: 'mymind' }, { id: 'monocle', label: 'Monocle' },
-    { id: 'linear', label: 'Linear' }, { id: 'switch-lit', label: 'Switch-Lit' }, { id: 'cursor', label: 'Cursor' }, { id: 'steep', label: 'Steep' }, { id: 'cal-com', label: 'Cal.com' }];
+  var STYLES = [
+    { id: 'library', label: 'Library', writes: { font: 'library', accent: 'moss' } },
+    { id: 'broadsheet', label: 'Broadsheet', writes: { font: 'broadsheet', accent: 'moss' } },
+    { id: 'workbench', label: 'Workbench', writes: { font: 'workbench', accent: 'moss' } }
+  ];
   var THEMES = [{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'sepia', label: 'Sepia' }];
   var ACCENTS = [{ id: 'cobalt', label: 'Cobalt' }, { id: 'rust', label: 'Rust' }, { id: 'moss', label: 'Moss' }, { id: 'iris', label: 'Iris' }, { id: 'teal', label: 'Teal' }];
-  // The font link in tokens.css loads every pair's families; short: the pair's name in Compare.
   var TYPES = [
-    { id: 'plex', label: 'IBM Plex Sans + Plex Mono', short: 'Plex' },
-    { id: 'news', label: 'Newsreader + Instrument Sans', short: 'Newsreader' },
-    { id: 'brico', label: 'Bricolage Grotesque + Figtree', short: 'Bricolage' },
-    { id: 'inst', label: 'Instrument Serif + Geist', short: 'Instrument' },
-    { id: 'mono', label: 'JetBrains Mono + Source Serif', short: 'Mono' }
+    { id: 'library', label: 'Schibsted Grotesk + Commit Mono' },
+    { id: 'broadsheet', label: 'Schibsted Grotesk + Source Serif 4 + Commit Mono' },
+    { id: 'workbench', label: 'Commit Mono + Schibsted Grotesk' }
   ];
   var DENSITIES = [{ id: 'compact', label: 'Compact' }, { id: 'comfortable', label: 'Comfortable' }, { id: 'roomy', label: 'Roomy' }];
   var MEASURES = [{ id: 'narrow', label: 'Narrow' }, { id: 'medium', label: 'Medium' }, { id: 'wide', label: 'Wide' }];
@@ -85,13 +83,11 @@ var LIB = (function () {
   var SETTING_KEYS = ['layout', 'openAs', 'theme', 'font', 'width', 'density', 'comments', 'accent', 'tags', 'images', 'style'];
   // The look settings: what "Reset look" returns to the defaults (Layout, Open items as and Theme stay).
   var LOOK_KEYS = ['style', 'font', 'width', 'density', 'comments', 'accent', 'tags', 'images'];
-  // What a style other than Library sets itself, so these rows are shown off while one is on.
-  var STYLE_SETS = ['font', 'accent'];
-  var SETTINGS_DEFAULT = { layout: 'list', openAs: 'page', theme: 'light', font: 'plex', width: 'medium', density: 'compact', comments: 'lines', accent: 'cobalt', tags: 'dots', images: true, style: 'library' };
+  var SETTINGS_DEFAULT = { layout: 'list', openAs: 'page', theme: 'light', font: 'library', width: 'medium', density: 'compact', comments: 'lines', accent: 'moss', tags: 'dots', images: true, style: 'library' };
   // Built-in presets for the Tweaks panel: the defaults, and the old Grid draft's look.
   var PRESETS = [
     { name: 'Defaults', set: SETTINGS_DEFAULT },
-    { name: 'Grid look', set: Object.assign({}, SETTINGS_DEFAULT, { layout: 'grid', theme: 'light', font: 'brico', width: 'wide', density: 'roomy', comments: 'cards', accent: 'iris', tags: 'chips' }) }
+    { name: 'Grid look', set: Object.assign({}, SETTINGS_DEFAULT, { layout: 'grid', theme: 'light', font: 'workbench', width: 'wide', density: 'roomy', comments: 'cards', accent: 'iris', tags: 'chips' }) }
   ];
   // The three ways to show the list and an item, by name, for Compare.
   var COMBOS = [
@@ -111,7 +107,7 @@ var LIB = (function () {
     return out;
   }
   function writeSettings(set, store) { safeSet(store, JSON.stringify(set)); }
-  // A whole settings set as one short code, for presets: "list.page.system.plex.…".
+  // A whole settings set as one short code, for presets: "list.page.system.library.…".
   function codeOf(set) { return SETTING_KEYS.map(function (k) { return toBit(set[k]); }).join('.'); }
   function parseCode(c) {
     if (typeof c !== 'string') return null;
@@ -126,7 +122,7 @@ var LIB = (function () {
     return out;
   }
   function autoName(set) {
-    var look = set.style && set.style !== 'library' ? byId(STYLES, set.style).label : byId(TYPES, set.font).short + ' · ' + byId(ACCENTS, set.accent).label;
+    var look = [byId(STYLES, set.style), byId(TYPES, set.font), byId(ACCENTS, set.accent)].map(function (o) { return o.label; }).join(' · ');
     return byId(COMBOS, comboOf(set)).label + ' · ' + look + ' · ' + byId(DENSITIES, set.density).label;
   }
 
@@ -274,7 +270,7 @@ var LIB = (function () {
 
   return {
     byId: byId, pressed: pressed, breakpoints: breakpoints, bpOf: bpOf,
-    SETTINGS: SETTINGS, SETTING_GROUPS: SETTING_GROUPS, SETTING_KEYS: SETTING_KEYS, LOOK_KEYS: LOOK_KEYS, STYLE_SETS: STYLE_SETS, STYLES: STYLES, SETTINGS_DEFAULT: SETTINGS_DEFAULT,
+    SETTINGS: SETTINGS, SETTING_GROUPS: SETTING_GROUPS, SETTING_KEYS: SETTING_KEYS, LOOK_KEYS: LOOK_KEYS, STYLES: STYLES, SETTINGS_DEFAULT: SETTINGS_DEFAULT,
     PRESETS: PRESETS, COMBOS: COMBOS, comboOf: comboOf, settingValue: settingValue, readSettings: readSettings, writeSettings: writeSettings,
     codeOf: codeOf, parseCode: parseCode, readState: readState, writeState: writeState,
     safeGet: safeGet, safeSet: safeSet, autoName: autoName,
