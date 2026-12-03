@@ -1,0 +1,46 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { type Resources, resources } from "./resources.ts";
+
+const SIGNAL_EXITS = { SIGINT: 130, SIGTERM: 143 } as const;
+
+export function buildApp(root: string): void {
+  execFileSync("pnpm", ["run", "build"], {
+    cwd: root,
+    stdio: ["ignore", process.stderr, "inherit"],
+  });
+}
+
+export async function inScratch(
+  prefix: string,
+  work: (scratch: string, held: Resources) => Promise<void>,
+): Promise<void> {
+  const held = resources();
+  let released: Promise<void> | undefined;
+  const release = (): Promise<void> => {
+    released ??= held.releaseAll();
+
+    return released;
+  };
+
+  for (const [signal, code] of Object.entries(SIGNAL_EXITS)) {
+    process.on(signal, () => {
+      void release().then(() => process.exit(code));
+    });
+  }
+
+  try {
+    const scratch = held.own(mkdtempSync(join(tmpdir(), prefix)), (folder) => {
+      rmSync(folder, { recursive: true, force: true });
+
+      return Promise.resolve();
+    });
+
+    await work(scratch, held);
+  } finally {
+    await release();
+  }
+}

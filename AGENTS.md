@@ -23,6 +23,7 @@ Use these exact terms in code, docs and issues.
 | Topic pages, the Index, Related Items, and the Log | `docs/wiki.md` |
 | The weekly Proposals, the Proposals page, Accept, Reject and Pins | `docs/proposals.md` |
 | Before writing, changing or deleting a test | `docs/testing.md` |
+| Before a sweep for layout shift, or a fix of one | `docs/architecture/testing.md`, Layout shift sweep |
 | Before changing a workflow, the gate, the live deploy or the live check | `docs/architecture/ci-releases-and-rollback.md` |
 | Before writing or changing code, config or scripts: official docs first, module design, no comments, state, repeated writes and deadlines, the finish checks | `docs/agents/changing-code.md`; the `implementer` agent (`.claude/agents/implementer.md`) runs it |
 | Before writing any text a user reads in the product (labels, messages, empty states) | `docs/agents/changing-code.md`, Interface text |

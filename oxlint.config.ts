@@ -228,7 +228,7 @@ export default defineConfig({
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
     },
     {
-      files: ["tools/oxlint/threadsift/**"],
+      files: ["tools/oxlint/threadsift/**", "tools/layout-shift/**"],
       rules: { "typescript/prefer-readonly-parameter-types": "off" },
     },
     {

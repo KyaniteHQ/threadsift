@@ -78,6 +78,7 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
     env: {
       PATH: dirname(process.execPath),
       HOME: home,
+      HOST: "127.0.0.1",
       PORT: String(port),
       DATA_DIR: dataDir,
       SETUP_CODE: code,
@@ -146,19 +147,33 @@ async function call(
   return response.status === 204 ? null : AnswerSchema.parse(await response.json());
 }
 
-export async function startInstance(
+export interface NewInstance {
+  readonly base: string;
+  readonly code: string;
+}
+
+export async function startNewInstance(
   root: string,
   scratch: string,
   held: Resources,
-): Promise<Instance> {
+): Promise<NewInstance> {
   const code = randomBytes(16).toString("hex");
-  const password = randomBytes(16).toString("hex");
   const port = await freePort();
   const base = `http://127.0.0.1:${String(port)}`;
   const server = held.own(spawnServer(root, scratch, port, code), (running) => running.stop());
 
   await waitForSession(base, server, Date.now() + SESSION_WAIT_MS);
-  const cookie = await ownerCookie(base, code, password);
+
+  return { base, code };
+}
+
+export async function startInstance(
+  root: string,
+  scratch: string,
+  held: Resources,
+): Promise<Instance> {
+  const { base, code } = await startNewInstance(root, scratch, held);
+  const cookie = await ownerCookie(base, code, randomBytes(16).toString("hex"));
 
   return { base, cookie, send: (method, path, body) => call(base, cookie, method, path, body) };
 }

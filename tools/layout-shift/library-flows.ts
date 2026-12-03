@@ -1,0 +1,198 @@
+import type { Page } from "@playwright/test";
+import { z } from "zod";
+
+import { sequence } from "../readme-images/sequence.ts";
+import { type Press, type Steps, button, choose, inTurn, select, wait } from "./presses.ts";
+
+const ItemsSchema = z.object({ items: z.array(z.looseObject({ id: z.number() })) });
+
+const ROWS = "article.it a.it-open";
+
+async function added(page: Page, marks: readonly string[]): Promise<readonly { id: number }[]> {
+  const answer: unknown = await page.evaluate(async () => {
+    const response = await fetch("/api/items");
+    const body: unknown = await response.json();
+
+    return body;
+  });
+
+  return ItemsSchema.parse(answer).items.filter((item) =>
+    marks.some((mark) => JSON.stringify(item).includes(mark)),
+  );
+}
+
+async function removeItems(page: Page, marks: readonly string[]): Promise<void> {
+  await sequence(await added(page, marks), async ({ id }) => {
+    await page.evaluate(
+      async (path) => {
+        await fetch(path, { method: "DELETE" });
+      },
+      `/api/items/${String(id)}`,
+    );
+  });
+
+  const left = await added(page, marks);
+
+  if (left.length > 0) throw new Error(`${String(left.length)} added Items are still there`);
+}
+
+export const openAndClose =
+  (variant: string): Steps =>
+  async (page, tools) => {
+    const rows = page.locator(ROWS);
+    const second: readonly Press[] =
+      variant === "list" && !tools.phone
+        ? [["open the 6th Item", () => rows.nth(5).click()]]
+        : [
+            ["close the Item with Escape", () => page.keyboard.press("Escape")],
+            ["open the 1st Item again", () => rows.nth(0).click()],
+            [
+              "close with the first control of the bar",
+              () => page.locator(".rd-bar button").first().click(),
+            ],
+          ];
+
+    await inTurn(page, tools, [
+      ["open the 3rd Item", () => rows.nth(2).click()],
+      ["next Item with j", () => page.keyboard.press("j")],
+      ...second,
+    ]);
+  };
+
+export const filterAndSearch: Steps = async (page, tools) => {
+  const filters: readonly Press[] = tools.phone
+    ? [["Filters", () => button(page, "Filters").click()]]
+    : [];
+  const chip = (group: string, name: RegExp) => () =>
+    page.getByRole("group", { name: group }).getByRole("button", { name }).click();
+  const topic = page.getByRole("combobox", { name: "Topic" });
+  const tag = page.getByRole("combobox", { name: "Tag" });
+  const search = page.getByRole("searchbox", { name: "Search items" });
+
+  await inTurn(page, tools, filters);
+
+  const asChips = (await page.getByRole("group", { name: "Topic" }).count()) > 0;
+  const narrow: readonly Press[] = asChips
+    ? [
+        ["Topic Home servers", chip("Topic", /^Home servers/u)],
+        ["open the Tag group", () => button(page, "Tag").click()],
+      ]
+    : [
+        ["Topic, 2nd option", select(topic, { index: 2 })],
+        ["Tag, 2nd option", select(tag, { index: 2 })],
+      ];
+  const widen: readonly Press[] = asChips
+    ? [["Topic off", chip("Topic", /^Home servers/u)]]
+    : [
+        ["Topic off", select(topic, { index: 0 })],
+        ["Tag off", select(tag, { index: 0 })],
+      ];
+
+  await inTurn(page, tools, [
+    ["Source Article", chip("Source", /^Article/u)],
+    ["Read state Unread", chip("Read state", /^Unread/u)],
+    ...narrow,
+    ["all Sources", chip("Source", /^All/u)],
+    ["all Read states", chip("Read state", /^All/u)],
+    ...widen,
+    ...filters,
+    ["type a search", () => search.pressSequentially("backup", { delay: 120 })],
+    ["search for text no Item holds", () => search.pressSequentially("zzqq", { delay: 120 })],
+    ["clear the search", () => search.fill("")],
+  ]);
+};
+
+export const paste =
+  (variant: string): Steps =>
+  async (page, tools) => {
+    const stamp = String(Date.now());
+    const link = `https://x.com/shiftsweep_madeup_handle/status/9${stamp.slice(-12)}`;
+    const unreachable = `https://shiftsweep-madeup-${stamp.slice(-8)}.invalid/page`;
+    const add = (text: string) => async () => {
+      await page.getByRole("textbox", { name: "Link to add" }).fill(text);
+      await button(page, "Add").click();
+    };
+    const overSheet: readonly Press[] =
+      variant === "grid-sheet" && !tools.phone
+        ? [
+            ["open an Item while the Paste card shows", () => page.locator(ROWS).nth(3).click()],
+            ["close the Sheet", () => page.keyboard.press("Escape")],
+          ]
+        : [];
+
+    await inTurn(page, tools, [
+      ["paste a new X link", add(link)],
+      wait(page, 8000),
+      ["paste the same link again", add(link)],
+      wait(page, 8000),
+      ["close the Item the known link opened", () => page.keyboard.press("Escape")],
+      ["paste text that is no link", add("not a link")],
+      wait(page, 7000),
+      ["paste a link that cannot be fetched", add(unreachable)],
+      ...overSheet,
+      wait(page, 8000),
+      [
+        "remove the pasted Items",
+        () => removeItems(page, [stamp.slice(-12), unreachable.slice(8, 40)]),
+      ],
+    ]);
+  };
+
+export const changeLayout: Steps = (page, tools) =>
+  inTurn(page, tools, [
+    ["Layout Grid", () => choose(page, "Layout", "Grid")],
+    ["Layout List", () => choose(page, "Layout", "List")],
+  ]);
+
+export const changeLook: Steps = (page, tools) => {
+  const panel = page.getByRole("dialog", { name: "Look settings" });
+  const pick = (group: string, name: string): Press => [
+    `${group} ${name}`,
+    () => choose(panel, group, name),
+  ];
+
+  return inTurn(page, tools, [
+    ["open Look settings", () => button(page, "Look settings").first().click()],
+    pick("Text size", "Large"),
+    pick("Text width", "Wide"),
+    pick("Density", "Roomy"),
+    pick("Tag style", "Chips"),
+    pick("Comment style", "Cards"),
+    pick("Card images", "Off"),
+    pick("Theme", "Dark"),
+    pick("Accent", "Cobalt"),
+    [
+      "Font Newsreader",
+      select(panel.getByRole("combobox", { name: "Font" }), {
+        label: "Newsreader + Instrument Sans",
+      }),
+    ],
+    wait(page, 3000),
+    ["Style Monocle", select(panel.getByRole("combobox", { name: "Style" }), { label: "Monocle" })],
+    wait(page, 3000),
+    ["Reset look", () => button(panel, "Reset look").click()],
+    pick("Theme", "Light"),
+    ["close Look settings", () => page.keyboard.press("Escape")],
+  ]);
+};
+
+export const importRun: Steps = async (page, tools) => {
+  const stamp = String(Date.now()).slice(-10);
+  const links = ["1", "2", "3"].map(
+    (digit) => `https://x.com/shiftsweep_madeup_handle/status/8${digit}${stamp}`,
+  );
+
+  await inTurn(page, tools, [
+    ["type three links", () => page.getByRole("textbox", { name: "Links" }).fill(links.join("\n"))],
+    ["Start import", () => button(page, "Start import").click()],
+    wait(page, 11_000),
+    [
+      "remove the imported Items",
+      () =>
+        removeItems(
+          page,
+          links.map((link) => link.slice(-11)),
+        ),
+    ],
+  ]);
+};
