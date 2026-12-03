@@ -47,6 +47,11 @@ typography:
     fontSize: "17px"
     fontWeight: 400
     lineHeight: 1.6
+  body-broadsheet:
+    fontFamily: "'Source Serif 4 Variable', 'Source Serif 4', 'Source Serif 4 Fallback', Georgia, serif"
+    fontSize: "17.68px"
+    fontWeight: 400
+    lineHeight: 1.6
   body-list:
     fontFamily: "'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif"
     fontSize: "13.5px"

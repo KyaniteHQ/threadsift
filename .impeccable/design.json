@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T14:03:50Z",
+  "generatedAt": "2026-12-03T15:30:41.942Z",
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
@@ -246,6 +246,10 @@
       "body": {
         "displayName": "Body",
         "purpose": "Post, comment and summary text at the Text width measure. Library and Workbench read in Schibsted Grotesk. Broadsheet reads in Source Serif 4."
+      },
+      "body-broadsheet": {
+        "displayName": "Body (Broadsheet Font)",
+        "purpose": "Reading text in Source Serif 4. Local Noto Serif stands in while the face loads, with adjusted size, ascent and descent."
       },
       "body-list": {
         "displayName": "Body list",
