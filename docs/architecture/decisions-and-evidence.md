@@ -364,15 +364,17 @@ Each focus that reached a control of the Reader bar moved the slot up by half it
 
 The table was measured without a scroll margin on the bar's controls. With `scroll-margin-block-end: var(--vh)` on each control, a focus on one moves nothing. Measured on 2026-12-02 in Chromium 156 on a local Node Instance, at 390 × 844 px, on a seeded Reddit Item whose slot scrolls 1536 px, with the slot's `scrollTop` set to 1336 by a script: `focus()` on the back control, the return of focus to the Look button after Escape, and 5 presses of Shift+Tab from the Reader's title each left `scrollTop` at 1336. Without the margin the same steps gave 914 after `focus()`, 914 after Escape, and 914, 492, 70 and 0 over the Shift+Tab presses. In both builds Tab from the bar to the first link of the text scrolled the slot to 665, with the link 431 px from the top. One run each. Firefox and WebKit were not measured.
 
-On 2026-12-03, Chromium 156 ran the same focus checks on the layout shift sweep's seeded Reddit Item. Each case started with the Reader scrolled by wheel to 900 px. The Sheet has a Close button where the page Reader has a back button. The List's Reader pane has neither that button nor Look settings.
+On 2026-12-03, Chromium 156 ran the same focus checks on the layout shift sweep's seeded Reddit Item. Each case started with the Reader scrolled by wheel to 900 px. The Sheet has a Close button where the page Reader has a back button. The List's Reader pane has Look settings and no Close button.
 
 | Reader and window | Focus on the first bar control | Shift+Tab from the title, 6 presses | Escape from Look settings |
 |---|---:|---:|---:|
 | Page Reader, 390 × 844 px | 900 | 900 after each | 900 |
-| List's Reader pane, 1440 × 900 px | 900 | — | — |
+| List's Reader pane, 1440 × 900 px | 900 | — | 900 |
 | Sheet, 1440 × 900 px | 900 | 900 after each | 900 |
 
-Each focused control stayed in view. In all seven cases the place saved on closing the Reader matched the place saved while reading. With the Sheet's bar controls excluded from the margin, focus on Close and Escape from Look settings each moved the slot to 475 px. The six Shift+Tab presses moved it to 475, 50, then 0 for the remaining four. The Look panel's controls had a computed scroll margin of 0 px in both runs.
+The List pane's Escape result was measured separately on the same seeded Item at 1440 × 900 px. Opening Look settings from the Reader bar and pressing Escape returned focus to the Look button and left the slot at 900 px.
+
+Each focused control stayed in view. In the seven original cases the place saved on closing the Reader matched the place saved while reading. With the Sheet's bar controls excluded from the margin, focus on Close and Escape from Look settings each moved the slot to 475 px. The six Shift+Tab presses moved it to 475, 50, then 0 for the remaining four. The Look panel's controls had a computed scroll margin of 0 px in both runs.
 
 Closing the Sheet's dialog during layout-effect cleanup hid the slot before the Reader measured it. The final save read a `scrollTop` of 0 and cleared the stored place in all three Sheet cases, both with and without the bar's scroll margin. Removing the open Sheet lets the Reader save first. The browser then removes the dialog from the top layer as part of the [HTML dialog removal steps](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element).
 

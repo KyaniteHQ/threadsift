@@ -4,7 +4,7 @@ import { DEFAULTS } from "../../design/system/settings.ts";
 import { PANEL_CLASS } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
 import { SettingsRows } from "./SettingsRows.tsx";
-import { LOOK_SETTINGS_LABEL, RESET_LABEL, RESET_NOTES } from "./text.ts";
+import { LOOK_MARK, LOOK_SETTINGS_LABEL, RESET_LABEL, RESET_NOTE } from "./text.ts";
 import { type PanelState, usePanel } from "./use-panel.ts";
 import type { Look } from "./use-root.ts";
 
@@ -30,17 +30,13 @@ function LookButton({
       onClick={toggle}
     >
       <span className="look-mark" aria-hidden="true">
-        Aa
+        {LOOK_MARK}
       </span>
     </button>
   );
 }
 
-function Footer({
-  noteId,
-  note,
-  reset,
-}: Readonly<{ noteId: string; note: string; reset: () => void }>) {
+function Footer({ noteId, reset }: Readonly<{ noteId: string; reset: () => void }>) {
   return (
     <div className="st-foot">
       <button
@@ -53,7 +49,7 @@ function Footer({
         {RESET_LABEL}
       </button>
       <p className="st-foot-note" id={noteId}>
-        {note}
+        {RESET_NOTE}
       </p>
     </div>
   );
@@ -87,16 +83,11 @@ export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: 
             <SettingsRows
               settings={settings}
               themeNote={themeNote}
-              narrow={modal}
               idBase={idBase}
               choose={choose}
             />
           </div>
-          <Footer
-            noteId={`${idBase}-reset-note`}
-            note={RESET_NOTES[settings.layout]}
-            reset={reset}
-          />
+          <Footer noteId={`${idBase}-reset-note`} reset={reset} />
         </dialog>
       ) : null}
     </div>

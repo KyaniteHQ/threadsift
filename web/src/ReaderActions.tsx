@@ -7,6 +7,7 @@ import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
 import {
+  EXPAND_READER,
   HINT_PANE,
   HINT_PANE_CONTENTS,
   MARK_READ,
@@ -28,6 +29,20 @@ function ReadIcon({ read }: Readonly<{ read: boolean }>) {
       <circle cx="12" cy="12" r="9" />
       <path d="M8 12.3l2.7 2.7L16 9.6" />
     </svg>
+  );
+}
+
+function ExpandReader({ expand }: Readonly<{ expand: () => void }>) {
+  return (
+    <button
+      type="button"
+      className="btn rd-act"
+      aria-label={EXPAND_READER}
+      title={EXPAND_READER}
+      onClick={expand}
+    >
+      <Icon name="expand" className="ic" />
+    </button>
   );
 }
 
@@ -75,7 +90,8 @@ export function ReaderActions({
         </p>
       ) : null}
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
-      {mode === "pane" ? null : <LookPanel look={look} panel={panel} />}
+      <LookPanel key={look.reader} look={look} panel={panel} />
+      {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
       {demo ? null : (
         <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
           <ReadIcon read={read} />

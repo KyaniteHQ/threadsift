@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useFieldAnnouncementsIn } from "./FieldAnnouncer.tsx";
 import { Icon } from "./Icon.tsx";
@@ -59,36 +60,62 @@ function SideButton({
   );
 }
 
-function useSheet(close: () => void) {
+function useSheet(close: () => void, modal: boolean) {
   const dialog = useRef<HTMLDialogElement>(null);
 
-  useModalDialog(dialog, close, (element, signal, latest) => {
-    watchDismissal(
-      element,
-      () => {
-        latest()();
-      },
-      signal,
-    );
-  });
+  useModalDialog(
+    dialog,
+    close,
+    (element, signal, latest) => {
+      watchDismissal(
+        element,
+        () => {
+          latest()();
+        },
+        signal,
+      );
+    },
+    modal,
+  );
 
-  useFieldAnnouncementsIn(dialog);
+  useFieldAnnouncementsIn(dialog, modal);
 
   return dialog;
 }
 
 export function Sheet({
+  modal,
   titleId,
   nav,
   children,
-}: Readonly<{ titleId: string; nav: SheetNav; children: ReactNode }>) {
-  const dialog = useSheet(nav.close);
+}: Readonly<{ modal: boolean; titleId: string; nav: SheetNav; children: ReactNode }>) {
+  const dialog = useSheet(nav.close, modal);
 
+  const [host] = useState(() => document.createElement("div"));
+  const attach = useCallback(
+    (surface: HTMLElement | null) => {
+      if (surface === null || host.parentElement === surface) return;
+      if (host.isConnected && "moveBefore" in surface) {
+        surface.moveBefore(host, surface.firstChild);
+      } else {
+        surface.prepend(host);
+      }
+    },
+    [host],
+  );
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby={titleId}>
-      {children}
-      <SideButton side="previous" enabled={nav.steps.previous} step={nav.step} />
-      <SideButton side="next" enabled={nav.steps.next} step={nav.step} />
-    </dialog>
+    <div className="reader-surface">
+      <div className="reader-surface" ref={modal ? undefined : attach} />
+      <dialog ref={dialog} className="sheet" aria-labelledby={modal ? titleId : undefined}>
+        <div className="reader-surface" ref={modal ? attach : undefined} />
+        {modal ? (
+          <>
+            <SideButton side="previous" enabled={nav.steps.previous} step={nav.step} />
+            <SideButton side="next" enabled={nav.steps.next} step={nav.step} />
+          </>
+        ) : null}
+      </dialog>
+      {createPortal(children, host)}
+    </div>
   );
 }

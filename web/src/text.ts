@@ -174,10 +174,10 @@ export function signedInLine(host: string): string {
 export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
-export const RESET_NOTES = {
-  grid: "Theme and Open items as stay the same.",
-  list: "Theme stays the same.",
-} as const;
+export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
+export const LOOK_SAMPLE_TEXT =
+  "A plain text file still opens 20 years later without the program that wrote it.";
+export const RESET_NOTE = "Theme stays the same.";
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",
@@ -250,7 +250,6 @@ export function starsLabel(count: number): string {
 
 export const SAVED_COMMENT = "Saved comment";
 
-export const OPEN_AS_NARROW_NOTE = "Items open as a full page at this width.";
 export const DIGEST_FAILED = "Digest failed";
 export const DIGEST_UPDATE_FAILED = "Digest update failed";
 
@@ -260,3 +259,5 @@ export const FIELD_TEXT = {
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
   mark: " *",
 } as const;
+
+export const LOOK_MARK = "Aa";

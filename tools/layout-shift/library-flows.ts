@@ -113,7 +113,7 @@ export const paste =
       await button(page, "Add").click();
     };
     const overSheet: readonly Press[] =
-      variant === "grid-sheet" && !tools.phone
+      variant === "grid" && !tools.phone
         ? [
             ["open an Item while the Paste card shows", () => page.locator(ROWS).nth(3).click()],
             ["close the Sheet", () => page.keyboard.press("Escape")],
@@ -144,40 +144,37 @@ export const changeLayout: Steps = (page, tools) =>
     ["Layout List", () => choose(page, "Layout", "List")],
   ]);
 
-export const changeLook: Steps = (page, tools) => {
-  const panel = page.getByRole("dialog", { name: "Look settings" });
-  const pick = (group: string, name: string): Press => [
-    `${group} ${name}`,
-    () => choose(panel, group, name),
-  ];
+export const changeLook =
+  (opener: ".mh-row" | ".rd-bar"): Steps =>
+  (page, tools) => {
+    const panel = page.getByRole("dialog", { name: "Look settings" });
+    const pick = (group: string, name: string): Press => [
+      `${group} ${name}`,
+      () => choose(panel, group, name),
+    ];
 
-  return inTurn(page, tools, [
-    ["open Look settings", () => button(page, "Look settings").first().click()],
-    pick("Text size", "Large"),
-    pick("Text width", "Wide"),
-    pick("Density", "Roomy"),
-    pick("Tag style", "Chips"),
-    pick("Comment style", "Cards"),
-    pick("Card images", "Off"),
-    pick("Theme", "Dark"),
-    pick("Accent", "Cobalt"),
-    [
-      "Font Workbench",
-      select(panel.getByRole("combobox", { name: "Font" }), {
-        label: "Commit Mono + Schibsted Grotesk",
-      }),
-    ],
-    wait(page, 3000),
-    [
-      "Style Broadsheet",
-      select(panel.getByRole("combobox", { name: "Style" }), { label: "Broadsheet" }),
-    ],
-    wait(page, 3000),
-    ["Reset look", () => button(panel, "Reset look").click()],
-    pick("Theme", "Light"),
-    ["close Look settings", () => page.keyboard.press("Escape")],
-  ]);
-};
+    return inTurn(page, tools, [
+      ["open Look settings", () => button(page.locator(opener), "Look settings").click()],
+      pick("Text size", "Large"),
+      pick("Text width", "Wide"),
+      pick("Density", "Comfortable"),
+      pick("Card images", "Off"),
+      pick("Theme", "Dark"),
+      pick("Accent", "Cobalt"),
+      [
+        "Font Workbench",
+        select(panel.getByRole("combobox", { name: "Font" }), {
+          label: "Commit Mono + Schibsted Grotesk",
+        }),
+      ],
+      wait(page, 3000),
+      pick("Style", "Broadsheet"),
+      wait(page, 3000),
+      ["Reset look", () => button(panel, "Reset look").click()],
+      pick("Theme", "Light"),
+      ["close Look settings", () => page.keyboard.press("Escape")],
+    ]);
+  };
 
 export const importRun: Steps = async (page, tools) => {
   const stamp = String(Date.now()).slice(-10);
