@@ -131,6 +131,8 @@ export async function styleChoices(page: Page): Promise<void> {
     await expect(root).toHaveAttribute("data-accent", "cobalt");
     await expectMaterial();
   };
+  await expect(font.getByRole("option")).toHaveCount(4);
+  await check("workbench", "atkinson", "Schibsted Grotesk", "Atkinson Hyperlegible Next");
   await check("broadsheet", "library", "Source Serif 4", "Schibsted Grotesk");
   await check("workbench", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
   await page.reload();

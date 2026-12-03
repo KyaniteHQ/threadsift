@@ -2,6 +2,7 @@ const FONTS = [
   { id: "library", label: "Schibsted Grotesk + Commit Mono" },
   { id: "broadsheet", label: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
   { id: "workbench", label: "Commit Mono + Schibsted Grotesk" },
+  { id: "atkinson", label: "Atkinson Hyperlegible Next + Atkinson Hyperlegible Mono" },
 ] as const;
 
 const ACCENTS = [
