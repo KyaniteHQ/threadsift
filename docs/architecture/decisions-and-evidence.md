@@ -374,7 +374,7 @@ On 2026-12-03, Chromium 156 ran the same focus checks on the layout shift sweep'
 
 Each focused control stayed in view. In all seven cases the place saved on closing the Reader matched the place saved while reading. With the Sheet's bar controls excluded from the margin, focus on Close and Escape from Look settings each moved the slot to 475 px. The six Shift+Tab presses moved it to 475, 50, then 0 for the remaining four. The Look panel's controls had a computed scroll margin of 0 px in both runs.
 
-The Sheet must still have layout when the Reader measures its final place. With the margin applied, explicitly closing the dialog during layout-effect cleanup left the slot at 900 px until close, but the final save cleared the place. Removing the open Sheet lets its Reader save first. The browser then removes the dialog from the top layer as part of the [HTML dialog removal steps](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element).
+Closing the Sheet's dialog during layout-effect cleanup hid the slot before the Reader measured it. The final save read a `scrollTop` of 0 and cleared the stored place in all three Sheet cases, both with and without the bar's scroll margin. Removing the open Sheet lets the Reader save first. The browser then removes the dialog from the top layer as part of the [HTML dialog removal steps](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element).
 
 ## A navigation that never commits
 
