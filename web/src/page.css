@@ -12,7 +12,7 @@ html {
   scroll-padding-top: var(--row-lead-h);
 }
 
-.search {
+.lib .search {
   position: relative;
 }
 
@@ -64,7 +64,7 @@ fieldset.fl-g {
   box-sizing: content-box;
 }
 
-[data-layout="list"]:not([data-bp~="narrow"]) .search {
+[data-layout="list"]:not([data-bp~="narrow"]) :where(.lib) .search {
   min-height: calc(var(--s4) + var(--field-h) + var(--s2) * 2 + var(--t-label) * var(--lh-label));
 }
 
