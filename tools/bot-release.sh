@@ -74,35 +74,40 @@ sums_at() {
   git -C "$root" show "$1:bot/SHA256SUMS"
 }
 
-fetch_tag() {
-  local depth=()
-  if [[ "$(git -C "$root" rev-parse --is-shallow-repository)" == true ]]; then
-    depth=(--depth=1)
+released_commit() {
+  local tag="$1" ref="refs/tags/$1" refspec refs commit depth="" status=0
+  refspec="$ref"
+  if [[ "$mode" != published ]]; then
+    if git -C "$root" rev-parse -q --verify "$ref^{commit}" 2> /dev/null; then
+      return 0
+    fi
+    refspec="$ref:$ref"
   fi
-  git -C "$root" fetch --quiet --no-tags "${depth[@]}" origin "$1"
-}
-
-released_tag() {
-  local tag status=0
-  tag="$(pinned TAG)"
-  if git -C "$root" rev-parse -q --verify "refs/tags/$tag" > /dev/null 2>&1; then
-    echo "$tag"
-    return 0
+  refs="$(git -C "$root" ls-remote --exit-code --tags origin "$ref" "$ref^{}" 2> /dev/null)" || status=$?
+  if [[ "$status" == 0 ]]; then
+    commit="$(awk -v ref="$ref" '$2 == ref { oid = $1 } $2 == ref "^{}" { peeled = $1 } END { if (!oid) exit 2; print (peeled ? peeled : oid) }' <<< "$refs")" || status=$?
   fi
-  git -C "$root" ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1 || status=$?
   case "$status" in
-    0)
-      fetch_tag "refs/tags/$tag:refs/tags/$tag" > /dev/null 2>&1 || status=$?
-      ;;
+    0) ;;
     2)
+      if [[ "$mode" == published ]]; then
+        echo "the bot release $tag that this Instance expects is not tagged on origin; push the tag before releasing the Instance" >&2
+        return 1
+      fi
       return 0
       ;;
+    *)
+      echo "could not look up the tag $tag on origin (git exit $status), so the release state is unknown" >&2
+      return 1
+      ;;
   esac
-  if [[ "$status" != 0 ]]; then
-    echo "could not look up the tag $tag on origin (git exit $status), so the release state is unknown" >&2
-    return 1
+  if ! git -C "$root" cat-file -e "$commit^{commit}" 2> /dev/null; then
+    if [[ "$(git -C "$root" rev-parse --is-shallow-repository)" == true ]]; then
+      depth=--depth=1
+    fi
+    git -C "$root" fetch --quiet --no-tags ${depth:+"$depth"} origin "$refspec" > /dev/null 2>&1 || { echo "could not fetch the tag $tag from origin" >&2; return 1; }
   fi
-  echo "$tag"
+  echo "$commit"
 }
 
 expected_module() {
@@ -123,8 +128,9 @@ pin() {
 case "$mode" in
   refresh)
     numbered
-    tag="$(released_tag)"
-    if [[ -n "$tag" && ( "$(computed_sums | digest_of)" != "$(sums_at "$tag" | digest_of)" || "$(computed_manifest_hash)" != "$(manifest_hash_at "$tag")" ) ]]; then
+    tag="$(pinned TAG)"
+    commit="$(released_commit "$tag")"
+    if [[ -n "$commit" && ( "$(computed_sums | digest_of)" != "$(sums_at "$commit" | digest_of)" || "$(computed_manifest_hash)" != "$(manifest_hash_at "$commit")" ) ]]; then
       echo "a released file changed after $tag; run tools/bot-release.sh release" >&2
       exit 1
     fi
@@ -152,25 +158,18 @@ case "$mode" in
     [[ "$tag" == "bot-v$version" ]] || { echo "SKILL.md pins tag $tag but bot/VERSION is $version" >&2; exit 1; }
     [[ "$(computed_sums | digest_of)" == "$(sums_hash)" ]] || { echo "bot/SHA256SUMS does not match setup.md, update.md and scripts/threadsift.sh; run tools/bot-release.sh" >&2; exit 1; }
     [[ "$(pinned SUMS_SHA256)" == "$(sums_hash)" ]] || { echo "SKILL.md pins another SHA256SUMS hash; run tools/bot-release.sh" >&2; exit 1; }
-    tag="$(released_tag)"
-    if [[ -n "$tag" ]]; then
-      [[ "$(sums_at "$tag" | digest_of)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
-      [[ "$(manifest_hash_at "$tag")" == "$(manifest_hash)" ]] || { echo "a released file changed after $tag, so no bot can install it; run tools/bot-release.sh release" >&2; exit 1; }
+    commit="$(released_commit "$tag")"
+    if [[ -n "$commit" ]]; then
+      [[ "$(sums_at "$commit" | digest_of)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
+      [[ "$(manifest_hash_at "$commit")" == "$(manifest_hash)" ]] || { echo "a released file changed after $tag, so no bot can install it; run tools/bot-release.sh release" >&2; exit 1; }
     fi
     [[ "$(computed_manifest_hash)" == "$(manifest_hash)" ]] || { echo "bot/RELEASE.sha256 does not match the released files of bot/; run tools/bot-release.sh" >&2; exit 1; }
     [[ -f "$expected" && "$(expected_module)" == "$(< "$expected")" ]] || { echo "the bot release the Instance expects is not the tag and hashes of bot/; run tools/bot-release.sh" >&2; exit 1; }
     ;;
   published)
     tag="$(pinned TAG)"
-    status=0
-    git -C "$root" ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1 || status=$?
-    case "$status" in
-      0) ;;
-      2) echo "the bot release $tag that this Instance expects is not tagged on origin; push the tag before releasing the Instance" >&2; exit 1 ;;
-      *) echo "could not look up the tag $tag on origin (git exit $status), so the release state is unknown" >&2; exit 1 ;;
-    esac
-    fetch_tag "refs/tags/$tag" > /dev/null 2>&1 || { echo "could not fetch the tag $tag from origin" >&2; exit 1; }
-    [[ "$(manifest_hash_at FETCH_HEAD)" == "$(manifest_hash)" ]] || { echo "the tag $tag on origin holds other released files than bot/RELEASE.sha256 names" >&2; exit 1; }
+    commit="$(released_commit "$tag")"
+    [[ "$(manifest_hash_at "$commit")" == "$(manifest_hash)" ]] || { echo "the tag $tag on origin holds other released files than bot/RELEASE.sha256 names" >&2; exit 1; }
     ;;
   *)
     echo "usage: tools/bot-release.sh [refresh|release|check|published]" >&2
