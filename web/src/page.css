@@ -97,9 +97,9 @@ fieldset.fl-g {
   display: grid;
 }
 
-dialog.reader-page[open] {
+.reader-surface,
+.reader-surface > div {
   display: contents;
-  color: inherit;
 }
 
 dialog.sheet {

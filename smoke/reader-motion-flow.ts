@@ -103,6 +103,9 @@ async function expandGridReader(page: Page, card: Locator): Promise<void> {
   await expect(expand).toHaveCount(0);
   await resize(1080);
   await expect(root).toHaveAttribute("data-reader", "sheet");
+  const title = page.getByRole("heading", { name: MOTION_ITEM.page.title, exact: true });
+  const readerDialog = page.getByRole("dialog").filter({ has: title });
+  await expect(readerDialog).toHaveCount(1);
   const address = page.url();
   const navigation = () =>
     page.evaluate(() => ({
@@ -112,7 +115,8 @@ async function expandGridReader(page: Page, card: Locator): Promise<void> {
   const before = await navigation();
   await expand.click();
   await expect(root).toHaveAttribute("data-reader", "page");
-  await expect(page.locator(".rd-title")).toBeFocused();
+  await expect(title).toBeFocused();
+  await expect(readerDialog).toHaveCount(0);
   await expect(page).toHaveURL(address);
   expect(await navigation()).toEqual(before);
   await resize(1079);

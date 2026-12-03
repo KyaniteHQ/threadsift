@@ -21,14 +21,10 @@ export function useModalDialog<Latest>(
 
     if (!modal) {
       if (element.matches(":modal")) element.close();
-      element.setAttribute("open", "");
       return NOTHING;
     }
 
-    if (!element.matches(":modal")) {
-      element.removeAttribute("open");
-      element.showModal();
-    }
+    element.showModal();
     wireListeners(element, listeners.signal, readLatest);
 
     return () => {
