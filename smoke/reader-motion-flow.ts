@@ -114,8 +114,10 @@ export async function expandGridReader(page: Page, card: Locator): Promise<void>
   await expect(page).toHaveURL(address);
   expect(await navigation()).toEqual(before);
   await resize(1079);
+  await expect(root).toHaveAttribute("data-bp", /\bmedium\b/u);
   await expect(root).toHaveAttribute("data-reader", "page");
   await resize(1080);
+  await expect(root).not.toHaveAttribute("data-bp", /\bmedium\b/u);
   await expect(root).toHaveAttribute("data-reader", "page");
   await page.goBack();
   await expect(page).toHaveURL(/\/$/u);
