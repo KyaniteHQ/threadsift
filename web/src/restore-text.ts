@@ -216,19 +216,17 @@ const TOPIC_NOTICE = {
     "The zip omitted topics. {items} items and {logs} log entry came back without their topics. Read the items in Library and the log entry in Log.",
   bothManyMany:
     "The zip omitted topics. {items} items and {logs} log entries came back without their topics. Read the items in Library and the log entries in Log.",
-  totalOne:
-    "The zip omitted topics. {count} item or log entry came back without its topic. Read an item in Library or a log entry in Log.",
-  totalMany:
-    "The zip omitted topics. {count} records (items or log entries) came back without their topics. Read items in Library or log entries in Log.",
+  totalOne: "The zip held {count} reference to a topic it omitted.",
+  totalMany: "The zip held {count} references to topics it omitted.",
 };
 
-export function missingTopicLabel({
-  missingTopicLinks,
-  withoutTopic,
-}: Readonly<Extract<RestoreStatus, { state: "done" }>>): string {
-  if (withoutTopic === undefined)
-    return plural(missingTopicLinks, TOPIC_NOTICE.totalOne, TOPIC_NOTICE.totalMany);
-  const { items, logEntries } = withoutTopic;
+export function missingTopicLabel(
+  topicRows: Readonly<Extract<RestoreStatus, { state: "done" }>["topicRows"]>,
+): string | null {
+  if (topicRows.kind === "combined")
+    return plural(topicRows.count, TOPIC_NOTICE.totalOne, TOPIC_NOTICE.totalMany);
+  const { items, logEntries } = topicRows;
+  if (items === 0 && logEntries === 0) return null;
   const itemForm = items === 1 ? "One" : "Many";
   const logForm = logEntries === 1 ? "One" : "Many";
   const template =

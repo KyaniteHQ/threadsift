@@ -59,7 +59,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     assert.equal(done.restored["topics"], manifestOf(entries).tables["topics"]?.rows);
   });
 
-  it("keeps an Item without its missing Topic and leaves out a Note without its Item", async () => {
+  it("counts kept Items and Log entries without their Topic and drops a duplicate Log entry and an orphan Note", async () => {
     const orphan = withLines("notes", (lines) =>
       lines.map((line) =>
         line.replace(`"item_id":${String(library.highlightedId)}`, '"item_id":9999'),
@@ -82,8 +82,10 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     });
     const done = await restored(withLog);
 
-    assert.deepEqual(done.withoutTopic, { items: 1, logEntries: 1 });
-    assert.equal(done.missingTopicLinks, 2);
+    assert.deepEqual(done.topicRows, { kind: "counted", items: 1, logEntries: 1 });
+    const { tables } = manifestOf(entries);
+    assert.equal(done.restored["items"], tables["items"]?.rows);
+    assert.equal(done.restored["log_entries"], tables["log_entries"]?.rows);
     assert.equal(done.dropped["log_entries"], 1);
 
     assert.equal(done.dropped["notes"], 1);

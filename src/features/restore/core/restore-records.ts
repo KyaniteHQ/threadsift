@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, eq, sql } from "drizzle-orm";
 
 import {
   type Cursor,
@@ -8,14 +8,15 @@ import {
   RESTORE_UNIT_BYTES,
   RESTORE_UNIT_LINES,
   entering,
+  missingTopicTally,
 } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
 import { type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import { type Lines, rowsOf, completeLines } from "./restore-lines.ts";
+import { type Lines, rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
-import { insertRows, knownTable, topicBatch } from "./restore-rows.ts";
+import { insertRows, knownTable, rowRuns } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
@@ -108,35 +109,31 @@ export async function tablesUnit(
 
   const spec = knownTable(at.entry.table);
 
-  const { lines, consumed } = await windowLines(source, at);
-
-  const batch = await topicBatch(db, spec.name, rowsOf(lines));
-  const size = batch.records.length;
-  const bytes =
-    size === lines.length
-      ? consumed
-      : lines.slice(0, size).reduce((sum, line) => sum + line.length + 1, 0);
+  const window = await windowLines(source, at);
+  const records = rowsOf(window.lines);
+  const rows = spec.name === "items" ? postTextRows(release.directory, records) : records;
+  const runs = await rowRuns(db, spec, rows);
+  const size = runs.reduce((count, part) => count + part.records.length, 0);
   const next: Cursor = {
     file: at.file,
     entry: at.entry,
-    offset: at.offset + bytes,
+    offset: at.offset + consumedBytes(window, size),
     line: at.line + size,
   };
-
-  const { records } = batch;
-  const rows = spec.name === "items" ? postTextRows(release.directory, records) : records;
-  const restored = tallied("restored", spec.name, sql`changes()`);
-  return steppedUnit(
-    db,
-    run,
-    {
-      cursor: JSON.stringify(next),
-      restored:
-        batch.tally === null
-          ? restored
-          : tallied("restored", batch.tally, sql`changes()`, restored),
-      dropped: tallied("dropped", spec.name, sql`${size} - changes()`),
-    },
-    [insertRows(db, spec, rows)],
-  );
+  const writes = runs.flatMap((part) => {
+    const inserted = sql`changes()`;
+    const counts: [string, SQL][] = [[spec.name, inserted]];
+    if (part.missingTopic) counts.push([missingTopicTally(spec.name), inserted]);
+    return [
+      insertRows(db, spec, part.records),
+      db
+        .update(restoreRuns)
+        .set({
+          restored: tallied("restored", counts),
+          dropped: tallied("dropped", [[spec.name, sql`${part.records.length} - changes()`]]),
+        })
+        .where(eq(restoreRuns.id, run.id)),
+    ];
+  });
+  return steppedUnit(db, run, { cursor: JSON.stringify(next) }, writes);
 }

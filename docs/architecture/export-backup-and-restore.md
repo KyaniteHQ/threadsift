@@ -91,7 +91,7 @@ Each read of an Item costs 11 D1 statements (the Reader's 10 and the list of sto
 
 The slices read the live database over minutes, so a row written between two slices can appear in one table's file and not in a related one. The manifest's `openItems` counts the Items that had an open job when their page was read, because a Restore may see their text and Digest from different moments. An Item deleted after its page was read stays in the zip.
 
-- If a new Topic appears after the Export reads Topics, an Item or Log entry that names it comes back without that Topic. Backup gives the separate counts from `withoutTopic` and uses the total in `missingTopicLinks` for a Restore that recorded only that total. A row missing a required parent still counts in `dropped`.
+- If a new Topic appears after the Export reads Topics, an Item or Log entry that names it comes back without that Topic. Backup counts an Item or Log entry only if Restore inserted it. An older Restore counted references to missing Topics before insertion, including references in rows it dropped. A row missing a required parent still counts in `dropped`.
 - Publishing another Digest after a page was read leaves that page's Digest and its AI task together in the zip.
 - If a refresh replaces a file-backed post after the Item row was read, the Restore uses the named file when present. If the name is absent, it uses the one usable post text file for that Item and stores its key. With no usable file or several possible replacements, the Restore counts a missing file.
 
@@ -191,7 +191,7 @@ Restore accepts an Export from an earlier build when its zip format, database mi
 
 ### Slices
 
-Each job reads the next window of one record file (at most `RESTORE_UNIT_LINES` (500) lines or `RESTORE_UNIT_BYTES` (1.5 MB)) in foreign key order (`RESTORE_ORDER`, derived from the Drizzle schema). The window, the new cursor and the counts commit in one guarded batch that also opens the next job. A slice that dies is read again from the saved cursor, and a repeated slice writes nothing twice.
+Each job reads the next window of one record file (at most `RESTORE_UNIT_LINES` (500) lines or `RESTORE_UNIT_BYTES` (1.5 MB)) in foreign key order (`RESTORE_ORDER`, derived from the Drizzle schema). Restore groups consecutive rows according to whether their Topic was missing. A row with no Topic joins the ordinary rows. Each group uses one insert followed by one tally update, so the count excludes duplicates and rows missing another parent. The groups stay in input order. A unit takes at most 400 groups (our cap), using at most 800 of the 1,000 D1 queries per invocation for inserts and tallies. This leaves 200 for reads, guards and job bookkeeping. One guarded batch commits those groups, advances the cursor by their byte length and opens the next job. The next unit starts at the first uncommitted line. A slice that dies is read again from the saved cursor, and a repeated slice writes nothing twice.
 
 The last slice raises each `AUTOINCREMENT` counter of `sqlite_sequence` to the exported high-water mark, so a new Item continues after the highest restored id even when the exported Items with the top ids were deleted. It uses ordinary `UPDATE` and `INSERT` statements, as the SQLite documentation allows, and this ran on the container, on local D1 (`wrangler dev --local`) and on real D1 (see Measured runs).
 
@@ -203,6 +203,7 @@ The `files` phase walks the file names that rows hold, not the zip. `NAMED_FILES
 - `entriesBytes` reads the span of one window with one read (`extentWith` sizes it: at most 8 MiB plus one entry), plus one read of the header and one of the data for an entry whose local header is longer than `LOCAL_HEADER_ROOM`. It checks each CRC-32 and each local header's name against the directory. A read per file would stream half a part for each one. `readDirectory` refuses a zip that holds one name twice.
 - A put of the same key and bytes can repeat, so a window read again writes the same objects.
 - `restored.files` counts the objects put and `dropped["missing-files"]` the names that no object answered. The status route shows them as `files` and `missingFiles`, so a table named `files` cannot collide with them.
+- The tally keys `items-without-topic` and `log-entries-without-topic` in `restores.restored` count subsets of the restored Items and Log entries. The status route removes these keys from the table totals and reports them in `topicRows` as `counted`. When `restores.dropped` holds a positive legacy `missing-topic-links` tally, the route reports `combined` with that tally plus any counts recorded after a resume.
 - A row whose file is missing stays. For an image, the Reader links the image's original web address (`media.source_url`, sent as `sourceUrl` in `images`) in place of the picture. For a post text file, the Item shows no text (`textLost`). The screen names the missing files in their own line and leaves both counts out of the record totals.
 
 ### Job ids in keys

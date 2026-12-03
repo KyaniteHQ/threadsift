@@ -60,20 +60,22 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
       );
-    case "done":
+    case "done": {
+      const topicNotice = missingTopicLabel(view.topicRows);
       return (
         <>
           <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
           {total(view.dropped) > 0 ? (
             <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
           ) : null}
-          {view.missingTopicLinks > 0 ? <p className="ai-meta">{missingTopicLabel(view)}</p> : null}
+          {topicNotice === null ? null : <p className="ai-meta">{topicNotice}</p>}
           {view.missingFiles > 0 ? (
             <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
           ) : null}
           <p className="ai-meta">{RESTORE_TEXT.enterAgain}</p>
         </>
       );
+    }
     case "failed":
       return <Alert text={failureLabel(view.failure, view)} />;
     case "none":

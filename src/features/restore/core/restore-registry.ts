@@ -26,6 +26,7 @@ export interface TableSpec {
     columns: readonly string[];
     parentColumns: readonly string[];
   }>[];
+  readonly optionalTopic: string | null;
   readonly autoIncrement: boolean;
   readonly singleton: Singleton | null;
   readonly rebuiltInto: readonly SQLiteTable[];
@@ -146,6 +147,15 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
         parentColumns: reference.foreignColumns.map((column) => column.name),
       };
     }),
+    optionalTopic:
+      foreignKeys
+        .map((key) => key.reference())
+        .find(
+          ({ foreignTable, columns: [column] }) =>
+            foreignTable === schema.topics &&
+            column?.name === schema.items.topicId.name &&
+            !column.notNull,
+        )?.columns[0]?.name ?? null,
     autoIncrement: columns.some(
       (column) => column.primary && is(column, SQLiteBaseInteger) && column.autoIncrement,
     ),

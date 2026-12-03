@@ -1,11 +1,12 @@
 import { type SQL, and, getTableColumns, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { MISSING_TOPIC_ROWS, RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
+import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
 import { topics } from "../../../core/kernel/schema.ts";
-import { amongJson } from "../../../core/kernel/sql-expressions.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Row } from "./restore-lines.ts";
 import { type TableSpec, tableSpec } from "./restore-registry.ts";
 
@@ -105,24 +106,38 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: rea
   });
 }
 
-export async function topicBatch(db: Database, table: string, records: readonly Row[]) {
-  if (table !== "items" && table !== "log_entries") return { records, tally: null };
-  const ids = records.flatMap((row) => (row["topic_id"] === null ? [] : [row["topic_id"]]));
-  if (ids.length === 0) return { records, tally: null };
-  const found = await db
-    .select({ id: topics.id })
-    .from(topics)
-    .where(amongJson(topics.id, JSON.stringify(ids)));
-  const present = new Set<unknown>([null, ...found.map(({ id }) => id)]);
-  const missing = !present.has(records[0]?.["topic_id"]);
-  const boundary = records.findIndex((row) => present.has(row["topic_id"]) === missing);
-  const batch = boundary === -1 ? records : records.slice(0, boundary);
-  return missing
-    ? {
-        records: batch.map((row) => ({ ...row, topic_id: null })),
-        tally: MISSING_TOPIC_ROWS[table],
-      }
-    : { records: batch, tally: null };
+const NULLABLE_TOPIC_ID = z.number().int().nullable();
+const MAX_TABLE_RUNS = 400;
+
+interface RowRun {
+  readonly missingTopic: boolean;
+  readonly records: readonly Row[];
+}
+
+export async function rowRuns(
+  db: Database,
+  { optionalTopic }: Readonly<TableSpec>,
+  records: readonly Row[],
+): Promise<readonly RowRun[]> {
+  if (optionalTopic === null) return [{ missingTopic: false, records }];
+  const ids = records.map((row) => NULLABLE_TOPIC_ID.parse(row[optionalTopic]));
+  const wanted = [...new Set(ids.filter((id) => id !== null))];
+  if (wanted.length === 0) return [{ missingTopic: false, records }];
+  const found = await db.select({ id: topics.id }).from(topics).where(among(topics.id, wanted));
+  const present = new Set(found.map((row) => row.id));
+  const runs: { missingTopic: boolean; records: Row[] }[] = [];
+  for (const [index, row] of records.entries()) {
+    const id = ids[index];
+    const missingTopic = id !== null && id !== undefined && !present.has(id);
+    let run = runs.at(-1);
+    if (run?.missingTopic !== missingTopic) {
+      if (runs.length === MAX_TABLE_RUNS) break;
+      run = { missingTopic, records: [] };
+      runs.push(run);
+    }
+    run.records.push(missingTopic ? { ...row, [optionalTopic]: null } : row);
+  }
+  return runs;
 }
 
 export function knownTable(name: string): TableSpec {

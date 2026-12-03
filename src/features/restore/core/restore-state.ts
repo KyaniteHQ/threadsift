@@ -7,7 +7,7 @@ import {
   KEPT_HIGHLIGHTS,
   MISSING_FILES,
   MISSING_TOPIC_LINKS,
-  MISSING_TOPIC_ROWS,
+  missingTopicTally,
   RESTORED_FILES,
   type RestoreStatus,
   COPY_RESTORE_PHASES,
@@ -94,8 +94,8 @@ export async function holdsEveryPart(
 function countsOf(run: Readonly<RestoreRow>) {
   const {
     [RESTORED_FILES]: files = 0,
-    [MISSING_TOPIC_ROWS.items]: items = 0,
-    [MISSING_TOPIC_ROWS.log_entries]: logEntries = 0,
+    [missingTopicTally("items")]: items = 0,
+    [missingTopicTally("log_entries")]: logEntries = 0,
     ...restored
   } = CountsSchema.parse(JSON.parse(run.restored));
 
@@ -112,8 +112,10 @@ function countsOf(run: Readonly<RestoreRow>) {
     files,
     missingFiles,
     keptHighlights,
-    missingTopicLinks: unclassified + items + logEntries,
-    ...(unclassified === 0 && { withoutTopic: { items, logEntries } }),
+    topicRows:
+      unclassified === 0
+        ? ({ kind: "counted", items, logEntries } as const)
+        : ({ kind: "combined", count: unclassified + items + logEntries } as const),
   };
 }
 
