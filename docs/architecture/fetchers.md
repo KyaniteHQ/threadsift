@@ -131,7 +131,7 @@ The owner chooses one reader in Settings. `routeOf` decides the route from the c
 - When the chosen reader cannot be used, the fetch ends a Link-only Item with a note that names the cause (`items.x_note`, `X_READ_NOTES`). No other reader is tried.
 - `offeredReaders` leaves `grok-cli` out on the Worker and offers `x-api` on both targets. `chosenXReader` reads the saved row as it is, so an existing `grok-cli` row routes to no reader on the Worker and ends Link-only with `cli-not-installed`, even with an X API token saved. Settings, X posts, shows that saved choice as a segment, so it reads as what it is.
 - On Cloudflare an X link goes to the Grok Bot when its webhook is ready, otherwise to the X API when a token is saved, otherwise it becomes a Link-only Item.
-- Settings, X posts, shows the `x-api` segment only while it is the saved choice. The route `PUT /api/settings/x` accepts it on both targets.
+- Settings, X posts, offers the paid X API reader with its spend limits and the amount counted today. The route `PUT /api/settings/x` accepts it on both targets.
 - Each reread follows the current choice, except that while the job has an open Grok Bot task (`hasOpenIntakeTask`), `xRouteOf` keeps the bot route. A failed bot answer is never retried through the CLI.
 - A Paste with `content` ignores the choice, because it makes no fetch job.
 

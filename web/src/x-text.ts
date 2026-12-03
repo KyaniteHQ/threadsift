@@ -4,6 +4,7 @@ import type {
   XCliBar,
   XReaderChoice,
 } from "../../src/core/contract/x-settings-contract.ts";
+import { X_API_TEXT } from "./x-api-text.ts";
 
 export const X_TEXT = {
   sectionTitle: "X posts",
@@ -25,15 +26,6 @@ export const X_TEXT = {
     "To read X links with the grok CLI, install it, restart the instance, then sign in. Replace <container> with your container’s name in each command:",
   noteSearch:
     "The grok CLI can also read public web pages through xAI’s search. Sign in with a Grok account used only for this instance.",
-  noteWorker: "On Cloudflare, pasted X links stay link-only unless a Grok Bot is set up.",
-  noteWorkerCli:
-    "On Cloudflare, pasted X links stay link-only because there is no grok CLI. Choose another reader.",
-  noteWorkerApi:
-    "On Cloudflare, only the X API reads pasted X links, using the saved token. The Grok Bot is never tried.",
-  noteWorkerWithApi:
-    "On Cloudflare, pasted X links are read by the Grok Bot when one is set up, otherwise by the X API with the saved token.",
-  autoWithApi:
-    "Auto uses the Grok Bot only when its address is saved, Threadsift allows that address, and its saved key can be opened. Otherwise it uses the grok CLI if it’s installed. When neither can be used, Auto uses the X API with the saved token, which can spend X API credit. With none available, the link stays link-only.",
   loadFailed: "Couldn’t load these settings. Reload the page.",
   installCommand:
     "podman exec -it -e HOME=/data/grok -e GROK_BIN_DIR=/data/grok/bin <container> bash -c 'curl -fsSL https://x.ai/cli/install.sh | bash'",
@@ -45,18 +37,15 @@ export const READER_LABELS = {
   auto: "Auto",
   "grok-bot": "Grok Bot",
   "grok-cli": "grok CLI",
-  "x-api": "X API",
+  "x-api": X_API_TEXT.paidLabel,
 } as const satisfies Readonly<Record<XReaderChoice, string>>;
 
 export const READER_HELP = {
-  auto: "Auto uses the Grok Bot only when its address is saved, Threadsift allows that address, and its saved key can be opened. Otherwise it uses the grok CLI if it’s installed. With neither, the link stays link-only.",
   "grok-bot":
     "Only the Grok Bot reads X links. If it can’t be used, the link stays link-only and the grok CLI is never tried.",
   "grok-cli":
     "Only the grok CLI reads X links. If it can’t be used, the link stays link-only and the Grok Bot is never tried.",
-  "x-api":
-    "Only the X API reads X links. A read can spend X API credit. If the X API can’t be used, the link stays link-only and the other readers are never tried.",
-} as const satisfies Readonly<Record<XReaderChoice, string>>;
+} as const satisfies Readonly<Record<Exclude<XReaderChoice, "auto" | "x-api">, string>>;
 
 export const BOT_STATES = {
   ready: "ready",
@@ -106,10 +95,8 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
     "The grok CLI couldn’t reach xAI’s service to read this post. Any earlier copy was kept. Paste the link again later.",
   "cli-failed":
     "Threadsift didn’t get a usable answer from the grok CLI, so this post couldn’t be read. Any earlier copy was kept. Try pasting the link again.",
-  "api-not-set-up":
-    "Couldn’t read this post because X API is the chosen reader and no Bearer token is saved. The other readers weren’t tried. Any earlier copy was kept. Save a token with PUT /api/settings/x-api or change the reader in Settings, X posts. Then paste the link again.",
-  "api-key-unopened":
-    "Couldn’t open the saved X API Bearer token because the instance’s secret key changed or is missing. This post wasn’t read. Any earlier copy was kept. Save the token again with PUT /api/settings/x-api or change the reader in Settings, X posts. Then paste the link again.",
+  "api-not-set-up": X_API_TEXT.tokenMissingNote,
+  "api-key-unopened": X_API_TEXT.tokenUnreadableNote,
   "api-key-rejected":
     "X rejected the saved Bearer token, so this post couldn’t be read. Any earlier copy was kept. Save a working token with PUT /api/settings/x-api, then paste the link again.",
   "api-not-enrolled":
