@@ -21,7 +21,6 @@ export function useModalDialog<Latest>(
 
     return () => {
       listeners.abort();
-      element?.close();
     };
   }, [dialog]);
 }
