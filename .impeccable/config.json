@@ -31,6 +31,17 @@
         "files": ["tools/check-font-faces.ts"],
         "createdAt": "2026-12-03T13:37:28.668Z",
         "reason": "FONT_FAMILY parses font-family declarations from Fontsource stylesheets. The matched value is regular-expression syntax."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/prototype/Main.dc.html",
+          "design/prototype/Settings.dc.html",
+          "design/prototype/Tweaks.dc.html"
+        ],
+        "createdAt": "2026-12-03T14:31:14.988Z",
+        "reason": "Agent verified the exported prototype in Chromium. The Compare shell fills its viewport, its centered heading has 10px vertical clearance, Settings segments have 10px, and the compact Tweaks controls center their labels inside 24px buttons. The detector flags the wrappers."
       }
     ]
   }
