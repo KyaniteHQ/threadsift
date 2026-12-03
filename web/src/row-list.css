@@ -10,9 +10,8 @@
 }
 .pg .rl-items .list-head,
 .pg .hp-col .list-head {
-  padding: 0 0 var(--s2);
+  padding-block-end: var(--s2);
   font-size: var(--t-meta);
-  border-inline-end: 0;
   border-bottom: var(--hw) solid var(--line);
 }
 .rl-items .list-head h2 {
