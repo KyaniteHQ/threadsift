@@ -79,7 +79,7 @@ The Look panel and the Instance menu are each a `<dialog>` inside the app root a
 
 - Choice groups. Each single-choice group is a `radiogroup` of native radio inputs, each inside a `<label>` drawn as a segment, swatch or Style tile. The browser then gives each group one Tab stop and arrow-key choice, and the label shows the focus ring through `:has(:focus-visible)`.
 - Form. From 760px the panel is a non-modal popover (`show()`). Under 760px it is a modal sheet (`showModal()`), because the browser then makes the rest of the page inert and puts the panel in the top layer above `::backdrop`.
-- Open state. The panel keeps its open state, its focused control (`data-focus-key`) and the body's scroll position when the Reader place changes (the List crossing 760px or the Grid crossing 1080px), so it stays open and shows again in the other form. `ReaderPane` holds that state (`useHeldPanelState`) above the subtree it swaps, because switching between the List pane and the page mounts a new panel. The Reader's title does not take focus while the panel holds it (`panelHoldsFocus`).
+- Open state. The panel keeps its open state, its focused control (`data-focus-key`) and the body's scroll position when the Reader place changes (the List crossing 760px or the Grid crossing 1080px), so it stays open and shows again in the other form. `ReaderPane` holds that state (`useHeldPanelState`) above the subtree it swaps, because each Reader place mounts its own Look panel. On a Grid resize the panel restores the focused control and scroll position after the Reader dialog changes presentation. The Reader's title does not take focus while the panel holds it (`panelHoldsFocus`).
 
 ### Fonts
 

@@ -88,7 +88,7 @@ export function ReaderActions({
         </p>
       ) : null}
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
-      <LookPanel look={look} panel={panel} />
+      <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
       <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
         <ReadIcon read={read} />
