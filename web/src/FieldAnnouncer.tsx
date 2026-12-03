@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
 import { useAfter } from "./use-form.ts";
 
@@ -86,15 +87,19 @@ export function useRequiredVoice(missing: boolean, spoken: string | null) {
   );
 }
 
-export function useFieldAnnouncementsIn(dialog: RefObject<HTMLDialogElement | null>) {
+export function useFieldAnnouncementsIn(
+  dialog: RefObject<HTMLDialogElement | null>,
+  modal: boolean,
+) {
   const voice = use(FieldVoiceContext);
   const mount = voice?.mount;
 
   useLayoutEffect(() => {
+    if (!modal) return NOTHING;
     mount?.(dialog.current);
 
     return () => {
       mount?.(null);
     };
-  }, [dialog, mount]);
+  }, [dialog, modal, mount]);
 }

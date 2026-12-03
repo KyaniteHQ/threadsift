@@ -1,10 +1,19 @@
-import { type ReactNode, useId, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReaderComponent } from "./lazy-pages.tsx";
 import { ArrivalsContext, useNewArrivals } from "./place-arrival.ts";
 import { Placed } from "./ReaderPlaced.tsx";
 import { Placeholder } from "./ReaderPlaceholder.tsx";
+import { type Anchor, anchorAt, scrollToAnchor } from "./reading-place.ts";
 import { SharedItem } from "./SharedItem.tsx";
 import type { SheetNav } from "./Sheet.tsx";
 import type { Announcement as AnnouncementState } from "./use-announcement.ts";
@@ -27,6 +36,28 @@ function CoveringItem({
   );
 }
 
+function useExpandableReader(slot: RefObject<HTMLDivElement | null>, look: Readonly<Look>) {
+  const { expand: requestPage } = look;
+  const expanding = useRef<{ passage: Anchor | null } | null>(null);
+  const expand = useCallback(() => {
+    const element = slot.current;
+    if (element === null) return;
+    expanding.current = { passage: anchorAt(element) };
+    requestPage();
+  }, [requestPage, slot]);
+
+  useLayoutEffect(() => {
+    const saved = expanding.current;
+    const element = slot.current;
+    if (look.reader !== "page" || element === null || saved === null) return;
+    expanding.current = null;
+    element.querySelector<HTMLElement>(".rd-title")?.focus({ preventScroll: true });
+    if (saved.passage !== null) scrollToAnchor(element, saved.passage);
+  }, [look.reader, slot]);
+
+  return useMemo(() => ({ ...look, expand }), [look, expand]);
+}
+
 export function ReaderPane({
   reader: Reader,
   item,
@@ -46,8 +77,9 @@ export function ReaderPane({
 }>) {
   const slot = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const readerLook = useExpandableReader(slot, look);
   const arrivals = useNewArrivals();
-  const panel = useHeldPanelState(item === null || look.reader === "pane" ? null : String(item.id));
+  const panel = useHeldPanelState(item === null ? null : String(item.id));
 
   if (item === null || Reader === null) return <Placeholder />;
 
@@ -58,7 +90,7 @@ export function ReaderPane({
         item={item}
         slot={slot}
         controls={controls}
-        look={look}
+        look={readerLook}
         titleId={titleId}
         panel={panel}
         tryAgain={tryAgain}

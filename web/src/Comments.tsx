@@ -29,13 +29,6 @@ function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
 }
 
-function initialOf(author: string | null): string {
-  return (author ?? "")
-    .replace(/^[^\p{L}\p{N}]+/u, "")
-    .charAt(0)
-    .toUpperCase();
-}
-
 type Comment = Extract<CommentNode, { kind: "comment" }>;
 
 function useOpenFold(commentId: string) {
@@ -120,9 +113,6 @@ function KeptComment({
   return (
     <div className="cm-card">
       <p className="cm-head">
-        <span className="cm-av" aria-hidden="true">
-          {initialOf(comment.author)}
-        </span>
         <span className="cm-author">{handleOf(source, comment.author)}</span>
         {op ? <span className="op">{OP_LABEL}</span> : null}
         <span>{comment.score === null ? "" : scoreLabel(comment.score, source)}</span>
@@ -137,7 +127,6 @@ function Stub({ kind }: Readonly<{ kind: keyof typeof STUB_TEXTS }>) {
 
   return (
     <div className="cm-stub">
-      <span className="cm-av" aria-hidden="true" />
       {kind === "more" ? null : <span className="cm-ctx">{CONTEXT_LABEL}</span>}
       <span className="cm-prev" title={text}>
         {text}

@@ -1,26 +1,18 @@
-import { type ChangeEvent, useCallback } from "react";
+import { type ChangeEvent, Fragment, useCallback, useEffect } from "react";
 
+import { FONT_FACES, loadFaces } from "../../design/system/font-faces.ts";
 import {
-  GROUPS,
+  type Option,
   SETTINGS,
   type SettingKey,
   type SettingRow,
   type Settings,
+  STYLE,
   THEME,
 } from "../../design/system/settings-table.ts";
+import { Icon } from "./Icon.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
-import { OPEN_AS_NARROW_NOTE } from "./text.ts";
-
-function appliesTo(row: SettingRow, settings: Readonly<Settings>): boolean {
-  return row.key !== "openAs" || settings.layout === "grid";
-}
-
-function shownGroups(settings: Readonly<Settings>) {
-  return GROUPS.map((group) => ({
-    group,
-    rows: SETTINGS.filter((row) => row.group === group && appliesTo(row, settings)),
-  })).filter(({ rows }) => rows.length > 0);
-}
+import { LOOK_MARK, LOOK_SAMPLE_TITLE, LOOK_SAMPLE_TEXT } from "./text.ts";
 
 type Choose = (key: SettingKey, id: string) => void;
 
@@ -30,11 +22,10 @@ type ControlProps = Readonly<{
   labelId: string;
   controlId: string;
   noteId: string | undefined;
-  disabled: boolean;
   choose: Choose;
 }>;
 
-function SelectControl({ row, value, controlId, noteId, disabled, choose }: ControlProps) {
+function SelectControl({ row, value, controlId, noteId, choose }: ControlProps) {
   const change = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       choose(row.key, event.target.value);
@@ -48,7 +39,6 @@ function SelectControl({ row, value, controlId, noteId, disabled, choose }: Cont
       data-focus-key={row.key}
       className="st-sel"
       aria-describedby={noteId}
-      disabled={disabled}
       value={value}
       onChange={change}
     >
@@ -63,10 +53,9 @@ function SelectControl({ row, value, controlId, noteId, disabled, choose }: Cont
 
 type ChoiceProps = Readonly<{
   row: SettingRow;
-  option: Readonly<{ id: string; label: string }>;
+  option: Option;
   name: string;
   checked: boolean;
-  disabled: boolean;
   choose: Choose;
 }>;
 
@@ -75,7 +64,7 @@ function inputIdOf({ name, option }: ChoiceProps): string {
 }
 
 function ChoiceInput(props: ChoiceProps) {
-  const { row, option, name, checked, disabled, choose } = props;
+  const { row, option, name, checked, choose } = props;
 
   const pick = useCallback(() => {
     choose(row.key, option.id);
@@ -90,7 +79,6 @@ function ChoiceInput(props: ChoiceProps) {
       name={name}
       value={option.id}
       checked={checked}
-      disabled={disabled}
       aria-label={option.label}
       onChange={pick}
     />
@@ -105,6 +93,24 @@ function Swatch(props: ChoiceProps) {
       {...{ [props.row.attribute]: props.option.id }}
     >
       <ChoiceInput {...props} />
+    </label>
+  );
+}
+
+function Tile(props: ChoiceProps) {
+  return (
+    <label
+      className="st-tile"
+      htmlFor={inputIdOf(props)}
+      data-style={props.option.id}
+      data-font={props.option.writes?.font}
+      data-accent={props.option.writes?.accent}
+    >
+      <ChoiceInput {...props} />
+      <span className="st-letter" aria-hidden="true">
+        {LOOK_MARK}
+      </span>
+      <span>{props.option.label}</span>
     </label>
   );
 }
@@ -126,7 +132,6 @@ function Segment(props: ChoiceProps) {
       value={props.option.id}
       label={props.option.label}
       checked={props.checked}
-      disabled={props.disabled}
       inputValue={props.option.id}
       focusKey={`${props.row.key}:${props.option.id}`}
       pick={pick}
@@ -134,16 +139,22 @@ function Segment(props: ChoiceProps) {
   );
 }
 
-function ButtonsControl({ row, value, labelId, noteId, disabled, choose }: ControlProps) {
-  const isSwatches = row.kind === "swatches";
-  const Choice = isSwatches ? Swatch : Segment;
+const BUTTON_GROUPS = {
+  segments: { Choice: Segment, className: "st-seg" },
+  swatches: { Choice: Swatch, className: "st-sws" },
+  tiles: { Choice: Tile, className: "st-tiles" },
+};
+
+function Control(props: ControlProps) {
+  const { row, value, labelId, noteId, choose } = props;
+  if (row.kind === "select") return <SelectControl {...props} />;
+  const { Choice, className } = BUTTON_GROUPS[row.kind];
 
   return (
     <div
       role="radiogroup"
-      className={isSwatches ? "st-sws" : "st-seg"}
+      className={className}
       aria-labelledby={labelId}
-      aria-disabled={disabled}
       aria-describedby={noteId}
     >
       {row.options.map((option) => (
@@ -153,7 +164,6 @@ function ButtonsControl({ row, value, labelId, noteId, disabled, choose }: Contr
           option={option}
           name={labelId}
           checked={value === option.id}
-          disabled={disabled}
           choose={choose}
         />
       ))}
@@ -181,23 +191,19 @@ function Row({
   row,
   settings,
   themeNote,
-  narrow,
   idBase,
   choose,
 }: Readonly<{
   row: SettingRow;
   settings: Settings;
   themeNote: string | null;
-  narrow: boolean;
   idBase: string;
   choose: Choose;
 }>) {
   const labelId = `${idBase}-${row.key}`;
   const controlId = `${labelId}-control`;
   const noteId = `${labelId}-note`;
-  const disabled = row.key === "openAs" && narrow;
-  const note = disabled ? OPEN_AS_NARROW_NOTE : row === THEME ? themeNote : null;
-  const Control = row.kind === "select" ? SelectControl : ButtonsControl;
+  const note = row === THEME ? themeNote : null;
 
   return (
     <div className="st-row">
@@ -208,7 +214,6 @@ function Row({
         labelId={labelId}
         controlId={controlId}
         noteId={note === null ? undefined : noteId}
-        disabled={disabled}
         choose={choose}
       />
       {note === null ? null : (
@@ -223,30 +228,30 @@ function Row({
 export function SettingsRows({
   settings,
   themeNote,
-  narrow,
   idBase,
   choose,
 }: Readonly<{
   settings: Settings;
   themeNote: string | null;
-  narrow: boolean;
   idBase: string;
   choose: Choose;
 }>) {
-  return shownGroups(settings).map(({ group, rows }) => (
-    <div key={group} className="st-group">
-      <h3 className="st-gh">{group}</h3>
-      {rows.map((row) => (
-        <Row
-          key={row.key}
-          row={row}
-          settings={settings}
-          themeNote={themeNote}
-          narrow={narrow}
-          idBase={idBase}
-          choose={choose}
-        />
-      ))}
-    </div>
+  useEffect(() => {
+    for (const option of STYLE.options) void loadFaces(FONT_FACES[option.writes.font]);
+  }, []);
+  return SETTINGS.filter((row) => !("panel" in row && row.panel === "omit")).map((row) => (
+    <Fragment key={row.key}>
+      <Row row={row} settings={settings} themeNote={themeNote} idBase={idBase} choose={choose} />
+      {"panel" in row && row.panel === "sample" ? (
+        <div className="st-sample" data-font={settings.font}>
+          <span className="it-share" aria-hidden="true" />
+          <div className="st-sample-row">
+            <Icon name="picture" className="ic" />
+            <span>{LOOK_SAMPLE_TITLE}</span>
+          </div>
+          <p>{LOOK_SAMPLE_TEXT}</p>
+        </div>
+      ) : null}
+    </Fragment>
   ));
 }
