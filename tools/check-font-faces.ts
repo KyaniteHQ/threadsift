@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { FACES, FONT_FACES, type FaceId } from "../design/system/style-faces.ts";
+import { FACES, FONT_FACES, type FaceId } from "../design/system/font-faces.ts";
 import { type Rule, rulesOf } from "./check-font-faces-css.ts";
 
 const STACKS = ["--f-display", "--f-ui", "--f-read", "--f-mono"] as const;
@@ -53,7 +53,7 @@ function unmodeledStacks(css: string, rules: readonly Rule[]): string[] {
   return found === modeled
     ? []
     : [
-        `tokens.css: ${found - modeled} of ${found} font stack declarations sit outside a top-level rule of :root, [data-font], [data-font="id"], which the check does not model`,
+        `tokens.css: ${found - modeled} of ${found} font stack declarations sit outside a top-level rule of :root, [data-font] or [data-font="id"], which the check does not model`,
       ];
 }
 

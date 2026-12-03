@@ -3,7 +3,7 @@ const DOCUMENT_POLICY = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
-  "font-src 'self' data:",
+  "font-src 'self'",
   "connect-src 'self'",
   "media-src 'none'",
   "frame-src 'none'",
