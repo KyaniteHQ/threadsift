@@ -16,7 +16,7 @@ import { IdParamSchema, ItemQuerySchema } from "../../../http/route-input.ts";
 import { retryDigest } from "../../digest/core/digest-retry.ts";
 import { getListedItem } from "../core/item-selection.ts";
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const listItemsRoute = createRoute({
   method: "get",

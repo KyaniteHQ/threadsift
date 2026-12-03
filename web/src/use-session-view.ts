@@ -4,7 +4,13 @@ import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
 import type { SignedInDatabase } from "./database-context.ts";
 import { enterDatabase } from "./database-storage.ts";
-import { UNREACHABLE, type SessionEvent, reduceSession, startSession } from "./session-state.ts";
+import {
+  UNREACHABLE,
+  type SessionEvent,
+  hasLibrary,
+  reduceSession,
+  startSession,
+} from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
 
 const CHECK_DEADLINE_MS = 10_000;
@@ -23,7 +29,7 @@ async function answer(check: Readonly<AbortController>, send: (event: SessionEve
   const askedAt = Date.now();
   const view = await readSession(check);
 
-  if (send({ kind: "answer", check, view }) && view.state === "signed-in") {
+  if (send({ kind: "answer", check, view }) && hasLibrary(view)) {
     enterDatabase(view.database, askedAt);
   }
 }
@@ -77,10 +83,12 @@ export function useSessionView() {
     begin(live, send, "logged-out");
   }, [send]);
 
-  const named = flow.view.state === "signed-in" ? flow.view.database : null;
+  const demo = flow.view.state === "demo";
+  const named = hasLibrary(flow.view) ? flow.view.database : null;
   const database = useMemo(
-    (): SignedInDatabase | null => (named === null ? null : { name: named, recheck: refresh }),
-    [named, refresh],
+    (): SignedInDatabase | null =>
+      named === null ? null : { name: named, recheck: refresh, demo },
+    [named, refresh, demo],
   );
 
   return { view: flow.view, database, refresh, signedIn, loggedOut };

@@ -5,6 +5,7 @@ import {
   overviewLines,
   overviewTokens,
 } from "../../src/core/contract/topic-overview-contract.ts";
+import { useDemoMode } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { keyed } from "./keyed.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
@@ -59,6 +60,7 @@ function Status({
   write,
   writeRefused,
 }: Readonly<{ overview: Overview; write: () => void; writeRefused: boolean }>) {
+  if (useDemoMode()) return null;
   const failed = overview.state === "failed";
   const refusal = writeRefused ? TOPIC_PAGE.overviewRestoring : null;
 

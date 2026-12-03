@@ -56,6 +56,7 @@ function capOf(cap: Readonly<Cap>): MiddlewareHandler {
 type Who = "owner" | "anyone" | "callback" | "self" | Scope;
 
 interface Limits {
+  readonly demoRead?: boolean;
   readonly body?: Cap;
   readonly cache?: CacheKind;
   readonly signedOutNavigation?: string;
@@ -160,17 +161,30 @@ function signedOutAnswer(
   return navigating ? new Response(null, { status: 303, headers: { location: address } }) : answer;
 }
 
+function demoRefusal(c: Ctx): Response {
+  return c.json({ error: "This Instance is a read-only demo" }, 403);
+}
+
+async function demoAnswer(c: Ctx, readable: boolean, next: Next): Promise<Response | undefined> {
+  if (!readable || (c.req.method !== "GET" && c.req.method !== "HEAD")) return demoRefusal(c);
+  await next();
+  return undefined;
+}
+
 function gated<E extends Env>(
   who: string,
   body: Cap,
   planAt: (c: Ctx) => Plan,
   signedOutNavigation?: string,
+  demoRead = false,
 ): MiddlewareHandler<E> {
   const cap = capOf(body);
 
   const middleware = createMiddleware<E>(async (c, next) => {
     const plan = planAt(c);
-    const answer = signedOutAnswer(c, await answerOf(c, plan, cap, next), signedOutNavigation);
+    const answer = c.get("ports").config.demoMode
+      ? await demoAnswer(c, demoRead, next)
+      : signedOutAnswer(c, await answerOf(c, plan, cap, next), signedOutNavigation);
 
     applyCache(answer ?? c.res, plan.cache);
 
@@ -185,9 +199,15 @@ function gated<E extends Env>(
 
 function gateOf<E extends Env, W extends Who>(
   who: W,
-  { body = DEFAULT_CAP, cache, signedOutNavigation }: Limits,
+  { body = DEFAULT_CAP, cache, signedOutNavigation, demoRead }: Limits,
 ): Gate<E, W> {
-  const middleware = gated<E>(who, body, (c) => planOf(c, who, cache ?? null), signedOutNavigation);
+  const middleware = gated<E>(
+    who,
+    body,
+    (c) => planOf(c, who, cache ?? null),
+    signedOutNavigation,
+    demoRead,
+  );
 
   if (cache !== undefined) CACHES.set(middleware, cache);
 
@@ -236,7 +256,9 @@ export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
 }
 
 export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "self"> {
-  const middleware = createMiddleware<E>((c, next) => check(c, next));
+  const middleware = createMiddleware<E>((c, next) =>
+    c.get("ports").config.demoMode ? Promise.resolve(demoRefusal(c)) : check(c, next),
+  );
 
   GATES.set(middleware, "self");
 

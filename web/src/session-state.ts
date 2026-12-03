@@ -16,8 +16,12 @@ export type SessionEvent =
 const LOADING: View = { state: "loading" };
 export const UNREACHABLE: View = { state: "unreachable" };
 
+export function hasLibrary(view: View): view is Extract<Session, { database: string }> {
+  return view.state === "signed-in" || view.state === "demo";
+}
+
 function answeredView(shown: View, answered: View): View {
-  return shown.state === "signed-in" && answered.state === "unreachable" ? shown : answered;
+  return hasLibrary(shown) && answered.state === "unreachable" ? shown : answered;
 }
 
 export function startSession(): SessionFlow {

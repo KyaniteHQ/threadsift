@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { useDemoMode } from "./database-context.ts";
 import { noteOf, offersFetchRetry, rejectsToken } from "./paste-card.ts";
 import { AlertRegion } from "./RetryRegions.tsx";
 import { NOTICES, type NoticeKey, RETRY_LABEL, failureTitleOf, noticeLine } from "./text.ts";
@@ -36,7 +37,7 @@ export function Note({
     });
   }, [guard, item, tryAgain]);
 
-  if (!withRetry) return <p className="rd-note">{text}</p>;
+  if (useDemoMode() || !withRetry) return <p className="rd-note">{text}</p>;
 
   return (
     <div className="rd-orig">

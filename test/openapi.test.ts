@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
@@ -54,6 +55,38 @@ describe("the served OpenAPI document", () => {
 
     assert.ok(served.size > 0, "the Instance mounts REST routes");
     assert.deepEqual([...served].toSorted(), documented.toSorted());
+  });
+
+  it("refuses every documented demo write before changing storage", async () => {
+    const demo = await Instance.start({ demo: true });
+    try {
+      using db = new DatabaseSync(demo.databaseFile, { readOnly: true });
+      const version = db.prepare("PRAGMA data_version");
+      const beforeWalk = version.get();
+      const files = () =>
+        Promise.all(
+          ["items/", "exports/", "restores/"].map((prefix) =>
+            demo.core.files.list(prefix, null, 1),
+          ),
+        );
+      const beforeFiles = await files();
+      const { paths } = await demo.read("GET", "/api/openapi.json", DocumentSchema);
+      await Promise.all(
+        Object.entries(paths).flatMap(([path, methods]) =>
+          Object.keys(methods).map(async (verb) => {
+            const method = verb.toUpperCase();
+            if (method === "GET" || method === "HEAD") return;
+            const response = await demo.fetch(path.replaceAll(/\{[^}]+\}/gu, "1"), { method });
+            assert.equal(response.status, 403, method + " " + path);
+            assert.deepEqual(await response.json(), { error: "This Instance is a read-only demo" });
+          }),
+        ),
+      );
+      assert.deepEqual(version.get(), beforeWalk);
+      assert.deepEqual(await files(), beforeFiles);
+    } finally {
+      await demo.close();
+    }
   });
 
   it("documents the refusals and required access of each protected operation", async () => {

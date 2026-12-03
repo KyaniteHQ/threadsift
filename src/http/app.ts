@@ -25,7 +25,7 @@ export function createApp(ports: Ports): OpenAPIHono {
 
   registerMcpRoute(app, ports);
 
-  app.get("/api/openapi.json", access("read"), (c) =>
+  app.get("/api/openapi.json", access("read", { demoRead: true }), (c) =>
     c.body(servedDocument(app), 200, { "content-type": "application/json" }),
   );
 
@@ -33,7 +33,7 @@ export function createApp(ports: Ports): OpenAPIHono {
 
   app.all("/api/*", unrouted(app), refusing, notFound);
 
-  app.all("/*", access("self"), refusing);
+  app.all("/*", access("self", { demoRead: true }), refusing);
 
   app.onError(answerFailure);
 

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { CommentsButton } from "./CommentsButton.tsx";
+import { useDemoMode } from "./database-context.ts";
 import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
@@ -30,6 +31,20 @@ function ReadIcon({ read }: Readonly<{ read: boolean }>) {
   );
 }
 
+function OriginalLink({ item }: Readonly<{ item: Item }>) {
+  return (
+    <a
+      className="btn btn-plain rd-act"
+      href={item.originalUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <span className="rd-act-l">{OPEN_LABELS[item.source]}</span>
+      <Icon name="external" className="ic" />
+    </a>
+  );
+}
+
 export function ReaderActions({
   item,
   controls,
@@ -43,6 +58,7 @@ export function ReaderActions({
   panel: PanelState;
   side: SideForm;
 }>) {
+  const demo = useDemoMode();
   const { mode, toggleRead, remove } = controls;
   const read = item.readState === "read";
   const comments = side.commentsListed ? null : item.commentCount;
@@ -60,23 +76,17 @@ export function ReaderActions({
       ) : null}
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
       {mode === "pane" ? null : <LookPanel look={look} panel={panel} />}
-      <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
-        <ReadIcon read={read} />
-        <span className="rd-act-l swap">
-          <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
-          <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
-        </span>
-      </button>
-      <a
-        className="btn btn-plain rd-act"
-        href={item.originalUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span className="rd-act-l">{OPEN_LABELS[item.source]}</span>
-        <Icon name="external" className="ic" />
-      </a>
-      <DeleteItem item={item} remove={remove} />
+      {demo ? null : (
+        <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
+          <ReadIcon read={read} />
+          <span className="rd-act-l swap">
+            <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
+            <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
+          </span>
+        </button>
+      )}
+      <OriginalLink item={item} />
+      {demo ? null : <DeleteItem item={item} remove={remove} />}
     </div>
   );
 }

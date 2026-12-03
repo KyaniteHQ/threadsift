@@ -2,7 +2,13 @@
 
 This page explains who can call the Instance and how each caller proves it. It is reference for the owner's login, agent tokens, the task callback credential, the MCP endpoint and the request limits. [HTTP interfaces](http-interfaces.md) holds the routes themselves, and [the spec](../spec.md) holds what the owner sees.
 
-Contents: [Setup](#setup), [Owner login and sessions](#owner-login-and-sessions), [Throttle](#throttle), [Change and reset the password](#change-and-reset-the-password), [Route access](#route-access), [The task callback credential](#the-task-callback-credential), [Agent tokens](#agent-tokens), [Daily budget](#daily-budget), [Secrets at rest](#secrets-at-rest), [Request limits](#request-limits), [The share route](#the-share-route), [MCP](#mcp), [Screen states](#screen-states).
+Contents: [Read-only demo](#read-only-demo), [Setup](#setup), [Owner login and sessions](#owner-login-and-sessions), [Throttle](#throttle), [Change and reset the password](#change-and-reset-the-password), [Route access](#route-access), [The task callback credential](#the-task-callback-credential), [Agent tokens](#agent-tokens), [Daily budget](#daily-budget), [Secrets at rest](#secrets-at-rest), [Request limits](#request-limits), [The share route](#the-share-route), [MCP](#mcp), [Screen states](#screen-states).
+
+## Read-only demo
+
+Set `THREADSIFT_DEMO_MODE=true` on either install target to publish a library. The default is `false`. A demo serves the reading routes without a password and answers `GET /api/session` with the `demo` state. The route gate refuses all writes and private reads with 403 before checking credentials or parsing a body. This includes setup, sign-in, Settings, Export, Restore, `/share` and `/mcp`, even with owner credentials.
+
+Queue consumers skip all jobs. The scheduler runs only the checks in `DEMO_CHECKS`, currently empty. The daily check of stored X Items belongs there when implemented. A demo never exposes a Workers AI binding to the application.
 
 ## Setup
 
@@ -14,9 +20,9 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 - Without `SETUP_CODE`, the container prints a generated one as a `Setup code:` log line at each start while no owner exists.
 - A code shorter than 16 characters (`SETUP_CODE_MIN`) is refused with 503 on both setup calls. A Worker with no code gets the same 503.
 - Every refusal from the setup, login, change and reset handlers carries one `code` in the error body, named in `REFUSAL_CODES`. The gate's 403 for a foreign origin or content type runs before those handlers and carries none. The web client reads `code` and never guesses from the status.
-- While no owner exists, `GET /api/session` also answers `code` (`set`, `missing` or `short`, from `anonymousState`), so the setup page opens on the block that names the fix. The field reveals only what the 503 already reveals, and it is absent once an owner exists.
+- Outside demo mode, while no owner exists, `GET /api/session` also answers `code` (`set`, `missing` or `short`, from `anonymousState`), so the setup page opens on the block that names the fix. The field reveals only what the 503 already reveals, and it is absent once an owner exists.
 - The single `owner` row makes a second setup a 409.
-- For a signed-in owner, `GET /api/session` also answers `database`, the value of `database_identity` (`signedInState`). The web app keys its Note drafts and Restore upload fingerprints in `localStorage`, and its reading places in `sessionStorage`, by it ([Data model outline](data-model-outline.md), The Note). The answer carries `Cache-Control: no-store`, so no cache gives the web app the value of another database.
+- For a signed-in owner or a demo visitor, `GET /api/session` also answers `database`, the value of `database_identity` (`librarySession`). The web app keys its Note drafts and Restore upload fingerprints in `localStorage`, and its reading places in `sessionStorage`, by it ([Data model outline](data-model-outline.md), The Note). The answer carries `Cache-Control: no-store`, so no cache gives the web app the value of another database.
 
 ## Owner login and sessions
 

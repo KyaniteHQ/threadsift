@@ -54,9 +54,10 @@ export async function anonymousState(
     : { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status };
 }
 
-export async function signedInState(
+export async function librarySession<State extends "signed-in" | "demo">(
   db: Database,
-): Promise<{ readonly state: "signed-in"; readonly database: string }> {
+  state: State,
+) {
   const [identity] = await db
     .select({ value: databaseIdentity.value })
     .from(databaseIdentity)
@@ -64,7 +65,7 @@ export async function signedInState(
 
   if (identity === undefined) throw new UninitializedDatabase("database_identity");
 
-  return { state: "signed-in", database: identity.value };
+  return { state, database: identity.value };
 }
 
 export async function checkSetupCode(ports: Ports, code: string): Promise<SetupRefusal | null> {

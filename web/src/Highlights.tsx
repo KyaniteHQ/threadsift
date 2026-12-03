@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
+import { useDemoMode } from "./database-context.ts";
 import {
   type HighlightsApi,
   type Failure,
@@ -194,7 +195,7 @@ export function HighlightsProvider({
 
   return (
     <HighlightsContext value={api}>
-      <PanelContext value={panel}>{children}</PanelContext>
+      <PanelContext value={useDemoMode() ? null : panel}>{children}</PanelContext>
     </HighlightsContext>
   );
 }

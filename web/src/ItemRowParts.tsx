@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { useDemoMode } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
@@ -58,6 +59,7 @@ function Failed({
   ids: RowIds;
   tryAgain: (item: Item) => void;
 }>) {
+  const demo = useDemoMode();
   const retry = useCallback(() => {
     tryAgain(item);
   }, [item, tryAgain]);
@@ -74,29 +76,34 @@ function Failed({
               ? DIGEST_FAILED
               : DIGEST_UPDATE_FAILED}
       </p>
-      <button
-        type="button"
-        id={ids.retry}
-        className="btn"
-        aria-labelledby={controlName(ids.retry, ids)}
-        onClick={retry}
-      >
-        {RETRY_LABEL}
-      </button>
+      {demo ? null : (
+        <button
+          type="button"
+          id={ids.retry}
+          className="btn"
+          aria-labelledby={controlName(ids.retry, ids)}
+          onClick={retry}
+        >
+          {RETRY_LABEL}
+        </button>
+      )}
     </div>
   );
 }
 
 function TokenRefused() {
+  const demo = useDemoMode();
   return (
     <div className="it-fail">
       <p>
         <Icon name="warn" className="ic ic-s tone-warn" />
         {TOKEN_REFUSED.message}
       </p>
-      <InternalLink className="btn" to={SETTINGS_PATH}>
-        {TOKEN_REFUSED.link}
-      </InternalLink>
+      {demo ? null : (
+        <InternalLink className="btn" to={SETTINGS_PATH}>
+          {TOKEN_REFUSED.link}
+        </InternalLink>
+      )}
     </div>
   );
 }

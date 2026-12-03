@@ -20,14 +20,17 @@ export async function startNode(
   db: Database,
   { dataDir, variables, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
-  const operator = await startOperatorCode(operatorOptions);
+  const settings = settingsOf(variables);
+  const operator = settings.demoMode ? null : await startOperatorCode(operatorOptions);
   const loop = new JobLoop(() => ports);
   const pages = threadPageReader();
   const files = dataFileStore(dataDir);
-  const settings = settingsOf(variables);
 
   const ports = await portsOf(
-    { ...settings, setupCode: await setupCodeOf(db, settings.setupCode) },
+    {
+      ...settings,
+      setupCode: settings.demoMode ? undefined : await setupCodeOf(db, settings.setupCode),
+    },
     {
       db,
       files,
@@ -35,9 +38,9 @@ export async function startNode(
       vaultFolder,
       pages,
       jobs: loop.queue,
-      fetchers: operator.fetchers,
-      xFetcher: operator.xFetcher,
-      ai: { publicOnly: false, request: fetch, binding: null, cli: operator.cli },
+      fetchers: operator?.fetchers ?? [],
+      xFetcher: operator?.xFetcher ?? null,
+      ai: { publicOnly: false, request: fetch, binding: null, cli: operator?.cli ?? [] },
     },
   );
 
@@ -48,7 +51,7 @@ export async function startNode(
     stop: async () => {
       const drained = loop.stop();
 
-      operator.stop();
+      operator?.stop();
 
       await drained;
       pages.stop();

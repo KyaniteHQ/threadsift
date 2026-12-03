@@ -1,6 +1,7 @@
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { SaveTarget } from "./api.ts";
+import { useDemoMode } from "./database-context.ts";
 import type { Choice, Filters } from "./filters.ts";
 import { FilterPane } from "./Filters.tsx";
 import { PasteBox } from "./PasteBox.tsx";
@@ -75,9 +76,12 @@ export function Sidebar({
   queue: PasteQueue;
   open: (id: number) => void;
 }>) {
+  const demo = useDemoMode();
   return (
     <div id={id} className="lib-side">
-      <PasteBox save={save} focusOnMount={focusOnMount} items={items} queue={queue} open={open} />
+      {demo ? null : (
+        <PasteBox save={save} focusOnMount={focusOnMount} items={items} queue={queue} open={open} />
+      )}
       <FilterSlot
         counts={counts}
         loading={loading}

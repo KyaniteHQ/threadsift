@@ -28,7 +28,14 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
   const handoff = useShareHandoff();
 
   return (
-    <div ref={ref} className="app" {...attributes} data-reader={look.reader}>
+    <div
+      ref={ref}
+      className="app"
+      {...attributes}
+      data-reader={look.reader}
+      data-demo={view.state === "demo" || undefined}
+    >
+      {view.state === "demo" ? <p className="demo-notice">This is a read-only demo.</p> : null}
       <PageNameContext value={setName}>
         <ShareContext value={handoff}>
           <Suspense fallback={null}>

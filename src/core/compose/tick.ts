@@ -8,9 +8,16 @@ import type { JobPorts } from "../kernel/job-outcome.ts";
 import { SWEEP_TASK } from "../kernel/sweep-claim.ts";
 import { sweep } from "./sweep.ts";
 
+const DEMO_CHECKS: readonly ((ports: JobPorts) => Promise<void>)[] = [];
+
 const TICK_SPACING_MS = 30_000;
 
 export async function tick(ports: JobPorts): Promise<void> {
+  if (ports.config.demoMode) {
+    await Promise.all(DEMO_CHECKS.map((check) => check(ports)));
+    return;
+  }
+
   const claimed = await claimingRun(ports.db, SWEEP_TASK, Date.now(), TICK_SPACING_MS, sql`true`);
 
   if (claimed.length > 0) {

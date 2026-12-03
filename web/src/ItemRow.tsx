@@ -5,8 +5,8 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { Icon } from "./Icon.tsx";
 import { KeptBar, KeptStrip } from "./ItemRowLines.tsx";
-import { type RowIds, Status, controlName, linkName, rowIds } from "./ItemRowParts.tsx";
-import { ROW_MARK_READ, ROW_MARK_UNREAD } from "./reader-text.ts";
+import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
+import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
 import { tagHue } from "./tag-hue.ts";
@@ -88,33 +88,6 @@ function useAttention(
       attended();
     }
   }, [attended, attention, link, row]);
-}
-
-function ReadDot({
-  item,
-  ids,
-  toggleRead,
-}: Readonly<{ item: Item; ids: RowIds; toggleRead: (item: Item) => void }>) {
-  const toggle = useCallback(() => {
-    toggleRead(item);
-  }, [item, toggleRead]);
-
-  const label = item.readState === "unread" ? ROW_MARK_READ : ROW_MARK_UNREAD;
-
-  return (
-    <button
-      type="button"
-      className="it-dot"
-      aria-labelledby={controlName(ids.read, ids)}
-      aria-keyshortcuts="m"
-      onClick={toggle}
-    >
-      <span id={ids.read} className="vh">
-        {label}
-      </span>
-      <i />
-    </button>
-  );
 }
 
 function RowTitle({

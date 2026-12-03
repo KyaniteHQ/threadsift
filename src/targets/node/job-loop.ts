@@ -43,18 +43,21 @@ export class JobLoop {
   }
 
   async start(): Promise<void> {
-    await abandonRunning(this.ports().db);
-    this.running = true;
-
+    if (!this.ports().config.demoMode) {
+      await abandonRunning(this.ports().db);
+      this.running = true;
+      this.timers.push(
+        setInterval(() => {
+          this.wake();
+        }, LOOP_POLL_MS),
+      );
+      this.wake();
+    }
     this.timers.push(
-      setInterval(() => {
-        this.wake();
-      }, LOOP_POLL_MS),
       setInterval(() => {
         this.tick();
       }, TICK_MS),
     );
-    this.wake();
   }
 
   async stop(): Promise<void> {

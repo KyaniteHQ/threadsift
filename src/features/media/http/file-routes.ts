@@ -13,7 +13,7 @@ const FileParamsSchema = z.object({ id: z.string(), name: z.string() });
 
 const ImageBytesSchema = z.string().openapi({ format: "binary" });
 
-const READER = access("read", { cache: "file" });
+const READER = access("read", { cache: "file", demoRead: true });
 
 const imageRoute = createRoute({
   method: "get",
