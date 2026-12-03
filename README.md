@@ -51,13 +51,13 @@ As Items arrive, the agent writes an overview for each Topic page and picks up t
 
 ### Choose a look
 
-Settings has 11 [Styles](docs/design/styles.md) and 4 Themes: Light, Dark, Sepia and System, which follows your device. The screenshot shows the same Topic page in three Styles.
+Settings has 3 [Styles](docs/design/styles.md) and 4 Themes: Light, Dark, Sepia and System, which follows your device. The screenshot shows the Topic page in Library and Workbench and the Reader in Broadsheet.
 
-| Library · Light | Monocle · Sepia | Modal · Dark |
+| Library · Light | Broadsheet · Sepia | Workbench · Dark |
 | --- | --- | --- |
-| The default Style | A paper look with hairline rules | A developer look on near-black |
+| The default Style | Serif reading text and 2px rules | Monospaced headings and controls |
 
-<img src="docs/assets/styles.webp" alt="The Home servers Topic page in the Library Style with the Light Theme, in the Monocle Style with the Sepia Theme, and in the Modal Style with the Dark Theme.">
+<img src="docs/assets/styles.webp" alt="The Home servers Topic page in Library with Light, the Reader in Broadsheet with Sepia, and the same Topic page in Workbench with Dark.">
 
 ## Ways to save a link
 

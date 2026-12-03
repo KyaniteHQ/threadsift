@@ -185,7 +185,7 @@ dialog.dlg {
   width: min(var(--dlg-w), calc(100vw - var(--s4) * 2));
   max-width: none;
   padding: var(--s4);
-  border: var(--hw) solid var(--line-2);
+  border: var(--float-edge) solid var(--line-2);
   border-radius: var(--r3);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
