@@ -95,6 +95,14 @@ fieldset.fl-g {
 
 [data-layout="grid"] .items > li {
   display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+[data-layout="grid"] .items > li > .it {
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
 }
 
 dialog.sheet {
