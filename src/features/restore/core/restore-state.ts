@@ -1,5 +1,4 @@
 import { and, eq, lt, notInArray, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
 import {
@@ -10,10 +9,11 @@ import {
   missingTopicTally,
   RESTORED_FILES,
   type RestoreStatus,
-  COPY_RESTORE_PHASES,
+  CopyPhaseSchema,
   RESTORE_PARTS_KEEP_MS,
-  fileWaitAfter,
+  RESTORE_SETTLE_MS,
 } from "../../../core/contract/restore-contract.ts";
+import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { type Database, rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import { listedKeys } from "../../../core/kernel/file-pages.ts";
@@ -28,8 +28,6 @@ import {
 } from "../../../core/kernel/restore-hold.ts";
 import { type RestoreRow, restoreRuns, scheduledRuns } from "../../../core/kernel/schema.ts";
 import { SWEEP_TASK } from "../../../core/kernel/sweep-claim.ts";
-
-const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
 
 const PART_NAME = /\/part-(?<part>[1-9][0-9]{0,9})$/u;
 
@@ -168,7 +166,11 @@ export async function fileWait(db: Database, id: number) {
       and(lt(restoreRuns.id, id), notInArray(restoreRuns.phase, ["upload", "check", "tables"])),
     );
 
-  return fileWaitAfter(older?.at ?? null, Date.now());
+  if (older === undefined || older.at === null) return null;
+
+  const now = Date.now();
+  const until = Math.min(older.at, now) + RESTORE_SETTLE_MS;
+  return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
 }
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {

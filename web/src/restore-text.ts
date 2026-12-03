@@ -181,7 +181,7 @@ export function interruptedLabel(received: number, parts: number): string {
   return plural(parts, INTERRUPTED_ONE, INTERRUPTED_MANY, { done: groupedNumber(received) });
 }
 
-export function phaseLabel({
+export function runningLabel({
   phase,
   fileWait,
 }: Readonly<Extract<RestoreStatus, { state: "running" }>>): string {

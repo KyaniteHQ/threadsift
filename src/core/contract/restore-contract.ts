@@ -16,6 +16,8 @@ export const COPY_RESTORE_PHASES = [
   "finish",
 ] as const;
 
+export const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
+
 export const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
 
 export const RESTORE_PHASES = ["upload", ...RUNNING_RESTORE_PHASES] as const;
@@ -43,13 +45,6 @@ const RESTORE_MAX_PARTS = Math.ceil(RESTORE_MAX_BYTES / RESTORE_PART_BYTES);
 export const RESTORE_UNIT_DEADLINE_MS = 600_000;
 
 export const RESTORE_SETTLE_MS = RESTORE_UNIT_DEADLINE_MS + CLAIM_MARGIN_MS;
-
-export function fileWaitAfter(lastUpdate: number | null, now: number) {
-  if (lastUpdate === null) return null;
-
-  const until = Math.min(lastUpdate, now) + RESTORE_SETTLE_MS;
-  return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
-}
 
 export const RESTORE_PARTS_KEEP_MS = DAY_MS;
 
@@ -231,9 +226,16 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     state: z.literal("running"),
     ...Library,
     id: Id,
-    phase: z.enum(COPY_RESTORE_PHASES),
+    phase: CopyPhaseSchema,
     fileWait: z
-      .object({ until: z.number().int(), minutesLeft: z.number().int().positive() })
+      .object({
+        until: z.number().int(),
+        minutesLeft: z
+          .number()
+          .int()
+          .positive()
+          .max(RESTORE_SETTLE_MS / MINUTE_MS),
+      })
       .nullable(),
     ...RUN_COUNTS,
   }),
