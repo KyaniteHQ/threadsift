@@ -297,6 +297,8 @@
   --display-base: 1.875rem;
   --cover-inset: clamp(var(--s3), 5cqi, var(--s5));
   --cover-size: clamp(var(--t-meta), 4.5cqi, var(--t-floor));
+  --cover-host-size: calc(var(--cover-size) * 1.15);
+  --cover-line: calc(var(--cover-size) * var(--lh-text));
   --img-ratio: 16 / 10;
   /* the sheet: its widest, the room kept on each side for its side buttons (a 44px button,
      12px from the sheet, and 16px from the window's edge), and its width now */
