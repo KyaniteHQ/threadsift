@@ -25,8 +25,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
-import { preloadLinked, preloadPage } from "./lazy-pages.tsx";
-import { currentPath } from "./routing.ts";
+import { narrowAt } from "./bands.ts";
+import { preloadLinked, preloadPage, preloadReader } from "./lazy-pages.tsx";
+import { readerPlaceOf } from "./reader-place.ts";
+import { LIBRARY_PATH, currentPath } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
 
 const container = document.querySelector("#root");
@@ -35,11 +37,17 @@ if (container === null) {
   throw new Error("web/index.html has no #root element");
 }
 
-preloadPage(currentPath());
+const settings = storedSettings();
+const path = currentPath();
+
+preloadPage(path);
+
+if (path === LIBRARY_PATH && readerPlaceOf(settings, narrowAt(container.clientWidth)) === "pane") {
+  preloadReader();
+}
+
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);
-
-const settings = storedSettings();
 
 createRoot(container).render(
   <StrictMode>

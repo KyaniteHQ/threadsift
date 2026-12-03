@@ -72,9 +72,13 @@ export function preloadLinked({ target }: Readonly<Pick<Event, "target">>): void
   }
 }
 
+export function preloadReader(): void {
+  readerChunk().catch(NOTHING);
+}
+
 export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {
   useEffect(() => {
-    if (beside) readerChunk().catch(NOTHING);
+    if (beside) preloadReader();
   }, [beside]);
 
   return openId === null ? null : use(readerChunk());
