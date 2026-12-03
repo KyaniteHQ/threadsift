@@ -30,10 +30,6 @@ function build(valueOf: (row: SettingRow) => string): Settings {
 
 export const DEFAULTS = build((row) => row.default);
 
-export function isSetByStyle(settings: Settings, row: SettingRow): boolean {
-  return "setByStyle" in row && row.setByStyle && settings.style !== DEFAULTS.style;
-}
-
 export const STORAGE_KEY = "threadsift.settings";
 
 function storedEntries(text: string): ReadonlyMap<string, unknown> | null {
@@ -65,9 +61,12 @@ export function serialize(settings: Settings): string {
 }
 
 export function choose(settings: Settings, key: SettingKey, id: string): Settings {
-  return build((row) =>
-    row.key === key ? (optionOf(row, id)?.id ?? settings[row.key]) : settings[row.key],
-  );
+  const row = SETTINGS.find((candidate) => candidate.key === key);
+  const option = row && optionOf(row, id);
+  if (!option) return settings;
+
+  const values = { ...settings, ...option.writes, [key]: option.id };
+  return build((setting) => values[setting.key]);
 }
 
 export function resetLook(settings: Settings): Settings {

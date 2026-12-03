@@ -202,8 +202,8 @@ describe("the script checks the connection, saves, searches and lists topics, an
     assert.equal(await run(["topics", "ABC"]), "bad-input");
   });
 
-  it("sends bookmark post ids as links that the Instance stores as the links https://x.com/i/status/<id>, answers known for the same ids, and keeps and reads back the cursor of the sync and of the import from the first id of the file sent", async () => {
-    const three = ["2000000000000000001", "2000000000000000002", "2000000000000000003"];
+  it("saves bookmarks by post id and keeps distinct single-id cursors for the older skill and Import all", async () => {
+    const three = ["2000000000000000001", "2000000000000000002", "2000000000000000003"] as const;
 
     assert.equal(await run(["bookmarks-cursor"]), "none");
     assert.equal(await run(["bookmarks-send", await ids(three)]), "ok 3 0 0");
@@ -227,7 +227,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
     assert.equal(await cursorOf("x-bookmarks-all"), "2000000000000000002");
   });
 
-  it("sends the ids of the example in the skill, and answers bad-input and changes neither the library nor the cursor for a file that is not 1 to 100 post ids or for words that are not cursor or cursor all", async () => {
+  it("sends the ids of the example in the skill, and answers bad-input and changes neither the library nor the cursor for a file that is not 1 to 100 post ids or for an unknown bookmark command option", async () => {
     const shown = fencesOf(botFile(SKILL_PATH).text).find(({ label }) => label === "ids");
     const example = IdsSchema.parse(JSON.parse(shown?.body ?? ""));
     const file = (text: string) => world.folder.made("bookmarks", text);

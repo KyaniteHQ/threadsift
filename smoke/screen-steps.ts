@@ -4,8 +4,10 @@ import { noLayoutShift } from "./layout-shift-flow.ts";
 import { paneSteps } from "./pane-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
+import { styleChoices } from "./style-choices.ts";
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
+  await test.step("choose each Style and change its Font and Accent", () => styleChoices(page));
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);

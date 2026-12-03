@@ -18,10 +18,6 @@
   white-space: pre-wrap;
 }
 .quote {
-  padding-inline-start: var(--s3);
-  border-inline-start: 2px solid var(--line-2);
-}
-.app:is(:not([data-style]), [data-style="library"]) .quote {
   padding-inline-start: var(--s4);
-  border-inline-start-width: var(--hw);
+  border-inline-start: var(--hw) solid var(--line-2);
 }

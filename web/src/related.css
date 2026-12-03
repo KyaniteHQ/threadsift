@@ -43,7 +43,7 @@
   font-weight: var(--dw-soft);
   letter-spacing: var(--dls);
   word-spacing: var(--dws);
-  line-height: var(--lh-title);
+  line-height: var(--lh-text);
   overflow-wrap: anywhere;
   text-decoration: none;
 }

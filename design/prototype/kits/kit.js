@@ -2,8 +2,8 @@ import { items, topicHue, topics } from "./items.js";
 
 const FONTS = [
   { id: "library", name: "Schibsted Grotesk" },
-  { id: "broadsheet", name: "Schibsted + Source Serif" },
-  { id: "workbench", name: "Commit Mono" },
+  { id: "broadsheet", name: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
+  { id: "workbench", name: "Commit Mono + Schibsted Grotesk" },
   { id: "atkinson", name: "Atkinson Hyperlegible" },
 ];
 const DEFAULT_ACCENT = "moss";

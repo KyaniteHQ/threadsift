@@ -12,12 +12,6 @@
     "ignoreFiles": [],
     "ignoreValues": [
       {
-        "rule": "overused-font",
-        "value": "instrument sans",
-        "createdAt": "2026-11-04T13:28:56.219Z",
-        "reason": "The owner keeps Instrument Sans as the sans of the Newsreader font pair (2026-11-04)"
-      },
-      {
         "rule": "side-tab",
         "value": "*",
         "files": ["design/system/components.css"],
@@ -30,6 +24,24 @@
         "files": ["http://127.0.0.1:*/**"],
         "createdAt": "2026-11-27T22:12:17.000Z",
         "reason": "Sepia is the one warm Theme (DESIGN.md, Colors): its page colour is a reading choice the owner kept on 2026-11-28. An ignore names a rule, a value and files, never a Theme, and this rule reports no value, so the entry waives the rule only on running-app scans at the local loopback address, where the page colour is computed; a Light or Dark scan there reports no cream-palette, and a source file or another host is never waived"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "\\s*(['\"]?)([^",
+        "files": ["tools/check-font-faces.ts"],
+        "createdAt": "2026-12-03T13:37:28.668Z",
+        "reason": "FONT_FAMILY parses font-family declarations from Fontsource stylesheets. The matched value is regular-expression syntax."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/prototype/Main.dc.html",
+          "design/prototype/Settings.dc.html",
+          "design/prototype/Tweaks.dc.html"
+        ],
+        "createdAt": "2026-12-03T14:31:14.988Z",
+        "reason": "The exported Compare template fills the viewport and centers each pane heading. The Settings template centers its segment labels, and the Tweaks template centers its labels in compact buttons. The spacing detector flags their wrappers."
       }
     ]
   }

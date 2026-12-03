@@ -115,6 +115,8 @@
 .pg-col > p,
 .pg-col .sec > p,
 .pg-col .imp-notice p,
+.imp-part .fld-help,
+.tp-line,
 .rl-intro,
 .sec-head p,
 .sec-body > p,
@@ -293,7 +295,7 @@
   max-height: calc(var(--vh) - var(--mast-h) - var(--target) - var(--s4));
   margin: 0;
   overflow-y: auto;
-  border: var(--hw) solid var(--line-2);
+  border: var(--float-edge) solid var(--line-2);
   border-block-start: 0;
   background: var(--surface);
   box-shadow: var(--shadow-lg);

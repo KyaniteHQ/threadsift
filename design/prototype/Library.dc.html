@@ -111,7 +111,7 @@ body { margin: 0; }
 .skel i + i { width: 60%; }
 
 /* rows (List): unread dot on the left, 40px thumbnail on the right, 2-line summary */
-.L-rows .it { grid-template-columns: var(--s4) minmax(0, 1fr) auto; grid-template-areas: "dot meta media" "dot title media" "dot sum sum" "dot snip snip" "dot foot foot"; column-gap: var(--s3); padding: calc(var(--s3) * var(--k)) var(--s4) calc(var(--s3) * var(--k)) var(--s3); border-bottom: 1px solid var(--line); }
+.L-rows .it { grid-template-columns: var(--s4) minmax(0, 1fr) auto; grid-template-areas: "dot meta media" "dot title media" "dot sum sum" "dot snip snip" "dot foot foot"; column-gap: var(--s3); padding: calc(var(--s3) * var(--k)) var(--s4) calc(var(--s3) * var(--k)) var(--s3); border-bottom: var(--hw) solid var(--line); }
 .L-rows .it:hover { background: var(--surface-2); }
 .L-rows .it.open, .L-rows .it.open:hover { background: var(--acc-soft); }
 .L-rows .it-dot { align-self: start; justify-self: center; margin-top: calc(var(--lh-ui) * 0.5em - var(--dot-hit) / 2); }   /* centred on the first line of the meta row */
@@ -119,7 +119,7 @@ body { margin: 0; }
 .L-rows .it-media { width: var(--thumb); height: var(--thumb); margin-left: var(--s2); border-radius: var(--r1); }
 
 /* cards (Grid): unread dot in the body next to the source, never on the image */
-.L-cards .it { grid-template-columns: var(--s4) auto minmax(0, 1fr) var(--s4); grid-template-areas: "media media media media" ". dot meta ." ". title title ." ". sum sum ." ". snip snip ." ". foot foot ."; padding-bottom: var(--s4); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r3); background: var(--surface); box-shadow: var(--shadow); }
+.L-cards .it { grid-template-columns: var(--s4) auto minmax(0, 1fr) var(--s4); grid-template-areas: "media media media media" ". dot meta ." ". title title ." ". sum sum ." ". snip snip ." ". foot foot ."; padding-bottom: var(--s4); overflow: hidden; border: var(--hw) solid var(--line); border-radius: var(--r3); background: var(--surface); box-shadow: var(--shadow); }
 .L-cards .it:hover { border-color: var(--line-2); }
 .L-cards .it.open { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc), var(--shadow); }
 .L-cards .it-media { aspect-ratio: var(--img-ratio); border-bottom: 1px solid var(--line); }
@@ -322,8 +322,6 @@ function layoutRules(D, bp) {
 var HINTS = { list: 'j k move · Enter open · m read · / search', reader: 'j k or ← → move · m read · Esc back', readerNoArrows: 'j k move · m read · Esc back' };
 function hintFor(R) { return !R.covers ? HINTS.list : R.nav === 'none' ? HINTS.readerNoArrows : HINTS.reader; }   // List under 760px has no arrow keys
 
-/* 3. The look: the attributes tokens.css picks every look value by. A style other than Library
-   sets the fonts and the accent itself (its block in tokens.css comes after theirs). */
 function lookAttrs(set) {
   return { style: set.style, font: set.font, width: set.width, density: set.density, accent: set.accent, comments: set.comments, tags: set.tags, images: set.images ? 'on' : 'off' };
 }
@@ -515,7 +513,7 @@ class Component extends DCLogic {
   // List to Grid keeps an open item only when you opened it; one List opened by itself closes,
   // and its card is shown, highlighted, in the grid. Grid to List keeps the open item.
   setSettings(patch) {
-    var st = this.state, cur = st.settings, next = Object.assign({}, cur), self = this;
+    var st = this.state, cur = st.settings, preset = LIB.STYLES.find(function (style) { return style.id === patch.style; }), next = Object.assign({}, cur, preset && preset.writes), self = this;
     Object.keys(patch).forEach(function (k) { var v = LIB.settingValue(k, patch[k]); if (v !== null) next[k] = v; });
     LIB.writeSettings(next, this.props.store || STORE);
     var anchor = this.readerAnchor(), covered = !!this.openItem() && this.rules().covers;

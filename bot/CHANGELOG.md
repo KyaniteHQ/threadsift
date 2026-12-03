@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v16
+
+- Bookmark sync remembers up to 2,000 bookmark ids across runs. Removing a bookmark from the first page keeps the rest of that window, so a deleted Item stays out while its id is remembered. Re-adding the old top bookmark no longer hides new bookmarks on the page. The first sync after updating keeps the old stop position while it builds the marker. “Import all my bookmarks” reaches older posts below the pages the sync reads.
+
 ## bot-v15
 
 - The bot removes a task’s lock file when it deletes the task folder. It also clears locks older than a day whose task folder is gone.

@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { FONT_FACES, loadFaces } from "../../design/system/font-faces.ts";
 import { THEME, type SettingKey, type Settings } from "../../design/system/settings-table.ts";
 import {
   DARK_SCHEME,
@@ -21,7 +22,6 @@ import {
   rootAttributes,
   serialize,
 } from "../../design/system/settings.ts";
-import { facesOf, loadFaces } from "../../design/system/style-faces.ts";
 import { MATCH_SYSTEM_NOTES } from "./text.ts";
 
 function readStorage(): string | null {
@@ -129,8 +129,8 @@ export function useSettings(onLayoutChange: () => void, initial: Settings) {
   const isDark = useSyncExternalStore(subscribeToDeviceScheme, deviceIsDark);
   const attributes = useMemo(() => rootAttributes(settings, isDark), [settings, isDark]);
   useEffect(() => {
-    void loadFaces(facesOf(settings));
-  }, [settings]);
+    void loadFaces(FONT_FACES[settings.font]);
+  }, [settings.font]);
 
   usePageAttributes(attributes);
 

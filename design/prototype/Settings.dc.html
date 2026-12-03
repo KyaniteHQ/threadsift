@@ -107,7 +107,6 @@ body{margin:0}
 // returns to the gear; so does a tap on the dimmed page behind the phone sheet. A click
 // elsewhere, or focus moving out of the panel, closes it too.
 var count = 0;
-var STYLE_NOTE = '{style} sets Font and Accent. Choose Library to change them.';
 function narrowNote() {   // built from the narrow breakpoint in tokens.css
   var b = LIB.breakpoints();
   return 'Under ' + (b ? b.narrow + 'px' : 'the narrow width') + ' wide, items always open full screen';
@@ -146,11 +145,9 @@ class Component extends DCLogic {
   }
   renderVals() {
     var self = this, v = Object.assign({}, LIB.SETTINGS_DEFAULT, this.props.value || {}), on = this.props.onChange, narrow = !!this.props.narrow;
-    var styled = v.style !== LIB.SETTINGS_DEFAULT.style;
     var pick = function (k, id) { return function () { if (on) on(k, id); }; };
     var note = function (k) {
       if (k === 'openAs' && narrow) return narrowNote();
-      if (k === 'style' && styled) return STYLE_NOTE.replace('{style}', LIB.STYLES.find(function (o) { return o.id === v.style; }).label);
       if (k === 'theme' && v.theme === 'system' && self.props.resolved) return 'Using ' + self.props.resolved.charAt(0).toUpperCase() + self.props.resolved.slice(1) + ' now';
       return '';
     };
@@ -164,8 +161,8 @@ class Component extends DCLogic {
         return {
           id: self.popId + '-g-' + g.keys[0], label: g.label,
           rows: keys.map(function (k) {
-            var S = LIB.SETTINGS[k], off = (k === 'openAs' && narrow) || (styled && LIB.STYLE_SETS.indexOf(k) >= 0), n = note(k);
-            var row = { label: S.label, labelId: self.popId + '-' + k, note: n, noteId: self.popId + '-' + k + '-note', noteRef: n ? self.popId + '-' + k + '-note' : off && k !== 'openAs' ? self.popId + '-style-note' : undefined, cls: off ? 'off' : '' };
+            var S = LIB.SETTINGS[k], off = k === 'openAs' && narrow, n = note(k);
+            var row = { label: S.label, labelId: self.popId + '-' + k, note: n, noteId: self.popId + '-' + k + '-note', noteRef: n ? self.popId + '-' + k + '-note' : undefined, cls: off ? 'off' : '' };
             if (S.kind === 'select') row.select = { value: v[k], opts: S.options, disabled: off ? 'true' : undefined, change: function (e) { if (on && !off) on(k, e.target.value); } };
             else row[S.kind] = S.options.map(function (o) { return { id: String(o.id), label: o.label, pressed: LIB.pressed(v[k] === o.id), disabled: off ? 'true' : undefined, pick: off ? undefined : pick(k, o.id) }; });
             return row;
