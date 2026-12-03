@@ -23,6 +23,9 @@
 .imp-part .imp-actions {
   margin-block-start: var(--s1);
 }
+.imp-part .fld-help {
+  max-inline-size: var(--measure-help);
+}
 .imp-run {
   gap: var(--s3);
 }

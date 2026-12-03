@@ -5,6 +5,7 @@
   font-size: var(--t-body);
 }
 .tp-line {
+  max-inline-size: var(--measure-help);
   margin: 0;
   line-height: var(--lh-text);
   text-wrap: pretty;
