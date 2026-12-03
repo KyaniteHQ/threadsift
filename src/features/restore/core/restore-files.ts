@@ -1,4 +1,4 @@
-import { and, lt, notInArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { ITEM_FILES_ROOT, itemFileOf } from "../../../core/contract/file-keys.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
@@ -8,14 +8,13 @@ import {
   RESTORED_FILES,
   RESTORE_FILE_BYTES,
   RESTORE_FILE_ENTRIES,
-  RESTORE_SETTLE_MS,
   entering,
 } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import {
   type ReadEntry,
   type ReadExtent,
@@ -28,6 +27,7 @@ import {
 } from "../../export/core/zip-read.ts";
 import { NAMED_FILES } from "./named-files.ts";
 import type { Release } from "./restore-source.ts";
+import { fileWait } from "./restore-state.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
 const ITEM_FILE_BYTES = {
@@ -117,19 +117,6 @@ function putEach(
   );
 }
 
-async function olderPutsEnd(db: Database, run: Readonly<RestoreRow>): Promise<number | null> {
-  const [older] = await db
-    .select({ at: sql<number | null>`max(${restoreRuns.updatedAt})` })
-    .from(restoreRuns)
-    .where(
-      and(lt(restoreRuns.id, run.id), notInArray(restoreRuns.phase, ["upload", "check", "tables"])),
-    );
-
-  return older === undefined || older.at === null
-    ? null
-    : Math.min(older.at, Date.now()) + RESTORE_SETTLE_MS;
-}
-
 export async function filesUnit(
   { db, files }: JobPorts,
   run: Readonly<RestoreRow>,
@@ -137,10 +124,10 @@ export async function filesUnit(
   { directory }: Readonly<Release>,
   deadline: number,
 ): Promise<JobOutcome> {
-  const fence = await olderPutsEnd(db, run);
+  const wait = await fileWait(db, run.id);
 
-  if (fence !== null && Date.now() < fence) {
-    return { deferredUntil: fence, wait: null, countsAttempt: false };
+  if (wait !== null) {
+    return { deferredUntil: wait.until, wait: null, countsAttempt: false };
   }
 
   const after = FilesCursorSchema.parse(JSON.parse(run.cursor));

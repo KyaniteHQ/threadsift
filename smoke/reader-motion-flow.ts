@@ -1,13 +1,16 @@
 import { type Page, expect } from "@playwright/test";
 import { z } from "zod";
 
+import { CLOSE_LABEL } from "../web/src/text.ts";
+import { LONG_PAGE } from "./reader-side-items.ts";
+
 const MotionsSchema = z.array(
   z.object({ done: z.boolean(), moved: z.array(z.string()), changing: z.number() }),
 );
 
 export const MOTION_ITEM = {
   url: "https://example.com/guides/reader-motion",
-  page: { markdown: "A page the Reader opens from its card.", title: "Opening from a card" },
+  page: { markdown: LONG_PAGE.page.markdown, title: "Opening from a card" },
   digest: {
     title: "Opening from a card",
     topic: "Reading",
@@ -85,4 +88,41 @@ export async function motionOf(page: Page, act: () => Promise<void>, readers: nu
     .toBe(true);
 
   return (await motions(page)).slice(since);
+}
+
+const StoredPlacesSchema = z.object({
+  places: z.array(z.tuple([z.number(), z.record(z.string(), z.unknown())])),
+});
+
+async function savedPlace(page: Page, itemId: number) {
+  const stored = await page.evaluate(() => sessionStorage.getItem("threadsift:reading-places"));
+  if (stored === null) return null;
+
+  return (
+    StoredPlacesSchema.parse(JSON.parse(stored)).places.find(([id]) => id === itemId)?.[1] ?? null
+  );
+}
+
+export async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
+  const readingPosition = 900;
+  const slot = page.locator("dialog.sheet .reader-slot");
+  const close = slot.getByRole("button", { name: CLOSE_LABEL, exact: true });
+
+  await slot.locator(".rd-orig .md").waitFor();
+  await slot.hover();
+  await page.mouse.wheel(0, readingPosition);
+  await expect(slot).toHaveJSProperty("scrollTop", readingPosition);
+  await expect.poll(() => savedPlace(page, itemId)).not.toBeNull();
+  const whileReading = await savedPlace(page, itemId);
+
+  await close.focus();
+  await expect(close).toBeFocused();
+  expect(
+    await slot.evaluate((element) => element.scrollTop),
+    "focus on Close keeps the reading place",
+  ).toBe(readingPosition);
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(slot).toHaveCount(0);
+  expect(await savedPlace(page, itemId)).toEqual(whileReading);
 }
