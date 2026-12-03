@@ -172,7 +172,7 @@ export async function emptyLibraryLayout(page: Page): Promise<void> {
   await page.goto("/");
   await expect(layoutGroup(page)).toBeVisible();
   await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
-  await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
+  await expect(page.getByText(EMPTY_LIST.noProvider)).toBeVisible();
   await pickLayout(page, GRID, "grid");
   await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
   await pickLayout(page, LIST, "list");
