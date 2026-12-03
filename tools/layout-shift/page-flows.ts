@@ -3,45 +3,52 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 
 import { LOGIN } from "../../web/src/access-text.ts";
+import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { type Press, type Steps, button, choose, inTurn, select, wait } from "./presses.ts";
 
-export const readerActions: Steps = (page, tools) => {
-  const reader = page.locator(".reader").first();
-  const note = page.getByRole("textbox", { name: "Note" });
+export const readerActions =
+  (grid: boolean): Steps =>
+  (page, tools) => {
+    const reader = page.locator(".reader").first();
+    const note = page.getByRole("textbox", { name: "Note" });
 
-  return inTurn(page, tools, [
-    [
-      "jump to Comments",
-      () =>
-        page
-          .getByRole("button", { name: /^Comments/u })
-          .first()
-          .click(),
-    ],
-    ["Mark read", () => button(reader, "Mark read").click()],
-    ["Mark unread", () => button(reader, "Mark unread").click()],
-    [
-      "type a Note",
-      async () => {
-        await note.click();
-        await page.keyboard.type("A first line of the note.\nA second line.\nA third line.", {
-          delay: 40,
-        });
-      },
-    ],
-    wait(page, 1500),
-    ["empty the Note again", () => note.fill("")],
-    wait(page, 1500),
-    [
-      "open the Topic page from the Reader",
-      () =>
-        page
-          .getByRole("link", { name: /topic page$/u })
-          .first()
-          .click(),
-    ],
-  ]);
-};
+    const expand: readonly Press[] =
+      grid && !tools.phone ? [[EXPAND_READER, () => button(reader, EXPAND_READER).click()]] : [];
+
+    return inTurn(page, tools, [
+      ...expand,
+      [
+        "jump to Comments",
+        () =>
+          page
+            .getByRole("button", { name: /^Comments/u })
+            .first()
+            .click(),
+      ],
+      ["Mark read", () => button(reader, "Mark read").click()],
+      ["Mark unread", () => button(reader, "Mark unread").click()],
+      [
+        "type a Note",
+        async () => {
+          await note.click();
+          await page.keyboard.type("A first line of the note.\nA second line.\nA third line.", {
+            delay: 40,
+          });
+        },
+      ],
+      wait(page, 1500),
+      ["empty the Note again", () => note.fill("")],
+      wait(page, 1500),
+      [
+        "open the Topic page from the Reader",
+        () =>
+          page
+            .getByRole("link", { name: /topic page$/u })
+            .first()
+            .click(),
+      ],
+    ]);
+  };
 
 export const focusInReaderBar: Steps = (page, tools) => {
   const slot = page.locator(".reader-slot").first();

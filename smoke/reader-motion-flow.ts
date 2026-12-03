@@ -1,6 +1,7 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 import { z } from "zod";
 
+import { EXPAND_READER } from "../web/src/reader-text.ts";
 import { CLOSE_LABEL } from "../web/src/text.ts";
 import { LONG_PAGE } from "./reader-side-items.ts";
 
@@ -90,6 +91,50 @@ export async function motionOf(page: Page, act: () => Promise<void>, readers: nu
   return (await motions(page)).slice(since);
 }
 
+async function expandGridReader(page: Page, card: Locator): Promise<void> {
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("Grid smoke requires a viewport");
+  const root = page.locator(".app");
+  const expand = page.getByRole("button", { name: EXPAND_READER });
+  const resize = (width: number) => page.setViewportSize({ width, height: viewport.height });
+  await resize(1079);
+  await card.click();
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await expect(expand).toHaveCount(0);
+  await resize(1080);
+  await expect(root).toHaveAttribute("data-reader", "sheet");
+  const title = page.getByRole("heading", { name: MOTION_ITEM.page.title, exact: true });
+  const readerDialog = page.getByRole("dialog").filter({ has: title });
+  await expect(readerDialog).toHaveCount(1);
+  const address = page.url();
+  const navigation = () =>
+    page.evaluate(() => ({
+      entries: history.length,
+      storage: Object.entries(localStorage),
+    }));
+  const before = await navigation();
+  await expand.click();
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await expect(title).toBeFocused();
+  await expect(readerDialog).toHaveCount(0);
+  await expect(page).toHaveURL(address);
+  expect(await navigation()).toEqual(before);
+  await resize(1079);
+  await expect(root).toHaveAttribute("data-bp", /\bmedium\b/u);
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await resize(1080);
+  await expect(root).not.toHaveAttribute("data-bp", /\bmedium\b/u);
+  await expect(root).toHaveAttribute("data-reader", "page");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/u);
+  await page.goForward();
+  await expect(page).toHaveURL(address);
+  await expect(page.locator("dialog.sheet:modal .rd-title")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/u);
+  await resize(viewport.width);
+}
+
 const StoredPlacesSchema = z.object({
   places: z.array(z.tuple([z.number(), z.record(z.string(), z.unknown())])),
 });
@@ -103,7 +148,7 @@ async function savedPlace(page: Page, itemId: number) {
   );
 }
 
-export async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
+async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
   const readingPosition = 900;
   const slot = page.locator("dialog.sheet .reader-slot");
   const close = slot.getByRole("button", { name: CLOSE_LABEL, exact: true });
@@ -125,4 +170,10 @@ export async function closeScrolledSheet(page: Page, itemId: number): Promise<vo
   await page.keyboard.press("Enter");
   await expect(slot).toHaveCount(0);
   expect(await savedPlace(page, itemId)).toEqual(whileReading);
+}
+
+export async function checkGridSheet(page: Page, id: number, card: Locator): Promise<void> {
+  await test.step("focusing Close keeps the Sheet scrolled and closing it preserves the saved reading place", () =>
+    closeScrolledSheet(page, id));
+  await expandGridReader(page, card);
 }

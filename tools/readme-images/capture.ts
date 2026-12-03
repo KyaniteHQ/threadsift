@@ -1,4 +1,5 @@
 import { choose, DEFAULTS } from "../../design/system/settings.ts";
+import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { type Rig, SCALE } from "./rig.ts";
@@ -94,13 +95,13 @@ export async function capture(
     ...choose(DEFAULTS, "style", shot.style),
     theme,
     layout: shot.layout,
-    openAs: "page",
   });
 
   try {
     await page.goto(`${instance.base}${shot.path(ids)}`);
     await settled();
     if (shot.jumpToComments) {
+      await page.getByRole("button", { name: EXPAND_READER }).click();
       await page.getByRole("button", { name: /^Comments/u }).click();
       await scrollEnded();
       await settled();
@@ -123,7 +124,7 @@ export async function keepHighlights(
     rig,
     instance,
     { width: 1280, height: 800 },
-    { theme: "light", layout: "list", openAs: "page", style: "library" },
+    { theme: "light", layout: "list", style: "library" },
   );
 
   try {

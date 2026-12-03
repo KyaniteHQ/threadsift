@@ -83,7 +83,11 @@ function preloadReader(): void {
 export function preloadEntry(path: string, settings: Readonly<Settings>, width: number): void {
   preloadPage(path);
 
-  if (path === LIBRARY_PATH && readerPlaceOf(settings, narrowAt(width)) === "pane") preloadReader();
+  if (
+    path === LIBRARY_PATH &&
+    readerPlaceOf({ settings, narrow: narrowAt(width), gridAsPage: false }) === "pane"
+  )
+    preloadReader();
 }
 
 export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {
