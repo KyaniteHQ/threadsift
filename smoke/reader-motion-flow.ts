@@ -2,7 +2,7 @@ import { type Locator, type Page, expect, test } from "@playwright/test";
 import { z } from "zod";
 
 import { EXPAND_READER } from "../web/src/reader-text.ts";
-import { CLOSE_LABEL } from "../web/src/text.ts";
+import { ADD_LABEL, CLOSE_LABEL, DISMISS_LABEL, PASTE_LABEL } from "../web/src/text.ts";
 import { LONG_PAGE } from "./reader-side-items.ts";
 
 const MotionsSchema = z.array(
@@ -175,5 +175,18 @@ async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
 export async function checkGridSheet(page: Page, id: number, card: Locator): Promise<void> {
   await test.step("focusing Close keeps the Sheet scrolled and closing it preserves the saved reading place", () =>
     closeScrolledSheet(page, id));
+  await test.step("a refused Paste stays visible and can be dismissed while the Sheet is open", async () => {
+    await page.getByRole("textbox", { name: PASTE_LABEL }).fill("not a link");
+    await page.getByRole("button", { name: ADD_LABEL, exact: true }).click();
+    const paste = page.locator(".paste-card");
+    await expect(paste).toBeVisible();
+    await card.click();
+    const sheet = page.locator("dialog.sheet:modal");
+    await expect(sheet.locator(".paste-card")).toBeInViewport({ ratio: 1 });
+    await sheet.getByRole("button", { name: DISMISS_LABEL }).click();
+    await expect(paste).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(card).toBeFocused();
+  });
   await expandGridReader(page, card);
 }

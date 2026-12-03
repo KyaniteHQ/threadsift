@@ -21,7 +21,7 @@ interface Voice {
 }
 
 interface FieldVoice {
-  readonly modal: boolean;
+  readonly surface: HTMLElement | null;
   readonly mount: (element: HTMLElement | null) => void;
   readonly announce: (text: string) => void;
   readonly retract: (text: string) => void;
@@ -56,7 +56,7 @@ export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) 
   }, []);
 
   const api = useMemo(
-    () => ({ announce, retract, mount, modal: surface !== null }),
+    () => ({ announce, retract, mount, surface }),
     [announce, mount, retract, surface],
   );
 

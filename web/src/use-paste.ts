@@ -79,7 +79,7 @@ function shownOf(outcome: Readonly<SaveOutcome>, origin: Origin, url: string, se
     : {
         kind: "notice",
         key: outcome.notice,
-        press: origin === "queue" ? "retry" : "paste",
+        press: origin === "field" ? "paste" : "retry",
         url,
         seq,
       };
@@ -161,7 +161,7 @@ function useCloseCard({
   return { close, dismiss };
 }
 
-type PasteOptions = Readonly<{
+export type PasteOptions = Readonly<{
   save: Save;
   focusOnMount: boolean;
   items: readonly Item[];

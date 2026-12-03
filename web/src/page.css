@@ -114,6 +114,17 @@ dialog.sheet {
   color: inherit;
 }
 
+.app[data-layout="grid"] dialog.sheet > .paste-card {
+  position: absolute;
+  z-index: var(--z-popover);
+  inset: auto;
+  inset-block-end: calc(var(--s5) + var(--s3));
+  inset-inline-end: calc((100% - var(--sheet-now)) / 2 + var(--s3));
+  max-width: calc(var(--sheet-now) - var(--s3) * 2);
+  max-height: calc(100% - var(--s5) * 2 - var(--bar-h) - var(--s3) * 2);
+  overflow-y: auto;
+}
+
 dialog.sheet::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;

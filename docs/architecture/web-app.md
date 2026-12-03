@@ -173,7 +173,7 @@ A write that a Restore holds off answers 503 with `code: "restoring"` ([Export, 
 
 Each caller maps the marker to a text of its own, never to its generic failure text, and none of them reads the page again, because nothing changed. A Restore holds the library while it runs, after it failed and gave up, and again from Resume until it finishes, so each text says that pressing again works once the restore has finished or been cancelled in Backup, and names only the control on screen.
 
-- `saveLink` and `regenerateDigest` give the `restoring` notice. The Paste card shows it with the detail for its press: a Paste or a Try again in the list. Try again in the Reader does not use the Paste card, which sits in the list column, `inert` while the Reader covers it. The Reader's `Note` calls the save itself, holds the answer of its own press in its state, and shows a failure beside its button; the Reader is keyed by Item, so the answer goes with the Item.
+- `saveLink` and `regenerateDigest` give the `restoring` notice. The Paste card shows it with the detail for its press: a Paste or a Try again from the list or the card. The Sheet hosts the Paste card while the list column is inert. The Reader's `Note` calls the save itself, holds the answer of its own press in its state, and shows a failure beside its button; the Reader is keyed by Item, so the answer goes with the Item.
 - `retryTopicOverview`: `useWriteOverview` keeps the `Overview` that was on screen when the refusal came, and the note shows only while the page holds that same overview, so it never sits beside a pending or a written one.
 - `sendAccept`: the `restoring` state of a Proposals row, shown beside the row's buttons.
 - `verifyAi` and `saveAiSettings`: the result line of the AI section.

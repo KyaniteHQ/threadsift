@@ -1,6 +1,6 @@
 import { useContext, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 
-import type { Item } from "../../src/core/contract/item-wire.ts";
 import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
 import { Icon } from "./Icon.tsx";
 import { type Face, announcementsOf } from "./paste-card.ts";
@@ -15,7 +15,7 @@ import {
   SAVING_STATUS,
 } from "./text.ts";
 import { useEscape } from "./use-form.ts";
-import { type PasteQueue, type Save, usePaste } from "./use-paste.ts";
+import { type PasteOptions, usePaste } from "./use-paste.ts";
 
 function PasteForm({
   field,
@@ -63,8 +63,8 @@ function PasteForm({
 function Announcements({ face, saving }: Readonly<{ face: Face | null; saving: boolean }>) {
   const { polite, alert } = announcementsOf(face);
   const voice = useContext(FieldVoiceContext);
-  const modal = voice?.modal === true;
-  const complete = face?.closes === true;
+  const modal = (voice?.surface ?? null) !== null;
+  const complete = face?.closes === true || face?.alert === true;
 
   useEffect(() => {
     const text = polite || alert;
@@ -84,25 +84,28 @@ function Announcements({ face, saving }: Readonly<{ face: Face | null; saving: b
   );
 }
 
-export function PasteBox({
-  save,
-  focusOnMount,
-  items,
-  queue,
-  open,
-}: Readonly<{
-  save: Save;
-  focusOnMount: boolean;
-  items: readonly Item[];
-  queue: PasteQueue;
-  open: (id: number) => void;
-}>) {
-  const paste = usePaste({ save, focusOnMount, items, queue, open });
+export function PasteBox(props: PasteOptions) {
+  const paste = usePaste(props);
   const { shown, face, saving, close, dismiss, retry, openShown } = paste;
 
   const root = useRef<HTMLDivElement>(null);
   const cardId = useId();
   useEscape(dismiss, root, shown !== null);
+
+  const surface = useContext(FieldVoiceContext)?.surface ?? null;
+  const card =
+    shown === null || face === null ? null : (
+      <PasteCard
+        key={shown.seq}
+        id={cardId}
+        url={shown.kind === "item" ? shown.url : ""}
+        face={face}
+        close={close}
+        dismiss={dismiss}
+        retry={retry}
+        open={openShown}
+      />
+    );
 
   return (
     <div ref={root} className="paste">
@@ -116,18 +119,7 @@ export function PasteBox({
         invalid={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key)}
       />
       <Announcements face={face} saving={saving} />
-      {shown === null || face === null ? null : (
-        <PasteCard
-          key={shown.seq}
-          id={cardId}
-          url={shown.kind === "item" ? shown.url : ""}
-          face={face}
-          close={close}
-          dismiss={dismiss}
-          retry={retry}
-          open={openShown}
-        />
-      )}
+      {surface === null ? card : createPortal(card, surface)}
     </div>
   );
 }
