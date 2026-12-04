@@ -115,13 +115,10 @@ dialog.sheet {
 }
 
 .app[data-layout="grid"] dialog.sheet > .paste-card {
-  position: absolute;
   z-index: var(--z-popover);
-  inset: auto;
-  inset-block-end: calc(var(--s5) + var(--s3));
-  inset-inline-end: calc((100% - var(--sheet-now)) / 2 + var(--s3));
-  max-width: calc(var(--sheet-now) - var(--s3) * 2);
-  max-height: calc(100% - var(--s5) * 2 - var(--bar-h) - var(--s3) * 2);
+  inset-block: calc(var(--mast-h) + var(--s5) + var(--target) + var(--s2)) auto;
+  inset-inline: auto max(var(--frame-pad), calc((100% - var(--frame-w)) / 2 + var(--frame-pad)));
+  max-height: calc(100% - var(--mast-h) - var(--s5) * 2 - var(--target) - var(--s2));
   overflow-y: auto;
 }
 
