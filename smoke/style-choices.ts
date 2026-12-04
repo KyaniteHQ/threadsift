@@ -4,7 +4,7 @@ import { SETTINGS } from "../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { sharedLook } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { SLOW_4G } from "./layout-shift-flow.ts";
+import { withSlowNetwork } from "./layout-shift-flow.ts";
 import { pickLayout } from "./screen-checks.ts";
 
 const pickReading = (panel: Locator, group: string, value: string) =>
@@ -190,13 +190,9 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
     await expectMaterial();
   };
   await expect(font.getByRole("option")).toHaveCount(4);
-  const network = await page.context().newCDPSession(page);
-  try {
+  await withSlowNetwork(page, async (network) => {
     await network.send("DOM.enable");
     await network.send("CSS.enable");
-    await network.send("Network.enable");
-    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
-    await network.send("Network.emulateNetworkConditions", SLOW_4G);
     await check("workbench", "atkinson", "Schibsted Grotesk", "Atkinson Hyperlegible Next");
     await expect
       .poll(() => drawnFaces(network, ".st-sample p"))
@@ -204,9 +200,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
     await expect
       .poll(() => drawnFaces(network, ".it-strip .it-src span"))
       .toContain("Atkinson Hyperlegible Mono ExtraLight");
-  } finally {
-    await network.detach();
-  }
+  });
   await check("broadsheet", "library", "Source Serif 4", "Schibsted Grotesk");
   await check("workbench", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
   const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
