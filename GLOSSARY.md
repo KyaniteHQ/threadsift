@@ -195,7 +195,7 @@ The Reader that opens over the Grid from 1080px wide. Its expand button opens th
 _Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Density, Accent and Card images.
+The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images.
 _Avoid_: Preferences, theme settings
 
 **Style**:

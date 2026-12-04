@@ -13,7 +13,7 @@
 
    The app's root carries every attribute, built from the settings table:
    data-layout, data-style, data-theme, data-font, data-size,
-   data-width, data-density, data-accent and
+   data-width, data-hyphenation, data-justify, data-density, data-accent and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, width and Sheet expansion) and data-bp (every width
    band the app is under: "narrow medium wide full" at 600px). While a List
@@ -200,6 +200,11 @@
 :root, [data-width] { --chars: 62; }
 [data-width="narrow"] { --chars: 56; }
 [data-width="wide"] { --chars: 68; }
+
+:root, [data-hyphenation] { --post-hyphens: manual; }
+:root, [data-justify] { --post-align: start; }
+[data-hyphenation="on"] { --post-hyphens: auto; }
+[data-justify="on"] { --post-align: justify; }
 
 /* Density: list spacing (--k multiplies the list's vertical spacing) and list
    text only, before Text size scales it (--t-body-base, --t-title-base). Reader text never

@@ -19,6 +19,8 @@ export async function styleChoices(page: Page): Promise<void> {
   page.on("pageerror", (error) => errors.push(error));
   await page.goto("/");
   const root = page.locator(".app").first();
+  await expect(root).toHaveAttribute("data-hyphenation", "off");
+  await expect(root).toHaveAttribute("data-justify", "off");
   await sequence(
     [
       { font: "plex", tags: "chips", comments: "rail", openAs: "sheet" },
@@ -91,6 +93,8 @@ export async function styleChoices(page: Page): Promise<void> {
       ["Theme", "Sepia", "data-theme", "sepia"],
       ["Text size", "Large", "data-size", "large"],
       ["Text width", "Narrow", "data-width", "narrow"],
+      ["Hyphenation", "On", "data-hyphenation", "on"],
+      ["Justification", "On", "data-justify", "on"],
       ["Density", "Comfortable", "data-density", "comfortable"],
       ["Card images", "Off", "data-images", "off"],
     ] as const,
@@ -102,6 +106,8 @@ export async function styleChoices(page: Page): Promise<void> {
       await expect(root).toHaveAttribute(attribute, value);
     },
   );
+  await expect(paragraph).toHaveCSS("hyphens", "auto");
+  await expect(paragraph).toHaveCSS("text-align", "justify");
   await expect(paragraph).not.toHaveCSS("font-size", beforeSize);
   await expect(row).not.toHaveCSS("padding-block-start", beforePadding);
   await expect(row.locator(".ic")).toBeHidden();

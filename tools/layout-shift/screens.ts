@@ -27,6 +27,8 @@ const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 const VARIANTS = {
   list: { layout: "list" },
   grid: { layout: "grid" },
+  "list-hyphenation": { layout: "list", hyphenation: "on" },
+  "list-justify": { layout: "list", justify: "on" },
   "list-broadsheet-font": { layout: "list", font: "broadsheet" },
   "list-broadsheet": { ...choose(DEFAULTS, "style", "broadsheet"), layout: "list", theme: "sepia" },
 } as const;
@@ -85,6 +87,8 @@ const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/import", "Import"),
   screen("list", "/settings", "Settings"),
   screen("list", "/settings#backup", "Settings, Backup"),
+  screen("list-hyphenation", item("four-bay"), "Reader, stored Hyphenation"),
+  screen("list-justify", item("four-bay"), "Reader, stored Justification"),
   screen("list-broadsheet-font", item("four-bay"), "Reader, stored Font"),
   screen("list-broadsheet", "/", "library, stored Style"),
   screen("signed-out", "/", "sign-in"),
