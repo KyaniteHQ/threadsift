@@ -1,14 +1,17 @@
+import { useDemoMode } from "./database-context.ts";
 import { type Place, PlaceLink } from "./PlaceLink.tsx";
 
 export function EmptyState({
   heading = null,
   line,
+  demoLine,
   link = null,
-}: Readonly<{ heading?: string | null; line: string; link?: Place | null }>) {
+}: Readonly<{ heading?: string | null; line: string; demoLine?: string; link?: Place | null }>) {
+  const demo = useDemoMode();
   return (
     <div className="empty">
       {heading === null ? null : <h2 tabIndex={-1}>{heading}</h2>}
-      <p>{line}</p>
+      <p>{demo ? (demoLine ?? line) : line}</p>
       {link === null ? null : <PlaceLink to={link} />}
     </div>
   );

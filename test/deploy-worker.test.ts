@@ -73,12 +73,19 @@ const REFUSED = [
   {
     name: "every rule broken at once",
     secrets: {
+      THREADSIFT_DEMO_MODE: "yes",
       THREADSIFT_SECRET_KEY: "",
       SETUP_CODE: "short",
       PASSWORD_RESET_CODE: "short",
       THREADSIFT_OPENROUTER_MAX_PRICE_ZERO: "yes",
     },
-    rules: ["THREADSIFT_SECRET_KEY is empty", SETUP_RULE, RESET_RULE, FLAG_RULE],
+    rules: [
+      "THREADSIFT_SECRET_KEY is empty",
+      SETUP_RULE,
+      RESET_RULE,
+      FLAG_RULE,
+      "THREADSIFT_DEMO_MODE must be true or false",
+    ],
   },
 ];
 

@@ -13,7 +13,8 @@ What an Instance protects, who can reach it, where content and credentials cross
 
 | Caller | What the caller reaches |
 |---|---|
-| Anyone on the network | The session check, the first-run setup, the sign-in and the password reset. Setup needs the setup code, which the container prints when the operator sets none. A reset works only while the operator sets a reset code. `/share` answers anyone with a redirect and saves nothing. |
+| A demo visitor | Public library reads, including Notes, Highlights, file paths in the Log and saved Item addresses. The demo refuses every write. |
+| Anyone on the network outside demo mode | The session check, the first-run setup, the sign-in and the password reset. Setup needs the setup code, which the container prints when the operator sets none. A reset works only while the operator sets a reset code. `/share` answers anyone with a redirect and saves nothing. |
 | The owner's session | Every owner route and every scope route: the library, Settings, tokens, Export and Restore. `/share` saves only on a same-origin `POST` with the owner's session. The session does not reach `/mcp` or the task routes. |
 | An agent token | The HTTP API and `/mcp`, inside the token's scopes. `read` sees private Item data and stored files, `add` saves links, `digest` queues a Digest or sends one, `delete` deletes Items and, with `add`, allows a supplied page or thread to replace stored content, and `reddit` replaces or removes the stored Reddit session. A token can carry a Daily budget of new Items. A refresh of a known link does not count against it. |
 | A task callback credential | The three Grok Bot task routes of its own task. |
@@ -42,7 +43,7 @@ What an Instance protects, who can reach it, where content and credentials cross
 A security review ranks a finding higher when it touches a critical asset and an attacker in scope reaches it.
 
 - **Critical.** The library and its Export, the credentials and the owner's authority, and the host and its private network. The fourth asset, job capacity and the Provider's spend, is protected but not critical.
-- **Attackers in scope.** An anonymous caller on the network, a caller who uses a stolen agent token or task callback credential, a caller who holds a stolen owner session or the owner's password, a hostile site, redirect or author of saved content, and a compromised integration. A compromised upstream release pipeline and a hostile or compromised operator are in scope too. The app cannot stop an operator who holds the secrets, the stored data and the host, so a review reports what such an operator or a bad release can do and names the findings that have no fix inside the app.
+- **Attackers in scope.** An anonymous caller on the network (public reading is intentional in demo mode), a caller who uses a stolen agent token or task callback credential, a caller who holds a stolen owner session or the owner's password, a hostile site, redirect or author of saved content, and a compromised integration. A compromised upstream release pipeline and a hostile or compromised operator are in scope too. The app cannot stop an operator who holds the secrets, the stored data and the host, so a review reports what such an operator or a bad release can do and names the findings that have no fix inside the app.
 - **Accepted risk.** The owner accepts the limits under [Known limits](#known-limits) and no other risk.
 
 ## Known limits

@@ -19,7 +19,7 @@ import { retryOverview } from "../core/topic-retry.ts";
 
 const TopicQuerySchema = ItemQuerySchema.pick({ cursor: true });
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const getTopicRoute = createRoute({
   method: "get",

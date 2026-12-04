@@ -2,7 +2,15 @@
 
 This page explains who can call the Instance and how each caller proves it. It is reference for the owner's login, agent tokens, the task callback credential, the MCP endpoint and the request limits. [HTTP interfaces](http-interfaces.md) holds the routes themselves, and [the spec](../spec.md) holds what the owner sees.
 
-Contents: [Setup](#setup), [Owner login and sessions](#owner-login-and-sessions), [Throttle](#throttle), [Change and reset the password](#change-and-reset-the-password), [Route access](#route-access), [The task callback credential](#the-task-callback-credential), [Agent tokens](#agent-tokens), [Daily budget](#daily-budget), [Secrets at rest](#secrets-at-rest), [Request limits](#request-limits), [The share route](#the-share-route), [MCP](#mcp), [Screen states](#screen-states).
+Contents: [Read-only demo](#read-only-demo), [Setup](#setup), [Owner login and sessions](#owner-login-and-sessions), [Throttle](#throttle), [Change and reset the password](#change-and-reset-the-password), [Route access](#route-access), [The task callback credential](#the-task-callback-credential), [Agent tokens](#agent-tokens), [Daily budget](#daily-budget), [Secrets at rest](#secrets-at-rest), [Request limits](#request-limits), [The share route](#the-share-route), [MCP](#mcp), [Screen states](#screen-states).
+
+## Read-only demo
+
+Turning demo mode on for a real library publishes it. Set `THREADSIFT_DEMO_MODE=true` in the container environment or as a Cloudflare Worker variable or secrets-file entry. The container logs `demo-mode` at startup. The default is `false`. A demo serves the reading routes without a password and answers `GET /api/session` with the `demo` state. The route gate refuses all writes and private reads with 403 before checking credentials or parsing a body. This includes setup, sign-in, Settings, Export, Restore, `/share` and `/mcp`, even with owner credentials.
+
+Anonymous GET requests can read the session, API document, Item list, detail and status, Item files, Topics and their Index, Proposals, Highlights and Log. This publishes Notes, Highlights, failure reasons, saved addresses and Log entries, including vault file paths. Public Item addresses omit user information, query strings and fragments. New saves discard URL user information. Demo JSON reads send `Cache-Control: no-store` so shared caches cannot reuse them after the Instance goes private. Files retain their file response headers. Anonymous reads have no rate limit. On Cloudflare the operator pays for the D1 rows those reads consume.
+
+Queue consumers skip all jobs. The scheduler runs only the checks in `DEMO_CHECKS`, currently empty. The daily check of stored X Items belongs there when implemented. A demo never exposes a Workers AI binding to the application.
 
 ## Setup
 
@@ -14,9 +22,9 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 - Without `SETUP_CODE`, the container prints a generated one as a `Setup code:` log line at each start while no owner exists.
 - A code shorter than 16 characters (`SETUP_CODE_MIN`) is refused with 503 on both setup calls. A Worker with no code gets the same 503.
 - Every refusal from the setup, login, change and reset handlers carries one `code` in the error body, named in `REFUSAL_CODES`. The gate's 403 for a foreign origin or content type runs before those handlers and carries none. The web client reads `code` and never guesses from the status.
-- While no owner exists, `GET /api/session` also answers `code` (`set`, `missing` or `short`, from `anonymousState`), so the setup page opens on the block that names the fix. The field reveals only what the 503 already reveals, and it is absent once an owner exists.
+- Outside demo mode, while no owner exists, `GET /api/session` also answers `code` (`set`, `missing` or `short`, from `anonymousState`), so the setup page opens on the block that names the fix. The field reveals only what the 503 already reveals, and it is absent once an owner exists.
 - The single `owner` row makes a second setup a 409.
-- For a signed-in owner, `GET /api/session` also answers `database`, the value of `database_identity` (`signedInState`). The web app keys its Note drafts and Restore upload fingerprints in `localStorage`, and its reading places in `sessionStorage`, by it ([Data model outline](data-model-outline.md), The Note). The answer carries `Cache-Control: no-store`, so no cache gives the web app the value of another database.
+- For a signed-in owner or a demo visitor, `GET /api/session` also answers `database`, the value of `database_identity` (`librarySession`). The web app keys its Note drafts and Restore upload fingerprints in `localStorage`, and its reading places in `sessionStorage`, by it ([Data model outline](data-model-outline.md), The Note). The answer carries `Cache-Control: no-store`, so no cache gives the web app the value of another database.
 
 ## Owner login and sessions
 
@@ -73,6 +81,8 @@ The rules come from NIST SP 800-63B-4 3.1.1.2 and 3.2.2 as selected guidance (15
 
 ## Route access
 
+A demo permits GET only on a gate that declares `demoRead: true`. Other methods, including HEAD, and new routes without that designation receive the demo refusal.
+
 Each route declares who may call it with `access(...)`, and the same statement sets its body cap and cache headers. `createApp` stops at construction (at start on the container, for each API request on the Worker) unless `withPorts` is the first registration and the first handler of every route is an `access(...)` gate. `verifyPolicies` reads Hono's `app.routes` for this, so a route added later stays closed to everyone until it names its callers.
 
 - The check knows a gate and `withPorts` by identity. A function that only carries a `who` property does not pass.
@@ -114,7 +124,7 @@ A check that needs the parsed body reads who calls from `principal`. A `digest` 
 
 ### Unrouted paths
 
-A call to `/api/*` that matches no route for its method goes through `unrouted(app)`. [HTTP interfaces](http-interfaces.md) links here for these answers.
+A call to `/api/*` that matches no route for its method goes through `unrouted(app)`. [HTTP interfaces](http-interfaces.md) links here for these answers. Demo mode answers 403 for unrouted API requests and unsupported methods on the share target. The following rules apply with demo mode off.
 
 - The owner's session and any agent token, whatever its scopes, get 404 when no route has the path, and 405 with an `Allow` header when the path has routes for other methods (RFC 9110 9.1 and 15.5.6). That includes `/api/ai-tasks/{id}/result` and `/intake`.
 - A call with no credentials gets 401 for both, because a caller who has signed in nothing must not learn which paths exist.
@@ -246,6 +256,8 @@ A request without `Origin` passes, because CLI clients send none. `Origin: null`
 OAuth for Grok Bot's catalog comes later ([the spec](../spec.md), Later).
 
 ## Screen states
+
+- The `demo` session opens the library without signing in. The Settings and Import addresses are replaced with the Library address. A demo never clears owner Note drafts or Restore fingerprints.
 
 - `useGuard` sets a ref before its first await, so a second press in the same frame does nothing while the first request is on its way, where a `busy` state alone is still false until the next render. A button the guard blocks keeps `aria-disabled` instead of `disabled`, so focus stays on it.
 - The Revoke question, the budget change on a token row and the GitHub, Grok Bot and Reddit sections run through `useFlow`, which keeps its state in a ref for the same reason. The Proposals page holds one `busyId` ref for all its rows.

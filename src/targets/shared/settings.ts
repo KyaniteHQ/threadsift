@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const SETTING_NAMES = [
+  "THREADSIFT_DEMO_MODE",
   "SETUP_CODE",
   "PASSWORD_RESET_CODE",
   "THREADSIFT_SECRET_KEY",
@@ -18,6 +19,7 @@ export function settingVariablesOf(source: Readonly<SettingVariables>): SettingV
 }
 
 export interface Settings {
+  readonly demoMode: boolean;
   readonly setupCode: string | undefined;
   readonly resetCode: string | undefined;
   readonly publicOrigin: string | undefined;
@@ -37,6 +39,7 @@ export function settingsOf(variables: SettingVariables): Settings {
     FlagSchema.default("false").parse(variables.THREADSIFT_OPENROUTER_MAX_PRICE_ZERO) === "true";
 
   return {
+    demoMode: FlagSchema.default("false").parse(variables.THREADSIFT_DEMO_MODE) === "true",
     setupCode: variables.SETUP_CODE,
     resetCode: variables.PASSWORD_RESET_CODE,
     publicOrigin: variables.THREADSIFT_PUBLIC_ORIGIN,
