@@ -531,6 +531,9 @@
 .ai-form .st-sel {
   width: 100%;
 }
+.ai-result {
+  min-block-size: 1lh;
+}
 .ai-digest {
   display: flex;
   flex-direction: column;
@@ -577,6 +580,10 @@
 }
 .model-field .mc-list {
   min-block-size: var(--target);
+}
+.model-field .fld-status[data-kind="stopped"] {
+  align-content: flex-start;
+  align-items: flex-start;
 }
 .model-field .fld-status {
   min-block-size: calc(var(--target) + var(--s3) * 2 + var(--hw) * 2);

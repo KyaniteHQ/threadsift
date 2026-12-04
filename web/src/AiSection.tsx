@@ -112,7 +112,9 @@ function keyStatus(provider: Provider, savedKey: SavedKey): string | null {
 function AiOutcome({ outcome }: Readonly<{ outcome: Form["outcome"] }>) {
   return (
     <>
-      <SettingsResult outcome={outcome} />
+      <div className="ai-result">
+        <SettingsResult outcome={outcome} />
+      </div>
       {outcome?.kind === "ok" && outcome.digest !== undefined ? (
         <DigestResult digest={outcome.digest} />
       ) : null}
