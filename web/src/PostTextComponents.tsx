@@ -11,17 +11,11 @@ import { type CodePart, CodeBlock } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
 import type { HeadingTag } from "./post-headings.ts";
 import { tableName } from "./reader-text.ts";
-import { FootnoteScope, type Generated, Link, classed, scoped } from "./ReaderLink.tsx";
+import { FootnoteScope, type Generated, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
 
 interface WithNode {
   readonly node?: HastNode | undefined;
-}
-
-function textOf(node: Readonly<HastNode>): string {
-  if (node.type === "text") return node.value ?? "";
-
-  return (node.children ?? []).map((inner) => textOf(inner)).join("");
 }
 
 function firstRow(node: Readonly<HastNode>): HastNode | null {

@@ -128,6 +128,14 @@ const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/import", "Import"),
   screen("list", "/settings", "Settings"),
   screen("list", "/settings#backup", "Settings, Backup"),
+  {
+    ...screen("list", item("four-bay"), "Reader, stored Hyphenation"),
+    storageState: stateOf("list", choose(DEFAULTS, "hyphenation", "on")),
+  },
+  {
+    ...screen("list", item("four-bay"), "Reader, stored Justification"),
+    storageState: stateOf("list", choose(DEFAULTS, "justify", "on")),
+  },
   ...lookChoices(item),
   screen("signed-out", "/", "sign-in"),
   screen("signed-out", "/reset", "reset password"),
