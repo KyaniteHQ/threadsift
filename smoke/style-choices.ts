@@ -1,4 +1,4 @@
-import { expect, type Browser, type CDPSession, type Page } from "@playwright/test";
+import { expect, type Browser, type CDPSession, type Locator, type Page } from "@playwright/test";
 
 import { SETTINGS } from "../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
@@ -6,6 +6,38 @@ import { sharedLook } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { SLOW_4G } from "./layout-shift-flow.ts";
 import { pickLayout } from "./screen-checks.ts";
+
+const pickReading = (panel: Locator, group: string, value: string) =>
+  panel
+    .getByRole("radiogroup", { name: group })
+    .getByRole("radio", { name: value, exact: true })
+    .check();
+
+async function expectReadingText(text: Locator, hyphens: string, align: string): Promise<void> {
+  await expect(text).toHaveCSS("hyphens", hyphens);
+  await expect(text).toHaveCSS("text-align", align);
+}
+
+export async function checkPostReadingOptions(page: Page): Promise<void> {
+  const panel = page.getByRole("dialog", { name: "Look settings" });
+  const reader = page.locator(".reader");
+  const post = reader.locator(".rd-orig .md p").first();
+  const comment = reader.locator(".rd-comments .md p").first();
+  await reader.getByRole("button", { name: "Look settings" }).click();
+  await sequence(["Narrow", "Wide"], async (width) => {
+    await pickReading(panel, "Text width", width);
+    await pickReading(panel, "Justification", "Off");
+    await pickReading(panel, "Hyphenation", "On");
+    await expectReadingText(post, "auto", "start");
+    await expectReadingText(comment, "manual", "start");
+    await pickReading(panel, "Hyphenation", "Off");
+    await pickReading(panel, "Justification", "On");
+    await expectReadingText(post, "manual", "justify");
+    await expectReadingText(comment, "manual", "start");
+  });
+  await panel.getByRole("button", { name: "Reset look" }).click();
+  await page.keyboard.press("Escape");
+}
 
 async function drawnFaces(session: CDPSession, selector: string): Promise<string[]> {
   const { root } = await session.send("DOM.getDocument");
@@ -27,6 +59,8 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   ).toBe(true);
   await page.goto("/");
   const root = page.locator(".app").first();
+  await expect(root).toHaveAttribute("data-hyphenation", "off");
+  await expect(root).toHaveAttribute("data-justify", "off");
   await sequence(
     [
       { font: "plex", tags: "chips", comments: "rail", openAs: "sheet" },
@@ -99,6 +133,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
       ["Theme", "Sepia", "data-theme", "sepia"],
       ["Text size", "Large", "data-size", "large"],
       ["Text width", "Narrow", "data-width", "narrow"],
+      ["Hyphenation", "On", "data-hyphenation", "on"],
       ["Density", "Comfortable", "data-density", "comfortable"],
       ["Card images", "Off", "data-images", "off"],
     ] as const,
@@ -110,6 +145,12 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
       await expect(root).toHaveAttribute(attribute, value);
     },
   );
+  await expectReadingText(paragraph, "auto", "start");
+  await pickReading(panel, "Hyphenation", "Off");
+  await pickReading(panel, "Justification", "On");
+  await expect(root).toHaveAttribute("data-justify", "on");
+  await expectReadingText(paragraph, "manual", "justify");
+  await pickReading(panel, "Hyphenation", "On");
   await expect(paragraph).not.toHaveCSS("font-size", beforeSize);
   await expect(row).not.toHaveCSS("padding-block-start", beforePadding);
   await expect(row.locator(".ic")).toBeHidden();
@@ -175,6 +216,8 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await second.goto("/");
   await second.reload();
   await expect(other).toHaveAttribute("data-style", "workbench");
+  await expect(other).toHaveAttribute("data-hyphenation", "on");
+  await expect(other).toHaveAttribute("data-justify", "on");
   await expect(other).toHaveAttribute("data-accent", "cobalt");
   await expect(other).toHaveAttribute("data-theme", "sepia");
   await expect(other).toHaveAttribute("data-layout", "list");
@@ -190,6 +233,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await expect(root).toHaveCSS("--ah", "258");
   await page.getByRole("button", { name: "Look settings" }).first().click();
   await panel.getByRole("button", { name: "Reset look" }).click();
+  await expectReadingText(paragraph, "manual", "start");
   const expectReset = async () => {
     await sequence(
       SETTINGS.filter((setting) => setting.look),
@@ -206,6 +250,8 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await expectReset();
   await second.reload();
   await expect(other).toHaveAttribute("data-style", "library");
+  await expect(other).toHaveAttribute("data-hyphenation", "off");
+  await expect(other).toHaveAttribute("data-justify", "off");
   await expect(other).toHaveAttribute("data-accent", "moss");
   await expect(other).toHaveAttribute("data-theme", "sepia");
   await expect(other).toHaveAttribute("data-size", "small");
