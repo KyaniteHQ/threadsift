@@ -25,7 +25,11 @@ export const ChangePasswordRequestSchema = z.object({
   password: z.string(),
 });
 
-export const ResetPasswordRequestSchema = z.object({ code: z.string(), password: z.string() });
+export const ResetPasswordRequestSchema = z.object({
+  code: z.string(),
+  password: z.string(),
+  revokeTokens: z.boolean().optional(),
+});
 
 export const TOKEN_NAME_MAX = 80;
 

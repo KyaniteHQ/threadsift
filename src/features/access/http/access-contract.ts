@@ -124,7 +124,7 @@ export const resetPasswordRoute = createRoute({
   request: { body: jsonRequest(ResetPasswordRequestSchema) },
   responses: {
     204: noContent(
-      "The password is set, the code is spent and every session ended. The response sets no cookie and agent tokens keep working.",
+      "The password is set, the code is spent and every session ended. The response sets no cookie. Agent tokens keep working unless revokeTokens is true.",
     ),
     400: errorBody(PASSWORD_RULE),
     403: errorBody("The reset code is wrong; `code` is `wrong-reset-code`."),
@@ -144,6 +144,28 @@ export const logoutRoute = createRoute({
   responses: {
     204: noContent("The session is deleted and the cookie cleared."),
     ...accessRefusals(OWNER),
+  },
+});
+
+export const logoutAllRoute = createRoute({
+  method: "post",
+  path: "/api/logout/all",
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  responses: {
+    ...accessRefusals(OWNER),
+    204: noContent("Every session is deleted and the cookie cleared. Agent tokens keep working."),
+  },
+});
+
+export const revokeAllTokensRoute = createRoute({
+  method: "delete",
+  path: "/api/tokens",
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  responses: {
+    ...accessRefusals(OWNER),
+    204: noContent("Every agent token is revoked."),
   },
 });
 

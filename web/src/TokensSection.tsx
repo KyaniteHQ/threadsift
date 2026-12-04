@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 import type { Token } from "../../src/core/contract/access-wire.ts";
-import { fetchTokens } from "./access-api.ts";
+import { fetchTokens, revokeAllTokens } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { TOKENS_ID } from "./routing.ts";
@@ -13,11 +13,6 @@ import { TokenReveal } from "./TokenReveal.tsx";
 import { useField } from "./use-form.ts";
 
 const NO_TOKENS: readonly Token[] = [];
-
-interface Revealed {
-  readonly name: string;
-  readonly value: string;
-}
 
 function useTokens(initial: Loaded<readonly Token[]>) {
   const [tokens, setTokens] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
@@ -39,7 +34,29 @@ function useTokens(initial: Loaded<readonly Token[]>) {
     fetchTokens().then(setTokens, () => null);
   }, []);
 
-  return { failed, tokens, add, remove, replace, reread };
+  const clear = useCallback(async () => {
+    try {
+      await revokeAllTokens();
+    } catch (error) {
+      let current: readonly Token[];
+      try {
+        current = await fetchTokens();
+      } catch {
+        throw error;
+      }
+      setTokens(current);
+      if (current.length > 0) throw error;
+      return;
+    }
+    setTokens(NO_TOKENS);
+  }, []);
+
+  return { clear, failed, tokens, add, remove, replace, reread };
+}
+
+interface Revealed {
+  readonly name: string;
+  readonly value: string;
 }
 
 export const TOKENS_LINK = { id: TOKENS_ID, title: SETTINGS.tokensTitle };
@@ -49,7 +66,7 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const { ref: nameRef } = name;
 
-  const { failed, tokens, add, remove, replace, reread } = useTokens(initial);
+  const { clear, failed, tokens, add, remove, replace, reread } = useTokens(initial);
 
   const created = useCallback(
     (token: Token, value: string) => {
@@ -64,6 +81,11 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
     nameRef.current?.focus();
   }, [nameRef]);
 
+  const revokeAll = useCallback(async () => {
+    await clear();
+    dismiss();
+  }, [clear, dismiss]);
+
   return (
     <SettingsSection id={TOKENS_ID} title={SETTINGS.tokensTitle} intro={SETTINGS.tokensIntro}>
       <TokenForm name={name} created={created} reread={reread} />
@@ -73,6 +95,7 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
       <Alert text={failed ? SETTINGS.tokensLoadFailed : null} />
       <TokenList
         tokens={tokens}
+        revokeAll={revokeAll}
         removed={remove}
         changed={replace}
         reread={reread}

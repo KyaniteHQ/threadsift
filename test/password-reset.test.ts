@@ -19,11 +19,11 @@ const WRONG_PASSWORD = "not the password of the owner";
 
 const refusalCode = (body: string) => ErrorResponseSchema.parse(JSON.parse(body)).code;
 
-const reset = (instance: Instance, code: string, password = NEW_PASSWORD) =>
+const reset = (instance: Instance, code: string, password = NEW_PASSWORD, revokeTokens?: boolean) =>
   instance.fetch("/api/password/reset", {
     method: "POST",
     headers: { origin: ORIGIN, "content-type": "application/json" },
-    body: JSON.stringify({ code, password }),
+    body: JSON.stringify({ code, password, revokeTokens }),
   });
 
 const wrongResets = (instance: Instance, count: number) =>
@@ -57,16 +57,19 @@ const withResetDone = (
     await run(instance, { token, ownerCookie });
   });
 
-describe("a lost password is reset with the one-use code the server holds, and the reset ends every session and keeps the agent tokens", () => {
+describe("a lost password is reset with the one-use code the server holds, and the reset ends every session and keeps agent tokens by default", () => {
   it("refuses a wrong reset code with 403 wrong-reset-code, leaves the password and the session as they were, and keeps the real code usable", () =>
     withResetInstance(async (instance) => {
-      const refused = await reset(instance, `${RESET_CODE}-wrong`);
+      const token = await createAgentToken(instance, "reset recovery", ["read"]);
+      const refused = await reset(instance, `${RESET_CODE}-wrong`, NEW_PASSWORD, true);
 
       assert.equal(refused.status, 403);
       assert.equal(refusalCode(await refused.text()), "wrong-reset-code");
       assert.equal((await instance.send("GET", "/api/items")).status, 200);
       assert.equal(await signIn(instance, NEW_PASSWORD), 403);
-      assert.equal((await reset(instance, RESET_CODE)).status, 204);
+      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 200);
+      assert.equal((await reset(instance, RESET_CODE, NEW_PASSWORD, true)).status, 204);
+      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 401);
       assert.equal(await signIn(instance, NEW_PASSWORD), 204);
     }));
 
@@ -114,8 +117,9 @@ describe("a lost password is reset with the one-use code the server holds, and t
     }));
 
   it("refuses the same code a second time with 409 reset-used and keeps the password it set", () =>
-    withResetDone(async (instance) => {
-      const again = await reset(instance, RESET_CODE, PASSWORD);
+    withResetDone(async (instance, { token }) => {
+      const again = await reset(instance, RESET_CODE, PASSWORD, true);
+      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 200);
 
       assert.equal(again.status, 409);
       assert.equal(refusalCode(await again.text()), "reset-used");

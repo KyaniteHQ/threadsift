@@ -63,6 +63,7 @@ export const PASSWORD = {
 } as const;
 
 export const RESET = {
+  resetRevoke: "Also revoke every agent token",
   heading: "Reset password",
   intro: "Set a one-time code in this instance’s configuration, then enter it with a new password.",
   container: `For a container, set PASSWORD_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then restart the container.`,
@@ -95,6 +96,17 @@ export const WAIT = {
 } as const;
 
 export const SETTINGS = {
+  revokeAllFailed:
+    "Couldn’t confirm whether all tokens were revoked. Try again or reload the page to check.",
+  revokedAll: "All tokens revoked",
+  revoking: "Revoking…",
+  revokeManyAsk:
+    "Revoke {count} tokens? Programs using them will lose access. This can’t be undone.",
+  revokeOneAsk: "Revoke 1 token? Programs using it will lose access. This can’t be undone.",
+  revokeAll: "Revoke all tokens",
+  signingOut: "Signing out…",
+  signOutAsk: "Sign out of every browser, including this one? Agent tokens keep working.",
+  signOutAll: "Sign out of every browser",
   title: "Settings",
   instanceSettings: "Instance settings",
   tokensTitle: "Agent tokens",

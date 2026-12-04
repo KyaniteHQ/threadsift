@@ -7,6 +7,7 @@ import {
   DEFAULT_TOKEN_BUDGET,
 } from "../../../core/contract/agent-token-contract.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -115,6 +116,10 @@ export async function changeBudget(
   const [row] = await summaries(ports, now).where(eq(agentTokens.id, id));
 
   return row === undefined ? undefined : summaryOf(row, now);
+}
+
+export function revokeAllTokens(db: Database) {
+  return db.delete(agentTokens);
 }
 
 export async function revokeToken(ports: Ports, id: number): Promise<boolean> {
