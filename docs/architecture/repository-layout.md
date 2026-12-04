@@ -90,7 +90,7 @@ Four `contract` modules are read by neither `web/`, the Extension nor `kernel`, 
 
 | Feature | Owns |
 |---|---|
-| `access` | the owner's login and password, sessions, agent tokens, the Daily budget |
+| `access` | the owner's login and password, sessions, agent tokens, the Daily budget, shared Look settings and Theme |
 | `ai` | Provider, AI task, the Grok Bot task kinds, OpenRouter connect |
 | `thread` | the comments and post text of an Item: the comment filter, Kept comment selection, the thread store |
 | `media` | article images, stored and served images, media reads and writes |

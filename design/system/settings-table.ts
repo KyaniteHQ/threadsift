@@ -1,3 +1,5 @@
+import type { LookSettings } from "../../src/core/contract/look-contract.ts";
+
 const FONTS = [
   { id: "library", label: "Schibsted Grotesk + Commit Mono" },
   { id: "broadsheet", label: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
@@ -193,4 +195,8 @@ type RowOf<K extends SettingKey> = Extract<SettingRow, { readonly key: K }>;
 
 type OptionId<K extends SettingKey> = RowOf<K>["options"][number]["id"];
 
-export type Settings = Readonly<{ [K in SettingKey]: OptionId<K> }>;
+type TableSettings = { [K in SettingKey]: OptionId<K> };
+type Checked<Expected, Actual extends Expected> = Actual;
+export type Settings = Readonly<
+  Checked<LookSettings, TableSettings> & Checked<TableSettings, LookSettings>
+>;

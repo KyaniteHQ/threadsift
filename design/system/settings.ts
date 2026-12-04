@@ -60,13 +60,15 @@ export function serialize(settings: Settings): string {
   return JSON.stringify(settings);
 }
 
-export function choose(settings: Settings, key: SettingKey, id: string): Settings {
+export function choiceValues(key: SettingKey, id: string): Readonly<Record<string, string>> {
   const row = SETTINGS.find((candidate) => candidate.key === key);
   const option = row && optionOf(row, id);
-  if (!option) return settings;
+  return option ? { ...option.writes, [key]: option.id } : {};
+}
 
-  const values = { ...settings, ...option.writes, [key]: option.id };
-  return build((setting) => values[setting.key]);
+export function choose(settings: Settings, key: SettingKey, id: string): Settings {
+  const values = choiceValues(key, id);
+  return build((row) => values[row.key] ?? settings[row.key]);
 }
 
 export function resetLook(settings: Settings): Settings {

@@ -112,6 +112,8 @@ The owner alone sets Read state, so `PUT /api/items/:id/read-state` answers 403 
 
 ## Settings routes
 
+Only an owner session can read or write shared appearance choices. `GET /api/settings/look` returns the settings that have rows. `POST /api/settings/look/initialize` inserts missing rows and returns the resulting choices. `PATCH /api/settings/look` updates the supplied rows together and answers 204. Both writes accept any subset of the shared setting ids, including an empty object, and each value must be an option of its setting. The demo refuses all three routes.
+
 The settings routes for the Reddit account, the Grok Bot, the Threadsift bot's updates, the X reader and the Provider are closed to agent tokens (403), and none returns a stored secret. The Extension's Connect Reddit button uses `GET`, `PUT` and `DELETE /api/reddit-account` instead. `GET` needs the `read` scope and the others need the `reddit` scope.
 
 `POST /api/settings/ai/models` answers a Provider's model list, or why there is none, for the AI settings. It answers every outcome of the Provider's own answer inside HTTP 200, and 400 for a Provider this Instance does not offer. It takes the typed API key in the JSON body and never in the address, because an address can reach a log. It never returns the key, answers `Cache-Control: no-store` and keeps no list on the server. [AI tasks and Providers](ai-tasks-and-providers.md), Model lists, holds its sources and limits.

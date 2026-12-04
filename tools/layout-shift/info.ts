@@ -6,6 +6,7 @@ import { z } from "zod";
 
 const BrowserInstanceSchema = z.object({
   base: z.string(),
+  database: z.string().min(1),
   cookie: z.object({ name: z.string(), value: z.string() }),
 });
 export type BrowserInstance = z.infer<typeof BrowserInstanceSchema>;

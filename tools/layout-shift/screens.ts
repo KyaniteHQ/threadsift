@@ -1,5 +1,6 @@
 import { SETTINGS, type Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
+import { pendingLookEntry } from "../../web/src/look-storage.ts";
 import { type BrowserInstance, readInfo, sweepOutput } from "./info.ts";
 import { thirdCountDigit, returnToLibrary } from "./library-counts.ts";
 import {
@@ -41,6 +42,7 @@ function stateOf(
   variant: Variant,
   settings?: Settings,
   instance: BrowserInstance | undefined = signedIn,
+  instanceLook = settings ?? DEFAULTS,
 ): SessionState {
   if (variant === "signed-out" || instance === undefined) return { cookies: [], origins: [] };
 
@@ -60,7 +62,11 @@ function stateOf(
       {
         origin: instance.base,
         localStorage: [
-          { name: STORAGE_KEY, value: JSON.stringify(settings ?? { layout: variant }) },
+          {
+            name: STORAGE_KEY,
+            value: JSON.stringify({ ...DEFAULTS, layout: variant, ...settings }),
+          },
+          pendingLookEntry(instance.database, instanceLook),
         ],
       },
     ],
@@ -143,6 +149,14 @@ const loads = (item: ItemPath): readonly Screen[] => [
   {
     ...screen("list", item("four-bay"), "Reader, stored Justification"),
     storageState: stateOf("list", choose(DEFAULTS, "justify", "on")),
+  },
+  {
+    ...screen("list", item("four-bay"), "Reader, stored look differs from the Instance"),
+    storageState: stateOf("list", DEFAULTS, signedIn, choose(DEFAULTS, "style", "broadsheet")),
+    ready: async (page) => {
+      await loaded(page);
+      await page.locator('.app[data-style="broadsheet"]').first().waitFor();
+    },
   },
   ...lookChoices(item),
   screen("signed-out", "/", "sign-in"),
