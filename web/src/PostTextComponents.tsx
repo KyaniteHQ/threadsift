@@ -120,8 +120,8 @@ function Table({ node, children }: Readonly<WithNode & { children?: ReactNode }>
 
 function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   return (
-    <span dir="ltr" aria-hidden="true" {...{ [TASK_BOX]: "" }}>
-      {checked === true ? "[x] " : "[ ] "}
+    <span aria-hidden="true" {...{ [TASK_BOX]: "" }}>
+      <bdi dir="ltr">{checked === true ? "[x]" : "[ ]"}</bdi>{" "}
     </span>
   );
 }

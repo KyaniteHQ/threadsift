@@ -33,6 +33,29 @@ export async function expectReaderTextStart(
   );
 }
 
+function taskGap(item: Locator, direction: "ltr" | "rtl"): Promise<number> {
+  return item.evaluate((element, side) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const marker = texts.nextNode();
+    if (!(marker instanceof Text) || !marker.data.startsWith("[x]"))
+      throw new Error("Missing checked marker");
+    const range = document.createRange();
+    range.setStart(marker, 0);
+    range.setEnd(marker, 3);
+    const box = range.getBoundingClientRect();
+    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+      if (!(node instanceof Text)) continue;
+      const start = node.data.search(/\S/u);
+      if (start < 0) continue;
+      range.setStart(node, start);
+      range.setEnd(node, start + 1);
+      const letter = range.getBoundingClientRect();
+      return side === "rtl" ? box.left - letter.right : letter.left - box.right;
+    }
+    throw new Error("Missing task text");
+  }, direction);
+}
+
 export async function expectGardenBlocks(reader: Locator): Promise<void> {
   const post = reader.locator(".rd-orig .md");
   await expectTextStart(
@@ -71,6 +94,16 @@ export async function expectGardenBlocks(reader: Locator): Promise<void> {
       ).toBeGreaterThan(0);
     }),
   );
+  await post.evaluate(async (element) => {
+    await element.ownerDocument.fonts.ready;
+  });
+  const tasks = post.getByRole("listitem");
+  const [rtlGap, ltrGap] = await Promise.all([
+    taskGap(tasks.filter({ hasText: "سقيت البذور." }), "rtl"),
+    taskGap(tasks.filter({ hasText: "Water the seedlings." }), "ltr"),
+  ]);
+  expect(ltrGap).toBeGreaterThan(0);
+  expect(rtlGap).toBeCloseTo(ltrGap, 1);
   const quotes = post.locator("blockquote");
   await expect(quotes).toHaveCount(6);
   await Promise.all(
