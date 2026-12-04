@@ -114,11 +114,33 @@ dialog.sheet {
   color: inherit;
 }
 
-.app[data-layout="grid"] dialog.sheet > .paste-card {
-  z-index: var(--z-popover);
-  inset-block: calc(var(--mast-h) + var(--s5) + var(--target) + var(--s2)) auto;
-  inset-inline: auto max(var(--frame-pad), calc((100% - var(--frame-w)) / 2 + var(--frame-pad)));
-  max-height: calc(100% - var(--mast-h) - var(--s5) * 2 - var(--target) - var(--s2));
+.paste-surface {
+  display: contents;
+}
+
+dialog.sheet .reader-slot {
+  z-index: auto;
+}
+
+dialog.sheet > .paste-surface {
+  --paste-top: clamp(
+    var(--s2),
+    calc(var(--paste-bottom) + var(--s2)),
+    calc(var(--vh) - var(--field-h) - var(--s2))
+  );
+  display: block;
+  position: fixed;
+  z-index: var(--z-float);
+  top: var(--paste-top);
+  left: var(--paste-left);
+  width: var(--paste-width);
+}
+
+.app[data-layout="grid"] dialog.sheet .paste-card {
+  position: relative;
+  inset: auto;
+  margin-inline-start: auto;
+  max-height: calc(var(--vh) - var(--paste-top) - var(--s2));
   overflow-y: auto;
 }
 

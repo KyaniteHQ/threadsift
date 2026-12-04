@@ -1,12 +1,12 @@
 import type { FetchResult } from "../../src/core/contract/fetch-results.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
+import type { SaveTarget } from "./api.ts";
 import {
   CARD_TITLES,
   NOTICES,
   type NoteKey,
   type NoticeKey,
-  type Press,
   failureTitleOf,
   noticeDetail,
   waitTitle,
@@ -15,7 +15,7 @@ import { waitText } from "./wait-text.ts";
 
 export type Shown = Readonly<{ seq: number; url: string }> &
   (
-    | { readonly kind: "notice"; readonly key: NoticeKey; readonly press: Press }
+    | { readonly kind: "notice"; readonly key: NoticeKey; readonly retry: SaveTarget | null }
     | {
         readonly kind: "item";
         readonly itemId: number;
@@ -188,12 +188,12 @@ export function faceOf(shown: Readonly<Shown>, items: readonly Item[]): Face | n
       tone: "tone-warn",
       title: NOTICES[shown.key],
       name: null,
-      note: noticeDetail(shown.key, shown.press),
+      note: noticeDetail(shown.key, shown.retry === null ? "paste" : "retry"),
       wait: null,
       itemTitle: null,
       alert: true,
       closes: false,
-      actions: "dismiss",
+      actions: shown.retry === null ? "dismiss" : "retry",
     };
   }
 

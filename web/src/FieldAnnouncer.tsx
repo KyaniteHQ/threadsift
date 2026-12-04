@@ -18,16 +18,17 @@ import { useAfter } from "./use-form.ts";
 interface Voice {
   readonly said: string;
   readonly next: string | null;
+  readonly failed: boolean;
 }
 
 interface FieldVoice {
   readonly surface: HTMLElement | null;
   readonly mount: (element: HTMLElement | null) => void;
-  readonly announce: (text: string) => void;
+  readonly announce: (text: string, failed?: boolean) => void;
   readonly retract: (text: string) => void;
 }
 
-const SILENT: Voice = { said: "", next: null };
+const SILENT: Voice = { said: "", next: null, failed: false };
 
 export const FieldVoiceContext = createContext<FieldVoice | null>(null);
 
@@ -36,8 +37,8 @@ export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) 
   const [surface, setSurface] = useState<HTMLElement | null>(null);
   const { next } = voice;
 
-  const announce = useCallback((text: string) => {
-    setVoice({ said: "", next: text });
+  const announce = useCallback((text: string, failed = false) => {
+    setVoice({ said: "", next: text, failed });
   }, []);
 
   const retract = useCallback((text: string) => {
@@ -45,7 +46,7 @@ export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) 
   }, []);
 
   const say = useCallback(() => {
-    if (next !== null) setVoice({ said: next, next: null });
+    if (next !== null) setVoice((held) => ({ ...held, said: next, next: null }));
   }, [next]);
 
   useAfter(next !== null, ANNOUNCE_SETTLE_MS, say);
@@ -60,7 +61,7 @@ export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) 
     [announce, mount, retract, surface],
   );
 
-  const announcement = <Announcement text={voice.said} failed={false} />;
+  const announcement = <Announcement text={voice.said} failed={voice.failed} />;
 
   return (
     <FieldVoiceContext value={api}>
