@@ -142,6 +142,7 @@ export async function styleChoices(page: Page): Promise<void> {
   await pickReading(panel, "Justification", "On");
   await expect(root).toHaveAttribute("data-justify", "on");
   await expectReadingText(paragraph, "manual", "justify");
+  await pickReading(panel, "Hyphenation", "On");
   await expect(paragraph).not.toHaveCSS("font-size", beforeSize);
   await expect(row).not.toHaveCSS("padding-block-start", beforePadding);
   await expect(row.locator(".ic")).toBeHidden();
