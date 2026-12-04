@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import type { Settings } from "../design/system/settings-table.ts";
 import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { heldGet } from "./held-reads.ts";
+import { afterTwoFrames } from "./reader-side-items.ts";
 
 export function storedPng(page: Page, width: number, height: number) {
   return page.evaluate(
@@ -121,5 +123,23 @@ export async function checkLoadingPicture(page: Page, id: number, load: () => Pr
   } finally {
     held.release();
     await page.unroute(url, held.hold);
+  }
+}
+
+export async function expectPictureRequests(
+  page: Page,
+  pictures: readonly string[],
+  images: Settings["images"],
+  illustrated: number,
+) {
+  if (images === "on") {
+    await expect
+      .poll(() => pictures.filter((path) => isImageRouteOf(path, illustrated)).length)
+      .toBeGreaterThan(0);
+  } else {
+    await page.waitForLoadState("networkidle");
+    await afterTwoFrames(page);
+    expect(pictures).toEqual([]);
+    await expect(page.locator("article.it .it-media")).toHaveCount(0);
   }
 }
