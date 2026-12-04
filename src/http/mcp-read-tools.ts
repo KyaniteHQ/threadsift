@@ -8,6 +8,7 @@ import {
   ItemDetailResponseSchema,
   ItemReadResponseSchema,
 } from "../core/contract/item-route-wire.ts";
+import { COVER_CHARACTERS } from "../core/contract/item-wire.ts";
 import { PAGE_SIZE } from "../core/contract/paging.ts";
 import type { Ports } from "../core/kernel/ports.ts";
 import { readItem, readItemPage } from "./item-read.ts";
@@ -23,7 +24,7 @@ export function registerReadTools(server: McpServer, ports: Ports): void {
     "search",
     {
       title: "Search Items",
-      description: `List Items of the library, newest saved first, ${String(PAGE_SIZE)} to a page. Every filter is optional. Send \`next\` from the answer as \`cursor\`, with the same filters, to read the following page. \`counts\` is present only without a \`cursor\`. ${PROVIDER_SAVED_DESCRIPTION} Read an Item in full with \`read\`.`,
+      description: `List Items of the library, newest saved first, ${String(PAGE_SIZE)} to a page. Cover fields are \`excerpt\`, \`firstKept\` (author and text), \`description\` and \`language\`. The excerpt or Kept comment text has at most ${String(COVER_CHARACTERS)} Unicode code points. Every filter is optional. Send \`next\` from the answer as \`cursor\`, with the same filters, to read the following page. \`counts\` is present only without a \`cursor\`. ${PROVIDER_SAVED_DESCRIPTION} Read an Item in full with \`read\`.`,
       inputSchema: ItemQuerySchema,
       outputSchema: ItemReadResponseSchema,
       annotations: { readOnlyHint: true },

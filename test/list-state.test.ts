@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
-import { type Item, ItemSchema } from "../src/core/contract/item-wire.ts";
+import { type ListItem as Item, ListItemSchema } from "../src/core/contract/item-wire.ts";
 import {
   type ListState,
   type Ready,
@@ -15,7 +15,7 @@ import {
 } from "../web/src/list-state.ts";
 
 const itemOf = (id: number, savedAt: number): Item =>
-  ItemSchema.parse({
+  ListItemSchema.parse({
     id,
     source: "reddit",
     kind: "reddit-post",
@@ -32,6 +32,10 @@ const itemOf = (id: number, savedAt: number): Item =>
     fetch: null,
     xNote: null,
     readState: "unread",
+    language: null,
+    description: null,
+    excerpt: null,
+    firstKept: null,
     stars: null,
     commentCount: null,
     wait: null,

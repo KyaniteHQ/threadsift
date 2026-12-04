@@ -4,8 +4,7 @@ import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
-import { placePostText } from "../src/features/thread/core/post-text-files.ts";
-import { bytesOfKey, exportKeys, itemTextAt, postTextKey } from "./file-store-fixtures.ts";
+import { bytesOfKey, exportKeys, movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { pasteInOrder, until, inOrder } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
@@ -52,19 +51,6 @@ export function firstLongText(library: SavedLibrary) {
   const [id, text] = first;
 
   return { id, text };
-}
-
-async function movedToFile(instance: Instance, id: number, text: string): Promise<void> {
-  const { columns } = await placePostText(
-    instance.core,
-    { itemId: id, attemptKey: postTextKey(id) },
-    text,
-  );
-
-  const key = columns?.postTextKey;
-
-  assert.ok(key !== null && key !== undefined, "the text is placed in a file");
-  itemTextAt(instance, id, key);
 }
 
 const pastedTexts = (instance: Instance, count: number, first: number) =>

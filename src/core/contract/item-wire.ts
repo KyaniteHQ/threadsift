@@ -12,6 +12,12 @@ export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
 export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.number().int() });
 
+export const COVER_CHARACTERS = 640;
+
+export const FirstKeptSchema = z
+  .object({ author: z.string().nullable(), text: z.string() })
+  .readonly();
+
 export const ItemBaseSchema = z.object({
   id: z.number().int(),
   source: z.enum(SOURCES),
@@ -39,3 +45,14 @@ export const ItemBaseSchema = z.object({
 export const ItemSchema = withShownStatus(ItemBaseSchema);
 
 export type Item = z.infer<typeof ItemSchema>;
+
+export const ListItemSchema = withShownStatus(
+  ItemBaseSchema.extend({
+    language: z.string().nullable(),
+    description: z.string().nullable(),
+    excerpt: z.string().nullable(),
+    firstKept: FirstKeptSchema.nullable(),
+  }),
+);
+
+export type ListItem = z.infer<typeof ListItemSchema>;

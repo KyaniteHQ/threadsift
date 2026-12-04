@@ -188,7 +188,7 @@ The server holds no other write the web app sends. Reject, delete, Read state, t
 
 ### Pages and the cursor
 
-`GET /api/items` answers at most `PAGE_SIZE` (50) Items and `next`, the cursor of the page after, so a page is bounded whatever the library holds. A single read of a large library could cross D1's 50 MB result cap (about 100,000 Items at the 503 bytes one Item answered in a measured library of 3,000 Items; a guess, because the cap counts D1's rows, which the JSON only approximates).
+`GET /api/items` answers at most `PAGE_SIZE` (50) Items and `next`, the cursor of the page after, so a page is bounded whatever the library holds. Each list row carries up to 640 Unicode code points of projected excerpt or Kept comment text, plus the repository description and language when available.
 
 The cursor is `<saved date>.<Item id>`, and it names a position and not a record.
 
