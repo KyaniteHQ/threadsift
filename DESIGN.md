@@ -322,7 +322,9 @@ A link in a cell, a subject or a name in Details, takes `--lg-link-w` (600) and 
 Import has two labelled parts in one column of `--measure-help`: the Links field, with Start import under it, and a file choice below a hairline rule. Start import stays on the screen as an unavailable button while the list holds no link, while the list is checked and while a file is read. A help line beside it says which.
 
 ### Empty state
-An empty state is one heading at Headline size, one line and, where a place helps, one link. It is left-aligned on its column's start edge, with no icon and no centring. The library in List and in Grid, the Index, the Log, the Proposals page, the Highlights page and a Topic page all draw it.
+The AI section of Settings shows the same hairline notice as Import while no Provider is saved, above the Provider control.
+
+An empty state is one heading at Headline size, one line and, where a place helps, one link. It is left-aligned on its column's start edge, with no icon and no centring. The library in List and in Grid, the Index, the Log, the Proposals page, the Highlights page and a Topic page all draw it. With no Provider, the empty library keeps its Paste guidance and adds the Provider explanation in the same paragraph, followed by the AI settings link. In a library with Items, a paragraph and link follow the list on the same start edge as an empty state and span the Grid.
 
 ### Comment tree (signature)
 Kept comments nest with an indent per level that is capped, so deep threads stay readable. Context stubs, dropped parent comments shown as one line so a kept reply under them still reads correctly, are muted, one line, and dashed when they have a box; the stub's label, such as "Not shown", is in the mono face, and its preview text is upright. A long unbroken commenter name wraps inside the comment's head.

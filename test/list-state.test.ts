@@ -47,6 +47,7 @@ const FIVE = itemOf(5, 500);
 const FOUR = itemOf(4, 400);
 
 const COUNTS: FilterCounts = {
+  providerSaved: false,
   total: 3,
   unread: 2,
   sources: [
