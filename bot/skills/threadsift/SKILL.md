@@ -43,7 +43,7 @@ The script prints one line that starts with a status word, and you read `ok`, `d
 - `ping`: the event was Threadsift's connection test. `already-done`: this task was answered before. `already-open`: this task was opened with the same credential less than an hour ago and not answered, so another run has it.
 - `closed`: Threadsift no longer takes an answer for the task. End the run.
 - `invalid`: the answer or the request does not fit. The reasons are in `errors.txt` of the task folder, or for `save` and `topics` on the error output.
-- `too-large`: the body is over the limit. `budget-spent`: this token's daily budget of new Items is spent, so stop saving until tomorrow.
+- `too-large`: the body is over the limit. `budget-spent`: the new links in this request exceed the agent token's remaining Daily budget. For bookmarks, follow Sync step 8 or the Import all instructions.
 - `unauthorized`: the token or credential is dead. `forbidden`: the credential has the wrong kind or lacks a required scope. On `saved-copy-kept`, tell the owner that the Instance kept the saved copy and replacing its content needs a token with Delete. `unreachable`, `failed`: the Instance did not answer, or did not answer what the script expects, or a local step failed, such as waiting 20 seconds for a task another run holds, or the run was stopped.
 - `not-configured`, `bad-input`: a local fault before any request.
 
@@ -139,7 +139,7 @@ Write the link, on one line, to `link-<hex1>.txt` as Always shows. For an X post
 Write the query, on one line, to `query-<hex1>.txt` as Always shows, then run `threadsift.sh search ~/threadsift/tmp/query-<hex1>.txt`. It writes `~/threadsift/tmp/search-<hex1>.json` and prints `ok` or `none`. The file holds `items` with `id`, `title`, `digestTitle`, `digestTopic` and `normalizedUrl`, and `next`. Answer with up to 5 items as Markdown links to `normalizedUrl`, each with one line on why it matches.
 
 ## Bookmark sync
-The bot sends only post ids. The script builds each link from an id, and the Instance asks for each thread itself through a webhook task, so a bookmark run never fetches a thread. Every run starts from the top of the list and is safe to repeat, because the Instance answers `known` for a link it holds. Write the ids with `mark` and `write` as Always shows, as one file `bookmarks-<hex1>.json` per page:
+The bot sends only post ids. The script builds each link from an id, and the Instance reads each thread with the selected X reader when available. Only the Grok Bot reader receives a webhook task. A bookmark run never fetches a thread. Every run starts from the top of the list and is safe to repeat, because the Instance answers `known` for a link it holds. Write the ids with `mark` and `write` as Always shows, as one file `bookmarks-<hex1>.json` per page:
 ```json ids
 {"ids":["2111302833085759892","2111240896750698858"]}
 ```
@@ -147,30 +147,30 @@ If the owner asks about a missing bookmark, suggest “Import all my bookmarks�
 ### Sync
 1. No X plugin bookmark tool: if `~/threadsift/state/alerted-x-missing` is missing, create it and wake the owner once: "Bookmark sync can’t read your X bookmarks because the X plugin isn’t connected. Connect it in the Grok Bot app." End `threadsift bookmarks: x missing`.
 2. Get the owner's X id from the plugin's "me" tool. Use `mark` once for a fresh run hex. Keep it throughout this run. Run `threadsift.sh bookmarks-cursor <hex1>`. On `ok`, read from the first bookmark page. Use the marked command even for a new library; the bare command can return `none`.
-3. Read `get_users_bookmarks`, 100 ids per page, with `pagination_token` inside this run only. A failed read ends the run as `threadsift bookmarks: x read failed`. Never finish a run after a failed read or send. On an empty first page, end `threadsift bookmarks: 0 added, 0 known, 0 refused` without finishing.
+3. Read `get_users_bookmarks`, 100 ids per page, with `pagination_token` inside this run only. A failed read ends the run as `threadsift bookmarks: x read failed`. Never finish a run after a failed read or send. On an empty first page, go straight to step 7 with all three counts at zero.
 4. For each nonempty page, write its ids in order to a freshly marked file. Run `threadsift.sh bookmarks-send ~/threadsift/tmp/bookmarks-<hex2>.json page <hex1>`. Add the first three counts after `ok` to the totals.
 5. The last field decides whether to read on. On `more`, read the next page if X supplied a token. On `stop`, `limit`, or the end of the list, finish.
 6. Run `threadsift.sh bookmarks-finish <hex1>` once after the last successful nonempty page. On `closed`, another run has already changed the marker. End `threadsift bookmarks: closed`. On other errors follow step 8.
-7. End `threadsift bookmarks: <added> added, <known> known, <refused> refused`, or, when the stop was 20 pages, `threadsift bookmarks: 20 pages read, say "import all my bookmarks"`. A sync reads at most 2,000 bookmarks, so the owner runs Import all when the list is longer.
-8. `budget-spent`: the cursor stays as it was. When `~/threadsift/state/alerted-budget-spent` is missing, create it and wake the owner once: "I stopped the scheduled X bookmark sync because the next batch has more new links than the agent token’s remaining daily budget. Unsent bookmarks stay on X. On the next scheduled sync, I’ll start from the top and skip saved links. The budget resets at midnight UTC. If even the full budget can’t fit the batch, go to Agent tokens in Settings to raise the Daily budget or switch to a token without one." End `threadsift bookmarks: budget-spent after <added> added`. `invalid`, `too-large`, `unauthorized`, `forbidden`, `unreachable`, `failed`, `bad-input` and `not-configured` also end the run: `threadsift bookmarks: <word>`. The cursor stays as it was after each of them, except that `unreachable` or `failed` after the marker write in step 6 can follow a call whose cursor the Instance saved. Never retry inside the run; the next run goes on.
+7. Run `rm -f ~/threadsift/state/alerted-budget-spent` so a later budget stop alerts the owner again. End `threadsift bookmarks: <added> added, <known> known, <refused> refused`, or, when the stop was 20 pages, `threadsift bookmarks: 20 pages read, say "import all my bookmarks"`. A sync reads at most 2,000 bookmarks, so the owner runs Import all when the list is longer.
+8. `budget-spent`: the cursor stays as it was. When `~/threadsift/state/alerted-budget-spent` is missing, create it and wake the owner once: "I stopped the X bookmark sync because the next batch has more new links than the agent token’s remaining daily budget. Unsent bookmarks stay on X. I’ll start from the top and skip saved links on the next sync. The budget resets at midnight UTC. If even the full budget can’t fit the batch, raise or remove the Daily budget in Settings under Agent tokens." End `threadsift bookmarks: budget-spent after <added> added`. `invalid`, `too-large`, `unauthorized`, `forbidden`, `unreachable`, `failed`, `bad-input` and `not-configured` also end the run: `threadsift bookmarks: <word>`. The cursor stays as it was after each of them, except that `unreachable` or `failed` after the marker write in step 6 can follow a call whose cursor the Instance saved. Never retry inside the run; the next run goes on.
 ### Import all
-When the owner asks to import all their bookmarks, first say to the owner:
+When the owner asks to import all their bookmarks, first send these paragraphs as plain text:
 
 ```text
-I’m starting the import now. I’ll read your whole X bookmarks list and skip folders.
+I’m starting the import of your X bookmarks now. I’ll read the whole list and skip folders.
 
-New links are added first. Threads are read later by the X reader selected in Settings > X posts > Read X links with. Large imports can take days.
+New links are added first. Threads are read later only if the X reader chosen in Settings under X posts (Read X links with) is available. Otherwise, the links stay saved as links. Large imports can take days.
 
-If the next batch exceeds the agent token’s remaining daily budget for new items, the import stops. You can ask "import all my bookmarks" again after the budget resets or is raised. Links already in the library are skipped.
+If the next batch exceeds the agent token’s remaining daily budget for new items, the import stops. Ask "import all my bookmarks" again after the budget resets, or after you raise or remove Daily budget in Settings under Agent tokens. Links already in the library are skipped.
 ```
 
 Start with a fresh run mark and `threadsift.sh bookmarks-cursor <hex1>`. Read every page to the end of the list. Write just its ids to a fresh file and run `threadsift.sh bookmarks-send ~/threadsift/tmp/bookmarks-<hex2>.json all <hex1>`. This sends the whole page and returns the counts followed by `more`. On an empty first page, end `threadsift import: 0 added, 0 known, 0 refused` without finishing. Otherwise, after the last page, run `mark` again. Write only the first id of the first page to a file named with this new mark and pass that file to `threadsift.sh bookmarks-send <file> cursor all`. On success, run `threadsift.sh bookmarks-finish <hex1>`.
-End `threadsift import: <added> added, <known> known, <refused> refused`. When `bookmarks-finish` prints a word other than `ok`, the import still ended cleanly: end the same line followed by `, sync cursor not stored: <word>`. On `budget-spent`, send nothing more and set no cursor: end `threadsift import: budget-spent after <added> added` and tell the owner in the reply:
+End `threadsift import: <added> added, <known> known, <refused> refused`. When `bookmarks-finish` prints a word other than `ok`, the import still ended cleanly: end the same line followed by `, sync cursor not stored: <word>`. On `budget-spent`, send nothing more and set no cursor: end `threadsift import: budget-spent after <added> added` and reply with these paragraphs as plain text:
 
 ```text
-I stopped the X bookmarks import because the next batch has more new links than the agent token’s remaining daily budget. Unsent bookmarks stay on X. I won’t restart the import on my own.
+I stopped the X bookmark import because the next batch has more new links than the agent token’s remaining daily budget. Unsent bookmarks stay on X. The import won’t restart on its own.
 
-Say "import all my bookmarks" again after the daily budget resets at midnight UTC, or after you raise it in Settings under Agent tokens or switch to a token without one. I’ll start at the top and skip saved links. A batch with more new links than the full daily budget still can’t go through after the reset.
+After midnight UTC, or once you raise or remove the daily budget in Settings under Agent tokens, say "import all my bookmarks" again. I’ll start at the top and skip links already saved. A batch with more new links than the full daily budget still can’t go through after the midnight reset.
 ```
 
 On `invalid`, `too-large`, `unauthorized`, `forbidden`, `unreachable`, `failed`, `bad-input` or `not-configured`, end `threadsift import: <word>` and set no cursor. Bookmark folders are not imported.

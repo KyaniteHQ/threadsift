@@ -135,7 +135,7 @@ Open Settings, find Grok Bot, paste the routine's webhook address and key, press
 
 In Settings, X posts, choose Auto (the default), Grok Bot or X API (paid). On the container you can also choose the grok CLI. The Auto line names the reader it would use now and explains why. Auto sends a pasted link to the saved bot when its settings can send. Otherwise the container fetches it with the grok CLI when the CLI is installed, whether or not it is signed in. Otherwise Threadsift reads it through the X API when an X API Bearer token is saved, which can spend the owner's X API credit. Auto does not move on to the X API after the CLI fails. With no reader available, the link stays a Link-only Item. [Fetchers](../architecture/fetchers.md), X, holds the rules of each choice.
 
-When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. The grok CLI reads threads without using that allowance. X does not publish limits for the bot’s bookmark tools.
+When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. The grok CLI reads threads without using that allowance. X does not publish limits for the bot's bookmark tools.
 
 To use the paid reader, follow [Add an X API Bearer token](x-api-token.md) to review the developer account risk, set spend limits and save the token.
 

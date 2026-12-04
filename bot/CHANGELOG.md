@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- When the Daily budget stops a bookmark sync, the alert explains what happens at the next scheduled sync. A manual Import has its own reply with the command to continue. The opening Import message explains the steps in short paragraphs. The Providers guide gives the X archive search limits.
+- When the Daily budget stops a bookmark sync, the alert explains what happens on the next sync. After a successful sync, a later budget stop alerts you again. A manual Import has its own reply with the command to continue. The opening Import message explains the steps in short paragraphs. The Providers guide gives the X archive search limits.
 
 ## bot-v16
 
