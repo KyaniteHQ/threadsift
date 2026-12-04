@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { CARD_TITLES } from "../web/src/text.ts";
-import { emptyLibraryLayout, mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
+import { mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { type TopicCase, openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
@@ -15,7 +15,7 @@ import {
   retryStaleReader,
 } from "./reader-flows.ts";
 import { noReaderWithoutMatches, pasteLink, readSavedPage } from "./saved-page-flow.ts";
-import { screenSteps } from "./screen-steps.ts";
+import { emptyScreenSteps, screenSteps } from "./screen-steps.ts";
 
 const X_LINK = "https://x.com/someone/status/1234567890";
 
@@ -99,8 +99,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   await test.step("every answer tells search engines not to list the Instance, and the app page carries its security headers on / and on a deep address", () =>
     expectAnswerHeaders(page));
   await test.step("set up the owner with the setup code", () => setUp(page));
-  await test.step("choose Grid and List while the library is empty, and see the empty library and the empty Index, Highlights, Proposals and Log pages keep the wordmark, the last button and one content line", () =>
-    emptyLibraryLayout(page));
+  await emptyScreenSteps(page, browser);
   await test.step("sign out and sign in again", () => signOutAndIn(page));
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
     pasteXLink(page));
@@ -113,7 +112,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     readSavedPage(page, ARTICLE));
   await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, and clearing the search brings the same Item back at the same address", () =>
     noReaderWithoutMatches(page, ARTICLE));
-  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion animates nothing", () =>
+  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion cross-fades in place", () =>
     readerMotion(page));
   await test.step("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were", () =>
     refusedWhileRestoreHolds(page));

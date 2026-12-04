@@ -70,7 +70,7 @@ export function shownStatus({
   if (status === "processing") return { status, reason: null, digestOutcome, retry: null };
 
   if (digestOutcome !== "failed") {
-    if (!digestSource && isXFetchRetryNote(xNote))
+    if (isXFetchRetryNote(xNote) && (!digestSource || xNote === "bot-timed-out"))
       return { status, reason: null, retry: "paste", xNote, digestOutcome: "none" };
     return { status, reason: null, retry: null, digestOutcome: "none" };
   }

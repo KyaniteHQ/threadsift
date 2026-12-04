@@ -82,7 +82,6 @@ export const RESET = {
   missing: "This instance has no reset code. Set PASSWORD_RESET_CODE first.",
   short: `This instance’s reset code is shorter than ${RESET_CODE_MIN} characters. Set a longer one.`,
   used: "That reset code was already used. Set a new one in this instance’s configuration.",
-  noOwner: "This instance has no owner yet. There is no password to reset.",
   failed: "Couldn’t reset your password. Try again.",
 } as const;
 
@@ -121,7 +120,8 @@ export const SETTINGS = {
   scopeHintReddit:
     "Connects and disconnects your Reddit account for the browser extension. A token can never read the session back.",
   scopesRequired: "Select at least one scope.",
-  scopesNone: "unreadable (no access)",
+  scopesNone:
+    "This agent token has no access because its scopes can’t be read. Revoke it and create a replacement.",
   scopesMeta: "scopes: {scopes}",
   createToken: "Create token",
   creatingToken: "Creating…",

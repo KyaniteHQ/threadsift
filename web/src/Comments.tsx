@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useRef } from "react";
 
 import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
@@ -6,10 +6,11 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { COMMENTS_TITLE, CONTEXT_LABEL, STUB_TEXTS } from "../../src/core/contract/reader-text.ts";
 import { KeptComment } from "./KeptComment.tsx";
 import { LoadComments } from "./LoadComments.tsx";
-import { PlaceLink } from "./PlaceLink.tsx";
 import { type CommentsSection, commentsSectionOf } from "./reader-sections.ts";
 import { countLabel, isSameHandle } from "./reader-text.ts";
+import { CommentNote } from "./ReaderNote.tsx";
 import { type Branch, useCommentPages } from "./use-comment-pages.ts";
+import type { RetryOpened } from "./use-list-actions.ts";
 
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
@@ -97,22 +98,38 @@ function Branches({
 
 function CommentTree({
   item,
-  section: { counts, note, needsProvider },
+  section: { counts, note, action },
+  announce,
+  tryAgain,
   nodes,
   id,
-}: Readonly<{ item: Item; section: CommentsSection; nodes: readonly CommentNode[]; id: string }>) {
+}: Readonly<{
+  item: Item;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  section: CommentsSection;
+  nodes: readonly CommentNode[];
+  id: string;
+}>) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const { branches, load } = useCommentPages(nodes, item.id);
 
   return (
     <section id={id} className="rd-comments">
       <div className="rd-sec-h">
-        <h3 className="rd-h" tabIndex={-1}>
+        <h3 ref={heading} className="rd-h" tabIndex={-1}>
           {COMMENTS_TITLE}
         </h3>
         {counts === null ? null : <p className="rd-count">{countLabel(counts, "heading")}</p>}
       </div>
-      {note === null ? null : <p className="rd-note">{note}</p>}
-      {needsProvider ? <PlaceLink to="ai-settings" /> : null}
+      <CommentNote
+        item={item}
+        note={note}
+        action={action}
+        heading={heading}
+        announce={announce}
+        tryAgain={tryAgain}
+      />
       {branches.length === 0 ? null : (
         <Branches load={load} branches={branches} owner={item} first />
       )}
@@ -130,8 +147,16 @@ export function drawsCommentText(comments: Readonly<ItemDetail["comments"]>): bo
 export function Comments({
   item,
   detail,
+  announce,
+  tryAgain,
   id,
-}: Readonly<{ item: Item; detail: ItemDetail; id: string }>) {
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  id: string;
+}>) {
   const section = commentsSectionOf(detail.comments.view);
 
   return section === null ? null : (
@@ -139,6 +164,8 @@ export function Comments({
       key={item.id}
       item={item}
       section={section}
+      tryAgain={tryAgain}
+      announce={announce}
       nodes={detail.comments.nodes}
       id={id}
     />

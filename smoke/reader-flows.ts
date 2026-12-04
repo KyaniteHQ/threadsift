@@ -18,7 +18,7 @@ import {
   THREAD_LINK,
   THREAD_TITLE,
 } from "./reader-items.ts";
-import { MOTION_ITEM, checkGridSheet, motionOf, watchMotion } from "./reader-motion-flow.ts";
+import { MOTION_ITEM, checkGridMotion } from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -186,51 +186,15 @@ export async function retryStaleReader(page: Page): Promise<void> {
 export async function readerMotion(page: Page): Promise<void> {
   const id = await savedItem(page.request, MOTION_ITEM);
   const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
-  const shared = [[`lib-item-${String(id)}`]];
   const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
 
-  await page.addInitScript(watchMotion);
   await page.evaluate(
     ([key, value]) => {
       localStorage.setItem(key, value);
     },
     [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
-  await page.goto("/");
-
-  const opened = await motionOf(page, () => card.click(), 1);
-  const escaped = await motionOf(page, () => page.keyboard.press("Escape"), 0);
-  await motionOf(page, () => card.click(), 1);
-  const backed = await motionOf(
-    page,
-    async () => {
-      await page.goBack();
-    },
-    0,
-  );
-
-  expect(
-    opened.map((run) => run.moved),
-    "the open grows only this Item's card",
-  ).toEqual(shared);
-  expect(
-    escaped.map((run) => run.moved),
-    "Escape runs the Reader back into it",
-  ).toEqual(shared);
-  expect(
-    backed.map((run) => run.moved),
-    "Back runs the Reader back into it",
-  ).toEqual(shared);
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const reduced = await motionOf(page, () => card.click(), 1);
-  await checkGridSheet(page, id, card);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-
-  expect(
-    reduced.map((run) => run.changing),
-    "reduced motion animates nothing",
-  ).toEqual([0]);
+  await checkGridMotion(page, id, card);
 
   await page.evaluate(
     ([key, value]) => {

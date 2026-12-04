@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { LOGIN } from "../../web/src/access-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
@@ -73,9 +73,57 @@ export const focusInReaderBar: Steps = (page, tools) => {
   ]);
 };
 
+function confirmationPresses(section: Locator, label: string): readonly Press[] {
+  const confirm = section
+    .locator("fieldset")
+    .filter({ has: section.page().getByRole("button", { name: label, exact: true }) });
+  return [
+    [
+      `open ${label}`,
+      async () => {
+        await button(section, label).click();
+        await button(confirm, "Cancel").waitFor();
+      },
+    ],
+    [
+      `cancel ${label}`,
+      async () => {
+        await button(confirm, "Cancel").click();
+        await confirm.waitFor({ state: "detached" });
+        await button(section, label).waitFor();
+      },
+    ],
+  ];
+}
+
+function modelRetryPresses(page: Page): readonly Press[] {
+  const ai = page.locator("#ai");
+  return [
+    [
+      "AI Save with the saved values",
+      async () => {
+        await page.route(
+          "**/api/settings/ai/models",
+          (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }),
+          { times: 1 },
+        );
+        await button(ai, "Save").click();
+      },
+    ],
+    [
+      "Model list Try again",
+      async () => {
+        await button(ai, "Try again").click();
+        await ai.getByRole("radiogroup", { name: "Model", exact: true }).waitFor();
+      },
+    ],
+  ];
+}
+
 export const settingsActions: Steps = (page, tools) => {
   const main = page.getByRole("main");
   const sections = page.getByRole("navigation", { name: "Settings sections" });
+  const password = page.locator("#password");
   const provider = main.getByRole("combobox", { name: "Provider" });
   const jump: readonly Press[] = tools.phone
     ? [["Jump to section", () => button(page, "Jump to section").click()]]
@@ -84,21 +132,25 @@ export const settingsActions: Steps = (page, tools) => {
   return inTurn(page, tools, [
     ...jump,
     ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
-    ["Save token with no token", () => button(main, "Save token").click()],
+    ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
     ["Copy a command", () => button(main, "Copy").first().click()],
-    ["Change password with empty fields", () => button(main, "Change password").click()],
+    ["Change password with empty fields", () => button(password, "Change password").click()],
     [
       "new passwords that differ",
       async () => {
-        await main.getByRole("textbox", { name: "New password" }).fill("a-made-up-passphrase-1");
-        await main
-          .getByRole("textbox", { name: "Confirm password" })
+        await password
+          .getByLabel("Current password", { exact: true })
+          .fill("a-made-up-current-passphrase");
+        await password.getByLabel("New password", { exact: true }).fill("a-made-up-passphrase-1");
+        await password
+          .getByLabel("Confirm password", { exact: true })
           .fill("a-made-up-passphrase-2");
-        await button(main, "Change password").click();
+        await button(password, "Change password").click();
       },
     ],
-    ["AI Save with the saved values", () => button(page.locator("#ai"), "Save").click()],
-    ["Model list Try again", () => button(main, "Try again").first().click()],
+    ...confirmationPresses(password, "Sign out of every browser"),
+    ...confirmationPresses(page.locator("#tokens"), "Revoke all tokens"),
+    ...modelRetryPresses(page),
     ["Provider Anthropic", select(provider, { label: "Anthropic" })],
     ["Provider OpenAI-compatible URL", select(provider, { label: "OpenAI-compatible URL" })],
     ...jump,

@@ -1,12 +1,11 @@
 import { z } from "zod";
 
-const X_FETCH_RETRY_NOTES = ["cli-failed", "x-unconfirmed"] as const;
+const X_FETCH_RETRY_NOTES = ["bot-timed-out", "cli-failed", "x-unconfirmed"] as const;
 
 export const X_READ_NOTES = [
   "bot-not-set-up",
   "bot-key-unopened",
   "bot-address-refused",
-  "bot-timed-out",
   "bot-failed",
   "bot-unavailable",
   "cli-not-installed",

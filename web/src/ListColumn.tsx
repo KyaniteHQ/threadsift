@@ -28,9 +28,12 @@ function LibraryList({
     <main ref={listPane} id={id} className="list" tabIndex={-1}>
       <RetryNotice failed={actions.lookupFailed} text={LOAD_FAILED} action={actions.lookAgain} />
       <RetryNotice
-        failed={library.list.status === "failed"}
+        failed={
+          library.list.status === "failed" ||
+          (library.list.status === "ready" && library.list.more === "reload-failed")
+        }
         text={LOAD_FAILED}
-        action={actions.retryAndKeepPlace}
+        action={library.list.status === "ready" ? library.reloadList : actions.retryAndKeepPlace}
       />
       <ListBody
         list={library.list}
@@ -64,7 +67,7 @@ function LibrarySide({
       id={id}
       look={look}
       counts={view.counts}
-      loading={library.list.status === "loading"}
+      loading={library.list.status === "loading" && !view.empty}
       filters={library.filters}
       choose={library.choose}
       clearChosen={library.clearChosen}
@@ -98,6 +101,7 @@ export function ListColumn({
       <LibrarySide view={view} look={look} arrived={arrived} id={panes.ids.rail} />
       <PaneSplitOf panes={panes} pane="rail" />
       <ListTools
+        empty={view.empty}
         list={library.list}
         filters={library.filters}
         query={library.query}

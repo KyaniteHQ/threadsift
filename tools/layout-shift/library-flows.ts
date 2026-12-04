@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { z } from "zod";
 
 import { sequence } from "../readme-images/sequence.ts";
+import { measureLookApply } from "./look-apply.ts";
 import { type Press, type Steps, button, choose, inTurn, select, wait } from "./presses.ts";
 
 const ItemsSchema = z.object({ items: z.array(z.looseObject({ id: z.number() })) });
@@ -157,18 +158,33 @@ export const changeLook =
       ["open Look settings", () => button(page.locator(opener), "Look settings").click()],
       pick("Text size", "Large"),
       pick("Text width", "Wide"),
+      pick("Hyphenation", "On"),
+      pick("Justification", "On"),
       pick("Density", "Comfortable"),
       pick("Card images", "Off"),
       pick("Theme", "Dark"),
       pick("Accent", "Cobalt"),
       [
         "Font Workbench",
-        select(panel.getByRole("combobox", { name: "Font" }), {
-          label: "Commit Mono + Schibsted Grotesk",
-        }),
+        () =>
+          measureLookApply(
+            page,
+            tools,
+            "font",
+            "workbench",
+            select(panel.getByRole("combobox", { name: "Font" }), {
+              label: "Commit Mono + Schibsted Grotesk",
+            }),
+          ),
       ],
       wait(page, 3000),
-      pick("Style", "Broadsheet"),
+      [
+        "Style Broadsheet",
+        () =>
+          measureLookApply(page, tools, "style", "broadsheet", () =>
+            choose(panel, "Style", "Broadsheet"),
+          ),
+      ],
       wait(page, 3000),
       ["Reset look", () => button(panel, "Reset look").click()],
       pick("Theme", "Light"),

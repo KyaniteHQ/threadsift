@@ -13,7 +13,7 @@
 
    The app's root carries every attribute, built from the settings table:
    data-layout, data-style, data-theme, data-font, data-size,
-   data-width, data-density, data-accent and
+   data-width, data-hyphenation, data-justify, data-density, data-accent and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, width and Sheet expansion) and data-bp (every width
    band the app is under: "narrow medium wide full" at 600px). While a List
@@ -110,7 +110,7 @@
   --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 600; --brand-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
   --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
   --avatar: 40px;
@@ -201,6 +201,14 @@
 :root, [data-width] { --chars: 62; }
 [data-width="narrow"] { --chars: 56; }
 [data-width="wide"] { --chars: 68; }
+
+/* plain: off */
+:root, [data-hyphenation] { --post-hyphens: manual; }
+[data-hyphenation="on"] { --post-hyphens: auto; }
+
+/* plain: off */
+:root, [data-justify] { --post-align: start; }
+[data-justify="on"] { --post-align: justify; }
 
 /* Density: list spacing (--k multiplies the list's vertical spacing) and list
    text only, before Text size scales it (--t-body-base, --t-title-base). Reader text never

@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import { KEY_POINTS_LABEL, SUMMARY_LABEL } from "../../src/core/contract/reader-text.ts";
 import { keyed } from "./keyed.ts";
+import { DIGEST_PENDING } from "./reader-text.ts";
 import { Tags } from "./Tags.tsx";
 import { TopicLink } from "./TopicLink.tsx";
 
@@ -42,5 +43,15 @@ export function ReaderSummary({
         ))}
       </ul>
     </aside>
+  );
+}
+
+export function DigestWait() {
+  return (
+    <div className="rd-wait">
+      <p className="label">{SUMMARY_LABEL}</p>
+      <p className="rd-note">{DIGEST_PENDING}</p>
+      <i className="rd-wait-line" aria-hidden="true" />
+    </div>
   );
 }

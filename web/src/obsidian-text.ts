@@ -55,7 +55,10 @@ export const OBSIDIAN_TEXT = {
   verifyFailed: "Couldn’t verify the vault mirror settings. Try again.",
   removeFailed:
     "Couldn’t confirm whether the vault mirror settings were removed. Reload the page to check, or try again.",
-  invalid: "The repository, branch or token isn’t valid. Check them and try again.",
+  invalidRepository: "Enter the repository as owner/repo.",
+  invalidBranch: "Enter a valid Git branch name.",
+  invalidToken: "Enter a valid GitHub token.",
+  folderRefused: "Threadsift can’t use vault folder {folder}.",
   wrongToken: "GitHub rejected the token. Check it and try again.",
   notFound:
     "GitHub couldn’t find that repository or branch with this token. Check the repository name, branch name and which repositories the token can access.",

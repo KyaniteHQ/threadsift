@@ -102,7 +102,15 @@ export function ReaderContent({
     >
       <Agent item={item} detail={detail} summaryId={ids.summary} tryAgain={tryAgain} />
       <XAttributionScope value={attribution}>
-        <Original item={item} detail={detail} now={now} ids={ids} onHeadings={side.report} />
+        <Original
+          announce={announce}
+          tryAgain={tryAgain}
+          item={item}
+          detail={detail}
+          now={now}
+          ids={ids}
+          onHeadings={side.report}
+        />
       </XAttributionScope>
       <ReaderSideContent item={item} detail={detail} side={side} ids={ids} />
     </HighlightsProvider>

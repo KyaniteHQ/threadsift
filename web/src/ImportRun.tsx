@@ -56,14 +56,14 @@ function Meter({ progress, total }: Readonly<{ progress: Progress; total: number
 function progressOf(run: RunState): Progress | null {
   if (run.phase === "running") return run.progress;
 
-  return run.phase === "ended" && run.outcome.ending !== "complete" ? run.outcome : null;
+  return run.phase === "ended" && run.outcome.ending.kind !== "complete" ? run.outcome : null;
 }
 
 function alertOf(check: Check, run: RunState, total: number): string | null {
   if (run.phase === "ended") {
     const { ending, done } = run.outcome;
 
-    return ending === "finished" || ending === "complete" || ending === "stopped"
+    return ending.kind === "finished" || ending.kind === "complete" || ending.kind === "stopped"
       ? null
       : failedLabel(ending, done, total);
   }
@@ -78,11 +78,11 @@ function resumeLine(resume: Resume, total: number): string | null {
 }
 
 function endedLine({ ending, done }: Readonly<Outcome>, total: number): string | null {
-  if (ending === "finished") return IMPORT.finished;
+  if (ending.kind === "finished") return IMPORT.finished;
 
-  if (ending === "complete") return IMPORT.resumeComplete;
+  if (ending.kind === "complete") return IMPORT.resumeComplete;
 
-  return ending === "stopped" ? stoppedLabel(done, total) : null;
+  return ending.kind === "stopped" ? stoppedLabel(done, total) : null;
 }
 
 function lineOf(check: Check, run: RunState, total: number): string | null {
@@ -132,7 +132,7 @@ function readyAction(
 ): Action {
   if (run.phase === "ended") {
     const { ending, seen, counts, uncounted } = run.outcome;
-    const again = ending === "finished" || ending === "complete";
+    const again = ending.kind === "finished" || ending.kind === "complete";
 
     return {
       label: again ? IMPORT.again : IMPORT.resume,

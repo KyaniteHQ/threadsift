@@ -1,23 +1,36 @@
 import {
   type Browser,
   type BrowserContext,
+  type CDPSession,
   type Locator,
   type Page,
   expect,
 } from "@playwright/test";
 
-import { NOTICES } from "../web/src/text.ts";
+import { EMPTY_LIST, NOTICES } from "../web/src/text.ts";
 import { watchContext } from "./document-checks.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { pasteLink } from "./saved-page-flow.ts";
-import { PHONE } from "./screen-checks.ts";
+import { PHONE, pickLayout } from "./screen-checks.ts";
 
-export const SLOW_4G = {
+const SLOW_4G = {
   offline: false,
   latency: 562.5,
   downloadThroughput: 180_000,
   uploadThroughput: 84_375,
 };
+
+export async function withSlowNetwork(page: Page, run: (session: CDPSession) => Promise<void>) {
+  const network = await page.context().newCDPSession(page);
+  try {
+    await network.send("Network.enable");
+    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await network.send("Network.emulateNetworkConditions", SLOW_4G);
+    await run(network);
+  } finally {
+    await network.detach();
+  }
+}
 
 const LIMIT = 0.001;
 
@@ -84,7 +97,11 @@ async function addressOf(link: Locator, expected: RegExp): Promise<string> {
   return address;
 }
 
-export async function noLayoutShift(page: Page, browser: Browser): Promise<void> {
+async function onSlowPhone(
+  page: Page,
+  browser: Browser,
+  run: (phone: Page, shiftsOn: ShiftsOn) => Promise<void>,
+): Promise<void> {
   const context = await browser.newContext({
     baseURL: new URL(page.url()).origin,
     storageState: { cookies: await page.context().cookies(), origins: [] },
@@ -95,15 +112,33 @@ export async function noLayoutShift(page: Page, browser: Browser): Promise<void>
     const expectNoViolations = await watchContext(context);
     const shiftsOn = await watchShifts(context);
     const phone = await context.newPage();
-    const network = await context.newCDPSession(phone);
+    await withSlowNetwork(phone, async () => {
+      await phone.goto("/");
+      await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
+      await run(phone, shiftsOn);
+      await expectNoViolations(phone);
+    });
+  } finally {
+    await context.close();
+  }
+}
 
-    await network.send("Network.enable");
-    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
-    await network.send("Network.emulateNetworkConditions", SLOW_4G);
-    await phone.goto("/");
-    await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
+export async function emptyLibraryShifts(page: Page, browser: Browser): Promise<void> {
+  await onSlowPhone(page, browser, async (phone, shiftsOn) => {
+    const firstRun = phone.getByRole("heading", { name: EMPTY_LIST.heading });
+    const list = await shiftsOn(phone, "empty List", firstRun);
+    await pickLayout(phone, "Grid", "grid");
+    expect(await shiftsOn(phone, "choose Grid", firstRun)).toEqual([]);
+    await phone.reload();
+    await expect(phone.locator(".app")).toHaveAttribute("data-layout", "grid");
+    const grid = await shiftsOn(phone, "empty Grid", firstRun);
+    expect([...list, ...grid]).toEqual([]);
+  });
+}
 
-    const library = await shiftsOn(phone, "library", phone.locator("article.it"));
+export async function populatedLibraryShifts(page: Page, browser: Browser): Promise<void> {
+  await onSlowPhone(page, browser, async (phone, shiftsOn) => {
+    const items = await shiftsOn(phone, "library", phone.locator("article.it"));
     const item = await addressOf(phone.locator("article.it a.it-open").first(), /^\/items\/\d+$/u);
     const paste = await shiftsOn(phone, "refused Paste", await refusedPaste(phone));
 
@@ -127,9 +162,6 @@ export async function noLayoutShift(page: Page, browser: Browser): Promise<void>
 
     const reader = await shiftsOn(phone, "Reader", phone.locator(".rd-nt"));
 
-    expect([...library, ...paste, ...index, ...topic, ...settings, ...reader]).toEqual([]);
-    await expectNoViolations(phone);
-  } finally {
-    await context.close();
-  }
+    expect([...items, ...paste, ...index, ...topic, ...settings, ...reader]).toEqual([]);
+  });
 }

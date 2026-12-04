@@ -13,6 +13,11 @@ const ACCENTS = [
   { id: "teal", label: "Teal" },
 ] as const;
 
+const OFF_ON = [
+  { id: "off", label: "Off" },
+  { id: "on", label: "On" },
+] as const;
+
 export interface Option {
   readonly id: string;
   readonly label: string;
@@ -135,6 +140,24 @@ export const SETTINGS = [
       { id: "medium", label: "Medium" },
       { id: "wide", label: "Wide" },
     ],
+  }),
+  setting({
+    key: "hyphenation",
+    label: "Hyphenation",
+    attribute: "data-hyphenation",
+    kind: "segments",
+    look: true,
+    default: "off",
+    options: OFF_ON,
+  }),
+  setting({
+    key: "justify",
+    label: "Justification",
+    attribute: "data-justify",
+    kind: "segments",
+    look: true,
+    default: "off",
+    options: OFF_ON,
   }),
   setting({
     key: "density",

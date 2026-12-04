@@ -30,6 +30,7 @@ const AiExecutionRefusalSchema = z.enum([
   "unreachable",
   "timeout",
   "refused",
+  "redirected",
   "provider-busy",
   "not-configured",
   "cli-not-started",
@@ -101,6 +102,7 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
     case "declined":
     case "cut-off":
     case "refused":
+    case "redirected":
     case "provider-unavailable":
     case "key-needed":
     case "not-configured":

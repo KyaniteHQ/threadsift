@@ -1,4 +1,13 @@
-import { type RefObject, memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type RefObject,
+  type SyntheticEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
@@ -10,6 +19,7 @@ import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
+import { SharedTitle } from "./SharedItem.tsx";
 
 function rowClasses(item: Readonly<ListItem>, isOpen: boolean): string {
   return [
@@ -31,6 +41,8 @@ function shownImage(
   return wanted && image !== null && image.url !== broken ? image : null;
 }
 
+const SMALL_PICTURE_LONG_SIDE = 600;
+
 function CardImage({
   image,
   eager,
@@ -40,6 +52,24 @@ function CardImage({
   eager: boolean;
   broke: (url: string) => void;
 }>) {
+  const [fit, setFit] = useState<"whole" | "crop" | null>(null);
+  const measure = useCallback(
+    (
+      node: Readonly<Pick<HTMLImageElement, "complete" | "naturalWidth" | "naturalHeight">> | null,
+    ) => {
+      if (node !== null && node.complete && node.naturalWidth > 0) {
+        const longSide = Math.max(node.naturalWidth, node.naturalHeight);
+        setFit(longSide <= SMALL_PICTURE_LONG_SIDE ? "whole" : "crop");
+      }
+    },
+    [],
+  );
+  const loaded = useCallback(
+    ({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
+      measure(currentTarget);
+    },
+    [measure],
+  );
   const fail = useCallback(() => {
     broke(image.url);
   }, [broke, image.url]);
@@ -48,6 +78,9 @@ function CardImage({
     <div className="it-media">
       <img
         className="pic"
+        ref={measure}
+        data-fit={fit ?? "pending"}
+        onLoad={loaded}
         src={image.url}
         alt={image.alt}
         loading={eager ? "eager" : "lazy"}
@@ -108,19 +141,28 @@ function RowTitle({
   const title = item.digestTitle ?? item.title;
 
   return (
-    <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
-      <a
-        ref={link}
-        id={ids.open}
-        className="it-open"
-        aria-labelledby={linkName(ids)}
-        href={itemPath(item.id)}
-        aria-current={isOpen ? "true" : undefined}
-        onClick={choose}
-      >
-        {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
-      </a>
-    </h2>
+    <div className="it-heading">
+      <SharedTitle>
+        <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
+          <a
+            ref={link}
+            id={ids.open}
+            className="it-open"
+            aria-labelledby={linkName(ids)}
+            href={itemPath(item.id)}
+            aria-current={isOpen ? "true" : undefined}
+            onClick={choose}
+          >
+            {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
+          </a>
+        </h2>
+      </SharedTitle>
+      {item.highlightLine !== null && (
+        <p className="it-highlight" dir="auto">
+          {item.highlightLine}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -168,7 +210,7 @@ export const ItemRow = memo(function ItemRow({
       {image === null ? (
         cardImages && <ItemCover item={item} layout={layout} />
       ) : (
-        <CardImage image={image} eager={eager} broke={setBroken} />
+        <CardImage key={image.url} image={image} eager={eager} broke={setBroken} />
       )}
       <Status item={item} now={now} ids={ids} tryAgain={tryAgain} />
     </article>

@@ -60,7 +60,9 @@ async function call(
   return reply.kind === "failed" ? "unreachable" : stateOf(reply.response);
 }
 
-type Cookie = { readonly value: string } | { readonly state: "signed-out" | "failed" };
+type Cookie =
+  | { readonly value: string }
+  | { readonly state: "signed-out" | "multiple-sessions" | "failed" };
 
 async function sessionCookie(): Promise<Cookie> {
   try {
@@ -69,7 +71,9 @@ async function sessionCookie(): Promise<Cookie> {
 
     if (found.length === 0) return { state: "signed-out" };
 
-    return found.length === 1 && only !== undefined ? { value: only.value } : { state: "failed" };
+    return found.length === 1 && only !== undefined
+      ? { value: only.value }
+      : { state: "multiple-sessions" };
   } catch (cause) {
     logFailure("reddit-cookie-failed", cause);
 

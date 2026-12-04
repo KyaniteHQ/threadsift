@@ -2,7 +2,7 @@ import { type ChangeEvent, type RefObject, useCallback, useMemo, useRef, useStat
 
 import type { ModelOption, UnsetModel } from "../../src/core/contract/ai-settings-contract.ts";
 import { isCliProvider } from "../../src/core/contract/provider-families.ts";
-import { AI_TEXT } from "./ai-text.ts";
+import { AI_TEXT, redirectText } from "./ai-text.ts";
 import { type Choice, ChoiceList } from "./ChoiceList.tsx";
 import { filled } from "./filled.ts";
 import { type FieldStatus, FormField, joined } from "./FormField.tsx";
@@ -31,7 +31,10 @@ const STATE_TEXT = {
   empty: AI_TEXT.modelsEmpty,
   refused: AI_TEXT.modelsRefused,
   failed: AI_TEXT.modelsFailed,
-} as const satisfies Record<Extract<ListView, { readonly kind: "unlisted" }>["reason"], string>;
+} as const satisfies Record<
+  Exclude<Extract<ListView, { readonly kind: "unlisted" }>["reason"], "redirected">,
+  string
+>;
 
 const RETRYABLE: ReadonlySet<string> = new Set(["unreachable", "failed"]);
 
@@ -43,12 +46,12 @@ interface PickerProps {
   readonly help: string | undefined;
 }
 
-function statusOf(view: ListView, retry: () => void): FieldStatus {
+function statusOf(view: ListView, provider: Fields["provider"], retry: () => void): FieldStatus {
   if (view.kind === "loading") return { text: AI_TEXT.modelsLoading, kind: "loading" };
 
   if (view.kind !== "unlisted") return { text: "", kind: "note" };
 
-  const text = STATE_TEXT[view.reason];
+  const text = view.reason === "redirected" ? redirectText(provider) : STATE_TEXT[view.reason];
 
   if (!RETRYABLE.has(view.reason)) return { text, kind: "stopped" };
 
@@ -223,7 +226,8 @@ export function ModelPicker(props: PickerProps) {
         kind={kind}
         marked={marked}
         help={help}
-        status={statusOf(view, tryAgain)}
+        statusAfterInput
+        status={statusOf(view, fields.provider, tryAgain)}
       />
     );
 

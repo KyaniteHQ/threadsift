@@ -1,31 +1,9 @@
 import { z } from "zod";
 
+import { CommentNodeSchema, type CommentNode } from "./comment-node.ts";
 import type { DigestOutcome } from "./item-contract.ts";
 import type { COMMENT_KINDS } from "./reddit-contract.ts";
 import { WholeCount } from "./whole-count.ts";
-
-const Place = {
-  id: z.string(),
-  parentId: z.string().nullable(),
-  depth: WholeCount,
-};
-
-const CommentNodeSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("comment"),
-    ...Place,
-    author: z.string().nullable(),
-    body: z.string(),
-    score: z.number().int().nullable(),
-    postedAt: z.number().int().nullable(),
-  }),
-  z.object({
-    kind: z.literal("stub"),
-    ...Place,
-    reason: z.enum(["dropped", "not-kept", "not-saved"]),
-  }),
-  z.object({ kind: z.literal("more"), ...Place }),
-]);
 
 const UnfilteredCauseSchema = z.enum([
   "pending",
@@ -49,11 +27,19 @@ export type CommentCount = z.infer<typeof CommentCountSchema>;
 const ViewSchema = z.discriminatedUnion("filter", [
   z.object({ filter: z.literal("absent") }),
   z.object({ filter: z.literal("removed") }),
-  z.object({
-    filter: z.literal("unfiltered"),
-    cause: UnfilteredCauseSchema,
-    count: CommentCountSchema,
-  }),
+  z
+    .object({
+      filter: z.literal("unfiltered"),
+      cause: UnfilteredCauseSchema,
+      action: z.enum(["digest", "provider"]).optional(),
+      count: CommentCountSchema,
+    })
+    .refine((view) => {
+      if (view.action === undefined) return true;
+      if (view.cause === "pending" || view.cause === "x-api-read") return false;
+      if (view.cause === "not-run") return view.action === "digest";
+      return view.cause !== "no-provider" || view.action === "provider";
+    }),
   z.object({ filter: z.literal("kept"), count: CommentCountSchema }),
   z.object({ filter: z.literal("nothing-kept"), count: CommentCountSchema }),
 ]);
@@ -69,7 +55,7 @@ export const CommentsViewSchema = z.object({
   view: ViewSchema,
 });
 
-export type CommentNode = z.infer<typeof CommentNodeSchema>;
+export type { CommentNode };
 
 export type CommentsView = z.infer<typeof CommentsViewSchema>;
 
@@ -95,6 +81,7 @@ export interface ThreadReport {
     readonly outcome: DigestOutcome;
     readonly stored: boolean;
     readonly provider: boolean;
+    readonly eligible: boolean;
     readonly providerMayRead: boolean;
   };
 }
@@ -108,17 +95,13 @@ export const NO_COMMENTS: CommentsView = {
   view: { filter: "absent" },
 };
 
-function causeOf({
-  outcome,
-  stored,
-  provider,
-  providerMayRead,
-}: Readonly<ThreadReport["digest"]>): UnfilteredCause {
+function causeOf(digest: Readonly<ThreadReport["digest"]>): UnfilteredCause {
+  const { outcome, stored, provider, providerMayRead } = digest;
   if (outcome !== "none") return outcome;
 
-  if (stored) return "older";
-
   if (!providerMayRead) return "x-api-read";
+
+  if (stored) return "older";
 
   return provider ? "not-run" : "no-provider";
 }
@@ -241,8 +224,12 @@ function viewOf(
 
       return counts.kept === 0 ? { filter: "nothing-kept", count } : { filter: "kept", count };
     }
-    case "unfiltered":
-      return { filter: "unfiltered", cause: causeOf(digest), count: countOf("unfiltered", counts) };
+    case "unfiltered": {
+      const cause = causeOf(digest);
+      const view = { filter: standing, cause, count: countOf(standing, counts) } as const;
+      if (!digest.eligible || !digest.providerMayRead || cause === "pending") return view;
+      return { ...view, action: digest.provider ? "digest" : "provider" };
+    }
     default:
       return standing satisfies never;
   }

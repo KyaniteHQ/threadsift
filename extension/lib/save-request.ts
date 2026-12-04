@@ -4,7 +4,6 @@ import { lacksScope } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema, BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
 import { type SaveItemInput, SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
-import { UNSUPPORTED_PAGE_LINK } from "../../src/core/contract/supplied-page.ts";
 import { type Config, instanceAnswer, instanceRequest } from "./config.ts";
 import { logFailure } from "./log.ts";
 import type { Completeness, Fetched } from "./reddit-thread.ts";
@@ -34,10 +33,7 @@ type Saving = Fetched<ThreadBody | PageBody>;
 
 function refusedState(refusal: Readonly<z.output<typeof TolerantRefusalSchema>> | null): SaveState {
   if (refusal?.fetch === "refused") return { kind: "private-link" };
-
-  return refusal?.code === UNSUPPORTED_PAGE_LINK
-    ? { kind: "unsupported-link" }
-    : { kind: "failed" };
+  return { kind: refusal?.code ?? "failed" };
 }
 
 async function stateOf(

@@ -51,7 +51,7 @@ const HEADING_BUDGET = 12;
 export interface CommentsSection {
   readonly counts: CommentCount | null;
   readonly note: string | null;
-  readonly needsProvider: boolean;
+  readonly action: "digest" | "provider" | null;
 }
 
 export function commentsSectionOf(view: Readonly<CommentsFilter>): CommentsSection | null {
@@ -59,17 +59,17 @@ export function commentsSectionOf(view: Readonly<CommentsFilter>): CommentsSecti
     case "absent":
       return null;
     case "removed":
-      return { counts: null, note: ALL_REMOVED, needsProvider: false };
+      return { counts: null, note: ALL_REMOVED, action: null };
     case "unfiltered":
       return {
         counts: view.count,
         note: UNFILTERED_NOTES[view.cause],
-        needsProvider: view.cause === "no-provider",
+        action: view.action ?? null,
       };
     case "kept":
-      return { counts: view.count, note: null, needsProvider: false };
+      return { counts: view.count, note: null, action: null };
     case "nothing-kept":
-      return { counts: view.count, note: NONE_KEPT, needsProvider: false };
+      return { counts: view.count, note: NONE_KEPT, action: null };
     default: {
       const exhaustive: never = view;
 

@@ -29,6 +29,7 @@ import {
 import { useLatest } from "./use-latest.ts";
 
 export interface Writes {
+  readonly reloadList: () => void;
   readonly setRead: (id: number, state: ReadState) => Promise<void>;
   readonly forget: (id: number) => void;
   readonly remove: (
@@ -165,6 +166,7 @@ export function useLibrary() {
     forget,
     retry,
     know,
+    reloadList: reads.reload,
     more: reads.more,
     ...changes,
   };

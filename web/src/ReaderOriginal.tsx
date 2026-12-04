@@ -9,6 +9,7 @@ import { Related } from "./Related.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 import type { ReportHeadings } from "./side-column.ts";
 import { processingTitle } from "./text.ts";
+import type { RetryOpened } from "./use-list-actions.ts";
 
 function waitsForThread(item: Readonly<Item>): boolean {
   return item.fillable && item.status !== "processing";
@@ -28,19 +29,25 @@ export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
   return postTextOf(detail) !== null || drawsCommentText(detail.comments);
 }
 
+type OriginalProps = Readonly<{
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  item: Item;
+  detail: ItemDetail;
+  now: number;
+  ids: SectionIds;
+  onHeadings: ReportHeadings | null;
+}>;
+
 export function Original({
   item,
   detail,
   now,
   ids,
   onHeadings,
-}: Readonly<{
-  item: Item;
-  detail: ItemDetail;
-  now: number;
-  ids: SectionIds;
-  onHeadings: ReportHeadings | null;
-}>) {
+  announce,
+  tryAgain,
+}: OriginalProps) {
   const text = postTextOf(detail);
   const note = text === null ? missingTextNote(item, detail.link !== null) : null;
 
@@ -65,7 +72,13 @@ export function Original({
         />
       )}
       <Related entries={detail.related} id={ids.related} />
-      <Comments item={item} detail={detail} id={ids.comments} />
+      <Comments
+        announce={announce}
+        tryAgain={tryAgain}
+        item={item}
+        detail={detail}
+        id={ids.comments}
+      />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { UNSUPPORTED_PAGE_LINK } from "../contract/supplied-page.ts";
+import type { PageRefusal } from "../contract/supplied-page.ts";
 
 export interface Refused {
   readonly kind: "refused";
@@ -8,7 +8,7 @@ export interface Invalid<Field extends string> {
   readonly kind: "invalid";
   readonly field: Field;
   readonly reason: string;
-  readonly code?: typeof UNSUPPORTED_PAGE_LINK;
+  readonly code?: PageRefusal;
 }
 
 export interface TooLarge<Field extends string> {
