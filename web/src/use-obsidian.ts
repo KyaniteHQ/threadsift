@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { type ChangeEvent, useCallback, useMemo, useState } from "react";
 
 import {
   VaultInputSchema,
@@ -10,7 +10,7 @@ import { AI_TEXT } from "./ai-text.ts";
 import { filled } from "./filled.ts";
 import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
-import { useField } from "./use-form.ts";
+import { type FieldState, useField } from "./use-form.ts";
 import {
   type Outcome,
   type Task,
@@ -59,12 +59,25 @@ const LABELS = {
   remove: { label: TEXT.remove, busyLabel: TEXT.removing },
 } as const;
 
+function useGithubField(value: string): FieldState {
+  const field = useField(null, value);
+  const { change, fail } = field;
+  const edit = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      fail(null);
+      change(event);
+    },
+    [change, fail],
+  );
+  return { ...field, change: edit };
+}
+
 function useDraft(view: VaultView) {
   const [mode, setMode] = useState<Mode>(view.mode);
-  const repository = useField(null, view.mode === "github" ? view.repository : "");
-  const branch = useField(null, view.mode === "github" ? view.branch : "main");
+  const repository = useGithubField(view.mode === "github" ? view.repository : "");
+  const branch = useGithubField(view.mode === "github" ? view.branch : "main");
   const folder = useField(null, view.mode === "folder" ? view.folder : "");
-  const token = useField();
+  const token = useGithubField("");
   const fields = useMemo<Draft>(
     () =>
       mode === "folder"
