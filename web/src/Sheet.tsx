@@ -5,6 +5,7 @@ import { useFieldAnnouncementsIn } from "./FieldAnnouncer.tsx";
 import { Icon } from "./Icon.tsx";
 import { watchDismissal } from "./panel-dom.ts";
 import { NEXT_ITEM, PREVIOUS_ITEM } from "./reader-text.ts";
+import { attachHost } from "./surface-host.ts";
 import { useModalDialog } from "./use-modal-dialog.ts";
 
 export interface SheetNav {
@@ -94,12 +95,7 @@ export function Sheet({
   const [host] = useState(() => document.createElement("div"));
   const attach = useCallback(
     (surface: HTMLElement | null) => {
-      if (surface === null || host.parentElement === surface) return;
-      if (host.isConnected && "moveBefore" in surface) {
-        surface.moveBefore(host, surface.firstChild);
-      } else {
-        surface.prepend(host);
-      }
+      attachHost(host, surface);
     },
     [host],
   );
