@@ -36,6 +36,8 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 | Session | 32 random bytes in the `__Host-threadsift_session` cookie, stored in `sessions` as a SHA-256 digest with its expiry | |
 | Lifetime | 30 days from the last use | A use renews the session once less than 29 days remain |
 
+“Sign out of every browser” under Password in Settings asks once, then calls the owner-only `POST /api/logout/all`. It deletes every session, clears the current cookie and opens sign-in. The action ends the sessions that exist when it runs. A sign-in that finishes at the same time needs the password. A 401 means the current browser must sign in and try again. Agent tokens keep working.
+
 The renewal is one `UPDATE ... RETURNING` that matches only an unexpired row (`checkSession`). A session that a password change or a logout deleted after the read gets no row back and is refused with no cookie.
 
 A login commits its session in a guarded batch ([Database and search](database-and-search.md)) that holds only while the password hash it verified is still the stored one. A login that raced a password change or a reset gets 409 `password-changed` and starts no session. Setup does the same: it inserts the owner, then commits its session on the hash it wrote.
@@ -55,7 +57,7 @@ The `throttles` table holds one row for each of `setup`, `login` and `reset`. On
 
 ## Change and reset the password
 
-Both end every session and keep the agent tokens, which the signed-in owner revokes separately. Every refusal leaves the password, the sessions and the spent codes as they were.
+Both end every session. Changing the password keeps agent tokens. A reset keeps them by default. Every refusal preserves the password, sessions, tokens and spent codes.
 
 **Change.** `POST /api/password` is owner-only and closed to tokens.
 
@@ -73,6 +75,7 @@ Both end every session and keep the agent tokens, which the signed-in owner revo
 - One guarded batch holds only while the stored hash is unchanged and the code is unspent. It inserts the code's digest into `spent_reset_codes`, sets the hash, deletes every session and clears the `login` throttle row, because that lock protected the old password.
 - A spent digest stays refused after later codes are used, and the same code a second time answers 409 `reset-used`.
 - When the batch fails, the reset answers `reset-used` if the code is spent and `password-changed` otherwise, so a reset never overwrites a change that committed after it read the hash.
+- “Also revoke every agent token” starts unchecked. With `revokeTokens: true`, the same guarded batch deletes all agent tokens.
 - The reset starts no session and sets no cookie.
 - A missing or short reset code answers 503, which reveals only whether a code exists, as the setup 503 does.
 - On Cloudflare, `wrangler secret put` deploys a secret at once and `wrangler secret delete` removes it, so a second `put` replaces the code and a `delete` makes the reset answer 503 `reset-missing`.
@@ -148,7 +151,7 @@ A call to `/api/*` that matches no route for its method goes through `unrouted(a
 
 ## Agent tokens
 
-One random token per connected agent: `tsa_` and 32 random bytes in base64url, shown once and stored as a SHA-256 hash (the token is high-entropy, so a fast hash is enough). The owner revokes it in Settings. The Extension, Grok Bot and MCP clients use tokens as bearer tokens.
+One random token per connected agent: `tsa_` and 32 random bytes in base64url, shown once and stored as a SHA-256 hash (the token is high-entropy, so a fast hash is enough). In Settings the owner can revoke one token or confirm the displayed count and revoke all tokens in one write with the owner-only `DELETE /api/tokens`. The body lists the confirmed token IDs in `ids`. A changed set gets 409 and deletes nothing, so Settings reads the list and asks again. Creating a token checks the issuing session inside the write. A session that has ended gets 401 and creates no token. The Extension, Grok Bot and MCP clients use tokens as bearer tokens.
 
 - `last_used_at` updates at most once an hour through a conditional `UPDATE`, so a busy agent does not write on every request.
 - Each token holds scopes in the JSON column `agent_tokens.scopes`. The scopes are `read`, `add`, `digest`, `delete` and `reddit`; the default is `read` and `add`. [The spec](../spec.md) (Access, Token scopes) says what each covers, and the routes that use a scope are the ones whose `access(...)` names it.

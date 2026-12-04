@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import type { SetupCodeStatus } from "../../../core/contract/access-contract.ts";
 import { hashPassword, passwordLength, passwordMatches } from "../../../core/contract/passwords.ts";
@@ -164,4 +164,8 @@ export async function login(ports: Ports, password: string): Promise<LoginResult
   const session = await startedWhile(ports, verified.proof);
 
   return session === null ? refused("password-changed") : { kind: "signed-in", session };
+}
+
+export function setPasswordHash(db: Database, passwordHash: string) {
+  return db.update(owner).set({ passwordHash }).where(eq(owner.id, 1));
 }

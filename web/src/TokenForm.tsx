@@ -86,15 +86,15 @@ function useCreate(
   }, [budget, clear, created, fail, reread, refuse, reset, selected, value]);
 }
 
-export function TokenForm({
-  name,
-  created,
-  reread,
-}: Readonly<{
+type TokenFormProps = Readonly<{
+  blocked: boolean;
+  creating: (pending: boolean) => void;
   name: FieldState;
   created: (token: Token, value: string) => void;
   reread: () => void;
-}>) {
+}>;
+
+export function TokenForm({ name, creating, blocked, created, reread }: TokenFormProps) {
   const scopes = useScopes();
   const budget = useBudgetField(DEFAULT_BUDGET_TEXT);
   const [round, setRound] = useState(0);
@@ -107,17 +107,29 @@ export function TokenForm({
     [created],
   );
 
-  const { busy, onSubmit } = useSubmit(
-    useCreate(name, scopes, budget, { created: finished, reread }),
-  );
+  const create = useCreate(name, scopes, budget, { created: finished, reread });
+  const run = useCallback(async () => {
+    creating(true);
+    try {
+      await create();
+    } finally {
+      creating(false);
+    }
+  }, [create, creating]);
+  const { busy, onSubmit } = useSubmit(run, blocked);
 
   return (
-    <form noValidate className="tok-form" onSubmit={onSubmit}>
+    <form inert={blocked} noValidate className="tok-form" onSubmit={onSubmit}>
       <FormField key={round} field={name} label={SETTINGS.tokenName} kind={NAME_INPUT} />
       <ScopePicker selected={scopes.selected} toggle={scopes.toggle} error={scopes.error} />
       <BudgetField field={budget.field} />
       <div className="tok-create">
-        <SwapButton label={SETTINGS.createToken} busyLabel={SETTINGS.creatingToken} busy={busy} />
+        <SwapButton
+          label={SETTINGS.createToken}
+          busyLabel={SETTINGS.creatingToken}
+          busy={busy}
+          blocked={blocked}
+        />
       </div>
     </form>
   );
