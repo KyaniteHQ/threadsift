@@ -77,13 +77,12 @@ export function XPostByline({ author, statusId, postedAt, text }: Readonly<Bylin
     scope && profile && profile.picture !== null && isImageRouteOf(profile.picture, scope.itemId)
       ? profile.picture
       : null;
-  const directionText = text.match(/[\p{Letter}\u200E\u200F\u061C]/u)?.[0];
   return (
     <span className="x-byline" data-projection-ignore="">
       <span className="x-identity">
         {handle !== null && (
           <span dir="auto">
-            <span hidden>{directionText}</span>
+            <span hidden>{text}</span>
             <Link className="x-profile" href={`https://x.com/${handle}`}>
               <Avatar key={picture} picture={picture} />
               <span>
