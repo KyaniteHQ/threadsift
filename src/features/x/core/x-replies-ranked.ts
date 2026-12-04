@@ -72,8 +72,18 @@ function withAncestors(
   return kept;
 }
 
-function plainReply({ id, parentId, author, text, postedAt, likes, images }: XCliReply): XReply {
-  return { id, parentId, author, text, postedAt, likes, images };
+function plainReply({
+  id,
+  parentId,
+  author,
+  text,
+  postedAt,
+  likes,
+  images,
+  displayName,
+  profileImageUrl,
+}: XCliReply): XReply {
+  return { id, parentId, author, text, postedAt, likes, images, displayName, profileImageUrl };
 }
 
 function rankedThread(

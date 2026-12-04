@@ -7,6 +7,7 @@ import {
   checkedText,
   refuse,
 } from "../../../core/contract/thread-refusal.ts";
+import { isXProfileImage } from "../../../core/contract/x-images.ts";
 import {
   type XReply,
   type XThreadValue,
@@ -189,11 +190,37 @@ export function parseXThreadValue(thread: XThreadValue, statusId: string): Threa
 }
 
 export function parseJoinedXThread(
-  { thread, followUps }: Readonly<Pick<JoinedPost, "thread" | "followUps">>,
+  joined: Readonly<Pick<JoinedPost, "thread" | "followUps"> & Partial<Pick<JoinedPost, "quotes">>>,
   statusId: string,
   { xApiRead }: Readonly<{ xApiRead: boolean }>,
 ): StoredParse {
-  return parsing(() => ({ ...parseThread(thread, statusId), followUps, xApiRead }));
+  const { thread, followUps, quotes = [] } = joined;
+  const profiles = [thread.post, ...quotes, ...thread.replies].filter(
+    (post) => post.displayName !== undefined || post.profileImageUrl !== undefined,
+  );
+  const xAttribution =
+    profiles.length === 0
+      ? null
+      : Object.fromEntries(
+          profiles.map((post) => [
+            post.author,
+            { displayName: post.displayName ?? null, picture: null },
+          ]),
+        );
+  const profileImages = Object.fromEntries(
+    profiles.flatMap((post) =>
+      post.profileImageUrl !== undefined && isXProfileImage(post.profileImageUrl)
+        ? [[post.author, post.profileImageUrl]]
+        : [],
+    ),
+  );
+  return parsing(() => ({
+    ...parseThread(thread, statusId),
+    followUps,
+    xApiRead,
+    xAttribution,
+    profileImages,
+  }));
 }
 
 const THREAD_FIELDS = fieldNamesOf(XThreadSchema);

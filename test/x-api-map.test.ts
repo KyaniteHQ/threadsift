@@ -16,6 +16,8 @@ import {
   user,
 } from "./x-api-fixtures.ts";
 
+const PORTRAIT = "https://pbs.twimg.com/profile_images/123/SyntheticProfile.jpg";
+
 const PHOTO = "https://pbs.twimg.com/media/SyntheticPhoto1.jpg";
 
 const lookupOf = (answer: Json) => parsedLookup(JSON.stringify(answer));
@@ -87,7 +89,10 @@ describe("the X API answers map to the thread the other X readers produce", () =
         ],
       }),
       {
-        users: [user(AUTHOR_ID, AUTHOR), user("72", "other_one")],
+        users: [
+          { id: AUTHOR_ID, username: AUTHOR, name: "Nora Reed", profile_image_url: PORTRAIT },
+          user("72", "other_one"),
+        ],
         tweets: [
           post({
             id: quotedId,
@@ -104,7 +109,10 @@ describe("the X API answers map to the thread the other X readers produce", () =
 
     assert.equal(thread.post.text, "Tools & tips: https://example.com/guide more");
     assert.deepEqual(thread.post.images, [PHOTO]);
-    assert.equal(thread.post.author, AUTHOR);
+    assert.deepEqual(
+      [thread.post.author, thread.post.displayName, thread.post.profileImageUrl],
+      [AUTHOR, "Nora Reed", PORTRAIT],
+    );
     assert.equal(thread.post.postedAt, Date.parse("2026-11-20T10:00:00.000Z"));
     assert.deepEqual(
       thread.post.quoted.map(({ id, author, text }) => [id, author, text]),

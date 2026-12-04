@@ -9,7 +9,7 @@ const LOOKUP_QUERY = {
   "tweet.fields": POST_FIELDS,
   expansions:
     "author_id,referenced_tweets.id,referenced_tweets.id.author_id,attachments.media_keys",
-  "user.fields": "username",
+  "user.fields": "username,name,profile_image_url",
   "media.fields": "type,url",
 };
 
@@ -22,7 +22,7 @@ const AUTHOR_QUERY = {
 const REPLIES_QUERY = {
   "tweet.fields": POST_FIELDS,
   expansions: "author_id,attachments.media_keys",
-  "user.fields": "username",
+  "user.fields": "username,name,profile_image_url",
   "media.fields": "type,url",
 };
 

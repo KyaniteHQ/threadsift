@@ -20,7 +20,7 @@ export type Progress =
       readonly thread: XThreadValue;
       readonly dropped: number;
       readonly followUps: number;
-      readonly quoted: number;
+      readonly quotes: XThreadValue["post"]["quoted"];
       readonly unverifiedTails: number;
       readonly photoless: number;
     };
@@ -109,7 +109,7 @@ export function progressOf(thread: Readonly<XThreadValue>, judgedSoFar: Judged):
     kind: "ready",
     thread: joined,
     followUps,
-    quoted: quotes.length,
+    quotes,
     dropped: thread.replies.length - kept.size,
     unverifiedTails: posts.filter(
       ({ id }) => judgementOn(judgedSoFar, id) === "tail-unverified" && shown.has(id),

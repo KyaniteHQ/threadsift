@@ -1,5 +1,6 @@
+import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
-import { isXImageUrl } from "../../../core/contract/x-images.ts";
+import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { type ImageRules, type MediaRowValue, prepareMedia } from "./article-images.ts";
@@ -10,7 +11,7 @@ const X_ORIGIN = "https://x.com/";
 const ARTICLE_IMAGE_RULES: ImageRules = { stopAt: isRedditOrXLink, unsaved: null };
 
 const X_PHOTO_RULES: ImageRules = {
-  stopAt: (address) => !isXImageUrl(address),
+  stopAt: (address) => !isXImageUrl(address) && !isXProfileImage(address),
   unsaved: "A photo was not saved.",
 };
 
@@ -38,6 +39,21 @@ function withContent(
   return { fetched: { ...fetched, found: { ...fetched.found, content } }, rows, written };
 }
 
+function attributionOf(
+  thread: Readonly<Extract<Content, { kind: "thread" }>["thread"]>,
+  rows: readonly MediaRowValue[],
+) {
+  if (!thread.xAttribution) return null;
+  const stored = new Map(rows.map((row) => [row.sourceUrl, row.fileKey]));
+  return Object.fromEntries(
+    Object.entries(thread.xAttribution).map(([handle, profile]) => {
+      const url = thread.profileImages?.[handle];
+      const key = url === undefined ? null : (stored.get(url) ?? null);
+      return [handle, { ...profile, picture: key === null ? null : fileRouteOf(key) }];
+    }),
+  );
+}
+
 async function storeThreadMedia(
   ports: JobPorts,
   job: Readonly<ClaimedJob>,
@@ -53,18 +69,20 @@ async function storeThreadMedia(
     isXImageUrl(destination),
   );
 
-  if (images.length === 0) return nothing(fetched);
+  const profileImages = Object.values(content.thread.profileImages ?? {});
+  if (images.length === 0 && profileImages.length === 0) return nothing(fetched);
 
   const plan = await prepareMedia(
     ports,
     job.imagePrefix,
-    { postText, videos: [], images, url: X_ORIGIN, rules: X_PHOTO_RULES },
+    { postText, videos: [], images, profileImages, url: X_ORIGIN, rules: X_PHOTO_RULES },
     deadline,
   );
 
+  const xAttribution = attributionOf(content.thread, plan.rows);
   return withContent(
     fetched,
-    { ...content, thread: { ...content.thread, postText: plan.postText } },
+    { ...content, thread: { ...content.thread, postText: plan.postText, xAttribution } },
     plan,
   );
 }

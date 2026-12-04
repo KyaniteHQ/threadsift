@@ -11,6 +11,7 @@ import { AlertRegion, StatusRegion } from "./RetryRegions.tsx";
 import type { SideSlot } from "./side-column.ts";
 import type { Copy, DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
+import { XAttributionScope } from "./XPostByline.tsx";
 
 function useSectionIds(): SectionIds {
   const base = useId();
@@ -86,6 +87,10 @@ export function ReaderContent({
   now: number;
 }>) {
   const { detail } = state;
+  const attribution = useMemo(
+    () => (item.source === "x" ? { itemId: item.id, profiles: detail.xAttribution } : null),
+    [item.id, item.source, detail.xAttribution],
+  );
   const ids = useSectionIds();
 
   return (
@@ -96,7 +101,9 @@ export function ReaderContent({
       announce={announce}
     >
       <Agent item={item} detail={detail} summaryId={ids.summary} tryAgain={tryAgain} />
-      <Original item={item} detail={detail} now={now} ids={ids} onHeadings={side.report} />
+      <XAttributionScope value={attribution}>
+        <Original item={item} detail={detail} now={now} ids={ids} onHeadings={side.report} />
+      </XAttributionScope>
       <ReaderSideContent item={item} detail={detail} side={side} ids={ids} />
     </HighlightsProvider>
   );

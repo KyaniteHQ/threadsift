@@ -5,7 +5,7 @@ import { GFM_PLUGINS } from "../../src/core/contract/gfm-markdown.ts";
 import { readerUrl } from "../../src/core/contract/reader-url.ts";
 import { type MarkSpan, markPlugins } from "./highlight-marks.ts";
 import type { PostHeading } from "./post-headings.ts";
-import { POST_TEXT_COMPONENTS } from "./PostTextComponents.tsx";
+import { usePostTextComponents } from "./PostTextComponents.tsx";
 import { FOOTNOTES_LABEL, footnoteBackLabel } from "./reader-text.ts";
 import { FootnoteScope } from "./ReaderLink.tsx";
 import { NO_IMAGES, PictureScope, type SizedImages, usePictures } from "./StoredPicture.tsx";
@@ -35,6 +35,7 @@ export const PostText = memo(function PostText({
   const root = useRef<HTMLDivElement>(null);
   const scope = useId();
 
+  const components = usePostTextComponents();
   const pictures = usePictures(itemId, images);
 
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);
@@ -50,7 +51,7 @@ export const PostText = memo(function PostText({
             remarkPlugins={GFM_PLUGINS}
             rehypePlugins={rehype}
             remarkRehypeOptions={options}
-            components={POST_TEXT_COMPONENTS}
+            components={components}
             urlTransform={readerUrl}
           >
             {text}

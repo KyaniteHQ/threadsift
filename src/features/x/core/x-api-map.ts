@@ -30,7 +30,12 @@ export interface XApiReads {
 
 interface Known {
   readonly posts: Readonly<ReadonlyMap<string, ApiPost>>;
-  readonly handles: Readonly<ReadonlyMap<string, string>>;
+  readonly users: Readonly<
+    ReadonlyMap<
+      string,
+      Readonly<Pick<Includes["users"][number], "username" | "name" | "profile_image_url">>
+    >
+  >;
   readonly photos: Readonly<ReadonlyMap<string, string>>;
 }
 
@@ -50,9 +55,7 @@ function knownOf(reads: Readonly<XApiReads>): Known {
 
   return {
     posts: new Map(posts.map((post) => [post.id, post])),
-    handles: new Map(
-      includes.flatMap(({ users }) => users).map(({ id, username }) => [id, username]),
-    ),
+    users: new Map(includes.flatMap(({ users }) => users).map((user) => [user.id, user])),
     photos: new Map(
       includes
         .flatMap(({ media }) => media)
@@ -74,9 +77,15 @@ function photosOf(post: ApiPost, known: Readonly<Known>): string[] {
 }
 
 function handleOf(authorId: string, known: Readonly<Known>): string | null {
-  const handle = known.handles.get(authorId);
+  const handle = known.users.get(authorId)?.username;
 
   return handle !== undefined && HANDLE.test(handle) ? handle : null;
+}
+
+function profileOf(authorId: string, known: Readonly<Known>) {
+  const user = known.users.get(authorId);
+  if (user === undefined) return {};
+  return { displayName: user.name, profileImageUrl: user.profile_image_url };
 }
 
 interface Quoted {
@@ -109,6 +118,7 @@ function quotedOf(
   return {
     id: post.id,
     author,
+    ...profileOf(post.author_id, known),
     text: shownText(post, quoteShown),
     postedAt: postedAtOf(post),
     images: photosOf(post, known),
@@ -152,6 +162,7 @@ function replyOf(
     id: post.id,
     parentId,
     author,
+    ...profileOf(post.author_id, known),
     text: shownText(post, false),
     postedAt: postedAtOf(post),
     likes: post.public_metrics?.like_count ?? null,
@@ -175,6 +186,7 @@ export function threadOf(reads: Readonly<XApiReads>): XCliThreadValue | null {
     post: {
       id: root.id,
       author,
+      ...profileOf(root.author_id, known),
       text: shownText(root, chain.length > 0),
       postedAt: postedAtOf(root),
       replies: root.public_metrics?.reply_count ?? null,

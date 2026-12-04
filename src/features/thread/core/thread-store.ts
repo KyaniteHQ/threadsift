@@ -73,7 +73,13 @@ function headerInsert(
     postLink,
     followUps,
     xApiRead,
-  }: Readonly<Pick<StoredThread, "reported" | "linkedUrl" | "postLink" | "followUps" | "xApiRead">>,
+    xAttribution,
+  }: Readonly<
+    Pick<
+      StoredThread,
+      "reported" | "linkedUrl" | "postLink" | "followUps" | "xApiRead" | "xAttribution"
+    >
+  >,
   archivedAt: number | null,
 ) {
   return db.insert(threads).select(
@@ -87,6 +93,9 @@ function headerInsert(
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
         followUps: sql<number>`${followUps ?? 0}`.as("follow_ups"),
+        xAttribution: sql<
+          StoredThread["xAttribution"]
+        >`${xAttribution ? JSON.stringify(xAttribution) : null}`.as("x_attribution"),
         xApiRead: sql<boolean>`${xApiRead ? 1 : 0}`.as("x_api_read"),
       })
       .from(sql`(select 1)`)

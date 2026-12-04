@@ -13,6 +13,7 @@ import type { HeadingTag } from "./post-headings.ts";
 import { tableName } from "./reader-text.ts";
 import { FootnoteScope, type Generated, Link, classed, scoped } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
+import { QuoteParagraph, QuoteBlock, useXQuotes } from "./XQuote.tsx";
 
 interface WithNode {
   readonly node?: HastNode | undefined;
@@ -129,7 +130,7 @@ function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   );
 }
 
-export const POST_TEXT_COMPONENTS: Components = {
+const POST_TEXT_COMPONENTS: Components = {
   h1: H2,
   h2: H2,
   h3: H3,
@@ -144,3 +145,13 @@ export const POST_TEXT_COMPONENTS: Components = {
   input: Task,
   mark: Mark,
 };
+
+const X_COMPONENTS: Components = {
+  ...POST_TEXT_COMPONENTS,
+  p: QuoteParagraph,
+  blockquote: QuoteBlock,
+};
+
+export function usePostTextComponents() {
+  return useXQuotes() ? X_COMPONENTS : POST_TEXT_COMPONENTS;
+}

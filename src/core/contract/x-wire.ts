@@ -42,6 +42,8 @@ function repliesArrayOf<Reply extends z.ZodType>(reply: Reply) {
 const StoredQuoted = z.strictObject({
   id: StatusIdSchema,
   author: Handle,
+  displayName: z.string().optional(),
+  profileImageUrl: z.string().optional(),
   text: z.string(),
   postedAt: StoredPostedAt,
   images: PhotoUrls,
@@ -57,6 +59,8 @@ const StoredReply = z.strictObject({
   id: StatusIdSchema,
   parentId: StatusIdSchema,
   author: Handle,
+  displayName: z.string().optional(),
+  profileImageUrl: z.string().optional(),
   text: z.string(),
   postedAt: StoredPostedAt,
   likes: Count,
@@ -68,6 +72,8 @@ export const StoredXThreadSchema = z.strictObject({
   post: z.strictObject({
     id: StatusIdSchema,
     author: Handle,
+    displayName: z.string().optional(),
+    profileImageUrl: z.string().optional(),
     text: z.string(),
     postedAt: StoredPostedAt,
     replies: Count,
@@ -95,10 +101,15 @@ export const XBotThreadSchema = StoredXThreadSchema.extend({
 export const XThreadSchema = XBotThreadSchema.extend({
   post: XBotThreadSchema.shape.post.extend({
     text: PostText,
+    profileImageUrl: z.never().optional(),
     images: NoPhotoUrls,
-    quoted: quotedOf(WireQuoted.extend({ images: NoPhotoUrls })),
+    quoted: quotedOf(
+      WireQuoted.extend({ profileImageUrl: z.never().optional(), images: NoPhotoUrls }),
+    ),
   }),
-  replies: repliesArrayOf(WireReply.extend({ images: NoPhotoUrls })),
+  replies: repliesArrayOf(
+    WireReply.extend({ profileImageUrl: z.never().optional(), images: NoPhotoUrls }),
+  ),
 });
 
 export const XCliThreadSchema = XBotThreadSchema.extend({

@@ -10,6 +10,7 @@ import {
   media,
   relatedItems,
   tags,
+  threads,
 } from "../../../core/kernel/schema.ts";
 import { sizedImageRows } from "../../media/core/media-reads.ts";
 import { threadReads } from "../../thread/core/thread-read.ts";
@@ -44,6 +45,10 @@ function storedFileRows(db: Database, itemId: number) {
 function itemRead(db: Database, id: number) {
   return selectItems(db, {
     ...DETAIL_COLUMNS,
+    xAttribution:
+      sql`(select ${threads.xAttribution} from ${threads} where ${threads.itemId} = ${items.id} order by ${threads.generation} desc limit 1)`
+        .mapWith(threads.xAttribution)
+        .as("x_attribution"),
     topicId: items.topicId,
     revision: sql<number>`${items.generation}`.as("post_revision"),
   }).where(eq(items.id, id));

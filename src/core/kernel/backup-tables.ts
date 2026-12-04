@@ -72,6 +72,7 @@ export const BACKUP_TABLES = {
       "post_link",
       "follow_ups",
       "x_api_read",
+      "x_attribution",
     ],
     leftOut: [],
   },

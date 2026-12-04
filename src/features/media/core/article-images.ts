@@ -50,6 +50,7 @@ export interface ImageRules {
 interface ArticleMedia {
   readonly postText: string;
   readonly videos: readonly string[];
+  readonly profileImages?: readonly string[];
   readonly images: readonly MarkdownImage[];
   readonly url: string;
   readonly rules: ImageRules;
@@ -257,7 +258,10 @@ export async function prepareMedia(
   const { images } = article;
   const classified = images.map((image) => classify(image, article.url));
 
-  const outcomes = await storeAll(candidatesOf(classified), (candidate) =>
+  const profiles = (article.profileImages ?? []).map((address) =>
+    remoteOf(address, article.url, ""),
+  );
+  const outcomes = await storeAll(candidatesOf([...classified, ...profiles]), (candidate) =>
     stored(sink, prefix, candidate, article.rules.stopAt, deadline),
   );
 

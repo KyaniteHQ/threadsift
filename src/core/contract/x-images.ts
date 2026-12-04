@@ -8,7 +8,7 @@ const IMAGE_SEPARATOR = "\n\n";
 
 export const NO_TEXT = "(No text content)";
 
-export function isXImageUrl(address: string): boolean {
+function underPath(address: string, prefix: string): boolean {
   const url = URL.parse(address);
 
   return (
@@ -19,8 +19,18 @@ export function isXImageUrl(address: string): boolean {
     url.host === IMAGE_HOST &&
     url.username === "" &&
     url.password === "" &&
-    url.pathname.startsWith(IMAGE_PATH_PREFIX) &&
-    url.pathname.length > IMAGE_PATH_PREFIX.length
+    url.pathname.startsWith(prefix) &&
+    url.pathname.length > prefix.length
+  );
+}
+
+export function isXImageUrl(address: string): boolean {
+  return underPath(address, IMAGE_PATH_PREFIX);
+}
+
+export function isXProfileImage(address: string): boolean {
+  return (
+    underPath(address, "/profile_images/") || underPath(address, "/sticky/default_profile_images/")
   );
 }
 

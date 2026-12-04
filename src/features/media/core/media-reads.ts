@@ -5,7 +5,7 @@ import { readerUrl } from "../../../core/contract/reader-url.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
 
-const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.outcome} = 'stored' order by ${media.position} limit 1`;
+const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.outcome} = 'stored' and not (${items.source} = 'x' and (${media.sourceUrl} glob 'https://pbs.twimg.com/profile_images/*' or ${media.sourceUrl} glob 'https://pbs.twimg.com/sticky/default_profile_images/*')) order by ${media.position} limit 1`;
 
 export const IMAGE_VIEW_COLUMNS = {
   imageKey: sql<string | null>`(select ${media.fileKey} ${FIRST_STORED})`.as("image_key"),

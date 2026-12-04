@@ -1,6 +1,9 @@
+import type { XAttribution } from "../../../core/contract/x-attribution.ts";
 import type { ParsedThread, ThreadParse } from "./thread-parse.ts";
 
 export interface StoredThread extends ParsedThread {
+  readonly profileImages?: Readonly<Record<string, string>>;
+  readonly xAttribution?: XAttribution | null;
   readonly followUps?: number;
   readonly xApiRead: boolean;
 }
