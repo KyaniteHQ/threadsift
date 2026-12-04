@@ -391,7 +391,7 @@ Outcomes map to existing fetch results only. When `structuredOutput` is null, th
 
 - `outcomeOf` maps the run's end to a result and a category. `internal` marks an error of our own code, logged as `x-fetch-error` with the error's class and errno code and no message. `x-fetch-refused` names every category and the exit code and holds no output.
 - The Item stores the cause of an `unreadable` result, or `x-post-absent`, in `items.x_note`. Every write of a fetch result sets it in the same statement, so a later successful fetch clears it.
-- A Link-only Item with `x-unconfirmed` or `cli-failed` offers Try again. Every other `unreadable` and `status` result leaves no retry button, so the owner pastes the link again after signing in.
+- A Link-only Item with `x-unconfirmed`, `cli-failed` or `bot-timed-out` offers Try again. A Bot timeout also offers Try again for an earlier saved thread. Every other `unreadable` and `status` result leaves no retry button, so the owner pastes the link again after signing in.
 
 ### Sign-in state
 
