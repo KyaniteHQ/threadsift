@@ -393,3 +393,7 @@ A second script started a navigation to a server that answers after 4 s and call
 ## GitHub token expiry in the prefilled link
 
 The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's documentation lists 1 to 366 days for that parameter ([pre-filling fine-grained token details](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)). On 2026-11-28 the form refused 366 on the owner's account with "The requested expiration (366 days) exceeds the allowed limit of 365 days". An organization can set a lower limit, so the GitHub token guide tells the owner to choose a shorter expiry when the form reports one.
+
+## Shared appearance
+
+The owner can carry a reading style from a phone to a desktop. The Instance stores Theme and the Look settings that describe that style. Layout and Text size stay with each browser so screen width and reading distance can differ. The first browser that has a stored choice for a setting fills its missing row. Later picks update only their affected settings, so independent changes survive and the last write to the same setting wins. Restore keeps the destination owner's appearance when moving a library.

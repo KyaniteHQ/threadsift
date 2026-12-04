@@ -117,6 +117,10 @@ async function measureGrid(page: Page, thread: number) {
     }
   };
   const loadLayout = async (settings: CardSettings) => {
+    const saved = await page.request.patch("/api/settings/look", {
+      data: { style: settings.style, font: settings.style, images: settings.images },
+    });
+    expect(saved.status()).toBe(204);
     const pictures: string[] = [];
     await page.evaluate(
       ([key, value]) => {

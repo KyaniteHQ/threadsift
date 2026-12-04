@@ -1,4 +1,6 @@
-import { choose, DEFAULTS } from "../../design/system/settings.ts";
+import type { Settings } from "../../design/system/settings-table.ts";
+import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
+import { sharedLook } from "../../src/core/contract/look-contract.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
@@ -6,8 +8,6 @@ import { type Rig, SCALE } from "./rig.ts";
 import type { Ids } from "./seed.ts";
 import { sequence } from "./sequence.ts";
 import type { Shot, Theme } from "./views.ts";
-
-const SETTINGS_KEY = "threadsift.settings";
 
 function cookieOf(instance: Readonly<Instance>) {
   const at = instance.cookie.indexOf("=");
@@ -63,16 +63,17 @@ async function openContext(
   rig: Readonly<Rig>,
   instance: Readonly<Instance>,
   size: Readonly<{ width: number; height: number }>,
-  settings: Readonly<Record<string, string>>,
+  settings: Settings,
 ) {
   const context = await rig.newContext({ width: size.width, height: size.height, scale: SCALE });
 
+  await instance.send("PATCH", "/api/settings/look", sharedLook(settings));
   await context.addCookies([cookieOf(instance)]);
   await context.addInitScript(
     ([key, value]) => {
       localStorage.setItem(key ?? "", value ?? "");
     },
-    [SETTINGS_KEY, JSON.stringify(settings)],
+    [STORAGE_KEY, JSON.stringify(settings)],
   );
   const page = await context.newPage();
 
@@ -128,7 +129,7 @@ export async function keepHighlights(
     rig,
     instance,
     { width: 1280, height: 800 },
-    { theme: "light", layout: "list", style: "library" },
+    DEFAULTS,
   );
 
   try {

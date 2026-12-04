@@ -201,6 +201,14 @@ The migration that added `threadsift_bot` creates one empty table, which holds t
 - Window. The Worker that is still live never reads or writes the table, so nothing differs between the migration and the switch to the new Worker.
 - Rollback. An older build never reads the table, so running it needs no data from before the migration, and nothing needs reverting. An older build has no bot install route, so a bot's report ends `failed` and the bot stays on the release it runs. To revert the schema anyway, run `DROP TABLE threadsift_bot` and `DELETE FROM d1_migrations WHERE name = '0019_threadsift_bot.sql'` in one transaction. Without the delete, the next update does not create the table again.
 
+### The Instance Look table
+
+Migration 0021 creates an empty `instance_look` table. Existing rows in other tables stay in place.
+
+- **Restore.** Finish any Restore or cancellation undo before applying the migration. A running phase that checks the release ends with `other-release` if the migration changes. Take a new Export afterwards so its migration matches the destination. The zip omits the appearance rows.
+- **Deploy window.** The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows.
+- **Rollback.** The previous build can run with the table present. To undo the schema as well, save any shared choices to keep, then execute `DROP TABLE instance_look` and `DELETE FROM d1_migrations WHERE name = '0021_instance_look.sql'` in one transaction. Removing the migration record lets the next update create the table again.
+
 ### Names and variables
 
 - Names. `env.live` in the Worker configuration names the Worker `threadsift-live` (the top-level name plus `-live`), the D1 database `threadsift-live`, the Queue `threadsift-live-jobs` as producer and consumer, the bucket `threadsift-live-files` and the `AI` binding. An environment inherits `main`, `assets`, `triggers`, `limits` and `alias`, but not bindings or variables ([Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/), [configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)). It carries no `database_id`, because `wrangler d1 migrations apply --remote` looks the database up by `database_name` through the Cloudflare API. It sets `workers_dev` and inherits the top-level observability settings, including `redact_query_string`. The database and the Queue exist already. For a new Instance in another account, `pnpm run deploy --secrets-file <file>` creates the missing D1 database before migrations, and Wrangler creates the bucket and Queue during the deploy ([Cloudflare deploy button](cloudflare-deploy-button.md)).
