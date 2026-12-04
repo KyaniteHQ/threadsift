@@ -49,8 +49,8 @@ async function press(action: RedditAction): Promise<void> {
 
   const answer = await (action === "disconnect"
     ? disconnectRedditFromPage()
-    : connectRedditFromPage());
-  settlePress({ ...answer, action });
+    : connectRedditFromPage(action));
+  settlePress(answer);
 }
 
 function hideSection(hidden: boolean): void {

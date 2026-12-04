@@ -12,11 +12,11 @@ import { REDDIT_PORT } from "./ports.ts";
 import { RedditAnswerSchema, type RedditRequest, ask } from "./state.ts";
 import { TEXT } from "./text.ts";
 
-export interface RedditView {
-  readonly kind: "loading" | "working" | "read-failed" | RedditConnectState;
-  readonly access: boolean;
-  readonly action?: RedditAction;
-}
+type IdleKind = "loading" | "read-failed" | Exclude<RedditConnectState, "failed">;
+export type RedditView = { readonly access: boolean } & (
+  | { readonly kind: IdleKind; readonly action?: RedditAction }
+  | { readonly kind: "working" | "failed"; readonly action: RedditAction }
+);
 
 export type RedditAction = "connect" | "reconnect" | "disconnect";
 
@@ -24,27 +24,41 @@ interface Look {
   readonly text: string;
   readonly actions: readonly RedditAction[];
   readonly tone: Tone;
+  readonly retry?: true;
 }
 
 const LOOKS = {
   loading: { text: "", actions: [], tone: "plain" },
-  working: { text: "", actions: [], tone: "plain" },
   unavailable: { text: "", actions: [], tone: "plain" },
   none: { text: TEXT.redditNone, actions: ["connect"], tone: "plain" },
   connected: { text: TEXT.redditConnected, actions: ["disconnect"], tone: "ok" },
-  expired: { text: TEXT.redditExpired, actions: ["reconnect"], tone: "warn" },
-  unreadable: { text: TEXT.redditUnreadable, actions: ["reconnect"], tone: "warn" },
+  expired: { text: TEXT.redditExpired, actions: ["reconnect"], tone: "warn", retry: true },
+  unreadable: { text: TEXT.redditUnreadable, actions: ["reconnect"], tone: "warn", retry: true },
   missing: { text: TEXT.redditMissing, actions: [], tone: "warn" },
-  "no-access": { text: TEXT.redditNoAccess, actions: ["connect"], tone: "warn" },
-  "multiple-sessions": { text: MULTIPLE_REDDIT_SESSIONS, actions: ["connect"], tone: "warn" },
-  "signed-out": { text: TEXT.redditSignedOut, actions: ["connect"], tone: "warn" },
-  "scope-refused": { text: TEXT.redditScopeRefused, actions: ["reconnect"], tone: "warn" },
-  "token-refused": { text: TEXT.redditTokenRefused, actions: ["reconnect"], tone: "warn" },
-  unreachable: { text: TEXT.redditUnreachable, actions: ["reconnect"], tone: "warn" },
-  failed: { text: TEXT.redditReadFailed, actions: [], tone: "warn" },
+  "no-access": { text: TEXT.redditNoAccess, actions: ["connect"], tone: "warn", retry: true },
+  "multiple-sessions": {
+    text: MULTIPLE_REDDIT_SESSIONS,
+    actions: ["connect"],
+    tone: "warn",
+    retry: true,
+  },
+  "signed-out": { text: TEXT.redditSignedOut, actions: ["connect"], tone: "warn", retry: true },
+  "scope-refused": {
+    text: TEXT.redditScopeRefused,
+    actions: ["reconnect"],
+    tone: "warn",
+    retry: true,
+  },
+  "token-refused": {
+    text: TEXT.redditTokenRefused,
+    actions: ["reconnect"],
+    tone: "warn",
+    retry: true,
+  },
+  unreachable: { text: TEXT.redditUnreachable, actions: ["reconnect"], tone: "warn", retry: true },
   "read-failed": { text: TEXT.redditReadFailed, actions: [], tone: "warn" },
   "access-kept": { text: TEXT.redditAccessKept, actions: [], tone: "warn" },
-} as const satisfies Record<RedditView["kind"], Look>;
+} as const satisfies Record<IdleKind, Look>;
 
 const LABELS = {
   connect: TEXT.redditConnect,
@@ -53,7 +67,8 @@ const LABELS = {
 } as const satisfies Record<RedditAction, string>;
 
 export function redditTone({ kind }: Readonly<RedditView>): Tone {
-  return LOOKS[kind].tone;
+  if (kind === "working") return "plain";
+  return kind === "failed" ? "warn" : LOOKS[kind].tone;
 }
 
 export function redditLabel(action: RedditAction): string {
@@ -67,7 +82,7 @@ const ACTION_TEXT = {
 } as const;
 
 export function redditStatusText({ kind, action }: Readonly<RedditView>): string {
-  if (action !== undefined && (kind === "working" || kind === "failed"))
+  if (kind === "working" || kind === "failed")
     return ACTION_TEXT[action][kind === "working" ? 0 : 1];
   return LOOKS[kind].text;
 }
@@ -77,60 +92,59 @@ export function redditActions({
   access,
   action,
 }: Readonly<RedditView>): readonly RedditAction[] {
-  const look = LOOKS[kind];
+  if (kind === "working") return [];
+  const look = kind === "failed" ? { retry: true, actions: [] } : LOOKS[kind];
   const own: readonly RedditAction[] =
-    look.tone === "warn" &&
-    (kind === "failed" ||
-      look.actions.some((offered) => offered === "reconnect" || offered === "connect")) &&
-    action !== undefined
-      ? [action]
-      : look.actions;
-
-  return access && kind !== "working" && !own.includes("disconnect") ? [...own, "disconnect"] : own;
+    "retry" in look && action !== undefined ? [action] : look.actions;
+  return access && !own.includes("disconnect") ? [...own, "disconnect"] : own;
 }
 
-async function viewOf(kind: RedditView["kind"]): Promise<RedditView> {
-  return { kind, access: await holdsRedditConnect() };
+async function viewOf(kind: RedditConnectState, action?: RedditAction): Promise<RedditView> {
+  const access = await holdsRedditConnect();
+  if (kind === "failed")
+    return action === undefined ? { kind: "read-failed", access } : { kind, action, access };
+  return action === undefined ? { kind, access } : { kind, access, action };
 }
 
-async function askReddit(request: Readonly<RedditRequest>): Promise<RedditView> {
+async function askReddit(
+  request: Readonly<RedditRequest>,
+  action?: RedditAction,
+): Promise<RedditView> {
   try {
     const { state } = await ask(REDDIT_PORT, RedditAnswerSchema, {
       deadlineMs: REDDIT_DEADLINE_MS,
       request,
     });
 
-    return await viewOf(state);
+    return await viewOf(state, action);
   } catch (cause) {
     logFailure("reddit-answer-failed", cause);
 
-    return viewOf("failed");
+    return viewOf("failed", action);
   }
 }
 
-export async function loadReddit(): Promise<RedditView> {
-  const view = await askReddit({ kind: "read" });
-
-  return view.kind === "failed" ? { ...view, kind: "read-failed" } : view;
+export function loadReddit(): Promise<RedditView> {
+  return askReddit({ kind: "read" });
 }
 
-export async function connectRedditFromPage(): Promise<RedditView> {
+export async function connectRedditFromPage(action: "connect" | "reconnect"): Promise<RedditView> {
   const granted = await requestAccess(
     () => browser.permissions.request(REDDIT_PERMISSIONS),
     "reddit-request-failed",
   );
 
-  if (granted === null) return viewOf("failed");
+  if (granted === null) return viewOf("failed", action);
 
-  return granted ? askReddit({ kind: "connect" }) : viewOf("no-access");
+  return granted ? askReddit({ kind: "connect" }, action) : viewOf("no-access", action);
 }
 
 export function disconnectRedditFromPage(): Promise<RedditView> {
-  return askReddit({ kind: "disconnect" });
+  return askReddit({ kind: "disconnect" }, "disconnect");
 }
 
 export async function reconnectFromPopup(): Promise<RedditView | null> {
-  if (await holdsRedditConnect()) return askReddit({ kind: "connect" });
+  if (await holdsRedditConnect()) return askReddit({ kind: "connect" }, "reconnect");
 
   await browser.runtime.openOptionsPage();
 

@@ -3,15 +3,7 @@ import { z } from "zod";
 import { lacksScope } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema, BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
-import {
-  hostOf,
-  isGitHubLink,
-  isRedditOrXLink,
-  needsResolving,
-  X_HOSTS,
-} from "../../src/core/contract/links.ts";
 import { type SaveItemInput, SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
-import { UNSUPPORTED_PAGE_LINK } from "../../src/core/contract/supplied-page.ts";
 import { type Config, instanceAnswer, instanceRequest } from "./config.ts";
 import { logFailure } from "./log.ts";
 import type { Completeness, Fetched } from "./reddit-thread.ts";
@@ -39,24 +31,15 @@ type PageBody = Readonly<Pick<SaveItemInput, "url"> & { page: NonNullable<SaveIt
 
 type Saving = Fetched<ThreadBody | PageBody>;
 
-function refusedState(
-  url: string,
-  refusal: Readonly<z.output<typeof TolerantRefusalSchema>> | null,
-): SaveState {
+function refusedState(refusal: Readonly<z.output<typeof TolerantRefusalSchema>> | null): SaveState {
   if (refusal?.fetch === "refused") return { kind: "private-link" };
-
-  if (refusal?.code !== UNSUPPORTED_PAGE_LINK) return { kind: "failed" };
-  if (needsResolving(url)) return { kind: "unsupported-short" };
-  if (isGitHubLink(url)) return { kind: "unsupported-github" };
-  if (X_HOSTS.has(hostOf(url))) return { kind: "unsupported-x" };
-  return { kind: isRedditOrXLink(url) ? "unsupported-reddit" : "unsupported-link" };
+  return { kind: refusal?.code ?? "failed" };
 }
 
 async function stateOf(
   response: Response,
   origin: string,
   completeness: Completeness,
-  url: string,
 ): Promise<SaveState> {
   switch (response.status) {
     case 200:
@@ -77,7 +60,7 @@ async function stateOf(
     }
 
     case 400:
-      return refusedState(url, await instanceAnswer(response, TolerantRefusalSchema));
+      return refusedState(await instanceAnswer(response, TolerantRefusalSchema));
     case 401:
       return { kind: "token-refused" };
     case 403:
@@ -107,8 +90,7 @@ export async function send(
     event: "save-request-failed",
   });
 
-  if (reply.kind === "answered")
-    return stateOf(reply.response, config.origin, completeness, body.url);
+  if (reply.kind === "answered") return stateOf(reply.response, config.origin, completeness);
 
   return { kind: reply.failure === "unknown" ? "unreachable" : reply.failure };
 }

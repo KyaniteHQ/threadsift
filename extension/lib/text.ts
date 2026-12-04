@@ -16,7 +16,7 @@ export const TEXT = {
   unsupportedReddit:
     "The extension can’t save a Reddit page other than a post or comment. Paste its link in Threadsift.",
   pageBlocked:
-    "Couldn’t read this page. It may not be a web page, or the browser may block extensions on it.",
+    "The extension couldn’t read this page. The page or browser blocked access. Paste the link in Threadsift.",
   tokenRefused: "Threadsift rejected the saved agent token. It is wrong or was revoked.",
   deleteRefused:
     "Couldn’t replace this item because the agent token doesn’t include Delete. The saved item stays as it was. To replace it, create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings and enter the token in Threadsift extension settings. Delete is needed for replacement only.",
@@ -103,9 +103,9 @@ export const TEXT = {
   connecting: "Connecting your Reddit account…",
   reconnecting: "Reconnecting your Reddit account…",
   disconnecting: "Disconnecting your Reddit account…",
-  connectFailed: "Couldn’t confirm whether your Reddit account connected. Reload to check.",
-  reconnectFailed: "Couldn’t confirm whether your Reddit account reconnected. Reload to check.",
-  disconnectFailed: "Couldn’t confirm whether your Reddit account disconnected. Reload to check.",
+  connectFailed: "The extension couldn’t finish connecting Reddit. Try connecting again.",
+  reconnectFailed: "The extension couldn’t finish reconnecting Reddit. Try reconnecting again.",
+  disconnectFailed: "The extension couldn’t finish disconnecting Reddit. Try disconnecting again.",
   redditNone: "No Reddit account is connected.",
   redditConnected: "Your Reddit account is connected.",
   redditExpired:
@@ -114,7 +114,7 @@ export const TEXT = {
   redditMissing:
     "This Threadsift instance has no secret key to seal a session. You can’t connect a Reddit account until the instance owner sets one.",
   redditNoAccess:
-    "The extension doesn’t have the browser permissions it needs, so nothing was sent. Connect Reddit asks for access to cookies and reddit.com. Save settings asks for access to your Threadsift address.",
+    "Permissions weren’t granted, so nothing was sent. The extension needs access to cookies and reddit.com to connect Reddit, and access to the saved Threadsift address. Allow those permissions if you try again.",
   redditSignedOut:
     "This browser isn’t signed in to Reddit in a normal window. Sign in to Reddit, then try again.",
   redditScopeRefused:
