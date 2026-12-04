@@ -58,7 +58,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
             { ...legacy, layout: "grid", style: "monocle", accent: "rust", density: "roomy" },
           ] as const,
         );
-        await page.reload();
+        await page.goto("/");
         await expect(root).toHaveAttribute("data-style", "library");
         await expect(root).toHaveAttribute("data-font", "library");
         await expect(root).toHaveCSS("--ah", "42");

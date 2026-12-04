@@ -23,9 +23,11 @@ function Ghost({ row, line, title }: Readonly<{ row: string; line: string; title
       <div className={line}>
         <i />
       </div>
-      <p className={title}>
-        <i />
-      </p>
+      <div className="it-heading">
+        <p className={title}>
+          <i />
+        </p>
+      </div>
     </div>
   );
 }
@@ -216,7 +218,9 @@ function LoadedList({
           shared={shared}
         />
       )}
-      {list.next === null ? null : <MoreRows state={list.more} more={more} />}
+      {list.next === null || list.more === "reload-failed" ? null : (
+        <MoreRows state={list.more} more={more} />
+      )}
     </>
   );
 }
