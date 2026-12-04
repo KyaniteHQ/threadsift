@@ -226,7 +226,8 @@ wiki steps: Topic page, Related Items, Log (see The library wiki)
 
 - An Article's first 20 images are downloaded and stored with the Item; any other image stays a link to its source ([Data model outline](architecture/data-model-outline.md), Media). A Reddit page the Extension sent and an X post store their pictures the same way.
 - Videos are kept as links in the text, and a YouTube or Vimeo embed becomes a link to its watch page.
-- The Reader draws a stored picture of the open Item; every other image is a link. The List row and the Grid card show the first stored picture while Card images is On. A picture up to 600px on its longer side appears whole and centred on the sunk surface, at most at its original size. Larger pictures crop from the top left.
+- The Reader draws a stored picture of the open Item; every other image is a link. The List row and the Grid card show the first stored picture while Card images is On.
+- In List and Grid, a stored picture up to 600px on its longer side appears whole and centred on the sunk surface, at most at its original size. Larger pictures crop from the top left. The box shows the sunk surface until the picture has loaded, including for large pictures that could otherwise appear progressively.
 
 ### Duplicates
 

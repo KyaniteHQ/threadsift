@@ -52,10 +52,23 @@ function CardImage({
   broke: (url: string) => void;
 }>) {
   const [fit, setFit] = useState<"whole" | "crop" | null>(null);
-  const loaded = useCallback(({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
-    const longSide = Math.max(currentTarget.naturalWidth, currentTarget.naturalHeight);
-    setFit(longSide <= SMALL_PICTURE_LONG_SIDE ? "whole" : "crop");
-  }, []);
+  const measure = useCallback(
+    (
+      node: Readonly<Pick<HTMLImageElement, "complete" | "naturalWidth" | "naturalHeight">> | null,
+    ) => {
+      if (node !== null && node.complete && node.naturalWidth > 0) {
+        const longSide = Math.max(node.naturalWidth, node.naturalHeight);
+        setFit(longSide <= SMALL_PICTURE_LONG_SIDE ? "whole" : "crop");
+      }
+    },
+    [],
+  );
+  const loaded = useCallback(
+    ({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
+      measure(currentTarget);
+    },
+    [measure],
+  );
   const fail = useCallback(() => {
     broke(image.url);
   }, [broke, image.url]);
@@ -64,6 +77,7 @@ function CardImage({
     <div className="it-media">
       <img
         className="pic"
+        ref={measure}
         data-fit={fit ?? "pending"}
         onLoad={loaded}
         src={image.url}

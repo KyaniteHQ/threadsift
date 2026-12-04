@@ -266,9 +266,9 @@ a.btn { text-decoration: none; }
 .results { color: var(--muted); }
 .it { position: relative; display: grid; min-width: 0; }
 .it > * { min-width: 0; }
-.it-media { position: relative; grid-area: media; display: var(--card-media); overflow: clip; background: var(--surface-2); }   /* the Card images setting; with Off the app renders no picture at all */
+.it-media { grid-area: media; display: var(--card-media); overflow: clip; background: var(--surface-2); }
 .it-media .pic[data-fit="pending"] { visibility: hidden; }
-.it-media .pic[data-fit="whole"] { position: absolute; inset: 0; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: scale-down; object-position: center; }
+.it-media .pic[data-fit="whole"] { object-fit: scale-down; object-position: center; }
 .it-tile { padding: calc((var(--thumb) - var(--ic)) / 2); color: var(--muted); }
 .it-tile .ic { display: block; }
 .it-tile[data-tag] { background: color-mix(in oklab, oklch(var(--tag-l) var(--tag-c) var(--tag-h)) var(--tint), var(--surface-2)); }
@@ -341,7 +341,7 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 @media (forced-colors: none) { [data-layout="grid"] .it.open:has(.it-open:active) { background: var(--press-soft); } }
 @media (forced-colors: active) { [data-layout="grid"] .it.open { border: 3px solid Highlight; } }
 [data-layout="grid"] .it-media { aspect-ratio: var(--img-ratio); margin-bottom: var(--s2); }
-[data-layout="grid"] .it-tile { container-type: inline-size; padding: 0; }
+[data-layout="grid"] .it-tile { position: relative; container-type: inline-size; padding: 0; }
 [data-layout="grid"] .cover-body {
   position: absolute; inset: var(--cover-inset); overflow: hidden;
   font: normal var(--cover-size) / var(--cover-line) var(--f-read); color: var(--text); overflow-wrap: anywhere;

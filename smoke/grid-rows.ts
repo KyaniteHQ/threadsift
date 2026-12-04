@@ -12,6 +12,7 @@ import {
   expectTwoLines,
   seedGridCovers,
 } from "./grid-covers.ts";
+import { checkCardPictures, checkLoadingPicture } from "./grid-pictures.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
 
@@ -41,6 +42,7 @@ function storedPng(page: Page, width: number, height: number) {
       canvas.height = h;
       const ink = canvas.getContext("2d");
       if (ink === null) throw new Error("Missing canvas context");
+      ink.fillStyle = "magenta";
       ink.fillRect(0, 0, w, h);
       ink.clearRect(w / 8, h / 8, (3 * w) / 4, (3 * h) / 4);
       return canvas.toDataURL();
@@ -53,6 +55,13 @@ export async function gridRows(page: Page): Promise<void> {
   await seedGridCovers(page);
   const logo = await storedPng(page, 600, 160);
   const screenshot = await storedPng(page, 180, 601);
+  const avatar = await savedItem(page.request, {
+    url: "https://example.com/room-avatar",
+    page: {
+      title: "Room avatar",
+      markdown: `![Avatar](${await storedPng(page, 64, 64)})\n\n${RECORDING_NOTES}`,
+    },
+  });
   const social = await savedItem(page.request, {
     url: "https://example.com/room-logo",
     page: { title: "Room logo", markdown: `![Social card](${logo})\n\n${RECORDING_NOTES}` },
@@ -105,7 +114,9 @@ export async function gridRows(page: Page): Promise<void> {
   };
   page.on("request", record);
   await sequence(["off", "on"] as const, async (images) => {
-    const pictures = await loadLayout({ layout: "list", style: "library", images });
+    const load = () => loadLayout({ layout: "list", style: "library", images });
+    const pictures = images === "on" ? await checkLoadingPicture(page, social, load) : await load();
+    if (images === "on") await checkCardPictures(page, { social, avatar, illustrated });
     await checkListedDigest(page, false);
     await expectPictureRequests(page, pictures, images, illustrated);
   });
@@ -126,28 +137,7 @@ export async function gridRows(page: Page): Promise<void> {
       ).toBeVisible();
       if (images === "on" && style === "library") {
         await checkGridCovers(page, failed);
-        const logoPicture = page.locator(`article[data-key="${String(social)}"] img`);
-        await logoPicture.scrollIntoViewIfNeeded();
-        await expect(logoPicture).toHaveCSS("object-fit", "scale-down");
-        const inside = await logoPicture.evaluate((node) => {
-          const box = node.parentElement?.getBoundingClientRect();
-          const picture = node.getBoundingClientRect();
-          return (
-            box !== undefined &&
-            picture.width > 0 &&
-            picture.height > 0 &&
-            picture.left >= box.left &&
-            picture.right <= box.right &&
-            picture.top >= box.top &&
-            picture.bottom <= box.bottom
-          );
-        });
-        expect(inside).toBe(true);
-        const screen = page.locator(`article[data-key="${String(illustrated)}"] img`);
-        await screen.scrollIntoViewIfNeeded();
-        await expect(screen).toBeVisible();
-        await expect(screen).toHaveCSS("object-fit", "cover");
-        await expect(screen).toHaveCSS("object-position", "0% 0%");
+        await checkCardPictures(page, { social, avatar, illustrated });
       }
       await page.evaluate(() => document.fonts.ready);
       await sequence(VIEWPORTS, async ({ width, bands }) => {
