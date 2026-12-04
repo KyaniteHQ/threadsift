@@ -10,7 +10,12 @@ import {
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { UninitializedDatabase, databaseIdentity, owner } from "../../../core/kernel/schema.ts";
+import {
+  UninitializedDatabase,
+  databaseIdentity,
+  items,
+  owner,
+} from "../../../core/kernel/schema.ts";
 import { type LockedOut, type Refused, badPassword, refused } from "./access-refusal.ts";
 import { type StartedSession, prepareSession, sessionWrites } from "./sessions.ts";
 import { type Attempt, settleAttempt } from "./throttle.ts";
@@ -54,17 +59,22 @@ export async function anonymousState(
     : { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status };
 }
 
-export async function signedInState(
-  db: Database,
-): Promise<{ readonly state: "signed-in"; readonly database: string }> {
+export async function signedInState(db: Database): Promise<{
+  readonly state: "signed-in";
+  readonly database: string;
+  readonly libraryEmpty: boolean;
+}> {
   const [identity] = await db
-    .select({ value: databaseIdentity.value })
+    .select({
+      database: databaseIdentity.value,
+      libraryEmpty: sql<boolean>`not exists (select 1 from ${items})`.mapWith(Boolean),
+    })
     .from(databaseIdentity)
     .where(sql`${databaseIdentity.id} = 1`);
 
   if (identity === undefined) throw new UninitializedDatabase("database_identity");
 
-  return { state: "signed-in", database: identity.value };
+  return { state: "signed-in", ...identity };
 }
 
 export async function checkSetupCode(ports: Ports, code: string): Promise<SetupRefusal | null> {

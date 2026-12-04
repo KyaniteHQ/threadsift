@@ -1,8 +1,8 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useRef } from "react";
 
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
-import type { SignedInDatabase } from "./database-context.ts";
+import { useSessionDatabase } from "./database-context.ts";
 import { enterDatabase } from "./database-storage.ts";
 import { UNREACHABLE, type SessionEvent, reduceSession, startSession } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
@@ -77,11 +77,7 @@ export function useSessionView() {
     begin(live, send, "logged-out");
   }, [send]);
 
-  const named = flow.view.state === "signed-in" ? flow.view.database : null;
-  const database = useMemo(
-    (): SignedInDatabase | null => (named === null ? null : { name: named, recheck: refresh }),
-    [named, refresh],
-  );
+  const database = useSessionDatabase(flow.view, refresh);
 
   return { view: flow.view, database, refresh, signedIn, loggedOut };
 }

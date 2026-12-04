@@ -10,7 +10,7 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
 import { type FieldState, useField } from "./use-form.ts";
-import { listIdOf, useModelList } from "./use-model-list.ts";
+import { listIdOf, useModelAddress, useModelList } from "./use-model-list.ts";
 
 export const ANOTHER_MODEL = " another";
 
@@ -154,6 +154,7 @@ interface Saved {
   readonly model: string;
   readonly effort: string;
   readonly choice: CliChoice | undefined;
+  readonly address: string;
 }
 
 interface Resets {
@@ -168,7 +169,8 @@ interface Resets {
 }
 
 function useChangeProvider(
-  { provider, model, effort, choice }: Readonly<Saved>,
+  { provider, model, effort, choice, address }: Readonly<Saved>,
+  baseUrl: string,
   {
     setProvider,
     setModel,
@@ -184,7 +186,7 @@ function useChangeProvider(
     (event: ChangeEvent<HTMLSelectElement>) => {
       stayOnPage();
       const next = ProviderSchema.parse(event.target.value);
-      const saved = next === provider;
+      const saved = next === provider && listIdOf(next, baseUrl) === listIdOf(next, address);
       setProvider(next);
       setModel(saved ? model : "");
       setEffort(saved ? effort : "");
@@ -195,6 +197,8 @@ function useChangeProvider(
     },
     [
       provider,
+      address,
+      baseUrl,
       model,
       effort,
       choice,
@@ -213,6 +217,7 @@ function useChangeProvider(
 function savedOf(offered: AiView["settings"]): Saved {
   return {
     provider: offered?.provider,
+    address: offered?.provider === "openai-compatible" ? offered.baseUrl : "",
     model: offered?.model ?? "",
     effort: offered && "effort" in offered ? offered.effort : "",
     choice: offered && "choice" in offered ? offered.choice : undefined,
@@ -249,7 +254,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     view.revision,
   );
 
-  const changeProvider = useChangeProvider(saved, {
+  const changeProvider = useChangeProvider(saved, baseUrl.value, {
     setProvider,
     setModel: model.set,
     setEffort: effort.set,
@@ -264,7 +269,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     provider,
     providers,
     ...cli,
-    baseUrl,
+    baseUrl: useModelAddress(provider, baseUrl, model.set, effort.set, setModelTyped),
     model,
     effort,
     modelTyped,

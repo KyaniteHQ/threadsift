@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, useCallback, useEffect, useState } from "react";
 
 import {
   type ModelList,
@@ -14,6 +14,7 @@ import {
   withoutTrailingSlashes,
 } from "../../src/core/contract/provider-families.ts";
 import { listAiModels } from "./ai-api.ts";
+import type { FieldState } from "./use-form.ts";
 
 type ModelAnswer = ModelList | { readonly kind: "failed" };
 
@@ -32,6 +33,7 @@ interface Snapshot {
 }
 
 interface Settled {
+  readonly list: string;
   readonly seq: number;
   readonly answer: ModelAnswer;
 }
@@ -83,6 +85,8 @@ async function answerOf(request: Readonly<ModelListRequest>): Promise<ModelAnswe
 function useSettled(snapshot: Readonly<Snapshot>): ModelAnswer | undefined {
   const [settled, setSettled] = useState<Settled | null>(null);
 
+  if (settled !== null && settled.list !== snapshot.list) setSettled(null);
+
   useEffect(() => {
     const { request, seq } = snapshot;
     let current = true;
@@ -92,7 +96,7 @@ function useSettled(snapshot: Readonly<Snapshot>): ModelAnswer | undefined {
 
       const answer = await answerOf(request);
 
-      if (current) setSettled({ seq, answer });
+      if (current) setSettled({ seq, list: snapshot.list, answer });
     };
 
     void settle();
@@ -102,7 +106,10 @@ function useSettled(snapshot: Readonly<Snapshot>): ModelAnswer | undefined {
     };
   }, [snapshot]);
 
-  return settled?.seq === snapshot.seq ? settled.answer : undefined;
+  return settled?.list === snapshot.list &&
+    (settled.seq === snapshot.seq || settled.answer.kind === "listed")
+    ? settled.answer
+    : undefined;
 }
 
 function viewOf(
@@ -152,4 +159,26 @@ export function useModelList(live: Readonly<LiveRequest>, revision: number) {
   }, []);
 
   return { view: viewOf(snapshot, live, answer), leave, retry } as const;
+}
+
+export function useModelAddress(
+  provider: Provider,
+  baseUrl: FieldState,
+  setModel: FieldState["set"],
+  setEffort: FieldState["set"],
+  setModelTyped: (typed: boolean) => void,
+): FieldState {
+  const { change: changeAddress, value: address } = baseUrl;
+  const change = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      if (listIdOf(provider, event.target.value) !== listIdOf(provider, address)) {
+        setModel("");
+        setEffort("");
+        setModelTyped(false);
+      }
+      changeAddress(event);
+    },
+    [provider, address, setModel, setEffort, setModelTyped, changeAddress],
+  );
+  return { ...baseUrl, change };
 }

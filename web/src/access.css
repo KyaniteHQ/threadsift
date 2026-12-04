@@ -30,6 +30,7 @@
   background: var(--surface);
   font-size: var(--t-body);
 }
+.auth form > .fld-err[role="alert"]:empty,
 .auth form .fld:not(:has(~ .fld)) > .fld-err[role="alert"]:empty:last-child {
   position: static;
   min-block-size: 1lh;
@@ -563,6 +564,23 @@
   border-color: var(--ctl-line);
 }
 
+.model-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  block-size: calc(var(--target) * 5);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.model-field .mc {
+  min-block-size: 0;
+}
+.model-field .mc-list {
+  min-block-size: var(--target);
+}
+.model-field .fld-status {
+  min-block-size: calc(var(--target) + var(--s3) * 2 + var(--hw) * 2);
+}
 .mc-list {
   position: relative;
   max-block-size: calc(var(--target) * 7);

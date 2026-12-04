@@ -220,7 +220,7 @@ a.btn { text-decoration: none; }
 .fl-seg-b[aria-pressed="true"] { background: var(--seg-on); color: var(--seg-on-fg); font-weight: 600; }
 @media (forced-colors: none) { .fl-seg-b[aria-pressed="true"]:active { background: var(--seg-on-press); box-shadow: var(--seg-on-ring); } }
 .fl-n { color: var(--muted); font-weight: 400; }
-.fl-chip > .fl-n { min-inline-size: var(--count-w); text-align: end; }
+:is(.fl-chip, .fl-seg-b) > .fl-n { min-inline-size: var(--count-w); text-align: end; }
 [aria-pressed="true"] > .fl-n { color: var(--text); }
 .fl-seg-b[aria-pressed="true"] > .fl-n { color: var(--seg-on-fg); }
 .fl-group { display: flex; flex-direction: column; }

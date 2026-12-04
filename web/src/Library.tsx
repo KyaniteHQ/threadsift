@@ -20,11 +20,7 @@ export function Library({
   const { root, counts, openItem, covered, side } = view;
 
   const paged = covered && look.reader === "page";
-  const classes = [
-    "lib",
-    ...(counts?.total === 0 ? ["is-empty"] : []),
-    ...(paged ? ["covered"] : []),
-  ];
+  const classes = ["lib", ...(view.empty ? ["is-empty"] : []), ...(paged ? ["covered"] : [])];
 
   const hasReader =
     counts !== null && counts.total > 0 && (look.reader === "pane" || openItem !== null);

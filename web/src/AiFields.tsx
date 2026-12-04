@@ -192,7 +192,12 @@ function AiField({
 }>) {
   const picker = { fields, kind, marked, disabled, help };
 
-  if (name === "model") return <ModelPicker {...picker} />;
+  if (name === "model")
+    return (
+      <div className="model-field">
+        <ModelPicker {...picker} />
+      </div>
+    );
 
   if (name === "effort") return <EffortPicker {...picker} />;
 

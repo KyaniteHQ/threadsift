@@ -1,0 +1,74 @@
+import type { Page } from "@playwright/test";
+
+import type { Tools } from "./presses.ts";
+
+function watchApply(page: Page, attribute: string, value: string) {
+  return page.locator(".app").evaluateHandle(
+    (node, target) => {
+      const entries: { at: number; score: number }[] = [];
+      let applied: number | null = null;
+      let painted: number | null = null;
+      const shifts = new PerformanceObserver((batch) => {
+        for (const entry of batch
+          .getEntries()
+          .filter(
+            (item): item is PerformanceEntry & { value: number } =>
+              item.entryType === "layout-shift" && "value" in item,
+          )) {
+          entries.push({ at: entry.startTime, score: entry.value });
+        }
+      });
+      shifts.observe({ type: "layout-shift" });
+      const mutation = new MutationObserver(() => {
+        if (node.getAttribute(target.attribute) !== target.value) return;
+        applied = performance.now();
+        mutation.disconnect();
+        requestAnimationFrame(() => {
+          window.setTimeout(() => {
+            painted = performance.now();
+          });
+        });
+      });
+      mutation.observe(node, { attributes: true, attributeFilter: [target.attribute] });
+      return () => {
+        mutation.disconnect();
+        shifts.disconnect();
+        return { applied, painted, entries };
+      };
+    },
+    { attribute, value },
+  );
+}
+
+export async function measureLookApply(
+  page: Page,
+  tools: Tools,
+  setting: "font" | "style",
+  value: string,
+  pick: () => Promise<void>,
+): Promise<void> {
+  const app = page.locator(".app");
+  const attribute = `data-${setting}`;
+  if ((await app.getAttribute(attribute)) === value) {
+    await pick();
+    return;
+  }
+
+  const watch = await watchApply(page, attribute, value);
+
+  try {
+    await pick();
+    await tools.settle();
+    const result = await watch.evaluate((finish) => finish());
+    const { applied, painted } = result;
+    if (applied === null || painted === null) throw new Error(`${setting} ${value} did not apply`);
+    const atApply = result.entries.filter(({ at }) => at >= applied && at <= painted);
+    const later = result.entries.filter(({ at }) => at > painted);
+    process.stdout.write(
+      `${JSON.stringify({ setting, value, width: page.viewportSize()?.width, applied, painted, atApply, later })}\n`,
+    );
+    if (later.length > 0) throw new Error(`${setting} ${value} shifted after its first paint`);
+  } finally {
+    await watch.dispose();
+  }
+}

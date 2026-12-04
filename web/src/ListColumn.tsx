@@ -64,7 +64,7 @@ function LibrarySide({
       id={id}
       look={look}
       counts={view.counts}
-      loading={library.list.status === "loading"}
+      loading={library.list.status === "loading" && !view.empty}
       filters={library.filters}
       choose={library.choose}
       clearChosen={library.clearChosen}
@@ -98,6 +98,7 @@ export function ListColumn({
       <LibrarySide view={view} look={look} arrived={arrived} id={panes.ids.rail} />
       <PaneSplitOf panes={panes} pane="rail" />
       <ListTools
+        empty={view.empty}
         list={library.list}
         filters={library.filters}
         query={library.query}

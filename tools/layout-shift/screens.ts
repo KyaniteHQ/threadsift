@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SETTINGS, type Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { readInfo } from "./info.ts";
 import {
@@ -11,6 +12,7 @@ import {
   openAndClose,
   paste,
 } from "./library-flows.ts";
+import { measureLookApply } from "./look-apply.ts";
 import {
   focusInReaderBar,
   highlightsActions,
@@ -20,22 +22,22 @@ import {
   settingsActions,
   signInRefusals,
 } from "./page-flows.ts";
-import { type Screen, type SessionState, type Steps, loaded } from "./presses.ts";
+import {
+  type Screen,
+  type SessionState,
+  type Steps,
+  button,
+  choose as chooseRadio,
+  loaded,
+} from "./presses.ts";
 
 const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 
-const VARIANTS = {
-  list: { layout: "list" },
-  grid: { layout: "grid" },
-  "list-broadsheet-font": { layout: "list", font: "broadsheet" },
-  "list-broadsheet": { ...choose(DEFAULTS, "style", "broadsheet"), layout: "list", theme: "sepia" },
-} as const;
-
-type Variant = keyof typeof VARIANTS | "signed-out";
+type Variant = "list" | "grid" | "signed-out";
 
 const info = readInfo();
 
-function stateOf(variant: Variant): SessionState {
+function stateOf(variant: Variant, settings?: Settings): SessionState {
   if (variant === "signed-out" || !("cookie" in info)) return { cookies: [], origins: [] };
 
   return {
@@ -53,7 +55,9 @@ function stateOf(variant: Variant): SessionState {
     origins: [
       {
         origin: info.base,
-        localStorage: [{ name: STORAGE_KEY, value: JSON.stringify(VARIANTS[variant]) }],
+        localStorage: [
+          { name: STORAGE_KEY, value: JSON.stringify(settings ?? { layout: variant }) },
+        ],
       },
     ],
   };
@@ -68,6 +72,40 @@ const screen = (variant: Variant, path: string, name: string, steps?: Steps): Sc
 });
 
 type ItemPath = (key: string) => string;
+
+function lookChoices(item: ItemPath): Screen[] {
+  return SETTINGS.flatMap((row) => {
+    const key = row.key;
+    if (key !== "style" && key !== "font") return [];
+    const reader = key === "font";
+    return row.options.map((option, index) => {
+      const next = row.options[index + 1] ?? row.options[0];
+      const pick: Steps = async (page, tools) => {
+        await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
+        await tools.settle();
+        const panel = page.getByRole("dialog", { name: "Look settings" });
+        await measureLookApply(page, tools, key, next.id, async () => {
+          if (reader) {
+            await panel
+              .getByRole("combobox", { name: row.label })
+              .press(next === row.options[0] ? "Home" : "ArrowDown");
+          } else {
+            await chooseRadio(panel, row.label, next.label);
+          }
+        });
+      };
+      return {
+        ...screen(
+          "list",
+          reader ? item("four-bay") : "/",
+          `stored ${row.label} ${option.id}, pick ${next.id}`,
+          pick,
+        ),
+        storageState: stateOf("list", choose(DEFAULTS, key, option.id)),
+      };
+    });
+  });
+}
 
 const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/", "library"),
@@ -85,8 +123,7 @@ const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/import", "Import"),
   screen("list", "/settings", "Settings"),
   screen("list", "/settings#backup", "Settings, Backup"),
-  screen("list-broadsheet-font", item("four-bay"), "Reader, stored Font"),
-  screen("list-broadsheet", "/", "library, stored Style"),
+  ...lookChoices(item),
   screen("signed-out", "/", "sign-in"),
   screen("signed-out", "/reset", "reset password"),
 ];
