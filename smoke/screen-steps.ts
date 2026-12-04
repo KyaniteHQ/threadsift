@@ -10,7 +10,7 @@ import { checkInitialLook } from "./stored-look.ts";
 import { styleChoices } from "./style-choices.ts";
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
-  await test.step("List and Grid request the stored picture with Card images On and no picture with Off, and Grid cards align their titles, footers and bottom edges at four widths", () =>
+  await test.step("List and Grid request the stored picture with Card images On and no picture with Off, and Grid Density sets the columns and gaps while card titles, footers and bottom edges align", () =>
     gridRows(page));
   await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
     styleChoices(page, browser));

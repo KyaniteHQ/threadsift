@@ -11,7 +11,7 @@ const README = "room-meter measures the room before you choose a microphone posi
 const DESCRIPTION = "Tools for recording a rehearsal.";
 
 const SUMMARY =
-  "Compare how the room sounds from two microphone positions. Record the same quiet passage from each position, then listen for the balance of strings and the length of the room reflections before choosing where to put the stand.";
+  "Compare how the room sounds from two microphone positions. Record the same quiet passage from each position, then listen for the balance of strings and the length of the room reflections before choosing where to put the stand. Listen again from the back wall to hear which placement keeps the quietest instruments clear all the way through the last phrase.";
 
 export async function expectTwoLines(text: Locator): Promise<void> {
   const lines = await text.evaluate((node) => ({
