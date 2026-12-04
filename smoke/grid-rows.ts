@@ -38,8 +38,7 @@ const RECORDING_NOTES = Array.from(
     "Move the microphone away from the back wall and listen to a short recording before the next take.",
 ).join("\n\n");
 
-type CardSettings = Pick<Settings, "layout" | "style" | "images"> &
-  Partial<Pick<Settings, "density">>;
+type CardSettings = Pick<Settings, "layout" | "style" | "images" | "density">;
 
 export async function gridRows(page: Page): Promise<void> {
   const thread = await seedGridCovers(page);
@@ -102,8 +101,9 @@ async function measureGrid(page: Page, thread: number) {
     }
   };
   const loadLayout = async (settings: CardSettings) => {
+    const { style, images, density } = settings;
     const saved = await page.request.patch("/api/settings/look", {
-      data: { style: settings.style, font: settings.style, images: settings.images },
+      data: { style, font: style, images, density },
     });
     expect(saved.status()).toBe(204);
     const pictures: string[] = [];
@@ -122,7 +122,8 @@ async function measureGrid(page: Page, thread: number) {
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
-      const load = () => loadLayout({ layout: "list", style: "library", images });
+      const load = () =>
+        loadLayout({ layout: "list", style: "library", density: "compact", images });
       const pictures =
         images === "on" ? await checkLoadingPicture(page, social, load) : await load();
       if (images === "on") await checkCardPictures(page, { social, avatar, illustrated });
@@ -182,7 +183,7 @@ async function measureGrid(page: Page, thread: number) {
     loads.map((load) => JSON.stringify(load)).join("\n"),
   );
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
-  await loadLayout({ layout: "list", style: "library", images: "off" });
+  await loadLayout({ layout: "list", style: "library", density: "compact", images: "off" });
   await removeGridHighlights(page, thread);
 }
 
