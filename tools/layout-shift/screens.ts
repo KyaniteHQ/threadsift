@@ -35,11 +35,12 @@ const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 type Variant = "list" | "grid" | "signed-out";
 
 const info = readInfo();
+const signedIn = "cookie" in info ? info : undefined;
 
 function stateOf(
   variant: Variant,
   settings?: Settings,
-  instance: BrowserInstance | undefined = "cookie" in info ? info : undefined,
+  instance: BrowserInstance | undefined = signedIn,
 ): SessionState {
   if (variant === "signed-out" || instance === undefined) return { cookies: [], origins: [] };
 
