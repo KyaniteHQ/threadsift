@@ -1,6 +1,7 @@
 import {
   type Browser,
   type BrowserContext,
+  type CDPSession,
   type Locator,
   type Page,
   expect,
@@ -12,12 +13,24 @@ import { afterTwoFrames } from "./reader-side-items.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 import { PHONE, pickLayout } from "./screen-checks.ts";
 
-export const SLOW_4G = {
+const SLOW_4G = {
   offline: false,
   latency: 562.5,
   downloadThroughput: 180_000,
   uploadThroughput: 84_375,
 };
+
+export async function withSlowNetwork(page: Page, run: (session: CDPSession) => Promise<void>) {
+  const network = await page.context().newCDPSession(page);
+  try {
+    await network.send("Network.enable");
+    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await network.send("Network.emulateNetworkConditions", SLOW_4G);
+    await run(network);
+  } finally {
+    await network.detach();
+  }
+}
 
 const LIMIT = 0.001;
 
@@ -99,16 +112,12 @@ async function onSlowPhone(
     const expectNoViolations = await watchContext(context);
     const shiftsOn = await watchShifts(context);
     const phone = await context.newPage();
-    const network = await context.newCDPSession(phone);
-
-    await network.send("Network.enable");
-    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
-    await network.send("Network.emulateNetworkConditions", SLOW_4G);
-    await phone.goto("/");
-    await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
-
-    await run(phone, shiftsOn);
-    await expectNoViolations(phone);
+    await withSlowNetwork(phone, async () => {
+      await phone.goto("/");
+      await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
+      await run(phone, shiftsOn);
+      await expectNoViolations(phone);
+    });
   } finally {
     await context.close();
   }
