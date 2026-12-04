@@ -7,6 +7,7 @@ import type {
 import { within } from "../../src/core/contract/deadline.ts";
 import type { CreateHighlightRequest } from "../../src/core/contract/highlight-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
+import type { XApiLimitsWrite } from "../../src/core/contract/x-api-contract.ts";
 
 let unauthorized: (() => void) | null = null;
 
@@ -29,6 +30,7 @@ export type Method = "GET" | Write;
 
 export type JsonBody =
   | Readonly<Record<string, string | number | boolean | undefined>>
+  | Readonly<XApiLimitsWrite>
   | Readonly<CreateHighlightRequest>
   | Readonly<ImportRequest>
   | Readonly<CreateTokenRequest>

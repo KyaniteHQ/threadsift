@@ -1,4 +1,4 @@
-import { type SQL, eq, isNotNull, sql } from "drizzle-orm";
+import { type SQL, and, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -6,6 +6,7 @@ import {
   X_API_ITEM_LIMIT_MICROS,
   X_API_USAGE_READ_MICROS,
   type XApiLimits,
+  type XApiLimitsWrite,
   type XApiRefused,
   type XApiSettingsView,
   type XApiTokenInput,
@@ -113,14 +114,25 @@ export async function removeXApiToken(ports: Readonly<XApiPorts>): Promise<XApiS
 
 export async function saveXApiLimits(
   ports: Readonly<XApiPorts>,
-  limits: Readonly<XApiLimits>,
-): Promise<XApiSettingsView> {
-  await ports.db
-    .insert(xApiSettings)
-    .values({ id: 1, sealedToken: null, ...limits })
-    .onConflictDoUpdate({ target: xApiSettings.id, set: { ...limits } });
-
-  return readXApiSettings(ports);
+  { previous, ...limits }: Readonly<XApiLimitsWrite>,
+) {
+  const { db } = ports;
+  const [, written] = await db.batch([
+    db.insert(xApiSettings).values({ id: 1 }).onConflictDoNothing(),
+    db
+      .update(xApiSettings)
+      .set(limits)
+      .where(
+        and(
+          eq(xApiSettings.id, 1),
+          previous && eq(xApiSettings.itemLimitMicros, previous.itemLimitMicros),
+          previous && eq(xApiSettings.dayLimitMicros, previous.dayLimitMicros),
+        ),
+      )
+      .returning({ id: xApiSettings.id }),
+  ]);
+  const settings = await readXApiSettings(ports);
+  return written.length === 0 ? ({ reason: "limits-changed", settings } as const) : settings;
 }
 
 export async function verifyXApiToken(

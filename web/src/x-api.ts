@@ -1,18 +1,68 @@
 import {
+  type XApiLimitsWrite,
+  XApiLimitsConflictSchema,
+  XApiSaveResponseSchema,
+  XApiSettingsViewSchema,
+  XApiVerifyResultSchema,
+} from "../../src/core/contract/x-api-contract.ts";
+import {
   type XReaderChoice,
   XSettingsViewSchema,
 } from "../../src/core/contract/x-settings-contract.ts";
-import { parsedFrom, put } from "./calls.ts";
-import { PROBED_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
+import { callOk, parsedBody, del, parsedFrom, post, put } from "./calls.ts";
+import { savedSetting } from "./setting-save.ts";
+import {
+  DATABASE_WRITE_DEADLINE_MS,
+  REQUEST_WRITE_DEADLINE_MS,
+  PROBED_WRITE_DEADLINE_MS,
+} from "./write-deadlines.ts";
 
 const ENDPOINT = "/api/settings/x";
+export const X_API_SETTINGS = "/api/settings/x-api";
 
-export function fetchXSettings(signal?: AbortSignal) {
+export function readReader(signal?: AbortSignal) {
   return parsedFrom("GET", ENDPOINT, XSettingsViewSchema, { signal });
 }
+
+export function readSpend(signal?: AbortSignal) {
+  return parsedFrom("GET", X_API_SETTINGS, XApiSettingsViewSchema, { signal });
+}
+
+export async function fetchXSettings(signal?: AbortSignal) {
+  const [view, spend] = await Promise.all([readReader(signal), readSpend(signal)]);
+  return { ...view, spend } as const;
+}
+
+export type XSectionView = Awaited<ReturnType<typeof fetchXSettings>>;
 
 export function saveXReader(reader: XReaderChoice) {
   return parsedFrom(put(PROBED_WRITE_DEADLINE_MS), ENDPOINT, XSettingsViewSchema, {
     json: { reader },
   });
+}
+
+export function saveXToken(token: string) {
+  return savedSetting(X_API_SETTINGS, XApiSaveResponseSchema, { token });
+}
+
+export function removeXToken() {
+  return parsedFrom(del(DATABASE_WRITE_DEADLINE_MS), X_API_SETTINGS, XApiSettingsViewSchema);
+}
+
+export async function saveXLimits(limits: Readonly<XApiLimitsWrite>) {
+  const response = await callOk(put(DATABASE_WRITE_DEADLINE_MS), `${X_API_SETTINGS}/limits`, {
+    json: limits,
+    tolerates: [409],
+  });
+  return response.status === 409
+    ? parsedBody(response, XApiLimitsConflictSchema)
+    : parsedBody(response, XApiSettingsViewSchema);
+}
+
+export function verifyXToken() {
+  return parsedFrom(
+    post(REQUEST_WRITE_DEADLINE_MS),
+    `${X_API_SETTINGS}/verify`,
+    XApiVerifyResultSchema,
+  );
 }

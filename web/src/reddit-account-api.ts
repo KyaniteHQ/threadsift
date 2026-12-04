@@ -5,7 +5,7 @@ import {
 } from "../../src/core/contract/reddit-account-contract.ts";
 import { del, parsedFrom, post, resultFrom } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
-import { DATABASE_WRITE_DEADLINE_MS, REDDIT_VERIFY_DEADLINE_MS } from "./write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE_MS, REQUEST_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 const ENDPOINT = "/api/settings/reddit-account";
 
@@ -18,7 +18,7 @@ export function saveRedditAccount(session: string) {
 }
 
 export function verifyRedditAccount() {
-  return resultFrom(post(REDDIT_VERIFY_DEADLINE_MS), `${ENDPOINT}/verify`, RedditVerifySchema);
+  return resultFrom(post(REQUEST_WRITE_DEADLINE_MS), `${ENDPOINT}/verify`, RedditVerifySchema);
 }
 
 export function removeRedditAccount() {
