@@ -1,5 +1,4 @@
-import { defineConfig } from "oxlint";
-import type { DummyRuleMap } from "oxlint";
+import { defineConfig, type DummyRuleMap } from "oxlint";
 
 const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", "require"].map(
   (name) => ({
@@ -200,6 +199,7 @@ export default defineConfig({
     "anti-slop/no-unsafe-dictionary-type": "error",
   },
   overrides: [
+    { files: ["web/src/Tags.tsx"], rules: { "jsx-a11y/prefer-tag-over-role": "off" } },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {
       files: ["test/**", "smoke/**"],

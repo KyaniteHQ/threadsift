@@ -4,7 +4,12 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { checkGridCovers, seedGridCovers } from "./grid-covers.ts";
+import {
+  checkGridCovers,
+  checkListedDigest,
+  expectTwoLines,
+  seedGridCovers,
+} from "./grid-covers.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
@@ -39,15 +44,11 @@ export async function gridRows(page: Page): Promise<void> {
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   const viewport = page.viewportSize();
   const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
+  await loadLayout(page, { layout: "list", style: "library", images: "off" });
+  await checkListedDigest(page, false);
   await sequence(["library", "broadsheet", "workbench"], async (style) => {
     await sequence(["on", "off"], async (images) => {
-      await page.evaluate(
-        ([key, settings]) => {
-          localStorage.setItem(key, settings);
-        },
-        [STORAGE_KEY, JSON.stringify({ layout: "grid", style, font: style, images })] as const,
-      );
-      await page.goto("/");
+      await loadLayout(page, { layout: "grid", style, images });
       await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
       const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
       await expect(long).toBeVisible();
@@ -66,6 +67,7 @@ export async function gridRows(page: Page): Promise<void> {
       await sequence(VIEWPORTS, async ({ width, bands }) => {
         await page.setViewportSize({ width, height: 900 });
         await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
+        await checkListedDigest(page, images === "off");
         const { rows, gap } = await measureRowEdges(page, {
           illustrated,
           short,
@@ -79,6 +81,19 @@ export async function gridRows(page: Page): Promise<void> {
   });
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
   if (viewport !== null) await page.setViewportSize(viewport);
+}
+
+async function loadLayout(
+  page: Page,
+  settings: Readonly<{ layout: string; style: string; images: string }>,
+) {
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
+  );
+  await page.goto("/");
 }
 
 async function measureRowEdges(
@@ -156,15 +171,7 @@ async function measureRowEdges(
   }
   const gap = Math.max(...gaps);
   expect(gap).toBe(0);
-  const lines = await page
-    .locator(".it-title")
-    .filter({ hasText: LONG_TITLE })
-    .evaluate((heading) => ({
-      visible: Math.round(
-        heading.clientHeight / Number(getComputedStyle(heading).lineHeight.replace("px", "")),
-      ),
-      clipped: heading.scrollHeight > heading.clientHeight,
-    }));
-  expect(lines).toEqual({ visible: 2, clipped: true });
+  const heading = page.locator(".it-title").filter({ hasText: LONG_TITLE });
+  await expectTwoLines(heading);
   return { rows: rows.size, gap };
 }

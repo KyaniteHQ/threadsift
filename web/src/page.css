@@ -150,7 +150,8 @@ dialog.sheet::backdrop {
   background: var(--scrim);
 }
 
-.it-title {
+.it-title,
+.it-summary {
   display: -webkit-box;
   overflow: clip;
   overflow-wrap: anywhere;

@@ -15,6 +15,7 @@ import { sizedImageRows } from "../../media/core/media-reads.ts";
 import { threadReads } from "../../thread/core/thread-read.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
+import { ITEM_TAG_ORDER } from "./item-view-columns.ts";
 import { noteRows } from "./notes.ts";
 import { REPOSITORY_COLUMNS } from "./repositories.ts";
 
@@ -57,7 +58,7 @@ function readerReads(db: Database, id: number) {
       .from(itemTags)
       .innerJoin(tags, eq(tags.id, itemTags.tagId))
       .where(eq(itemTags.itemId, id))
-      .orderBy(asc(sql`${itemTags}.rowid`)),
+      .orderBy(asc(ITEM_TAG_ORDER)),
     db.select(REPOSITORY_COLUMNS).from(githubRepos).where(eq(githubRepos.itemId, id)),
     ...threadReads(db, id),
     highlightRows(db, id),

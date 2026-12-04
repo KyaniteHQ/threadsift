@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
@@ -8,6 +8,41 @@ import { runOnDatabase, savedItem } from "./saved-item.ts";
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
 const README = "room-meter measures the room before you choose a microphone position.";
 const DESCRIPTION = "Tools for recording a rehearsal.";
+
+const SUMMARY =
+  "Compare how the room sounds from two microphone positions. Record the same quiet passage from each position, then listen for the balance of strings and the length of the room reflections before choosing where to put the stand.";
+
+export async function expectTwoLines(text: Locator): Promise<void> {
+  const lines = await text.evaluate((node) => ({
+    visible: Math.round(
+      node.clientHeight / Number(getComputedStyle(node).lineHeight.replace("px", "")),
+    ),
+    clipped: node.scrollHeight > node.clientHeight,
+  }));
+  expect(lines).toEqual({ visible: 2, clipped: true });
+}
+
+export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
+  const thread = page
+    .locator("article.it")
+    .filter({ has: page.getByRole("heading", { name: "Recording a quiet ensemble" }) });
+  const pending = page
+    .locator("article.it")
+    .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
+  const tags = thread.getByRole("list", { name: "Tags" });
+  await expect(tags).toBeVisible();
+  await expect(tags.getByRole("listitem")).toHaveText(["recording", "audio"]);
+  await expect(pending).toBeVisible();
+  await expect(pending.getByRole("list", { name: "Tags" })).toHaveCount(0);
+  await expect(pending.locator(".it-summary")).toHaveCount(0);
+  const summary = thread.locator(".it-summary");
+  if (showSummary) {
+    await expect(summary).toHaveText(SUMMARY);
+    await expectTwoLines(summary);
+  } else {
+    await expect(summary).toHaveCount(0);
+  }
+}
 
 export async function seedGridCovers(page: Page): Promise<void> {
   const title = "Recording a quiet ensemble";
@@ -27,8 +62,8 @@ export async function seedGridCovers(page: Page): Promise<void> {
     digest: {
       title,
       topic: "Recording",
-      tags: ["audio"],
-      summary: COMMENT,
+      tags: ["recording", "audio"],
+      summary: SUMMARY,
       keyPoints: [COMMENT],
       keptComments: [comment.id],
     },
@@ -74,11 +109,23 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
   const pending = items.find((item) => item.originalUrl.includes("/q6/"));
   if (!pending) throw new Error("Missing unpublished thread");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
-  expect(pending.firstKept).toBeNull();
+  expect(pending).toMatchObject({ firstKept: null, tags: [], summary: null });
   const link = new URL(pending.normalizedUrl);
   await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
   const post = items.find((item) => item.digestTitle === STATUS_TITLE);
   if (!thread || !post) throw new Error("Missing thread cover");
+  expect(thread.tags).toEqual(["recording", "audio"]);
+  expect(thread.summary).toBe(SUMMARY);
+  await Promise.all(
+    ["", "/status"].map(async (suffix) => {
+      const response = await page.request.get(`/api/items/${String(thread.id)}${suffix}`);
+      expect(response.ok()).toBe(true);
+      const body: unknown = await response.json();
+      expect(body).toHaveProperty("item.id", thread.id);
+      expect(body).not.toHaveProperty("item.tags");
+      expect(body).not.toHaveProperty("item.summary");
+    }),
+  );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });
   await expect(card(thread.id).locator(".cover-lines")).toContainText(COMMENT);
   expect(post.excerpt).toContain(STATUS_POST.post.text);
