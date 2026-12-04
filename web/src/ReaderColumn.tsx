@@ -19,6 +19,10 @@ function ReaderMeta({
   now,
 }: Readonly<{ item: Item; postedAt: number | null; now: number }>) {
   const { parts, author } = readerStrip(item);
+  const posted =
+    postedAt === null || Number.isNaN(new Date(postedAt).getTime())
+      ? null
+      : postedLabel(postedAt, now);
 
   return (
     <p className={item.readState === "unread" ? "rd-meta unread" : "rd-meta"}>
@@ -32,7 +36,7 @@ function ReaderMeta({
           <bdi dir="auto">{author}</bdi>
         </span>
       )}
-      {postedAt === null ? null : <span className="rd-part">{postedLabel(postedAt, now)}</span>}
+      {posted === null ? null : <span className="rd-part">{posted}</span>}
       <span className="rd-part">{savedLabel(item.savedAt, now)}</span>
     </p>
   );
