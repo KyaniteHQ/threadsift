@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook, type LookValues, sharedKeys } from "../../src/core/contract/look-contract.ts";
@@ -10,6 +10,7 @@ import {
   pendingLookPrefix,
   readCache,
 } from "./look-storage.ts";
+import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 function changesDuringRead(database: string, signal: AbortSignal) {
   const picked = new Set<string>();
@@ -49,12 +50,19 @@ function sender(
     }, Promise.resolve());
   }
   return async function send() {
-    if ("locks" in navigator) await navigator.locks.request(database + ".look", { signal }, flush);
-    else await flush();
+    if ("locks" in navigator) {
+      const wait = AbortSignal.any([signal, AbortSignal.timeout(DATABASE_WRITE_DEADLINE_MS)]);
+      await navigator.locks.request(database + ".look", { signal: wait }, flush);
+    } else await flush();
   };
 }
 
-function synchronize(database: string, adopt: (values: LookValues) => void, signal: AbortSignal) {
+function synchronize(
+  database: string,
+  adopt: (values: LookValues) => void,
+  signal: AbortSignal,
+  ready: () => void,
+) {
   const { start, picked } = changesDuringRead(database, signal);
   const memory = new Map<string, LookValues>();
   const send = sender(database, memory, signal);
@@ -77,7 +85,11 @@ function synchronize(database: string, adopt: (values: LookValues) => void, sign
         ),
       );
   }
-  let queue = load().catch(() => {});
+  let queue = load()
+    .catch(() => {})
+    .finally(() => {
+      if (!signal.aborted) ready();
+    });
   return (values: LookValues) => {
     const entry = pendingLookEntry(database, values);
     for (const key of Object.keys(values)) picked.add(key);
@@ -91,17 +103,25 @@ function synchronize(database: string, adopt: (values: LookValues) => void, sign
 }
 
 export function useInstanceLook(database: string | null, adopt: (values: LookValues) => void) {
+  const [loaded, setLoaded] = useState<string | null>(null);
+  if (loaded !== null && loaded !== database) setLoaded(null);
   const save = useRef<((values: LookValues) => void) | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
-    save.current = database === null ? null : synchronize(database, adopt, controller.signal);
+    save.current =
+      database === null
+        ? null
+        : synchronize(database, adopt, controller.signal, () => {
+            setLoaded(database);
+          });
     return () => {
       controller.abort();
       save.current = null;
     };
   }, [database, adopt]);
 
-  return useCallback((values: LookValues) => {
+  const pick = useCallback((values: LookValues) => {
     if (Object.keys(values).length > 0) save.current?.(values);
   }, []);
+  return { save: pick, ready: database === null || loaded === database };
 }

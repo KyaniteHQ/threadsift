@@ -40,6 +40,8 @@ function SignedInContent({
   arrived,
   route,
 }: Readonly<{ screen: SignedInState; look: Look; arrived: boolean; route: Route }>) {
+  if (!look.ready && screen.name !== "library") return null;
+
   switch (screen.name) {
     case "settings":
       return <SettingsPage />;
