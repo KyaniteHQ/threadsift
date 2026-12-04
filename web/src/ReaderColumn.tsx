@@ -71,8 +71,8 @@ export function ReaderHead({
     <header className="rd-head" inert={loading}>
       <i className="rd-share" style={keptBarStyle(item)} aria-hidden="true" />
       <SharedTitle>
-        <h2 ref={title} id={titleId} className="rd-title" tabIndex={-1}>
-          <bdi dir="auto">{name ?? shownUrl(item.normalizedUrl)}</bdi>
+        <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
+          {name ?? shownUrl(item.normalizedUrl)}
         </h2>
       </SharedTitle>
       <ReaderMeta item={item} postedAt={detail?.postedAt ?? null} now={now} />

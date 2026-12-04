@@ -548,8 +548,8 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .rd-topic { font-weight: 600; }
 .rd-filed .rd-topic { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .rd-summary { line-height: var(--lh-text); text-wrap: pretty; overflow-wrap: anywhere; }
-.rd-points { display: flex; flex-direction: column; gap: var(--s2); padding-inline-start: 1.2em; list-style: none; line-height: var(--lh-text); text-wrap: pretty; }
-.rd-points li { position: relative; overflow-wrap: anywhere; }
+.rd-points { display: flex; flex-direction: column; gap: var(--s2); padding: 0; list-style: none; line-height: var(--lh-text); text-wrap: pretty; }
+.rd-points li { position: relative; margin-inline-start: 1.2em; overflow-wrap: anywhere; }
 .rd-points li::before { content: ''; position: absolute; inset-block-start: calc((1lh - var(--bullet)) / 2); inset-inline-start: -1.2em; width: var(--bullet); height: var(--bullet); background: var(--acc); }
 .rd-wait { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s5); border: var(--hw) dashed var(--line-2); border-radius: var(--r3); }
 [data-reader="sheet"] .rd-wait { padding: 0 0 var(--s5); border-width: 0 0 var(--hw); border-radius: 0; }
@@ -673,9 +673,12 @@ button.hl-quote:active { background: var(--press); }
 .md > .h:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .md hr { height: 0; margin: 1.6em 0; border: 0; border-top: var(--hw) solid var(--line-2); }
 .md hr:has(+ .h-2) { display: none; }
-.md ul, .md ol { padding-inline-start: 1.3em; }
+.md ul, .md ol { padding: 0; }
+.md li { margin-inline-start: 1.3em; }
 .md li + li { margin-top: 0.2em; }
-.md li.sub { margin-inline-start: 1.3em; list-style-type: circle; }
+.md [data-task-box] { font-kerning: none; }
+.md :is(.code, .tblw) { direction: ltr; }
+.md :dir(rtl) :is(.il-code, [data-address]) { direction: ltr; unicode-bidi: isolate; }
 .md blockquote { padding: 0; padding-inline-start: var(--s4); border-inline-start: var(--hw) solid var(--line-2); font-style: normal; }
 /* boxes that scroll sideways (code blocks and wide tables): a fade on the right edge while
    more is hidden (data-more="1" on the wrapper), and a focus ring, so the arrow keys scroll them */

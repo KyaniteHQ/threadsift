@@ -63,6 +63,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "drizzle-kit": "0.31.11",
     "jsonc-parser": "3.3.1",
+    "lightningcss": "1.33.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",

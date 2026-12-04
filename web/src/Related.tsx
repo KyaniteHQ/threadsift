@@ -12,9 +12,11 @@ const Entry = memo(function Entry({ entry }: Readonly<{ entry: RelatedEntries[nu
   return (
     <li className="rel-entry">
       <p className="rel-src">{SOURCE_LABELS[entry.source]}</p>
-      <InternalLink className="rel-link" to={itemPath(entry.id)} aria-describedby={reasonId}>
-        <bdi dir="auto">{entry.title ?? RELATED.untitled}</bdi>
-      </InternalLink>
+      <h4 className="rel-title" dir="auto">
+        <InternalLink className="rel-link" to={itemPath(entry.id)} aria-describedby={reasonId}>
+          {entry.title ?? RELATED.untitled}
+        </InternalLink>
+      </h4>
       <p id={reasonId} className="rel-reason" dir="auto">
         {entry.reason}
       </p>

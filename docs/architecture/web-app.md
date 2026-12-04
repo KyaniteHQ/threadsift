@@ -24,6 +24,8 @@ Two rules shape the code:
 
 ## Delivery
 
+Vite 8 targets Chrome and Edge 111 by default. Lightning CSS would lower `:dir(rtl)` to language selectors, which miss Arabic in an English-language document. The build excludes `Features.DirSelector` so the browser uses the block’s actual direction. Chrome and Edge 111 through 119 ignore that rule, so punctuation in inline code and literal addresses can reorder in right-to-left prose. Both engines support the selector from 120. [Vite build targets](https://vite.dev/config/build-options.html#build-target), [MDN compatibility data](https://github.com/mdn/browser-compat-data/blob/main/css/selectors/dir.json), [Lightning CSS selector lowering](https://lightningcss.dev/transpilation.html#dir-selector).
+
 ### Static files
 
 Both targets answer `index.html` for a path whose last segment has no `.`, and `404` for any other path that matches no file. A request for `/favicon.ico` or a missing `/assets/x.js` therefore never gets HTML.

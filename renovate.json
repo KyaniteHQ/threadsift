@@ -29,6 +29,11 @@
       "groupSlug": "npm-non-major"
     },
     {
+      "matchPackageNames": ["vite", "lightningcss"],
+      "groupName": "Vite and Lightning CSS",
+      "groupSlug": "vite-lightningcss"
+    },
+    {
       "description": "oxlint and @oxlint/plugins must stay on the same exact version, so they move together even across a major",
       "matchPackageNames": ["oxlint", "@oxlint/plugins"],
       "groupName": "oxlint",

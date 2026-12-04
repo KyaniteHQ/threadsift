@@ -17,6 +17,7 @@ export function scoped(scope: string, id: string | undefined): string | undefine
 }
 
 export interface Generated {
+  readonly dir?: string | undefined;
   readonly id?: string | undefined;
   readonly className?: string | undefined;
   readonly children?: ReactNode;

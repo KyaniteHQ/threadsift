@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import react from "@vitejs/plugin-react";
+import { Features } from "lightningcss";
 import { defineConfig } from "vite";
 
 import manifest from "./package.json" with { type: "json" };
@@ -13,6 +14,7 @@ const SHARED = /\/(web\/src|design\/system|src\/core\/contract)\//u;
 
 export default defineConfig({
   root: "web",
+  css: { lightningcss: { exclude: Features.DirSelector } },
   plugins: [
     react(),
     themeScriptPlugin(),

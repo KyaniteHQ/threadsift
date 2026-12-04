@@ -1,14 +1,15 @@
 import { type Page, expect } from "@playwright/test";
 
-import { STORAGE_KEY } from "../design/system/settings.ts";
 import { ReadStateRequestSchema } from "../src/core/contract/item-route-wire.ts";
 import { OP_LABEL, READER_STALE, RELATED } from "../web/src/reader-text.ts";
 import { RETRY_LABEL } from "../web/src/text.ts";
 import { holdListRead, listReads, refuseLater } from "./held-reads.ts";
+import { expectGardenBlocks, expectReaderTextStart } from "./reader-direction.ts";
 import {
   FACT,
   FIRST_COPY,
   FIRST_TEXT,
+  GARDEN_ITEM,
   STALE_LINK,
   STALE_TITLE,
   STATUS_LINK,
@@ -18,7 +19,7 @@ import {
   THREAD_LINK,
   THREAD_TITLE,
 } from "./reader-items.ts";
-import { MOTION_ITEM, checkGridMotion } from "./reader-motion-flow.ts";
+export { readerMotion } from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -102,7 +103,13 @@ export async function readXThread(page: Page): Promise<void> {
   );
   await expect(reader.locator(".op")).toHaveText(OP_LABEL);
   await expect(reader).not.toContainText("Arctic Shift");
+  await expectReaderTextStart(reader, "ltr");
   await expectStoredAuthor(page, THREAD_TITLE);
+
+  const garden = await savedItem(page.request, GARDEN_ITEM);
+  await page.goto(`/items/${String(garden)}`);
+  await expectReaderTextStart(reader, "rtl");
+  await expectGardenBlocks(reader);
 
   await savedItem(page.request, {
     url: STATUS_LINK,
@@ -181,28 +188,6 @@ export async function retryStaleReader(page: Page): Promise<void> {
   await retry.click();
   await expect(page).toHaveURL(/\/$/u);
   await expect(page.locator("article.it").filter({ hasText: STALE_TITLE })).toHaveCount(0);
-}
-
-export async function readerMotion(page: Page): Promise<void> {
-  const id = await savedItem(page.request, MOTION_ITEM);
-  const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
-  const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
-
-  await page.evaluate(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
-  );
-  await checkGridMotion(page, id, card);
-
-  await page.evaluate(
-    ([key, value]) => {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, stored] as const,
-  );
 }
 
 export async function markReadTwice(page: Page): Promise<void> {

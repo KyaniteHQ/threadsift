@@ -51,12 +51,12 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
   return (
     <li className="hl-entry" data-highlight={highlight.id} tabIndex={-1}>
       {highlight.status === "attached" ? (
-        <button type="button" className="hl-quote" onClick={showIt}>
+        <button type="button" className="hl-quote" dir="auto" onClick={showIt}>
           <QuoteText text={exact} />
         </button>
       ) : (
         <>
-          <p className="hl-quote">
+          <p className="hl-quote" dir="auto">
             <QuoteText text={exact} />
           </p>
           <p className="rd-note hl-gone">{NOT_FOUND}</p>

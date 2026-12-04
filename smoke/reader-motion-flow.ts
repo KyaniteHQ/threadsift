@@ -1,14 +1,15 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import { z } from "zod";
 
+import { STORAGE_KEY } from "../design/system/settings.ts";
 import { EXPAND_READER, PASTE_OPEN } from "../web/src/reader-text.ts";
 import { CLOSE_LABEL, DISMISS_LABEL, RETRY_LABEL, NOTICES, noticeDetail } from "../web/src/text.ts";
 import { LONG_PAGE } from "./reader-side-items.ts";
-import { whileRestoreHolds } from "./saved-item.ts";
+import { savedItem, whileRestoreHolds } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 import { checkReducedMotion, motionOf, supportsMotion, watchMotion } from "./view-transition.ts";
 
-export const MOTION_ITEM = {
+const MOTION_ITEM = {
   url: "https://reader-motion.invalid/guides/motion",
   page: { markdown: LONG_PAGE.page.markdown, title: "Opening from a card" },
   digest: {
@@ -192,7 +193,7 @@ async function retryWhileOpen(page: Page, opener: Locator, sheet: Locator, paste
   });
 }
 
-export async function checkGridMotion(page: Page, id: number, card: Locator): Promise<void> {
+async function checkGridMotion(page: Page, id: number, card: Locator): Promise<void> {
   const supported = await supportsMotion(page);
   const groups = ["item", "title"].map(
     (part) => `::view-transition-group(lib-${part}-${String(id)})`,
@@ -226,4 +227,26 @@ export async function checkGridMotion(page: Page, id: number, card: Locator): Pr
   await checkReducedMotion(page, card, MOTION_ITEM.page.title, supported);
   await checkGridSheet(page, id, card);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
+export async function readerMotion(page: Page): Promise<void> {
+  const id = await savedItem(page.request, MOTION_ITEM);
+  const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
+  const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
+  );
+  await checkGridMotion(page, id, card);
+
+  await page.evaluate(
+    ([key, value]) => {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    },
+    [STORAGE_KEY, stored] as const,
+  );
 }

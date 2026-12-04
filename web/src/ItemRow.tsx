@@ -143,7 +143,7 @@ function RowTitle({
   return (
     <div className="it-heading">
       <SharedTitle>
-        <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
+        <h2 dir="auto" id={ids.title} className="it-title" aria-labelledby={ids.title}>
           <a
             ref={link}
             id={ids.open}
@@ -153,7 +153,7 @@ function RowTitle({
             aria-current={isOpen ? "true" : undefined}
             onClick={choose}
           >
-            {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
+            {title ?? shownUrl(item.normalizedUrl)}
           </a>
         </h2>
       </SharedTitle>

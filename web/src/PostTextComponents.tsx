@@ -42,6 +42,7 @@ function columnsOf(node: Readonly<HastNode> | undefined): number {
 function Heading({
   tag: Tag,
   base,
+  dir,
   id,
   className,
   children,
@@ -50,6 +51,7 @@ function Heading({
 
   return (
     <Tag
+      dir={dir}
       id={scoped(scope, id)}
       tabIndex={-1}
       className={classed(base, className)}
@@ -119,7 +121,7 @@ function Table({ node, children }: Readonly<WithNode & { children?: ReactNode }>
 function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   return (
     <span aria-hidden="true" {...{ [TASK_BOX]: "" }}>
-      {checked === true ? "[x] " : "[ ] "}
+      <bdi dir="ltr">{checked === true ? "[x]" : "[ ]"}</bdi>{" "}
     </span>
   );
 }
@@ -147,5 +149,9 @@ const X_COMPONENTS: Components = {
 };
 
 export function usePostTextComponents(targetKey: string) {
-  return useXQuotes(targetKey) ? X_COMPONENTS : POST_TEXT_COMPONENTS;
+  const attribution = useXQuotes(targetKey);
+  return {
+    components: attribution ? X_COMPONENTS : POST_TEXT_COMPONENTS,
+    profiles: attribution?.profiles,
+  };
 }
