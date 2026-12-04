@@ -1,0 +1,52 @@
+import { STORAGE_KEY } from "../../design/system/settings.ts";
+import { knownLook, LookRecord, type LookValues } from "../../src/core/contract/look-contract.ts";
+
+export function cachedValues(text: string | null) {
+  try {
+    return LookRecord.parse(JSON.parse(text ?? "{}"));
+  } catch {
+    return LookRecord.parse({});
+  }
+}
+
+export function readCache(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function cacheChoices(values: Readonly<Record<string, string>>) {
+  if (Object.keys(values).length === 0) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cachedValues(readCache()), ...values }));
+  } catch {}
+}
+
+export function pendingLookPrefix(database: string): string {
+  return `threadsift.pending-look.${database}.`;
+}
+
+export function pendingLookEntry(database: string, values: LookValues) {
+  const stamp = Math.floor((performance.timeOrigin + performance.now()) * 1000);
+  const nonce = crypto.getRandomValues(new Uint32Array(2)).join("-");
+  return {
+    name: `${pendingLookPrefix(database)}${String(stamp)}-${nonce}`,
+    value: JSON.stringify(knownLook(values)),
+  };
+}
+
+export function pendingLook(database: string) {
+  try {
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(pendingLookPrefix(database)))
+      .toSorted()
+      .map((name) => ({
+        name,
+        values: knownLook(cachedValues(localStorage.getItem(name))),
+      }));
+  } catch {
+    return [];
+  }
+}

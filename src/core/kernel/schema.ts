@@ -3,6 +3,7 @@ export {
   NEW_DATABASE_IDENTITY,
   agentTokens,
   databaseIdentity,
+  instanceLook,
   owner,
   sessions,
   spentResetCodes,

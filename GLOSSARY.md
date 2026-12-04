@@ -181,7 +181,7 @@ The section at the end of Settings where the owner starts an Export, follows it,
 _Avoid_: Export section, Backups page
 
 **Restore**:
-The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, password or agent tokens, so the owner enters those again. It is not an Import, which adds links.
+The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, password or agent tokens, so the owner enters those again. A Restore preserves the destination Instance's Theme and shared Look settings. It is not an Import, which adds links.
 _Avoid_: Import (of a zip), recovery, migration
 
 ### Settings
@@ -195,7 +195,7 @@ The Reader that opens over the Grid from 1080px wide. Its expand button opens th
 _Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images.
+The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size and Layout.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -203,5 +203,5 @@ One of three materials for the same components: Library, Broadsheet or Workbench
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that returns every Look setting to its default and preserves Layout and Theme.
+The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Layout and Theme.
 _Avoid_: Reset settings, restore defaults

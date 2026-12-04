@@ -46,6 +46,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     library = await savedLibrary(source, EXPORT_LIBRARY);
     topId = Math.max(...library.ids);
     assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
+    assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
     zip = await exportedZip(source);
     entries = await entriesOf(zip);
   });
@@ -92,8 +93,15 @@ describe("a Restore of an Export that took several slices brings the library bac
       target = await Instance.start();
       await target.setUp();
       databaseBefore = await databaseNameOf(target);
+      assert.equal(
+        (await target.send("PATCH", "/api/settings/look", { theme: "sepia" })).status,
+        204,
+      );
       started = await startedRestore(target, zip);
       done = await restoredDone(target);
+      assert.deepEqual(JSON.parse((await target.send("GET", "/api/settings/look")).body), {
+        theme: "sepia",
+      });
     });
 
     after(() => target.close());
