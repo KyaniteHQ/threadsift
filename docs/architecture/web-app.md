@@ -188,7 +188,7 @@ The server holds no other write the web app sends. Reject, delete, Read state, t
 
 ### Pages and the cursor
 
-`GET /api/items` answers at most `PAGE_SIZE` (50) Items and `next`, the cursor of the page after, so a page is bounded whatever the library holds. Each list row carries up to 640 Unicode code points of projected excerpt or Kept comment text, plus the repository description and language when available.
+`GET /api/items` answers at most `PAGE_SIZE` (50) Items and `next`, the cursor of the page after, so a page is bounded whatever the library holds. Each list row carries the stored Summary and the Tags in Reader order. It also carries up to 640 Unicode code points of projected excerpt or Kept comment text, plus the repository description and language when available.
 
 The cursor is `<saved date>.<Item id>`, and it names a position and not a record.
 

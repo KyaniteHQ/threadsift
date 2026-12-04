@@ -5,7 +5,7 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemCover } from "./ItemCover.tsx";
-import { KeptBar, KeptStrip } from "./ItemRowLines.tsx";
+import { KeptBar, KeptStrip, RowDigest } from "./ItemRowLines.tsx";
 import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
@@ -164,6 +164,7 @@ export const ItemRow = memo(function ItemRow({
         <KeptStrip item={item} id={ids.meta} />
       </div>
       <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />
+      <RowDigest item={item} showSummary={layout === "grid" && !cardImages} />
       {image === null ? (
         cardImages && <ItemCover item={item} layout={layout} />
       ) : (

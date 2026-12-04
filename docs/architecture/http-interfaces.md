@@ -51,7 +51,7 @@ The 400, 403, 413 and 415 of each route in `GET /api/openapi.json` come from the
 - With no `cursor` it also answers the counts the filter pane shows. For the whole library, `counts.providerSaved` is true when Provider settings are saved or Grok Bot is selected as the Provider. Search and filters do not affect it. Each group's counts apply the search and the other groups' filters but not its own group, so a count equals what choosing that value leaves.
 - Search splits `q` into runs of letters and digits. Every run must match. A single Unicode code point matches a whole token, and a longer run matches a prefix.
 - The `url` filter finds the Item a link names, by the rule a Paste reads too. For a short link or a Reddit share link, that is the Item its stored alias names, or the Item under the link itself when it has no alias. For any other link, it follows the [Item identity rule](data-model-outline.md#item-identity), including for a stored share address. The filter reads only what is stored: a Paste of a short link whose alias ends at a Reddit share link resolves the link again and can reach another Item, which the filter finds only after that Paste. The Extension uses it, with the `fillable` flag, to fill a Link-only Reddit Item.
-- List rows carry nullable `excerpt`, `firstKept`, `description` and `language`. The excerpt or first Kept comment text is limited to 640 Unicode code points. A Reddit Item without post text can supply the first published Kept comment's author and text. A repository supplies the description and language.
+- List rows carry the stored Digest's `summary` and catalog `tags` in Reader order. A missing or unreadable Digest gives null and an empty array. List rows also carry nullable `excerpt`, `firstKept`, `description` and `language`. The excerpt or first Kept comment text is limited to 640 Unicode code points. A Reddit Item without post text can supply the first published Kept comment's author and text. A repository supplies the description and language.
 - Each Item carries `commentCount`, which counts the comments the Reader shows ([the spec](../spec.md), Comment filter).
 
 ## A Paste
@@ -85,7 +85,7 @@ The Instance saves the cursor only after every link has an outcome, so a call th
 ## Digest, status and reads
 
 - `POST /api/items/:id/digest` queues a Digest over the stored text and never fetches the Item's own link (a Reddit post's linked page is read again for the Digest). It does nothing while a Digest is open or the Item is failed.
-- `GET /api/items/:id/status` answers the Item as the list shows it, for polling a `processing` Item.
+- `GET /api/items/:id/status` answers the Item without post text, posted date or list-only fields. Poll it while the Item is `processing`.
 - `GET /api/items/:id` answers the Item with its post text, Digest, comments (with the `view` that says why the Reader shows what it shows), Highlights, Note and up to 5 Related Items (`RELATED_MAX`). The MCP `read` tool answers the same.
 - `GET /api/files/items/:id/:name` serves a stored image of that Item and nothing else.
 

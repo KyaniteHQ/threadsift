@@ -4,10 +4,9 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { LogEntry } from "../../src/core/contract/log-contract.ts";
 import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { keyed } from "./keyed.ts";
 import { localTime } from "./log-date.ts";
 import { LOG_CHANGES, addedRemoved, logItemsLabel, mergeLabel } from "./log-text.ts";
-import { tagHue } from "./tag-hue.ts";
+import { Tags } from "./Tags.tsx";
 import { topicLinkLabel } from "./topic-text.ts";
 
 function ItemLink({ item }: Readonly<{ item: { readonly id: number; readonly title: string } }>) {
@@ -27,21 +26,6 @@ function TopicRef({ topic }: Readonly<{ topic: { readonly key: string; readonly 
     >
       <bdi dir="auto">{topic.name}</bdi>
     </InternalLink>
-  );
-}
-
-function Tags({ tags }: Readonly<{ tags: readonly string[] }>) {
-  if (tags.length === 0) return null;
-
-  return (
-    <span className="tags">
-      {keyed(tags).map(({ key, text }) => (
-        <span key={key} className="tag" data-tag={tagHue(text)}>
-          <i className="tag-dot" />
-          <bdi dir="auto">{text}</bdi>
-        </span>
-      ))}
-    </span>
   );
 }
 

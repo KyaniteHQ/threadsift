@@ -1,6 +1,6 @@
 import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { readStoredDigest } from "../../../core/kernel/digest-stored.ts";
+import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { sizedImagesOf } from "../../media/core/media-reads.ts";
@@ -21,7 +21,7 @@ function readerDigest(
 
   const read = readStoredDigest(stored);
 
-  if (read.kind === "unreadable") {
+  if (!isReadableDigest(read)) {
     logFailure("item-digest-unreadable", { itemId: id }, read.cause);
 
     return null;
