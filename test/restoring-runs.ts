@@ -82,12 +82,14 @@ export async function weeklyClaims(): Promise<readonly [held: number, released: 
 
   return closing(instance, () =>
     heldThenReleased(instance, async () => {
+      const before = instance.database.rowCount("scheduled_runs");
+
       for (const [, run] of weeklyStages(instance.core, Date.now())) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- The sweep runs its stages in order.
         await run();
       }
 
-      return instance.database.rowCount("scheduled_runs");
+      return instance.database.rowCount("scheduled_runs") - before;
     }),
   );
 }
