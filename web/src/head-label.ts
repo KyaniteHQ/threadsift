@@ -15,8 +15,8 @@ export const ITEM_HEAD = {
 } as const;
 
 const HIGHLIGHTS_HEAD = {
-  matching: "{shown} of {kinds}",
-  matchingText: "{shown} of {kinds} for “{text}”",
+  matching: "Entries shown: {shown} of {total} ({kinds} in the library)",
+  matchingText: "Entries shown: {shown} of {total} for “{text}” ({kinds} in the library)",
 } as const;
 
 export const HIGHLIGHT_KINDS = {
@@ -89,6 +89,7 @@ export function highlightsHeadText(
 
   return filled(text === "" ? HIGHLIGHTS_HEAD.matching : HIGHLIGHTS_HEAD.matchingText, {
     shown: groupedNumber(matchedCount(counts, filters)),
+    total: groupedNumber(counts.total),
     kinds: kindTotals(counts),
     text,
   });

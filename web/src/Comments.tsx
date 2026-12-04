@@ -1,5 +1,6 @@
 import { type CSSProperties, type FocusEvent, useCallback, useEffect, useId, useRef } from "react";
 
+import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import {
@@ -28,8 +29,6 @@ import type { RetryOpened } from "./use-list-actions.ts";
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
 }
-
-type CommentNode = ItemDetail["comments"]["nodes"][number];
 
 type Comment = Extract<CommentNode, { kind: "comment" }>;
 
@@ -206,25 +205,26 @@ function Branches({
 
 function CommentTree({
   item,
-  section: { counts, note, needsProvider },
-  digest,
+  section: { counts, note, action },
+  announce,
   tryAgain,
   nodes,
   id,
 }: Readonly<{
   item: Item;
-  digest: boolean;
+  announce: (text: string) => void;
   tryAgain: RetryOpened;
   section: CommentsSection;
   nodes: readonly CommentNode[];
   id: string;
 }>) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const { branches, load } = useCommentPages(nodes, item.id);
 
   return (
     <section id={id} className="rd-comments">
       <div className="rd-sec-h">
-        <h3 className="rd-h" tabIndex={-1}>
+        <h3 ref={heading} className="rd-h" tabIndex={-1}>
           {COMMENTS_TITLE}
         </h3>
         {counts === null ? null : <p className="rd-count">{countLabel(counts, "heading")}</p>}
@@ -232,8 +232,9 @@ function CommentTree({
       <CommentNote
         item={item}
         note={note}
-        needsProvider={needsProvider}
-        digest={digest}
+        action={action}
+        heading={heading}
+        announce={announce}
         tryAgain={tryAgain}
       />
       {branches.length === 0 ? null : (
@@ -253,9 +254,16 @@ export function drawsCommentText(comments: Readonly<ItemDetail["comments"]>): bo
 export function Comments({
   item,
   detail,
+  announce,
   tryAgain,
   id,
-}: Readonly<{ item: Item; detail: ItemDetail; tryAgain: RetryOpened; id: string }>) {
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  id: string;
+}>) {
   const section = commentsSectionOf(detail.comments.view);
 
   return section === null ? null : (
@@ -264,12 +272,7 @@ export function Comments({
       item={item}
       section={section}
       tryAgain={tryAgain}
-      digest={
-        detail.comments.view.filter === "unfiltered" &&
-        (detail.comments.view.canUpdateOlder === true ||
-          detail.comments.view.cause === "not-run" ||
-          detail.comments.view.cause === "failed")
-      }
+      announce={announce}
       nodes={detail.comments.nodes}
       id={id}
     />

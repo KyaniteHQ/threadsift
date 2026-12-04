@@ -8,9 +8,12 @@ import {
   commentsViewOf,
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
 import { providerMayRead } from "../../../core/kernel/digest-source.ts";
+import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
+import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { threadComments, threads } from "../../../core/kernel/schema.ts";
+import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { commentReadable, digestCoversThread, readGeneration } from "./thread-store.ts";
 
 export function readableBody(
@@ -67,6 +70,10 @@ function threadReport(db: Database, itemId: number) {
       archivedAt: threads.archivedAt,
       generation: threads.generation,
       published: sql<boolean>`${digestCoversThread(itemId)}`.mapWith(Boolean),
+      eligible:
+        sql<boolean>`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${eligibleDigest(sql`${NOT_FAILED} and not exists ${hasOpenJob()}`)})`.mapWith(
+          Boolean,
+        ),
       provider: sql<boolean>`${providerSet()}`.mapWith(Boolean),
       providerMayRead: sql<boolean>`${providerMayRead(sql`${itemId}`)}`.mapWith(Boolean),
       link: sql<
@@ -88,11 +95,12 @@ export function commentsOf(
     archivedAt: number | null;
     generation: number;
     published: boolean;
+    eligible: boolean;
     provider: boolean;
     providerMayRead: boolean;
   }>[],
   postRevision: number,
-  digest: Omit<ThreadReport["digest"], "provider" | "providerMayRead">,
+  digest: Omit<ThreadReport["digest"], "provider" | "providerMayRead" | "eligible">,
 ): CommentsView {
   const [thread] = report;
 
@@ -111,7 +119,7 @@ export function commentsOf(
     reported,
     archive: archivedAt === null ? null : { at: archivedAt, withPost: generation === postRevision },
     published,
-    digest: { ...digest, provider, providerMayRead: mayRead },
+    digest: { ...digest, eligible: thread.eligible, provider, providerMayRead: mayRead },
   });
 }
 

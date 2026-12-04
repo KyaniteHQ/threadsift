@@ -31,21 +31,25 @@ export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
   return postTextOf(detail) !== null || drawsCommentText(detail.comments);
 }
 
-export function Original({
-  item,
-  detail,
-  now,
-  ids,
-  onHeadings,
-  tryAgain,
-}: Readonly<{
+type OriginalProps = Readonly<{
+  announce: (text: string) => void;
   tryAgain: RetryOpened;
   item: Item;
   detail: ItemDetail;
   now: number;
   ids: SectionIds;
   onHeadings: ReportHeadings | null;
-}>) {
+}>;
+
+export function Original({
+  item,
+  detail,
+  now,
+  ids,
+  onHeadings,
+  announce,
+  tryAgain,
+}: OriginalProps) {
   const text = postTextOf(detail);
   const note = text === null ? missingTextNote(item, detail.link !== null) : null;
 
@@ -75,7 +79,13 @@ export function Original({
         </section>
       )}
       <Related entries={detail.related} id={ids.related} />
-      <Comments tryAgain={tryAgain} item={item} detail={detail} id={ids.comments} />
+      <Comments
+        announce={announce}
+        tryAgain={tryAgain}
+        item={item}
+        detail={detail}
+        id={ids.comments}
+      />
     </>
   );
 }

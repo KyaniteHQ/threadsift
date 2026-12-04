@@ -5,9 +5,9 @@ import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
-import { offersFetchRetry, rejectsToken } from "./paste-card.ts";
+import { itemNotice, rejectsToken } from "./paste-card.ts";
 import { SETTINGS_PATH } from "./routing.ts";
-import { digestFailureText, NOTICES, RETRY_LABEL, TOKEN_REFUSED, failureTitleOf } from "./text.ts";
+import { RETRY_LABEL, TOKEN_REFUSED } from "./text.ts";
 import { WaitText } from "./WaitText.tsx";
 
 export type RowIds = Readonly<{
@@ -47,7 +47,7 @@ function Failed({
   ids,
   tryAgain,
 }: Readonly<{
-  item: Exclude<ListItem, { retry: null }>;
+  item: ListItem;
   ids: RowIds;
   tryAgain: (item: ListItem) => void;
 }>) {
@@ -59,23 +59,21 @@ function Failed({
     <div className="it-fail">
       <p>
         <Icon name="warn" className="ic ic-s tone-warn" />
-        {item.status === "failed"
-          ? failureTitleOf(item)
-          : offersFetchRetry(item)
-            ? NOTICES[item.xNote]
-            : digestFailureText(item.digestTitle !== null)}
+        {itemNotice(item)}
       </p>
-      <OwnerOnly>
-        <button
-          type="button"
-          id={ids.retry}
-          className="btn"
-          aria-labelledby={controlName(ids.retry, ids)}
-          onClick={retry}
-        >
-          {RETRY_LABEL}
-        </button>
-      </OwnerOnly>
+      {item.retry === null ? null : (
+        <OwnerOnly>
+          <button
+            type="button"
+            id={ids.retry}
+            className="btn"
+            aria-labelledby={controlName(ids.retry, ids)}
+            onClick={retry}
+          >
+            {RETRY_LABEL}
+          </button>
+        </OwnerOnly>
+      )}
     </div>
   );
 }
@@ -135,7 +133,8 @@ export function Status({
         </OwnerOnly>
       ) : null}
       {item.wait === null ? null : <Waiting wait={item.wait} />}
-      {item.retry === null ? null : item.source === "x" ? (
+      {item.retry === null &&
+      (item.xNote === null || item.status === "processing") ? null : item.source === "x" ? (
         <OwnerOnly>
           <Failed item={item} ids={ids} tryAgain={tryAgain} />
         </OwnerOnly>

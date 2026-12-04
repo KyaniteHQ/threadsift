@@ -105,19 +105,10 @@ function usePasteQueue() {
   return { queue, retryItem };
 }
 
-export type RetryOpened = (item: Item, digest?: boolean) => Promise<SaveOutcome | null>;
+export type RetryOpened = (target: SaveTarget) => Promise<SaveOutcome>;
 
-function useRetryOpened(save: (target: SaveTarget) => Promise<SaveOutcome>): RetryOpened {
-  return useCallback(
-    (item: Item, digest = false) => {
-      const target = digest
-        ? ({ kind: "digest", url: item.originalUrl, id: item.id } as const)
-        : retryTargetOf(item);
-
-      return target === null ? Promise.resolve(null) : attempt(save, target);
-    },
-    [save],
-  );
+function useRetryOpened(save: RetryOpened): RetryOpened {
+  return useCallback((target: SaveTarget) => attempt(save, target), [save]);
 }
 
 export function useListActions(

@@ -97,6 +97,7 @@ export function ReaderContent({
     >
       <Agent item={item} detail={detail} summaryId={ids.summary} tryAgain={tryAgain} />
       <Original
+        announce={announce}
         tryAgain={tryAgain}
         item={item}
         detail={detail}

@@ -61,15 +61,15 @@ export const NONE_KEPT = "The digest found no comments to keep.";
 
 export const MAKE_DIGEST = "Run digest";
 
-const UNFILTERED_LEAD = "These comments aren’t filtered by a digest.";
-
 export const UNFILTERED_NOTES = {
-  pending: `${UNFILTERED_LEAD} One is being made now. Only kept comments will show when it’s ready.`,
+  pending:
+    "Showing comments without a digest. One is being made now. Only kept comments will show once it’s ready.",
   failed: "Showing comments without a digest. The last run failed.",
-  "no-provider": `${UNFILTERED_LEAD} Save a provider so Threadsift can make one.`,
+  "no-provider": "Showing comments without a digest. Save a provider so one can be made.",
   "not-run": "Showing comments without a digest. No run is queued.",
   older: "Showing comments without the digest. It used earlier text.",
-  "x-api-read": `${UNFILTERED_LEAD} This item was read through the X API. Threadsift doesn’t send items read that way to a provider, so no digest will filter them.`,
+  "x-api-read":
+    "Showing comments without a digest. This item was read through the X API. Threadsift doesn’t send these items to a provider for a digest.",
 } as const satisfies Record<UnfilteredCause, string>;
 
 export const ALL_REMOVED =

@@ -119,23 +119,38 @@ function savedLook(note: string | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
-function xCopyResult(item: Readonly<Item>): string {
-  return item.title === null ? X_COPY_RESULT.link : X_COPY_RESULT.kept;
+function readResult(item: Readonly<Item>) {
+  const key = noteOf(item);
+  const reason =
+    item.status === "failed" ? failureTitleOf(item) : key === null ? null : NOTICES[key];
+  const saved =
+    item.xNote === null || key === null || key === "x-fewer-replies"
+      ? null
+      : item.title === null
+        ? X_COPY_RESULT.link
+        : X_COPY_RESULT.kept;
+  return { reason, saved };
 }
 
 export function fetchNote(item: Readonly<Item>): string | null {
-  const key = noteOf(item);
-  if (key === null) return null;
-  if (item.xNote === null || key === "x-fewer-replies" || key === "x-post-absent")
-    return NOTICES[key];
-  return `${NOTICES[key]} ${xCopyResult(item)}`;
+  const { reason, saved } = readResult(item);
+  return saved === null ? reason : `${reason} ${saved}`;
+}
+
+function digestNotice(item: Readonly<Item>): string | null {
+  return item.digestOutcome === "failed" ? digestFailureText(item.digestTitle !== null) : null;
+}
+
+function notes(...lines: readonly (string | null)[]): string | null {
+  return lines.filter(Boolean).join(" ") || null;
+}
+
+export function itemNotice(item: Readonly<Item>): string | null {
+  return notes(fetchNote(item), digestNotice(item));
 }
 
 function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
-  const note =
-    item.digestOutcome === "failed"
-      ? digestFailureText(item.digestTitle !== null)
-      : fetchNote(item);
+  const note = itemNotice(item);
   const outcome = savedOutcomeOf(item, saved);
 
   const title = outcome === "digested" ? item.digestTitle : item.title;
@@ -171,12 +186,13 @@ function readingFace(item: Readonly<Item>): Face {
 }
 
 function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
+  const { reason, saved } = readResult(item);
   return {
     icon: "warn",
     tone: "tone-warn",
-    title: failureTitleOf(item),
+    title: reason ?? failureTitleOf(item),
     name: item.title ?? whereOf(item),
-    note: item.xNote === null ? null : xCopyResult(item),
+    note: notes(saved, digestNotice(item)),
     wait: null,
     itemTitle: null,
     alert: true,

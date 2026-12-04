@@ -22,7 +22,7 @@ import { providerSet } from "./provider-saved.ts";
 import { holdsNoRestore } from "./restore-hold.ts";
 import { type JobRow, items } from "./schema.ts";
 
-function eligibleDigest(scope: Readonly<SQLWrapper>) {
+export function eligibleDigest(scope: Readonly<SQLWrapper>) {
   return and(sql`${scope}`, hasDigestSource(), notExists(hasOpenJob("digest"))) ?? sql`0`;
 }
 
