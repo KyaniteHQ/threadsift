@@ -82,9 +82,9 @@ function remember(
     writeEntry(MODEL_LAYOUTS, database, 0, JSON.stringify({ ...prior, [target]: layout }));
 }
 
-function useRegionLayout(target: string, view: ListView, hasEffort: boolean) {
+function useRegionLayout(target: string | null, view: ListView, hasEffort: boolean) {
   const database = useDatabase();
-  const [remembered] = useState(() => stored(database)[target]);
+  const [remembered] = useState(() => (target === null ? undefined : stored(database)[target]));
   const modelBox = useRef<HTMLDivElement>(null);
   const effortBox = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -97,7 +97,7 @@ function useRegionLayout(target: string, view: ListView, hasEffort: boolean) {
     const measure = () => {
       const currentWidth = modelNode.getBoundingClientRect().width;
       setWidth(currentWidth);
-      if (!persist) return;
+      if (!persist || target === null) return;
       remember(database, target, currentWidth, modelNode, effortNode);
     };
     measure();
@@ -113,7 +113,7 @@ function useRegionLayout(target: string, view: ListView, hasEffort: boolean) {
 }
 
 interface RegionProps {
-  target: string;
+  target: string | null;
   view: ListView;
   model: ReactNode;
   effort: ReactNode;

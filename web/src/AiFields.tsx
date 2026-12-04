@@ -1,5 +1,6 @@
 import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
+import { allowedAiUrl } from "../../src/core/contract/ai-url.ts";
 import {
   keyOptional,
   PROVIDERS,
@@ -232,6 +233,8 @@ export function AiFields(props: AiFieldsProps) {
   const { fields, disabled, publicOnly, savedKey } = props;
   const { controls, marked, offersEffort, cli } = controlsOf(props);
   const target = listIdOf(fields.provider, fields.baseUrl.value);
+  const cacheable =
+    fields.provider !== "openai-compatible" || allowedAiUrl(fields.baseUrl.value, publicOnly);
   const model = controls.find(({ name }) => name === "model")?.field;
   return (
     <>
@@ -244,7 +247,7 @@ export function AiFields(props: AiFieldsProps) {
       {model === undefined ? null : (
         <ModelRegion
           key={target}
-          target={target}
+          target={cacheable ? target : null}
           view={fields.models.view}
           hasTarget={fields.provider !== "openai-compatible" || fields.baseUrl.value.trim() !== ""}
           offersEffort={offersEffort}
