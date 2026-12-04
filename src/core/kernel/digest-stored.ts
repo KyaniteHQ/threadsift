@@ -2,9 +2,10 @@ import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
 
 import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
+import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource, providerMayRead } from "./digest-source.ts";
-import { hasOpenJob } from "./job-rows.ts";
+import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
 import { digests, items, topics } from "./schema.ts";
 import { among } from "./sql-expressions.ts";
 
@@ -110,7 +111,7 @@ export const DIGEST_VIEW_COLUMNS = {
     "digest_topic",
   ),
   digestOutcome:
-    sql<DigestOutcome>`case when exists ${hasOpenJob("digest")} then 'pending' when ${items.digestFailed} then 'failed' else 'none' end`.as(
+    sql<DigestOutcome>`case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' when ${items.digestFailed} then 'failed' else 'none' end`.as(
       "digest_outcome",
     ),
 };

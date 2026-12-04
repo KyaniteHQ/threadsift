@@ -87,6 +87,16 @@ export function useReads(
     setGeneration((now) => now + 1);
   }, [ticket]);
 
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [reload]);
+
   useListRead(query, wiring, latest);
   const more = useMore(wiring, filters, latest);
 

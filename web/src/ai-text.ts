@@ -12,7 +12,8 @@ export const AI_TEXT = {
   publicUrlHelp:
     "Use a public HTTPS address. A private address, such as Ollama on your home network, works only in a container install.",
   title: "AI",
-  noProvider: "Save a provider so Threadsift can make digests for eligible saved items.",
+  noProvider:
+    "Saving a provider starts making digests for already saved items that have readable content and no digest. A saved link alone has no content for a digest. New items with content also get digests. This uses the provider, so its usual charges may apply.",
   intro:
     "Choose a provider and save, then use Verify to run one real digest of a small sample. It doesn’t add an item.",
   provider: "Provider",

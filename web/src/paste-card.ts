@@ -3,13 +3,14 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
 import {
   CARD_TITLES,
+  digestFailureText,
   NOTICES,
   type NoteKey,
   type NoticeKey,
   type Press,
   failureTitleOf,
   noticeDetail,
-  waitTitle,
+  processingTitle,
 } from "./text.ts";
 import { waitText } from "./wait-text.ts";
 
@@ -107,7 +108,7 @@ function savedOutcomeOf(item: Readonly<Item>, saved: Readonly<SavedAs>): SavedOu
   return saved.refreshed && item.fetch === "ok" ? "refreshed" : "unchanged";
 }
 
-function savedLook(note: NoticeKey | null, outcome: SavedOutcome) {
+function savedLook(note: string | null, outcome: SavedOutcome) {
   if (note !== null) {
     return { icon: "warn", tone: "tone-warn" } as const;
   }
@@ -117,8 +118,15 @@ function savedLook(note: NoticeKey | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
+function savedNote(item: Readonly<Item>): string | null {
+  if (item.digestOutcome === "failed") return digestFailureText(item.digestTitle !== null);
+
+  const key = noteOf(item);
+  return key === null ? null : NOTICES[key];
+}
+
 function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
-  const note = noteOf(item);
+  const note = savedNote(item);
   const outcome = savedOutcomeOf(item, saved);
 
   const title = outcome === "digested" ? item.digestTitle : item.title;
@@ -127,7 +135,7 @@ function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
     ...savedLook(note, outcome),
     title: CARD_TITLES[outcome],
     name: title ?? whereOf(item),
-    note: note === null ? null : NOTICES[note],
+    note,
     wait: null,
     itemTitle: title,
     alert: false,
@@ -138,12 +146,11 @@ function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
 
 function readingFace(item: Readonly<Item>): Face {
   const { wait } = item;
-  const progress = item.digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 
   return {
     icon: "spin",
     tone: "tone-acc",
-    title: wait === null ? progress : waitTitle(wait),
+    title: processingTitle(item),
     name: item.title ?? whereOf(item),
     note: wait === null ? null : waitText(wait, Date.now()),
     wait,

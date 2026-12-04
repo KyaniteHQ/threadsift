@@ -7,7 +7,6 @@ import { type Attention, ItemRow } from "./ItemRow.tsx";
 import type { More } from "./list-paging.ts";
 import type { ListState } from "./list-state.ts";
 import { LoadMore } from "./LoadMore.tsx";
-import { PlaceLink } from "./PlaceLink.tsx";
 import { SharedItem } from "./SharedItem.tsx";
 import { EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
 import { useNearEnd } from "./use-near-end.ts";
@@ -212,6 +211,16 @@ function LoadedList({
   );
 }
 
+function NoProvider({ empty }: Readonly<{ empty: boolean }>) {
+  return (
+    <EmptyState
+      heading={empty ? EMPTY_LIST.heading : null}
+      line={empty ? EMPTY_LIST.firstRun : EMPTY_LIST.noProvider}
+      link="ai-settings"
+    />
+  );
+}
+
 export const ListBody = memo(function ListBody({
   list,
   clearAll,
@@ -229,25 +238,14 @@ export const ListBody = memo(function ListBody({
     return <Notice text={null} action={clearAll} label={clearLabel} />;
   }
 
-  if (exhausted) {
-    return (
-      <EmptyState
-        heading={EMPTY_LIST.heading}
-        line={list.counts.providerSaved ? EMPTY_LIST.line : EMPTY_LIST.noProvider}
-        link={list.counts.providerSaved ? null : "ai-settings"}
-      />
-    );
-  }
+  const guidance = list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;
+  if (exhausted)
+    return guidance ?? <EmptyState heading={EMPTY_LIST.heading} line={EMPTY_LIST.line} />;
 
   return (
     <>
       <LoadedList list={list} more={more} shared={shared} />
-      {list.counts.providerSaved ? null : (
-        <div className="empty">
-          <p>{EMPTY_LIST.noProvider}</p>
-          <PlaceLink to="ai-settings" />
-        </div>
-      )}
+      {guidance}
     </>
   );
 });

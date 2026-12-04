@@ -1,5 +1,6 @@
 import type { FetchFailure } from "../../src/core/contract/fetch-results.ts";
 import type { FailureReason, ReadState, Source } from "../../src/core/contract/item-contract.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../src/core/contract/job-contract.ts";
 import type { XReadNote } from "../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
@@ -148,8 +149,13 @@ export const WAITING = {
   },
 } as const satisfies Record<WaitReason, Readonly<{ title: string; until: string; due: string }>>;
 
-export function waitTitle({ reason }: Readonly<{ reason: WaitReason }>): string {
-  return WAITING[reason].title;
+export function processingTitle({
+  wait,
+  digestOutcome,
+}: Readonly<Pick<Item, "wait" | "digestOutcome">>): string {
+  if (wait !== null) return WAITING[wait.reason].title;
+
+  return digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 }
 
 export const SORT_LABEL = "Newest saved first";
@@ -233,6 +239,7 @@ export const CLEAR_SEARCH = "Clear search";
 export const EMPTY_LIST = {
   heading: "No items yet",
   line: "Paste a link to keep it for reading.",
+  firstRun: "Paste a link to keep it for reading. Digests need a provider.",
   noProvider: "Links can be saved now, but making digests needs a provider.",
 } as const;
 
@@ -255,6 +262,10 @@ export const SAVED_COMMENT = "Saved comment";
 
 export const DIGEST_FAILED = "Digest failed";
 export const DIGEST_UPDATE_FAILED = "Digest update failed";
+
+export function digestFailureText(hasDigest: boolean): string {
+  return hasDigest ? DIGEST_UPDATE_FAILED : DIGEST_FAILED;
+}
 
 export const FIELD_TEXT = {
   required: "This field is required.",
