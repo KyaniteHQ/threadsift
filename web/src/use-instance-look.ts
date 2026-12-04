@@ -62,9 +62,9 @@ function synchronize(database: string, adopt: (values: LookValues) => void, sign
     await send();
     const stored = await readLook(signal);
     const seed = knownLook(start);
-    const values = sharedKeys.some((key) => seed[key] !== undefined && stored[key] === undefined)
+    const values = sharedKeys.some((key) => seed[key] !== undefined && !Object.hasOwn(stored, key))
       ? await initializeLook(seed, signal)
-      : stored;
+      : knownLook(stored);
     const current = cachedValues(readCache());
     if (!signal.aborted)
       adopt(

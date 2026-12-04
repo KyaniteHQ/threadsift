@@ -6,7 +6,7 @@ const PATH = "/api/settings/look";
 const Answer = LookRecord.transform(knownLook);
 
 export function readLook(signal: AbortSignal) {
-  return parsedFrom("GET", PATH, Answer, { signal });
+  return parsedFrom("GET", PATH, LookRecord, { signal });
 }
 
 export function initializeLook(json: LookValues, signal: AbortSignal) {
