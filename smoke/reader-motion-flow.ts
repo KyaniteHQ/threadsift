@@ -19,7 +19,7 @@ export const MOTION_ITEM = {
     topic: "Reading",
     tags: ["motion"],
     summary: "The card grows into the Reader.\nClosing runs it back.",
-    keyPoints: ["One shared name per Item"],
+    keyPoints: ["The title moves with the card"],
   },
 };
 
