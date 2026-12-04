@@ -1,8 +1,9 @@
 import { writeFile } from "node:fs/promises";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
 import { STORAGE_KEY } from "../design/system/settings.ts";
+import { FILE_ROUTE, isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import {
   checkGridCovers,
@@ -44,11 +45,18 @@ export async function gridRows(page: Page): Promise<void> {
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   const viewport = page.viewportSize();
   const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
-  await loadLayout(page, { layout: "list", style: "library", images: "off" });
-  await checkListedDigest(page, false);
+  const requests: string[] = [];
+  await sequence(["off", "on"], async (images) => {
+    requests.push(
+      await checkPictureRequests(page, illustrated, { layout: "list", style: "library", images }),
+    );
+    await checkListedDigest(page, false);
+  });
   await sequence(["library", "broadsheet", "workbench"], async (style) => {
     await sequence(["on", "off"], async (images) => {
-      await loadLayout(page, { layout: "grid", style, images });
+      requests.push(
+        await checkPictureRequests(page, illustrated, { layout: "grid", style, images }),
+      );
       await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
       const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
       await expect(long).toBeVisible();
@@ -61,7 +69,6 @@ export async function gridRows(page: Page): Promise<void> {
           .locator(`article[data-key="${String(failed)}"]`)
           .getByRole("button", { name: /Try again/u }),
       ).toBeVisible();
-      if (images === "off") await expect(page.locator("article.it .it-media")).toHaveCount(0);
       if (images === "on" && style === "library") await checkGridCovers(page, failed);
       await page.evaluate(() => document.fonts.ready);
       await sequence(VIEWPORTS, async ({ width, bands }) => {
@@ -79,12 +86,14 @@ export async function gridRows(page: Page): Promise<void> {
       });
     });
   });
+  await writeFile(test.info().outputPath("card-picture-requests.jsonl"), requests.join("\n"));
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
   if (viewport !== null) await page.setViewportSize(viewport);
 }
 
-async function loadLayout(
+async function checkPictureRequests(
   page: Page,
+  illustrated: number,
   settings: Readonly<{ layout: string; style: string; images: string }>,
 ) {
   await page.evaluate(
@@ -93,7 +102,34 @@ async function loadLayout(
     },
     [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
   );
-  await page.goto("/");
+  const pictures: string[] = [];
+  const record = (request: Request) => {
+    const { pathname } = new URL(request.url());
+    if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
+      pictures.push(pathname);
+    }
+  };
+  const network = await page.context().newCDPSession(page);
+  page.on("request", record);
+  try {
+    await network.send("Network.enable");
+    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await page.goto("/");
+    await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
+    const card = page.locator(`article.it[data-key="${String(illustrated)}"]`);
+    await expect(card).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    if (settings.images === "on") {
+      expect(pictures.filter((path) => isImageRouteOf(path, illustrated))).not.toHaveLength(0);
+    } else {
+      await expect(page.locator("article.it .it-media")).toHaveCount(0);
+      expect(pictures).toEqual([]);
+    }
+    return JSON.stringify({ ...settings, pictures });
+  } finally {
+    page.off("request", record);
+    await network.detach();
+  }
 }
 
 async function measureRowEdges(
