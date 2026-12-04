@@ -26,6 +26,24 @@ export async function checkInitialLook(page: Page, browser: Browser): Promise<vo
   } finally {
     await context.close();
   }
+  await page.getByRole("button", { name: "Look settings" }).first().click();
+  await page.context().setOffline(true);
+  try {
+    await Promise.all([
+      page.waitForEvent("requestfailed", {
+        predicate: (request) =>
+          request.method() === "PATCH" && new URL(request.url()).pathname === LOOK,
+      }),
+      page.getByRole("radio", { name: "Rust" }).check(),
+    ]);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  expect((await choices()).accent).toBe("iris");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Look settings" }).first()).toBeVisible();
+  await expect(page.locator(".app").first()).toHaveAttribute("data-accent", "rust");
+  expect((await choices()).accent).toBe("rust");
   expect(
     (
       await page.request.patch(LOOK, { data: { theme: DEFAULTS.theme, accent: DEFAULTS.accent } })

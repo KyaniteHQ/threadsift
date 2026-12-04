@@ -22,7 +22,7 @@ export async function screenSteps(page: Page, browser: Browser): Promise<void> {
 }
 
 export async function emptyScreenSteps(page: Page, browser: Browser): Promise<void> {
-  await test.step("initialize only stored choices and keep the Instance choice on conflict", () =>
+  await test.step("initialize only stored choices, keep the Instance choice on conflict and replay an offline pick on reload", () =>
     checkInitialLook(page, browser));
   await test.step("choose Grid and List while the library is empty, and see the empty library and the empty Index, Highlights, Proposals and Log pages keep the wordmark, the last button and one content line", () =>
     emptyLibraryLayout(page));

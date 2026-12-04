@@ -2,23 +2,22 @@ import { useMemo } from "react";
 
 import { Announcement } from "./Announcement.tsx";
 import { useReaderChunk } from "./lazy-pages.tsx";
+import { useLibrary } from "./library.ts";
 import { ListColumn } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
-import type { Route } from "./routing.ts";
 import { SkipButton } from "./SkipButton.tsx";
-import { useLibraryView } from "./use-library-view.ts";
-import type { Look } from "./use-root.ts";
+import { type LibraryContentProps, useLibraryView } from "./use-library-view.ts";
 
-interface LibraryProps {
-  readonly look: Look;
-  readonly arrived: boolean;
-  readonly route: Route;
+export function Library(props: Omit<LibraryContentProps, "library">) {
+  const library = useLibrary();
+  return props.look.ready ? <LibraryContent {...props} library={library} /> : null;
 }
 
-export function Library({ look, arrived, route }: LibraryProps) {
-  const view = useLibraryView(look, route, arrived);
+function LibraryContent(props: LibraryContentProps) {
+  const { look, arrived, route } = props;
+  const view = useLibraryView(props);
   const { root, counts, openItem, covered, side } = view;
 
   const paged = covered && look.reader === "page";

@@ -183,7 +183,7 @@ function useLookWrites(
     },
     [adopt, base],
   );
-  const save = useInstanceLook(database, apply);
+  const { save, ready } = useInstanceLook(database, apply);
   const commit = useCallback(
     (key: SettingKey, id: string) => {
       const values = choiceValues(key, id);
@@ -192,7 +192,7 @@ function useLookWrites(
     },
     [apply, save],
   );
-  return { commit, apply, save };
+  return { commit, apply, save, ready };
 }
 
 export function useSettings(
@@ -205,7 +205,7 @@ export function useSettings(
   const { themeNote, attributes } = usePageLook(settings);
   useStoredElsewhere(adopt);
 
-  const { commit, apply, save } = useLookWrites(database, base, adopt);
+  const { commit, apply, save, ready } = useLookWrites(database, base, adopt);
   const pick = useCallback(
     (key: SettingKey, id: string) => {
       if (key === "font") {
@@ -230,5 +230,5 @@ export function useSettings(
     apply(values);
   }, [apply, base, cancelPick, save]);
 
-  return { settings, fontPick, themeNote, attributes, pick, reset };
+  return { ready, settings, fontPick, themeNote, attributes, pick, reset };
 }

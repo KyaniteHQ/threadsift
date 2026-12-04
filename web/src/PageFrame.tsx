@@ -4,6 +4,7 @@ import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
 import { INDEX_PATH } from "./routing.ts";
+import { useShell } from "./shell-context.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 
 function PageHead({
@@ -44,6 +45,9 @@ export function PageFrame({
   column?: "page" | "settings";
   children: ReactNode;
 }>) {
+  const { look } = useShell();
+  if (!look.ready) return null;
+
   return (
     <>
       <Masthead />
