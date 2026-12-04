@@ -17,6 +17,7 @@ import type { SectionSpec } from "./LoadedSection.tsx";
 import { effortToSend } from "./model-levels.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { type SavedKey, isSignedOut, useAiForm } from "./use-ai-form.ts";
+import { listIdOf } from "./use-model-list.ts";
 import type { ActionButton } from "./use-settings-action.ts";
 
 type Form = Readonly<ReturnType<typeof useAiForm>>;
@@ -112,7 +113,9 @@ function keyStatus(provider: Provider, savedKey: SavedKey): string | null {
 function AiOutcome({ outcome }: Readonly<{ outcome: Form["outcome"] }>) {
   return (
     <>
-      <SettingsResult outcome={outcome} />
+      <div className="ai-result">
+        <SettingsResult outcome={outcome} />
+      </div>
       {outcome?.kind === "ok" && outcome.digest !== undefined ? (
         <DigestResult digest={outcome.digest} />
       ) : null}
@@ -175,11 +178,17 @@ function AiControls({
   saveReasonId,
 }: Readonly<{ view: AiView; form: Form; saveReasonId: string }>) {
   const { fields, phase, savedKey, saveBlocked } = form;
+  const { settings } = view;
 
   return (
     <>
       <AiFields
         fields={fields}
+        savedTarget={
+          settings === null
+            ? null
+            : listIdOf(settings.provider, "baseUrl" in settings ? settings.baseUrl : "")
+        }
         disabled={phase !== "idle"}
         publicOnly={view.publicOnly}
         savedKey={savedKey}

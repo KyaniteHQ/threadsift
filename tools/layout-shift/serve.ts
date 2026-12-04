@@ -1,32 +1,38 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { startNewInstance } from "../readme-images/instance.ts";
+import { type Instance, startInstance, startNewInstance } from "../readme-images/instance.ts";
 import type { Resources } from "../readme-images/resources.ts";
 import { launchRig } from "../readme-images/rig.ts";
 import { buildApp, inScratch } from "../readme-images/scratch.ts";
 import { seeded } from "../readme-images/seeded.ts";
-import type { Info } from "./info.ts";
+import type { BrowserInstance, Info } from "./info.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
 const [infoFile, kind] = process.argv.slice(2);
+
+function browserInstance(instance: Instance): BrowserInstance {
+  const separator = instance.cookie.indexOf("=");
+  return {
+    base: instance.base,
+    cookie: {
+      name: instance.cookie.slice(0, separator),
+      value: instance.cookie.slice(separator + 1),
+    },
+  };
+}
 
 async function seededInfo(scratch: string, held: Resources): Promise<Info> {
   const launched = await launchRig(scratch);
 
   try {
     const { instance, ids } = await seeded(ROOT, launched.rig, held);
-    const separator = instance.cookie.indexOf("=");
-
-    return {
-      base: instance.base,
-      ids,
-      cookie: {
-        name: instance.cookie.slice(0, separator),
-        value: instance.cookie.slice(separator + 1),
-      },
-    };
+    await instance.send("POST", "/api/tokens", { name: "Layout sweep", scopes: ["read"] });
+    const emptyFolder = join(scratch, "empty-library");
+    mkdirSync(emptyFolder);
+    const empty = await startInstance(ROOT, emptyFolder, held);
+    return { ...browserInstance(instance), ids, empty: browserInstance(empty) };
   } finally {
     await launched.close();
   }

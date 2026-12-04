@@ -1,16 +1,10 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
-import type { SignedInDatabase } from "./database-context.ts";
+import { useSessionDatabase } from "./database-context.ts";
 import { enterDatabase } from "./database-storage.ts";
-import {
-  UNREACHABLE,
-  type SessionEvent,
-  hasLibrary,
-  reduceSession,
-  startSession,
-} from "./session-state.ts";
+import { UNREACHABLE, type SessionEvent, reduceSession, startSession } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
 
 const CHECK_DEADLINE_MS = 10_000;
@@ -89,19 +83,9 @@ export function useSessionView() {
     [send],
   );
 
-  const database = useLibraryDatabase(flow.view, refresh);
+  const database = useSessionDatabase(flow.view, refresh);
 
   return { view: flow.view, loginNotice, database, refresh, signedIn, loggedOut };
-}
-
-function useLibraryDatabase(view: Parameters<typeof hasLibrary>[0], refresh: () => void) {
-  const demo = view.state === "demo";
-  const named = hasLibrary(view) ? view.database : null;
-  return useMemo(
-    (): SignedInDatabase | null =>
-      named === null ? null : { name: named, recheck: refresh, demo },
-    [named, refresh, demo],
-  );
 }
 
 function useUnauthorized(listener: () => void) {
