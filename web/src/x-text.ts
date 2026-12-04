@@ -4,7 +4,7 @@ import type {
   XCliBar,
   XReaderChoice,
 } from "../../src/core/contract/x-settings-contract.ts";
-import { X_API_TEXT } from "./x-api-text.ts";
+import { X_API_NOTICES, X_API_TEXT } from "./x-api-text.ts";
 
 export const X_TEXT = {
   sectionTitle: "X posts",
@@ -14,7 +14,6 @@ export const X_TEXT = {
   botLabel: "Grok Bot",
   cliLabel: "grok CLI",
   versionLabel: "Version",
-  saving: "Saving…",
   failed: "Couldn’t save the setting. Try again.",
   noteSignedOut:
     "Run this command to sign in so the grok CLI can read X links. Replace <container> with your container’s name first.",
@@ -95,22 +94,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
     "The grok CLI couldn’t reach xAI’s service to read this post. Any earlier copy was kept. Paste the link again later.",
   "cli-failed":
     "Threadsift didn’t get a usable answer from the grok CLI, so this post couldn’t be read. Any earlier copy was kept. Try pasting the link again.",
-  "api-not-set-up": X_API_TEXT.tokenMissingNote,
-  "api-key-unopened": X_API_TEXT.tokenUnreadableNote,
-  "api-key-rejected":
-    "X rejected the saved Bearer token, so this post couldn’t be read. Any earlier copy was kept. Save a working token with PUT /api/settings/x-api, then paste the link again.",
-  "api-not-enrolled":
-    "X says your developer app isn’t in the pay-per-use package, so this post couldn’t be read. Any earlier copy was kept. Move the app to pay-per-use in X’s developer console, then paste the link again.",
-  "api-ip-blocked":
-    "X refused the request to read this post because this instance’s address isn’t on the IP allowlist for your X developer account. Any earlier copy was kept. Add the address in X’s developer console, then paste the link again.",
-  "api-out-of-credits":
-    "Your X developer account has no credit left or has reached its spending limit, so this post couldn’t be read. Any earlier copy was kept. Add credit or raise the limit in X’s developer console, then paste the link again.",
-  "api-refused":
-    "X refused the request to read this post. Any earlier copy was kept. Paste the link again later.",
-  "api-unreachable":
-    "Threadsift couldn’t reach the X API to read this post. Any earlier copy was kept. Paste the link again later.",
-  "api-answer-unreadable":
-    "Threadsift didn’t get a usable answer from the X API, so this post couldn’t be read. Any earlier copy was kept. Paste the link again later.",
+  ...X_API_NOTICES,
   "x-unconfirmed":
     "Threadsift couldn’t check this post on X, or the fetched post didn’t match what X shows. Nothing new was saved, and any earlier copy was kept.",
   "x-answer-refused":

@@ -1,24 +1,17 @@
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
 import {
   X_API_USAGE_READ_MICROS,
+  maxSpendBefore,
   XApiTokenInputSchema,
 } from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
 import { FormField } from "./FormField.tsx";
-import { GITHUB_TEXT } from "./github-text.ts";
 import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
 import { useField } from "./use-form.ts";
 import { useActionButtons, useAction } from "./use-settings-action.ts";
 import type { XControls } from "./x-api-form.ts";
 import { X_API_TEXT as copy, USD, xAmount, VERIFY_REFUSALS } from "./x-api-text.ts";
-import {
-  X_API_SETTINGS,
-  fetchXSettings,
-  xSettingsAfterToken,
-  removeXToken,
-  saveXToken,
-  verifyXToken,
-} from "./x-api.ts";
+import { X_API_SETTINGS, removeXToken, saveXToken, verifyXToken } from "./x-api.ts";
 
 const TOKEN_STATE = {
   none: copy.tokenNone,
@@ -34,42 +27,62 @@ const TOKEN_KIND = {
 } as const;
 
 const LABELS = {
-  save: { label: copy.saveToken, busyLabel: GITHUB_TEXT.saving },
-  verify: { label: copy.verifyToken, busyLabel: GITHUB_TEXT.verifying },
-  remove: { label: copy.removeToken, busyLabel: GITHUB_TEXT.removing },
+  save: { label: copy.saveToken, busyLabel: copy.savingToken },
+  verify: { label: copy.verifyToken, busyLabel: copy.verifyingToken },
+  remove: { label: copy.removeToken, busyLabel: copy.removingToken },
 } as const;
 
 function verifyUnavailable(spend: XControls["view"]["spend"]) {
   if (spend.token !== "saved") return copy.noVerify;
-  return spend.dayLimitMicros - spend.today.micros < X_API_USAGE_READ_MICROS
+  return spend.today.micros > maxSpendBefore(spend.dayLimitMicros, X_API_USAGE_READ_MICROS)
     ? filled(copy.dayFull, { cost: xAmount(X_API_USAGE_READ_MICROS) })
     : null;
 }
 
-function useTokenForm({ view, changed, run }: Readonly<XControls>) {
-  const token = useField();
-  const { spend } = view;
-  const cost = xAmount(X_API_USAGE_READ_MICROS);
-  const saveReason = spend.secretReady ? null : copy.missingSecret;
-  const verifyReason = saveReason ?? verifyUnavailable(spend);
-  const save = useAction({
+function useTokenSave(
+  token: ReturnType<typeof useField>,
+  {
+    patch,
+    refreshReader,
+    reload,
+    run,
+  }: Readonly<Pick<XControls, "patch" | "refreshReader" | "reload" | "run">>,
+  saveReason: string | null,
+) {
+  return useAction({
     run,
     action: "save",
     unavailable: saveReason,
     task: async () => {
       const input = XApiTokenInputSchema.safeParse({ token: token.value });
       if (!input.success) {
-        token.fail(GITHUB_TEXT.invalidToken);
+        token.fail(copy.invalidToken);
         return null;
       }
-      const result = await saveXToken(input.data.token);
-      if ("kind" in result) return { kind: "error", text: copy.missingSecret };
       token.clear();
       token.fail(null);
-      changed(await xSettingsAfterToken(result));
-      return { kind: "ok", text: GITHUB_TEXT.saved };
+      let result;
+      try {
+        result = await saveXToken(input.data.token);
+      } catch {
+        reload();
+        return { kind: "error", text: copy.saveUnconfirmed };
+      }
+      if ("kind" in result) return { kind: "error", text: copy.missingSecret };
+      patch({ spend: result });
+      refreshReader();
+      return { kind: "ok", text: copy.savedToken };
     },
   });
+}
+
+function useTokenForm({ view, patch, refreshReader, reload, run }: Readonly<XControls>) {
+  const token = useField();
+  const { spend } = view;
+  const cost = xAmount(X_API_USAGE_READ_MICROS);
+  const saveReason = spend.secretReady ? null : copy.missingSecret;
+  const verifyReason = saveReason ?? verifyUnavailable(spend);
+  const save = useTokenSave(token, { patch, refreshReader, reload, run }, saveReason);
   const remove = useAction({
     run,
     action: "remove",
@@ -78,11 +91,12 @@ function useTokenForm({ view, changed, run }: Readonly<XControls>) {
       const result = await removeXToken();
       token.clear();
       token.fail(null);
-      changed(await xSettingsAfterToken(result));
-      return { kind: "ok", text: GITHUB_TEXT.removed };
+      patch({ spend: result });
+      refreshReader();
+      return { kind: "ok", text: copy.removedToken };
     },
   });
-  const verify = useVerify(run, changed, verifyReason);
+  const verify = useVerify(run, reload, verifyReason);
   const buttons = useActionButtons({
     check: "verify",
     labels: LABELS,
@@ -99,7 +113,7 @@ function useTokenForm({ view, changed, run }: Readonly<XControls>) {
 
 function useVerify(
   run: XControls["run"],
-  changed: XControls["changed"],
+  refresh: XControls["reload"],
   verifyReason: string | null,
 ) {
   return useAction({
@@ -113,7 +127,7 @@ function useVerify(
           ? { kind: "ok", text: filled(copy.verified, { balance: USD.format(result.balanceUsd) }) }
           : { kind: "error", text: VERIFY_REFUSALS[result.reason] };
       } finally {
-        changed(await fetchXSettings());
+        refresh();
       }
     },
   });

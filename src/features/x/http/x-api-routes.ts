@@ -5,7 +5,8 @@ import {
   X_API_POST_MICROS,
   X_API_USAGE_READ_MICROS,
   X_API_USER_MICROS,
-  XApiLimitsInputSchema,
+  XApiLimitsWriteSchema,
+  XApiLimitsConflictSchema,
   XApiSaveResponseSchema,
   XApiSettingsViewSchema,
   XApiTokenInputSchema,
@@ -80,9 +81,13 @@ const limitsRoute = createRoute({
   path: `${PATH}/limits`,
   middleware: OWNER,
   description: accessNote(OWNER),
-  request: { body: jsonRequest(XApiLimitsInputSchema) },
+  request: { body: jsonRequest(XApiLimitsWriteSchema) },
   responses: {
     ...accessRefusals(OWNER),
+    409: jsonBody(
+      XApiLimitsConflictSchema,
+      "The stored limits changed since the supplied previous pair. Review the current limits before saving again.",
+    ),
     200: jsonBody(
       XApiSettingsViewSchema,
       "The settings after the limits are saved. A read sends no request whose worst case could pass what is left of the Item's limit for the UTC day or of the limit for the UTC day.",
@@ -99,7 +104,7 @@ const verifyRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       XApiVerifyResultSchema,
-      `The credit balance in US dollars from X's \`GET /2/usage/credits\`, which reads no post, or a safe refusal. The read is counted at ${usd(X_API_USAGE_READ_MICROS)} USD against today's limit, and \`day-limit\` refuses it when the limit has no room for it. X's own 401 is a refusal inside this 200, so it never signs the owner out.`,
+      `The credit balance in US dollars from X's \`GET /2/usage/credits\`, which reads no post, or a safe refusal. The read counts at most ${usd(X_API_USAGE_READ_MICROS)} USD against the UTC day limit, and \`day-limit\` refuses it when the limit has no room for it. X's own 401 is a refusal inside this 200, so it never signs the owner out.`,
     ),
   },
 });
@@ -108,9 +113,10 @@ export function registerXApiRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(readRoute, async (c) => c.json(await readXApiSettings(ports), 200));
   app.openapi(saveRoute, async (c) => c.json(await saveXApiToken(ports, c.req.valid("json")), 200));
   app.openapi(removeRoute, async (c) => c.json(await removeXApiToken(ports), 200));
-  app.openapi(limitsRoute, async (c) =>
-    c.json(await saveXApiLimits(ports, c.req.valid("json")), 200),
-  );
+  app.openapi(limitsRoute, async (c) => {
+    const result = await saveXApiLimits(ports, c.req.valid("json"));
+    return "reason" in result ? c.json(result, 409) : c.json(result, 200);
+  });
   app.openapi(verifyRoute, async (c) =>
     c.json(await verifyXApiToken(ports, c.req.raw.signal), 200),
   );

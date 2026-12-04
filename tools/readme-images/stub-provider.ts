@@ -127,6 +127,16 @@ function answerTo(raw: string): string {
 export async function startStubProvider(): Promise<StubProvider> {
   const { server, port } = await onFreePort(() =>
     createServer((request, response) => {
+      if (request.method === "GET" && request.url === "/v1/models") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ data: [{ id: "stub" }] }));
+        return;
+      }
+      if (request.method !== "POST" || request.url !== "/v1/chat/completions") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
       let raw = "";
 
       request.setEncoding("utf8");

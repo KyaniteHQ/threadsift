@@ -1,78 +1,57 @@
-import { useCallback, useState } from "react";
-
-import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
-import type { SectionSpec } from "./LoadedSection.tsx";
-import type { Loaded } from "./settings-load-types.ts";
+import { Alert } from "./Alert.tsx";
 import { SettingsResult } from "./SettingsForm.tsx";
-import { outcomeOf, runningAction, useActionFlow } from "./use-settings-action.ts";
-import type { XAction } from "./x-api-form.ts";
-import { X_API_TEXT as copy } from "./x-api-text.ts";
-import { fetchXSettings, saveXReader, type XSectionView } from "./x-api.ts";
+import { SettingsSection } from "./SettingsSection.tsx";
+import type { useXSettings } from "./use-x-settings.ts";
+import { useXActions, type XControls } from "./x-api-form.ts";
 import { X_TEXT } from "./x-text.ts";
 import { XLimitForm } from "./XLimitForm.tsx";
 import { ReaderChoice } from "./XReaderChoice.tsx";
 import { CliNotes, States } from "./XReaderStates.tsx";
 import { XTokenForm } from "./XTokenForm.tsx";
 
-const FAILED = {
-  reader: X_TEXT.failed,
-  save: copy.failed,
-  remove: copy.failed,
-  verify: copy.failed,
-  limits: copy.failed,
-};
-
-function XRows({
-  view,
-  changed,
-}: Readonly<{ view: XSectionView; changed: (view: XSectionView) => void }>) {
-  const { flow, run } = useActionFlow<XAction>(FAILED);
-  const running = runningAction(flow);
-  const pick = useCallback(
-    (reader: XReaderChoice) => {
-      void run("reader", async () => {
-        changed({ ...(await saveXReader(reader)), spend: view.spend });
-        return null;
-      });
-    },
-    [run, changed, view.spend],
-  );
-  const controls = { view, changed, run, running };
+function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
+  const { view, patch, reload } = props;
+  const { flow, run, running, pick } = useXActions(patch, reload);
+  const controls = { ...props, run, running };
   return (
     <>
       <ReaderChoice view={view} busy={running !== null} pick={pick} />
+      <SettingsResult
+        outcome={flow.kind === "done" && flow.action === "reader" ? flow.outcome : null}
+      />
       <XLimitForm {...controls} />
+      <SettingsResult
+        outcome={flow.kind === "done" && flow.action === "limits" ? flow.outcome : null}
+      />
       <XTokenForm {...controls} />
-      <SettingsResult outcome={outcomeOf(flow)} />
+      <SettingsResult
+        outcome={
+          flow.kind === "done" && flow.action !== "limits" && flow.action !== "reader"
+            ? flow.outcome
+            : null
+        }
+      />
       <States view={view} />
       <CliNotes view={view} />
     </>
   );
 }
 
-export const X_SECTION: SectionSpec<XSectionView> = {
-  id: "x-posts",
-  title: X_TEXT.sectionTitle,
-  intro: X_TEXT.intro,
-  loadFailed: X_TEXT.loadFailed,
-  Form: XRows,
-};
+export const X_SECTION = { id: "x-posts", title: X_TEXT.sectionTitle };
 
-export function useXRefresh(initial: Loaded<XSectionView>) {
-  const [x, setX] = useState(initial);
-  const [version, setVersion] = useState(0);
-
-  const refresh = useCallback(() => {
-    void fetchXSettings().then(
-      (view) => {
-        setX({ kind: "ready", view });
-        setVersion((current) => current + 1);
-
-        return null;
-      },
-      () => null,
-    );
-  }, []);
-
-  return { x, version, refresh };
+export function XSection({
+  x,
+  patch,
+  refreshReader,
+  reload,
+}: Readonly<ReturnType<typeof useXSettings>>) {
+  return (
+    <SettingsSection {...X_SECTION} intro={X_TEXT.intro}>
+      {x.kind === "ready" ? (
+        <XRows view={x.view} patch={patch} refreshReader={refreshReader} reload={reload} />
+      ) : (
+        <Alert text={X_TEXT.loadFailed} />
+      )}
+    </SettingsSection>
+  );
 }

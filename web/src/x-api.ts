@@ -1,6 +1,6 @@
 import {
-  type XApiLimits,
-  type XApiSettingsView,
+  type XApiLimitsWrite,
+  XApiLimitsConflictSchema,
   XApiSaveResponseSchema,
   XApiSettingsViewSchema,
   XApiVerifyResultSchema,
@@ -9,7 +9,7 @@ import {
   type XReaderChoice,
   XSettingsViewSchema,
 } from "../../src/core/contract/x-settings-contract.ts";
-import { del, parsedFrom, post, put } from "./calls.ts";
+import { callOk, parsedBody, del, parsedFrom, post, put } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
 import {
   DATABASE_WRITE_DEADLINE_MS,
@@ -20,20 +20,17 @@ import {
 const ENDPOINT = "/api/settings/x";
 export const X_API_SETTINGS = "/api/settings/x-api";
 
-function readReader(signal?: AbortSignal) {
+export function readReader(signal?: AbortSignal) {
   return parsedFrom("GET", ENDPOINT, XSettingsViewSchema, { signal });
 }
 
-export async function fetchXSettings(signal?: AbortSignal) {
-  const [view, spend] = await Promise.all([
-    readReader(signal),
-    parsedFrom("GET", X_API_SETTINGS, XApiSettingsViewSchema, { signal }),
-  ]);
-  return { ...view, spend } as const;
+export function readSpend(signal?: AbortSignal) {
+  return parsedFrom("GET", X_API_SETTINGS, XApiSettingsViewSchema, { signal });
 }
 
-export async function xSettingsAfterToken(spend: Readonly<XApiSettingsView>) {
-  return { ...(await readReader()), spend } as const;
+export async function fetchXSettings(signal?: AbortSignal) {
+  const [view, spend] = await Promise.all([readReader(signal), readSpend(signal)]);
+  return { ...view, spend } as const;
 }
 
 export type XSectionView = Awaited<ReturnType<typeof fetchXSettings>>;
@@ -52,8 +49,14 @@ export function removeXToken() {
   return parsedFrom(del(DATABASE_WRITE_DEADLINE_MS), X_API_SETTINGS, XApiSettingsViewSchema);
 }
 
-export function saveXLimits(limits: Readonly<XApiLimits>) {
-  return savedSetting(`${X_API_SETTINGS}/limits`, XApiSettingsViewSchema, limits);
+export async function saveXLimits(limits: Readonly<XApiLimitsWrite>) {
+  const response = await callOk(put(DATABASE_WRITE_DEADLINE_MS), `${X_API_SETTINGS}/limits`, {
+    json: limits,
+    tolerates: [409],
+  });
+  return response.status === 409
+    ? parsedBody(response, XApiLimitsConflictSchema)
+    : parsedBody(response, XApiSettingsViewSchema);
 }
 
 export function verifyXToken() {
