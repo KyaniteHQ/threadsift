@@ -34,6 +34,10 @@
   position: static;
   min-block-size: 1lh;
 }
+.auth form > .fld-err[role="alert"] {
+  position: static;
+  min-block-size: 2lh;
+}
 .auth-title {
   margin: 0;
   font-family: var(--f-display);
@@ -533,6 +537,9 @@
 .ai-form .st-sel {
   width: 100%;
 }
+.ai-result {
+  min-block-size: 1lh;
+}
 .ai-digest {
   display: flex;
   flex-direction: column;
@@ -566,9 +573,49 @@
   border-color: var(--ctl-line);
 }
 
+.model-field,
+.model-controls {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+}
+.model-slot {
+  display: grid;
+  align-items: start;
+}
+.model-slot > * {
+  grid-area: 1 / 1;
+}
+.model-reserve {
+  visibility: hidden;
+  pointer-events: none;
+}
+.model-reserve > .mc-list {
+  block-size: var(--model-list-max);
+}
+.model-reserve > .fld {
+  margin-block-start: var(--s2);
+}
+.model-match-count {
+  min-block-size: 1lh;
+}
+.model-reserve .field {
+  block-size: var(--field-h);
+}
+.model-field .fld-status[data-kind="note"] {
+  display: none;
+}
+.model-field .fld-status[data-kind="loading"],
+.model-field .fld-status[data-kind="stopped"] {
+  align-items: flex-start;
+  padding-block: 0;
+}
+.model-field .fld-status[data-kind="loading"] {
+  gap: 0;
+}
 .mc-list {
   position: relative;
-  max-block-size: calc(var(--target) * 7);
+  max-block-size: var(--model-list-max);
   overflow-y: auto;
   border: var(--hw) solid var(--ctl-line);
   border-radius: var(--r2);

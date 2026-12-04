@@ -1,7 +1,8 @@
 import { type Browser, type Page, test } from "@playwright/test";
 
+import { emptyLibraryLayout } from "./access-flow.ts";
 import { gridRows } from "./grid-rows.ts";
-import { noLayoutShift } from "./layout-shift-flow.ts";
+import { emptyLibraryShifts, populatedLibraryShifts } from "./layout-shift-flow.ts";
 import { paneSteps } from "./pane-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
@@ -16,5 +17,12 @@ export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await settingsSteps(page);
   await readerSideColumn(page);
   await test.step("at 390px on a slow connection with the cache off, the library with a refused Paste that shows its card, the Index, a Topic page, Settings and the Reader each settle with no layout shift above 0.001 later than 500 ms after a press", () =>
-    noLayoutShift(page, browser));
+    populatedLibraryShifts(page, browser));
+}
+
+export async function emptyScreenSteps(page: Page, browser: Browser): Promise<void> {
+  await test.step("choose Grid and List while the library is empty, and see the empty library and the empty Index, Highlights, Proposals and Log pages keep the wordmark, the last button and one content line", () =>
+    emptyLibraryLayout(page));
+  await test.step("empty List and Grid stay in place as counts arrive on Slow 4G", () =>
+    emptyLibraryShifts(page, browser));
 }

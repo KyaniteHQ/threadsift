@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useRef } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { useLibraryDatabase } from "./database-context.ts";
 import { useLibrary } from "./library.ts";
 import { countsOf } from "./list-state.ts";
 import type { Route } from "./routing.ts";
@@ -20,10 +21,11 @@ export interface LibraryView {
   readonly clearAll: () => void;
   readonly openItem: Item | null;
   readonly covered: boolean;
+  readonly empty: boolean;
   readonly counts: FilterCounts | null;
 }
 
-export function useLibraryView(look: Look, route: Route): LibraryView {
+export function useLibraryView(look: Look, route: Route, arrived: boolean): LibraryView {
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -33,7 +35,6 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
   const { held, reveal } = useStaleSelection(list, route.openId, look.reader === "pane");
   const openItem = held ? null : (list.known.find((item) => item.id === route.openId) ?? null);
   const covered = look.reader !== "pane" && openItem !== null;
-  const attend = actions.attend;
 
   const focusSearch = useCallback(() => {
     searchField.current?.focus();
@@ -44,7 +45,7 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
     look,
     route,
     writes: library,
-    attend,
+    attend: actions.attend,
     root,
     focusSearch,
     covered,
@@ -58,6 +59,7 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
   }, [clear]);
 
   const counts = countsOf(list);
+  const { noItems } = useLibraryDatabase();
 
   return {
     root,
@@ -69,6 +71,7 @@ export function useLibraryView(look: Look, route: Route): LibraryView {
     clearAll,
     openItem,
     covered,
+    empty: counts === null ? !arrived && noItems : counts.total === 0,
     counts,
   };
 }
