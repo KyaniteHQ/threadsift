@@ -3,7 +3,13 @@ import { z } from "zod";
 import { lacksScope } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema, BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
-import { hostOf, isGitHubLink, needsResolving, X_HOSTS } from "../../src/core/contract/links.ts";
+import {
+  hostOf,
+  isGitHubLink,
+  isRedditOrXLink,
+  needsResolving,
+  X_HOSTS,
+} from "../../src/core/contract/links.ts";
 import { type SaveItemInput, SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
 import { UNSUPPORTED_PAGE_LINK } from "../../src/core/contract/supplied-page.ts";
 import { type Config, instanceAnswer, instanceRequest } from "./config.ts";
@@ -43,7 +49,7 @@ function refusedState(
   if (needsResolving(url)) return { kind: "unsupported-short" };
   if (isGitHubLink(url)) return { kind: "unsupported-github" };
   if (X_HOSTS.has(hostOf(url))) return { kind: "unsupported-x" };
-  return { kind: "unsupported-reddit" };
+  return { kind: isRedditOrXLink(url) ? "unsupported-reddit" : "unsupported-link" };
 }
 
 async function stateOf(

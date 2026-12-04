@@ -79,6 +79,7 @@ export function redditActions({
 }: Readonly<RedditView>): readonly RedditAction[] {
   const look = LOOKS[kind];
   const own: readonly RedditAction[] =
+    look.tone === "warn" &&
     (kind === "failed" ||
       look.actions.some((offered) => offered === "reconnect" || offered === "connect")) &&
     action !== undefined
