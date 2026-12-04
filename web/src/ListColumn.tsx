@@ -28,9 +28,12 @@ function LibraryList({
     <main ref={listPane} id={id} className="list" tabIndex={-1}>
       <RetryNotice failed={actions.lookupFailed} text={LOAD_FAILED} action={actions.lookAgain} />
       <RetryNotice
-        failed={library.list.status === "failed"}
+        failed={
+          library.list.status === "failed" ||
+          (library.list.status === "ready" && library.list.more === "reload-failed")
+        }
         text={LOAD_FAILED}
-        action={actions.retryAndKeepPlace}
+        action={library.list.status === "ready" ? library.reloadList : actions.retryAndKeepPlace}
       />
       <ListBody
         list={library.list}

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
+import { NEWEST_LINE, QUOTE_COMMENT, expectHighlightLine } from "./grid-highlights.ts";
 import { STATUS_POST, STATUS_TITLE } from "./reader-items.ts";
 import { runOnDatabase, savedItem } from "./saved-item.ts";
 
@@ -29,6 +30,8 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   const pending = page
     .locator("article.it")
     .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
+  await expectHighlightLine(thread, page.viewportSize()?.width === 360);
+  await expect(pending.locator(".it-highlight")).toHaveCount(0);
   const tags = thread.getByRole("list", { name: "Tags" });
   await expect(tags).toBeVisible();
   await expect(tags.getByRole("listitem")).toHaveText(["recording", "audio"]);
@@ -44,11 +47,11 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   }
 }
 
-export async function seedGridCovers(page: Page): Promise<void> {
+export async function seedGridCovers(page: Page) {
   const title = "Recording a quiet ensemble";
   const comment = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 
-  await savedItem(page.request, {
+  const id = await savedItem(page.request, {
     url: "https://www.reddit.com/r/recording/comments/q5/",
     content: reddit({
       id: "q5",
@@ -56,8 +59,8 @@ export async function seedGridCovers(page: Page): Promise<void> {
       title,
       author: "roomtech",
       text: "",
-      total: 1,
-      comments: [comment],
+      total: 2,
+      comments: [comment, { id: "c2", author: "mixtech", body: QUOTE_COMMENT, score: 9 }],
     }),
     digest: {
       title,
@@ -65,7 +68,7 @@ export async function seedGridCovers(page: Page): Promise<void> {
       tags: ["recording", "audio"],
       summary: SUMMARY,
       keyPoints: [COMMENT],
-      keptComments: [comment.id],
+      keptComments: [comment.id, "c2"],
     },
   });
   await savedItem(page.request, {
@@ -97,6 +100,7 @@ export async function seedGridCovers(page: Page): Promise<void> {
       })
       .join("\n"),
   );
+  return id;
 }
 
 export async function checkGridCovers(page: Page, failed: number): Promise<void> {
@@ -109,11 +113,12 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
   const pending = items.find((item) => item.originalUrl.includes("/q6/"));
   if (!pending) throw new Error("Missing unpublished thread");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
-  expect(pending).toMatchObject({ firstKept: null, tags: [], summary: null });
+  expect(pending).toMatchObject({ firstKept: null, highlightLine: null, tags: [], summary: null });
   const link = new URL(pending.normalizedUrl);
   await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
   const post = items.find((item) => item.digestTitle === STATUS_TITLE);
   if (!thread || !post) throw new Error("Missing thread cover");
+  expect(thread.highlightLine).toBe(NEWEST_LINE);
   expect(thread.tags).toEqual(["recording", "audio"]);
   expect(thread.summary).toBe(SUMMARY);
   await Promise.all(
@@ -124,6 +129,7 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
       expect(body).toHaveProperty("item.id", thread.id);
       expect(body).not.toHaveProperty("item.tags");
       expect(body).not.toHaveProperty("item.summary");
+      expect(body).not.toHaveProperty("item.highlightLine");
     }),
   );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });

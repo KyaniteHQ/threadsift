@@ -36,6 +36,7 @@ const itemOf = (id: number, savedAt: number): Item =>
     description: null,
     excerpt: null,
     firstKept: null,
+    highlightLine: null,
     summary: null,
     tags: [],
     stars: null,
