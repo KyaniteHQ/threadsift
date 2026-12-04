@@ -103,17 +103,14 @@ async function sample(
 ) {
   const { list } = CASES[name];
   const release = Promise.withResolvers<void>();
-  const asked = Promise.withResolvers<void>();
   const path = "**/api/settings/ai/models";
   await page.route(path, async (route) => {
-    asked.resolve();
     await release.promise;
     await route.fulfill({ json: list });
   });
   try {
-    await page.reload();
+    await Promise.all([page.waitForRequest(path), page.reload()]);
     await page.locator('#ai .model-field input[name="model"]').waitFor();
-    await asked.promise;
     const before = await offsets(page);
     release.resolve();
     const target =
