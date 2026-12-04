@@ -676,6 +676,7 @@ button.hl-quote:active { background: var(--press); }
 .md ul, .md ol { padding: 0; }
 .md li { margin-inline-start: 1.3em; }
 .md li + li { margin-top: 0.2em; }
+.md [data-task-box] { font-kerning: none; }
 .md :is(.code, .tblw) { direction: ltr; }
 .md :dir(rtl) :is(.il-code, [data-address]) { direction: ltr; unicode-bidi: isolate; }
 .md blockquote { padding: 0; padding-inline-start: var(--s4); border-inline-start: var(--hw) solid var(--line-2); font-style: normal; }
