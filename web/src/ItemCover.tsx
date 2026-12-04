@@ -1,5 +1,5 @@
 import type { Settings } from "../../design/system/settings-table.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { Icon } from "./Icon.tsx";
 import { tagHue } from "./tag-hue.ts";
@@ -11,20 +11,24 @@ function afterTitle(value: string | null, title: string | null): string {
     return text;
 
   const rest = text.slice(title.length);
-  if (/[\p{L}\p{N}]$/u.test(title) && /^[\p{L}\p{N}]/u.test(rest)) return text;
-
-  return rest.replace(/^[\s.,:;!?–—-]+/u, "");
+  if (rest === "" || /^\s*\n/u.test(rest)) return rest.trimStart();
+  if (/^[.!?。！？](?:\s|$)/u.test(rest)) return rest.slice(1).trimStart();
+  return /[.!?。！？]$/u.test(title) && /^\s/u.test(rest) ? rest.trimStart() : text;
 }
 
-function CoverLines({ item }: Readonly<{ item: Item }>) {
+function CoverLines({ item }: Readonly<{ item: ListItem }>) {
   const title = item.digestTitle ?? item.title;
   const text = afterTitle(item.excerpt, title);
   const description = afterTitle(item.description, title);
   if (description || text) {
     return (
       <>
-        {description && <p className="cover-lead">{description}</p>}
-        {text && <p>{item.kind === "article" ? text.split("\n")[0] : text}</p>}
+        {description && (
+          <p dir="auto" className="cover-lead">
+            {description}
+          </p>
+        )}
+        {text && <p dir="auto">{text}</p>}
       </>
     );
   }
@@ -35,26 +39,28 @@ function CoverLines({ item }: Readonly<{ item: Item }>) {
     return (
       <>
         {kept.author !== null && (
-          <p className="cover-author">{handleOf(item.source, kept.author)}</p>
+          <p dir="auto" className="cover-author">
+            {handleOf(item.source, kept.author)}
+          </p>
         )}
-        <p>{comment}</p>
+        <p dir="auto">{comment}</p>
       </>
     );
   }
 
-  const { host, pathname, search } = new URL(item.normalizedUrl);
+  const { host, pathname } = new URL(item.normalizedUrl);
   return (
     <div className="cover-link">
-      <p>{host}</p>
-      <p>
-        {pathname}
-        {search}
-      </p>
+      <p dir="auto">{host}</p>
+      <p dir="auto">{pathname}</p>
     </div>
   );
 }
 
-export function ItemCover({ item, layout }: Readonly<{ item: Item; layout: Settings["layout"] }>) {
+export function ItemCover({
+  item,
+  layout,
+}: Readonly<{ item: ListItem; layout: Settings["layout"] }>) {
   return (
     <div
       className="it-media it-tile"
@@ -64,7 +70,7 @@ export function ItemCover({ item, layout }: Readonly<{ item: Item; layout: Setti
       <div className="cover-body">
         <Icon name={`source-${item.source}`} className="ic" />
         {layout === "grid" && (
-          <div className="cover-lines" dir="auto">
+          <div className="cover-lines">
             <CoverLines item={item} />
           </div>
         )}

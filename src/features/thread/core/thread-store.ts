@@ -202,7 +202,7 @@ const OF_READ_THREAD = sql`${threadComments.itemId} = ${items.id} and ${threadCo
 
 export function firstKeptExcerpt(characters: number) {
   return sql`(select json_object('author', ${threadComments.author}, 'text', substr(${threadComments.body}, 1, ${characters}))
-    from ${threadComments} where ${OF_READ_THREAD} and ${threadComments.kept} = 1 and ${threadComments.body} is not null
+    from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${publishedGeneration(items.id)}) and ${threadComments.kind} = 'comment' and ${threadComments.kept} = 1 and ${threadComments.body} is not null
     order by ${threadComments.position} limit 1)`;
 }
 

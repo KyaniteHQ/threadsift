@@ -389,7 +389,9 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 - A cover draws no strip of its own. The kept strip directly above it in the card already names the community or the Source, the handle, the language or the domain, and counts a thread's comments.
 - A repository's stars and an Article's reading time sit on the card's line under the title, with the author and the date.
 - A List row of an Item with no stored picture shows a 40px tile in place of the picture, with the Topic tint and the Source mark and no text, at every Density.
-- A cover never repeats the title and never shows vote arrows or counts of likes, and its text never goes under 12px.
+- An Article cover opens with its first paragraph. A Reddit Item without post text shows the first Kept comment from the published Digest. Until a Digest selects a comment, the cover shows the host and pathname. Each paragraph follows its own text direction beside the Source mark.
+- The host and pathname can repeat a Link-only Item's fallback title. Other covers omit a repeated opening title. Covers omit query strings, vote arrows and like counts. Cover text stays at least 12px.
+- Covers are hidden from assistive technology. The card link names the Item and the Reader supplies the full text and comments.
 
 ### What no Style may change
 

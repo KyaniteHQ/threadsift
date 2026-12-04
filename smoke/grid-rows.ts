@@ -19,7 +19,9 @@ const LONG_TITLE =
 
 export async function gridRows(page: Page): Promise<void> {
   await seedGridCovers(page);
-  const failed = await savedItem(page.request, { url: "https://rehearsal-notes.invalid/session" });
+  const failed = await savedItem(page.request, {
+    url: "https://rehearsal-notes.invalid/session?take=2",
+  });
   const picture = await page.evaluate(() => document.createElement("canvas").toDataURL());
   const illustrated = await savedItem(page.request, {
     url: "https://example.com/recording",
@@ -58,6 +60,7 @@ export async function gridRows(page: Page): Promise<void> {
           .locator(`article[data-key="${String(failed)}"]`)
           .getByRole("button", { name: /Try again/u }),
       ).toBeVisible();
+      if (images === "off") await expect(page.locator("article.it .it-media")).toHaveCount(0);
       if (images === "on" && style === "library") await checkGridCovers(page, failed);
       await page.evaluate(() => document.fonts.ready);
       await sequence(VIEWPORTS, async ({ width, bands }) => {

@@ -341,7 +341,8 @@ a.btn { text-decoration: none; }
   mask-image: linear-gradient(black calc(100% - 1lh), transparent);
 }
 [data-layout="grid"] .cover-body .ic { float: inline-end; margin-inline-start: var(--s3); color: var(--muted); }
-.cover-lead { font-weight: 560; }
+.cover-lines p { margin: 0; }
+.cover-lead { font-weight: var(--dw-soft); }
 .cover-author { font-family: var(--f-ui); font-weight: 600; }
 .cover-link { font-family: var(--f-mono); }
 .cover-link p:first-child { font-size: var(--cover-host-size); font-weight: 500; }

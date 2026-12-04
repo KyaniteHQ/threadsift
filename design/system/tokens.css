@@ -75,7 +75,7 @@
      filter rail's column minimum (15em), the 14em flex basis of a text
      block that wraps under its neighbour (the settings footnote, a token
      row's name, the revealed token);
-   - 1lh, the height of one line of text: a ghost row's line, the list
+   - 1lh, the height of one line of text: the cover's mask and height rounding, a ghost row's line, the list
      header's height, the margin that centres the read mark on the kept
      strip and the room the strip keeps for it, the offset that centres the
      square before a strip or byline part on the part's first line, the padding that centres

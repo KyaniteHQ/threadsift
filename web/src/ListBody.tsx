@@ -1,7 +1,7 @@
 import { type RefObject, memo, useEffect, useRef } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
 import { type Attention, ItemRow } from "./ItemRow.tsx";
@@ -94,14 +94,15 @@ export function ListHead({ label, sort }: Readonly<{ label: string; sort: string
 }
 
 interface RowProps {
-  readonly mediaLayout: Settings["layout"] | null;
+  readonly layout: Settings["layout"];
+  readonly cardImages: boolean;
   readonly openId: number | null;
   readonly attention: Attention;
   readonly attended: () => void;
-  readonly tryAgain: (item: Item) => void;
+  readonly tryAgain: (item: ListItem) => void;
   readonly open: (id: number) => void;
   readonly readerCard: number | null;
-  readonly toggleRead: (item: Item) => void;
+  readonly toggleRead: (item: ListItem) => void;
 }
 
 function ListedRow({
@@ -109,12 +110,13 @@ function ListedRow({
   eager,
   loadedAt,
   shared,
-}: Readonly<{ item: Item; eager: boolean; loadedAt: number; shared: Readonly<RowProps> }>) {
+}: Readonly<{ item: ListItem; eager: boolean; loadedAt: number; shared: Readonly<RowProps> }>) {
   const row = (
     <ItemRow
       item={item}
       now={loadedAt}
-      mediaLayout={shared.mediaLayout}
+      cardImages={shared.cardImages}
+      layout={shared.layout}
       eager={eager}
       isOpen={item.id === shared.openId}
       attention={item.id === shared.attention?.id ? shared.attention : null}
@@ -135,7 +137,7 @@ function ItemList({
   rows,
   shared,
 }: Readonly<{
-  items: readonly Item[];
+  items: readonly ListItem[];
   loadedAt: number;
   loadingMore: boolean;
   rows: RefObject<HTMLOListElement | null>;

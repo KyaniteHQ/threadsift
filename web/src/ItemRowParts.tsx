@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
@@ -45,7 +45,7 @@ export function linkName(ids: RowIds): string {
   return [ids.open, ids.meta, ids.byline].join(" ");
 }
 
-function showsSkeleton(item: Readonly<Item>): boolean {
+function showsSkeleton(item: Readonly<ListItem>): boolean {
   return item.status === "processing" && item.title === null && item.wait === null;
 }
 
@@ -54,9 +54,9 @@ function Failed({
   ids,
   tryAgain,
 }: Readonly<{
-  item: Exclude<Item, { retry: null }>;
+  item: Exclude<ListItem, { retry: null }>;
   ids: RowIds;
-  tryAgain: (item: Item) => void;
+  tryAgain: (item: ListItem) => void;
 }>) {
   const retry = useCallback(() => {
     tryAgain(item);
@@ -101,7 +101,7 @@ function TokenRefused() {
   );
 }
 
-function Waiting({ wait }: Readonly<{ wait: NonNullable<Item["wait"]> }>) {
+function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
   return (
     <div className="it-fail">
       <p>
@@ -128,7 +128,7 @@ export function Status({
   now,
   ids,
   tryAgain,
-}: Readonly<{ item: Item; now: number; ids: RowIds; tryAgain: (item: Item) => void }>) {
+}: Readonly<{ item: ListItem; now: number; ids: RowIds; tryAgain: (item: ListItem) => void }>) {
   const byline = <Byline item={item} now={now} id={ids.byline} />;
 
   if (showsSkeleton(item)) {

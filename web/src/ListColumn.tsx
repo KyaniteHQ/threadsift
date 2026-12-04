@@ -34,7 +34,8 @@ function LibraryList({
       />
       <ListBody
         list={library.list}
-        mediaLayout={look.settings.images === "on" ? look.settings.layout : null}
+        cardImages={look.settings.images === "on"}
+        layout={look.settings.layout}
         openId={openId}
         attention={actions.attention}
         attended={actions.attended}
