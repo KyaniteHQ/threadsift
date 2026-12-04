@@ -6,7 +6,7 @@ import {
 } from "../../../core/contract/x-verdict.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
-import { joinedPost, leadingQuotes } from "./x-joined-post.ts";
+import { type JoinedPost, joinedPost, leadingQuotes } from "./x-joined-post.ts";
 import { MAX_LINKS, type StoredPost, linkCount } from "./x-oembed.ts";
 import { hasPossibleParent } from "./x-reply-order.ts";
 
@@ -20,7 +20,7 @@ export type Progress =
       readonly thread: XThreadValue;
       readonly dropped: number;
       readonly followUps: number;
-      readonly quotes: XThreadValue["post"]["quoted"];
+      readonly quotes: JoinedPost["quotes"];
       readonly unverifiedTails: number;
       readonly photoless: number;
     };

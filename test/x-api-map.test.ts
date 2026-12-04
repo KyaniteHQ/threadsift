@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { type XApiReads, factsOf, threadOf } from "../src/features/x/core/x-api-map.ts";
-import { parsedLookup, parsedPage, rootState } from "../src/features/x/core/x-api-posts.ts";
+import { rootState } from "../src/features/x/core/x-api-posts.ts";
 import type { Json } from "./instance.ts";
 import {
+  pageOf,
+  parsedOrFail,
+  lookupOf,
+  reads,
   AUTHOR,
   AUTHOR_ID,
   ROOT_ID,
@@ -16,42 +20,7 @@ import {
   user,
 } from "./x-api-fixtures.ts";
 
-const PORTRAIT = "https://pbs.twimg.com/profile_images/123/SyntheticProfile.jpg";
-
 const PHOTO = "https://pbs.twimg.com/media/SyntheticPhoto1.jpg";
-
-const lookupOf = (answer: Json) => parsedLookup(JSON.stringify(answer));
-
-const pageOf = (answer: Json) => parsedPage(JSON.stringify(answer));
-
-function parsedOrFail<Value>(value: Value | null): Value {
-  if (value === null) throw new Error("the answer did not parse");
-
-  return value;
-}
-
-function reads(
-  root: Json,
-  {
-    quotes = [],
-    searches = [],
-  }: Readonly<{
-    quotes?: readonly Json[];
-    searches?: readonly Readonly<{ step: "author" | "replies"; minLikes?: number; page: Json }>[];
-  }> = {},
-): XApiReads {
-  return {
-    statusId: ROOT_ID,
-    root: parsedOrFail(lookupOf(root)),
-    quotesAsked: [],
-    quoteLookups: quotes.map((answer) => parsedOrFail(lookupOf(answer))),
-    searches: searches.map(({ step, minLikes = null, page }) => ({
-      step,
-      minLikes,
-      page: parsedOrFail(pageOf(page)),
-    })),
-  };
-}
 
 function quoting(id: string, quotes?: string): Json {
   return post({ id, authorId: "72", conversationId: id, quotes });
@@ -89,10 +58,7 @@ describe("the X API answers map to the thread the other X readers produce", () =
         ],
       }),
       {
-        users: [
-          { id: AUTHOR_ID, username: AUTHOR, name: "Nora Reed", profile_image_url: PORTRAIT },
-          user("72", "other_one"),
-        ],
+        users: [user(AUTHOR_ID, AUTHOR), user("72", "other_one")],
         tweets: [
           post({
             id: quotedId,
@@ -109,14 +75,62 @@ describe("the X API answers map to the thread the other X readers produce", () =
 
     assert.equal(thread.post.text, "Tools & tips: https://example.com/guide more");
     assert.deepEqual(thread.post.images, [PHOTO]);
-    assert.deepEqual(
-      [thread.post.author, thread.post.displayName, thread.post.profileImageUrl],
-      [AUTHOR, "Nora Reed", PORTRAIT],
-    );
     assert.equal(thread.post.postedAt, Date.parse("2026-11-20T10:00:00.000Z"));
     assert.deepEqual(
       thread.post.quoted.map(({ id, author, text }) => [id, author, text]),
       [[quotedId, "other_one", "Quoted <b>"]],
+    );
+  });
+
+  it("maps the returned user identity for the root, a quoted post and a reply", () => {
+    const quotedId = "1800000000000000001";
+    const replyId = "1900000000000000101";
+    const rootUser = {
+      id: AUTHOR_ID,
+      username: AUTHOR,
+      name: "Nora Reed",
+      profile_image_url: "https://pbs.twimg.com/profile_images/123/a.png",
+    };
+    const quote = {
+      id: "72",
+      username: "press",
+      name: "Lin",
+      profile_image_url: "https://pbs.twimg.com/profile_images/72/a.png",
+    };
+    const reply = {
+      id: "73",
+      username: "ink",
+      name: "Kai",
+      profile_image_url: "https://pbs.twimg.com/profile_images/73/b.png",
+    };
+    const found = threadOrFail(
+      reads(
+        lookup(post({ id: ROOT_ID, quotes: quotedId }), {
+          users: [rootUser, quote],
+          tweets: [quoting(quotedId)],
+        }),
+        {
+          searches: [
+            {
+              step: "replies",
+              page: searchPage(
+                [post({ id: replyId, authorId: "73", repliedTo: ROOT_ID })],
+                [reply],
+              ),
+            },
+          ],
+        },
+      ),
+    );
+    assert.deepEqual(
+      [found.post, ...found.post.quoted, ...found.replies].map(
+        ({ author, displayName, profileImageUrl }) => [author, displayName, profileImageUrl],
+      ),
+      [
+        [AUTHOR, "Nora Reed", "https://pbs.twimg.com/profile_images/123/a.png"],
+        ["press", "Lin", "https://pbs.twimg.com/profile_images/72/a.png"],
+        ["ink", "Kai", "https://pbs.twimg.com/profile_images/73/b.png"],
+      ],
     );
   });
 

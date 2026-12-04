@@ -12,7 +12,7 @@ import {
   threadComments,
   threads,
 } from "../../../core/kernel/schema.ts";
-import type { StoredThread } from "./stored-thread.ts";
+import { attributionOf, type StoredThread } from "./stored-thread.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
 
 export function commentReadable(): SQL<boolean> {
@@ -73,15 +73,14 @@ function headerInsert(
     postLink,
     followUps,
     xApiRead,
-    xAttribution,
+    authors,
   }: Readonly<
-    Pick<
-      StoredThread,
-      "reported" | "linkedUrl" | "postLink" | "followUps" | "xApiRead" | "xAttribution"
-    >
+    Pick<StoredThread, "reported" | "linkedUrl" | "postLink" | "followUps" | "xApiRead" | "authors">
   >,
   archivedAt: number | null,
+  images: readonly { readonly sourceUrl: string; readonly fileKey: string | null }[],
 ) {
+  const attribution = attributionOf(authors, images);
   return db.insert(threads).select(
     db
       .select({
@@ -93,9 +92,9 @@ function headerInsert(
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
         followUps: sql<number>`${followUps ?? 0}`.as("follow_ups"),
-        xAttribution: sql<
-          StoredThread["xAttribution"]
-        >`${xAttribution ? JSON.stringify(xAttribution) : null}`.as("x_attribution"),
+        xAttribution: sql<typeof attribution>`${sql.param(attribution, threads.xAttribution)}`.as(
+          "x_attribution",
+        ),
         xApiRead: sql<boolean>`${xApiRead ? 1 : 0}`.as("x_api_read"),
       })
       .from(sql`(select 1)`)
@@ -132,10 +131,11 @@ export function threadWrites(
   owner: Readonly<Owner>,
   thread: Readonly<StoredThread>,
   archivedAt: number | null,
+  images: readonly { readonly sourceUrl: string; readonly fileKey: string | null }[] = [],
 ): readonly BatchItem<"sqlite">[] {
   return [
     ...supersededDeletes(db, owner),
-    headerInsert(db, owner, thread, archivedAt),
+    headerInsert(db, owner, thread, archivedAt, images),
     ...jsonArrays(thread.nodes.map((node) => rowJson(node))).map((json) =>
       commentInsert(db, owner, json),
     ),

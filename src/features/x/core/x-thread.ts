@@ -7,7 +7,6 @@ import {
   checkedText,
   refuse,
 } from "../../../core/contract/thread-refusal.ts";
-import { isXProfileImage } from "../../../core/contract/x-images.ts";
 import {
   type XReply,
   type XThreadValue,
@@ -23,6 +22,7 @@ import {
   parsing,
   threadNodesOf,
 } from "../../thread/core/thread-parse.ts";
+import { authorSources } from "./x-author-sources.ts";
 import { type JoinedPost, joinedPost, postTitle } from "./x-joined-post.ts";
 import { order } from "./x-reply-order.ts";
 
@@ -190,37 +190,19 @@ export function parseXThreadValue(thread: XThreadValue, statusId: string): Threa
 }
 
 export function parseJoinedXThread(
-  joined: Readonly<Pick<JoinedPost, "thread" | "followUps"> & Partial<Pick<JoinedPost, "quotes">>>,
+  { thread, followUps, quotes }: Readonly<JoinedPost>,
   statusId: string,
   { xApiRead }: Readonly<{ xApiRead: boolean }>,
 ): StoredParse {
-  const { thread, followUps, quotes = [] } = joined;
-  const profiles = [thread.post, ...quotes, ...thread.replies].filter(
-    (post) => post.displayName !== undefined || post.profileImageUrl !== undefined,
-  );
-  const xAttribution =
-    profiles.length === 0
-      ? null
-      : Object.fromEntries(
-          profiles.map((post) => [
-            post.author,
-            { displayName: post.displayName ?? null, picture: null },
-          ]),
-        );
-  const profileImages = Object.fromEntries(
-    profiles.flatMap((post) =>
-      post.profileImageUrl !== undefined && isXProfileImage(post.profileImageUrl)
-        ? [[post.author, post.profileImageUrl]]
-        : [],
-    ),
-  );
-  return parsing(() => ({
-    ...parseThread(thread, statusId),
-    followUps,
-    xApiRead,
-    xAttribution,
-    profileImages,
-  }));
+  return parsing(() => {
+    const parsed = parseThread(thread, statusId);
+    const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
+    const ordered = parsed.nodes.flatMap((node) => {
+      const reply = byId.get(node.id);
+      return reply === undefined ? [] : [reply];
+    });
+    return { ...parsed, followUps, xApiRead, authors: authorSources(thread.post, quotes, ordered) };
+  });
 }
 
 const THREAD_FIELDS = fieldNamesOf(XThreadSchema);

@@ -35,7 +35,7 @@ export const PostText = memo(function PostText({
   const root = useRef<HTMLDivElement>(null);
   const scope = useId();
 
-  const components = usePostTextComponents();
+  const components = usePostTextComponents(targetKey);
   const pictures = usePictures(itemId, images);
 
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);

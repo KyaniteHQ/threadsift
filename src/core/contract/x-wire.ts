@@ -12,9 +12,18 @@ export const StatusIdSchema = z
   .regex(/^[1-9]\d*$/u, { error: "must be digits only, with no leading zero" })
   .max(X_STATUS_ID_MAX, { error: `must be at most ${String(X_STATUS_ID_MAX)} digits` });
 
-const Handle = z.string().regex(/^[A-Za-z0-9_]+$/u, {
+export const XHandle = z.string().regex(/^[A-Za-z0-9_]+$/u, {
   error: "must be the handle without @, with letters, digits and underscores only",
 });
+
+export const X_NAME_MAX = 100;
+
+export function xDisplayName(value: string | undefined): string | null {
+  const name = Array.from(value?.trim() ?? "")
+    .slice(0, X_NAME_MAX)
+    .join("");
+  return name === "" ? null : name;
+}
 
 const WirePostedAt = z.iso
   .datetime({ offset: true, error: "must be an ISO 8601 date and time or null" })
@@ -41,7 +50,7 @@ function repliesArrayOf<Reply extends z.ZodType>(reply: Reply) {
 
 const StoredQuoted = z.strictObject({
   id: StatusIdSchema,
-  author: Handle,
+  author: XHandle,
   displayName: z.string().optional(),
   profileImageUrl: z.string().optional(),
   text: z.string(),
@@ -58,7 +67,7 @@ const quotedOf = <Quoted extends z.ZodType>(quoted: Quoted) =>
 const StoredReply = z.strictObject({
   id: StatusIdSchema,
   parentId: StatusIdSchema,
-  author: Handle,
+  author: XHandle,
   displayName: z.string().optional(),
   profileImageUrl: z.string().optional(),
   text: z.string(),
@@ -71,7 +80,7 @@ const StoredReply = z.strictObject({
 export const StoredXThreadSchema = z.strictObject({
   post: z.strictObject({
     id: StatusIdSchema,
-    author: Handle,
+    author: XHandle,
     displayName: z.string().optional(),
     profileImageUrl: z.string().optional(),
     text: z.string(),
@@ -83,15 +92,19 @@ export const StoredXThreadSchema = z.strictObject({
   replies: repliesArrayOf(StoredReply),
 });
 
-const WireQuoted = StoredQuoted.extend({ postedAt: WirePostedAt });
+const NO_IDENTITY = { displayName: z.never().optional(), profileImageUrl: z.never().optional() };
+
+const WireQuoted = StoredQuoted.extend({ ...NO_IDENTITY, postedAt: WirePostedAt });
 
 const WireReply = StoredReply.extend({
+  ...NO_IDENTITY,
   postedAt: WirePostedAt,
   repairedParent: z.never().optional(),
 });
 
 export const XBotThreadSchema = StoredXThreadSchema.extend({
   post: StoredXThreadSchema.shape.post.extend({
+    ...NO_IDENTITY,
     postedAt: WirePostedAt,
     quoted: quotedOf(WireQuoted),
   }),
@@ -101,15 +114,10 @@ export const XBotThreadSchema = StoredXThreadSchema.extend({
 export const XThreadSchema = XBotThreadSchema.extend({
   post: XBotThreadSchema.shape.post.extend({
     text: PostText,
-    profileImageUrl: z.never().optional(),
     images: NoPhotoUrls,
-    quoted: quotedOf(
-      WireQuoted.extend({ profileImageUrl: z.never().optional(), images: NoPhotoUrls }),
-    ),
+    quoted: quotedOf(WireQuoted.extend({ images: NoPhotoUrls })),
   }),
-  replies: repliesArrayOf(
-    WireReply.extend({ profileImageUrl: z.never().optional(), images: NoPhotoUrls }),
-  ),
+  replies: repliesArrayOf(WireReply.extend({ images: NoPhotoUrls })),
 });
 
 export const XCliThreadSchema = XBotThreadSchema.extend({

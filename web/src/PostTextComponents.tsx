@@ -152,6 +152,6 @@ const X_COMPONENTS: Components = {
   blockquote: QuoteBlock,
 };
 
-export function usePostTextComponents() {
-  return useXQuotes() ? X_COMPONENTS : POST_TEXT_COMPONENTS;
+export function usePostTextComponents(targetKey: string) {
+  return useXQuotes(targetKey) ? X_COMPONENTS : POST_TEXT_COMPONENTS;
 }

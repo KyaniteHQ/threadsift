@@ -38,7 +38,7 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
 | `threads` | One row per Item and content generation that has a Reddit or X thread. |
 | `thread_comments` | One row per comment, X reply or `more` stub, in tree order. |
 | `x_verifications` | One row per X Item whose thread waits for the check against X. |
-| `media` | One row per image or video of an Article, and per photo of an X post (Media). |
+| `media` | One row per image or video of an Article, and per stored photo or author picture of an X Item (Media). |
 | `digests` | One stored Digest per Item. |
 | `topics`, `tags`, `item_tags` | The agent's lists and the links. A `key` is unique and derived from the name (Catalog keys), and a name never changes after the row is created. `catalog_version` (one row) counts changes to the lists. |
 | `topic_pages` | One row per Topic, keyed by the Topic's id. |
@@ -60,7 +60,7 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
   - `archived_at` is the fill time of an Arctic Shift fill, and null for a thread that the Extension, a `.json` Paste, an X Paste or the connected Reddit account sent.
   - `linked_url` is the candidate link for the Digest's one hop, read for the Item's current generation (`candidateLink`). `post_link` is the address a Reddit link post points at, read from the newest generation. The candidate differs: it skips video and Reddit or X addresses and falls back to the first link of the post text.
   - The foreign key `(item_id, source)` to `items(id, source)` refuses a row that names another Source than its Item.
-  - `x_attribution` carries display names and local picture references by X handle. It can be null because older Items and some readers supply only a handle. Profile pictures share the Item’s image budget and file lifetime.
+  - `x_attribution` holds display names and local picture references by lower-case X handle, and the status id, header line and timestamp of each saved quote. Only the X API supplies names and pictures. The Reader uses the newest thread generation; a reply from an older Digest-covered generation can show only its handle. Older Items can have null attribution. Pictures share the Item's image budget and file lifetime.
   - `x_api_read` marks a thread the X API reader stored, which no AI task sends to the owner's Provider while the constant `X_API_PROVIDER_DIGESTS` is `false` in the source ([Fetchers](fetchers.md), X API).
 - **`thread_comments`.** `id` and `parent_id` hold the comment id at its Source, lower-cased: Reddit's base-36 comment id without the `t1_` of its fullname, or the status id of an X reply. A `more` stub's id is `more_<position>`, and a comment's `parent_id` is null for a reply to the post. `eligible` is false for a deleted or removed body, `AutoModerator` and a bare agreement such as "this" or "thanks". A Digest publication sets `kept` on eligible rows only and deletes every older generation in the same batch.
 
@@ -180,7 +180,7 @@ Not verified: the phone's own selection menu (iOS Safari, Android Chrome), the r
 
 ## Media
 
-`media` holds what the fetch job found in an Article besides its text: one row for each image and each video. An X Item has rows for the photos of its post, its author thread and its quoted posts, and none for a video (the X section of [Fetchers](fetchers.md), Images). The Reader draws a stored image from its file route (Showing images).
+`media` holds what the fetch job found in an Article besides its text: one row for each image and each video. An X Item has rows for the photos of its post, its Author thread and its quoted posts, plus saved author pictures, and none for a video (the X section of [Fetchers](fetchers.md), Images). The Reader draws a stored image from its file route (Showing images).
 
 **Identity.** A row's id is generated and never reused. Within an Item a row is matched by its kind and its source URL (`media_item_source`). The source URL is the address after Defuddle resolved it against the page and its `<base href>`, with the fragment and any credentials removed, the query kept, and no Item URL normalization, because a query can choose the picture. A base64 `data:` image has no address, so its source is `inline:sha256:<hex digest of the whole data URL text>`. A row's file key is unique and belongs to one attempt (`items/<id>/img-<job id>-<attempt>-<position>.<ext>`), and no key is written twice.
 
@@ -194,7 +194,7 @@ Not verified: the phone's own selection menu (iOS Safari, Android Chrome), the r
 | Failed refresh, or a result that publishes no content | Rows, files and text stay as they were. |
 | Refresh with no images, or a change to Other | Every row of the Item is deleted and every file goes. |
 | A thread published over the Item (`publishSupplied`) | Every row of the Item is deleted in the publishing batch, and the cleanup pass removes the files that no row names. |
-| An X thread published by the check job (`x_verify`) or by the X API route | The photos in its post text are stored like an Article's. A photo that is still there keeps its row, one that is gone loses it with its file, and a post with no photo removes every row. |
+| An X thread published by the check job (`x_verify`) or by the X API route | The photos in its post text are stored like an Article's. A photo that is still there keeps its row, one that is gone loses it with its file, and a read with neither photos nor author pictures removes every row. |
 | Delete of the Item | The cascade deletes the rows and the prefix delete removes the files. |
 | Export and Restore | The records carry the ids, the file keys and the video URLs as stored, so a Restore keeps every row and link. The Export also writes each `stored` image as `items/<id>/<file name>` beside the Item's note, and `itemNote` rewrites the file-route links of the Item's own images to that bare file name. |
 | Merge of two copies | Not built. Two Items never share rows, because the match key holds `item_id`. |
@@ -220,14 +220,14 @@ The fetch guard's per-hop deadline and 20-redirect limit apply to each image.
 
 **Formats.** JPEG, PNG, GIF, WebP and AVIF, where the declared `Content-Type` and the bytes agree (`sniffImageType`, which follows the signatures of [WHATWG MIME Sniffing](https://mimesniff.spec.whatwg.org/#matching-an-image-type-pattern) section 6.1 and the AVIF brand). The declared type `image/jpg` counts as `image/jpeg`. SVG, HTML, XML, PDF, an unknown type and a mismatch stay links (`not-an-image`, `type-mismatch`).
 
-**Fetching.** `guardedFetchBytes` gives the fetch guard's byte-level traversal an image policy. It refuses a Reddit or X link as the first address (the photo host `pbs.twimg.com` is not one) and stops at one in a redirect. A photo of an X post must start and stay on `https://pbs.twimg.com/media/` addresses. It follows no meta refresh and sends no owner credential, agent token or GitHub token.
+**Fetching.** `guardedFetchBytes` gives the fetch guard's byte-level traversal an image policy. It refuses a Reddit or X link as the first address (the photo host `pbs.twimg.com` is not one) and stops at one in a redirect. An X photo starts under `https://pbs.twimg.com/media/` and an author picture under `https://pbs.twimg.com/profile_images/`. A redirect can use either path on that host. It follows no meta refresh and sends no owner credential, agent token or GitHub token.
 
 **Publication.** The files are put before the guarded `db.batch()` that publishes the text, the media set, the search parts, the generation and the job's completion. `mediaWrites` makes the media set one delete of the rows the attempt did not find and one insert-select from a single JSON parameter, because D1 allows 100 bound parameters per statement. A `put` that fails is a failed attempt (the job retries), not an image failure, and the files it wrote go to the cleanup pass.
 
 ## Showing images
 
 - In the Reader, `PostText` draws an `img` for a Markdown image only when the destination is an image file route of the Item (`isImageRouteOf`), for every Source. A comment and an image of another Item stay a link, or the alt text when the destination is not a link. The detail answer carries `{ url, width, height, sourceUrl }` for each stored image that has dimensions (`sizedImageRows`), so a late image does not move the paragraphs below it. A failed image, one past the 20 and an SVG are links to their source from the fetch job on, so the browser makes no request for them.
-- In List and Grid, every Item answer carries `image`, the stored image with the lowest `position` (`IMAGE_VIEW_COLUMNS`). The URL comes from a stored file key (`imageOf`), so the row does not check it again, unlike the Reader, whose post text is untrusted Markdown. A card whose image fails to load becomes a text card. With Card images Off, `ItemRow` renders no image, and Reader pictures ignore the setting.
+- In List and Grid, every Item answer carries `image`, the stored image with the lowest `position` after excluding X profile pictures (`IMAGE_VIEW_COLUMNS`). The URL comes from a stored file key (`imageOf`), so the row does not check it again, unlike the Reader, whose post text is untrusted Markdown. A card whose image fails to load becomes a text card. With Card images Off, `ItemRow` renders no image, and Reader pictures ignore the setting.
 - Not built: the prototype leaves a card without a picture when the picture is too dark or flat to read at card size. The app measures no pixels and draws every stored first image.
 
 ## The Note

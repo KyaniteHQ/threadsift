@@ -1,10 +1,12 @@
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { statusIdOf } from "../../src/core/contract/links.ts";
 import { SECTION_TITLES } from "../../src/core/contract/reader-text.ts";
 import { POST_KEY } from "./highlight-target.ts";
 import { PostTextView } from "./post-text-module.ts";
 import type { ReportHeadings } from "./side-column.ts";
 import { XPostByline } from "./XPostByline.tsx";
+
 export function OriginalPost({
   item,
   detail,
@@ -26,7 +28,8 @@ export function OriginalPost({
       {item.kind === "x-post" ? (
         <XPostByline
           author={item.author}
-          permalink={item.normalizedUrl}
+          statusId={statusIdOf(item.normalizedUrl)}
+          text={text}
           postedAt={detail.postedAt}
         />
       ) : null}

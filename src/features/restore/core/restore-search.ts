@@ -21,6 +21,7 @@ import { rebuiltPartWrites } from "../../item/core/search-parts.ts";
 import { repositoryText } from "../../item/core/search.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
 import { keptBodies, keptCommentIds } from "../../thread/core/thread-selection.ts";
+import { restoredAttribution } from "./restore-attribution.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
 function tagNamesOfItem() {
@@ -60,10 +61,11 @@ function snapshotHolds(row: Readonly<ItemToIndex>) {
 }
 
 async function restoredPartWrites(
-  db: Database,
+  ports: JobPorts,
   row: Readonly<ItemToIndex>,
   postText: string | null,
 ) {
+  const { db } = ports;
   const scope = eq(items.id, row.id);
 
   const comments =
@@ -72,7 +74,10 @@ async function restoredPartWrites(
       : await keptBodies(db, { itemId: row.id, generation: row.digestGeneration });
 
   return {
-    writes: rebuiltPartWrites(db, scope, { postText, comments }),
+    writes: [
+      ...rebuiltPartWrites(db, scope, { postText, comments }),
+      ...(await restoredAttribution(ports, row.id)),
+    ],
     commentBytes: comments.reduce((sum, body) => sum + utf8Length(body), 0),
   };
 }
@@ -98,7 +103,7 @@ export async function searchUnit(
     // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_INDEX_BYTES of text and Kept comments, so Items are read one after another.
     const text = row.postTextKey === null ? row.postText : await postTextOf(files, row.id, row);
     // oxlint-disable-next-line eslint/no-await-in-loop -- the Kept comments of one Item are read after its text, inside the same byte budget.
-    const parts = await restoredPartWrites(db, row, text);
+    const parts = await restoredPartWrites(ports, row, text);
 
     writes.push(...parts.writes);
 

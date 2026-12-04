@@ -2,6 +2,10 @@ import { ITEM_IMAGES_MAX, fits } from "./image-rules.ts";
 
 const IMAGE_HOST = "pbs.twimg.com";
 
+const PROFILE_PATH = "/profile_images/";
+
+export const X_PROFILE_PREFIX = `https://${IMAGE_HOST}${PROFILE_PATH}`;
+
 const IMAGE_PATH_PREFIX = "/media/";
 
 const IMAGE_SEPARATOR = "\n\n";
@@ -29,9 +33,7 @@ export function isXImageUrl(address: string): boolean {
 }
 
 export function isXProfileImage(address: string): boolean {
-  return (
-    underPath(address, "/profile_images/") || underPath(address, "/sticky/default_profile_images/")
-  );
+  return !address.includes("#") && underPath(address, PROFILE_PATH);
 }
 
 export function onlyXImages(addresses: readonly string[]): string[] {

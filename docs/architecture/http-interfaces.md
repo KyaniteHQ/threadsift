@@ -60,7 +60,7 @@ A supplied `page` or `content` that replaces stored content needs an owner sessi
 
 `POST /api/items` takes `url` and, optionally, a `digest`, `fill`, and at most one of `content` and `page`.
 
-- `content` is the `.json` of a Reddit thread (one text, or 1 to 101 texts with the answers behind its `more` stubs, each up to 4 MiB) or, for an X link, exactly one JSON text of the post and its replies (`XThreadSchema`, at most 500 replies). A `content` that does not parse as a thread of the link answers 400. So does an X thread with fewer replies than the saved one, because the saved thread stays.
+- `content` is the `.json` of a Reddit thread (one text, or 1 to 101 texts with the answers behind its `more` stubs, each up to 4 MiB) or, for an X link, exactly one JSON text of the post and its replies (`XThreadSchema`, at most 500 replies, with neither a display name nor a profile picture URL). A `content` that does not parse as a thread of the link answers 400. So does an X thread with fewer replies than the saved one, because the saved thread stays.
 - `fill: true` saves a Reddit thread only into the Item with that link while it holds no saved thread.
 - `page` is the Extension's own-tab read, up to 1,000,000 bytes. It takes no X or GitHub link, no short link or Reddit share link, and no Reddit link that is not a post or comment (400 with `code: unsupported-link`). A page is saved at the address a short link leads to, so the caller sends it there, or sends the short link alone and the Paste resolves it.
 - A link whose host is not globally reachable answers 400.

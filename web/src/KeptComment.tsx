@@ -95,17 +95,20 @@ export function KeptComment({
       {source === "x" && comment.author !== null ? (
         <XPostByline
           author={comment.author}
-          permalink={`https://x.com/${comment.author}/status/${comment.id}`}
+          statusId={comment.id}
+          text={comment.body}
           postedAt={comment.postedAt}
         />
       ) : null}
-      <p className="cm-head">
-        {source === "x" ? null : (
-          <span className="cm-author">{handleOf(source, comment.author)}</span>
-        )}
-        {op ? <span className="op">{OP_LABEL}</span> : null}
-        <span>{comment.score === null ? "" : scoreLabel(comment.score, source)}</span>
-      </p>
+      {(source !== "x" || op || comment.score !== null) && (
+        <p className="cm-head">
+          {source === "x" ? null : (
+            <span className="cm-author">{handleOf(source, comment.author)}</span>
+          )}
+          {op ? <span className="op">{OP_LABEL}</span> : null}
+          <span>{comment.score === null ? "" : scoreLabel(comment.score, source)}</span>
+        </p>
+      )}
       <CommentText comment={comment} />
     </div>
   );

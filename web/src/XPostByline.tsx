@@ -1,8 +1,11 @@
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use, useState, useCallback } from "react";
 
 import { isImageRouteOf } from "../../src/core/contract/file-keys.ts";
+import { VIEW_ON_X, xStamp } from "../../src/core/contract/reader-text.ts";
 import type { XAttribution } from "../../src/core/contract/x-attribution.ts";
+import { StatusIdSchema, XHandle } from "../../src/core/contract/x-wire.ts";
 import { Icon } from "./Icon.tsx";
+import { Link } from "./ReaderLink.tsx";
 
 function XLogo() {
   return (
@@ -22,57 +25,81 @@ interface Attribution {
 
 export const XAttributionScope = createContext<Attribution | null>(null);
 
+function Avatar({ picture }: Readonly<{ picture: string | null }>) {
+  const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => {
+    setFailed(true);
+  }, []);
+  return (
+    <span className="x-avatar">
+      {picture !== null && !failed ? (
+        <img src={picture} alt="" onError={fail} />
+      ) : (
+        <Icon name="person" className="ic" />
+      )}
+    </span>
+  );
+}
 interface Byline {
-  readonly originalLabel?: ReactNode;
   readonly author: string | null;
-  readonly permalink: string;
+  readonly statusId: string | null;
   readonly postedAt: number | null;
+  readonly text: string;
 }
 
-export function XPostByline({ author, permalink, postedAt, originalLabel }: Readonly<Byline>) {
-  const scope = use(XAttributionScope);
-  if (scope === null) return null;
-  const { itemId, profiles } = scope;
-  const handle = author?.replace(/^@/u, "");
-  const profile =
-    handle !== undefined && profiles && Object.hasOwn(profiles, handle) ? profiles[handle] : null;
-  const picture = profile?.picture;
-  const date = postedAt === null ? null : new Date(postedAt).toISOString();
+function PostLinks({ postedAt, statusId }: Readonly<Pick<Byline, "postedAt" | "statusId">>) {
+  const stamp = xStamp(postedAt);
+  const permalink = StatusIdSchema.safeParse(statusId).success
+    ? `https://x.com/i/status/${statusId}`
+    : null;
+  if (permalink === null) return null;
   return (
-    <span className="x-byline">
-      <span className="x-identity" data-projection-ignore="">
-        {handle !== undefined && /^[a-zA-Z0-9_]+$/u.test(handle) ? (
-          <a className="x-profile" href={`https://x.com/${handle}`}>
-            <span className="x-avatar">
-              {picture !== undefined && picture !== null && isImageRouteOf(picture, itemId) ? (
-                <img src={picture} alt="" />
-              ) : (
-                <Icon name="person" className="ic" />
-              )}
-            </span>
-            <span>
-              {profile?.displayName !== undefined && profile.displayName !== null && (
-                <strong>
-                  <bdi>{profile.displayName}</bdi>
-                </strong>
-              )}
-              <bdi>@{handle}</bdi>
-            </span>
-          </a>
-        ) : null}
+    <span className="x-permalink">
+      {stamp && (
+        <Link href={permalink}>
+          <time dateTime={stamp.iso}>{stamp.label}</time>
+        </Link>
+      )}
+      <Link href={permalink}>{VIEW_ON_X}</Link>
+    </span>
+  );
+}
+
+export function XPostByline({ author, statusId, postedAt, text }: Readonly<Byline>) {
+  const scope = use(XAttributionScope);
+  const parsed = XHandle.safeParse(author);
+  const handle = parsed.success ? parsed.data : null;
+  const key = handle?.toLowerCase();
+  const profiles = scope?.profiles;
+  const profile =
+    key !== undefined && profiles && Object.hasOwn(profiles, key) ? profiles[key] : null;
+  const picture =
+    scope && profile && profile.picture !== null && isImageRouteOf(profile.picture, scope.itemId)
+      ? profile.picture
+      : null;
+  const directionText = text.match(/[\p{Letter}\u200E\u200F\u061C]/u)?.[0];
+  return (
+    <span className="x-byline" data-projection-ignore="">
+      <span className="x-identity">
+        {handle !== null && (
+          <span dir="auto">
+            <span hidden>{directionText}</span>
+            <Link className="x-profile" href={`https://x.com/${handle}`}>
+              <Avatar key={picture} picture={picture} />
+              <span>
+                {profile && profile.displayName !== null && (
+                  <strong>
+                    <bdi>{profile.displayName}</bdi>
+                  </strong>
+                )}
+                <bdi>@{handle}</bdi>
+              </span>
+            </Link>
+          </span>
+        )}
         <XLogo />
       </span>
-      <span className="x-permalink">
-        {originalLabel ??
-          (date !== null && (
-            <a href={permalink}>
-              <time dateTime={date}>{date.slice(0, 16).replace("T", " ")} UTC</time>
-            </a>
-          ))}
-        <a data-projection-ignore="" href={permalink}>
-          View on X
-        </a>
-      </span>
+      <PostLinks postedAt={postedAt} statusId={statusId} />
     </span>
   );
 }

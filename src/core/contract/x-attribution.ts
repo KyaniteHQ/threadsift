@@ -1,9 +1,28 @@
 import { z } from "zod";
 
+import { StatusIdSchema, XHandle, X_NAME_MAX } from "./x-wire.ts";
+
+const SavedQuote = z
+  .object({
+    id: StatusIdSchema,
+    line: z.int().positive(),
+    postedAt: z.int().nullable(),
+  })
+  .readonly();
+export type SavedXQuote = z.infer<typeof SavedQuote>;
 export const XAttributionSchema = z
   .record(
-    z.string().regex(/^[A-Za-z0-9_]+$/u),
-    z.object({ displayName: z.string().nullable(), picture: z.string().nullable() }).readonly(),
+    XHandle,
+    z
+      .object({
+        displayName: z
+          .string()
+          .refine((value) => Array.from(value).length <= X_NAME_MAX)
+          .nullable(),
+        picture: z.string().nullable(),
+        quotes: z.array(SavedQuote).readonly().optional(),
+      })
+      .readonly(),
   )
   .readonly();
 

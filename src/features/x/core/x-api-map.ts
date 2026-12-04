@@ -1,6 +1,12 @@
 import { X_QUOTES_MAX } from "../../../core/contract/limits.ts";
-import { onlyXImages } from "../../../core/contract/x-images.ts";
-import type { XCliReply, XCliThreadValue, XQuoted } from "../../../core/contract/x-wire.ts";
+import { isXProfileImage, onlyXImages } from "../../../core/contract/x-images.ts";
+import {
+  XHandle,
+  xDisplayName,
+  type XCliReply,
+  type XCliThreadValue,
+  type XQuoted,
+} from "../../../core/contract/x-wire.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import {
   type ApiPost,
@@ -11,8 +17,6 @@ import {
   referenced,
   shownText,
 } from "./x-api-posts.ts";
-
-const HANDLE = /^[A-Za-z0-9_]+$/u;
 
 export interface SearchRead {
   readonly step: SearchStep;
@@ -43,6 +47,24 @@ function lookupsOf(reads: Readonly<XApiReads>): readonly Lookup[] {
   return reads.root === null ? reads.quoteLookups : [reads.root, ...reads.quoteLookups];
 }
 
+function usersOf(includes: readonly Includes[]): Known["users"] {
+  const known = new Map<string, Includes["users"][number]>();
+  for (const user of includes.flatMap((part) => part.users)) {
+    const existing = known.get(user.id);
+    known.set(user.id, {
+      id: user.id,
+      username: existing?.username ?? user.username,
+      name: existing?.name ?? xDisplayName(user.name) ?? undefined,
+      profile_image_url:
+        existing?.profile_image_url ??
+        (user.profile_image_url !== undefined && isXProfileImage(user.profile_image_url)
+          ? user.profile_image_url
+          : undefined),
+    });
+  }
+  return known;
+}
+
 function knownOf(reads: Readonly<XApiReads>): Known {
   const lookups = lookupsOf(reads);
   const includes: readonly Includes[] = [
@@ -55,7 +77,7 @@ function knownOf(reads: Readonly<XApiReads>): Known {
 
   return {
     posts: new Map(posts.map((post) => [post.id, post])),
-    users: new Map(includes.flatMap(({ users }) => users).map((user) => [user.id, user])),
+    users: usersOf(includes),
     photos: new Map(
       includes
         .flatMap(({ media }) => media)
@@ -79,7 +101,7 @@ function photosOf(post: ApiPost, known: Readonly<Known>): string[] {
 function handleOf(authorId: string, known: Readonly<Known>): string | null {
   const handle = known.users.get(authorId)?.username;
 
-  return handle !== undefined && HANDLE.test(handle) ? handle : null;
+  return handle !== undefined && XHandle.safeParse(handle).success ? handle : null;
 }
 
 function profileOf(authorId: string, known: Readonly<Known>) {
