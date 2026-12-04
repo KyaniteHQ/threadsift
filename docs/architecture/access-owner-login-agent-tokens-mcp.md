@@ -6,6 +6,8 @@ Contents: [Read-only demo](#read-only-demo), [Setup](#setup), [Owner login and s
 
 ## Read-only demo
 
+The [demo library draft](../demo-library.md) lists the proposed links and the licence for each.
+
 Turning demo mode on for a real library publishes it. Set `THREADSIFT_DEMO_MODE=true` in the container environment or as a Cloudflare Worker variable or secrets-file entry. The container logs `demo-mode` at startup. The default is `false`. A demo serves the reading routes without a password and answers `GET /api/session` with the `demo` state. The route gate refuses all writes and private reads with 403 before checking credentials or parsing a body. This includes setup, sign-in, Settings, Export, Restore, `/share` and `/mcp`, even with owner credentials.
 
 Anonymous GET requests can read the session, API document, Item list, detail and status, Item files, Topics and their Index, Proposals, Highlights and Log. This publishes Notes, Highlights, failure reasons, saved addresses and Log entries, including vault file paths. Public Item addresses omit user information, query strings and fragments. New saves discard URL user information. Demo JSON reads send `Cache-Control: no-store` so shared caches cannot reuse them after the Instance goes private. Files retain their file response headers. Anonymous reads have no rate limit. On Cloudflare the operator pays for the D1 rows those reads consume.
