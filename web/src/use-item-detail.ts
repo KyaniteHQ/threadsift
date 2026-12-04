@@ -13,6 +13,7 @@ import type { HighlightsView } from "../../src/core/contract/highlight-contract.
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail } from "./api.ts";
+import type { ReaderControls } from "./use-reader-controls.ts";
 
 export type Copy = "current" | "earlier" | "rereading";
 
@@ -105,17 +106,20 @@ function useActions(
   return useMemo(() => ({ retry, reload, editHighlights }), [retry, reload, editHighlights]);
 }
 
-export function useItemDetail(id: number, refresh: string, forget: (id: number) => void) {
+type ListControls = Pick<ReaderControls, "forget" | "reloadList">;
+
+export function useItemDetail(id: number, refresh: string, controls: Readonly<ListControls>) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useRef(0);
 
   const noteEdit = useCallback(() => {
     edits.current += 1;
-  }, []);
+    controls.reloadList();
+  }, [controls]);
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
-  const gone = useEffectEvent(forget);
+  const gone = useEffectEvent(controls.forget);
 
   useEffect(() => {
     let current = true;

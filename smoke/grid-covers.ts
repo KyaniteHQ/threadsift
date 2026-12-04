@@ -1,9 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { selectorAt } from "../src/core/contract/highlight-anchor.ts";
+import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
 import { STATUS_POST, STATUS_TITLE } from "./reader-items.ts";
-import { runOnDatabase, savedItem } from "./saved-item.ts";
+import { itemDetail, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
 const README = "room-meter measures the room before you choose a microphone position.";
@@ -29,6 +31,8 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   const pending = page
     .locator("article.it")
     .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
+  await expect(thread.locator(".it-heading .it-title + .it-highlight")).toHaveText(COMMENT);
+  await expect(pending.locator(".it-highlight")).toHaveCount(0);
   const tags = thread.getByRole("list", { name: "Tags" });
   await expect(tags).toBeVisible();
   await expect(tags.getByRole("listitem")).toHaveText(["recording", "audio"]);
@@ -44,11 +48,11 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   }
 }
 
-export async function seedGridCovers(page: Page): Promise<void> {
+export async function seedGridCovers(page: Page) {
   const title = "Recording a quiet ensemble";
   const comment = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 
-  await savedItem(page.request, {
+  const id = await savedItem(page.request, {
     url: "https://www.reddit.com/r/recording/comments/q5/",
     content: reddit({
       id: "q5",
@@ -97,6 +101,30 @@ export async function seedGridCovers(page: Page): Promise<void> {
       })
       .join("\n"),
   );
+  const detail = await itemDetail(page.request, id);
+  const keep = async (quote: string) => {
+    const response = await page.request.post(`/api/items/${String(id)}/highlights`, {
+      data: {
+        target: { kind: "comment", commentId: comment.id },
+        revision: detail.highlights.revisions.comments,
+        selector: selectorAt(COMMENT, 0, quote.length),
+      },
+    });
+    expect(response.status()).toBe(201);
+    return HighlightResponseSchema.parse(await response.json()).highlight.id;
+  };
+  const older = await keep("A folded ribbon");
+  const newer = await keep(COMMENT);
+  return async () => {
+    await Promise.all(
+      [older, newer].map(async (highlight) => {
+        const removed = await page.request.delete(
+          `/api/items/${String(id)}/highlights/${String(highlight)}`,
+        );
+        expect(removed.ok()).toBe(true);
+      }),
+    );
+  };
 }
 
 export async function checkGridCovers(page: Page, failed: number): Promise<void> {
@@ -109,11 +137,12 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
   const pending = items.find((item) => item.originalUrl.includes("/q6/"));
   if (!pending) throw new Error("Missing unpublished thread");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
-  expect(pending).toMatchObject({ firstKept: null, tags: [], summary: null });
+  expect(pending).toMatchObject({ firstKept: null, highlightLine: null, tags: [], summary: null });
   const link = new URL(pending.normalizedUrl);
   await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
   const post = items.find((item) => item.digestTitle === STATUS_TITLE);
   if (!thread || !post) throw new Error("Missing thread cover");
+  expect(thread.highlightLine).toBe(COMMENT);
   expect(thread.tags).toEqual(["recording", "audio"]);
   expect(thread.summary).toBe(SUMMARY);
   await Promise.all(
@@ -124,6 +153,7 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
       expect(body).toHaveProperty("item.id", thread.id);
       expect(body).not.toHaveProperty("item.tags");
       expect(body).not.toHaveProperty("item.summary");
+      expect(body).not.toHaveProperty("item.highlightLine");
     }),
   );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });

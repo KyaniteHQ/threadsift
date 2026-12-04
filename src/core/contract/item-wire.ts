@@ -50,6 +50,7 @@ export type Item = z.infer<typeof ItemSchema>;
 
 export const ListItemSchema = withShownStatus(
   ItemBaseSchema.extend({
+    highlightLine: z.string().nullable().describe("List only. First line of the newest Highlight."),
     summary: z
       .string()
       .nullable()

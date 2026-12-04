@@ -14,6 +14,7 @@ import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import {
   digests,
   githubRepos,
+  highlights,
   items,
   itemTags,
   searchParts,
@@ -28,6 +29,11 @@ const postPart = sql`from ${searchParts} where ${searchParts.itemId} = ${items.i
 export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
 export const LIST_CARD_COLUMNS = {
+  highlightLine: sql<
+    string | null
+  >`(select ${highlights.exact} from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.createdAt} desc, ${highlights.id} desc limit 1)`.mapWith(
+    (quote: string) => quote.trim().split(/[\r\n\u2028\u2029]/u, 1)[0] ?? null,
+  ),
   summary: sql<string | null>`${digests.digest}`.mapWith((stored: string) => {
     const read = readStoredDigest(stored);
     return isReadableDigest(read) ? read.digest.summary : null;

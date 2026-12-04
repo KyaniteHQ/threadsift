@@ -91,6 +91,7 @@ export function withKnown(list: Readonly<ListState>, item: Readonly<Item>): List
     description: null,
     excerpt: null,
     firstKept: null,
+    highlightLine: null,
     summary: null,
     tags: [],
     ...current,

@@ -15,6 +15,7 @@ import type { LibraryDom } from "./use-step.ts";
 export interface ReaderControls {
   readonly mode: BarMode;
   readonly settingsKey: string;
+  readonly reloadList: Writes["reloadList"];
   readonly titleFocus: number | null;
   readonly toggleRead: (item: Item) => void;
   readonly remove: (item: Item) => Promise<void>;
@@ -43,6 +44,7 @@ export interface ReaderState {
 function useControls({
   look,
   navigation,
+  reloadList,
   toggleRead,
   remove,
   forget,
@@ -50,6 +52,7 @@ function useControls({
   hintPlaced,
 }: Readonly<{
   look: Look;
+  reloadList: Writes["reloadList"];
   navigation: Readonly<Pick<ReturnType<typeof useNavigation>, "close" | "titleFocus">>;
   toggleRead: ReaderControls["toggleRead"];
   remove: ReaderControls["remove"];
@@ -65,6 +68,7 @@ function useControls({
     () => ({
       mode,
       settingsKey,
+      reloadList,
       titleFocus,
       toggleRead,
       remove,
@@ -73,7 +77,18 @@ function useControls({
       close,
       hintPlaced,
     }),
-    [announce, close, forget, hintPlaced, mode, remove, settingsKey, titleFocus, toggleRead],
+    [
+      announce,
+      close,
+      forget,
+      hintPlaced,
+      mode,
+      reloadList,
+      remove,
+      settingsKey,
+      titleFocus,
+      toggleRead,
+    ],
   );
 }
 
@@ -110,6 +125,7 @@ export function useReaderControls({
     toggleRead,
     remove,
     forget: writes.forget,
+    reloadList: writes.reloadList,
     announce,
     hintPlaced: setHintInBar,
   });

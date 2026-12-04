@@ -23,7 +23,7 @@ const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
 
 export async function gridRows(page: Page): Promise<void> {
-  await seedGridCovers(page);
+  const removeHighlights = await seedGridCovers(page);
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
@@ -80,6 +80,7 @@ export async function gridRows(page: Page): Promise<void> {
     });
   });
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
+  await removeHighlights();
   if (viewport !== null) await page.setViewportSize(viewport);
 }
 
