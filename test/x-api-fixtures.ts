@@ -1,3 +1,5 @@
+import type { XApiReads } from "../src/features/x/core/x-api-map.ts";
+import { parsedLookup, parsedPage } from "../src/features/x/core/x-api-posts.ts";
 import type { Json } from "./instance.ts";
 
 export const ROOT_ID = "1900000000000000100";
@@ -108,5 +110,38 @@ export function absent(id: string, type: "resource-not-found" | "not-authorized-
         detail: `Synthetic detail for ${id}.`,
       },
     ],
+  };
+}
+
+export const lookupOf = (answer: Json) => parsedLookup(JSON.stringify(answer));
+
+export const pageOf = (answer: Json) => parsedPage(JSON.stringify(answer));
+
+export function parsedOrFail<Value>(value: Value | null): Value {
+  if (value === null) throw new Error("the answer did not parse");
+
+  return value;
+}
+
+export function reads(
+  root: Json,
+  {
+    quotes = [],
+    searches = [],
+  }: Readonly<{
+    quotes?: readonly Json[];
+    searches?: readonly Readonly<{ step: "author" | "replies"; minLikes?: number; page: Json }>[];
+  }> = {},
+): XApiReads {
+  return {
+    statusId: ROOT_ID,
+    root: parsedOrFail(lookupOf(root)),
+    quotesAsked: [],
+    quoteLookups: quotes.map((answer) => parsedOrFail(lookupOf(answer))),
+    searches: searches.map(({ step, minLikes = null, page }) => ({
+      step,
+      minLikes,
+      page: parsedOrFail(pageOf(page)),
+    })),
   };
 }

@@ -1,5 +1,6 @@
 import { prefixWithin, utf8Length } from "../../../core/contract/encoding.ts";
 import { INLINE_TEXT_BYTES, X_QUOTES_MAX } from "../../../core/contract/limits.ts";
+import { xStamp } from "../../../core/contract/reader-text.ts";
 import { isImageLine, withImages } from "../../../core/contract/x-images.ts";
 import {
   type Judged,
@@ -60,11 +61,8 @@ function quotedLine(depth: number, line: string): string {
 const LONGEST_NOTE = `${quotedLine(X_QUOTES_MAX, "")}\n${quotedLine(X_QUOTES_MAX, NOT_SAVED_NOTE)}`;
 
 function headerOf({ id, author, postedAt }: Readonly<XQuoted>): string {
-  const time =
-    postedAt === null
-      ? ""
-      : ` · ${new Date(postedAt).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-
+  const stamp = xStamp(postedAt);
+  const time = stamp ? ` · ${stamp.label}` : "";
   return `[@${author.replaceAll("_", String.raw`\_`)}${time}](https://x.com/${author}/status/${id})`;
 }
 
@@ -155,7 +153,7 @@ function leadWithin(post: Readonly<XPost>, bytes: number): string {
 }
 
 export interface JoinedPost extends JoinedAuthorThread {
-  readonly quotes: readonly Readonly<XQuoted>[];
+  readonly quotes: readonly (Readonly<XQuoted> & { readonly line: number })[];
 }
 
 function withoutUnshownPhotos<Post extends Readonly<{ id: string; images: readonly string[] }>>(
@@ -188,7 +186,13 @@ function joinedWhole(
     "join",
   );
 
-  return { ...author, quotes };
+  let line = root.split(LINE_BREAK).length + 2;
+  const located = quotes.map((quote, depth) => {
+    const header = line;
+    line += linesOf(quote, depth).length + 1;
+    return Object.assign({ line: header }, quote);
+  });
+  return { ...author, quotes: located };
 }
 
 function joinedCut(

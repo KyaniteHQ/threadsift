@@ -8,6 +8,7 @@ import { HttpUrlSchema, ItemBaseSchema } from "./item-wire.ts";
 import { NoteViewSchema } from "./note-contract.ts";
 import { RelatedSchema } from "./related-contract.ts";
 import { withShownStatus } from "./shown-status.ts";
+import { XAttributionSchema } from "./x-attribution.ts";
 
 const RepositorySchema = z.object({
   description: z.string().nullable(),
@@ -20,6 +21,7 @@ const RepositorySchema = z.object({
 
 export const ItemDetailSchema = withShownStatus(
   ItemBaseSchema.extend({
+    xAttribution: XAttributionSchema.nullish(),
     postedAt: z.number().int().nullable(),
     postText: z.string().nullable(),
     digest: ReaderDigestSchema.nullable(),

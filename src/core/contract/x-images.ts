@@ -2,13 +2,17 @@ import { ITEM_IMAGES_MAX, fits } from "./image-rules.ts";
 
 const IMAGE_HOST = "pbs.twimg.com";
 
+const PROFILE_PATH = "/profile_images/";
+
+export const X_PROFILE_PREFIX = `https://${IMAGE_HOST}${PROFILE_PATH}`;
+
 const IMAGE_PATH_PREFIX = "/media/";
 
 const IMAGE_SEPARATOR = "\n\n";
 
 export const NO_TEXT = "(No text content)";
 
-export function isXImageUrl(address: string): boolean {
+function underPath(address: string, prefix: string): boolean {
   const url = URL.parse(address);
 
   return (
@@ -19,9 +23,17 @@ export function isXImageUrl(address: string): boolean {
     url.host === IMAGE_HOST &&
     url.username === "" &&
     url.password === "" &&
-    url.pathname.startsWith(IMAGE_PATH_PREFIX) &&
-    url.pathname.length > IMAGE_PATH_PREFIX.length
+    url.pathname.startsWith(prefix) &&
+    url.pathname.length > prefix.length
   );
+}
+
+export function isXImageUrl(address: string): boolean {
+  return underPath(address, IMAGE_PATH_PREFIX);
+}
+
+export function isXProfileImage(address: string): boolean {
+  return !address.includes("#") && underPath(address, PROFILE_PATH);
 }
 
 export function onlyXImages(addresses: readonly string[]): string[] {

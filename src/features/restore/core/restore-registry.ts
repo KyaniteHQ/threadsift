@@ -2,8 +2,10 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import { isItemFile } from "../../../core/contract/file-keys.ts";
+import { isImageRouteOf, isItemFile } from "../../../core/contract/file-keys.ts";
+import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
+import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
 import type { Row } from "./restore-lines.ts";
@@ -230,6 +232,18 @@ const FILE_REFERENCES = {
 } as const;
 
 function validFileReference(table: string, row: Readonly<Row>): boolean {
+  const attribution = row["x_attribution"];
+  if (table === "threads" && attribution !== undefined && attribution !== null) {
+    const raw = z.string().safeParse(attribution);
+    const profiles = raw.success ? parsedJson(XAttributionSchema, raw.data) : null;
+    return (
+      row["source"] === "x" &&
+      profiles !== null &&
+      Object.values(profiles).every(
+        ({ picture }) => picture === null || isImageRouteOf(picture, Number(row["item_id"])),
+      )
+    );
+  }
   if (table !== "items" && table !== "media") return true;
   const { key, owner, kind } = FILE_REFERENCES[table];
   const value = row[key];

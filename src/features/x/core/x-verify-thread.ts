@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import type { JoinedAuthorThread } from "./x-author-thread.ts";
+import type { JoinedPost } from "./x-joined-post.ts";
 import { parseJoinedXThread } from "./x-thread.ts";
 
 export async function publishableThread(
   db: Database,
   itemId: number,
-  joined: Readonly<JoinedAuthorThread>,
+  joined: Readonly<JoinedPost>,
 ) {
   const [item] = await db
     .select({ normalizedUrl: items.normalizedUrl })

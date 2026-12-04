@@ -1,5 +1,5 @@
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
-import { isXImageUrl } from "../../../core/contract/x-images.ts";
+import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { type ImageRules, type MediaRowValue, prepareMedia } from "./article-images.ts";
@@ -10,7 +10,7 @@ const X_ORIGIN = "https://x.com/";
 const ARTICLE_IMAGE_RULES: ImageRules = { stopAt: isRedditOrXLink, unsaved: null };
 
 const X_PHOTO_RULES: ImageRules = {
-  stopAt: (address) => !isXImageUrl(address),
+  stopAt: (address) => !isXImageUrl(address) && !isXProfileImage(address),
   unsaved: "A photo was not saved.",
 };
 
@@ -53,12 +53,22 @@ async function storeThreadMedia(
     isXImageUrl(destination),
   );
 
-  if (images.length === 0) return nothing(fetched);
+  const profileImages = (content.thread.authors ?? []).flatMap((author) =>
+    author.pictureSource === null ? [] : [author.pictureSource],
+  );
+  if (images.length === 0 && profileImages.length === 0) return nothing(fetched);
 
   const plan = await prepareMedia(
     ports,
     job.imagePrefix,
-    { postText, videos: [], images, url: X_ORIGIN, rules: X_PHOTO_RULES },
+    {
+      postText,
+      videos: [],
+      images,
+      priorityImages: profileImages,
+      url: X_ORIGIN,
+      rules: X_PHOTO_RULES,
+    },
     deadline,
   );
 

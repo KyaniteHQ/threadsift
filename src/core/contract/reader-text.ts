@@ -33,3 +33,12 @@ export function handleOf(source: Source, author: string | null): string {
 
   return source === "x" ? `@${author}` : author;
 }
+
+export const VIEW_ON_X = "View on X";
+export function xStamp(postedAt: number | null): { iso: string; label: string } | null {
+  if (postedAt === null) return null;
+  const date = new Date(postedAt);
+  if (!Number.isFinite(date.getTime())) return null;
+  const iso = date.toISOString();
+  return { iso, label: iso.replace(/T(\d\d:\d\d):.*$/u, " $1 UTC") };
+}

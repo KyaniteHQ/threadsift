@@ -15,6 +15,7 @@ interface HastProperties extends GeneratedProperties {
 }
 
 export interface HastNode {
+  readonly position?: { readonly start: { readonly line: number } } | undefined;
   readonly type: string;
   readonly value?: string;
   readonly tagName?: string;

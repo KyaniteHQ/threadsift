@@ -11,6 +11,7 @@ import {
 
 import { THREAD_SOURCES } from "../contract/item-contract.ts";
 import { COMMENT_KINDS } from "../contract/reddit-contract.ts";
+import type { XAttribution } from "../contract/x-attribution.ts";
 import { items } from "./item-tables.ts";
 import { listed } from "./schema-checks.ts";
 
@@ -25,6 +26,7 @@ export const threads = sqliteTable(
     linkedUrl: text("linked_url"),
     postLink: text("post_link"),
     followUps: integer("follow_ups").notNull().default(0),
+    xAttribution: text("x_attribution", { mode: "json" }).$type<XAttribution>(),
     xApiRead: integer("x_api_read", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [

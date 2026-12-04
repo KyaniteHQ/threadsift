@@ -1,9 +1,7 @@
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { SECTION_TITLES } from "../../src/core/contract/reader-text.ts";
 import { Comments, drawsCommentText } from "./Comments.tsx";
-import { POST_KEY } from "./highlight-target.ts";
-import { PostTextView } from "./post-text-module.ts";
+import { OriginalPost } from "./OriginalPost.tsx";
 import { type SectionIds, postTextOf } from "./reader-sections.ts";
 import { FILL_NOTE, NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
@@ -65,18 +63,13 @@ export function Original({
       )}
       {note === null ? null : <p className="rd-note">{note}</p>}
       {text === null ? null : (
-        <section id={ids.post} className="rd-orig">
-          <h3 className="rd-h" tabIndex={-1}>
-            {SECTION_TITLES[item.kind]}
-          </h3>
-          <PostTextView
-            text={text}
-            targetKey={POST_KEY}
-            itemId={item.id}
-            images={detail.images}
-            onHeadings={onHeadings}
-          />
-        </section>
+        <OriginalPost
+          item={item}
+          detail={detail}
+          id={ids.post}
+          text={text}
+          onHeadings={onHeadings}
+        />
       )}
       <Related entries={detail.related} id={ids.related} />
       <Comments
