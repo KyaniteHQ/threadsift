@@ -516,6 +516,9 @@
   align-items: center;
   gap: var(--s2) var(--s3);
 }
+.tok-ask.stack {
+  align-items: flex-start;
+}
 .tok-effect {
   flex: 1 0 100%;
   color: var(--muted);

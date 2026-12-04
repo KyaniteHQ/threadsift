@@ -11,7 +11,7 @@ export interface Shell {
   readonly screen: SignedInState["name"];
   readonly place: Place | null;
   readonly path: string;
-  readonly signedOut: () => void;
+  readonly signedOut: (notice?: string) => void;
 }
 
 export const ShellContext = createContext<Shell | null>(null);

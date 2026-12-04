@@ -18,7 +18,9 @@ const CODE_INPUT = {
 } as const;
 
 export function ResetScreen({ done }: Readonly<{ done: () => void }>) {
-  const { code, password, confirm, lock, visibility, alert, busy, onSubmit } = useReset(done);
+  const form = useReset(done);
+  const { lock, visibility, alert, busy, onSubmit } = form;
+  const { revokeBox, code, password, confirm } = form.fields;
   const { shown, toggle } = visibility;
 
   return (
@@ -44,6 +46,10 @@ export function ResetScreen({ done }: Readonly<{ done: () => void }>) {
           autoComplete="new-password"
           shown={shown}
         />
+        <label className="tok-scope-name">
+          <input type="checkbox" ref={revokeBox} disabled={busy} />
+          {RESET.resetRevoke}
+        </label>
         <Alert text={lock.message ?? alert} />
         <SwapButton
           label={RESET.button}

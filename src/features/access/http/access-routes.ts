@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { signInRequired } from "../../../http/bearer.ts";
 import { turnedAway } from "../../../http/refusals.ts";
 import {
   clearSession,
@@ -16,15 +17,23 @@ import {
   login,
   setUpOwner,
 } from "../core/owner.ts";
-import { endSession } from "../core/sessions.ts";
-import { changeBudget, createToken, listTokens, revokeToken } from "../core/tokens.ts";
+import { endAllSessions, endSession } from "../core/sessions.ts";
+import {
+  changeBudget,
+  createToken,
+  listTokens,
+  revokeConfirmedTokens,
+  revokeToken,
+} from "../core/tokens.ts";
 import {
   callerScopesRoute,
   changeBudgetRoute,
   createTokenRoute,
   listTokensRoute,
   loginRoute,
+  logoutAllRoute,
   logoutRoute,
+  revokeAllTokensRoute,
   revokeTokenRoute,
   sessionRoute,
   setupCodeRoute,
@@ -65,6 +74,13 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
     return result.kind === "signed-in" ? startedSession(c, result.session) : turnedAway(c, result);
   });
 
+  app.openapi(logoutAllRoute, async (c) => {
+    await endAllSessions(ports.db);
+    clearSession(c);
+
+    return c.body(null, 204);
+  });
+
   app.openapi(logoutRoute, async (c) => {
     const id = sessionIdOf(c);
 
@@ -82,7 +98,8 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(createTokenRoute, async (c) => {
     const { name, scopes, dailyBudget } = c.req.valid("json");
 
-    return c.json(await createToken(ports, name, scopes, dailyBudget), 201);
+    const result = await createToken(ports, sessionIdOf(c) ?? "", name, scopes, dailyBudget);
+    return result === null ? signInRequired(c) : c.json(result, 201);
   });
 
   app.openapi(changeBudgetRoute, async (c) => {
@@ -98,6 +115,11 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(listTokensRoute, async (c) => c.json({ tokens: await listTokens(ports) }, 200));
 
   app.openapi(callerScopesRoute, (c) => c.json({ scopes: heldScopes(c) }, 200));
+
+  app.openapi(revokeAllTokensRoute, async (c) => {
+    const revoked = await revokeConfirmedTokens(ports.db, c.req.valid("json").ids);
+    return revoked ? c.body(null, 204) : c.json({ error: "The agent token list changed" }, 409);
+  });
 
   app.openapi(revokeTokenRoute, async (c) =>
     (await revokeToken(ports, c.req.valid("param").id))
