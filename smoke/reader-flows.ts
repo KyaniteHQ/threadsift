@@ -87,6 +87,7 @@ async function expectTextStart(block: Locator, direction: "ltr" | "rtl"): Promis
 }
 
 async function expectReaderTextStart(reader: Locator, direction: "ltr" | "rtl"): Promise<void> {
+  await expect(reader.locator(".rd-orig .md > p").first()).toBeVisible();
   await Promise.all(
     [
       ".rd-title",
