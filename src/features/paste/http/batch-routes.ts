@@ -3,15 +3,16 @@ import { createRoute, type OpenAPIHono, type z } from "@hono/zod-openapi";
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import {
   BatchBudgetRefusalSchema,
+  BatchInvalidSchema,
   BatchRequestSchema,
   BatchResponseSchema,
 } from "../../../core/contract/batch-wire.ts";
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   BATCH_LINKS_MAX,
   IMPORT_CURSOR_MAX,
   IMPORT_NAME_MAX,
 } from "../../../core/contract/import-contract.ts";
+import { reasonsOf } from "../../../core/contract/zod-reasons.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { savedView } from "../../../http/item-view.ts";
@@ -51,8 +52,8 @@ const batchRoute = createRoute({
       "Every link has an outcome in `results`, in the order sent. The cursor is saved when its guard matches, and `import` holds the cursor the Instance stores.",
     ),
     400: jsonBody(
-      ErrorResponseSchema,
-      `The error names the field it refuses: the entry's index, as \`links.2.url\`, or \`import\` for an \`import\` the rules above refuse. Nothing is saved and the cursor stays.`,
+      BatchInvalidSchema,
+      `The error names the field it refuses: the entry's index, as \`links.2.url\`, or \`import\` for an \`import\` the rules above refuse. When a link or the import cursor is invalid, the field property gives the zero-based link index or the string "import". Nothing is saved and the cursor stays.`,
     ),
     503: restoringResponse(
       "the batch stops at the link it was saving when the restore began: the links before it stay saved, that link and the ones after it are not saved, and the cursor stays.",
@@ -74,25 +75,37 @@ function cutShort(entries: readonly BatchEntry[]): z.infer<typeof BatchBudgetRef
   };
 }
 
+function invalidBatch(issue: z.ZodError) {
+  const [field, index] = issue.issues[0]?.path ?? [];
+  const error = reasonsOf(issue);
+  if (field === "import") return { error, field: "import" as const };
+  if (field === "links" && Number.isInteger(index)) return { error, field: Number(index) };
+  return { error };
+}
+
 export function registerBatchRoutes(app: OpenAPIHono, ports: Ports): void {
-  app.openapi(batchRoute, async (c) => {
-    const { links, import: cursor } = c.req.valid("json");
+  app.openapi(
+    batchRoute,
+    async (c) => {
+      const { links, import: cursor } = c.req.valid("json");
 
-    requirePasteScopes(
-      c,
-      links.some(({ digest }) => digest !== undefined),
-    );
+      requirePasteScopes(
+        c,
+        links.some(({ digest }) => digest !== undefined),
+      );
 
-    const pasted = await pasteLinksThenSaveCursor(ports, links, callerOf(c), cursor);
+      const pasted = await pasteLinksThenSaveCursor(ports, links, callerOf(c), cursor);
 
-    if ("entries" in pasted && pasted.kind === "budget-spent") {
-      c.header("Retry-After", String(retryAfterSeconds(pasted, Date.now())));
+      if ("entries" in pasted && pasted.kind === "budget-spent") {
+        c.header("Retry-After", String(retryAfterSeconds(pasted, Date.now())));
 
-      return c.json(cutShort(pasted.entries), 429);
-    }
+        return c.json(cutShort(pasted.entries), 429);
+      }
 
-    if (pasted.kind !== "done") return refusing(c, refusalOf(pasted));
+      if (pasted.kind !== "done") return refusing(c, refusalOf(pasted));
 
-    return c.json({ results: pasted.entries.map(resultOf), import: pasted.import }, 200);
-  });
+      return c.json({ results: pasted.entries.map(resultOf), import: pasted.import }, 200);
+    },
+    (result, c) => (result.success ? undefined : c.json(invalidBatch(result.error), 400)),
+  );
 }

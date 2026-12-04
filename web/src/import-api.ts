@@ -1,4 +1,5 @@
-import { BatchResponseSchema } from "../../src/core/contract/batch-wire.ts";
+import { BatchInvalidSchema, BatchResponseSchema } from "../../src/core/contract/batch-wire.ts";
+import { BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import {
   type BatchImportState,
   BatchImportStateSchema,
@@ -14,9 +15,17 @@ export interface Counts {
   readonly refused: number;
 }
 
+export interface BatchRefusal {
+  readonly kind: "rejected";
+  readonly status: number;
+  readonly field?: number | "import" | undefined;
+  readonly budget?: boolean;
+}
+
 type BatchAnswer =
   | { readonly kind: "saved"; readonly counts: Counts; readonly stored: string | null }
-  | { readonly kind: "network" | "rejected" }
+  | { readonly kind: "network" }
+  | BatchRefusal
   | Restoring
   | { readonly kind: "unanswered" };
 
@@ -39,6 +48,15 @@ function countsOf(outcomes: readonly (keyof Counts)[]): Counts {
   return tally;
 }
 
+async function batchRefusal(response: Response): Promise<BatchRefusal> {
+  const { status } = response;
+  const refusal = { kind: "rejected", status } as const;
+  if (status !== 400 && status !== 429) return refusal;
+  const body: unknown = await response.json().catch(() => null);
+  if (status === 429) return { ...refusal, budget: BudgetRefusalSchema.safeParse(body).success };
+  return { ...refusal, field: BatchInvalidSchema.safeParse(body).data?.field };
+}
+
 export async function postBatch(request: Readonly<ImportRequest>): Promise<BatchAnswer> {
   try {
     const response = await unlessRestoring(
@@ -47,7 +65,7 @@ export async function postBatch(request: Readonly<ImportRequest>): Promise<Batch
 
     if (isRestoring(response)) return RESTORING;
 
-    if (!response.ok) return { kind: "rejected" };
+    if (!response.ok) return await batchRefusal(response);
 
     const { results, import: stored } = await parsedBody(response, BatchResponseSchema);
 
