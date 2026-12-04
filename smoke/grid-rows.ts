@@ -25,6 +25,12 @@ const VIEWPORTS = [
 const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
 
+const RECORDING_NOTES = Array.from(
+  { length: 8 },
+  () =>
+    "Move the microphone away from the back wall and listen to a short recording before the next take.",
+).join("\n\n");
+
 type CardSettings = Pick<Settings, "layout" | "style" | "images">;
 
 function storedPng(page: Page, width: number, height: number) {
@@ -33,6 +39,10 @@ function storedPng(page: Page, width: number, height: number) {
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
+      const ink = canvas.getContext("2d");
+      if (ink === null) throw new Error("Missing canvas context");
+      ink.fillRect(0, 0, w, h);
+      ink.clearRect(w / 8, h / 8, (3 * w) / 4, (3 * h) / 4);
       return canvas.toDataURL();
     },
     [width, height] as const,
@@ -45,7 +55,7 @@ export async function gridRows(page: Page): Promise<void> {
   const screenshot = await storedPng(page, 180, 601);
   const social = await savedItem(page.request, {
     url: "https://example.com/room-logo",
-    page: { title: "Room logo", markdown: `![Social card](${logo})` },
+    page: { title: "Room logo", markdown: `![Social card](${logo})\n\n${RECORDING_NOTES}` },
   });
   await expect.poll(async () => (await itemStatus(page.request, social)).image).not.toBeNull();
   const repo = "https://github.com/recording-tools/room-logo";
@@ -61,7 +71,7 @@ export async function gridRows(page: Page): Promise<void> {
     page: {
       title: LONG_TITLE,
       author: "The recording volunteers at the neighborhood rehearsal room and community theater",
-      markdown: `![Rehearsal room](${screenshot})\n\n${Array.from({ length: 8 }, () => "Move the microphone away from the back wall and listen to a short recording before the next take.").join("\n\n")}`,
+      markdown: `![Rehearsal room](${screenshot})\n\n${RECORDING_NOTES}`,
     },
   });
   const short = await savedItem(page.request, {
