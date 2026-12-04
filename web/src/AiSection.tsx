@@ -52,6 +52,7 @@ function aiButtons(
   view: AiView,
   form: Form,
   saveReasonId: string,
+  costId: string,
 ): readonly ActionButton<AiAction>[] {
   const buttons: readonly ActionButton<AiAction>[] = [
     {
@@ -59,7 +60,7 @@ function aiButtons(
       label: AI_TEXT.save,
       busyLabel: AI_TEXT.saving,
       blocked: form.saveBlocked,
-      reasonId: form.saveBlocked ? saveReasonId : undefined,
+      reasonId: form.saveBlocked ? `${costId} ${saveReasonId}` : costId,
       secondary: false,
     },
     {
@@ -209,6 +210,7 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
   const form = useAiForm(view, changed);
   const { phase, submit } = form;
   const saveReasonId = useId();
+  const costId = useId();
 
   return (
     <>
@@ -219,7 +221,13 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
       ) : null}
       <SettingsForm action="/api/settings/ai" busy={phase !== "idle"} submit={submit}>
         <AiControls view={view} form={form} saveReasonId={saveReasonId} />
-        <SettingsActions running={RUNNING[phase]} buttons={aiButtons(view, form, saveReasonId)} />
+        <p id={costId} className="fld-help">
+          {AI_TEXT.saveDigests}
+        </p>
+        <SettingsActions
+          running={RUNNING[phase]}
+          buttons={aiButtons(view, form, saveReasonId, costId)}
+        />
       </SettingsForm>
       <ConnectNotice view={view} notice={form.notice} />
       <AiOutcome outcome={form.outcome} />

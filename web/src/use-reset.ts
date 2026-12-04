@@ -4,6 +4,7 @@ import { type Attempt, type Refusal, resetPassword } from "./access-api.ts";
 import { RESET } from "./access-text.ts";
 import { LENGTH_PROBLEM, checkNewPassword } from "./password-length.ts";
 import { usePasswordVisibility } from "./PasswordField.tsx";
+import { LIBRARY_PATH } from "./routing.ts";
 import { useField, useFocusOnMount, useSubmit } from "./use-form.ts";
 import { useLock } from "./use-lock.ts";
 
@@ -37,6 +38,8 @@ export function useReset(done: () => void) {
     (result: Attempt) => {
       if (result.kind === "ok") {
         done();
+      } else if (result.kind === "no-owner") {
+        window.location.replace(LIBRARY_PATH);
       } else if (result.kind === "locked") {
         lock.start(result.retryAfter);
       } else if (result.kind === "password") {
@@ -44,11 +47,8 @@ export function useReset(done: () => void) {
       } else {
         const message = codeMessage(result);
 
-        if (message === null) {
-          setAlert(result.kind === "no-owner" ? RESET.noOwner : RESET.failed);
-        } else {
-          code.fail(message);
-        }
+        if (message === null) setAlert(RESET.failed);
+        else code.fail(message);
       }
     },
     [code, done, lock, password],

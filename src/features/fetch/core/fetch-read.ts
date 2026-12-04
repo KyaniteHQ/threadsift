@@ -1,5 +1,6 @@
-import { type LinkRoute, takesPage } from "../../../core/contract/links.ts";
+import type { LinkRoute } from "../../../core/contract/links.ts";
 import { FETCH_DEADLINE_MS, X_FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import { SuppliedPageSchema } from "../../../core/contract/supplied-page.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -38,7 +39,7 @@ async function fetchedByPlugin(
 ): Promise<Concluded | null> {
   const { db, fetchers } = ports;
 
-  if (fetchers.length === 0 || !takesPage(job.address)) return null;
+  if (fetchers.length === 0 || pageHostRefusal(job.address) !== null) return null;
 
   if (route.kind === "reddit" && !(await holdsNoThread(db, job.itemId))) return null;
 

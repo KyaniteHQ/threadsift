@@ -1,4 +1,4 @@
-import { AiAddressRefused } from "../../../core/contract/ai-url.ts";
+import { AiRedirected } from "../../../core/contract/ai-url.ts";
 
 export function aiTransport(request: typeof fetch): typeof fetch {
   return async (input, init) => {
@@ -8,7 +8,7 @@ export function aiTransport(request: typeof fetch): typeof fetch {
 
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel();
-      throw new AiAddressRefused();
+      throw new AiRedirected();
     }
 
     return response;

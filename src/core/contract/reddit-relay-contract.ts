@@ -1,10 +1,16 @@
+import { z } from "zod";
+
 import { REDDIT_ACCOUNT_VIEW_STATES } from "./reddit-account-state-names.ts";
+
+export const MULTIPLE_REDDIT_SESSIONS =
+  "Found more than one Reddit session. Use one signed-in session and try again.";
 
 export const REDDIT_CONNECT_STATES = [
   "unavailable",
   ...REDDIT_ACCOUNT_VIEW_STATES,
   "no-access",
   "signed-out",
+  "multiple-sessions",
   "scope-refused",
   "token-refused",
   "unreachable",
@@ -80,8 +86,10 @@ export function replyTo(data: Readonly<Candidate>, id: string): RelayReply | nul
   const answer = exactly(data, ["threadsift", "id", "state"]);
   const state = stateOf(answer?.state);
 
-  return answer?.threadsift === "reddit-state" && answer.id === id && state !== null
-    ? { kind: "state", state }
+  return answer?.threadsift === "reddit-state" &&
+    answer.id === id &&
+    z.string().safeParse(answer.state).success
+    ? { kind: "state", state: state ?? "failed" }
     : null;
 }
 

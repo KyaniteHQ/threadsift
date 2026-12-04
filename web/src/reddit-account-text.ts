@@ -4,7 +4,10 @@ import {
   type RedditAccountView,
   type RedditVerifyResult,
 } from "../../src/core/contract/reddit-account-contract.ts";
-import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
+import {
+  MULTIPLE_REDDIT_SESSIONS,
+  type RedditConnectState,
+} from "../../src/core/contract/reddit-relay-contract.ts";
 import { REQUEST_DEADLINE_MS } from "../../src/core/contract/request-waits.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { AI_TEXT } from "./ai-text.ts";
@@ -110,6 +113,7 @@ const RELAY_TEXT = {
   missing: AI_TEXT["secret-missing"],
   "no-access": REDDIT_ACCOUNT_TEXT.extensionNoAccess,
   "signed-out": REDDIT_ACCOUNT_TEXT.extensionSignedOut,
+  "multiple-sessions": MULTIPLE_REDDIT_SESSIONS,
   "scope-refused": REDDIT_ACCOUNT_TEXT.extensionScopeRefused,
   "token-refused": REDDIT_ACCOUNT_TEXT.extensionTokenRefused,
   unreachable: REDDIT_ACCOUNT_TEXT.extensionUnreachable,

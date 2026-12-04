@@ -223,9 +223,9 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
     assert.deepEqual(
       answers.map(({ status, body }) => [status, CodeSchema.parse(JSON.parse(body)).code]),
       [
-        [400, "unsupported-link"],
-        [400, "unsupported-link"],
-        [400, "unsupported-link"],
+        [400, "unsupported-x"],
+        [400, "unsupported-github"],
+        [400, "unsupported-reddit"],
       ],
     );
   });

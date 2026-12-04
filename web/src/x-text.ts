@@ -40,8 +40,7 @@ export const READER_LABELS = {
 } as const satisfies Readonly<Record<XReaderChoice, string>>;
 
 export const READER_HELP = {
-  "grok-bot":
-    "Only the Grok Bot reads X links. If it can’t be used, the link stays link-only and the grok CLI is never tried.",
+  "grok-bot": "Only Grok Bot reads X links. If it’s unavailable, an X item stays link-only.",
   "grok-cli":
     "Only the grok CLI reads X links. If it can’t be used, the link stays link-only and the Grok Bot is never tried.",
 } as const satisfies Readonly<Record<Exclude<XReaderChoice, "auto" | "x-api">, string>>;
@@ -68,37 +67,42 @@ export const REFUSED_REASONS = {
     "It wrote or read a file during the check, so the version in use stays. Threadsift tries again when a newer version comes out.",
 } as const satisfies Readonly<Record<XCliBar, string>>;
 
+export const X_COPY_RESULT = {
+  link: "Only the link was saved.",
+  kept: "The earlier copy is still available.",
+} as const;
+
 export type XNoticeKey = XReadNote | "x-unreadable" | "x-kept";
 
 export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "bot-not-set-up":
-    "No Grok Bot is set up, so this post couldn’t be read. The grok CLI wasn’t tried. Any earlier copy was kept. Set up the Grok Bot or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because no Grok Bot is set up. The grok CLI wasn’t tried. Set up the Grok Bot or change the reader in Settings, X posts, then paste the link again.",
   "bot-key-unopened":
-    "The Grok Bot’s saved key can’t be opened, so this post couldn’t be read. The grok CLI wasn’t tried. Any earlier copy was kept. Replace the key or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the Grok Bot’s saved key can’t be opened. The grok CLI wasn’t tried. Replace the key or change the reader in Settings, X posts, then paste the link again.",
   "bot-address-refused":
-    "The Grok Bot’s saved address isn’t a public https address, so this post couldn’t be read. The grok CLI wasn’t tried. Any earlier copy was kept. Change the address or the reader in Settings, X posts, then paste the link again.",
-  "bot-timed-out": "The Grok Bot didn’t answer in time while reading this X post.",
+    "Couldn’t read this X post because the Grok Bot’s saved address isn’t a public https address. The grok CLI wasn’t tried. Change the address or the reader in Settings, X posts, then paste the link again.",
+  "bot-timed-out": "The Grok Bot timed out while reading this X post.",
   "bot-failed": "The Grok Bot couldn’t read this X post.",
-  "bot-unavailable": "The Grok Bot said it can’t read this post. Any earlier copy was kept.",
+  "bot-unavailable": "The Grok Bot said it can’t read this X post.",
   "cli-not-installed":
-    "The grok CLI isn’t installed on this instance, so this post couldn’t be read. Any earlier copy was kept. Check Settings, X posts for how to install it, then paste the link again.",
+    "Couldn’t read this X post because the grok CLI isn’t installed on this instance. Check Settings, X posts for how to install it, then paste the link again.",
   "cli-signed-out":
-    "The grok CLI is signed out, so this post couldn’t be read. Any earlier copy was kept. Check Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the grok CLI is signed out. Check Settings, X posts, then paste the link again.",
   "cli-not-proven":
-    "The grok CLI has local tools Threadsift doesn’t allow, or wrote or read a file during the check, so this post couldn’t be read. Any earlier copy was kept. Check Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post. The grok CLI has local tools Threadsift doesn’t allow, or it read or wrote a file during the check. Check Settings, X posts, then paste the link again.",
   "cli-unconfirmed":
-    "Threadsift couldn’t confirm which local tools the grok CLI had, or that the same program file was checked and run, so this post couldn’t be read. Any earlier copy was kept. Paste the link again.",
+    "Couldn’t read this X post. Threadsift couldn’t confirm which local tools the grok CLI had, or that the same program file was checked and run. Paste the link again.",
   "cli-usage-limit":
-    "The grok CLI reached its usage limit, so this post couldn’t be read. Any earlier copy was kept. Paste the link again later.",
+    "Couldn’t read this X post because the grok CLI reached its usage limit. Paste the link again later.",
   "cli-unreachable":
-    "The grok CLI couldn’t reach xAI’s service to read this post. Any earlier copy was kept. Paste the link again later.",
+    "The grok CLI couldn’t reach xAI’s service to read this X post. Paste the link again later.",
   "cli-failed":
-    "Threadsift didn’t get a usable answer from the grok CLI, so this post couldn’t be read. Any earlier copy was kept. Try pasting the link again.",
+    "Couldn’t read this X post because the grok CLI didn’t give a usable answer. Paste the link again.",
   ...X_API_NOTICES,
   "x-unconfirmed":
-    "Threadsift couldn’t check this post on X, or the fetched post didn’t match what X shows. Nothing new was saved, and any earlier copy was kept.",
+    "Threadsift couldn’t check this post on X, or the fetched post didn’t match what X shows.",
   "x-answer-refused":
-    "This post couldn’t be read. The grok CLI gave the wrong post, or a thread that failed Threadsift’s checks. Any earlier copy was kept.",
+    "Couldn’t read this X post. The grok CLI gave the wrong post, or a thread that failed Threadsift’s checks.",
   "x-fewer-replies":
     "The saved copy was kept because this refresh had fewer replies. Threadsift never saves a refresh with fewer replies.",
   "x-post-absent": "X doesn’t show this post. It may have been deleted or may not exist.",

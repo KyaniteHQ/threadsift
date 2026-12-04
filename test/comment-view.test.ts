@@ -37,6 +37,7 @@ describe("the Reader shows the comments that pass the script's first step until 
     assert.deepEqual(await view(id), {
       filter: "unfiltered",
       cause: "no-provider",
+      action: "provider",
       count: { filter: "unfiltered", shown: 3, total: 6 },
     });
     assert.deepEqual(await nodes(id), ["comment:c1", "stub:c2", "comment:c3", "comment:c6"]);
@@ -186,6 +187,7 @@ describe("the Reader shows the comments that pass the script's first step until 
     assert.deepEqual(comments.view, {
       filter: "unfiltered",
       cause: "no-provider",
+      action: "provider",
       count: { filter: "unfiltered", shown: 4, total: 4 },
     });
   });
@@ -239,6 +241,7 @@ it("shows the older Digest cause when a restored thread has newer comments than 
   assert.deepEqual((await restored.detail(id)).comments.view, {
     filter: "unfiltered",
     cause: "older",
+    action: "provider",
     count: { filter: "unfiltered", shown: 3, total: 6 },
   });
 });

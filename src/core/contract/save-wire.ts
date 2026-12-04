@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DigestSchema } from "./digest-schema.ts";
 import { ErrorResponseSchema } from "./error-wire.ts";
 import { HttpUrlSchema } from "./item-wire.ts";
-import { SuppliedPageSchema, UNSUPPORTED_PAGE_LINK } from "./supplied-page.ts";
+import { SuppliedPageSchema, PAGE_REFUSALS } from "./supplied-page.ts";
 import { ThreadAnswersSchema } from "./thread-answers.ts";
 
 export const SaveItemRequestSchema = z.object({
@@ -15,7 +15,7 @@ export const SaveItemRequestSchema = z.object({
 });
 
 export const SaveRefusalSchema = ErrorResponseSchema.extend({
-  code: z.literal(UNSUPPORTED_PAGE_LINK).optional(),
+  code: z.enum([...PAGE_REFUSALS, "unsupported-link"]).optional(),
 });
 
 export type SaveItemInput = z.input<typeof SaveItemRequestSchema>;

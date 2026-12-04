@@ -1,22 +1,21 @@
-import { useCallback, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useDemoMode } from "./database-context.ts";
-import { noteOf, offersFetchRetry, rejectsToken } from "./paste-card.ts";
+import { fetchNote, offersFetchRetry, rejectsToken } from "./paste-card.ts";
+import { PlaceLink } from "./PlaceLink.tsx";
+import { MAKE_DIGEST, UNFILTERED_NOTES } from "./reader-text.ts";
 import { AlertRegion } from "./RetryRegions.tsx";
-import { NOTICES, type NoticeKey, RETRY_LABEL, failureTitleOf, noticeLine } from "./text.ts";
+import { type NoticeKey, RETRY_LABEL, noticeLine } from "./text.ts";
 import { useGuard } from "./use-form.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
+import { retryTargetOf } from "./use-paste.ts";
 import { WaitText } from "./WaitText.tsx";
 
 function noteTextOf(item: Readonly<Item>): string | null {
-  if (item.status === "failed") return failureTitleOf(item);
-
   if (rejectsToken(item)) return null;
 
-  const key = noteOf(item);
-
-  return key === null ? null : NOTICES[key];
+  return fetchNote(item);
 }
 
 export function Note({
@@ -24,16 +23,23 @@ export function Note({
   text,
   withRetry,
   tryAgain,
-}: Readonly<{ item: Item; text: string; withRetry: boolean; tryAgain: RetryOpened }>) {
+}: Readonly<{
+  item: Item;
+  text: string;
+  withRetry: boolean;
+  tryAgain: RetryOpened;
+}>) {
   const [answer, setAnswer] = useState<NoticeKey | null>(null);
   const { guard } = useGuard();
 
   const retry = useCallback(() => {
     guard(async () => {
       setAnswer(null);
-      const outcome = await tryAgain(item);
+      const target = retryTargetOf(item);
+      if (target === null) return;
+      const outcome = await tryAgain(target);
 
-      setAnswer(outcome?.kind === "notice" ? outcome.notice : null);
+      setAnswer(outcome.kind === "notice" ? outcome.notice : null);
     });
   }, [guard, item, tryAgain]);
 
@@ -49,6 +55,64 @@ export function Note({
       </button>
       <AlertRegion text={answer === null ? null : noticeLine(answer, "retry")} retry={null} />
     </div>
+  );
+}
+
+type CommentNoteProps = Readonly<{
+  item: Item;
+  note: string | null;
+  action: "digest" | "provider" | null;
+  tryAgain: RetryOpened;
+  heading: RefObject<HTMLHeadingElement | null>;
+  announce: (text: string) => void;
+}>;
+
+function useCommentAction({ item, action, note, tryAgain, heading, announce }: CommentNoteProps) {
+  const { guard, busy } = useGuard();
+  const [error, setError] = useState<NoticeKey | null>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!pressed.current || action === "digest") return;
+    pressed.current = false;
+    heading.current?.focus();
+    if (note === UNFILTERED_NOTES.pending) announce(note);
+  }, [action, note, heading, announce]);
+  const run = useCallback(() => {
+    guard(async () => {
+      pressed.current = true;
+      setError(null);
+      const outcome = await tryAgain({ kind: "digest", id: item.id, url: item.originalUrl });
+      if (outcome.kind === "notice") {
+        pressed.current = false;
+        setError(outcome.notice);
+      }
+    });
+  }, [guard, item, tryAgain]);
+  return { error, run, busy };
+}
+
+export function CommentNote(props: CommentNoteProps) {
+  const { note, action } = props;
+  const demo = useDemoMode();
+  const { error, run, busy } = useCommentAction(props);
+  return (
+    <>
+      {note === null ? null : <p className="rd-note">{note}</p>}
+      {demo ? null : action === "provider" ? (
+        <PlaceLink to="ai-settings" />
+      ) : action === "digest" ? (
+        <button
+          className="btn btn-block"
+          type="button"
+          aria-busy={busy || undefined}
+          aria-disabled={busy || undefined}
+          onClick={run}
+        >
+          {MAKE_DIGEST}
+        </button>
+      ) : null}
+      <AlertRegion text={error === null ? null : noticeLine(error, "retry")} retry={null} />
+    </>
   );
 }
 

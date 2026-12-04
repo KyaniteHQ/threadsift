@@ -10,7 +10,7 @@ import {
   PASTE_RESTORING_REFUSAL,
   RESTORING_CODE,
 } from "../../../core/contract/restore-contract.ts";
-import { PAGE_BYTES, type UNSUPPORTED_PAGE_LINK } from "../../../core/contract/supplied-page.ts";
+import { PAGE_BYTES, type PageRefusal } from "../../../core/contract/supplied-page.ts";
 import type {
   Invalid,
   NotWaiting,
@@ -82,7 +82,7 @@ export type Refusal =
       readonly status: 400;
       readonly body: {
         readonly error: string;
-        readonly code?: typeof UNSUPPORTED_PAGE_LINK | undefined;
+        readonly code?: PageRefusal | undefined;
       };
     }
   | {

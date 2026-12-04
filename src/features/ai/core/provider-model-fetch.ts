@@ -5,7 +5,7 @@ import {
   type ModelOption,
   type ModelUnlistedReason,
 } from "../../../core/contract/ai-settings-contract.ts";
-import { AiAddressRefused } from "../../../core/contract/ai-url.ts";
+import { AiRedirected } from "../../../core/contract/ai-url.ts";
 import type { HttpProvider } from "../../../core/contract/provider-families.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
@@ -64,7 +64,7 @@ async function fetchPage(
 
     return (cut ? null : listing.read(text)) ?? unlisted("no-list");
   } catch (error) {
-    if (error instanceof AiAddressRefused) return unlisted("refused");
+    if (error instanceof AiRedirected) return unlisted("redirected");
 
     report("model-list-failed", { provider, error: errorClassOf(error) });
 

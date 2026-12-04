@@ -3,6 +3,7 @@ import type { SkipReason } from "../../src/core/contract/import-list.ts";
 import { REDDIT_WINDOW_REQUESTS } from "../../src/core/contract/limits.ts";
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
 import { filled } from "./filled.ts";
+import type { BatchRefusal, FailedEnding } from "./import-run.ts";
 import { plural } from "./plural.ts";
 import { RETRY_LABEL } from "./text.ts";
 
@@ -88,10 +89,19 @@ const FAILED = {
   restoring:
     "Import stopped at {done} of {total} because a restore holds the library. The links before that point are saved; import the rest once the restore has finished or been cancelled in Backup in Settings.",
   network: "Import stopped at {done} of {total} because the instance couldn’t be reached.",
-  rejected: "Import stopped at {done} of {total} because the instance didn’t accept a batch.",
+  rejected: "The instance refused an import batch at {done} of {total} (HTTP {status}).",
   unconfirmed:
     "Import stopped at {done} of {total} because the instance didn’t confirm that the last batch was saved. Continue checks how far the instance got, then starts with the next link if that batch was saved, or sends it again if not. Links already saved count as known.",
 } as const;
+
+const BAD_POSITION = "The instance refused the import’s saved position.";
+const BAD_LINK = "The instance rejected link {number} in that batch.";
+
+const BATCH_REASONS = new Map<number, string>([
+  [400, "The import batch format isn’t valid."],
+  [413, "The import batch was too large."],
+  [429, "The instance’s request limit was reached."],
+]);
 
 const UNCOUNTED_ONE =
   "The outcome of {count} link is missing from these counts because the instance was slow to answer.";
@@ -109,8 +119,6 @@ const PLAN_NAMES: Readonly<Record<CliProvider, string>> = {
   "claude-code": "Claude Code",
   codex: "Codex",
 };
-
-export type FailedEnding = keyof typeof FAILED;
 
 export function readyLabel(count: number): string {
   return plural(count, READY_SINGULAR, READY_PLURAL);
@@ -146,8 +154,20 @@ export function stoppedLabel(done: number, total: number): string {
   return filled(STOPPED, { done: groupedNumber(done), total: groupedNumber(total) });
 }
 
+function rejectionReason(ending: BatchRefusal): string | undefined {
+  if (ending.field === "import") return BAD_POSITION;
+  if (ending.field !== undefined)
+    return filled(BAD_LINK, { number: groupedNumber(ending.field + 1) });
+  return BATCH_REASONS.get(ending.status);
+}
+
 export function failedLabel(ending: FailedEnding, done: number, total: number): string {
-  return filled(FAILED[ending], { done: groupedNumber(done), total: groupedNumber(total) });
+  const counts = { done: groupedNumber(done), total: groupedNumber(total) };
+  if (ending.kind !== "rejected") return filled(FAILED[ending.kind], counts);
+
+  const lead = filled(FAILED.rejected, { ...counts, status: String(ending.status) });
+  const reason = rejectionReason(ending);
+  return reason === undefined ? lead : `${lead} ${reason}`;
 }
 
 export function uncountedLabel(count: number): string {

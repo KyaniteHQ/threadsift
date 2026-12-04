@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { BudgetRefusalSchema } from "./error-wire.ts";
+import { BudgetRefusalSchema, ErrorResponseSchema } from "./error-wire.ts";
 import { BATCH_LINKS_MAX, ImportSchema, ImportWriteSchema } from "./import-contract.ts";
 import { SavedItemResponseSchema } from "./item-route-wire.ts";
 import { SaveItemRequestSchema } from "./save-wire.ts";
@@ -13,6 +13,10 @@ const BatchLinkSchema = z.strictObject({
 export const BatchRequestSchema = z.object({
   links: z.array(BatchLinkSchema).min(1).max(BATCH_LINKS_MAX).readonly(),
   import: ImportWriteSchema.optional(),
+});
+
+export const BatchInvalidSchema = ErrorResponseSchema.extend({
+  field: z.union([z.literal("import"), z.number().int().nonnegative()]).optional(),
 });
 
 const ResultSchema = z.union([

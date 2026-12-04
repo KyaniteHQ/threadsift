@@ -87,6 +87,10 @@ async function expectKindCounts(page: Page, item: number): Promise<void> {
 
   await page.goto("/highlights");
   await expect(results).toHaveText(`${kept} highlights, 1 note`);
+  await page.getByRole("searchbox", { name: HIGHLIGHTS_PAGE.searchLabel }).fill("opens");
+  await expect(results).toHaveText(
+    `Entries shown: 1 of ${String(highlights.items.length + 1)} for “opens” (${kept} highlights, 1 note in the library)`,
+  );
 
   const cleared = await page.request.put(`/api/items/${String(item)}/note`, {
     data: { body: "", revision: note.revision },

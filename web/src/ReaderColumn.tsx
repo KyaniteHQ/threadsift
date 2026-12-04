@@ -111,7 +111,12 @@ export function Agent({
     <>
       {detail.digest === null ? null : <ReaderSummary digest={detail.digest} id={summaryId} />}
       {note === null ? null : (
-        <Note item={item} text={note} withRetry={item.retry !== null} tryAgain={tryAgain} />
+        <Note
+          item={item}
+          text={note}
+          withRetry={item.status === "ready" && item.retry !== null}
+          tryAgain={tryAgain}
+        />
       )}
     </>
   );

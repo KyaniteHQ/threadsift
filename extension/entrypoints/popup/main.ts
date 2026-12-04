@@ -89,8 +89,11 @@ async function reconnect(): Promise<void> {
   if (reddit?.kind === "working") return;
 
   beginReddit();
-  moveReddit({ kind: "working", access: false });
-  moveReddit((await reconnectFromPopup()) ?? { kind: "expired", access: false });
+  moveReddit({ kind: "working", access: false, action: "reconnect" });
+  moveReddit({
+    ...((await reconnectFromPopup()) ?? { kind: "expired", access: false }),
+    action: "reconnect",
+  });
 }
 
 function hideReddit(): void {
