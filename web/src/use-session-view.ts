@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
@@ -42,6 +42,7 @@ function begin(
 }
 
 export function useSessionView() {
+  const [loginNotice, setLoginNotice] = useState<string>();
   const [flow, send] = useFlow(reduceSession, startSession(), true);
   const live = useRef<Readonly<AbortController> | null>(null);
 
@@ -59,6 +60,7 @@ export function useSessionView() {
   useEffect(refresh, [refresh]);
 
   const signedIn = useCallback(() => {
+    setLoginNotice(undefined);
     begin(live, send, "signed-in");
   }, [send]);
 
@@ -73,9 +75,13 @@ export function useSessionView() {
 
   useUnauthorized(unauthorized);
 
-  const loggedOut = useCallback(() => {
-    begin(live, send, "logged-out");
-  }, [send]);
+  const loggedOut = useCallback(
+    (notice?: string) => {
+      setLoginNotice(notice);
+      begin(live, send, "logged-out");
+    },
+    [send],
+  );
 
   const named = flow.view.state === "signed-in" ? flow.view.database : null;
   const database = useMemo(
@@ -83,7 +89,7 @@ export function useSessionView() {
     [named, refresh],
   );
 
-  return { view: flow.view, database, refresh, signedIn, loggedOut };
+  return { view: flow.view, loginNotice, database, refresh, signedIn, loggedOut };
 }
 
 function useUnauthorized(listener: () => void) {

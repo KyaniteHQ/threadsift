@@ -8,6 +8,7 @@ import {
   CreatedTokenResponseSchema,
   LoginRequestSchema,
   ResetPasswordRequestSchema,
+  RevokeTokensRequestSchema,
   SessionStateSchema,
   SetupCodeRequestSchema,
   SetupRequestSchema,
@@ -124,7 +125,7 @@ export const resetPasswordRoute = createRoute({
   request: { body: jsonRequest(ResetPasswordRequestSchema) },
   responses: {
     204: noContent(
-      "The password is set, the code is spent and every session ended. The response sets no cookie. Agent tokens keep working unless revokeTokens is true.",
+      "The password is set, the code is spent and every session ended. The response sets no cookie. Agent tokens keep working unless `revokeTokens` is true.",
     ),
     400: errorBody(PASSWORD_RULE),
     403: errorBody("The reset code is wrong; `code` is `wrong-reset-code`."),
@@ -163,8 +164,12 @@ export const revokeAllTokensRoute = createRoute({
   path: "/api/tokens",
   middleware: OWNER,
   description: accessNote(OWNER),
+  request: { body: jsonRequest(RevokeTokensRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),
+    409: errorBody(
+      "The stored token IDs differ from the confirmed IDs. Read the token list and confirm again.",
+    ),
     204: noContent("Every agent token is revoked."),
   },
 });

@@ -9,7 +9,7 @@ import {
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { type LockedOut, type Refused, badPassword, refused } from "./access-refusal.ts";
-import { passwordHashOf, passwordHashIs, setPasswordHash, verifyOwnerPassword } from "./owner.ts";
+import { passwordHashIs, passwordHashOf, setPasswordHash, verifyOwnerPassword } from "./owner.ts";
 import { commitReset } from "./password-reset.ts";
 import {
   type StartedSession,

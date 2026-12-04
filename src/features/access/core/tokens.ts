@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, sql, isNull, lte, or } from "drizzle-orm";
 
 import {
   ScopeListSchema,
@@ -9,10 +9,12 @@ import {
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { type AgentTokenRow, agentTokens } from "../../../core/kernel/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
+import { sessionIsLive } from "./sessions.ts";
 
 const TOKEN_BYTES = 32;
 const TOKEN_PREFIX = "tsa_";
@@ -63,13 +65,14 @@ function summaries(ports: Ports, now: number) {
 
 export async function createToken(
   ports: Ports,
+  sessionId: string,
   name: string,
   scopes: readonly Scope[],
   dailyBudget: number | null = DEFAULT_TOKEN_BUDGET,
-): Promise<{ readonly token: TokenSummary; readonly value: string }> {
+): Promise<{ readonly token: TokenSummary; readonly value: string } | null> {
   const value = `${TOKEN_PREFIX}${randomSecret(ports.crypto, TOKEN_BYTES)}`;
 
-  const [token] = await ports.db
+  const insert = ports.db
     .insert(agentTokens)
     .values({
       name,
@@ -79,6 +82,10 @@ export async function createToken(
       dailyBudget,
     })
     .returning(summary);
+
+  const stored = await guardedWrite(ports.db, sessionIsLive(ports.crypto, sessionId), insert, []);
+  if (stored === null) return null;
+  const [token] = stored;
 
   if (token === undefined) {
     throw new Error("The agent token was not stored");
@@ -120,6 +127,18 @@ export async function changeBudget(
 
 export function revokeAllTokens(db: Database) {
   return db.delete(agentTokens);
+}
+
+export async function revokeConfirmedTokens(
+  db: Database,
+  ids: readonly number[],
+): Promise<boolean> {
+  const expected = JSON.stringify([...new Set(ids)].toSorted((a, b) => a - b));
+  const stored = sql`(select json_group_array(id) from (select id from ${agentTokens} order by id))`;
+  const revoked = await revokeAllTokens(db)
+    .where(sql`${stored} = ${expected}`)
+    .returning({ id: agentTokens.id });
+  return revoked.length > 0;
 }
 
 export async function revokeToken(ports: Ports, id: number): Promise<boolean> {

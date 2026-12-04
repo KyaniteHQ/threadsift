@@ -28,7 +28,7 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 | Session | 32 random bytes in the `__Host-threadsift_session` cookie, stored in `sessions` as a SHA-256 digest with its expiry | |
 | Lifetime | 30 days from the last use | A use renews the session once less than 29 days remain |
 
-“Sign out of every browser” in Settings asks once, then calls the owner-only `POST /api/logout/all`. It deletes every session, clears the current cookie and opens sign-in. Agent tokens keep working.
+“Sign out of every browser” under Password in Settings asks once, then calls the owner-only `POST /api/logout/all`. It deletes every session, clears the current cookie and opens sign-in. The action ends the sessions that exist when it runs. A sign-in that finishes at the same time needs the password. A 401 means the current browser must sign in and try again. Agent tokens keep working.
 
 The renewal is one `UPDATE ... RETURNING` that matches only an unexpired row (`checkSession`). A session that a password change or a logout deleted after the read gets no row back and is refused with no cookie.
 
@@ -141,7 +141,7 @@ A call to `/api/*` that matches no route for its method goes through `unrouted(a
 
 ## Agent tokens
 
-One random token per connected agent: `tsa_` and 32 random bytes in base64url, shown once and stored as a SHA-256 hash (the token is high-entropy, so a fast hash is enough). In Settings the owner can revoke one token or confirm the displayed count and revoke all tokens in one write with the owner-only `DELETE /api/tokens`. The Extension, Grok Bot and MCP clients use tokens as bearer tokens.
+One random token per connected agent: `tsa_` and 32 random bytes in base64url, shown once and stored as a SHA-256 hash (the token is high-entropy, so a fast hash is enough). In Settings the owner can revoke one token or confirm the displayed count and revoke all tokens in one write with the owner-only `DELETE /api/tokens`. The body lists the confirmed token IDs in `ids`. A changed set gets 409 and deletes nothing, so Settings reads the list and asks again. Creating a token checks the issuing session inside the write. A session that has ended gets 401 and creates no token. The Extension, Grok Bot and MCP clients use tokens as bearer tokens.
 
 - `last_used_at` updates at most once an hour through a conditional `UPDATE`, so a busy agent does not write on every request.
 - Each token holds scopes in the JSON column `agent_tokens.scopes`. The scopes are `read`, `add`, `digest`, `delete` and `reddit`; the default is `read` and `add`. [The spec](../spec.md) (Access, Token scopes) says what each covers, and the routes that use a scope are the ones whose `access(...)` names it.

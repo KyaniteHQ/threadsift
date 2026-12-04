@@ -113,10 +113,16 @@ export function resetPassword(
   return attempt("/api/password/reset", { code, password, revokeTokens });
 }
 
-export async function logOut(everyBrowser = false): Promise<void> {
-  await callOk(post(DATABASE_WRITE_DEADLINE_MS), everyBrowser ? "/api/logout/all" : "/api/logout", {
+export async function logOut(): Promise<void> {
+  await callOk(post(DATABASE_WRITE_DEADLINE_MS), "/api/logout", { tolerates: [UNAUTHORIZED] });
+}
+
+export async function logOutEveryBrowser(): Promise<"ended" | "expired"> {
+  const response = await callOk(post(DATABASE_WRITE_DEADLINE_MS), "/api/logout/all", {
+    signsOut: false,
     tolerates: [UNAUTHORIZED],
   });
+  return response.status === UNAUTHORIZED ? "expired" : "ended";
 }
 
 export async function fetchTokens(signal?: AbortSignal): Promise<Token[]> {
@@ -148,8 +154,12 @@ export async function changeBudget(id: number, dailyBudget: number | null): Prom
   return token;
 }
 
-export async function revokeAllTokens(): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), "/api/tokens");
+export async function revokeAllTokens(ids: readonly number[]): Promise<"revoked" | "changed"> {
+  const response = await callOk(del(DATABASE_WRITE_DEADLINE_MS), "/api/tokens", {
+    json: { ids },
+    tolerates: [409],
+  });
+  return response.status === 409 ? "changed" : "revoked";
 }
 
 export async function revokeToken(id: number): Promise<void> {

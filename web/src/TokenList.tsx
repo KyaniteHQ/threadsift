@@ -3,7 +3,6 @@ import { type RefObject, useCallback, useRef, useState } from "react";
 import type { Token } from "../../src/core/contract/access-wire.ts";
 import { changeBudget, revokeToken } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
-import { RevokeAll } from "./AccessActions.tsx";
 import { Alert } from "./Alert.tsx";
 import { filled } from "./filled.ts";
 import { BUDGET_START, reduceBudget, rowBudget } from "./token-budget.ts";
@@ -124,13 +123,11 @@ function useBudget(changed: (token: Token) => void, reread: () => void) {
 export function TokenList({
   tokens,
   removed,
-  revokeAll,
   changed,
   reread,
   nameField,
 }: Readonly<{
   tokens: readonly Token[];
-  revokeAll: () => Promise<void>;
   removed: (id: number) => void;
   changed: (token: Token) => void;
   reread: () => void;
@@ -166,7 +163,6 @@ export function TokenList({
           ))}
         </ul>
       )}
-      <RevokeAll count={tokens.length} act={revokeAll} />
     </>
   );
 }

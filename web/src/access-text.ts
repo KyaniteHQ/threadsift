@@ -47,12 +47,14 @@ export const LOGIN = {
   wrong: "That password is wrong.",
   unreachable: "Couldn’t reach Threadsift. Try again.",
   lost: "Reset password",
+  signOutAllExpired:
+    "This browser’s session had already ended, so other browsers may still be signed in. Sign in and press Sign out of every browser again.",
   resetDone: "Your password has been reset. Sign in with the new one.",
 } as const;
 
 export const PASSWORD = {
   title: "Password",
-  note: "Changing your password signs out all other browsers. This browser stays signed in. Agent tokens keep working.",
+  note: "Changing your password signs out all other browsers. This browser stays signed in. Agent tokens keep working. The Sign out of every browser button includes this browser.",
   current: "Current password",
   new: "New password",
   change: "Change password",
@@ -63,7 +65,6 @@ export const PASSWORD = {
 } as const;
 
 export const RESET = {
-  resetRevoke: "Also revoke every agent token",
   heading: "Reset password",
   intro: "Set a one-time code in this instance’s configuration, then enter it with a new password.",
   container: `For a container, set PASSWORD_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then restart the container.`,
@@ -74,6 +75,7 @@ export const RESET = {
   generateCommand: "openssl rand -base64 24",
   codeLabel: "Reset code",
   button: "Reset password",
+  resetRevoke: "Also revoke every agent token",
   resetting: "Resetting…",
   back: "Back to sign in",
   codeWrong: "That reset code is wrong.",
@@ -96,17 +98,6 @@ export const WAIT = {
 } as const;
 
 export const SETTINGS = {
-  revokeAllFailed:
-    "Couldn’t confirm whether all tokens were revoked. Try again or reload the page to check.",
-  revokedAll: "All tokens revoked",
-  revoking: "Revoking…",
-  revokeManyAsk:
-    "Revoke {count} tokens? Programs using them will lose access. This can’t be undone.",
-  revokeOneAsk: "Revoke 1 token? Programs using it will lose access. This can’t be undone.",
-  revokeAll: "Revoke all tokens",
-  signingOut: "Signing out…",
-  signOutAsk: "Sign out of every browser, including this one? Agent tokens keep working.",
-  signOutAll: "Sign out of every browser",
   title: "Settings",
   instanceSettings: "Instance settings",
   tokensTitle: "Agent tokens",
@@ -151,6 +142,14 @@ export const SETTINGS = {
   lastUsed: "last used {when}",
   neverUsed: "never used",
   revoke: "Revoke",
+  revokeAllFailed:
+    "Couldn’t confirm whether all tokens were revoked. Try again or reload the page to check.",
+  revokedAll: "All tokens revoked",
+  revoking: "Revoking…",
+  revokeManyAsk:
+    "Revoke {count} tokens? Programs using them will lose access. This can’t be undone.",
+  revokeOneAsk: "Revoke 1 token? Programs using it will lose access. This can’t be undone.",
+  revokeAll: "Revoke all tokens",
   revokeNamed: "Revoke {name}",
   revokeEffect:
     "The token will be deleted at once. Any program using it will lose access. This can’t be undone.",
@@ -172,6 +171,11 @@ export const SETTINGS = {
   budgetSaveFailed:
     "Couldn’t confirm whether the new daily budget was saved. Reload the page to check, or try again.",
   signOut: "Sign out",
+  signingOut: "Signing out…",
+  signOutAsk: "Sign out of every browser, including this one? Agent tokens keep working.",
+  signOutAll: "Sign out of every browser",
+  signOutAllFailed:
+    "Couldn’t confirm whether every browser was signed out. Reload the page to check this browser, or try again.",
   signOutFailed:
     "Couldn’t confirm whether you’re signed out. Reload the page to check, or try again.",
 } as const;

@@ -10,9 +10,10 @@ import { Unreachable } from "./Unreachable.tsx";
 import type { Look } from "./use-root.ts";
 
 interface SessionActions {
+  readonly loginNotice: string | undefined;
   readonly refresh: () => void;
   readonly signedIn: () => void;
-  readonly loggedOut: () => void;
+  readonly loggedOut: (notice?: string) => void;
 }
 
 function ScreenContent({
@@ -47,7 +48,9 @@ function ScreenContent({
       return <SetupScreen problem={screen.problem} refresh={refresh} signedIn={signedIn} />;
     case "login":
     case "reset":
-      return <SignedOutScreen name={screen.name} signedIn={signedIn} />;
+      return (
+        <SignedOutScreen name={screen.name} signedIn={signedIn} notice={session.loginNotice} />
+      );
     case "unreachable":
       return <Unreachable retry={refresh} />;
     case "loading":
