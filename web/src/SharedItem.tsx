@@ -1,6 +1,6 @@
 import { type ReactNode, ViewTransition, createContext, use } from "react";
 
-import { SCREEN_TRANSITION } from "./use-screen-state.ts";
+import { SCREEN_TRANSITION } from "./routing.ts";
 
 const ON_NAVIGATION = { [SCREEN_TRANSITION]: "lib-item", default: "none" } as const;
 

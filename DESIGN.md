@@ -381,7 +381,7 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 
 ### Motion
 
-- One orchestrated move: opening an Item grows its row or card into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. The Grid card’s picture or Cover fades into the Reader surface while its title moves into the Reader title.
+- One orchestrated move: opening an Item grows its row or card into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. The Grid card's picture or Cover fades into the Reader surface while its title moves into the Reader title.
 - Fades and small turns take `--dur-fade`. A card stays still on hover: its edge darkens instead of lifting. Lists never enter in a staggered cascade. Agent work shows as a status word and a 1px line, never as a glow or a sparkle.
 - Every move has the reduced-motion form the Motion rule above describes.
 

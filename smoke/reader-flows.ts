@@ -18,13 +18,7 @@ import {
   THREAD_LINK,
   THREAD_TITLE,
 } from "./reader-items.ts";
-import {
-  MOTION_ITEM,
-  checkGridSheet,
-  motionOf,
-  supportsMotion,
-  watchMotion,
-} from "./reader-motion-flow.ts";
+import { MOTION_ITEM, checkGridMotion } from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -189,51 +183,15 @@ export async function retryStaleReader(page: Page): Promise<void> {
 export async function readerMotion(page: Page): Promise<void> {
   const id = await savedItem(page.request, MOTION_ITEM);
   const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
-  const supported = await supportsMotion(page);
-  const groups = ["item", "title"].map(
-    (part) => `::view-transition-group(lib-${part}-${String(id)})`,
-  );
-  const shared = supported ? [groups] : [];
   const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
 
-  await page.addInitScript(watchMotion);
   await page.evaluate(
     ([key, value]) => {
       localStorage.setItem(key, value);
     },
     [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
-  await page.goto("/");
-
-  const opened = await motionOf(page, () => card.click(), 1);
-  const escaped = await motionOf(page, () => page.keyboard.press("Escape"), 0);
-  await motionOf(page, () => card.click(), 1);
-  const backed = await motionOf(
-    page,
-    async () => {
-      await page.goBack();
-    },
-    0,
-  );
-
-  for (const runs of [opened, escaped, backed]) {
-    expect(runs.map((run) => run.moved)).toEqual(shared);
-  }
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const reduced = await motionOf(page, () => card.click(), 1);
-  await checkGridSheet(page, id, card);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-
-  expect(
-    reduced.map((run) => run.moved),
-    "reduced motion keeps both snapshots still",
-  ).toEqual(supported ? [[]] : []);
-  if (supported)
-    expect(reduced[0]?.faded).toEqual([
-      "::view-transition-new(reader-fade)",
-      "::view-transition-old(reader-fade)",
-    ]);
+  await checkGridMotion(page, id, card);
 
   await page.evaluate(
     ([key, value]) => {
