@@ -27,7 +27,11 @@ async function animationsDone(): Promise<void> {
   await Promise.all(
     document
       .getAnimations()
-      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+      .filter(
+        (animation) =>
+          animation.timeline === document.timeline &&
+          animation.effect?.getComputedTiming().endTime !== Infinity,
+      )
       .map((animation) => animation.finished),
   );
   await new Promise((resolve) => {
