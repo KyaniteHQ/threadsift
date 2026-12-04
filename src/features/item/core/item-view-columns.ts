@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import {
+  COVER_CHARACTERS,
   FirstKeptSchema,
   type ListItem,
   TagNamesSchema,
@@ -14,6 +15,7 @@ import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import {
   digests,
   githubRepos,
+  highlights,
   items,
   itemTags,
   searchParts,
@@ -21,13 +23,18 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-store.ts";
-import { COVER_SOURCE_WINDOW, coverExcerpt } from "./cover-excerpt.ts";
+import { COVER_SOURCE_WINDOW, coverExcerpt, firstHighlightLine } from "./cover-excerpt.ts";
 
 const postPart = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
 
 export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
 export const LIST_CARD_COLUMNS = {
+  highlightLine: sql<
+    string | null
+  >`(select substr(ltrim(${highlights.exact}, char(9,10,11,12,13,32)), 1, ${COVER_CHARACTERS}) from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.createdAt} desc, ${highlights.id} desc limit 1)`.mapWith(
+    firstHighlightLine,
+  ),
   summary: sql<string | null>`${digests.digest}`.mapWith((stored: string) => {
     const read = readStoredDigest(stored);
     return isReadableDigest(read) ? read.digest.summary : null;

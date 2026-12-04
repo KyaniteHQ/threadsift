@@ -1,6 +1,7 @@
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
+import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
 
@@ -58,6 +59,11 @@ function sourceWindow(source: string): string {
     if (depth > 0) return text.slice(0, opening) + "](#)";
   }
   return text.replace(/<!--(?:(?!-->)[\s\S])*$/u, "").replace(/<[a-zA-Z/][^>]*$/u, "");
+}
+
+export function firstHighlightLine(quote: string): string {
+  const [first = ""] = splitLines(quote.trimStart());
+  return first;
 }
 
 export function coverExcerpt(source: string | null, article: boolean): string | null {
