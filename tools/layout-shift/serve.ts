@@ -28,6 +28,7 @@ async function seededInfo(scratch: string, held: Resources): Promise<Info> {
 
   try {
     const { instance, ids } = await seeded(ROOT, launched.rig, held);
+    await instance.send("POST", "/api/tokens", { name: "Layout sweep", scopes: ["read"] });
     const emptyFolder = join(scratch, "empty-library");
     mkdirSync(emptyFolder);
     const empty = await startInstance(ROOT, emptyFolder, held);
