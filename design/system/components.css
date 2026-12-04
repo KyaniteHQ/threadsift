@@ -468,7 +468,13 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .side-prev { left: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3)); }
 .side-next { right: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3)); }
 ::view-transition-group(.lib-item) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-move); }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  :root { view-transition-name: none; }
+  :root:active-view-transition-type(navigation) { view-transition-name: reader-fade !important; }
+  :is(.it, .it-title, .reader-slot, .rd-title) { view-transition-name: none !important; }
+  ::view-transition-group(reader-fade) { animation: none; }
+  ::view-transition-old(reader-fade), ::view-transition-new(reader-fade) { animation-duration: var(--dur-fade); }
+}
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-fade); }
 
 /* 8. Reader ----------------------------------------------------------------
@@ -477,11 +483,15 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .reader { --rd-wide: calc(var(--measure-read) + var(--s6) + var(--side-w)); --rd-fit: calc(var(--rd-wide) + var(--reader-pad) * 2); flex: 1 0 auto; display: flex; flex-direction: column; min-height: 100%; background: var(--reader-bg); color: var(--text); }
 /* bar: always one 56px row, measured after each render, once fonts load and when its width
    changes; it gives up, in order, the key hint, the position text, the button labels, the
-   comments total and Back's word. Under 480px every control is 44px. A 2px line along the
-   bottom shows how far you have read (--progress, 0 to 1). */
+   comments total and Back's word. Under 480px every control is 44px. */
 .rd-bar { --progress: 0; position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: calc((var(--bar-h) - var(--hw) - var(--target)) / 2) var(--reader-pad); border-bottom: var(--hw) solid var(--line); background: var(--reader-bg); }
 [data-reader="pane"] .rd-bar { padding-inline: max(var(--reader-pad), calc((100% - var(--reader-bar-w)) / 2)); }
 .rd-progress { position: absolute; left: 0; right: 0; bottom: calc(var(--hw) * -1); height: 2px; background: var(--acc); transform: scaleX(var(--progress)); transform-origin: 0 0; pointer-events: none; }
+@keyframes reading-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@supports (animation-timeline: scroll()) {
+  .rd-progress { animation: reading-progress auto linear; animation-timeline: scroll(); }
+}
+@media (forced-colors: active) { .rd-progress { forced-color-adjust: none; background: CanvasText; } }
 .rd-back { padding-inline-start: var(--s2); }
 .rd-back.bare { width: var(--ctl-h); padding: 0; }
 .rd-cm { font-variant-numeric: tabular-nums; }

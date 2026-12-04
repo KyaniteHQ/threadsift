@@ -128,7 +128,13 @@ function ListedRow({
     />
   );
 
-  return item.id === shared.readerCard ? <SharedItem id={item.id}>{row}</SharedItem> : row;
+  return item.id === shared.readerCard ? (
+    <SharedItem id={item.id} grid={shared.layout === "grid"}>
+      {row}
+    </SharedItem>
+  ) : (
+    row
+  );
 }
 
 function ItemList({

@@ -6,10 +6,7 @@ import { CLOSE_LABEL, DISMISS_LABEL, RETRY_LABEL, NOTICES, noticeDetail } from "
 import { LONG_PAGE } from "./reader-side-items.ts";
 import { whileRestoreHolds } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
-
-const MotionsSchema = z.array(
-  z.object({ done: z.boolean(), moved: z.array(z.string()), changing: z.number() }),
-);
+import { checkReducedMotion, motionOf, supportsMotion, watchMotion } from "./view-transition.ts";
 
 export const MOTION_ITEM = {
   url: "https://reader-motion.invalid/guides/motion",
@@ -19,79 +16,9 @@ export const MOTION_ITEM = {
     topic: "Reading",
     tags: ["motion"],
     summary: "The card grows into the Reader.\nClosing runs it back.",
-    keyPoints: ["One shared name per Item"],
+    keyPoints: ["The title moves with the card"],
   },
 };
-
-export function watchMotion(): void {
-  const start = document.startViewTransition.bind(document);
-  const runs: { done: boolean; moved: readonly string[]; changing: number }[] = [];
-  const write = (): void => {
-    document.documentElement.dataset["motion"] = JSON.stringify(runs);
-  };
-
-  document.startViewTransition = (update) => {
-    const transition = start(update);
-    const moved: readonly string[] = [];
-    const run = { done: false, moved, changing: 0 };
-    runs.push(run);
-    write();
-
-    const end = (): void => {
-      run.done = true;
-      write();
-    };
-    const measure = (): void => {
-      const changing = document.documentElement
-        .getAnimations({ subtree: true })
-        .map((each) => each.effect)
-        .filter((each) => each instanceof KeyframeEffect)
-        .filter((each) => (each.pseudoElement ?? "").startsWith("::view-transition"))
-        .filter((each) => {
-          const frames = each.getKeyframes();
-
-          return ["opacity", "transform", "width", "height"].some(
-            (key) => String(frames.at(0)?.[key]) !== String(frames.at(-1)?.[key]),
-          );
-        });
-
-      run.changing = changing.length;
-      run.moved = changing
-        .map((each) => /^::view-transition-group\((.+)\)$/u.exec(each.pseudoElement ?? "")?.[1])
-        .filter((name): name is string => name !== undefined && name !== "root");
-      write();
-    };
-
-    transition.ready.then(measure, write);
-    transition.finished.then(end, end);
-
-    return transition;
-  };
-}
-
-const motions = async (page: Page) =>
-  MotionsSchema.parse(
-    JSON.parse(await page.evaluate(() => document.documentElement.dataset["motion"] ?? "[]")),
-  );
-
-export async function motionOf(page: Page, act: () => Promise<void>, readers: number) {
-  const since = (await motions(page)).length;
-
-  await act();
-  await expect(page.locator(".reader-slot")).toHaveCount(readers);
-  await expect
-    .poll(
-      async () => {
-        const runs = (await motions(page)).slice(since);
-
-        return runs.length > 0 && runs.every((run) => run.done);
-      },
-      { message: "a view transition starts and finishes" },
-    )
-    .toBe(true);
-
-  return (await motions(page)).slice(since);
-}
 
 async function expandGridReader(page: Page, card: Locator): Promise<void> {
   const viewport = page.viewportSize();
@@ -159,6 +86,18 @@ async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
   await slot.hover();
   await page.mouse.wheel(0, readingPosition);
   await expect(slot).toHaveJSProperty("scrollTop", readingPosition);
+  const bar = slot.locator(".rd-bar");
+  const progress = bar.locator(".rd-progress");
+  const fraction = await slot.evaluate((s) => s.scrollTop / (s.scrollHeight - s.clientHeight));
+  const width = await bar.evaluate((b) => b.getBoundingClientRect().width);
+  await expect
+    .poll(
+      () => progress.evaluate((p, barWidth) => p.getBoundingClientRect().width / barWidth, width),
+      {
+        message: "the progress line matches the fraction of the Item scrolled",
+      },
+    )
+    .toBeCloseTo(fraction, 2);
   await expect.poll(() => savedPlace(page, itemId)).not.toBeNull();
   const whileReading = await savedPlace(page, itemId);
 
@@ -174,7 +113,7 @@ async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
   expect(await savedPlace(page, itemId)).toEqual(whileReading);
 }
 
-export async function checkGridSheet(page: Page, id: number, card: Locator): Promise<void> {
+async function checkGridSheet(page: Page, id: number, card: Locator): Promise<void> {
   await test.step("focusing Close keeps the Sheet scrolled and closing it preserves the saved reading place", () =>
     closeScrolledSheet(page, id));
   await test.step("the Paste card keeps its position, answers a retry and returns keyboard focus in the Sheet", () =>
@@ -251,4 +190,40 @@ async function retryWhileOpen(page: Page, opener: Locator, sheet: Locator, paste
       await page.unroute("**/api/items");
     }
   });
+}
+
+export async function checkGridMotion(page: Page, id: number, card: Locator): Promise<void> {
+  const supported = await supportsMotion(page);
+  const groups = ["item", "title"].map(
+    (part) => `::view-transition-group(lib-${part}-${String(id)})`,
+  );
+  const shared = supported ? [groups] : [];
+  await page.addInitScript(watchMotion);
+  await page.goto("/");
+  const opened = await motionOf(page, () => card.click(), 1);
+  const escaped = await motionOf(page, () => page.keyboard.press("Escape"), 0);
+  await motionOf(page, () => card.click(), 1);
+  const backed = await motionOf(
+    page,
+    async () => {
+      await page.goBack();
+    },
+    0,
+  );
+
+  for (const [action, runs] of [
+    ["open", opened],
+    ["Escape", escaped],
+    ["Back", backed],
+  ] as const) {
+    expect(
+      runs.map((run) => run.moved),
+      action,
+    ).toEqual(shared);
+  }
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await checkReducedMotion(page, card, MOTION_ITEM.page.title, supported);
+  await checkGridSheet(page, id, card);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 }
