@@ -35,10 +35,14 @@ export function useOpenShown(
 ) {
   return useCallback(() => {
     if (shown?.kind === "item") {
-      host
-        .closest("dialog:modal")
-        ?.querySelector<HTMLElement>(".rd-title")
-        ?.focus({ preventScroll: true });
+      const sheet = host.closest("dialog:modal");
+      if (sheet !== null) {
+        const title = sheet.querySelector<HTMLElement>(".rd-title");
+        title?.focus({ preventScroll: true });
+        if (document.activeElement !== title) {
+          sheet.querySelector<HTMLElement>(".rd-back")?.focus({ preventScroll: true });
+        }
+      }
       close();
       open(shown.itemId);
     }
