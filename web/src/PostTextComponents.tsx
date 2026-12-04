@@ -50,6 +50,7 @@ function Heading({
 
   return (
     <Tag
+      dir="auto"
       id={scoped(scope, id)}
       tabIndex={-1}
       className={classed(base, className)}
@@ -124,7 +125,18 @@ function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   );
 }
 
+function textBlock(Tag: "p" | "li" | "blockquote" | "td" | "th") {
+  return function TextBlock({ node: _node, ...props }: Readonly<WithNode & Generated>) {
+    return <Tag {...props} dir="auto" />;
+  };
+}
+
 const POST_TEXT_COMPONENTS: Components = {
+  p: textBlock("p"),
+  li: textBlock("li"),
+  blockquote: textBlock("blockquote"),
+  td: textBlock("td"),
+  th: textBlock("th"),
   h1: H2,
   h2: H2,
   h3: H3,

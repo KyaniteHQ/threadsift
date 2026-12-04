@@ -18,7 +18,7 @@ export function useXQuotes(targetKey: string) {
 
 export function QuoteBlock({ node, children }: Readonly<ElementProps>) {
   return (
-    <blockquote>
+    <blockquote dir="auto">
       <Header value={node}>{children}</Header>
     </blockquote>
   );
@@ -38,9 +38,9 @@ export function QuoteParagraph({ node, children }: Readonly<ElementProps>) {
     node?.children?.length !== 1 ||
     anchor?.tagName !== "a"
   )
-    return <p>{children}</p>;
+    return <p dir="auto">{children}</p>;
   const link = z.string().safeParse(anchor.properties?.href);
-  if (!link.success) return <p>{children}</p>;
+  if (!link.success) return <p dir="auto">{children}</p>;
   const href = link.data;
   const parts = /^https:\/\/x\.com\/([^/]+)\/status\/(\d+)$/u.exec(href);
   const author = parts?.[1];
@@ -50,9 +50,9 @@ export function QuoteParagraph({ node, children }: Readonly<ElementProps>) {
   const quote = profile?.quotes?.find(
     (entry) => entry.id === parts?.[2] && entry.line === node.position?.start.line,
   );
-  if (author === undefined || !quote) return <p>{children}</p>;
+  if (author === undefined || !quote) return <p dir="auto">{children}</p>;
   return (
-    <p>
+    <p dir="ltr">
       <span hidden>{nodeText(anchor)}</span>
       <XPostByline
         author={author}

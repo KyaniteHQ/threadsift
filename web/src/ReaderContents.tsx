@@ -65,6 +65,7 @@ function Entry({
       ref={focusHeir}
       type="button"
       className="nav-link"
+      dir={entry.kind === "heading" ? "auto" : undefined}
       aria-current={current ? "location" : undefined}
       aria-keyshortcuts={shortcut ? SHORTCUTS.contents : undefined}
       onClick={go}

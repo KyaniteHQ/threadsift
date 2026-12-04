@@ -1,4 +1,4 @@
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { ReadStateRequestSchema } from "../src/core/contract/item-route-wire.ts";
@@ -9,6 +9,7 @@ import {
   FACT,
   FIRST_COPY,
   FIRST_TEXT,
+  GARDEN_ITEM,
   STALE_LINK,
   STALE_TITLE,
   STATUS_LINK,
@@ -72,6 +73,31 @@ export async function readerWithoutProvider(
   expect((await itemDetail(page.request, item)).related).toEqual([]);
 }
 
+async function expectTextStart(block: Locator, direction: "ltr" | "rtl"): Promise<void> {
+  await expect(block).toHaveCSS("direction", direction);
+  const gap = await block.evaluate((element, side) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const line = range.getClientRects()[0];
+    if (line === undefined) throw new Error("The block has no rendered text");
+    const box = element.getBoundingClientRect();
+    return side === "rtl" ? box.right - line.right : line.left - box.left;
+  }, direction);
+  expect(Math.abs(gap)).toBeLessThan(1);
+}
+
+async function expectReaderTextStart(reader: Locator, direction: "ltr" | "rtl"): Promise<void> {
+  await Promise.all(
+    [
+      ".rd-title",
+      ".rd-summary",
+      ".rd-points li",
+      ".rd-orig .md > p:first-child",
+      ".cm-fold .md p",
+    ].map((selector) => expectTextStart(reader.locator(selector).first(), direction)),
+  );
+}
+
 export async function readXThread(page: Page): Promise<void> {
   await savedItem(page.request, {
     url: THREAD_LINK,
@@ -102,6 +128,7 @@ export async function readXThread(page: Page): Promise<void> {
   );
   await expect(reader.locator(".op")).toHaveText(OP_LABEL);
   await expect(reader).not.toContainText("Arctic Shift");
+  await expectReaderTextStart(reader, "ltr");
   await expectStoredAuthor(page, THREAD_TITLE);
 
   await savedItem(page.request, {
@@ -116,6 +143,17 @@ export async function readXThread(page: Page): Promise<void> {
     },
   });
   await expectStoredAuthor(page, STATUS_TITLE);
+
+  const garden = await savedItem(page.request, GARDEN_ITEM);
+  await page.goto(`/items/${String(garden)}`);
+  await expectReaderTextStart(reader, "rtl");
+  await expectTextStart(
+    reader.getByText("The first leaves appeared on Friday.", { exact: true }),
+    "ltr",
+  );
+  await expect(reader.locator(".rd-agent .label").first()).toHaveCSS("direction", "ltr");
+  await expect(reader.locator(".cm-card .x-byline").first()).toHaveCSS("direction", "ltr");
+  await page.goto("/");
 }
 
 async function pressM(page: Page, id: number): Promise<void> {
