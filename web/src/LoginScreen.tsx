@@ -12,9 +12,13 @@ import { useLogin } from "./use-login.ts";
 
 export function LoginScreen({
   signedIn,
-  reset,
   forgetReset,
-}: Readonly<{ signedIn: () => void; reset: boolean; forgetReset: () => void }>) {
+  notice,
+}: Readonly<{
+  signedIn: () => void;
+  forgetReset: () => void;
+  notice: string | undefined;
+}>) {
   const { password, lock, visibility, busy, onSubmit } = useLogin(signedIn);
   const navigate = useNavigate();
 
@@ -30,7 +34,7 @@ export function LoginScreen({
     <AuthShell>
       <form className="stack" method="post" onSubmit={onSubmit}>
         <h1 className="auth-title">{LOGIN.heading}</h1>
-        {reset ? <output>{LOGIN.resetDone}</output> : null}
+        {notice === undefined ? null : <output>{notice}</output>}
         <UsernameHint />
         <PasswordField
           field={password}

@@ -28,7 +28,16 @@ export const ChangePasswordRequestSchema = z.object({
   password: z.string(),
 });
 
-export const ResetPasswordRequestSchema = z.object({ code: z.string(), password: z.string() });
+export const ResetPasswordRequestSchema = z.object({
+  code: z.string(),
+  password: z.string(),
+  revokeTokens: z
+    .boolean()
+    .optional()
+    .describe(
+      "Revoke every agent token in the same write as a successful password reset. Defaults to false.",
+    ),
+});
 
 export const TOKEN_NAME_MAX = 80;
 
@@ -41,6 +50,11 @@ export const CreateTokenRequestSchema = z.object({
     .default([...DEFAULT_SCOPES]),
   dailyBudget: DailyBudgetSchema.optional(),
 });
+
+export const RevokeTokensRequestSchema = z.object({
+  ids: z.array(z.int().positive()).min(1).readonly(),
+});
+export type RevokeTokensRequest = z.infer<typeof RevokeTokensRequestSchema>;
 
 export const ChangeBudgetRequestSchema = z.object({ dailyBudget: DailyBudgetSchema });
 

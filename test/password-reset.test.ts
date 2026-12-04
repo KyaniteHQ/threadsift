@@ -19,11 +19,11 @@ const WRONG_PASSWORD = "not the password of the owner";
 
 const refusalCode = (body: string) => ErrorResponseSchema.parse(JSON.parse(body)).code;
 
-const reset = (instance: Instance, code: string, password = NEW_PASSWORD) =>
+const reset = (instance: Instance, code: string, password = NEW_PASSWORD, revokeTokens?: boolean) =>
   instance.fetch("/api/password/reset", {
     method: "POST",
     headers: { origin: ORIGIN, "content-type": "application/json" },
-    body: JSON.stringify({ code, password }),
+    body: JSON.stringify({ code, password, revokeTokens }),
   });
 
 const wrongResets = (instance: Instance, count: number) =>
@@ -57,7 +57,31 @@ const withResetDone = (
     await run(instance, { token, ownerCookie });
   });
 
-describe("a lost password is reset with the one-use code the server holds, and the reset ends every session and keeps the agent tokens", () => {
+describe("a lost password is reset with the one-use code the server holds, and the reset ends every session and keeps agent tokens by default", () => {
+  it("revokes every agent token when the owner selects revocation during reset", () =>
+    withResetInstance(async (instance) => {
+      const first = await createAgentToken(instance, "library reader", ["read"]);
+      const second = await createAgentToken(instance, "reading companion", ["read"]);
+      assert.equal((await reset(instance, RESET_CODE, NEW_PASSWORD, true)).status, 204);
+      const replies = await Promise.all(
+        [first, second].map((token) => instance.sendWithToken(token.value, "GET", "/api/items")),
+      );
+      assert.deepEqual(
+        replies.map(({ status }) => status),
+        [401, 401],
+      );
+    }));
+
+  it("keeps agent tokens when a reset requesting revocation is refused", () =>
+    withResetInstance(async (instance) => {
+      const token = await createAgentToken(instance, "recovery reader", ["read"]);
+      assert.equal((await reset(instance, "wrong", NEW_PASSWORD, true)).status, 403);
+      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 200);
+      assert.equal((await reset(instance, RESET_CODE)).status, 204);
+      assert.equal((await reset(instance, RESET_CODE, PASSWORD, true)).status, 409);
+      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 200);
+    }));
+
   it("refuses a wrong reset code with 403 wrong-reset-code, leaves the password and the session as they were, and keeps the real code usable", () =>
     withResetInstance(async (instance) => {
       const refused = await reset(instance, `${RESET_CODE}-wrong`);
