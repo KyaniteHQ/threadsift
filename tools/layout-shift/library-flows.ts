@@ -158,6 +158,8 @@ export const changeLook =
       ["open Look settings", () => button(page.locator(opener), "Look settings").click()],
       pick("Text size", "Large"),
       pick("Text width", "Wide"),
+      pick("Hyphenation", "On"),
+      pick("Justification", "On"),
       pick("Density", "Comfortable"),
       pick("Card images", "Off"),
       pick("Theme", "Dark"),
