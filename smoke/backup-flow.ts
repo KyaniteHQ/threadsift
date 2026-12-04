@@ -3,16 +3,15 @@ import { readFile } from "node:fs/promises";
 import { type Page, expect } from "@playwright/test";
 import { z } from "zod";
 
+import {
+  ItemListResponseSchema,
+  ItemPageResponseSchema,
+} from "../src/core/contract/item-route-wire.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { expectFitsPhone, openInstanceSettings } from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
 const EXPORT_WAIT_MS = 90_000;
-
-const ItemIdsSchema = z.object({
-  items: z.array(z.object({ id: z.number().int() })),
-  counts: z.object({ total: z.number().int() }),
-});
 
 const ManifestSchema = z.object({
   format: z.number().int(),
@@ -26,11 +25,18 @@ const sectionButton = (page: Page, name: string) =>
 
 async function savedItemIds(page: Page): Promise<readonly number[]> {
   const read = await page.request.get("/api/items");
-  const { items, counts } = ItemIdsSchema.parse(await read.json());
-
-  expect(items).toHaveLength(counts.total);
-
-  return items.map(({ id }) => id).toSorted((a, b) => a - b);
+  const first = ItemListResponseSchema.parse(await read.json());
+  const ids = first.items.map(({ id }) => id);
+  async function collect(next: string | null): Promise<void> {
+    if (next === null) return;
+    const response = await page.request.get("/api/items", { params: { cursor: next } });
+    const batch = ItemPageResponseSchema.parse(await response.json());
+    ids.push(...batch.items.map(({ id }) => id));
+    await collect(batch.next);
+  }
+  await collect(first.next);
+  expect(ids).toHaveLength(first.counts.total);
+  return ids.toSorted((a, b) => a - b);
 }
 
 const RowIdSchema = z.object({ id: z.number().int() });
