@@ -1,11 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { selectorAt } from "../src/core/contract/highlight-anchor.ts";
-import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
+import { NEWEST_LINE, QUOTE_COMMENT, expectHighlightLine } from "./grid-highlights.ts";
 import { STATUS_POST, STATUS_TITLE } from "./reader-items.ts";
-import { itemDetail, runOnDatabase, savedItem } from "./saved-item.ts";
+import { runOnDatabase, savedItem } from "./saved-item.ts";
 
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
 const README = "room-meter measures the room before you choose a microphone position.";
@@ -31,7 +30,7 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   const pending = page
     .locator("article.it")
     .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
-  await expect(thread.locator(".it-heading .it-title + .it-highlight")).toHaveText(COMMENT);
+  await expectHighlightLine(thread, page.viewportSize()?.width === 360);
   await expect(pending.locator(".it-highlight")).toHaveCount(0);
   const tags = thread.getByRole("list", { name: "Tags" });
   await expect(tags).toBeVisible();
@@ -60,8 +59,8 @@ export async function seedGridCovers(page: Page) {
       title,
       author: "roomtech",
       text: "",
-      total: 1,
-      comments: [comment],
+      total: 2,
+      comments: [comment, { id: "c2", author: "mixtech", body: QUOTE_COMMENT, score: 9 }],
     }),
     digest: {
       title,
@@ -69,7 +68,7 @@ export async function seedGridCovers(page: Page) {
       tags: ["recording", "audio"],
       summary: SUMMARY,
       keyPoints: [COMMENT],
-      keptComments: [comment.id],
+      keptComments: [comment.id, "c2"],
     },
   });
   await savedItem(page.request, {
@@ -101,31 +100,7 @@ export async function seedGridCovers(page: Page) {
       })
       .join("\n"),
   );
-  const detail = await itemDetail(page.request, id);
-  const keep = async (quote: string) => {
-    const response = await page.request.post(`/api/items/${String(id)}/highlights`, {
-      data: {
-        target: { kind: "comment", commentId: comment.id },
-        revision: detail.highlights.revisions.comments,
-        selector: selectorAt(COMMENT, 0, quote.length),
-      },
-    });
-    expect(response.status()).toBe(201);
-    return HighlightResponseSchema.parse(await response.json()).highlight.id;
-  };
-  const older = await keep("A folded ribbon");
-  const newer = await keep(COMMENT);
-  return async () => {
-    await Promise.all(
-      [older, newer].map(async (highlight) => {
-        const removed = await page.request.delete(
-          `/api/items/${String(id)}/highlights/${String(highlight)}`,
-          { headers: { origin: new URL(page.url()).origin } },
-        );
-        expect(removed.status()).toBe(204);
-      }),
-    );
-  };
+  return id;
 }
 
 export async function checkGridCovers(page: Page, failed: number): Promise<void> {
@@ -143,7 +118,7 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
   await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
   const post = items.find((item) => item.digestTitle === STATUS_TITLE);
   if (!thread || !post) throw new Error("Missing thread cover");
-  expect(thread.highlightLine).toBe(COMMENT);
+  expect(thread.highlightLine).toBe(NEWEST_LINE);
   expect(thread.tags).toEqual(["recording", "audio"]);
   expect(thread.summary).toBe(SUMMARY);
   await Promise.all(

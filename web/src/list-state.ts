@@ -24,7 +24,7 @@ export type ListState =
       readonly loadedAt: number;
       readonly query: string;
       readonly next: string | null;
-      readonly more: More;
+      readonly more: More | "reload-failed";
     };
 
 export type Ready = Extract<ListState, { readonly status: "ready" }>;
@@ -207,6 +207,8 @@ export function countsOf(list: Readonly<ListState>): FilterCounts | null {
   return list.status === "loading" ? null : list.counts;
 }
 
-export function failedList(current: ListState): ListState {
+export function failedList(current: ListState, query: string): ListState {
+  if (readFor(current, query)) return { ...current, more: "reload-failed" };
+
   return { status: "failed", known: current.known, counts: countsOf(current) };
 }

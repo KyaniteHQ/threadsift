@@ -10,6 +10,11 @@ import {
   expectTwoLines,
   seedGridCovers,
 } from "./grid-covers.ts";
+import {
+  clearGridHighlights,
+  keepGridHighlights,
+  removeGridHighlights,
+} from "./grid-highlights.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
@@ -23,7 +28,22 @@ const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
 
 export async function gridRows(page: Page): Promise<void> {
-  const removeHighlights = await seedGridCovers(page);
+  const thread = await seedGridCovers(page);
+  const viewport = page.viewportSize();
+  try {
+    await measureGrid(page, thread);
+    await loadLayout(page, { layout: "list", style: "library", images: "off" });
+    await removeGridHighlights(page, thread);
+  } finally {
+    try {
+      await clearGridHighlights(page, thread);
+    } finally {
+      if (viewport !== null) await page.setViewportSize(viewport);
+    }
+  }
+}
+
+async function measureGrid(page: Page, thread: number) {
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
@@ -42,9 +62,10 @@ export async function gridRows(page: Page): Promise<void> {
   });
   await expect.poll(async () => (await itemStatus(page.request, illustrated)).image).not.toBeNull();
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
-  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1680, height: 900 });
   const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
   await loadLayout(page, { layout: "list", style: "library", images: "off" });
+  await keepGridHighlights(page, thread);
   await checkListedDigest(page, false);
   await sequence(["library", "broadsheet", "workbench"], async (style) => {
     await sequence(["on", "off"], async (images) => {
@@ -80,8 +101,6 @@ export async function gridRows(page: Page): Promise<void> {
     });
   });
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
-  await removeHighlights();
-  if (viewport !== null) await page.setViewportSize(viewport);
 }
 
 async function loadLayout(

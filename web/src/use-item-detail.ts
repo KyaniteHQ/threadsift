@@ -108,18 +108,22 @@ function useActions(
 
 type ListControls = Pick<ReaderControls, "forget" | "reloadList">;
 
-export function useItemDetail(id: number, refresh: string, controls: Readonly<ListControls>) {
+export function useItemDetail(
+  id: number,
+  refresh: string,
+  { forget, reloadList }: Readonly<ListControls>,
+) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useRef(0);
 
   const noteEdit = useCallback(() => {
     edits.current += 1;
-    controls.reloadList();
-  }, [controls]);
+    reloadList();
+  }, [reloadList]);
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
-  const gone = useEffectEvent(controls.forget);
+  const gone = useEffectEvent(forget);
 
   useEffect(() => {
     let current = true;

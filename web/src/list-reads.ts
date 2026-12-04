@@ -62,7 +62,7 @@ function useListRead(
       if (signal.aborted) return;
 
       if (answer === null) {
-        setList(failedList);
+        setList((current) => failedList(current, asked));
       } else {
         setList((current) => loaded(current, { ...answer, query: asked }));
       }
