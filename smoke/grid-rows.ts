@@ -12,6 +12,11 @@ import {
   expectTwoLines,
   seedGridCovers,
 } from "./grid-covers.ts";
+import {
+  clearGridHighlights,
+  keepGridHighlights,
+  removeGridHighlights,
+} from "./grid-highlights.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
@@ -28,7 +33,20 @@ const LONG_TITLE =
 type CardSettings = Pick<Settings, "layout" | "style" | "images">;
 
 export async function gridRows(page: Page): Promise<void> {
-  await seedGridCovers(page);
+  const thread = await seedGridCovers(page);
+  const viewport = page.viewportSize();
+  try {
+    await measureGrid(page, thread);
+  } finally {
+    try {
+      await clearGridHighlights(page, thread);
+    } finally {
+      if (viewport !== null) await page.setViewportSize(viewport);
+    }
+  }
+}
+
+async function measureGrid(page: Page, thread: number) {
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
@@ -47,7 +65,7 @@ export async function gridRows(page: Page): Promise<void> {
   });
   await expect.poll(async () => (await itemStatus(page.request, illustrated)).image).not.toBeNull();
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
-  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1680, height: 900 });
   const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
   const loads: (CardSettings & { pictures: string[] })[] = [];
   const record = (request: Request) => {
@@ -71,51 +89,58 @@ export async function gridRows(page: Page): Promise<void> {
     return pictures;
   };
   page.on("request", record);
-  await sequence(["off", "on"] as const, async (images) => {
-    const pictures = await loadLayout({ layout: "list", style: "library", images });
-    await checkListedDigest(page, false);
-    await expectPictureRequests(page, pictures, images, illustrated);
-  });
-  await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
-    await sequence(["on", "off"] as const, async (images) => {
-      const pictures = await loadLayout({ layout: "grid", style, images });
-      await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
-      const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
-      await expect(long).toBeVisible();
-      await expect(page.locator(".it-title").getByText("Rehearsal", { exact: true })).toBeVisible();
-      await expect(page.locator("article.it").filter({ has: long }).locator("img")).toHaveCount(
-        images === "on" ? 1 : 0,
-      );
-      await expect(
-        page
-          .locator(`article[data-key="${String(failed)}"]`)
-          .getByRole("button", { name: /Try again/u }),
-      ).toBeVisible();
-      if (images === "on" && style === "library") await checkGridCovers(page, failed);
-      await page.evaluate(() => document.fonts.ready);
-      await sequence(VIEWPORTS, async ({ width, bands }) => {
-        await page.setViewportSize({ width, height: 900 });
-        await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
-        await checkListedDigest(page, images === "off");
-        const { rows, gap } = await measureRowEdges(page, {
-          illustrated,
-          short,
-          failed,
-          width,
-          pictures: images === "on",
-        });
-        measurements.push([style, images, width, rows, gap].join(","));
-      });
+  try {
+    await sequence(["off", "on"] as const, async (images) => {
+      const pictures = await loadLayout({ layout: "list", style: "library", images });
       await expectPictureRequests(page, pictures, images, illustrated);
+      if (images === "off") await keepGridHighlights(page, thread);
+      await checkListedDigest(page, false);
     });
-  });
-  page.off("request", record);
+    await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
+      await sequence(["on", "off"] as const, async (images) => {
+        const pictures = await loadLayout({ layout: "grid", style, images });
+        await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
+        const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
+        await expect(long).toBeVisible();
+        await expect(
+          page.locator(".it-title").getByText("Rehearsal", { exact: true }),
+        ).toBeVisible();
+        await expect(page.locator("article.it").filter({ has: long }).locator("img")).toHaveCount(
+          images === "on" ? 1 : 0,
+        );
+        await expect(
+          page
+            .locator(`article[data-key="${String(failed)}"]`)
+            .getByRole("button", { name: /Try again/u }),
+        ).toBeVisible();
+        if (images === "on" && style === "library") await checkGridCovers(page, failed);
+        await page.evaluate(() => document.fonts.ready);
+        await sequence(VIEWPORTS, async ({ width, bands }) => {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
+          await checkListedDigest(page, images === "off");
+          const { rows, gap } = await measureRowEdges(page, {
+            illustrated,
+            short,
+            failed,
+            width,
+            pictures: images === "on",
+          });
+          measurements.push([style, images, width, rows, gap].join(","));
+        });
+        await expectPictureRequests(page, pictures, images, illustrated);
+      });
+    });
+  } finally {
+    page.off("request", record);
+  }
   await writeFile(
     test.info().outputPath("card-picture-requests.jsonl"),
     loads.map((load) => JSON.stringify(load)).join("\n"),
   );
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
-  if (viewport !== null) await page.setViewportSize(viewport);
+  await loadLayout({ layout: "list", style: "library", images: "off" });
+  await removeGridHighlights(page, thread);
 }
 
 async function expectPictureRequests(

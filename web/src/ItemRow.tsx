@@ -109,21 +109,28 @@ function RowTitle({
   const title = item.digestTitle ?? item.title;
 
   return (
-    <SharedTitle>
-      <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
-        <a
-          ref={link}
-          id={ids.open}
-          className="it-open"
-          aria-labelledby={linkName(ids)}
-          href={itemPath(item.id)}
-          aria-current={isOpen ? "true" : undefined}
-          onClick={choose}
-        >
-          {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
-        </a>
-      </h2>
-    </SharedTitle>
+    <div className="it-heading">
+      <SharedTitle>
+        <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
+          <a
+            ref={link}
+            id={ids.open}
+            className="it-open"
+            aria-labelledby={linkName(ids)}
+            href={itemPath(item.id)}
+            aria-current={isOpen ? "true" : undefined}
+            onClick={choose}
+          >
+            {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
+          </a>
+        </h2>
+      </SharedTitle>
+      {item.highlightLine !== null && (
+        <p className="it-highlight" dir="auto">
+          {item.highlightLine}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -110,7 +110,7 @@ export function Reader({
   tryAgain: RetryOpened;
 }>) {
   usePageName(item.digestTitle ?? item.title ?? "");
-  const { state, actions } = useItemDetail(item.id, refreshKey(item), controls.forget);
+  const { state, actions } = useItemDetail(item.id, refreshKey(item), controls);
   const column = useSideColumn(look.reader, item, state);
 
   return (
