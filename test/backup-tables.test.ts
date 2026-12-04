@@ -12,6 +12,7 @@ import { openMigrated } from "./instance-database.ts";
 
 type ExclusionReason =
   | "login-data"
+  | "instance-look"
   | "secret"
   | "provider-choice"
   | "work-in-flight"
@@ -22,6 +23,7 @@ type ExclusionReason =
   | "names-the-database";
 
 const EXCLUDED_TABLES = {
+  instance_look: "instance-look",
   vault_settings: "secret",
   mirror_notes: "derived",
   mirror_files: "derived",

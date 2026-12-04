@@ -87,6 +87,13 @@ async function loadLayout(
   page: Page,
   settings: Readonly<{ layout: string; style: string; images: string }>,
 ) {
+  expect(
+    (
+      await page.request.patch("/api/settings/look", {
+        data: { style: settings.style, font: settings.style, images: settings.images },
+      })
+    ).ok(),
+  ).toBe(true);
   await page.evaluate(
     ([key, value]) => {
       localStorage.setItem(key, value);

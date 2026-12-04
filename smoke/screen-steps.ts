@@ -12,7 +12,7 @@ export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await test.step("Grid cards share their row height, title position and footer edge at four widths, with and without pictures", () =>
     gridRows(page));
   await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
-    styleChoices(page));
+    styleChoices(page, browser));
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);

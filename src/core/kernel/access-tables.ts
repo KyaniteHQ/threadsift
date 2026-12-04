@@ -53,3 +53,8 @@ export const throttles = sqliteTable("throttles", {
 });
 
 export type AgentTokenRow = typeof agentTokens.$inferSelect;
+
+export const instanceLook = sqliteTable("instance_look", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});

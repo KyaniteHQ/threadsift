@@ -195,7 +195,7 @@ The Reader that opens over the Grid from 1080px wide. Its expand button opens th
 _Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Density, Accent and Card images.
+The settings that change only appearance: Style, Font, Text size, Text width, Density, Accent and Card images. The Instance shares these choices across signed-in browsers except for Text size, which each browser keeps.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -203,5 +203,5 @@ One of three materials for the same components: Library, Broadsheet or Workbench
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that returns every Look setting to its default and preserves Layout and Theme.
+The action that resets the shared Look settings for every signed-in browser and Text size in the browser where it is pressed. It preserves Layout and Theme.
 _Avoid_: Reset settings, restore defaults

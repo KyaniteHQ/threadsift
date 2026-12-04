@@ -92,6 +92,7 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
 |---|---|
 | `owner` | The owner's password hash, one row. |
 | `sessions` | One row per session, keyed by the session's digest. |
+| `instance_look` | Theme and the shared Look settings, one row per setting. Export and Restore leave them on the destination Instance so importing a library preserves its owner’s appearance choices. |
 | `database_identity` | One row with a random value that the migration that creates the table writes, so each database has its own. It names the database to the web app's browser storage (`GET /api/session`). An Export leaves it out, and a Restore writes a new value when it finishes (`finishUnit`). |
 | `agent_tokens` | One row per agent token: digest, scopes and Daily budget. |
 | `spent_reset_codes` | The digests of used reset codes. |

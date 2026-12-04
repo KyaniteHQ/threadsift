@@ -13,8 +13,10 @@ import { useSessionView } from "./use-session-view.ts";
 export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
   const { path, navigate, replace, openItem, leave, closeItem } = usePath();
 
-  const { ref, attributes, ...look } = useRoot(closeItem, settings, path);
   const { view, database, ...session } = useSessionView();
+
+  const ownerDatabase = view.state === "signed-in" ? view.database : null;
+  const { ref, attributes, ...look } = useRoot(closeItem, settings, path, ownerDatabase);
 
   const route = useMemo(
     () => ({ path, openId: itemIdOf(path), navigate, replace, openItem, leave }),

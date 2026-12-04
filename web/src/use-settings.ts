@@ -22,8 +22,10 @@ import {
   rootAttributes,
   serialize,
 } from "../../design/system/settings.ts";
+import { SHARED_LOOK } from "../../src/core/contract/look-contract.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { MATCH_SYSTEM_NOTES } from "./text.ts";
+import { useInstanceLook } from "./use-instance-look.ts";
 import { useTicket } from "./use-ticket.ts";
 
 function readStorage(): string | null {
@@ -175,7 +177,28 @@ function usePageLook(settings: Settings) {
   return { themeNote, attributes };
 }
 
-export function useSettings(onLayoutChange: () => void, initial: Settings) {
+function useCommitChoice(
+  base: () => Settings,
+  apply: (next: Settings) => void,
+  save: (values: Readonly<Record<string, string>>) => void,
+) {
+  return useCallback(
+    (key: SettingKey, id: string) => {
+      const next = choose(base(), key, id);
+      apply(next);
+      const row = SHARED_LOOK.find((setting) => setting.key === key);
+      const option = row?.options.find((choice) => choice.id === id);
+      if (option) save("writes" in option ? { ...option.writes, [key]: id } : { [key]: id });
+    },
+    [apply, base, save],
+  );
+}
+
+export function useSettings(
+  onLayoutChange: () => void,
+  initial: Settings,
+  database: string | null,
+) {
   const { fontPick, cancelPick, pickFont } = useFontChoice();
   const { settings, adopt, base } = useShownSettings(initial, onLayoutChange, cancelPick);
   const { themeNote, attributes } = usePageLook(settings);
@@ -189,25 +212,30 @@ export function useSettings(onLayoutChange: () => void, initial: Settings) {
     [adopt],
   );
 
+  const save = useInstanceLook(database, base, apply);
+  const commit = useCommitChoice(base, apply, save);
   const pick = useCallback(
     (key: SettingKey, id: string) => {
-      const next = choose(base(), key, id);
       if (key === "font") {
-        void pickFont(next.font, () => {
-          apply(choose(base(), key, id));
+        void pickFont(choose(base(), key, id).font, () => {
+          commit(key, id);
         });
       } else {
         if (key === "style") cancelPick();
-        apply(next);
+        commit(key, id);
       }
     },
-    [apply, base, cancelPick, pickFont],
+    [base, cancelPick, commit, pickFont],
   );
 
   const reset = useCallback(() => {
     cancelPick();
-    apply(resetLook(base()));
-  }, [apply, base, cancelPick]);
+    const next = resetLook(base());
+    apply(next);
+    save(
+      Object.fromEntries(SHARED_LOOK.filter((row) => row.look).map(({ key }) => [key, next[key]])),
+    );
+  }, [apply, base, cancelPick, save]);
 
   return { settings, fontPick, themeNote, attributes, pick, reset };
 }

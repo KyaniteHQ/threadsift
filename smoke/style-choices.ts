@@ -1,7 +1,8 @@
-import { expect, type CDPSession, type Page } from "@playwright/test";
+import { expect, type Browser, type CDPSession, type Page } from "@playwright/test";
 
 import { SETTINGS } from "../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
+import { sharedLook } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { SLOW_4G } from "./layout-shift-flow.ts";
 import { pickLayout } from "./screen-checks.ts";
@@ -14,9 +15,16 @@ async function drawnFaces(session: CDPSession, selector: string): Promise<string
   return fonts.filter((face) => face.isCustomFont).map((face) => face.familyName);
 }
 
-export async function styleChoices(page: Page): Promise<void> {
+export async function styleChoices(page: Page, browser: Browser): Promise<void> {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
+  expect(
+    (
+      await page.request.patch("/api/settings/look", {
+        data: { ...sharedLook(DEFAULTS), accent: "rust" },
+      })
+    ).ok(),
+  ).toBe(true);
   await page.goto("/");
   const root = page.locator(".app").first();
   await sequence(
@@ -160,6 +168,22 @@ export async function styleChoices(page: Page): Promise<void> {
   }
   await check("broadsheet", "library", "Source Serif 4", "Schibsted Grotesk");
   await check("workbench", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  await context.addCookies(await page.context().cookies());
+  const second = await context.newPage();
+  const other = second.locator(".app").first();
+  await second.goto("/");
+  await second.reload();
+  await expect(other).toHaveAttribute("data-style", "workbench");
+  await expect(other).toHaveAttribute("data-accent", "cobalt");
+  await expect(other).toHaveAttribute("data-theme", "sepia");
+  await expect(other).toHaveAttribute("data-layout", "list");
+  await expect(other).toHaveAttribute("data-size", "medium");
+  await second.getByRole("button", { name: "Look settings" }).first().click();
+  await second
+    .getByRole("radiogroup", { name: "Text size" })
+    .getByRole("radio", { name: "Small" })
+    .check();
   await page.reload();
   await expect(root).toHaveAttribute("data-style", "workbench");
   await expect(root).toHaveAttribute("data-font", "broadsheet");
@@ -180,6 +204,12 @@ export async function styleChoices(page: Page): Promise<void> {
   await expectReset();
   await page.reload();
   await expectReset();
+  await second.reload();
+  await expect(other).toHaveAttribute("data-style", "library");
+  await expect(other).toHaveAttribute("data-accent", "moss");
+  await expect(other).toHaveAttribute("data-theme", "sepia");
+  await expect(other).toHaveAttribute("data-size", "small");
+  await context.close();
   await opener.click();
   await panel.getByRole("radio", { name: "Light", exact: true }).check();
   await page.keyboard.press("Escape");
