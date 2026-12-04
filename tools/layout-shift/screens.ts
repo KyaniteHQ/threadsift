@@ -118,9 +118,40 @@ function lookChoices(item: ItemPath): Screen[] {
   });
 }
 
+function storedGrid(density: Settings["density"]): Screen {
+  return {
+    ...screen("grid", "/", `library stored Density ${density}`),
+    storageState: stateOf("grid", { ...DEFAULTS, layout: "grid", density }),
+  };
+}
+
+const gridLoads = (): Screen[] => [
+  storedGrid("compact"),
+  storedGrid("comfortable"),
+  {
+    ...screen("grid", "/", "library, stored Density differs from the Instance"),
+    storageState: stateOf(
+      "grid",
+      { ...DEFAULTS, layout: "grid" },
+      signedIn,
+      choose(DEFAULTS, "density", "comfortable"),
+    ),
+    ready: async (page) => {
+      await loaded(page);
+      await page.locator('.app[data-density="comfortable"] .items article.it').first().waitFor();
+      const columns = page.viewportSize()?.width === WIDTHS.desktop[0] ? 3 : 1;
+      await page.waitForFunction((expected) => {
+        const cards = Array.from(document.querySelectorAll(".items article.it"));
+        const top = cards[0]?.getBoundingClientRect().top;
+        return cards.filter((card) => card.getBoundingClientRect().top === top).length === expected;
+      }, columns);
+    },
+  },
+];
+
 const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/", "library"),
-  screen("grid", "/", "library"),
+  ...gridLoads(),
   screen("list", item("four-bay"), "Reader, Reddit thread"),
   screen("list", item("ups"), "Reader, article with a picture"),
   screen("list", item("local-first"), "Reader, X post"),
