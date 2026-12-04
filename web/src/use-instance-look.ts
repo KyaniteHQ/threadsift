@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook, type LookValues, sharedKeys } from "../../src/core/contract/look-contract.ts";
+import { READ_DEADLINE_MS } from "./calls.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
 import {
   cachedValues,
@@ -10,7 +11,6 @@ import {
   pendingLookPrefix,
   readCache,
 } from "./look-storage.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 function changesDuringRead(database: string, signal: AbortSignal) {
   const picked = new Set<string>();
@@ -31,7 +31,7 @@ function changesDuringRead(database: string, signal: AbortSignal) {
   return { start, picked };
 }
 
-function sender(
+async function send(
   database: string,
   memory: Readonly<Pick<Map<string, LookValues>, "entries" | "delete">>,
   signal: AbortSignal,
@@ -49,12 +49,9 @@ function sender(
       } catch {}
     }, Promise.resolve());
   }
-  return async function send() {
-    if ("locks" in navigator) {
-      const wait = AbortSignal.any([signal, AbortSignal.timeout(DATABASE_WRITE_DEADLINE_MS)]);
-      await navigator.locks.request(database + ".look", { signal: wait }, flush);
-    } else await flush();
-  };
+  if ("locks" in navigator) {
+    await navigator.locks.request(database + ".look", { signal }, flush);
+  } else await flush();
 }
 
 function synchronize(
@@ -63,18 +60,18 @@ function synchronize(
   signal: AbortSignal,
   ready: () => void,
 ) {
+  const startup = AbortSignal.any([signal, AbortSignal.timeout(READ_DEADLINE_MS)]);
   const { start, picked } = changesDuringRead(database, signal);
   const memory = new Map<string, LookValues>();
-  const send = sender(database, memory, signal);
   async function load() {
-    await send();
-    const stored = await readLook(signal);
+    await send(database, memory, startup);
+    const stored = await readLook(startup);
     const seed = knownLook(start);
     const values = sharedKeys.some((key) => seed[key] !== undefined && !Object.hasOwn(stored, key))
-      ? await initializeLook(seed, signal)
+      ? await initializeLook(seed, startup)
       : knownLook(stored);
     const current = cachedValues(readCache());
-    if (!signal.aborted)
+    if (!startup.aborted)
       adopt(
         Object.fromEntries(
           sharedKeys
@@ -98,7 +95,7 @@ function synchronize(
     } catch {
       memory.set(entry.name, values);
     }
-    queue = queue.then(send).catch(() => {});
+    queue = queue.then(() => send(database, memory, signal)).catch(() => {});
   };
 }
 
