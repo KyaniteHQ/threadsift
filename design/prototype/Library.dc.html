@@ -245,7 +245,7 @@ body { margin: 0; }
 </article>
 </sc-for>
 <sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><div class="noresults"><button type="button" class="btn" onClick="{{clearAll}}">{{clearLabel}}</button></div></sc-if>
-<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><div class="empty"><svg class="ic ic-xl" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2.5-7h11l2.5 7"></path><path d="M4 13v5h16v-5h-5a3 3 0 0 1-6 0z"></path></svg><h2>No items yet</h2><p>Paste a link and press Add.</p></div></sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><div class="empty"><h2>No items yet</h2><p>Paste a link to keep it for reading. Digests need a provider.</p><a class="fl-link" href="/settings#ai">AI settings</a></div></sc-if>
 </div>
 </div>
 

@@ -168,13 +168,21 @@ async function layoutToggle(page: Page): Promise<void> {
   await pickLayout(page, LIST, "list");
 }
 
+async function expectFirstRun(page: Page): Promise<void> {
+  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
+  await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
+  await expect(page.getByRole("link", { name: "AI settings" })).toHaveAttribute(
+    "href",
+    "/settings#ai",
+  );
+}
+
 export async function emptyLibraryLayout(page: Page): Promise<void> {
   await page.goto("/");
   await expect(layoutGroup(page)).toBeVisible();
-  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
-  await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
+  await expectFirstRun(page);
   await pickLayout(page, GRID, "grid");
-  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
+  await expectFirstRun(page);
   await pickLayout(page, LIST, "list");
   await emptyScreensStayPut(page);
 }

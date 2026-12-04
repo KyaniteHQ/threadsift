@@ -66,6 +66,16 @@ export const XApiLimitsInputSchema = z
 
 export type XApiLimits = z.infer<typeof XApiLimitsInputSchema>;
 
+export const XApiLimitsWriteSchema = XApiLimitsInputSchema.safeExtend({
+  previous: XApiLimitsInputSchema.optional(),
+});
+
+export type XApiLimitsWrite = z.infer<typeof XApiLimitsWriteSchema>;
+
+export function maxSpendBefore(limitMicros: number, worstMicros: number): number {
+  return limitMicros - worstMicros;
+}
+
 export const XApiSpendSchema = z.object({
   day: z.iso.date(),
   micros: WholeCount,
@@ -84,6 +94,11 @@ export const XApiSettingsViewSchema = z.object({
 });
 
 export type XApiSettingsView = z.infer<typeof XApiSettingsViewSchema>;
+
+export const XApiLimitsConflictSchema = z.object({
+  reason: z.literal("limits-changed"),
+  settings: XApiSettingsViewSchema,
+});
 
 export const X_API_REFUSALS = [
   "secret-missing",

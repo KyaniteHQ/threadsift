@@ -52,8 +52,13 @@ export function jobIsOpen(id: number | SQLWrapper): SQL {
 }
 
 export function hasOpenJob(kind?: JobKind, itemId: Readonly<SQLWrapper> = sql`${items.id}`) {
-  const kinds = kind === undefined ? ITEM_JOB_KINDS : [kind];
+  return openJobsOfKinds(kind === undefined ? ITEM_JOB_KINDS : [kind], itemId);
+}
 
+export function openJobsOfKinds(
+  kinds: readonly JobKind[],
+  itemId: Readonly<SQLWrapper> = sql`${items.id}`,
+) {
   return sql`(select 1 from ${jobs} as open_jobs where ${openJobs.itemId} = ${itemId} and ${jobOpen(openJobs.state)} and ${openJobs.kind} in (${sql.join(
     kinds.map((each) => sql`${each}`),
     sql`, `,

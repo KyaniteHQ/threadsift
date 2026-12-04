@@ -3,7 +3,7 @@ import { Icon } from "./Icon.tsx";
 import { bylineHandle, keptBarStyle, stripParts } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { SavedTime } from "./SavedTime.tsx";
-import { starsLabel } from "./text.ts";
+import { processingTitle, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
 
@@ -35,7 +35,12 @@ export function KeptBar({ item }: Readonly<{ item: Item }>) {
 export function KeptStrip({ item, id }: Readonly<{ item: Item; id: string }>) {
   return (
     <p id={id} className="it-src">
-      {item.status === "processing" ? <Icon name="spin" className="ic ic-s proc-ic spin" /> : null}
+      {item.status === "processing" ? (
+        <>
+          <Icon name="spin" className="ic ic-s proc-ic spin" />
+          <span className="vh">{processingTitle(item)}</span>
+        </>
+      ) : null}
       {keyed(stripParts(item)).map(({ key, text }) => (
         <span key={key}>{text}</span>
       ))}
