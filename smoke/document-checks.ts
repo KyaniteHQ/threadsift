@@ -10,6 +10,7 @@ const NO_INDEX = "noindex, nofollow";
 const ANSWERS = [
   { address: "/", status: 200 },
   { address: "/log", status: 200 },
+  { address: "/font-licenses.txt", status: 200 },
   { address: "/manifest.webmanifest", status: 200 },
   { address: "/api/session", status: 200 },
   { address: "/api/items", status: 401 },
@@ -119,6 +120,18 @@ export async function expectAnswerHeaders(page: Page): Promise<void> {
   const manifest = ManifestIconsSchema.parse(
     await answers.find(({ address }) => address === "/manifest.webmanifest")?.response.json(),
   );
+  const notices = await answers
+    .find(({ address }) => address === "/font-licenses.txt")
+    ?.response.text();
+  for (const family of [
+    "schibsted-grotesk",
+    "commit-mono",
+    "source-serif-4",
+    "atkinson-hyperlegible-next",
+    "atkinson-hyperlegible-mono",
+  ]) {
+    expect(notices).toContain(`/${family}\n`);
+  }
   const linked = pageIcons(document);
 
   expect(

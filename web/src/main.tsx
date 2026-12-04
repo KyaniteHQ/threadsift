@@ -24,10 +24,11 @@ import "./related.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { prepareFont } from "../../design/system/font-faces.ts";
 import { App } from "./App.tsx";
 import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
 import { currentPath } from "./routing.ts";
-import { preloadFont, storedSettings } from "./use-settings.ts";
+import { storedSettings } from "./use-settings.ts";
 
 const container = document.querySelector("#root");
 
@@ -37,7 +38,7 @@ if (container === null) {
 
 const settings = storedSettings();
 
-preloadFont(settings.font);
+void prepareFont(settings.font);
 preloadEntry(currentPath(), settings, container.clientWidth);
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);

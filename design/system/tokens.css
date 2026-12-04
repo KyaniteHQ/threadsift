@@ -149,9 +149,6 @@
 @font-face { font-family: 'Source Serif 4 Fallback'; src: local('Noto Serif'), local('NotoSerif-Regular'); size-adjust: 94.5%; ascent-override: 109.63%; descent-override: 35.45%; line-gap-override: 0%; }
 @font-face { font-family: 'Mono Fallback'; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono'); font-weight: 100 900; size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
 
-@font-face { font-family: 'Atkinson Next Fallback'; src: local('Arial'), local('Liberation Sans'), local('Arimo'); size-adjust: 99.37%; ascent-override: 99.02%; descent-override: 31.8%; line-gap-override: 0%; }
-@font-face { font-family: 'Atkinson Mono Fallback'; src: local('Menlo'), local('DejaVu Sans Mono'); font-weight: 200 800; size-adjust: 104.98%; ascent-override: 93.73%; descent-override: 30.1%; line-gap-override: 0%; }
-
 /* The look ------------------------------------------------------------ */
 
 /* plain: library */
@@ -185,12 +182,11 @@
   --f-ui: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 700; --dw-soft: 500; --dz: 0.92; --dws: 0em; --dls: -0.02em;
 }
-
 [data-font="atkinson"] {
-  --f-display: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', 'Atkinson Next Fallback', system-ui, sans-serif;
-  --f-ui: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', 'Atkinson Next Fallback', system-ui, sans-serif;
-  --f-read: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', 'Atkinson Next Fallback', system-ui, sans-serif;
-  --f-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', 'Atkinson Mono Fallback', ui-monospace, monospace;
+  --f-display: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-ui: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-read: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
   --dw: 650; --dw-strong: 750; --cw: 0.49; --dws: 0em; --dls: -0.01em;
 }
 

@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import manifest from "./package.json" with { type: "json" };
 import { themeScriptPlugin } from "./tools/theme-script.ts";
 import { workerHeadersPlugin } from "./tools/worker-headers.ts";
 
@@ -15,11 +18,33 @@ export default defineConfig({
     themeScriptPlugin(),
     workerHeadersPlugin(),
     {
+      name: "threadsift-font-licenses",
+      generateBundle() {
+        const notices = Object.keys(manifest.devDependencies)
+          .filter(
+            (name) => name.startsWith("@fontsource/") || name.startsWith("@fontsource-variable/"),
+          )
+          .map((name) => {
+            const license = readFileSync(new URL(import.meta.resolve(`${name}/LICENSE`)), "utf8");
+            return `${name}\n\n${license}`;
+          });
+        this.emitFile({
+          type: "asset",
+          fileName: "font-licenses.txt",
+          source: notices.join("\n\n"),
+        });
+      },
+    },
+    {
       name: "threadsift-atkinson-font-display",
       enforce: "pre",
       transform: {
         filter: { id: /\/@fontsource-variable\/atkinson-hyperlegible-(?:next|mono)\/[^/]+\.css$/u },
-        handler: (css) => css.replaceAll("font-display: swap", "font-display: optional"),
+        handler(css, id) {
+          const optional = css.replaceAll(/font-display:\s*swap\b/gu, "font-display: optional");
+          if (optional === css) throw new Error(`No font-display: swap declaration in ${id}`);
+          return optional;
+        },
       },
     },
   ],
