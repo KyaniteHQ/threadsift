@@ -1,9 +1,18 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type CDPSession, type Page } from "@playwright/test";
 
 import { SETTINGS } from "../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { SLOW_4G } from "./layout-shift-flow.ts";
 import { pickLayout } from "./screen-checks.ts";
+
+async function drawnFaces(session: CDPSession, selector: string): Promise<string[]> {
+  const { root } = await session.send("DOM.getDocument");
+  const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+
+  return fonts.filter((face) => face.isCustomFont).map((face) => face.familyName);
+}
 
 export async function styleChoices(page: Page): Promise<void> {
   const errors: Error[] = [];
@@ -131,6 +140,24 @@ export async function styleChoices(page: Page): Promise<void> {
     await expect(root).toHaveAttribute("data-accent", "cobalt");
     await expectMaterial();
   };
+  await expect(font.getByRole("option")).toHaveCount(4);
+  const network = await page.context().newCDPSession(page);
+  try {
+    await network.send("DOM.enable");
+    await network.send("CSS.enable");
+    await network.send("Network.enable");
+    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await network.send("Network.emulateNetworkConditions", SLOW_4G);
+    await check("workbench", "atkinson", "Schibsted Grotesk", "Atkinson Hyperlegible Next");
+    await expect
+      .poll(() => drawnFaces(network, ".st-sample p"))
+      .toContain("Atkinson Hyperlegible Next");
+    await expect
+      .poll(() => drawnFaces(network, ".it-strip .it-src span"))
+      .toContain("Atkinson Hyperlegible Mono ExtraLight");
+  } finally {
+    await network.detach();
+  }
   await check("broadsheet", "library", "Source Serif 4", "Schibsted Grotesk");
   await check("workbench", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
   await page.reload();

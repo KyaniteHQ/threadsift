@@ -56,7 +56,7 @@ function Footer({ noteId, reset }: Readonly<{ noteId: string; reset: () => void 
 }
 
 export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: PanelState }>) {
-  const { settings, themeNote, narrow: modal, pick: choose, reset } = look;
+  const { settings, themeNote, fontPick, narrow: modal, pick: choose, reset } = look;
   const idBase = useId();
   const panelId = `${idBase}-panel`;
   const titleId = `${idBase}-title`;
@@ -82,6 +82,7 @@ export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: 
           <div className="st-body">
             <SettingsRows
               settings={settings}
+              fontPick={fontPick}
               themeNote={themeNote}
               idBase={idBase}
               choose={choose}

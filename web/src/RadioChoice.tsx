@@ -10,6 +10,7 @@ export function RadioChoice<Value>({
   disabled,
   inputValue,
   focusKey,
+  describedBy,
   pick,
 }: Readonly<{
   id: string;
@@ -21,6 +22,7 @@ export function RadioChoice<Value>({
   disabled?: boolean;
   inputValue?: string;
   focusKey?: string;
+  describedBy?: string | undefined;
   pick: (value: Value) => void;
 }>) {
   const choose = useCallback(() => {
@@ -38,6 +40,7 @@ export function RadioChoice<Value>({
         data-focus-key={focusKey}
         checked={checked}
         disabled={disabled}
+        aria-describedby={describedBy}
         aria-disabled={busy || undefined}
         onChange={choose}
       />

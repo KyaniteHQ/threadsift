@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import { useBands } from "./bands.ts";
 import { type ReaderPlace, readerPlaceOf } from "./reader-place.ts";
-import { useSettings } from "./use-settings.ts";
+import { type FontPick, useSettings } from "./use-settings.ts";
 
 export interface Look {
   readonly phone: boolean;
@@ -12,6 +12,7 @@ export interface Look {
   readonly expand: () => void;
   readonly reader: ReaderPlace;
   readonly settings: Settings;
+  readonly fontPick: FontPick;
   readonly themeNote: string | null;
   readonly pick: (key: SettingKey, id: string) => void;
   readonly reset: () => void;

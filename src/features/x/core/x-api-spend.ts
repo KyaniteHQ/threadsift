@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { DAY_MS } from "../../../core/contract/time-units.ts";
-import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
+import { maxSpendBefore, type XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { xApiItemSpend, xApiSpend } from "../../../core/kernel/schema.ts";
@@ -61,11 +61,11 @@ function itemMicros(item: Readonly<ItemLimit>, day: string) {
 
 function roomFor(reservation: Readonly<Reservation>, dayLimitMicros: number) {
   const { day, worstMicros, item } = reservation;
-  const dayRoom = sql`${dayMicros(day)} + ${worstMicros} <= ${dayLimitMicros}`;
+  const dayRoom = sql`${dayMicros(day)} <= ${maxSpendBefore(dayLimitMicros, worstMicros)}`;
 
   return item === null
     ? dayRoom
-    : sql`${dayRoom} and ${itemMicros(item, day)} + ${worstMicros} <= ${item.limitMicros}`;
+    : sql`${dayRoom} and ${itemMicros(item, day)} <= ${maxSpendBefore(item.limitMicros, worstMicros)}`;
 }
 
 export function reserved(

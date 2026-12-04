@@ -19,7 +19,7 @@ interface InputKind {
   readonly autoComplete: string;
   readonly mono?: true;
   readonly maxLength?: number | undefined;
-  readonly inputMode?: "numeric" | undefined;
+  readonly inputMode?: "numeric" | "decimal" | undefined;
   readonly placeholder?: string | undefined;
 }
 

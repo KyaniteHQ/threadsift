@@ -136,6 +136,11 @@ describe("a Restore of an Export that took several slices brings the library bac
       const long = firstLongText(library);
 
       assert.equal((await target.detail(long.id)).postText, long.text);
+      const page = await target.read("GET", "/api/items", ItemListResponseSchema);
+      assert.equal(
+        page.items.find(({ id }) => id === long.id)?.excerpt,
+        "A long sentence that comes before the passage and fills the stored context. quartz seam A long sentence that comes after the passage and fills the stored context.",
+      );
       assert.equal((await listed(target)).body, (await listed(source)).body);
     });
 

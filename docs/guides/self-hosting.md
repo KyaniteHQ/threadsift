@@ -28,14 +28,14 @@ The [package page](https://github.com/KyaniteHQ/threadsift/pkgs/container/thread
 
 ## Keep the secret key
 
-`THREADSIFT_SECRET_KEY` in `~/threadsift.env` is 32 random bytes written as 64 hex characters. The app encrypts the secrets you save in Settings with it: a Provider's API key, the GitHub token, the Grok Bot key, the Vault mirror's token and the Reddit session. The app also encrypts the X API Bearer token with the key. Settings has no field for that token, and `PUT /api/settings/x-api` saves it. Without the key, Settings cannot save an API key.
+`THREADSIFT_SECRET_KEY` in `~/threadsift.env` is 32 random bytes written as 64 hex characters. The app encrypts the secrets you save in Settings with it: a Provider's API key, the GitHub token, the Grok Bot key, the Vault mirror's token and the Reddit session. The app also encrypts the X API Bearer token with the key. Save that token in Settings, X posts. Without the key, Settings cannot save an API key.
 
 Back up the file, and pass it with `--env-file` on every run.
 
 When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the keys it saved before. You can recover in two ways:
 
 - Put the original key back. The keys saved under it become readable again.
-- With a valid key set, save each key again in Settings. Save the X API Bearer token again with `PUT /api/settings/x-api`. Each new save replaces the unreadable key. A key saved under a replacement opens only with that replacement, so after you put the original key back, enter those keys again.
+- With a valid key set, save each key again in Settings. Replace the paid X API Bearer token under X posts. Each new save replaces the unreadable key. A key saved under a replacement opens only with that replacement, so after you put the original key back, enter those keys again.
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 

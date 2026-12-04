@@ -1,0 +1,43 @@
+import { useCallback } from "react";
+
+import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
+import { useActionFlow, runningAction, type RunAction } from "./use-settings-action.ts";
+import type { useXSettings } from "./use-x-settings.ts";
+import { X_API_TEXT as copy } from "./x-api-text.ts";
+import { saveXReader, type XSectionView } from "./x-api.ts";
+import { X_TEXT } from "./x-text.ts";
+
+export type XAction = "reader" | "save" | "remove" | "verify" | "limits";
+
+export interface XControls extends Pick<
+  ReturnType<typeof useXSettings>,
+  "patch" | "refreshReader" | "reload"
+> {
+  readonly view: XSectionView;
+  readonly run: RunAction<XAction>;
+  readonly running: XAction | null;
+}
+
+const FAILED = {
+  reader: X_TEXT.failed,
+  save: copy.saveUnconfirmed,
+  remove: copy.failed,
+  verify: copy.failed,
+  limits: copy.failed,
+};
+
+export function useXActions(patch: XControls["patch"], refresh: XControls["reload"]) {
+  const { flow, run } = useActionFlow<XAction>(FAILED);
+  const running = runningAction(flow);
+  const pick = useCallback(
+    (reader: XReaderChoice) => {
+      void run("reader", async () => {
+        patch(await saveXReader(reader));
+        refresh();
+        return { kind: "ok", text: copy.savedReader };
+      });
+    },
+    [run, patch, refresh],
+  );
+  return { flow, run, running, pick };
+}

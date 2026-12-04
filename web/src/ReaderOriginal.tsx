@@ -10,15 +10,14 @@ import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { Related } from "./Related.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 import type { ReportHeadings } from "./side-column.ts";
-import { CARD_TITLES, waitTitle } from "./text.ts";
+import { processingTitle } from "./text.ts";
 
 function waitsForThread(item: Readonly<Item>): boolean {
   return item.fillable && item.status !== "processing";
 }
 
 function missingTextNote(item: Readonly<Item>, hasLink: boolean): string | null {
-  if (item.status === "processing")
-    return item.wait === null ? CARD_TITLES.reading : waitTitle(item.wait);
+  if (item.status === "processing") return processingTitle(item);
 
   if (waitsForThread(item)) return null;
 

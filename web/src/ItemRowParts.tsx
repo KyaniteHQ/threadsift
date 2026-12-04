@@ -1,20 +1,12 @@
 import { useCallback } from "react";
 
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
 import { offersFetchRetry, rejectsToken } from "./paste-card.ts";
 import { SETTINGS_PATH } from "./routing.ts";
-import {
-  CARD_TITLES,
-  DIGEST_UPDATE_FAILED,
-  DIGEST_FAILED,
-  NOTICES,
-  RETRY_LABEL,
-  TOKEN_REFUSED,
-  failureTitleOf,
-} from "./text.ts";
+import { digestFailureText, NOTICES, RETRY_LABEL, TOKEN_REFUSED, failureTitleOf } from "./text.ts";
 import { WaitText } from "./WaitText.tsx";
 
 export type RowIds = Readonly<{
@@ -45,7 +37,7 @@ export function linkName(ids: RowIds): string {
   return [ids.open, ids.meta, ids.byline].join(" ");
 }
 
-function showsSkeleton(item: Readonly<Item>): boolean {
+function showsSkeleton(item: Readonly<ListItem>): boolean {
   return item.status === "processing" && item.title === null && item.wait === null;
 }
 
@@ -54,9 +46,9 @@ function Failed({
   ids,
   tryAgain,
 }: Readonly<{
-  item: Exclude<Item, { retry: null }>;
+  item: Exclude<ListItem, { retry: null }>;
   ids: RowIds;
-  tryAgain: (item: Item) => void;
+  tryAgain: (item: ListItem) => void;
 }>) {
   const retry = useCallback(() => {
     tryAgain(item);
@@ -70,9 +62,7 @@ function Failed({
           ? failureTitleOf(item)
           : offersFetchRetry(item)
             ? NOTICES[item.xNote]
-            : item.digestTitle === null
-              ? DIGEST_FAILED
-              : DIGEST_UPDATE_FAILED}
+            : digestFailureText(item.digestTitle !== null)}
       </p>
       <button
         type="button"
@@ -101,7 +91,7 @@ function TokenRefused() {
   );
 }
 
-function Waiting({ wait }: Readonly<{ wait: NonNullable<Item["wait"]> }>) {
+function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
   return (
     <div className="it-fail">
       <p>
@@ -112,30 +102,21 @@ function Waiting({ wait }: Readonly<{ wait: NonNullable<Item["wait"]> }>) {
   );
 }
 
-function Skeleton() {
-  return (
-    <>
-      <div className="skel" aria-hidden="true">
-        <i />
-      </div>
-      <span className="vh">{CARD_TITLES.reading}</span>
-    </>
-  );
-}
-
 export function Status({
   item,
   now,
   ids,
   tryAgain,
-}: Readonly<{ item: Item; now: number; ids: RowIds; tryAgain: (item: Item) => void }>) {
+}: Readonly<{ item: ListItem; now: number; ids: RowIds; tryAgain: (item: ListItem) => void }>) {
   const byline = <Byline item={item} now={now} id={ids.byline} />;
 
   if (showsSkeleton(item)) {
     return (
       <>
         <div className="it-end">{byline}</div>
-        <Skeleton />
+        <div className="skel" aria-hidden="true">
+          <i />
+        </div>
       </>
     );
   }

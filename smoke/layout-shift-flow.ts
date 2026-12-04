@@ -12,7 +12,7 @@ import { afterTwoFrames } from "./reader-side-items.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 import { PHONE } from "./screen-checks.ts";
 
-const SLOW_4G = {
+export const SLOW_4G = {
   offline: false,
   latency: 562.5,
   downloadThroughput: 180_000,
