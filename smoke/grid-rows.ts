@@ -107,7 +107,7 @@ export async function gridRows(page: Page): Promise<void> {
       [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
     );
     loads.push({ ...settings, pictures });
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
     await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
     return pictures;
