@@ -18,7 +18,7 @@ import { IdParamSchema, ItemQuerySchema } from "../../../http/route-input.ts";
 import { retryDigest } from "../../digest/core/digest-retry.ts";
 import { getListedItem } from "../core/item-selection.ts";
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const listItemsRoute = createRoute({
   method: "get",
@@ -88,7 +88,9 @@ export function registerItemRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(getItemStatusRoute, async (c) => {
     const item = await getListedItem(ports.db, c.req.valid("param").id);
 
-    return item === undefined ? notFound(c) : c.json({ item: itemView(item) }, 200);
+    return item === undefined
+      ? notFound(c)
+      : c.json({ item: itemView(item, ports.config.demoMode) }, 200);
   });
 
   app.openapi(listItemsRoute, async (c) => {

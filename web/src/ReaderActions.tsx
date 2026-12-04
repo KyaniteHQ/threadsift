@@ -2,6 +2,7 @@ import { useCallback } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { CommentsButton } from "./CommentsButton.tsx";
+import { OwnerOnly } from "./database-context.ts";
 import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
@@ -90,15 +91,19 @@ export function ReaderActions({
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
       <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
-      <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
-        <ReadIcon read={read} />
-        <span className="rd-act-l swap">
-          <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
-          <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
-        </span>
-      </button>
+      <OwnerOnly>
+        <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
+          <ReadIcon read={read} />
+          <span className="rd-act-l swap">
+            <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
+            <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
+          </span>
+        </button>
+      </OwnerOnly>
       <OriginalLink item={item} />
-      <DeleteItem item={item} remove={remove} />
+      <OwnerOnly>
+        <DeleteItem item={item} remove={remove} />
+      </OwnerOnly>
     </div>
   );
 }

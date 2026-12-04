@@ -9,7 +9,7 @@ import { jsonBody, accessNote, accessRefusals } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const getItemRoute = createRoute({
   method: "get",

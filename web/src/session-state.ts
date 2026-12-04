@@ -16,8 +16,12 @@ export type SessionEvent =
 const LOADING: View = { state: "loading" };
 export const UNREACHABLE: View = { state: "unreachable" };
 
+export function hasLibrary(view: View): view is Extract<Session, { database: string }> {
+  return view.state === "signed-in" || view.state === "demo";
+}
+
 function answeredView(shown: View, answered: View): View {
-  return shown.state === "signed-in" && answered.state === "unreachable" ? shown : answered;
+  return hasLibrary(shown) && answered.state === "unreachable" ? shown : answered;
 }
 
 export function startSession(): SessionFlow {
@@ -29,7 +33,7 @@ export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFl
     case "check":
       return { kind: "checking", check: event.check, view: flow.view };
     case "unauthorized":
-      return flow.kind === "settled" && flow.view.state === "signed-in"
+      return flow.kind === "settled" && hasLibrary(flow.view)
         ? { kind: "checking", check: event.check, view: flow.view }
         : flow;
     case "logged-out":

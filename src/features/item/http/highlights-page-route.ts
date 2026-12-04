@@ -11,7 +11,7 @@ import { HighlightsQuerySchema } from "../../../http/route-input.ts";
 import { highlightsPage } from "../core/highlights-page.ts";
 import { itemFilters } from "../core/item-filters.ts";
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const listHighlightsRoute = createRoute({
   method: "get",

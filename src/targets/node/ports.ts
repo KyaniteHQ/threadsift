@@ -1,4 +1,5 @@
 import type { Database } from "../../core/kernel/database.ts";
+import { report } from "../../core/kernel/failure-log.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingsOf } from "../shared/settings.ts";
@@ -20,14 +21,18 @@ export async function startNode(
   db: Database,
   { dataDir, variables, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
-  const operator = await startOperatorCode(operatorOptions);
+  const settings = settingsOf(variables);
+  if (settings.demoMode) report("demo-mode", {});
+  const operator = settings.demoMode ? null : await startOperatorCode(operatorOptions);
   const loop = new JobLoop(() => ports);
   const pages = threadPageReader();
   const files = dataFileStore(dataDir);
-  const settings = settingsOf(variables);
 
   const ports = await portsOf(
-    { ...settings, setupCode: await setupCodeOf(db, settings.setupCode) },
+    {
+      ...settings,
+      setupCode: settings.demoMode ? undefined : await setupCodeOf(db, settings.setupCode),
+    },
     {
       db,
       files,
@@ -35,9 +40,9 @@ export async function startNode(
       vaultFolder,
       pages,
       jobs: loop.queue,
-      fetchers: operator.fetchers,
-      xFetcher: operator.xFetcher,
-      ai: { publicOnly: false, request: fetch, binding: null, cli: operator.cli },
+      fetchers: operator?.fetchers ?? [],
+      xFetcher: operator?.xFetcher ?? null,
+      ai: { publicOnly: false, request: fetch, binding: null, cli: operator?.cli ?? [] },
     },
   );
 
@@ -48,7 +53,7 @@ export async function startNode(
     stop: async () => {
       const drained = loop.stop();
 
-      operator.stop();
+      operator?.stop();
 
       await drained;
       pages.stop();

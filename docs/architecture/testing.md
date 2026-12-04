@@ -11,6 +11,7 @@ On 2026-11-21, on the owner's 16-core machine with Node 26, `pnpm test` passed 9
 On 2026-11-24, on a 24-core machine under load, 8 Export, Restore and zip test files took 104 s run one after the other, and the longest, the Cancel and undo file, 27 s. Seven of them build their libraries through the real routes. The zip directory file builds its archives with the zip writer.
 
 - Core tests reach no working Provider and no external host except the two that [Testing](../testing.md) names. The save route takes the page and the Digest from the caller, and an X link stores a Link-only Item without a fetch.
+- The demo walk checks an independent list of public GETs, the private GETs, every HEAD and documented write, and the mounted share, MCP and callback paths. It compares storage before and after anonymous, owner and token requests.
 - The signed-out check requests every route in the served API document except the public routes and the three task callback routes. It also sends six requests with other paths or methods beside the callbacks. Each request must receive a 401 with a Bearer challenge.
 - The Reddit archive setting tests check who may change the setting and whether the owner can read it back. They do not run an archive fill.
 - Real fetcher plug-in modules sit in a folder beside the tests, and the tests load them through the production loader.

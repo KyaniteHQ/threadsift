@@ -2,9 +2,9 @@ import { type SQLWrapper, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
+import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -58,7 +58,15 @@ export function itemInsert(
     dailyBudgetGuard(db, { addedByToken, normalizedUrl, savedAt }),
     db
       .insert(items)
-      .values({ source, kind, normalizedUrl, originalUrl, savedAt, addedByToken, ...fetched })
+      .values({
+        source,
+        kind,
+        normalizedUrl,
+        originalUrl: itemAddressFor(originalUrl, "owner"),
+        savedAt,
+        addedByToken,
+        ...fetched,
+      })
       .onConflictDoNothing({ target: items.normalizedUrl })
       .returning({ id: items.id }),
   ] as const;
@@ -97,10 +105,6 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
   const item = await itemWhere(db, eq(items.normalizedUrl, normalizedUrl));
 
   return item === undefined ? null : { kind: "saved", item, created: false };
-}
-
-export function holdsNoItem(db: Database, normalizedUrl: string) {
-  return holdsNoRow(db, items, eq(items.normalizedUrl, normalizedUrl));
 }
 
 export function queuedRows(

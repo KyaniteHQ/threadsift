@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
+import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { whoOf } from "../src/http/access.ts";
+import { createApp } from "../src/http/app.ts";
 import { Instance } from "./instance.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
 
@@ -54,6 +57,121 @@ describe("the served OpenAPI document", () => {
 
     assert.ok(served.size > 0, "the Instance mounts REST routes");
     assert.deepEqual([...served].toSorted(), documented.toSorted());
+  });
+
+  it("refuses every documented demo write before changing storage", async () => {
+    const token = await makeToken(instance, null, "demo reader", SCOPES);
+    const url = "https://alice:s3cret@example.com/post?token=abc";
+    const saved = await instance.send("POST", "/api/items", {
+      url,
+      page: { title: "Public article", markdown: "Public article." },
+    });
+    assert.ok([200, 201].includes(saved.status), "owner saves the article");
+    const { item } = z
+      .object({ item: z.object({ id: z.number(), originalUrl: z.string() }) })
+      .parse(JSON.parse(saved.body));
+    assert.equal(item.originalUrl, "https://example.com/post?token=abc");
+    await instance.settledItem(item.id);
+    using db = new DatabaseSync(instance.databaseFile);
+    db.prepare("UPDATE items SET original_url = ? WHERE id = ?").run(url, item.id);
+    const app = createApp({
+      ...instance.core,
+      config: { ...instance.core.config, demoMode: true },
+    });
+    const files = () =>
+      Promise.all(
+        ["items/", "exports/", "restores/"].map((prefix) =>
+          listedKeys(instance.core.files, prefix),
+        ),
+      );
+    const version = db.prepare("PRAGMA data_version");
+    const beforeWalk = version.get();
+    const beforeFiles = await files();
+    const publicGets = new Set([
+      "/api/session",
+      "/api/openapi.json",
+      "/api/items",
+      "/api/items/{id}",
+      "/api/items/{id}/status",
+      "/api/highlights",
+      "/api/log",
+      "/api/proposals",
+      "/api/proposals/{id}",
+      "/api/topics",
+      "/api/topics/{key}",
+      "/api/files/items/{id}/{name}",
+    ]);
+    const concrete = (path: string) =>
+      path.replaceAll("{id}", String(item.id)).replaceAll(/\{[^}]+\}/gu, "1");
+    await Promise.all(
+      [...publicGets].map(async (path) => {
+        const response = await app.request(concrete(path));
+        const optional = [
+          "/api/files/items/{id}/{name}",
+          "/api/topics/{key}",
+          "/api/proposals/{id}",
+        ].includes(path);
+        assert.ok((optional ? [200, 400, 404] : [200]).includes(response.status), path);
+        assert.equal(response.headers.get("cache-control"), "no-store", path);
+        if (["/api/items", "/api/items/{id}", "/api/items/{id}/status"].includes(path)) {
+          const body = await response.text();
+          assert.ok(body.includes('"originalUrl":"https://example.com/post"'), path);
+          assert.doesNotMatch(body, /s3cret|token=abc/u, path);
+        }
+      }),
+    );
+    const document = DocumentSchema.parse(await (await app.request("/api/openapi.json")).json());
+    for (const [path, methods] of Object.entries(document.paths)) {
+      for (const [verb, operation] of Object.entries(methods)) {
+        if (verb === "get" && publicGets.has(path)) {
+          assert.match(operation.description ?? "", /Anyone can read/u, path);
+          assert.equal(Object.hasOwn(operation.responses, "401"), false, path);
+        } else {
+          assert.deepEqual(Object.keys(operation.responses), ["403"], verb + " " + path);
+        }
+      }
+    }
+    const refused = new Set([
+      "GET /api/settings/ai/openrouter/callback",
+      "GET /api/ai-tasks/1",
+      "GET /share",
+      "POST /share",
+      "GET /api/unknown",
+      "POST /unknown",
+    ]);
+    for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+      refused.add(method + " /mcp");
+    for (const path of [...Object.keys(document.paths), "/api/openapi.json"]) {
+      refused.add("HEAD " + concrete(path));
+      for (const verb of Object.keys(document.paths[path] ?? {})) {
+        if (verb !== "get" || !publicGets.has(path))
+          refused.add(verb.toUpperCase() + " " + concrete(path));
+      }
+    }
+    const credentials: readonly HeadersInit[] = [
+      {},
+      { cookie: instance.ownerCookie },
+      { authorization: "Bearer " + token.value },
+    ];
+    await Promise.all(
+      [...refused].map(async (operation) => {
+        const [method = "", path = ""] = operation.split(" ");
+        await Promise.all(
+          credentials.map(async (headers) => {
+            const response = await app.request(path, { method, headers });
+            assert.equal(response.status, 403, operation);
+            if (method !== "HEAD")
+              assert.deepEqual(
+                await response.json(),
+                { error: "This Instance is a read-only demo" },
+                operation,
+              );
+          }),
+        );
+      }),
+    );
+    assert.deepEqual(version.get(), beforeWalk);
+    assert.deepEqual(await files(), beforeFiles);
   });
 
   it("documents the refusals and required access of each protected operation", async () => {

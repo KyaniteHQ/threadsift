@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { useDemoMode } from "./database-context.ts";
 import type { Writes } from "./library.ts";
 import { MARKED_READ, MARKED_UNREAD, READ_FAILED } from "./reader-text.ts";
 
@@ -33,11 +34,13 @@ function newReadWrites() {
 }
 
 export function useAnnouncement(setRead: Writes["setRead"]) {
+  const demo = useDemoMode();
   const [announcement, setAnnouncement] = useState<Announcement>({ text: "", failed: false });
   const [writes] = useState(newReadWrites);
 
   const toggleRead = useCallback(
     (item: Readonly<Item>): void => {
+      if (demo) return;
       const wanted = OTHER[writes.latest(item.id) ?? item.readState];
 
       writes.queue(item.id, wanted, async () => {
@@ -49,7 +52,7 @@ export function useAnnouncement(setRead: Writes["setRead"]) {
         setAnnouncement({ text: failed ? READ_FAILED : MARKED[wanted], failed });
       });
     },
-    [setRead, writes],
+    [demo, setRead, writes],
   );
 
   const announce = useCallback((text: string, failed = false): void => {

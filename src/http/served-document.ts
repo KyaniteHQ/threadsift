@@ -1,6 +1,8 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "zod";
 
+import { demoReadOf } from "./access.ts";
+
 const INFO = {
   openapi: "3.1.0",
   info: { title: "Threadsift", version: "1" },
@@ -59,8 +61,56 @@ function sourcesOf(app: OpenAPIHono): readonly string[] {
   return [...sources];
 }
 
-export function servedDocument(app: OpenAPIHono): string {
-  const text = JSON.stringify(app.getOpenAPI31Document(INFO));
+const DEMO_REFUSAL = {
+  403: {
+    description: "This Instance is a read-only demo",
+    content: {
+      "application/json": {
+        schema: {
+          type: "object",
+          properties: {
+            error: { type: "string", const: "This Instance is a read-only demo" },
+          },
+          required: ["error"],
+        },
+      },
+    },
+  },
+} as const;
+
+export function servedDocument(app: OpenAPIHono, demo = false): string {
+  const document = app.getOpenAPI31Document(INFO);
+  if (demo) {
+    const publicGets = new Set(
+      app.routes
+        .filter((route) => route.method === "GET" && demoReadOf(route.handler))
+        .map((route) => route.path.replaceAll(/\/:([^/]+)/gu, "/{$1}")),
+    );
+    for (const [path, methods] of Object.entries(document.paths ?? {})) {
+      for (const method of [
+        "get",
+        "head",
+        "put",
+        "post",
+        "delete",
+        "patch",
+        "options",
+        "trace",
+      ] as const) {
+        const operation = methods?.[method];
+        if (operation === undefined) continue;
+        if (method === "get" && publicGets.has(path)) {
+          operation.description = "Anyone can read this route on the demo Instance.";
+          delete operation.responses?.["401"];
+          delete operation.responses?.["403"];
+        } else {
+          operation.description = "The demo Instance refuses this operation.";
+          operation.responses = DEMO_REFUSAL;
+        }
+      }
+    }
+  }
+  const text = JSON.stringify(document);
   const sources = sourcesOf(app).map((source) => source.replaceAll(REGEX_SYNTAX, String.raw`\$&`));
 
   if (sources.length === 0) return text;

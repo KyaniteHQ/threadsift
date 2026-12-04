@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 
 import { abandonRunning, claimNextDue, executeClaimed } from "../../core/compose/jobs.ts";
-import { tick } from "../../core/compose/tick.ts";
+import { tick, demoTick } from "../../core/compose/tick.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import { logFailure } from "../../core/kernel/failure-log.ts";
@@ -43,18 +43,21 @@ export class JobLoop {
   }
 
   async start(): Promise<void> {
-    await abandonRunning(this.ports().db);
-    this.running = true;
-
+    if (!this.ports().config.demoMode) {
+      await abandonRunning(this.ports().db);
+      this.running = true;
+      this.timers.push(
+        setInterval(() => {
+          this.wake();
+        }, LOOP_POLL_MS),
+      );
+      this.wake();
+    }
     this.timers.push(
-      setInterval(() => {
-        this.wake();
-      }, LOOP_POLL_MS),
       setInterval(() => {
         this.tick();
       }, TICK_MS),
     );
-    this.wake();
   }
 
   async stop(): Promise<void> {
@@ -122,8 +125,10 @@ export class JobLoop {
 
     this.ticking = true;
 
+    const ports = this.ports();
+    const check = ports.config.demoMode ? demoTick : tick;
     this.track(() =>
-      tick(this.ports())
+      check(ports)
         .catch((error: Readonly<Error>) => {
           reportFailure("The minute tick failed", error);
         })

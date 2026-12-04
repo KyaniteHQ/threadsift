@@ -1,4 +1,5 @@
 import { DatabaseContext, type SignedInDatabase } from "./database-context.ts";
+import { DemoNotice } from "./DemoNotice.tsx";
 import { FieldAnnouncer } from "./FieldAnnouncer.tsx";
 import { NavigateContext } from "./navigate-context.ts";
 import type { Route } from "./routing.ts";
@@ -64,6 +65,7 @@ export function Screen({
   return (
     <NavigateContext value={props.route.navigate}>
       <DatabaseContext value={database}>
+        <DemoNotice />
         <FieldAnnouncer>
           <ScreenContent {...props} />
         </FieldAnnouncer>
