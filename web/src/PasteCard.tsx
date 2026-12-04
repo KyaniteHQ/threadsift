@@ -69,7 +69,6 @@ function Actions({
 }
 
 export function PasteCard({
-  id,
   url,
   face,
   modal,
@@ -79,7 +78,6 @@ export function PasteCard({
   retry,
   open,
 }: Readonly<{
-  id: string;
   url: string;
   face: Face;
   saving: boolean;
@@ -93,7 +91,7 @@ export function PasteCard({
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
 
   return (
-    <div id={id} className="ps paste-card" tabIndex={modal ? -1 : undefined} {...handlers}>
+    <div className="ps paste-card" tabIndex={modal ? -1 : undefined} {...handlers}>
       <p className="ps-head">
         <Icon
           name={face.icon}

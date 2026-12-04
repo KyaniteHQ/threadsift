@@ -10,22 +10,16 @@ export function PasteAnnouncements({
 }: Readonly<{ face: Face | null; saving: boolean }>) {
   const { polite, alert } = announcementsOf(face);
   const voice = useContext(FieldVoiceContext);
-  const modal = (voice?.surface ?? null) !== null;
+  const announce = voice?.announce;
+  const retract = voice?.retract;
   const text = saving ? SAVING_STATUS : polite || alert;
   const failed = !saving && alert !== "";
 
   useEffect(() => {
-    if (modal && text !== "") voice?.announce(text, failed);
-  }, [failed, modal, text, voice]);
+    if (text !== "") announce?.(text, failed);
 
-  return (
-    <>
-      <output className="vh" aria-live="polite" aria-atomic="true">
-        {modal || failed ? "" : text}
-      </output>
-      <div className="vh" role="alert">
-        {modal || !failed ? "" : alert}
-      </div>
-    </>
-  );
+    return () => retract?.(text);
+  }, [announce, failed, retract, text]);
+
+  return null;
 }

@@ -8,7 +8,7 @@ export function Announcement({ text, failed }: Readonly<AnnouncementState>) {
       <output className="vh" aria-live="polite">
         {failed ? null : text}
       </output>
-      <div className="vh" role="alert">
+      <div className="vh" aria-live="assertive" aria-atomic="true">
         {failed ? text : null}
       </div>
     </>

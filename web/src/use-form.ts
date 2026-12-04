@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 export interface FieldState {
   readonly value: string;
@@ -28,9 +29,11 @@ export function useField(initialError: string | null = null, initialValue = ""):
   }, []);
 
   const fail = useCallback((message: string | null) => {
-    setError(message);
-
-    if (message !== null) {
+    if (message === null) setError(null);
+    else {
+      flushSync(() => {
+        setError(message);
+      });
       ref.current?.focus();
     }
   }, []);

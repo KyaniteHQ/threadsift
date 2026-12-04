@@ -1,5 +1,6 @@
 import { type ReactNode, type SubmitEvent, useCallback, useId, useState } from "react";
 
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import type { ActionButton, Outcome } from "./use-settings-action.ts";
 
@@ -103,8 +104,9 @@ export function SettingsResult({ outcome }: Readonly<{ outcome: Outcome | null }
 
   return (
     <>
-      <output>{done === null ? null : <span key={presses}>{done}</span>}</output>
-      <p role="alert" className="fld-err">
+      {done === null ? null : <span>{done}</span>}
+      <SettledAnnouncement key={presses} text={done} />
+      <p aria-live="assertive" aria-atomic="true" className="fld-err">
         {failure === null ? null : <span key={presses}>{failure}</span>}
       </p>
     </>

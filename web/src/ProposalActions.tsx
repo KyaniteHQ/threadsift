@@ -69,7 +69,7 @@ function Notes({
 
   return (
     <>
-      <p className="rd-note" role="alert">
+      <p className="rd-note" aria-live="assertive" aria-atomic="true">
         {alert}
       </p>
       <output className="rd-note">{status}</output>

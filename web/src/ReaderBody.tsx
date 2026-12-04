@@ -2,9 +2,11 @@ import { type RefObject, use, useEffect } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { postTextReady } from "./post-text-module.ts";
-import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
+import { READER_LOADING } from "./reader-text.ts";
+import { ReaderHead } from "./ReaderColumn.tsx";
 import { ReaderContent, ReaderNotices } from "./ReaderContent.tsx";
 import { drawsMarkdown } from "./ReaderOriginal.tsx";
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import type { SideSlot } from "./side-column.ts";
 import type { DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
@@ -78,6 +80,15 @@ export function ReaderBody({
       />
       {loading ? <ReaderLoading /> : null}
       {shown.status === "ready" ? <ReaderContent {...content} state={shown} /> : null}
+    </>
+  );
+}
+
+export function ReaderLoading() {
+  return (
+    <>
+      <span className="rd-note rd-loading">{READER_LOADING}</span>
+      <SettledAnnouncement text={READER_LOADING} />
     </>
   );
 }

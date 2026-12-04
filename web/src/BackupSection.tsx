@@ -1,8 +1,8 @@
 import type { ExportStatus } from "../../src/core/contract/export-contract.ts";
 import { Alert } from "./Alert.tsx";
+import { BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import { EXPORT_TEXT, failureLabel, progressLabel, readyDetailLabel } from "./export-text.ts";
-import { Icon } from "./Icon.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
 import { BACKUP_ID } from "./routing.ts";
@@ -41,10 +41,7 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
 
   return (
     <>
-      <output className="bk-state">
-        {view.state === "running" ? <Icon name="spin" className="ic ic-s spin" /> : null}
-        {STATUS_TEXT[view.state]}
-      </output>
+      <BackupState working={view.state === "running"} text={STATUS_TEXT[view.state]} />
       {detail === null ? null : <p className="ai-meta">{detail}</p>}
       <Alert text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>

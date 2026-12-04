@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { FIELD_TEXT } from "./text.ts";
 import type { FieldState } from "./use-form.ts";
 
@@ -121,15 +122,18 @@ export interface FieldStatus {
 
 function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
-    <output className="fld-status" id={`${id}-status`} data-kind={status.kind}>
-      <span className="fld-status-text">{status.text}</span>
-      {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
-      {status.retry === undefined ? null : (
-        <button type="button" className="btn" onClick={status.retry.run}>
-          {status.retry.label}
-        </button>
-      )}
-    </output>
+    <>
+      <div className="fld-status" id={`${id}-status`} data-kind={status.kind}>
+        <span className="fld-status-text">{status.text}</span>
+        {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
+        {status.retry === undefined ? null : (
+          <button type="button" className="btn" onClick={status.retry.run}>
+            {status.retry.label}
+          </button>
+        )}
+      </div>
+      <SettledAnnouncement text={status.text} />
+    </>
   );
 }
 
@@ -200,7 +204,7 @@ function FieldFeedback({
 }: Readonly<{ error: string | null; errorId: string; needId: string | null }>) {
   return (
     <>
-      <p className="fld-err" id={errorId} role="alert">
+      <p className="fld-err" id={errorId}>
         {error}
       </p>
       {needId === null ? null : (

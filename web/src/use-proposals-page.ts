@@ -38,7 +38,6 @@ export function useProposalsPage() {
     async (text: string | null) => {
       setNotice(text);
 
-      if (text !== null) setAnnouncement(text);
       await retry();
       setFocusResult(true);
     },
@@ -46,8 +45,9 @@ export function useProposalsPage() {
   );
 
   const focusedResult = useCallback(() => {
+    setAnnouncement(notice ?? SILENT);
     setFocusResult(false);
-  }, []);
+  }, [notice]);
 
   const { rowFor, ...press } = usePresses({ begin, finish });
 

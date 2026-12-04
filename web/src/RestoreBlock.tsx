@@ -2,8 +2,8 @@ import { use, useEffect, useState } from "react";
 
 import type { Counts, RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { Alert } from "./Alert.tsx";
+import { BackupState } from "./BackupState.tsx";
 import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
-import { Icon } from "./Icon.tsx";
 import {
   RESTORE_TEXT,
   doneLabel,
@@ -212,10 +212,7 @@ export function RestoreBlock({
   return (
     <div className="sec">
       <p>{RESTORE_TEXT.lede}</p>
-      <output className="bk-state">
-        {working ? <Icon name="spin" className="ic ic-s spin" /> : null}
-        {line}
-      </output>
+      <BackupState working={working} text={line} settle={view.state === "cancelled"} />
       {progress?.kind === "sending" ? (
         <progress
           className="imp-bar"

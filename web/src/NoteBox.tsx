@@ -75,16 +75,16 @@ function Refusals({
 }>) {
   return (
     <>
-      <p className="nt-msg" role="alert">
+      <p className="nt-msg" aria-live="assertive" aria-atomic="true">
         {failed ? NOTE_FAILED : null}
       </p>
-      <p className="nt-msg" role="alert">
+      <p className="nt-msg" aria-live="assertive" aria-atomic="true">
         {held ? NOTE_RESTORING : null}
       </p>
-      <p className="nt-msg" role="alert">
+      <p className="nt-msg" aria-live="assertive" aria-atomic="true">
         {tooLong ? NOTE_TOO_LONG : null}
       </p>
-      <div role="alert">
+      <div aria-live="assertive" aria-atomic="true">
         {newer === null ? null : (
           <Newer note={newer} pending={pending} keepMine={keepMine} takeNewer={takeNewer} />
         )}

@@ -182,7 +182,9 @@ async function retryWhileOpen(page: Page, opener: Locator, sheet: Locator, paste
       await rowRetry.click();
       await opener.click();
       await expect(paste).toContainText(noticeDetail("restoring", "retry") ?? NOTICES.restoring);
-      await expect(sheet.getByRole("alert").filter({ hasText: NOTICES.restoring })).toHaveCount(1);
+      await expect(
+        sheet.locator('[aria-live="assertive"]').filter({ hasText: NOTICES.restoring }),
+      ).toHaveCount(1);
       await paste.getByRole("button", { name: RETRY_LABEL }).press("Enter");
       await expect(paste.getByRole("button", { name: RETRY_LABEL })).toBeFocused();
       await paste.getByRole("button", { name: DISMISS_LABEL }).click();

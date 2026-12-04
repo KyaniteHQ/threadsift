@@ -12,11 +12,9 @@ import { type PasteOptions, usePaste } from "./use-paste.ts";
 
 function PasteForm({
   paste: { field, value, saving, change, submit },
-  describedBy,
   invalid,
 }: Readonly<{
   paste: Pick<ReturnType<typeof usePaste>, "field" | "value" | "saving" | "change" | "submit">;
-  describedBy: string | undefined;
   invalid: boolean;
 }>) {
   const id = useId();
@@ -39,7 +37,6 @@ function PasteForm({
           placeholder={PASTE_PLACEHOLDER}
           value={value}
           aria-invalid={invalid}
-          aria-describedby={describedBy}
           onChange={change}
         />
       </label>
@@ -54,7 +51,6 @@ export function PasteBox(props: PasteOptions) {
   const paste = usePaste(props, host);
   const { shown, face, saving, close, dismiss, retry, openShown } = paste;
 
-  const cardId = useId();
   useEscape(dismiss, root, shown !== null);
 
   useLayoutEffect(() => {
@@ -71,7 +67,6 @@ export function PasteBox(props: PasteOptions) {
     shown === null || face === null ? null : (
       <PasteCard
         key={shown.seq}
-        id={cardId}
         url={shown.kind === "item" ? shown.url : ""}
         face={face}
         saving={saving}
@@ -85,11 +80,7 @@ export function PasteBox(props: PasteOptions) {
 
   return (
     <div ref={root} className="paste">
-      <PasteForm
-        paste={paste}
-        describedBy={face === null ? undefined : cardId}
-        invalid={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key)}
-      />
+      <PasteForm paste={paste} invalid={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key)} />
       <PasteAnnouncements face={face} saving={saving} />
       {createPortal(card, host)}
     </div>
