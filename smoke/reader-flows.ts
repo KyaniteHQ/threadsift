@@ -96,7 +96,10 @@ export async function readXThread(page: Page): Promise<void> {
 
   await expect(reader).toContainText(FACT);
   await expect(reader).toContainText("Likes: 2");
-  await expect(reader.locator(".cm-author", { hasText: "@bob" })).toHaveCount(1);
+  await expect(reader.getByRole("link", { name: "@bob", exact: true })).toHaveAttribute(
+    "href",
+    "https://x.com/bob",
+  );
   await expect(reader.locator(".op")).toHaveText(OP_LABEL);
   await expect(reader).not.toContainText("Arctic Shift");
   await expectStoredAuthor(page, THREAD_TITLE);
