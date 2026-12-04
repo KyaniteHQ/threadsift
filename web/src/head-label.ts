@@ -14,11 +14,9 @@ export const ITEM_HEAD = {
   matchingTextOne: "{shown} of 1 item matching “{text}”",
 } as const;
 
-export const HIGHLIGHTS_HEAD = {
-  matching: "{shown} of {total} highlights and notes",
-  matchingText: "{shown} of {total} highlights and notes matching “{text}”",
-  matchingOne: "{shown} of 1 highlight or note",
-  matchingTextOne: "{shown} of 1 highlight or note matching “{text}”",
+const HIGHLIGHTS_HEAD = {
+  matching: "{shown} of {kinds}",
+  matchingText: "{shown} of {kinds} for “{text}”",
 } as const;
 
 export const HIGHLIGHT_KINDS = {
@@ -89,9 +87,9 @@ export function highlightsHeadText(
 
   const text = isSearching(filters) ? filters.q.trim() : "";
 
-  return matchLabel(
-    HIGHLIGHTS_HEAD,
-    { total: counts.total, shown: matchedCount(counts, filters) },
+  return filled(text === "" ? HIGHLIGHTS_HEAD.matching : HIGHLIGHTS_HEAD.matchingText, {
+    shown: groupedNumber(matchedCount(counts, filters)),
+    kinds: kindTotals(counts),
     text,
-  );
+  });
 }

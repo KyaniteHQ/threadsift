@@ -1,6 +1,5 @@
 import { type CSSProperties, type FocusEvent, useCallback, useEffect, useId, useRef } from "react";
 
-import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import {
@@ -12,7 +11,6 @@ import {
 import { useCommentFold } from "./comment-fold.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { LoadComments } from "./LoadComments.tsx";
-import { PlaceLink } from "./PlaceLink.tsx";
 import { PostTextView } from "./post-text-module.ts";
 import { type CommentsSection, commentsSectionOf } from "./reader-sections.ts";
 import {
@@ -23,11 +21,15 @@ import {
   isSameHandle,
   scoreLabel,
 } from "./reader-text.ts";
+import { CommentNote } from "./ReaderNote.tsx";
 import { type Branch, useCommentPages } from "./use-comment-pages.ts";
+import type { RetryOpened } from "./use-list-actions.ts";
 
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
 }
+
+type CommentNode = ItemDetail["comments"]["nodes"][number];
 
 type Comment = Extract<CommentNode, { kind: "comment" }>;
 
@@ -205,9 +207,18 @@ function Branches({
 function CommentTree({
   item,
   section: { counts, note, needsProvider },
+  digest,
+  tryAgain,
   nodes,
   id,
-}: Readonly<{ item: Item; section: CommentsSection; nodes: readonly CommentNode[]; id: string }>) {
+}: Readonly<{
+  item: Item;
+  digest: boolean;
+  tryAgain: RetryOpened;
+  section: CommentsSection;
+  nodes: readonly CommentNode[];
+  id: string;
+}>) {
   const { branches, load } = useCommentPages(nodes, item.id);
 
   return (
@@ -218,8 +229,13 @@ function CommentTree({
         </h3>
         {counts === null ? null : <p className="rd-count">{countLabel(counts, "heading")}</p>}
       </div>
-      {note === null ? null : <p className="rd-note">{note}</p>}
-      {needsProvider ? <PlaceLink to="ai-settings" /> : null}
+      <CommentNote
+        item={item}
+        note={note}
+        needsProvider={needsProvider}
+        digest={digest}
+        tryAgain={tryAgain}
+      />
       {branches.length === 0 ? null : (
         <Branches load={load} branches={branches} owner={item} first />
       )}
@@ -237,8 +253,9 @@ export function drawsCommentText(comments: Readonly<ItemDetail["comments"]>): bo
 export function Comments({
   item,
   detail,
+  tryAgain,
   id,
-}: Readonly<{ item: Item; detail: ItemDetail; id: string }>) {
+}: Readonly<{ item: Item; detail: ItemDetail; tryAgain: RetryOpened; id: string }>) {
   const section = commentsSectionOf(detail.comments.view);
 
   return section === null ? null : (
@@ -246,6 +263,13 @@ export function Comments({
       key={item.id}
       item={item}
       section={section}
+      tryAgain={tryAgain}
+      digest={
+        detail.comments.view.filter === "unfiltered" &&
+        (detail.comments.view.canUpdateOlder === true ||
+          detail.comments.view.cause === "not-run" ||
+          detail.comments.view.cause === "failed")
+      }
       nodes={detail.comments.nodes}
       id={id}
     />

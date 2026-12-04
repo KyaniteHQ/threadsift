@@ -11,6 +11,7 @@ import { Related } from "./Related.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 import type { ReportHeadings } from "./side-column.ts";
 import { processingTitle } from "./text.ts";
+import type { RetryOpened } from "./use-list-actions.ts";
 
 function waitsForThread(item: Readonly<Item>): boolean {
   return item.fillable && item.status !== "processing";
@@ -36,7 +37,9 @@ export function Original({
   now,
   ids,
   onHeadings,
+  tryAgain,
 }: Readonly<{
+  tryAgain: RetryOpened;
   item: Item;
   detail: ItemDetail;
   now: number;
@@ -72,7 +75,7 @@ export function Original({
         </section>
       )}
       <Related entries={detail.related} id={ids.related} />
-      <Comments item={item} detail={detail} id={ids.comments} />
+      <Comments tryAgain={tryAgain} item={item} detail={detail} id={ids.comments} />
     </>
   );
 }

@@ -59,14 +59,16 @@ export const PASTE_OPEN = "Open";
 export const FOLD_HIDE = "Show fewer lines";
 export const NONE_KEPT = "The digest found no comments to keep.";
 
+export const MAKE_DIGEST = "Run digest";
+
 const UNFILTERED_LEAD = "These comments aren’t filtered by a digest.";
 
 export const UNFILTERED_NOTES = {
   pending: `${UNFILTERED_LEAD} One is being made now. Only kept comments will show when it’s ready.`,
-  failed: `${UNFILTERED_LEAD} The last digest run failed.`,
+  failed: "Showing comments without a digest. The last run failed.",
   "no-provider": `${UNFILTERED_LEAD} Save a provider so Threadsift can make one.`,
-  "not-run": `${UNFILTERED_LEAD} A provider is saved, but this item has no digest yet.`,
-  older: `${UNFILTERED_LEAD} This item’s digest was made from earlier text and doesn’t cover them.`,
+  "not-run": "Showing comments without a digest. No run is queued.",
+  older: "Showing comments without the digest. It used earlier text.",
   "x-api-read": `${UNFILTERED_LEAD} This item was read through the X API. Threadsift doesn’t send items read that way to a provider, so no digest will filter them.`,
 } as const satisfies Record<UnfilteredCause, string>;
 

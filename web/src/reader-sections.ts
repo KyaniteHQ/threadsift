@@ -64,7 +64,8 @@ export function commentsSectionOf(view: Readonly<CommentsFilter>): CommentsSecti
       return {
         counts: view.count,
         note: UNFILTERED_NOTES[view.cause],
-        needsProvider: view.cause === "no-provider",
+        needsProvider:
+          view.cause === "no-provider" || (view.cause === "older" && !view.canUpdateOlder),
       };
     case "kept":
       return { counts: view.count, note: null, needsProvider: false };

@@ -79,7 +79,9 @@ function shownOf(
         kind: "item",
         itemId: outcome.itemId,
         known: outcome.known,
-        refreshed: outcome.refreshed,
+        refreshed:
+          outcome.refreshed ||
+          (outcome.known && target.kind === "paste" && origin.kind !== "field"),
         url,
         seq,
       }

@@ -96,7 +96,14 @@ export function ReaderContent({
       announce={announce}
     >
       <Agent item={item} detail={detail} summaryId={ids.summary} tryAgain={tryAgain} />
-      <Original item={item} detail={detail} now={now} ids={ids} onHeadings={side.report} />
+      <Original
+        tryAgain={tryAgain}
+        item={item}
+        detail={detail}
+        now={now}
+        ids={ids}
+        onHeadings={side.report}
+      />
       <ReaderSideContent item={item} detail={detail} side={side} ids={ids} />
     </HighlightsProvider>
   );

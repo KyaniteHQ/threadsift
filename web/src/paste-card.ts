@@ -13,6 +13,7 @@ import {
   processingTitle,
 } from "./text.ts";
 import { waitText } from "./wait-text.ts";
+import { X_COPY_RESULT } from "./x-text.ts";
 
 export type Shown = Readonly<{ seq: number; url: string }> &
   (
@@ -35,7 +36,7 @@ export interface Face {
   readonly itemTitle: string | null;
   readonly alert: boolean;
   readonly closes: boolean;
-  readonly actions: "open" | "retry" | "dismiss" | "none";
+  readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "none";
 }
 
 function noteOfResult(result: FetchResult): NoteKey | null {
@@ -71,7 +72,7 @@ export function rejectsToken(item: Readonly<Item>): boolean {
   return item.status === "ready" && item.fetch === "github-token";
 }
 
-export function noteOf(item: Readonly<Item>): NoticeKey | null {
+function noteOf(item: Readonly<Item>): NoticeKey | null {
   if (item.status === "processing") {
     return null;
   }
@@ -118,15 +119,23 @@ function savedLook(note: string | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
-function savedNote(item: Readonly<Item>): string | null {
-  if (item.digestOutcome === "failed") return digestFailureText(item.digestTitle !== null);
+function xCopyResult(item: Readonly<Item>): string {
+  return item.title === null ? X_COPY_RESULT.link : X_COPY_RESULT.kept;
+}
 
+export function fetchNote(item: Readonly<Item>): string | null {
   const key = noteOf(item);
-  return key === null ? null : NOTICES[key];
+  if (key === null) return null;
+  if (item.xNote === null || key === "x-fewer-replies" || key === "x-post-absent")
+    return NOTICES[key];
+  return `${NOTICES[key]} ${xCopyResult(item)}`;
 }
 
 function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
-  const note = savedNote(item);
+  const note =
+    item.digestOutcome === "failed"
+      ? digestFailureText(item.digestTitle !== null)
+      : fetchNote(item);
   const outcome = savedOutcomeOf(item, saved);
 
   const title = outcome === "digested" ? item.digestTitle : item.title;
@@ -140,7 +149,7 @@ function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
     itemTitle: title,
     alert: false,
     closes: true,
-    actions: "open",
+    actions: item.xNote === "bot-timed-out" && item.retry === "paste" ? "open-retry" : "open",
   };
 }
 
@@ -167,7 +176,7 @@ function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
     tone: "tone-warn",
     title: failureTitleOf(item),
     name: item.title ?? whereOf(item),
-    note: null,
+    note: item.xNote === null ? null : xCopyResult(item),
     wait: null,
     itemTitle: null,
     alert: true,

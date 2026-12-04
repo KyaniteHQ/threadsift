@@ -52,6 +52,7 @@ const ViewSchema = z.discriminatedUnion("filter", [
   z.object({
     filter: z.literal("unfiltered"),
     cause: UnfilteredCauseSchema,
+    canUpdateOlder: z.literal(true).optional(),
     count: CommentCountSchema,
   }),
   z.object({ filter: z.literal("kept"), count: CommentCountSchema }),
@@ -108,17 +109,15 @@ export const NO_COMMENTS: CommentsView = {
   view: { filter: "absent" },
 };
 
-function causeOf({
-  outcome,
-  stored,
-  provider,
-  providerMayRead,
-}: Readonly<ThreadReport["digest"]>): UnfilteredCause {
-  if (outcome !== "none") return outcome;
+function causeOf(digest: Readonly<ThreadReport["digest"]>): UnfilteredCause {
+  const { outcome, stored, provider, providerMayRead } = digest;
+  if (!providerMayRead) return "x-api-read";
+
+  if (outcome === "pending") return outcome;
+
+  if (outcome === "failed") return provider ? outcome : "no-provider";
 
   if (stored) return "older";
-
-  if (!providerMayRead) return "x-api-read";
 
   return provider ? "not-run" : "no-provider";
 }
@@ -241,8 +240,11 @@ function viewOf(
 
       return counts.kept === 0 ? { filter: "nothing-kept", count } : { filter: "kept", count };
     }
-    case "unfiltered":
-      return { filter: "unfiltered", cause: causeOf(digest), count: countOf("unfiltered", counts) };
+    case "unfiltered": {
+      const cause = causeOf(digest);
+      const view = { filter: standing, cause, count: countOf(standing, counts) } as const;
+      return cause === "older" && digest.provider ? { ...view, canUpdateOlder: true } : view;
+    }
     default:
       return standing satisfies never;
   }
