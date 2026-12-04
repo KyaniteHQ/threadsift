@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T15:30:41.942Z",
+  "generatedAt": "2026-12-04T00:47:35.131Z",
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
@@ -245,7 +245,7 @@
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Post, comment and summary text at the Text width measure. Library and Workbench read in Schibsted Grotesk. Broadsheet reads in Source Serif 4."
+        "purpose": "Post, comment and summary text at the Text width measure. Library and Workbench read in Schibsted Grotesk. Broadsheet reads in Source Serif 4. The Atkinson pair uses Atkinson Hyperlegible Next for reading and Atkinson Hyperlegible Mono for the kept strip and code."
       },
       "body-broadsheet": {
         "displayName": "Body (Broadsheet Font)",

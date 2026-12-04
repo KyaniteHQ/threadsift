@@ -182,6 +182,7 @@ export function signedInLine(host: string): string {
 export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
+export const FONT_LOAD_FAILED = "Couldn’t load that font. Try choosing it again.";
 export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
 export const LOOK_SAMPLE_TEXT =
   "A plain text file still opens 20 years later without the program that wrote it.";

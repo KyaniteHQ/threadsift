@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { FONT_FACES, loadFaces } from "../../design/system/font-faces.ts";
+import { FONT_FACES, loadFaces, prepareFont } from "../../design/system/font-faces.ts";
 import { THEME, type SettingKey, type Settings } from "../../design/system/settings-table.ts";
 import {
   DARK_SCHEME,
@@ -22,7 +22,9 @@ import {
   rootAttributes,
   serialize,
 } from "../../design/system/settings.ts";
+import { READ_DEADLINE_MS } from "./calls.ts";
 import { MATCH_SYSTEM_NOTES } from "./text.ts";
+import { useTicket } from "./use-ticket.ts";
 
 function readStorage(): string | null {
   try {
@@ -103,7 +105,7 @@ function useStoredElsewhere(adopt: (next: Settings) => void): void {
   }, [adopt]);
 }
 
-function useShownSettings(initial: Settings, onLayoutChange: () => void) {
+function useShownSettings(initial: Settings, onLayoutChange: () => void, cancelPick: () => void) {
   const [settings, setSettings] = useState(initial);
   const shown = useRef(initial);
 
@@ -112,11 +114,12 @@ function useShownSettings(initial: Settings, onLayoutChange: () => void) {
       if (serialize(next) === serialize(shown.current)) return;
 
       if (next.layout !== shown.current.layout) onLayoutChange();
+      if (next.font !== shown.current.font || next.style !== shown.current.style) cancelPick();
 
       shown.current = next;
       setSettings(next);
     },
-    [onLayoutChange],
+    [onLayoutChange, cancelPick],
   );
 
   const base = useCallback((): Settings => storedChoice() ?? shown.current, []);
@@ -124,8 +127,39 @@ function useShownSettings(initial: Settings, onLayoutChange: () => void) {
   return { settings, adopt, base };
 }
 
-export function useSettings(onLayoutChange: () => void, initial: Settings) {
-  const { settings, adopt, base } = useShownSettings(initial, onLayoutChange);
+export type FontPick =
+  | { readonly state: "loading"; readonly font: Settings["font"] }
+  | { readonly state: "failed" }
+  | null;
+
+function useFontChoice() {
+  const ticket = useTicket();
+  const [fontPick, setFontPick] = useState<FontPick>(null);
+  const cancelPick = useCallback(() => {
+    ticket.take();
+    setFontPick(null);
+  }, [ticket]);
+
+  const pickFont = useCallback(
+    async (font: Settings["font"], commit: () => void) => {
+      const signal = ticket.take();
+      setFontPick({ state: "loading", font });
+      const loaded = await prepareFont(font, { deadlineMs: READ_DEADLINE_MS, signal });
+      if (signal.aborted) return;
+      if (!loaded) {
+        setFontPick({ state: "failed" });
+        return;
+      }
+      setFontPick(null);
+      commit();
+    },
+    [ticket],
+  );
+
+  return { fontPick, cancelPick, pickFont };
+}
+
+function usePageLook(settings: Settings) {
   const isDark = useSyncExternalStore(subscribeToDeviceScheme, deviceIsDark);
   const attributes = useMemo(() => rootAttributes(settings, isDark), [settings, isDark]);
   useEffect(() => {
@@ -134,6 +168,17 @@ export function useSettings(onLayoutChange: () => void, initial: Settings) {
 
   usePageAttributes(attributes);
 
+  const themeNote = followsDevice(THEME, settings.theme)
+    ? MATCH_SYSTEM_NOTES[isDark ? "dark" : "light"]
+    : null;
+
+  return { themeNote, attributes };
+}
+
+export function useSettings(onLayoutChange: () => void, initial: Settings) {
+  const { fontPick, cancelPick, pickFont } = useFontChoice();
+  const { settings, adopt, base } = useShownSettings(initial, onLayoutChange, cancelPick);
+  const { themeNote, attributes } = usePageLook(settings);
   useStoredElsewhere(adopt);
 
   const apply = useCallback(
@@ -146,18 +191,23 @@ export function useSettings(onLayoutChange: () => void, initial: Settings) {
 
   const pick = useCallback(
     (key: SettingKey, id: string) => {
-      apply(choose(base(), key, id));
+      const next = choose(base(), key, id);
+      if (key === "font") {
+        void pickFont(next.font, () => {
+          apply(choose(base(), key, id));
+        });
+      } else {
+        if (key === "style") cancelPick();
+        apply(next);
+      }
     },
-    [apply, base],
+    [apply, base, cancelPick, pickFont],
   );
 
   const reset = useCallback(() => {
+    cancelPick();
     apply(resetLook(base()));
-  }, [apply, base]);
+  }, [apply, base, cancelPick]);
 
-  const themeNote = followsDevice(THEME, settings.theme)
-    ? MATCH_SYSTEM_NOTES[isDark ? "dark" : "light"]
-    : null;
-
-  return { settings, themeNote, attributes, pick, reset };
+  return { settings, fontPick, themeNote, attributes, pick, reset };
 }

@@ -182,6 +182,13 @@
   --f-ui: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 700; --dw-soft: 500; --dz: 0.92; --dws: 0em; --dls: -0.02em;
 }
+[data-font="atkinson"] {
+  --f-display: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-ui: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-read: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+  --dw: 650; --dw-strong: 750; --cw: 0.49; --dws: 0em; --dls: -0.01em;
+}
 
 /* plain: medium */
 :root, [data-size] { --tz: 1; }

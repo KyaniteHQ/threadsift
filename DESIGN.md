@@ -208,7 +208,7 @@ Dark and Sepia redefine every neutral and the accent's lightness and chroma in `
 
 ## Typography
 
-Schibsted Grotesk sets titles, lists, labels and reading text, and Commit Mono sets code. The Font setting also offers the Broadsheet and Workbench pairs. Until a mono face loads, a local Menlo or DejaVu Sans Mono, scaled to the same character width, stands in (`Mono Fallback`), so the kept strip and code keep their width when the face arrives. A device with neither font draws Courier New, which has the same character width, before the system's mono face. The wordmark keeps Schibsted Grotesk, the brand's face, under every Font and Style.
+Schibsted Grotesk sets titles, lists, labels and reading text, and Commit Mono sets code. The Font setting also offers the Broadsheet, Workbench and Atkinson Hyperlegible pairs. Until Commit Mono loads, a local Menlo or DejaVu Sans Mono, scaled to the same character width, stands in (`Mono Fallback`), so the kept strip and code keep their width when the face arrives. A device with neither font draws Courier New, which has the same character width, before the system's mono face. The wordmark keeps Schibsted Grotesk, the brand's face, under every Font and Style.
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Thread" in ink and "sift" in the accent ink, in the masthead and on the sign-in screen, in Schibsted Grotesk at weight 600 and -0.015em tracking (`--f-brand`, `--brand-w`, `--brand-ls`). Its size is the Display size of the layout with the 0.85 scale under 760px (`--display-x`) and without the Font's display factor, so no Font or Style changes the wordmark. It has no minimum against Headline; only the 12px text floor holds it. Until Schibsted Grotesk loads, a local Arial Bold, scaled to the same width, stands in (`Schibsted Grotesk Fallback`).
@@ -354,7 +354,7 @@ Opening an item grows its card or row into the reader over `--dur-move` with `--
 
 ## Brand Brief
 
-This section describes the target look, not the app as built. The sections before it describe the app as built. [The product brief](PRODUCT.md), Brand Brief, holds the idea, the signature element (the kept strip), the voice and what a Style is. This section holds the visual rules of the brand, the tokens a Style may set, the chosen direction, and the rules of this file and of other docs that the Brand Brief contradicts.
+This section describes the target look, not the app as built. The sections before it describe the app as built. [The product brief](PRODUCT.md), Brand Brief, holds the idea, the signature element (the kept strip), the voice and what a Style is. This section holds the visual rules of the brand, the tokens a Style may set and the chosen direction.
 
 Chosen direction: Quarto. [Brand direction](docs/design/brand-direction.md) gives the reasons.
 
@@ -412,16 +412,6 @@ A setting still changes what it names. With Card images Off, a List row and a Gr
 | `--seg-bg`, `--seg-lift`, `--rail-seg-bg`, `--seg-on`, `--seg-on-fg`, `--seg-on-press`, `--seg-on-ring` | the ground, hover fill and selected look of segmented controls | the full accent fill with on-accent text, or the accent tint |
 
 A Style also writes a Font and an Accent into the settings. These are setting values, not tokens. Every other token belongs to the brand or to a Theme, and the lightness of every neutral and of the accent belongs to the Theme. The contrast check runs for every combination of Style, Theme, Accent and Font.
-
-### Rules of this design system that the Brand Brief contradicts
-
-These rules describe the app as built and stay until Quarto is built. That build changes them.
-
-- Typography: the Font setting's three pairs. Under the Brand Brief the Font setting offers four.
-
-### Rules of other docs that the Brand Brief contradicts
-
-- The spec, Look settings: Font offers 3 pairs. Under the Brand Brief it offers four.
 
 ### Quarto
 
