@@ -266,7 +266,9 @@ a.btn { text-decoration: none; }
 .results { color: var(--muted); }
 .it { position: relative; display: grid; min-width: 0; }
 .it > * { min-width: 0; }
-.it-media { grid-area: media; display: var(--card-media); overflow: clip; background: var(--surface-2); }   /* the Card images setting; with Off the app renders no picture at all */
+.it-media { grid-area: media; display: var(--card-media); overflow: clip; background: var(--surface-2); }
+.it-media .pic[data-fit="pending"] { visibility: hidden; }
+.it-media .pic[data-fit="whole"] { object-fit: scale-down; object-position: center; }
 .it-tile { padding: calc((var(--thumb) - var(--ic)) / 2); color: var(--muted); }
 .it-tile .ic { display: block; }
 .it-tile[data-tag] { background: color-mix(in oklab, oklch(var(--tag-l) var(--tag-c) var(--tag-h)) var(--tint), var(--surface-2)); }

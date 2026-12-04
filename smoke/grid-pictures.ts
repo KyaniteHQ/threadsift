@@ -1,0 +1,108 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
+import { sequence } from "../tools/readme-images/sequence.ts";
+import { heldGet } from "./held-reads.ts";
+
+function pictureBox(page: Page, id: number) {
+  return page.locator(`article.it[data-key="${String(id)}"] .it-media`);
+}
+
+async function paintedPicture(box: Locator) {
+  const png = await box.screenshot({ scale: "css" });
+  return box.evaluate(async (_, encoded) => {
+    const bytes = Uint8Array.from(encoded);
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const { width, height } = bitmap;
+    const context = new OffscreenCanvas(width, height).getContext("2d");
+    if (context === null) throw new Error("Missing pixel buffer");
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const { data } = context.getImageData(0, 0, width, height);
+    let left = width;
+    let top = height;
+    let right = -1;
+    let bottom = -1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const at = (y * width + x) * 4;
+        if ((data[at] ?? 0) > 180 && (data[at + 1] ?? 255) < 60 && (data[at + 2] ?? 0) > 180) {
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      }
+    }
+    return { width, height, left, right, top, bottom };
+  }, Array.from(png));
+}
+
+export async function checkCardPictures(
+  page: Page,
+  {
+    social,
+    avatar,
+    illustrated,
+  }: Readonly<{ social: number; avatar: number; illustrated: number }>,
+) {
+  await sequence(
+    [
+      [social, 600, 160],
+      [avatar, 64, 64],
+    ] as const,
+    async ([id, width, height]) => {
+      const box = pictureBox(page, id);
+      const image = box.locator("img");
+      await box.scrollIntoViewIfNeeded();
+      await expect(image).toBeVisible();
+      const painted = await paintedPicture(box);
+      const scale = Math.min(1, painted.width / width, painted.height / height);
+      expect(Math.abs(painted.right - painted.left + 1 - width * scale)).toBeLessThanOrEqual(1);
+      expect(Math.abs(painted.bottom - painted.top + 1 - height * scale)).toBeLessThanOrEqual(1);
+      expect(Math.abs(painted.left - (painted.width - 1 - painted.right))).toBeLessThanOrEqual(1);
+      expect(Math.abs(painted.top - (painted.height - 1 - painted.bottom))).toBeLessThanOrEqual(1);
+      await expect(image).toHaveCSS("object-fit", "scale-down");
+    },
+  );
+  const screen = pictureBox(page, illustrated).locator("img");
+  await screen.scrollIntoViewIfNeeded();
+  await expect(screen).toBeVisible();
+  await expect(screen).toHaveCSS("object-fit", "cover");
+  await expect(screen).toHaveCSS("object-position", "0% 0%");
+}
+
+export async function checkLoadingPicture(page: Page, id: number, load: () => Promise<string[]>) {
+  const held = heldGet();
+  const url = (address: URL) => isImageRouteOf(address.pathname, id);
+  await page.route(url, held.hold);
+  try {
+    const requests = await load();
+    const box = pictureBox(page, id);
+    await box.scrollIntoViewIfNeeded();
+    const image = box.locator("img");
+    await expect(image).toBeAttached();
+    await expect(image).toBeHidden();
+    const before = await box.boundingBox();
+    expect(before?.height).toBeGreaterThan(0);
+    const sample = await image.evaluateHandle((node) => ({
+      firstFit: new Promise<string>((resolve) => {
+        function frame() {
+          const style = getComputedStyle(node);
+          if (style.visibility === "visible") resolve(style.objectFit);
+          else requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }),
+    }));
+    held.release();
+    await expect(image).toBeVisible();
+    expect(await sample.evaluate(({ firstFit }) => firstFit)).toBe("scale-down");
+    await sample.dispose();
+    expect(await box.boundingBox()).toEqual(before);
+    return requests;
+  } finally {
+    held.release();
+    await page.unroute(url, held.hold);
+  }
+}
