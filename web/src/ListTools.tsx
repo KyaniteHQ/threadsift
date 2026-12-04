@@ -12,6 +12,7 @@ import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { SEARCH_LABEL, SEARCH_PLACEHOLDER, SORT_LABEL } from "./text.ts";
 
 interface ListToolsProps {
+  readonly empty: boolean;
   readonly list: ListState;
   readonly filters: Filters;
   readonly field: RefObject<HTMLInputElement | null>;
@@ -35,6 +36,7 @@ function headText(list: Readonly<Ready>, filters: Readonly<Filters>): string {
 }
 
 function Tools({
+  empty,
   list,
   searchText,
   field,
@@ -47,7 +49,7 @@ function Tools({
 }: Readonly<Omit<ListToolsProps, "query" | "active"> & { head: string }>) {
   const counts = countsOf(list);
 
-  if (list.status !== "loading" && (counts === null || counts.total === 0)) {
+  if (empty || (list.status === "failed" && counts === null)) {
     return (
       <div className="search">
         <div className="search-row">

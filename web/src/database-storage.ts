@@ -4,9 +4,11 @@ export const NOTE_DRAFTS = "threadsift.note-draft.";
 
 export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
-type StoragePrefix = typeof NOTE_DRAFTS | typeof RESTORE_FINGERPRINTS;
+export const MODEL_LAYOUTS = "threadsift.model-layouts.";
 
-const PREFIXES: readonly StoragePrefix[] = [NOTE_DRAFTS, RESTORE_FINGERPRINTS];
+type StoragePrefix = typeof NOTE_DRAFTS | typeof RESTORE_FINGERPRINTS | typeof MODEL_LAYOUTS;
+
+const PREFIXES: readonly StoragePrefix[] = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS];
 
 const ENTERED = "threadsift.database";
 

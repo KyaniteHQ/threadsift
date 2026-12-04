@@ -119,31 +119,30 @@ export interface FieldStatus {
   readonly retry?: Readonly<{ label: string; run: () => void }>;
 }
 
-function FieldNotes({
-  id,
-  help,
-  status,
-}: Readonly<{ id: string; help: string | undefined; status: FieldStatus | undefined }>) {
+function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
-    <>
-      {help === undefined ? null : (
-        <p className="fld-help" id={`${id}-help`}>
-          {help}
-        </p>
+    <output className="fld-status" id={`${id}-status`} data-kind={status.kind}>
+      <span className="fld-status-text">{status.text}</span>
+      {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
+      {status.retry === undefined ? null : (
+        <button type="button" className="btn" onClick={status.retry.run}>
+          {status.retry.label}
+        </button>
       )}
-      {status === undefined ? null : (
-        <output className="fld-status" id={`${id}-status`} data-kind={status.kind}>
-          <span className="fld-status-text">{status.text}</span>
-          {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
-          {status.retry === undefined ? null : (
-            <button type="button" className="btn" onClick={status.retry.run}>
-              {status.retry.label}
-            </button>
-          )}
-        </output>
-      )}
-    </>
+    </output>
   );
+}
+
+interface FormFieldProps {
+  field: FieldState;
+  label: string;
+  help?: string | undefined;
+  kind: InputKind;
+  children?: ReactNode;
+  marked?: boolean;
+  left?: () => void;
+  status?: FieldStatus | undefined;
+  statusAfterInput?: boolean;
 }
 
 export function FormField({
@@ -155,16 +154,8 @@ export function FormField({
   marked,
   left,
   status,
-}: Readonly<{
-  field: FieldState;
-  label: string;
-  help?: string | undefined;
-  kind: InputKind;
-  children?: ReactNode;
-  marked?: boolean;
-  left?: () => void;
-  status?: FieldStatus | undefined;
-}>) {
+  statusAfterInput = false,
+}: Readonly<FormFieldProps>) {
   const id = useId();
   const spoken = field.error === null ? FIELD_TEXT.spoken(label) : null;
   const browser = useBrowserCheck(kind, field.value);
@@ -178,7 +169,12 @@ export function FormField({
   return (
     <div className="fld">
       <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
-      <FieldNotes id={id} help={help} status={status} />
+      {help === undefined ? null : (
+        <p className="fld-help" id={helpId ?? undefined}>
+          {help}
+        </p>
+      )}
+      {status && !statusAfterInput ? <Status id={id} status={status} /> : null}
       <div className="field">
         <Input
           field={field}
@@ -191,6 +187,7 @@ export function FormField({
         />
         {children}
       </div>
+      {status && statusAfterInput ? <Status id={id} status={status} /> : null}
       <FieldFeedback error={field.error} errorId={errorId} needId={needId} />
     </div>
   );
