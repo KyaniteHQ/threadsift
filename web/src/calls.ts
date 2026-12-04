@@ -2,6 +2,7 @@ import type { ZodType } from "zod";
 
 import type {
   ChangeBudgetRequest,
+  RevokeTokensRequest,
   CreateTokenRequest,
 } from "../../src/core/contract/access-wire.ts";
 import { within } from "../../src/core/contract/deadline.ts";
@@ -34,7 +35,8 @@ export type JsonBody =
   | Readonly<CreateHighlightRequest>
   | Readonly<ImportRequest>
   | Readonly<CreateTokenRequest>
-  | Readonly<ChangeBudgetRequest>;
+  | Readonly<ChangeBudgetRequest>
+  | Readonly<RevokeTokensRequest>;
 
 interface Call {
   readonly json?: JsonBody;

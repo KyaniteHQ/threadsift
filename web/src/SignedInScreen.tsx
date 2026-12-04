@@ -65,14 +65,17 @@ function SignedInContent({
 export function SignedInScreen({
   loggedOut,
   ...content
-}: Readonly<Parameters<typeof SignedInContent>[0] & { loggedOut: () => void }>) {
+}: Readonly<Parameters<typeof SignedInContent>[0] & { loggedOut: (notice?: string) => void }>) {
   const { screen, look, route } = content;
   const { navigate, path } = route;
 
-  const signedOut = useCallback(() => {
-    navigate(LIBRARY_PATH);
-    loggedOut();
-  }, [navigate, loggedOut]);
+  const signedOut = useCallback(
+    (notice?: string) => {
+      navigate(LIBRARY_PATH);
+      loggedOut(notice);
+    },
+    [navigate, loggedOut],
+  );
 
   const place = placeOf(screen);
   const { name } = screen;

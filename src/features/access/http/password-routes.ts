@@ -15,8 +15,8 @@ export function registerPasswordRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 
   app.openapi(resetPasswordRoute, async (c) => {
-    const { code, password } = c.req.valid("json");
-    const result = await resetPassword(ports, code, password);
+    const { code, password, revokeTokens } = c.req.valid("json");
+    const result = await resetPassword(ports, code, password, revokeTokens ?? false);
 
     return result.kind === "reset" ? c.body(null, 204) : turnedAway(c, result);
   });
