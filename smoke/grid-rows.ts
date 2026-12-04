@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import { expect, type Page, type Request, test } from "@playwright/test";
 
+import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { FILE_ROUTE, isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
@@ -11,6 +12,7 @@ import {
   expectTwoLines,
   seedGridCovers,
 } from "./grid-covers.ts";
+import { afterTwoFrames } from "./reader-side-items.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
@@ -22,6 +24,8 @@ const VIEWPORTS = [
 
 const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
+
+type CardSettings = Pick<Settings, "layout" | "style" | "images">;
 
 export async function gridRows(page: Page): Promise<void> {
   await seedGridCovers(page);
@@ -45,18 +49,36 @@ export async function gridRows(page: Page): Promise<void> {
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   const viewport = page.viewportSize();
   const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
-  const requests: string[] = [];
-  await sequence(["off", "on"], async (images) => {
-    requests.push(
-      await checkPictureRequests(page, illustrated, { layout: "list", style: "library", images }),
+  const loads: (CardSettings & { pictures: string[] })[] = [];
+  const record = (request: Request) => {
+    const { pathname } = new URL(request.url());
+    if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
+      loads.at(-1)?.pictures.push(pathname);
+    }
+  };
+  const loadLayout = async (settings: CardSettings) => {
+    const pictures: string[] = [];
+    await page.evaluate(
+      ([key, value]) => {
+        localStorage.setItem(key, value);
+      },
+      [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
     );
+    loads.push({ ...settings, pictures });
+    await page.goto("/");
+    await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
+    await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
+    return pictures;
+  };
+  page.on("request", record);
+  await sequence(["off", "on"] as const, async (images) => {
+    const pictures = await loadLayout({ layout: "list", style: "library", images });
     await checkListedDigest(page, false);
+    await expectPictureRequests(page, pictures, images, illustrated);
   });
-  await sequence(["library", "broadsheet", "workbench"], async (style) => {
-    await sequence(["on", "off"], async (images) => {
-      requests.push(
-        await checkPictureRequests(page, illustrated, { layout: "grid", style, images }),
-      );
+  await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
+    await sequence(["on", "off"] as const, async (images) => {
+      const pictures = await loadLayout({ layout: "grid", style, images });
       await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
       const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
       await expect(long).toBeVisible();
@@ -84,51 +106,33 @@ export async function gridRows(page: Page): Promise<void> {
         });
         measurements.push([style, images, width, rows, gap].join(","));
       });
+      await expectPictureRequests(page, pictures, images, illustrated);
     });
   });
-  await writeFile(test.info().outputPath("card-picture-requests.jsonl"), requests.join("\n"));
+  page.off("request", record);
+  await writeFile(
+    test.info().outputPath("card-picture-requests.jsonl"),
+    loads.map((load) => JSON.stringify(load)).join("\n"),
+  );
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
   if (viewport !== null) await page.setViewportSize(viewport);
 }
 
-async function checkPictureRequests(
+async function expectPictureRequests(
   page: Page,
+  pictures: readonly string[],
+  images: Settings["images"],
   illustrated: number,
-  settings: Readonly<{ layout: string; style: string; images: string }>,
 ) {
-  await page.evaluate(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
-  );
-  const pictures: string[] = [];
-  const record = (request: Request) => {
-    const { pathname } = new URL(request.url());
-    if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
-      pictures.push(pathname);
-    }
-  };
-  const network = await page.context().newCDPSession(page);
-  page.on("request", record);
-  try {
-    await network.send("Network.enable");
-    await network.send("Network.setCacheDisabled", { cacheDisabled: true });
-    await page.goto("/");
-    await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
-    const card = page.locator(`article.it[data-key="${String(illustrated)}"]`);
-    await expect(card).toBeVisible();
+  if (images === "on") {
+    await expect
+      .poll(() => pictures.filter((path) => isImageRouteOf(path, illustrated)).length)
+      .toBeGreaterThan(0);
+  } else {
     await page.waitForLoadState("networkidle");
-    if (settings.images === "on") {
-      expect(pictures.filter((path) => isImageRouteOf(path, illustrated))).not.toHaveLength(0);
-    } else {
-      await expect(page.locator("article.it .it-media")).toHaveCount(0);
-      expect(pictures).toEqual([]);
-    }
-    return JSON.stringify({ ...settings, pictures });
-  } finally {
-    page.off("request", record);
-    await network.detach();
+    await afterTwoFrames(page);
+    expect(pictures).toEqual([]);
+    await expect(page.locator("article.it .it-media")).toHaveCount(0);
   }
 }
 
