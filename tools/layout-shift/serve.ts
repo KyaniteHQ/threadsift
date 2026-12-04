@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { SessionStateSchema } from "../../src/core/contract/access-wire.ts";
 import { type Instance, startInstance, startNewInstance } from "../readme-images/instance.ts";
 import type { Resources } from "../readme-images/resources.ts";
 import { launchRig } from "../readme-images/rig.ts";
@@ -12,10 +13,13 @@ const ROOT = join(import.meta.dirname, "..", "..");
 
 const [infoFile, kind] = process.argv.slice(2);
 
-function browserInstance(instance: Instance): BrowserInstance {
+async function browserInstance(instance: Instance): Promise<BrowserInstance> {
+  const session = SessionStateSchema.parse(await instance.send("GET", "/api/session"));
+  if (session.state !== "signed-in") throw new Error("The sweep needs a signed-in Instance.");
   const separator = instance.cookie.indexOf("=");
   return {
     base: instance.base,
+    database: session.database,
     cookie: {
       name: instance.cookie.slice(0, separator),
       value: instance.cookie.slice(separator + 1),
@@ -32,7 +36,7 @@ async function seededInfo(scratch: string, held: Resources): Promise<Info> {
     const emptyFolder = join(scratch, "empty-library");
     mkdirSync(emptyFolder);
     const empty = await startInstance(ROOT, emptyFolder, held);
-    return { ...browserInstance(instance), ids, empty: browserInstance(empty) };
+    return { ...(await browserInstance(instance)), ids, empty: await browserInstance(empty) };
   } finally {
     await launched.close();
   }

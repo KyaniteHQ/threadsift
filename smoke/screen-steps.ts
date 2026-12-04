@@ -6,13 +6,14 @@ import { emptyLibraryShifts, populatedLibraryShifts } from "./layout-shift-flow.
 import { paneSteps } from "./pane-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
+import { checkInitialLook } from "./stored-look.ts";
 import { styleChoices } from "./style-choices.ts";
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await test.step("List and Grid request the stored picture with Card images On and no picture with Off, and Grid cards align their titles, footers and bottom edges at four widths", () =>
     gridRows(page));
   await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
-    styleChoices(page));
+    styleChoices(page, browser));
   await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);
@@ -21,6 +22,8 @@ export async function screenSteps(page: Page, browser: Browser): Promise<void> {
 }
 
 export async function emptyScreenSteps(page: Page, browser: Browser): Promise<void> {
+  await test.step("initialize only stored choices and keep the Instance choice on conflict", () =>
+    checkInitialLook(page, browser));
   await test.step("choose Grid and List while the library is empty, and see the empty library and the empty Index, Highlights, Proposals and Log pages keep the wordmark, the last button and one content line", () =>
     emptyLibraryLayout(page));
   await test.step("empty List and Grid stay in place as counts arrive on Slow 4G", () =>
