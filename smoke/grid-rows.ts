@@ -13,7 +13,7 @@ import {
   seedGridCovers,
 } from "./grid-covers.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
-import { itemStatus, savedItem } from "./saved-item.ts";
+import { itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
   { width: 360, bands: "phone narrow medium wide full" },
@@ -27,18 +27,41 @@ const LONG_TITLE =
 
 type CardSettings = Pick<Settings, "layout" | "style" | "images">;
 
+function storedPng(page: Page, width: number, height: number) {
+  return page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      return canvas.toDataURL();
+    },
+    [width, height] as const,
+  );
+}
+
 export async function gridRows(page: Page): Promise<void> {
   await seedGridCovers(page);
+  const logo = await storedPng(page, 600, 160);
+  const screenshot = await storedPng(page, 180, 601);
+  const social = await savedItem(page.request, {
+    url: "https://example.com/room-logo",
+    page: { title: "Room logo", markdown: `![Social card](${logo})` },
+  });
+  await expect.poll(async () => (await itemStatus(page.request, social)).image).not.toBeNull();
+  const repo = "https://github.com/recording-tools/room-logo";
+  await runOnDatabase(
+    `update items set source='github', kind='github-repo', original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
+     insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
+  );
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
-  const picture = await page.evaluate(() => document.createElement("canvas").toDataURL());
   const illustrated = await savedItem(page.request, {
     url: "https://example.com/recording",
     page: {
       title: LONG_TITLE,
       author: "The recording volunteers at the neighborhood rehearsal room and community theater",
-      markdown: `![Rehearsal room](${picture})\n\n${Array.from({ length: 8 }, () => "Move the microphone away from the back wall and listen to a short recording before the next take.").join("\n\n")}`,
+      markdown: `![Rehearsal room](${screenshot})\n\n${Array.from({ length: 8 }, () => "Move the microphone away from the back wall and listen to a short recording before the next take.").join("\n\n")}`,
     },
   });
   const short = await savedItem(page.request, {
@@ -91,7 +114,31 @@ export async function gridRows(page: Page): Promise<void> {
           .locator(`article[data-key="${String(failed)}"]`)
           .getByRole("button", { name: /Try again/u }),
       ).toBeVisible();
-      if (images === "on" && style === "library") await checkGridCovers(page, failed);
+      if (images === "on" && style === "library") {
+        await checkGridCovers(page, failed);
+        const logoPicture = page.locator(`article[data-key="${String(social)}"] img`);
+        await logoPicture.scrollIntoViewIfNeeded();
+        await expect(logoPicture).toHaveCSS("object-fit", "scale-down");
+        const inside = await logoPicture.evaluate((node) => {
+          const box = node.parentElement?.getBoundingClientRect();
+          const picture = node.getBoundingClientRect();
+          return (
+            box !== undefined &&
+            picture.width > 0 &&
+            picture.height > 0 &&
+            picture.left >= box.left &&
+            picture.right <= box.right &&
+            picture.top >= box.top &&
+            picture.bottom <= box.bottom
+          );
+        });
+        expect(inside).toBe(true);
+        const screen = page.locator(`article[data-key="${String(illustrated)}"] img`);
+        await screen.scrollIntoViewIfNeeded();
+        await expect(screen).toBeVisible();
+        await expect(screen).toHaveCSS("object-fit", "cover");
+        await expect(screen).toHaveCSS("object-position", "0% 0%");
+      }
       await page.evaluate(() => document.fonts.ready);
       await sequence(VIEWPORTS, async ({ width, bands }) => {
         await page.setViewportSize({ width, height: 900 });

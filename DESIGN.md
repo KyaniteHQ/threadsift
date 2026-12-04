@@ -255,7 +255,7 @@ The paste card floats under the paste box at every width, in List and in Grid, s
 
 ## Shapes
 
-Corners follow size: `r1` for small parts, `r4` for marks (the Read state mark, swatches and the sheet's side buttons), `r2` for controls and `r3` for large containers. The Style sets all four, 2px in Library, so no control, mark or swatch is a pill; a Grid card has no corner, because it is a cell of the grid. Edges are hairlines of the Style's weight (`--hw`, 1px in Library), and dashed hairlines mark placeholders and items still being processed. Pictures crop to their top-left corner, where a screenshot's first line starts.
+Corners follow size: `r1` for small parts, `r4` for marks (the Read state mark, swatches and the sheet's side buttons), `r2` for controls and `r3` for large containers. The Style sets all four, 2px in Library, so no control, mark or swatch is a pill; a Grid card has no corner, because it is a cell of the grid. Edges are hairlines of the Style's weight (`--hw`, 1px in Library), and dashed hairlines mark placeholders and items still being processed. List and Grid show a stored picture whole and centred on the sunk surface when its longer side is 600px or less. It shrinks to fit the box and never grows past its original size. Larger pictures crop to their top-left corner, where a screenshot's first line starts.
 
 ## Components
 

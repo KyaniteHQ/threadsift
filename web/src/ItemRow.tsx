@@ -1,4 +1,13 @@
-import { type RefObject, memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type RefObject,
+  type SyntheticEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
@@ -31,6 +40,8 @@ function shownImage(
   return wanted && image !== null && image.url !== broken ? image : null;
 }
 
+const SMALL_PICTURE_LONG_SIDE = 600;
+
 function CardImage({
   image,
   eager,
@@ -40,6 +51,11 @@ function CardImage({
   eager: boolean;
   broke: (url: string) => void;
 }>) {
+  const [fit, setFit] = useState<"whole" | "crop" | null>(null);
+  const loaded = useCallback(({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
+    const longSide = Math.max(currentTarget.naturalWidth, currentTarget.naturalHeight);
+    setFit(longSide <= SMALL_PICTURE_LONG_SIDE ? "whole" : "crop");
+  }, []);
   const fail = useCallback(() => {
     broke(image.url);
   }, [broke, image.url]);
@@ -48,6 +64,8 @@ function CardImage({
     <div className="it-media">
       <img
         className="pic"
+        data-fit={fit ?? "pending"}
+        onLoad={loaded}
         src={image.url}
         alt={image.alt}
         loading={eager ? "eager" : "lazy"}
@@ -168,7 +186,7 @@ export const ItemRow = memo(function ItemRow({
       {image === null ? (
         cardImages && <ItemCover item={item} layout={layout} />
       ) : (
-        <CardImage image={image} eager={eager} broke={setBroken} />
+        <CardImage key={image.url} image={image} eager={eager} broke={setBroken} />
       )}
       <Status item={item} now={now} ids={ids} tryAgain={tryAgain} />
     </article>
