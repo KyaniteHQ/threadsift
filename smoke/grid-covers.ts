@@ -9,6 +9,33 @@ const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gai
 const README = "room-meter measures the room before you choose a microphone position.";
 const DESCRIPTION = "Tools for recording a rehearsal.";
 
+const SUMMARY =
+  "Compare how the room sounds from two microphone positions. Record the same quiet passage from each position, then listen for the balance of strings and the length of the room reflections before choosing where to put the stand.";
+
+export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
+  const thread = page
+    .locator("article.it")
+    .filter({ has: page.getByRole("heading", { name: "Recording a quiet ensemble" }) });
+  const pending = page
+    .locator("article.it")
+    .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
+  await expect(thread.locator(".tag")).toHaveText(["recording", "audio"]);
+  await expect(pending).toBeVisible();
+  await expect(pending.locator(".tags, .it-summary")).toHaveCount(0);
+  const summary = thread.locator(".it-summary");
+  if (showSummary) {
+    await expect(summary).toHaveText(SUMMARY);
+    expect(
+      await summary.evaluate((node) => ({
+        lines: Math.round(node.clientHeight / Number(getComputedStyle(node).lineHeight)),
+        clipped: node.scrollHeight > node.clientHeight,
+      })),
+    ).toEqual({ lines: 2, clipped: true });
+  } else {
+    await expect(summary).toHaveCount(0);
+  }
+}
+
 export async function seedGridCovers(page: Page): Promise<void> {
   const title = "Recording a quiet ensemble";
   const comment = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
@@ -27,8 +54,8 @@ export async function seedGridCovers(page: Page): Promise<void> {
     digest: {
       title,
       topic: "Recording",
-      tags: ["audio"],
-      summary: COMMENT,
+      tags: ["recording", "audio"],
+      summary: SUMMARY,
       keyPoints: [COMMENT],
       keptComments: [comment.id],
     },

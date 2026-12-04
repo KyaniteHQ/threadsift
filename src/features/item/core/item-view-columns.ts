@@ -1,16 +1,30 @@
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { FirstKeptSchema, type ListItem } from "../../../core/contract/item-wire.ts";
-import { DIGEST_SOURCE_COLUMNS } from "../../../core/kernel/digest-stored.ts";
+import { DIGEST_SOURCE_COLUMNS, digestField } from "../../../core/kernel/digest-stored.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
-import { githubRepos, items, searchParts } from "../../../core/kernel/schema.ts";
+import {
+  digests,
+  githubRepos,
+  items,
+  itemTags,
+  searchParts,
+  tags,
+} from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-store.ts";
 import { COVER_SOURCE_WINDOW, coverExcerpt } from "./cover-excerpt.ts";
 
 const postPart = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
 
-export const COVER_COLUMNS = {
+const tagNames = z.array(z.string()).readonly();
+
+export const LIST_CARD_COLUMNS = {
+  summary: digestField("summary", digests.digest),
+  tags: sql<string>`(select json_group_array(${tags.name} order by ${itemTags}.rowid) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${digests.itemId})`.mapWith(
+    (value: string) => tagNames.parse(JSON.parse(value)),
+  ),
   language: githubRepos.language,
   description: githubRepos.description,
   excerpt: sql<

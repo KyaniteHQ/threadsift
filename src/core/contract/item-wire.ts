@@ -48,6 +48,8 @@ export type Item = z.infer<typeof ItemSchema>;
 
 export const ListItemSchema = withShownStatus(
   ItemBaseSchema.extend({
+    summary: z.string().nullable(),
+    tags: z.array(z.string()).readonly(),
     language: z.string().nullable(),
     description: z.string().nullable(),
     excerpt: z.string().nullable(),

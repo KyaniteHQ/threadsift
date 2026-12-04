@@ -3,6 +3,7 @@ import { Icon } from "./Icon.tsx";
 import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { SavedTime } from "./SavedTime.tsx";
+import { Tags } from "./Tags.tsx";
 import { processingTitle, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
@@ -45,5 +46,21 @@ export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>
         <span key={key}>{text}</span>
       ))}
     </p>
+  );
+}
+
+export function RowDigest({
+  item,
+  showSummary,
+}: Readonly<{ item: ListItem; showSummary: boolean }>) {
+  return (
+    <>
+      <Tags tags={item.tags} />
+      {showSummary && item.summary !== null && (
+        <p className="it-summary" dir="auto">
+          {item.summary}
+        </p>
+      )}
+    </>
   );
 }
