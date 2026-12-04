@@ -203,6 +203,11 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
 
   return (
     <>
+      {view.settings === null ? (
+        <div className="sec imp-notice">
+          <p>{AI_TEXT.noProvider}</p>
+        </div>
+      ) : null}
       <SettingsForm action="/api/settings/ai" busy={phase !== "idle"} submit={submit}>
         <AiControls view={view} form={form} saveReasonId={saveReasonId} />
         <SettingsActions running={RUNNING[phase]} buttons={aiButtons(view, form, saveReasonId)} />

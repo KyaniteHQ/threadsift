@@ -214,6 +214,16 @@ function LoadedList({
   );
 }
 
+function NoProvider({ empty }: Readonly<{ empty: boolean }>) {
+  return (
+    <EmptyState
+      heading={empty ? EMPTY_LIST.heading : null}
+      line={empty ? EMPTY_LIST.firstRun : EMPTY_LIST.noProvider}
+      link="ai-settings"
+    />
+  );
+}
+
 export const ListBody = memo(function ListBody({
   list,
   clearAll,
@@ -231,9 +241,14 @@ export const ListBody = memo(function ListBody({
     return <Notice text={null} action={clearAll} label={clearLabel} />;
   }
 
-  if (exhausted) {
-    return <EmptyState heading={EMPTY_LIST.heading} line={EMPTY_LIST.line} />;
-  }
+  const guidance = list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;
+  if (exhausted)
+    return guidance ?? <EmptyState heading={EMPTY_LIST.heading} line={EMPTY_LIST.line} />;
 
-  return <LoadedList list={list} more={more} shared={shared} />;
+  return (
+    <>
+      <LoadedList list={list} more={more} shared={shared} />
+      {guidance}
+    </>
+  );
 });

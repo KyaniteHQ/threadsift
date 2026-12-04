@@ -6,15 +6,7 @@ import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
 import { offersFetchRetry, rejectsToken } from "./paste-card.ts";
 import { SETTINGS_PATH } from "./routing.ts";
-import {
-  CARD_TITLES,
-  DIGEST_UPDATE_FAILED,
-  DIGEST_FAILED,
-  NOTICES,
-  RETRY_LABEL,
-  TOKEN_REFUSED,
-  failureTitleOf,
-} from "./text.ts";
+import { digestFailureText, NOTICES, RETRY_LABEL, TOKEN_REFUSED, failureTitleOf } from "./text.ts";
 import { WaitText } from "./WaitText.tsx";
 
 export type RowIds = Readonly<{
@@ -70,9 +62,7 @@ function Failed({
           ? failureTitleOf(item)
           : offersFetchRetry(item)
             ? NOTICES[item.xNote]
-            : item.digestTitle === null
-              ? DIGEST_FAILED
-              : DIGEST_UPDATE_FAILED}
+            : digestFailureText(item.digestTitle !== null)}
       </p>
       <button
         type="button"
@@ -112,17 +102,6 @@ function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
   );
 }
 
-function Skeleton() {
-  return (
-    <>
-      <div className="skel" aria-hidden="true">
-        <i />
-      </div>
-      <span className="vh">{CARD_TITLES.reading}</span>
-    </>
-  );
-}
-
 export function Status({
   item,
   now,
@@ -135,7 +114,9 @@ export function Status({
     return (
       <>
         <div className="it-end">{byline}</div>
-        <Skeleton />
+        <div className="skel" aria-hidden="true">
+          <i />
+        </div>
       </>
     );
   }
