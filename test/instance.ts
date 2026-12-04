@@ -22,6 +22,7 @@ type Ports = Parameters<typeof createApp>[0];
 
 interface StartOptions {
   readonly fresh?: boolean;
+  readonly demo?: boolean;
   readonly publicOrigin?: string | undefined;
   readonly fetchers?: string | undefined;
   readonly secretKey?: string | undefined;
@@ -108,6 +109,7 @@ export class Instance {
 
   static async start({
     fresh = false,
+    demo,
     publicOrigin,
     fetchers,
     secretKey,
@@ -120,6 +122,7 @@ export class Instance {
 
     const environment = nodeEnvironment({
       DATA_DIR: database.dataDir,
+      THREADSIFT_DEMO_MODE: demo === true ? "true" : undefined,
       SETUP_CODE,
       PASSWORD_RESET_CODE: resetCode,
       THREADSIFT_SECRET_KEY: secretKey,

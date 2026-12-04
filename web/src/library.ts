@@ -11,6 +11,7 @@ import {
   removeItem,
   saveLink,
 } from "./api.ts";
+import { useDemoMode } from "./database-context.ts";
 import { isFiltered, useFilters } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
 import { type Reads, useReads } from "./list-reads.ts";
@@ -73,7 +74,8 @@ function usePolling(
     [latest, reads, setList, unfiltered],
   );
 
-  useItemPolling(processingIds(list), onRead, onGone, reads.ticket);
+  const demo = useDemoMode();
+  useItemPolling(demo ? "" : processingIds(list), onRead, onGone, reads.ticket);
 }
 
 function useSave(reads: Reads, setList: SetList) {

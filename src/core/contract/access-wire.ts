@@ -8,14 +8,13 @@ import {
   TokenBudgetSchema,
 } from "./agent-token-contract.ts";
 
+const LibrarySessionSchema = z.object({ database: z.string().min(1), libraryEmpty: z.boolean() });
+
 export const SessionStateSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("setup"), code: z.enum(SETUP_CODE_STATUSES) }),
+  LibrarySessionSchema.extend({ state: z.literal("demo") }),
   z.object({ state: z.literal("signed-out") }),
-  z.object({
-    state: z.literal("signed-in"),
-    database: z.string().min(1),
-    libraryEmpty: z.boolean(),
-  }),
+  LibrarySessionSchema.extend({ state: z.literal("signed-in") }),
 ]);
 
 export const SetupCodeRequestSchema = z.object({ code: z.string() });

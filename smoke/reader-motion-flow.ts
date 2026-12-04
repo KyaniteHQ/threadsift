@@ -216,6 +216,7 @@ async function pasteOverSheet(page: Page, opener: Locator): Promise<void> {
 
   await retryWhileOpen(page, opener, sheet, paste);
   await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
   await pasteLink(page, MOTION_ITEM.url);
   await sheet.getByRole("button", { name: PASTE_OPEN, exact: true }).click();
   await expect(sheet.locator(".rd-title")).toBeFocused();

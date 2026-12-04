@@ -14,7 +14,7 @@ import { readLog } from "../core/log-page.ts";
 
 const LogQuerySchema = z.object({ cursor: cursorParam(parseNumberCursor) });
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const DIGESTED_FIELDS =
   "`item` (`id` and the Digest title when the entry was written), `topic` (`key` and the name when written) and `tags`";

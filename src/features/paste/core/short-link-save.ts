@@ -7,13 +7,7 @@ import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { ShortLinkResolution } from "../../fetch/core/fetch-link.ts";
-import {
-  type Existing,
-  type Paste,
-  type Saved,
-  holdsNoItem,
-  writeQueued,
-} from "../../item/core/item-rows.ts";
+import { type Existing, type Paste, type Saved, writeQueued } from "../../item/core/item-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import {
   holdsAlias,
@@ -24,6 +18,7 @@ import {
   promotionClosingJobs,
   recordAlias,
 } from "./short-link-aliases.ts";
+import { holdsNoItem } from "./unresolved-save.ts";
 import { saveUnresolved } from "./unresolved-save.ts";
 
 export interface Resolved {

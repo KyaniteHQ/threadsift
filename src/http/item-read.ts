@@ -23,7 +23,7 @@ export async function readItemPage(ports: Ports, query: Readonly<z.infer<typeof 
     cursor,
   );
 
-  const shown = { items: items.map((row) => itemView(row)), next };
+  const shown = { items: items.map((row) => itemView(row, ports.config.demoMode)), next };
 
   return withCounts(shown, counts);
 }
@@ -31,5 +31,5 @@ export async function readItemPage(ports: Ports, query: Readonly<z.infer<typeof 
 export async function readItem(ports: Ports, id: number) {
   const item = await getItem(ports, id);
 
-  return item === undefined ? undefined : { item: itemView(item) };
+  return item === undefined ? undefined : { item: itemView(item, ports.config.demoMode) };
 }

@@ -15,7 +15,11 @@ export async function portsOf(
 ): Promise<Ports> {
   return {
     ...adapters,
-    ai: { ...adapters.ai, zeroOpenRouterPrice },
+    ai: {
+      ...adapters.ai,
+      binding: plain.demoMode ? null : adapters.ai.binding,
+      zeroOpenRouterPrice,
+    },
     secrets: await sealedSecrets(secretKey),
     crypto: nodeCrypto,
     config: {

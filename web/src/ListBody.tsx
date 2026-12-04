@@ -2,6 +2,7 @@ import { type RefObject, memo, useEffect, useRef } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import { useDemoMode } from "./database-context.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
 import { type Attention, ItemRow } from "./ItemRow.tsx";
@@ -9,7 +10,7 @@ import type { More } from "./list-paging.ts";
 import type { ListState } from "./list-state.ts";
 import { LoadMore } from "./LoadMore.tsx";
 import { SharedItem } from "./SharedItem.tsx";
-import { EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
+import { DEMO_TEXT, EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
 import { useNearEnd } from "./use-near-end.ts";
 
 const SKELETON_ROWS = [0, 1, 2] as const;
@@ -231,6 +232,7 @@ export const ListBody = memo(function ListBody({
   more,
   ...shared
 }: Readonly<ListBodyProps>) {
+  const demo = useDemoMode();
   if (list.status === "failed") return null;
 
   if (list.status === "loading") return <Loading />;
@@ -241,9 +243,18 @@ export const ListBody = memo(function ListBody({
     return <Notice text={null} action={clearAll} label={clearLabel} />;
   }
 
-  const guidance = list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;
-  if (exhausted)
-    return guidance ?? <EmptyState heading={EMPTY_LIST.heading} line={EMPTY_LIST.line} />;
+  const guidance = demo || list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;
+  if (exhausted) {
+    return (
+      guidance ?? (
+        <EmptyState
+          heading={EMPTY_LIST.heading}
+          demoLine={DEMO_TEXT.library}
+          line={EMPTY_LIST.line}
+        />
+      )
+    );
+  }
 
   return (
     <>

@@ -37,7 +37,7 @@ class DeployError extends Error {}
 function unusableSecrets(secrets: Readonly<z.infer<typeof SecretsSchema>>): readonly string[] {
   const set = settingVariablesOf(secrets);
   const key = set.THREADSIFT_SECRET_KEY;
-  const flag = set.THREADSIFT_OPENROUTER_MAX_PRICE_ZERO;
+  const flags = ["THREADSIFT_OPENROUTER_MAX_PRICE_ZERO", "THREADSIFT_DEMO_MODE"] as const;
 
   return [
     ...REQUIRED_SECRETS.flatMap((name) => (secrets[name] === "" ? [`${name} is empty`] : [])),
@@ -50,11 +50,11 @@ function unusableSecrets(secrets: Readonly<z.infer<typeof SecretsSchema>>): read
     ...(checkConfiguredCode(set.PASSWORD_RESET_CODE, RESET_CODE_MIN).status === "short"
       ? [`PASSWORD_RESET_CODE must be at least ${RESET_CODE_MIN} characters`]
       : []),
-    ...(flag === undefined || FlagSchema.safeParse(flag).success
-      ? []
-      : [
-          `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO must be ${Object.values(FlagSchema.enum).join(" or ")}`,
-        ]),
+    ...flags.flatMap((name) =>
+      set[name] === undefined || FlagSchema.safeParse(set[name]).success
+        ? []
+        : [`${name} must be ${Object.values(FlagSchema.enum).join(" or ")}`],
+    ),
   ];
 }
 

@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
@@ -64,15 +65,17 @@ function Failed({
             ? NOTICES[item.xNote]
             : digestFailureText(item.digestTitle !== null)}
       </p>
-      <button
-        type="button"
-        id={ids.retry}
-        className="btn"
-        aria-labelledby={controlName(ids.retry, ids)}
-        onClick={retry}
-      >
-        {RETRY_LABEL}
-      </button>
+      <OwnerOnly>
+        <button
+          type="button"
+          id={ids.retry}
+          className="btn"
+          aria-labelledby={controlName(ids.retry, ids)}
+          onClick={retry}
+        >
+          {RETRY_LABEL}
+        </button>
+      </OwnerOnly>
     </div>
   );
 }
@@ -84,9 +87,11 @@ function TokenRefused() {
         <Icon name="warn" className="ic ic-s tone-warn" />
         {TOKEN_REFUSED.message}
       </p>
-      <InternalLink className="btn" to={SETTINGS_PATH}>
-        {TOKEN_REFUSED.link}
-      </InternalLink>
+      <OwnerOnly>
+        <InternalLink className="btn" to={SETTINGS_PATH}>
+          {TOKEN_REFUSED.link}
+        </InternalLink>
+      </OwnerOnly>
     </div>
   );
 }
@@ -124,9 +129,19 @@ export function Status({
   return (
     <div className="it-end">
       {byline}
-      {rejectsToken(item) ? <TokenRefused /> : null}
+      {rejectsToken(item) ? (
+        <OwnerOnly>
+          <TokenRefused />
+        </OwnerOnly>
+      ) : null}
       {item.wait === null ? null : <Waiting wait={item.wait} />}
-      {item.retry === null ? null : <Failed item={item} ids={ids} tryAgain={tryAgain} />}
+      {item.retry === null ? null : item.source === "x" ? (
+        <OwnerOnly>
+          <Failed item={item} ids={ids} tryAgain={tryAgain} />
+        </OwnerOnly>
+      ) : (
+        <Failed item={item} ids={ids} tryAgain={tryAgain} />
+      )}
     </div>
   );
 }

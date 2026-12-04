@@ -459,6 +459,7 @@ C. Intake webhook
 
 ## Access
 
+- **Read-only demo.** With `THREADSIFT_DEMO_MODE=true`, anyone can read the library without signing in. Every page identifies the read-only demo. The Instance refuses writes, refuses `/share`, `/mcp` and owner sign-in, hides Paste, opens the Library at the Settings and Import addresses, runs no jobs and cannot use Workers AI.
 - **Sign out.** Sign out in the Instance menu ends this browser's session and opens the sign-in screen. Other browsers stay signed in, and agent tokens keep working.
 - **Owner password.** Signed in, the owner changes the password in Settings with the current one. Every other session ends, the owner's own session gets a new id, and agent tokens keep working.
 - Sign-in, Setup and reset reserve a line above the submit button for the lockout notice.

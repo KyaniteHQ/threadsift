@@ -9,7 +9,6 @@ import {
   type Paste,
   type Saved,
   guardedItemWrite,
-  holdsNoItem,
   itemAt,
   knownItem,
   queuedRows,
@@ -17,6 +16,7 @@ import {
 } from "../../item/core/item-rows.ts";
 import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
 import { type ContentPolicy, withoutContent } from "./thread-requirements.ts";
+import { holdsNoItem } from "./unresolved-save.ts";
 
 export type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 export { type ShortLinkPaste, saveResolution, saveResolved } from "./short-link-save.ts";
