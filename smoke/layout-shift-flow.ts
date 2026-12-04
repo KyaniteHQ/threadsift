@@ -6,9 +6,10 @@ import {
   expect,
 } from "@playwright/test";
 
-import { ADD_LABEL, NOTICES, PASTE_LABEL } from "../web/src/text.ts";
+import { NOTICES } from "../web/src/text.ts";
 import { watchContext } from "./document-checks.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
+import { pasteLink } from "./saved-page-flow.ts";
 import { PHONE } from "./screen-checks.ts";
 
 export const SLOW_4G = {
@@ -68,8 +69,7 @@ async function watchShifts(context: BrowserContext): Promise<ShiftsOn> {
 }
 
 async function refusedPaste(page: Page): Promise<Locator> {
-  await page.getByRole("textbox", { name: PASTE_LABEL }).fill("not a link");
-  await page.getByRole("button", { name: ADD_LABEL }).click();
+  await pasteLink(page, "not a link");
 
   return page.locator(".paste-card").filter({ hasText: NOTICES.invalid });
 }

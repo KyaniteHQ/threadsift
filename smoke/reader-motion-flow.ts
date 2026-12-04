@@ -1,16 +1,18 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import { z } from "zod";
 
-import { EXPAND_READER } from "../web/src/reader-text.ts";
-import { CLOSE_LABEL } from "../web/src/text.ts";
+import { EXPAND_READER, PASTE_OPEN } from "../web/src/reader-text.ts";
+import { CLOSE_LABEL, DISMISS_LABEL, RETRY_LABEL, NOTICES, noticeDetail } from "../web/src/text.ts";
 import { LONG_PAGE } from "./reader-side-items.ts";
+import { whileRestoreHolds } from "./saved-item.ts";
+import { pasteLink } from "./saved-page-flow.ts";
 
 const MotionsSchema = z.array(
   z.object({ done: z.boolean(), moved: z.array(z.string()), changing: z.number() }),
 );
 
 export const MOTION_ITEM = {
-  url: "https://example.com/guides/reader-motion",
+  url: "https://reader-motion.invalid/guides/motion",
   page: { markdown: LONG_PAGE.page.markdown, title: "Opening from a card" },
   digest: {
     title: "Opening from a card",
@@ -175,5 +177,77 @@ async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
 export async function checkGridSheet(page: Page, id: number, card: Locator): Promise<void> {
   await test.step("focusing Close keeps the Sheet scrolled and closing it preserves the saved reading place", () =>
     closeScrolledSheet(page, id));
+  await test.step("the Paste card keeps its position, answers a retry and returns keyboard focus in the Sheet", () =>
+    pasteOverSheet(page, card));
   await expandGridReader(page, card);
+}
+
+async function pasteOverSheet(page: Page, opener: Locator): Promise<void> {
+  const url = "https://sheet-paste-smoke.invalid/page";
+  const paste = page.locator(".paste-card");
+  const sheet = page.locator("dialog.sheet:modal");
+  const retry = paste.getByRole("button", { name: RETRY_LABEL });
+
+  await pasteLink(page, url);
+  await expect(retry).toBeVisible();
+  const before = await paste.boundingBox();
+  if (before === null) throw new Error("Missing failed Paste card");
+  await opener.click();
+  await expect(sheet).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        paste.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+          );
+        }),
+      { message: "the failed Paste is painted above the Sheet" },
+    )
+    .toBe(true);
+  await expect(paste).toBeInViewport({ ratio: 1 });
+  expect(await paste.boundingBox()).toEqual(before);
+  await retry.focus();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(paste).toBeVisible();
+
+  await retryWhileOpen(page, opener, sheet, paste);
+  await page.keyboard.press("Escape");
+  await pasteLink(page, MOTION_ITEM.url);
+  await sheet.getByRole("button", { name: PASTE_OPEN, exact: true }).click();
+  await expect(sheet.locator(".rd-title")).toBeFocused();
+  await page.keyboard.press("Escape");
+}
+
+async function retryWhileOpen(page: Page, opener: Locator, sheet: Locator, paste: Locator) {
+  await whileRestoreHolds(async () => {
+    const rowRetry = page
+      .locator("article.it")
+      .filter({ hasText: "sheet-paste-smoke.invalid" })
+      .getByRole("button", { name: /Try again/u });
+    await page.route("**/api/items", async (route) => {
+      if (route.request().method() !== "POST") {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      await sheet.waitFor();
+      await route.fulfill({ response });
+    });
+    try {
+      await rowRetry.click();
+      await opener.click();
+      await expect(paste).toContainText(noticeDetail("restoring", "retry") ?? NOTICES.restoring);
+      await expect(sheet.getByRole("alert").filter({ hasText: NOTICES.restoring })).toHaveCount(1);
+      await paste.getByRole("button", { name: RETRY_LABEL }).press("Enter");
+      await expect(paste.getByRole("button", { name: RETRY_LABEL })).toBeFocused();
+      await paste.getByRole("button", { name: DISMISS_LABEL }).click();
+      await expect(sheet.locator(".rd-back")).toBeFocused();
+    } finally {
+      await page.unroute("**/api/items");
+    }
+  });
 }
