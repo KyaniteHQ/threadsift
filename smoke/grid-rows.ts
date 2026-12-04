@@ -17,8 +17,9 @@ import {
   keepGridHighlights,
   removeGridHighlights,
 } from "./grid-highlights.ts";
+import { checkCardPictures, checkLoadingPicture } from "./grid-pictures.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
-import { itemStatus, savedItem } from "./saved-item.ts";
+import { itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
   { width: 360, bands: "phone narrow medium wide full" },
@@ -30,7 +31,30 @@ const VIEWPORTS = [
 const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
 
+const RECORDING_NOTES = Array.from(
+  { length: 8 },
+  () =>
+    "Move the microphone away from the back wall and listen to a short recording before the next take.",
+).join("\n\n");
+
 type CardSettings = Pick<Settings, "layout" | "style" | "images">;
+
+function storedPng(page: Page, width: number, height: number) {
+  return page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ink = canvas.getContext("2d");
+      if (ink === null) throw new Error("Missing canvas context");
+      ink.fillStyle = "magenta";
+      ink.fillRect(0, 0, w, h);
+      ink.clearRect(w / 8, h / 8, (3 * w) / 4, (3 * h) / 4);
+      return canvas.toDataURL();
+    },
+    [width, height] as const,
+  );
+}
 
 export async function gridRows(page: Page): Promise<void> {
   const thread = await seedGridCovers(page);
@@ -47,16 +71,34 @@ export async function gridRows(page: Page): Promise<void> {
 }
 
 async function measureGrid(page: Page, thread: number) {
+  const logo = await storedPng(page, 600, 160);
+  const screenshot = await storedPng(page, 180, 601);
+  const avatar = await savedItem(page.request, {
+    url: "https://example.com/room-avatar",
+    page: {
+      title: "Room avatar",
+      markdown: `![Avatar](${await storedPng(page, 64, 64)})\n\n${RECORDING_NOTES}`,
+    },
+  });
+  const social = await savedItem(page.request, {
+    url: "https://example.com/room-logo",
+    page: { title: "Room logo", markdown: `![Social card](${logo})\n\n${RECORDING_NOTES}` },
+  });
+  await expect.poll(async () => (await itemStatus(page.request, social)).image).not.toBeNull();
+  const repo = "https://github.com/recording-tools/room-logo";
+  await runOnDatabase(
+    `update items set source='github', kind='github-repo', original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
+     insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
+  );
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
-  const picture = await page.evaluate(() => document.createElement("canvas").toDataURL());
   const illustrated = await savedItem(page.request, {
     url: "https://example.com/recording",
     page: {
       title: LONG_TITLE,
       author: "The recording volunteers at the neighborhood rehearsal room and community theater",
-      markdown: `![Rehearsal room](${picture})\n\n${Array.from({ length: 8 }, () => "Move the microphone away from the back wall and listen to a short recording before the next take.").join("\n\n")}`,
+      markdown: `![Rehearsal room](${screenshot})\n\n${RECORDING_NOTES}`,
     },
   });
   const short = await savedItem(page.request, {
@@ -83,7 +125,7 @@ async function measureGrid(page: Page, thread: number) {
       [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
     );
     loads.push({ ...settings, pictures });
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
     await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
     return pictures;
@@ -91,7 +133,11 @@ async function measureGrid(page: Page, thread: number) {
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
-      const pictures = await loadLayout({ layout: "list", style: "library", images });
+      const load = () => loadLayout({ layout: "list", style: "library", images });
+      const pictures =
+        images === "on" ? await checkLoadingPicture(page, social, load) : await load();
+      if (images === "on") await checkCardPictures(page, { social, avatar, illustrated });
+
       await expectPictureRequests(page, pictures, images, illustrated);
       if (images === "off") await keepGridHighlights(page, thread);
       await checkListedDigest(page, false);
@@ -113,7 +159,10 @@ async function measureGrid(page: Page, thread: number) {
             .locator(`article[data-key="${String(failed)}"]`)
             .getByRole("button", { name: /Try again/u }),
         ).toBeVisible();
-        if (images === "on" && style === "library") await checkGridCovers(page, failed);
+        if (images === "on" && style === "library") {
+          await checkGridCovers(page, failed);
+          await checkCardPictures(page, { social, avatar, illustrated });
+        }
         await page.evaluate(() => document.fonts.ready);
         await sequence(VIEWPORTS, async ({ width, bands }) => {
           await page.setViewportSize({ width, height: 900 });

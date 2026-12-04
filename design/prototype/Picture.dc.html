@@ -14,13 +14,12 @@
 <style>
 body{margin:0}
 [data-sc-name="Picture"] { display: block; width: 100%; height: 100%; }   /* fills the crop box it is placed in */
-/* One picture. Crops keep the top-left corner, where a screenshot's first line starts.
-   Dark theme: 90% brightness and a 1px border. */
 .pic { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.it-media .pic[data-fit="whole"] { object-fit: scale-down; object-position: center; }
 .th-dark .pic { filter: brightness(0.9); border: 1px solid var(--line-2); }
 </style>
 </helmet>
-<sc-if value="{{has}}" hint-placeholder-val="{{ false }}"><img class="pic" src="{{src}}" alt="{{alt}}" decoding="async"></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ false }}"><img class="pic" data-fit="{{fit}}" src="{{src}}" alt="{{alt}}" decoding="async"></sc-if>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"file":{"editor":"text"},"alt":{"editor":null},"$preview":{"width":320,"height":320}}'>
 // file: the image's file name from data.json (item.image.file); images live in project/img.
@@ -34,7 +33,13 @@ function load(file) {
     CACHE[file] = fetch('./img/' + file)
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
       .then(function (b) { return URL.createObjectURL(b); })
-      .catch(function () { return './img/' + file; });
+      .catch(function () { return './img/' + file; })
+      .then(async function (src) {
+        var image = new Image();
+        image.src = src;
+        await image.decode();
+        return { src: src, fit: Math.max(image.naturalWidth, image.naturalHeight) <= 600 ? 'whole' : 'crop' };
+      });
   }
   return CACHE[file];
 }
@@ -50,11 +55,15 @@ class Component extends DCLogic {
     if (file === this._asked) return;
     this._asked = file;
     if (!file) { this.setState({ src: '', file: '' }); return; }
-    load(file).then(function (src) { if (self._asked === file) self.setState({ src: src, file: file }); });
+    load(file).then(function (picture) {
+      if (self._asked === file) self.setState({ ...picture, file: file });
+    }, function () {
+      if (self._asked === file) self.setState({ src: '', file: file });
+    });
   }
   renderVals() {
     var ok = !!this.props.file && this.state.file === this.props.file;
-    return { has: ok && !!this.state.src, src: this.state.src, alt: this.props.alt || '' };
+    return { has: ok && !!this.state.src, src: this.state.src, fit: this.state.fit, alt: this.props.alt || '' };
   }
 }
 </script>
