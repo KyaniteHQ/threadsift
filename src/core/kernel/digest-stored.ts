@@ -28,6 +28,10 @@ export function readStoredDigest(stored: string): StoredDigestRead {
   }
 }
 
+export function isReadableDigest(read: Readonly<StoredDigestRead>) {
+  return read.kind === "readable";
+}
+
 function isJson(stored: Readonly<SQLWrapper>): SQL {
   return sql`json_valid(${stored})`;
 }

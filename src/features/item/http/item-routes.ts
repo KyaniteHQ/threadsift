@@ -49,7 +49,7 @@ const getItemStatusRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       ItemResponseSchema,
-      "The Item as the list shows it, without its post text and posted date. Poll this until `status` leaves `processing`.",
+      "The Item without post text, posted date or list-only fields. Poll this until `status` leaves `processing`.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },
