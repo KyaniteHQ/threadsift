@@ -1,8 +1,18 @@
-import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  type MouseEvent,
+  addTransitionType,
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { z } from "zod";
 
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
-import { useScreenState } from "./use-screen-state.ts";
+
+export const SCREEN_TRANSITION = "navigation";
 
 export const SETTINGS_PATH = "/settings";
 export const AI_SETTINGS_PATH = `${SETTINGS_PATH}#ai`;
@@ -163,26 +173,22 @@ function useClosing(replace: Route["replace"], setPath: (path: string) => void) 
   return { arrive, closeItem, leave };
 }
 
-function useOpenItem(path: string, navigate: Route["navigate"], replace: Route["replace"]) {
+export function usePath() {
+  const [path, show] = useState(currentPath);
   const shown = useRef(path);
 
   useLayoutEffect(() => {
     shown.current = path;
   }, [path]);
 
-  return useCallback(
-    (id: number, write: ItemWrite) => {
-      const unseen = itemIdOf(shown.current) === null;
-
-      if (onItem() && (write === "step" || unseen)) replace(itemPath(id));
-      else navigate(itemPath(id));
-    },
-    [navigate, replace],
-  );
-}
-
-export function usePath() {
-  const [path, setPath] = useScreenState(currentPath);
+  const setPath = useCallback((next: string) => {
+    startTransition(() => {
+      if ((itemIdOf(shown.current) === null) !== (itemIdOf(next) === null)) {
+        addTransitionType(SCREEN_TRANSITION);
+      }
+      show(next);
+    });
+  }, []);
 
   const navigate = useCallback(
     (to: string) => {
@@ -202,7 +208,15 @@ export function usePath() {
     [setPath],
   );
 
-  const openItem = useOpenItem(path, navigate, replace);
+  const openItem = useCallback(
+    (id: number, write: ItemWrite) => {
+      const unseen = itemIdOf(shown.current) === null;
+
+      if (onItem() && (write === "step" || unseen)) replace(itemPath(id));
+      else navigate(itemPath(id));
+    },
+    [navigate, replace],
+  );
   const { arrive, closeItem, leave } = useClosing(replace, setPath);
 
   usePopstate(arrive);

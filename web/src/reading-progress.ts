@@ -1,4 +1,6 @@
-export function followProgress(slot: HTMLElement, bar: HTMLElement): () => void {
+export function followProgress(slot: HTMLElement, bar: HTMLElement): (() => void) | undefined {
+  if (CSS.supports("animation-timeline: scroll()")) return undefined;
+
   let frame = 0;
 
   const set = (): void => {

@@ -10,6 +10,7 @@ import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
+import { SharedTitle } from "./SharedItem.tsx";
 
 function rowClasses(item: Readonly<ListItem>, isOpen: boolean): string {
   return [
@@ -109,19 +110,21 @@ function RowTitle({
 
   return (
     <div className="it-heading">
-      <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
-        <a
-          ref={link}
-          id={ids.open}
-          className="it-open"
-          aria-labelledby={linkName(ids)}
-          href={itemPath(item.id)}
-          aria-current={isOpen ? "true" : undefined}
-          onClick={choose}
-        >
-          {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
-        </a>
-      </h2>
+      <SharedTitle>
+        <h2 id={ids.title} className="it-title" aria-labelledby={ids.title}>
+          <a
+            ref={link}
+            id={ids.open}
+            className="it-open"
+            aria-labelledby={linkName(ids)}
+            href={itemPath(item.id)}
+            aria-current={isOpen ? "true" : undefined}
+            onClick={choose}
+          >
+            {title === null ? shownUrl(item.normalizedUrl) : <bdi dir="auto">{title}</bdi>}
+          </a>
+        </h2>
+      </SharedTitle>
       {item.highlightLine !== null && (
         <p className="it-highlight" dir="auto">
           {item.highlightLine}
