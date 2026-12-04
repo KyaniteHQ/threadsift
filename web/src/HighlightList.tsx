@@ -2,7 +2,7 @@ import { type MouseEvent, memo, useCallback } from "react";
 
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
 import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../src/core/contract/reader-text.ts";
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { watchFocus } from "./focus-watch.ts";
 import { useHighlights } from "./highlights-context.ts";
 import { QuoteText } from "./QuoteText.tsx";
@@ -34,7 +34,6 @@ async function removeAndRefocus(
 }
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
-  const demo = useDemoMode();
   const { remove, show } = useHighlights();
   const { exact } = highlight.selector;
 
@@ -63,7 +62,7 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
           <p className="rd-note hl-gone">{NOT_FOUND}</p>
         </>
       )}
-      {demo ? null : (
+      <OwnerOnly>
         <button
           type="button"
           className="btn btn-plain hl-remove"
@@ -72,7 +71,7 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
         >
           {REMOVE_LABEL}
         </button>
-      )}
+      </OwnerOnly>
     </li>
   );
 }

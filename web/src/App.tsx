@@ -1,7 +1,7 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useLayoutEffect, useMemo, useState } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
-import { usePath } from "./routing.ts";
+import { LIBRARY_PATH, IMPORT_PATH, SETTINGS_PATH, usePath } from "./routing.ts";
 import { Screen } from "./Screen.tsx";
 import { screenOf, titleOf } from "./screens.ts";
 import { ShareContext, useShareHandoff } from "./share-handoff.ts";
@@ -21,6 +21,10 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
     [path, navigate, replace, openItem, leave],
   );
 
+  useLayoutEffect(() => {
+    if (view.state === "demo" && (path === IMPORT_PATH || path === SETTINGS_PATH))
+      replace(LIBRARY_PATH);
+  }, [path, replace, view.state]);
   const screen = screenOf(view, path);
   const [name, setName] = useState("");
   useDocumentTitle(titleOf(screen, name));

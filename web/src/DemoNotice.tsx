@@ -1,5 +1,11 @@
 import { useDemoMode } from "./database-context.ts";
+import { DEMO_TEXT } from "./text.ts";
 
 export function DemoNotice() {
-  return useDemoMode() ? <p className="demo-notice">This is a read-only demo.</p> : null;
+  const demo = useDemoMode();
+  return demo ? (
+    <section aria-label={DEMO_TEXT.notice} className="demo-notice">
+      {DEMO_TEXT.notice}
+    </section>
+  ) : null;
 }

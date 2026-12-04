@@ -115,7 +115,7 @@ export function Reader({
 
   return (
     <section className="reader" aria-labelledby={titleId}>
-      {look.reader === "sheet" ? <DemoNotice /> : null}
+      {look.reader === "pane" ? null : <DemoNotice />}
       <ReaderBar item={item} controls={controls} look={look} panel={panel} side={column.form} />
       <ReaderCol
         item={item}

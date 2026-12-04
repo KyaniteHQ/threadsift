@@ -4,6 +4,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useDemoMode } from "./database-context.ts";
 import { type RowIds, controlName } from "./ItemRowParts.tsx";
 import { ROW_MARK_READ, ROW_MARK_UNREAD } from "./reader-text.ts";
+import { READ_LABELS } from "./text.ts";
 
 export function ReadDot({
   item,
@@ -14,9 +15,11 @@ export function ReadDot({
     toggleRead(item);
   }, [item, toggleRead]);
 
-  if (useDemoMode())
+  const demo = useDemoMode();
+  if (demo)
     return (
-      <span className="it-dot" aria-hidden="true">
+      <span className="it-dot">
+        <span className="vh">{READ_LABELS[item.readState]}</span>
         <i />
       </span>
     );

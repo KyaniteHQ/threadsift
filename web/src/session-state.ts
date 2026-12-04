@@ -33,7 +33,7 @@ export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFl
     case "check":
       return { kind: "checking", check: event.check, view: flow.view };
     case "unauthorized":
-      return flow.kind === "settled" && flow.view.state === "signed-in"
+      return flow.kind === "settled" && hasLibrary(flow.view)
         ? { kind: "checking", check: event.check, view: flow.view }
         : flow;
     case "logged-out":

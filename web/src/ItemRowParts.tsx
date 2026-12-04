@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline } from "./ItemRowLines.tsx";
@@ -59,7 +59,6 @@ function Failed({
   ids: RowIds;
   tryAgain: (item: Item) => void;
 }>) {
-  const demo = useDemoMode();
   const retry = useCallback(() => {
     tryAgain(item);
   }, [item, tryAgain]);
@@ -76,7 +75,7 @@ function Failed({
               ? DIGEST_FAILED
               : DIGEST_UPDATE_FAILED}
       </p>
-      {demo ? null : (
+      <OwnerOnly>
         <button
           type="button"
           id={ids.retry}
@@ -86,24 +85,23 @@ function Failed({
         >
           {RETRY_LABEL}
         </button>
-      )}
+      </OwnerOnly>
     </div>
   );
 }
 
 function TokenRefused() {
-  const demo = useDemoMode();
   return (
     <div className="it-fail">
       <p>
         <Icon name="warn" className="ic ic-s tone-warn" />
         {TOKEN_REFUSED.message}
       </p>
-      {demo ? null : (
+      <OwnerOnly>
         <InternalLink className="btn" to={SETTINGS_PATH}>
           {TOKEN_REFUSED.link}
         </InternalLink>
-      )}
+      </OwnerOnly>
     </div>
   );
 }
@@ -150,9 +148,19 @@ export function Status({
   return (
     <div className="it-end">
       {byline}
-      {rejectsToken(item) ? <TokenRefused /> : null}
+      {rejectsToken(item) ? (
+        <OwnerOnly>
+          <TokenRefused />
+        </OwnerOnly>
+      ) : null}
       {item.wait === null ? null : <Waiting wait={item.wait} />}
-      {item.retry === null ? null : <Failed item={item} ids={ids} tryAgain={tryAgain} />}
+      {item.retry === null ? null : item.source === "x" ? (
+        <OwnerOnly>
+          <Failed item={item} ids={ids} tryAgain={tryAgain} />
+        </OwnerOnly>
+      ) : (
+        <Failed item={item} ids={ids} tryAgain={tryAgain} />
+      )}
     </div>
   );
 }

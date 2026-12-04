@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { type ReactNode, createContext, use } from "react";
 
 import { provided } from "./provided.ts";
 
@@ -20,4 +20,12 @@ export function useDatabase(): string {
 
 export function useDatabaseRecheck(): () => void {
   return provided(use(DatabaseContext), "useDatabaseRecheck").recheck;
+}
+
+export function OwnerOnly({
+  children,
+  fallback = null,
+}: Readonly<{ children: ReactNode; fallback?: ReactNode }>) {
+  const demo = useDemoMode();
+  return demo ? fallback : children;
 }

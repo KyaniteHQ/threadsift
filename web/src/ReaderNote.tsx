@@ -37,7 +37,9 @@ export function Note({
     });
   }, [guard, item, tryAgain]);
 
-  if (useDemoMode() || !withRetry) return <p className="rd-note">{text}</p>;
+  const demo = useDemoMode();
+  if (demo && item.source === "x") return null;
+  if (demo || !withRetry) return <p className="rd-note">{text}</p>;
 
   return (
     <div className="rd-orig">

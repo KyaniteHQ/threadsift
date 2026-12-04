@@ -13,7 +13,6 @@ import {
   type Paste,
   type Saved,
   foundItem,
-  holdsNoItem,
   insertResults,
   itemInsert,
   knownItem,
@@ -118,4 +117,8 @@ export function saveUnresolved(
         ? knownItem(db, link.normalizedUrl)
         : refreshedFailure(db, noAlias, failure)),
   );
+}
+
+export function holdsNoItem(db: Database, normalizedUrl: string) {
+  return holdsNoRow(db, items, eq(items.normalizedUrl, normalizedUrl));
 }

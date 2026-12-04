@@ -10,6 +10,7 @@ import type { ItemImageSchema } from "../core/contract/item-image.ts";
 import { itemPath } from "../core/contract/item-path.ts";
 import type { WaitSchema } from "../core/contract/item-wire.ts";
 import type { WaitReason } from "../core/contract/job-contract.ts";
+import { itemAddressFor } from "../core/contract/link-place.ts";
 import {
   type ShownStatus,
   type ShownStatusInput,
@@ -34,7 +35,7 @@ interface ViewInputs extends Pick<ShownStatusInput, "digestSource">, ImageColumn
   readonly retryAt: number | null;
 }
 
-type StatusRow = Pick<ItemRow, "id"> &
+type StatusRow = Pick<ItemRow, "id" | "originalUrl" | "normalizedUrl"> &
   Omit<ShownStatusInput, "digestSource"> & { readonly inputs: ViewInputs };
 
 type Wait = z.infer<typeof WaitSchema>;
@@ -51,6 +52,7 @@ function waitOf({
 
 export function itemView<Row extends StatusRow>(
   row: Readonly<Row>,
+  demo = false,
 ): Omit<Row, "inputs" | "status" | "reason" | "digestOutcome"> &
   ShownStatus & {
     readonly wait: Wait | null;
@@ -62,6 +64,8 @@ export function itemView<Row extends StatusRow>(
 
   return {
     ...view,
+    originalUrl: demo ? itemAddressFor(row.originalUrl, "public") : row.originalUrl,
+    normalizedUrl: demo ? itemAddressFor(row.normalizedUrl, "public") : row.normalizedUrl,
     ...shownStatus(read),
     wait: waitOf(read),
     image: imageOf(inputs),

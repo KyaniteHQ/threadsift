@@ -26,7 +26,7 @@ export function createApp(ports: Ports): OpenAPIHono {
   registerMcpRoute(app, ports);
 
   app.get("/api/openapi.json", access("read", { demoRead: true }), (c) =>
-    c.body(servedDocument(app), 200, { "content-type": "application/json" }),
+    c.body(servedDocument(app, ports.config.demoMode), 200, { "content-type": "application/json" }),
   );
 
   const refusing = refusingMethods(app);

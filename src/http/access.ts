@@ -14,6 +14,7 @@ import {
 } from "../core/contract/limits.ts";
 import type { Ports } from "../core/kernel/ports.ts";
 import { type CallbackEnv, type Ctx, type OriginCheck, type Plan, admit } from "./access-steps.ts";
+import { READ_METHODS } from "./policy-check.ts";
 import { answerFailure } from "./refusals.ts";
 import { type CacheKind, applyCache } from "./response-headers.ts";
 import { callbackTask } from "./task-credential.ts";
@@ -68,6 +69,12 @@ export type Gate<E extends object, W extends string> = MiddlewareHandler<E> & {
 
 const GATES = new WeakMap<object, string>();
 
+const DEMO_READS = new WeakSet<object>();
+
+export function demoReadOf(handler: H): boolean {
+  return DEMO_READS.has(handler);
+}
+
 const CAPS = new WeakMap<object, Cap>();
 
 const CACHES = new WeakMap<object, CacheKind>();
@@ -86,14 +93,16 @@ export function originCheckOf(handler: H): OriginCheck {
   return who === undefined ? "none" : originCheck(who);
 }
 
-function planOf(c: Ctx, who: Who, cache: CacheKind | null): Plan {
+function planOf(who: Who, limits: Limits): Plan {
+  const demo = limits.demoRead === true ? "read" : "refuse";
+  const cache = limits.cache ?? null;
   const csrf = originCheck(who);
 
-  if (who === "self") return { credentials: null, csrf, after: "next", cache };
+  if (who === "self") return { demo, credentials: null, csrf, after: "next", cache };
 
-  if (who === "callback") return { credentials: null, csrf, after: "credential", cache };
+  if (who === "callback") return { demo, credentials: null, csrf, after: "credential", cache };
 
-  return { credentials: who === "anyone" ? null : who, csrf, after: "next", cache };
+  return { demo, credentials: who === "anyone" ? null : who, csrf, after: "next", cache };
 }
 
 async function lookup(c: Ctx) {
@@ -165,8 +174,9 @@ function demoRefusal(c: Ctx): Response {
   return c.json({ error: "This Instance is a read-only demo" }, 403);
 }
 
-async function demoAnswer(c: Ctx, readable: boolean, next: Next): Promise<Response | undefined> {
-  if (!readable || (c.req.method !== "GET" && c.req.method !== "HEAD")) return demoRefusal(c);
+async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Response | undefined> {
+  if (plan.demo !== "read" || !READ_METHODS.has(c.req.method) || c.req.method === "HEAD")
+    return demoRefusal(c);
   await next();
   return undefined;
 }
@@ -176,17 +186,16 @@ function gated<E extends Env>(
   body: Cap,
   planAt: (c: Ctx) => Plan,
   signedOutNavigation?: string,
-  demoRead = false,
 ): MiddlewareHandler<E> {
   const cap = capOf(body);
 
   const middleware = createMiddleware<E>(async (c, next) => {
     const plan = planAt(c);
     const answer = c.get("ports").config.demoMode
-      ? await demoAnswer(c, demoRead, next)
+      ? await demoAnswer(c, plan, next)
       : signedOutAnswer(c, await answerOf(c, plan, cap, next), signedOutNavigation);
 
-    applyCache(answer ?? c.res, plan.cache);
+    applyCache(answer ?? c.res, plan.cache ?? (c.get("ports").config.demoMode ? "no-store" : null));
 
     return answer;
   });
@@ -197,18 +206,12 @@ function gated<E extends Env>(
   return middleware;
 }
 
-function gateOf<E extends Env, W extends Who>(
-  who: W,
-  { body = DEFAULT_CAP, cache, signedOutNavigation, demoRead }: Limits,
-): Gate<E, W> {
-  const middleware = gated<E>(
-    who,
-    body,
-    (c) => planOf(c, who, cache ?? null),
-    signedOutNavigation,
-    demoRead,
-  );
+function gateOf<E extends Env, W extends Who>(who: W, limits: Limits): Gate<E, W> {
+  const { body = DEFAULT_CAP, cache, signedOutNavigation } = limits;
+  const plan = planOf(who, limits);
+  const middleware = gated<E>(who, body, () => plan, signedOutNavigation);
 
+  if (plan.demo === "read") DEMO_READS.add(middleware);
   if (cache !== undefined) CACHES.set(middleware, cache);
 
   return Object.assign(middleware, { who });
@@ -256,8 +259,9 @@ export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
 }
 
 export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "self"> {
+  const plan = planOf("self", {});
   const middleware = createMiddleware<E>((c, next) =>
-    c.get("ports").config.demoMode ? Promise.resolve(demoRefusal(c)) : check(c, next),
+    c.get("ports").config.demoMode ? demoAnswer(c, plan, next) : check(c, next),
   );
 
   GATES.set(middleware, "self");

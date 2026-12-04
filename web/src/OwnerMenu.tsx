@@ -1,6 +1,6 @@
 import { type RefObject, useId } from "react";
 
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { OwnerMenuBody } from "./OwnerMenuBody.tsx";
 import { PANEL_CLASS } from "./panel-dom.ts";
@@ -45,7 +45,6 @@ export function OwnerMenu({
   compact,
   panel: state,
 }: Readonly<{ shell: Shell; compact: boolean; panel: PanelState }>) {
-  const demo = useDemoMode();
   const modal = shell.look.narrow;
   const idBase = useId();
   const panelId = `${idBase}-menu`;
@@ -70,16 +69,19 @@ export function OwnerMenu({
           aria-labelledby={titleId}
         >
           <PanelHead modal={modal} titleId={titleId} title={label} close={closeToOpener} />
-          {demo ? (
-            <PrimaryNav
-              place={shell.place}
-              path={shell.path}
-              className="om-nav"
-              onFollow={dismiss}
-            />
-          ) : (
-            <OwnerMenuBody shell={shell} withPages={compact} follow={dismiss} />
-          )}
+          <div className="st-body om-body">
+            {compact ? (
+              <PrimaryNav
+                place={shell.place}
+                path={shell.path}
+                className="om-nav"
+                onFollow={dismiss}
+              />
+            ) : null}
+            <OwnerOnly>
+              <OwnerMenuBody shell={shell} follow={dismiss} />
+            </OwnerOnly>
+          </div>
         </dialog>
       ) : null}
     </div>

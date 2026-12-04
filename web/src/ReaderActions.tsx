@@ -2,7 +2,7 @@ import { useCallback } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { CommentsButton } from "./CommentsButton.tsx";
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
@@ -73,7 +73,6 @@ export function ReaderActions({
   panel: PanelState;
   side: SideForm;
 }>) {
-  const demo = useDemoMode();
   const { mode, toggleRead, remove } = controls;
   const read = item.readState === "read";
   const comments = side.commentsListed ? null : item.commentCount;
@@ -92,7 +91,7 @@ export function ReaderActions({
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
       <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
-      {demo ? null : (
+      <OwnerOnly>
         <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
           <ReadIcon read={read} />
           <span className="rd-act-l swap">
@@ -100,9 +99,11 @@ export function ReaderActions({
             <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
           </span>
         </button>
-      )}
+      </OwnerOnly>
       <OriginalLink item={item} />
-      {demo ? null : <DeleteItem item={item} remove={remove} />}
+      <OwnerOnly>
+        <DeleteItem item={item} remove={remove} />
+      </OwnerOnly>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import {
   overviewLines,
   overviewTokens,
 } from "../../src/core/contract/topic-overview-contract.ts";
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly, useDemoMode } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { keyed } from "./keyed.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
@@ -60,7 +60,6 @@ function Status({
   write,
   writeRefused,
 }: Readonly<{ overview: Overview; write: () => void; writeRefused: boolean }>) {
-  if (useDemoMode()) return null;
   const failed = overview.state === "failed";
   const refusal = writeRefused ? TOPIC_PAGE.overviewRestoring : null;
 
@@ -114,11 +113,15 @@ export function TopicOverview({
   write: () => void;
   writeRefused: boolean;
 }>) {
+  const demo = useDemoMode();
+  if (demo && overview.text === null) return null;
   return (
     <section className="rd-agent tp-overview">
       <h2 className="label">{TOPIC_PAGE.overviewHeading}</h2>
       {overview.text === null ? null : <Lines overview={overview} />}
-      <Status overview={overview} write={write} writeRefused={writeRefused} />
+      <OwnerOnly>
+        <Status overview={overview} write={write} writeRefused={writeRefused} />
+      </OwnerOnly>
       {overview.text === null ? null : (
         <p className="rd-note">{builtFromLabel(overview.builtFrom, itemCount)}</p>
       )}

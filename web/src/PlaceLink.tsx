@@ -1,4 +1,4 @@
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { INDEX_PAGE } from "./index-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { AI_SETTINGS_PATH, INDEX_PATH, LIBRARY_PATH } from "./routing.ts";
@@ -13,10 +13,10 @@ const PLACES = {
 export type Place = keyof typeof PLACES;
 
 export function PlaceLink({ to }: Readonly<{ to: Place }>) {
-  if (useDemoMode() && to === "ai-settings") return null;
-  return (
+  const link = (
     <InternalLink className="fl-link" to={PLACES[to].path}>
       {PLACES[to].text}
     </InternalLink>
   );
+  return to === "ai-settings" ? <OwnerOnly>{link}</OwnerOnly> : link;
 }

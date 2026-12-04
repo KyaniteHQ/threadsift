@@ -5,7 +5,6 @@ import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { OWNER_ENTRIES, type OwnerEntry } from "./owner-entries.ts";
-import { PrimaryNav } from "./PrimaryNav.tsx";
 import { pathOf, sectionOf } from "./routing.ts";
 import type { Shell } from "./shell-context.ts";
 import { signedInLine } from "./text.ts";
@@ -60,16 +59,9 @@ function SignOut({ signedOut }: Readonly<{ signedOut: () => void }>) {
   );
 }
 
-export function OwnerMenuBody({
-  shell,
-  withPages,
-  follow,
-}: Readonly<{ shell: Shell; withPages: boolean; follow: () => void }>) {
+export function OwnerMenuBody({ shell, follow }: Readonly<{ shell: Shell; follow: () => void }>) {
   return (
-    <div className="st-body om-body">
-      {withPages ? (
-        <PrimaryNav place={shell.place} path={shell.path} className="om-nav" onFollow={follow} />
-      ) : null}
+    <>
       <p className="om-who">{signedInLine(window.location.host)}</p>
       <ul role="list" className="om-list">
         {OWNER_ENTRIES.map((entry) => (
@@ -78,6 +70,6 @@ export function OwnerMenuBody({
       </ul>
       <hr className="om-rule" />
       <SignOut signedOut={shell.signedOut} />
-    </div>
+    </>
   );
 }

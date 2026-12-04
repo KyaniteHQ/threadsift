@@ -1,4 +1,5 @@
 import type { Database } from "../../core/kernel/database.ts";
+import { report } from "../../core/kernel/failure-log.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingsOf } from "../shared/settings.ts";
@@ -21,6 +22,7 @@ export async function startNode(
   { dataDir, variables, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
   const settings = settingsOf(variables);
+  if (settings.demoMode) report("demo-mode", {});
   const operator = settings.demoMode ? null : await startOperatorCode(operatorOptions);
   const loop = new JobLoop(() => ports);
   const pages = threadPageReader();

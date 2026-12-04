@@ -57,7 +57,7 @@ export async function anonymousState(
 export async function librarySession<State extends "signed-in" | "demo">(
   db: Database,
   state: State,
-) {
+): Promise<{ readonly state: State; readonly database: string }> {
   const [identity] = await db
     .select({ value: databaseIdentity.value })
     .from(databaseIdentity)

@@ -29,7 +29,7 @@ async function answer(check: Readonly<AbortController>, send: (event: SessionEve
   const askedAt = Date.now();
   const view = await readSession(check);
 
-  if (send({ kind: "answer", check, view }) && hasLibrary(view)) {
+  if (send({ kind: "answer", check, view }) && view.state === "signed-in") {
     enterDatabase(view.database, askedAt);
   }
 }

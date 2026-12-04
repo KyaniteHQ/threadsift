@@ -19,8 +19,6 @@ export async function enqueueDue(ports: JobPorts, now: number, limit: number): P
 }
 
 export async function runJob(ports: JobPorts, id: number): Promise<void> {
-  if (ports.config.demoMode) return;
-
   const job = await queue.claimDue(ports.db, id);
 
   if (job !== null) {

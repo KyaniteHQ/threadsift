@@ -1,7 +1,7 @@
 import { memo } from "react";
 
 import type { MergeProposal } from "../../src/core/contract/proposal-contract.ts";
-import { useDemoMode } from "./database-context.ts";
+import { OwnerOnly } from "./database-context.ts";
 import { FinalLine } from "./FinalLine.tsx";
 import { ItemsDisagreeBody } from "./ItemsDisagreeBody.tsx";
 import { LostHighlightBody } from "./LostHighlightBody.tsx";
@@ -103,7 +103,9 @@ export const ProposalRow = memo(function ProposalRow(controls: Readonly<RowContr
     <li>
       <article className="rl-row" id={rowId(proposal.id)}>
         <ProposalBody proposal={proposal} overviewFollows={overviewFollows} />
-        {useDemoMode() ? null : <Actions {...controls} />}
+        <OwnerOnly>
+          <Actions {...controls} />
+        </OwnerOnly>
       </article>
     </li>
   );

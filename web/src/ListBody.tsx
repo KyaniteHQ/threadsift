@@ -8,7 +8,7 @@ import type { More } from "./list-paging.ts";
 import type { ListState } from "./list-state.ts";
 import { LoadMore } from "./LoadMore.tsx";
 import { SharedItem } from "./SharedItem.tsx";
-import { EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
+import { DEMO_TEXT, EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
 import { useNearEnd } from "./use-near-end.ts";
 
 const SKELETON_ROWS = [0, 1, 2] as const;
@@ -229,7 +229,13 @@ export const ListBody = memo(function ListBody({
   }
 
   if (exhausted) {
-    return <EmptyState heading={EMPTY_LIST.heading} line={EMPTY_LIST.line} />;
+    return (
+      <EmptyState
+        heading={EMPTY_LIST.heading}
+        demoLine={DEMO_TEXT.library}
+        line={EMPTY_LIST.line}
+      />
+    );
   }
 
   return <LoadedList list={list} more={more} shared={shared} />;

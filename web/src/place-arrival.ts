@@ -75,7 +75,7 @@ export function useHighlightArrival(
   }, []);
 }
 
-export function useNoteArrival(field: RefObject<HTMLTextAreaElement | null>): void {
+export function useNoteArrival(field: RefObject<HTMLElement | null>): void {
   const { take } = useArrivals();
 
   const arrive = useEffectEvent(() => {

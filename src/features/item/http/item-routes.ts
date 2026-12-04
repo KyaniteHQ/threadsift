@@ -86,7 +86,9 @@ export function registerItemRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(getItemStatusRoute, async (c) => {
     const item = await getListedItem(ports.db, c.req.valid("param").id);
 
-    return item === undefined ? notFound(c) : c.json({ item: itemView(item) }, 200);
+    return item === undefined
+      ? notFound(c)
+      : c.json({ item: itemView(item, ports.config.demoMode) }, 200);
   });
 
   app.openapi(listItemsRoute, async (c) => {
