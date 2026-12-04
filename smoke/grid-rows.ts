@@ -1,8 +1,10 @@
 import { writeFile } from "node:fs/promises";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
+import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
+import { FILE_ROUTE, isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import {
   checkGridCovers,
@@ -15,6 +17,7 @@ import {
   keepGridHighlights,
   removeGridHighlights,
 } from "./grid-highlights.ts";
+import { afterTwoFrames } from "./reader-side-items.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
@@ -27,13 +30,13 @@ const VIEWPORTS = [
 const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
 
+type CardSettings = Pick<Settings, "layout" | "style" | "images">;
+
 export async function gridRows(page: Page): Promise<void> {
   const thread = await seedGridCovers(page);
   const viewport = page.viewportSize();
   try {
     await measureGrid(page, thread);
-    await loadLayout(page, { layout: "list", style: "library", images: "off" });
-    await removeGridHighlights(page, thread);
   } finally {
     try {
       await clearGridHighlights(page, thread);
@@ -64,56 +67,98 @@ async function measureGrid(page: Page, thread: number) {
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   await page.setViewportSize({ width: 1680, height: 900 });
   const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
-  await loadLayout(page, { layout: "list", style: "library", images: "off" });
-  await keepGridHighlights(page, thread);
-  await checkListedDigest(page, false);
-  await sequence(["library", "broadsheet", "workbench"], async (style) => {
-    await sequence(["on", "off"], async (images) => {
-      await loadLayout(page, { layout: "grid", style, images });
-      await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
-      const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
-      await expect(long).toBeVisible();
-      await expect(page.locator(".it-title").getByText("Rehearsal", { exact: true })).toBeVisible();
-      await expect(page.locator("article.it").filter({ has: long }).locator("img")).toHaveCount(
-        images === "on" ? 1 : 0,
-      );
-      await expect(
-        page
-          .locator(`article[data-key="${String(failed)}"]`)
-          .getByRole("button", { name: /Try again/u }),
-      ).toBeVisible();
-      if (images === "off") await expect(page.locator("article.it .it-media")).toHaveCount(0);
-      if (images === "on" && style === "library") await checkGridCovers(page, failed);
-      await page.evaluate(() => document.fonts.ready);
-      await sequence(VIEWPORTS, async ({ width, bands }) => {
-        await page.setViewportSize({ width, height: 900 });
-        await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
-        await checkListedDigest(page, images === "off");
-        const { rows, gap } = await measureRowEdges(page, {
-          illustrated,
-          short,
-          failed,
-          width,
-          pictures: images === "on",
+  const loads: (CardSettings & { pictures: string[] })[] = [];
+  const record = (request: Request) => {
+    const { pathname } = new URL(request.url());
+    if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
+      loads.at(-1)?.pictures.push(pathname);
+    }
+  };
+  const loadLayout = async (settings: CardSettings) => {
+    const pictures: string[] = [];
+    await page.evaluate(
+      ([key, value]) => {
+        localStorage.setItem(key, value);
+      },
+      [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
+    );
+    loads.push({ ...settings, pictures });
+    await page.goto("/");
+    await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
+    await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
+    return pictures;
+  };
+  page.on("request", record);
+  try {
+    await sequence(["off", "on"] as const, async (images) => {
+      const pictures = await loadLayout({ layout: "list", style: "library", images });
+      await checkListedDigest(page, false);
+      await expectPictureRequests(page, pictures, images, illustrated);
+      if (images === "off") await keepGridHighlights(page, thread);
+    });
+    await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
+      await sequence(["on", "off"] as const, async (images) => {
+        const pictures = await loadLayout({ layout: "grid", style, images });
+        await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
+        const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
+        await expect(long).toBeVisible();
+        await expect(
+          page.locator(".it-title").getByText("Rehearsal", { exact: true }),
+        ).toBeVisible();
+        await expect(page.locator("article.it").filter({ has: long }).locator("img")).toHaveCount(
+          images === "on" ? 1 : 0,
+        );
+        await expect(
+          page
+            .locator(`article[data-key="${String(failed)}"]`)
+            .getByRole("button", { name: /Try again/u }),
+        ).toBeVisible();
+        if (images === "on" && style === "library") await checkGridCovers(page, failed);
+        await page.evaluate(() => document.fonts.ready);
+        await sequence(VIEWPORTS, async ({ width, bands }) => {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
+          await checkListedDigest(page, images === "off");
+          const { rows, gap } = await measureRowEdges(page, {
+            illustrated,
+            short,
+            failed,
+            width,
+            pictures: images === "on",
+          });
+          measurements.push([style, images, width, rows, gap].join(","));
         });
-        measurements.push([style, images, width, rows, gap].join(","));
+        await expectPictureRequests(page, pictures, images, illustrated);
       });
     });
-  });
+  } finally {
+    page.off("request", record);
+  }
+  await writeFile(
+    test.info().outputPath("card-picture-requests.jsonl"),
+    loads.map((load) => JSON.stringify(load)).join("\n"),
+  );
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
+  await loadLayout({ layout: "list", style: "library", images: "off" });
+  await removeGridHighlights(page, thread);
 }
 
-async function loadLayout(
+async function expectPictureRequests(
   page: Page,
-  settings: Readonly<{ layout: string; style: string; images: string }>,
+  pictures: readonly string[],
+  images: Settings["images"],
+  illustrated: number,
 ) {
-  await page.evaluate(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
-  );
-  await page.goto("/");
+  if (images === "on") {
+    await expect
+      .poll(() => pictures.filter((path) => isImageRouteOf(path, illustrated)).length)
+      .toBeGreaterThan(0);
+  } else {
+    await page.waitForLoadState("networkidle");
+    await afterTwoFrames(page);
+    expect(pictures).toEqual([]);
+    await expect(page.locator("article.it .it-media")).toHaveCount(0);
+  }
 }
 
 async function measureRowEdges(
