@@ -3,13 +3,13 @@ import { useEffect, useRef } from "react";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { SUMMARY_LABEL } from "../../src/core/contract/reader-text.ts";
 import { keptBarStyle, readerStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { DIGEST_PENDING, READER_LOADING, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
-import { ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
+import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { savedLabel } from "./saved-label.ts";
+import { SharedTitle } from "./SharedItem.tsx";
 import { digestFailureText } from "./text.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
@@ -66,9 +66,11 @@ export function ReaderHead({
   return (
     <header className="rd-head" inert={loading}>
       <i className="rd-share" style={keptBarStyle(item)} aria-hidden="true" />
-      <h2 ref={title} id={titleId} className="rd-title" tabIndex={-1}>
-        <bdi dir="auto">{name ?? shownUrl(item.normalizedUrl)}</bdi>
-      </h2>
+      <SharedTitle>
+        <h2 ref={title} id={titleId} className="rd-title" tabIndex={-1}>
+          <bdi dir="auto">{name ?? shownUrl(item.normalizedUrl)}</bdi>
+        </h2>
+      </SharedTitle>
       <ReaderMeta item={item} postedAt={detail?.postedAt ?? null} now={now} />
       <ReaderFiled topic={item.digestTopic} digest={detail?.digest ?? null} />
       {link === null ? null : (
@@ -117,16 +119,6 @@ export function Agent({
         />
       )}
     </>
-  );
-}
-
-function DigestWait() {
-  return (
-    <div className="rd-wait">
-      <p className="label">{SUMMARY_LABEL}</p>
-      <p className="rd-note">{DIGEST_PENDING}</p>
-      <i className="rd-wait-line" aria-hidden="true" />
-    </div>
   );
 }
 
