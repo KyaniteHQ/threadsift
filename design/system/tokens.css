@@ -107,7 +107,7 @@
   --t-label: max(var(--t-floor-ui), 0.75rem); --t-meta: max(var(--t-floor-ui), 0.8125rem); --t-code: max(var(--t-floor-ui), 0.875rem); --t-h2: max(1.25rem, calc(var(--t-floor) / var(--post-h-cap))); --post-h-cap: 0.95; --rd-title-min: 1.1; --t-read-base: 1.0625rem; --t-floor: 16px; --t-floor-ui: 12px;
   --lh-display: 1.15; --lh-title: 1.25; --lh-label: 1.4; --lh-ui: 1.45; --lh-text: 1.5; --lh-read: 1.6; --lh-code: 1.5;
   --ls-label: 0.06em;                 /* uppercase labels */
-  --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 750; --brand-ls: -0.045em; --brand-rule: 0.12em; --brand-width: 4.823em;
+  --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 750; --brand-ls: -0.045em; --brand-rule: 0.12em; --brand-width: calc(115.75em / 24);
   --look-mark-w: 600; --look-mark-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
@@ -147,7 +147,8 @@
   --z-popover: 40;
   --vh: 100dvh;
 }
-@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 100 900; size-adjust: 102.9%; ascent-override: 94.95%; descent-override: 25.07%; line-gap-override: 0%; }
+@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 600; size-adjust: 102.9%; ascent-override: 94.95%; descent-override: 25.07%; line-gap-override: 0%; }
+@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 750; size-adjust: 107.72%; ascent-override: 90.70%; descent-override: 23.95%; line-gap-override: 0%; }
 @font-face { font-family: 'Source Serif 4 Fallback'; src: local('Noto Serif'), local('NotoSerif-Regular'); size-adjust: 94.5%; ascent-override: 109.63%; descent-override: 35.45%; line-gap-override: 0%; }
 @font-face { font-family: 'Mono Fallback'; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono'); font-weight: 100 900; size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
 

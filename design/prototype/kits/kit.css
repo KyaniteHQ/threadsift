@@ -26,8 +26,8 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 .kitbar .seg { font-family: inherit; flex-wrap: wrap; min-width: 0; }
 
 .wm-h { font: inherit; font-size: 1.25rem; line-height: 1; }
-.wordmark { font: var(--dw) 1.25rem / 1 var(--f-display); letter-spacing: var(--dls); word-spacing: var(--dws); color: var(--text); text-decoration: none; white-space: nowrap; }
-.wordmark .wm-sift { color: var(--acc-ink); }
+.wordmark { font: var(--brand-w) 1.25rem / var(--lh-display) var(--f-brand); letter-spacing: var(--brand-ls); text-rendering: geometricPrecision; color: var(--text); text-decoration: none; white-space: nowrap; }
+.wordmark .wordmark-rule { border-bottom: var(--brand-rule) solid var(--acc-ink); }
 .label {
   font: 600 var(--t-label) / var(--lh-ui) var(--f-ui); text-transform: uppercase; letter-spacing: var(--ls-label); color: var(--muted);
 }

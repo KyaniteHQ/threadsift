@@ -87,7 +87,7 @@ a.btn { text-decoration: none; }
 .mh-row { display: flex; align-items: center; gap: var(--s5); min-width: 0; min-height: var(--mast-h); padding-inline: var(--frame-pad); }
 .masthead[data-covered] { visibility: hidden; }
 .app[data-bp~="narrow"] .mh-row { gap: var(--s3); }
-.masthead .wordmark { flex: none; inline-size: var(--brand-width); margin: 0; color: var(--text); text-decoration: none; }
+.masthead .wordmark { flex: none; min-inline-size: var(--brand-width); margin: 0; color: var(--text); text-decoration: none; }
 .mh-nav { align-self: stretch; display: flex; }
 .mh-nav ul, .om-nav ul { display: flex; margin: 0; padding: 0; list-style: none; }
 .mh-nav ul { gap: var(--s5); }
