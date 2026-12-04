@@ -112,6 +112,8 @@ The owner alone sets Read state, so `PUT /api/items/:id/read-state` answers 403 
 
 ## Settings routes
 
+Only an owner session can read or write shared appearance choices. `GET /api/settings/look` returns the settings that have rows. `POST /api/settings/look/initialize` inserts missing rows and returns the resulting choices. `PATCH /api/settings/look` updates the supplied rows together and answers 204. Both writes accept any subset of the shared setting ids, including an empty object, and each value must be an option of its setting. The demo refuses all three routes.
+
 The settings routes for the Reddit account, the Grok Bot, the Threadsift bot's updates, the X reader and the Provider are closed to agent tokens (403), and none returns a stored secret. The Extension's Connect Reddit button uses `GET`, `PUT` and `DELETE /api/reddit-account` instead. `GET` needs the `read` scope and the others need the `reddit` scope.
 
 `POST /api/settings/ai/models` answers a Provider's model list, or why there is none, for the AI settings. It answers every outcome of the Provider's own answer inside HTTP 200, and 400 for a Provider this Instance does not offer. It takes the typed API key in the JSON body and never in the address, because an address can reach a log. It never returns the key, answers `Cache-Control: no-store` and keeps no list on the server. [AI tasks and Providers](ai-tasks-and-providers.md), Model lists, holds its sources and limits.
@@ -143,6 +145,5 @@ The Web Share Target is a form `POST /share` that the app handles on the server.
 The Export and Restore routes answer 403 to an agent token and 401 with no owner session, because a leaked token must not copy the library in one request.
 
 - One Export exists at a time, and a ready one is kept 24 hours.
-- Only the owner session may read or change `/api/settings/look`. GET reads the stored choices, PUT fills missing choices from a browser, and PATCH updates the supplied settings together. A read-only demo refuses all three.
 - A Restore starts only into an empty library. While it runs, a write of `POST /api/items` or `POST /api/items/batch` that would store an Item answers 503 with `code: "restoring"`, and the MCP `add` tool returns an error with the same text. `POST /api/items/{id}/highlights`, `PUT /api/items/{id}/note`, `POST /api/items/{id}/digest`, `POST /api/topics/{key}/overview`, `POST /api/proposals/{id}/accept` (except for a `highlight-lost` row), `POST /api/settings/ai/verify`, `PUT /api/settings/reddit`, `PUT /api/imports/x-bookmarks-marker` and `POST /api/export` answer the same 503 ([Export, backup and restore](export-backup-and-restore.md), While it runs).
 - [Export, backup and restore](export-backup-and-restore.md) holds the limits of the download on the Worker.

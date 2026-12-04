@@ -52,9 +52,9 @@ export const throttles = sqliteTable("throttles", {
   lockedUntil: integer("locked_until").notNull(),
 });
 
-export type AgentTokenRow = typeof agentTokens.$inferSelect;
-
 export const instanceLook = sqliteTable("instance_look", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+export type AgentTokenRow = typeof agentTokens.$inferSelect;

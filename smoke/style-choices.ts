@@ -1,11 +1,12 @@
 import { expect, type Browser, type CDPSession, type Locator, type Page } from "@playwright/test";
 
 import { SETTINGS } from "../design/system/settings-table.ts";
-import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
+import { DEFAULTS } from "../design/system/settings.ts";
 import { sharedLook } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
 import { pickLayout } from "./screen-checks.ts";
+import { checkOtherBrowserLook, checkLegacyLook } from "./stored-look.ts";
 
 const pickReading = (panel: Locator, group: string, value: string) =>
   panel
@@ -61,40 +62,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   const root = page.locator(".app").first();
   await expect(root).toHaveAttribute("data-hyphenation", "off");
   await expect(root).toHaveAttribute("data-justify", "off");
-  await sequence(
-    [
-      { font: "plex", tags: "chips", comments: "rail", openAs: "sheet" },
-      { font: "news", tags: "text", comments: "cards", openAs: "page" },
-      { font: "brico", tags: "dots", comments: "lines" },
-      { font: "inst" },
-      { font: "mono" },
-    ],
-    async (legacy) => {
-      await page.evaluate(
-        ([key, stored]) => {
-          localStorage.setItem(key, JSON.stringify(stored));
-        },
-        [
-          STORAGE_KEY,
-          { ...legacy, layout: "grid", style: "monocle", accent: "rust", density: "roomy" },
-        ] as const,
-      );
-      await page.reload();
-      await expect(root).toHaveAttribute("data-style", "library");
-      await expect(root).toHaveAttribute("data-font", "library");
-      await expect(root).toHaveCSS("--ah", "42");
-      await expect(root).toHaveAttribute("data-density", "compact");
-      await expect(root).not.toHaveAttribute("data-tags");
-      await expect(root).not.toHaveAttribute("data-comments");
-      await expect(root).not.toHaveAttribute("data-open-as");
-      if (legacy.openAs === "page") {
-        await page.locator("article.it .it-open").first().click();
-        await expect(page.locator("dialog.sheet:modal .rd-title")).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(page).toHaveURL(/\/$/u);
-      }
-    },
-  );
+  await checkLegacyLook(page);
   await pickLayout(page, "Grid", "grid");
   const opener = page.getByRole("button", { name: "Look settings" }).first();
   const panel = page.getByRole("dialog", { name: "Look settings" });
@@ -209,13 +177,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   const other = second.locator(".app").first();
   await second.goto("/");
   await second.reload();
-  await expect(other).toHaveAttribute("data-style", "workbench");
-  await expect(other).toHaveAttribute("data-hyphenation", "on");
-  await expect(other).toHaveAttribute("data-justify", "on");
-  await expect(other).toHaveAttribute("data-accent", "cobalt");
-  await expect(other).toHaveAttribute("data-theme", "sepia");
-  await expect(other).toHaveAttribute("data-layout", "list");
-  await expect(other).toHaveAttribute("data-size", "medium");
+  await checkOtherBrowserLook(other);
   await second.getByRole("button", { name: "Look settings" }).first().click();
   await second
     .getByRole("radiogroup", { name: "Text size" })

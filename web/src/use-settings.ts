@@ -9,12 +9,18 @@ import {
 } from "react";
 
 import { FONT_FACES, loadFaces, prepareFont } from "../../design/system/font-faces.ts";
-import { THEME, type SettingKey, type Settings } from "../../design/system/settings-table.ts";
+import {
+  SETTINGS,
+  THEME,
+  type SettingKey,
+  type Settings,
+} from "../../design/system/settings-table.ts";
 import {
   DARK_SCHEME,
   STORAGE_KEY,
   PAGE_SETTINGS,
   choose,
+  choiceValues,
   followsDevice,
   parseStored,
   readStored,
@@ -22,32 +28,19 @@ import {
   rootAttributes,
   serialize,
 } from "../../design/system/settings.ts";
-import { SHARED_LOOK } from "../../src/core/contract/look-contract.ts";
+import { knownLook } from "../../src/core/contract/look-contract.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
+import { cacheChoices, readCache } from "./look-storage.ts";
 import { MATCH_SYSTEM_NOTES } from "./text.ts";
 import { useInstanceLook } from "./use-instance-look.ts";
 import { useTicket } from "./use-ticket.ts";
 
-function readStorage(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
 export function storedSettings(): Settings {
-  return readStored(readStorage());
+  return readStored(readCache());
 }
 
 function storedChoice(): Settings | null {
-  return parseStored(readStorage());
-}
-
-function writeStorage(text: string): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, text);
-  } catch {}
+  return parseStored(readCache());
 }
 
 function subscribeToDeviceScheme(notify: () => void): () => void {
@@ -177,21 +170,29 @@ function usePageLook(settings: Settings) {
   return { themeNote, attributes };
 }
 
-function useCommitChoice(
+function useLookWrites(
+  database: string | null,
   base: () => Settings,
-  apply: (next: Settings) => void,
-  save: (values: Readonly<Record<string, string>>) => void,
+  adopt: (settings: Settings) => void,
 ) {
-  return useCallback(
-    (key: SettingKey, id: string) => {
-      const next = choose(base(), key, id);
-      apply(next);
-      const row = SHARED_LOOK.find((setting) => setting.key === key);
-      const option = row?.options.find((choice) => choice.id === id);
-      if (option) save("writes" in option ? { ...option.writes, [key]: id } : { [key]: id });
+  const apply = useCallback(
+    (values: Readonly<Record<string, string>>) => {
+      const next = readStored(JSON.stringify({ ...base(), ...values }));
+      cacheChoices(values);
+      adopt(next);
     },
-    [apply, base, save],
+    [adopt, base],
   );
+  const save = useInstanceLook(database, apply);
+  const commit = useCallback(
+    (key: SettingKey, id: string) => {
+      const values = choiceValues(key, id);
+      save(knownLook(values));
+      apply(values);
+    },
+    [apply, save],
+  );
+  return { commit, apply, save };
 }
 
 export function useSettings(
@@ -204,16 +205,7 @@ export function useSettings(
   const { themeNote, attributes } = usePageLook(settings);
   useStoredElsewhere(adopt);
 
-  const apply = useCallback(
-    (next: Settings) => {
-      adopt(next);
-      writeStorage(serialize(next));
-    },
-    [adopt],
-  );
-
-  const save = useInstanceLook(database, base, apply);
-  const commit = useCommitChoice(base, apply, save);
+  const { commit, apply, save } = useLookWrites(database, base, adopt);
   const pick = useCallback(
     (key: SettingKey, id: string) => {
       if (key === "font") {
@@ -231,10 +223,11 @@ export function useSettings(
   const reset = useCallback(() => {
     cancelPick();
     const next = resetLook(base());
-    apply(next);
-    save(
-      Object.fromEntries(SHARED_LOOK.filter((row) => row.look).map(({ key }) => [key, next[key]])),
+    const values = Object.fromEntries(
+      SETTINGS.filter((row) => row.look).map(({ key }) => [key, next[key]]),
     );
+    save(knownLook(values));
+    apply(values);
   }, [apply, base, cancelPick, save]);
 
   return { settings, fontPick, themeNote, attributes, pick, reset };

@@ -109,7 +109,6 @@ describe("a Restore of an Export that took several slices brings the library bac
     it("ends done with each table's rows restored, no row dropped and each stored file put back", () => {
       const manifest = manifestOf(entries);
 
-      assert.equal(Object.hasOwn(manifest.tables, "instance_look"), false);
       assert.equal(done.id, started);
 
       const expected = Object.fromEntries(

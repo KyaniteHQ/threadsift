@@ -1,6 +1,6 @@
 import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
 
-import { InitialLookSchema, LookValuesSchema } from "../../../core/contract/look-contract.ts";
+import { knownLook, LookValuesSchema } from "../../../core/contract/look-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
@@ -28,9 +28,14 @@ export function registerLookRoutes(app: OpenAPIHono, ports: Ports): void {
     c.json(await readLook(ports), 200),
   );
   app.openapi(
-    createRoute({ ...look, method: "put", request: { body: jsonRequest(InitialLookSchema) } }),
+    createRoute({
+      ...look,
+      method: "post",
+      path: "/api/settings/look/initialize",
+      request: { body: jsonRequest(LookValuesSchema) },
+    }),
     async (c) => {
-      await writeLook(ports, c.req.valid("json"), true);
+      await writeLook(ports, knownLook(c.req.valid("json")), true);
       return c.json(await readLook(ports), 200);
     },
   );
@@ -42,7 +47,7 @@ export function registerLookRoutes(app: OpenAPIHono, ports: Ports): void {
       request: { body: jsonRequest(LookValuesSchema) },
     }),
     async (c) => {
-      await writeLook(ports, c.req.valid("json"), false);
+      await writeLook(ports, knownLook(c.req.valid("json")), false);
       return c.body(null, 204);
     },
   );
