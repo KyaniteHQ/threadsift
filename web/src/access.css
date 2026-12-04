@@ -605,9 +605,12 @@
 .model-field .fld-status[data-kind="note"] {
   display: none;
 }
+.model-field .fld-status[data-kind="loading"],
+.model-field .fld-status[data-kind="stopped"] {
+  align-items: flex-start;
+  padding-block: 0;
+}
 .model-field .fld-status[data-kind="loading"] {
-  border: 0;
-  padding: 0;
   gap: 0;
 }
 .mc-list {
