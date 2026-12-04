@@ -5,16 +5,8 @@ const IN_ENTRY_CSS = () => Promise.resolve();
 export const FACES = {
   "schibsted-grotesk": IN_ENTRY_CSS,
   "commit-mono": IN_ENTRY_CSS,
-  "atkinson-hyperlegible-next": () =>
-    Promise.all([
-      import("@fontsource-variable/atkinson-hyperlegible-next/wght.css"),
-      import("@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css"),
-    ]),
-  "atkinson-hyperlegible-mono": () =>
-    Promise.all([
-      import("@fontsource-variable/atkinson-hyperlegible-mono/wght.css"),
-      import("@fontsource-variable/atkinson-hyperlegible-mono/wght-italic.css"),
-    ]),
+  "atkinson-hyperlegible-next": IN_ENTRY_CSS,
+  "atkinson-hyperlegible-mono": IN_ENTRY_CSS,
   "source-serif-4": () =>
     Promise.all([
       import("@fontsource-variable/source-serif-4/opsz.css"),

@@ -10,7 +10,19 @@ const SHARED = /\/(web\/src|design\/system|src\/core\/contract)\//u;
 
 export default defineConfig({
   root: "web",
-  plugins: [react(), themeScriptPlugin(), workerHeadersPlugin()],
+  plugins: [
+    react(),
+    themeScriptPlugin(),
+    workerHeadersPlugin(),
+    {
+      name: "threadsift-atkinson-font-display",
+      enforce: "pre",
+      transform: {
+        filter: { id: /\/@fontsource-variable\/atkinson-hyperlegible-(?:next|mono)\/[^/]+\.css$/u },
+        handler: (css) => css.replaceAll("font-display: swap", "font-display: optional"),
+      },
+    },
+  ],
   build: {
     outDir: "../dist/web",
     emptyOutDir: true,

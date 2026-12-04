@@ -1,3 +1,5 @@
+import monoFont from "@fontsource-variable/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-wght-normal.woff2?url";
+import nextFont from "@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2?url";
 import {
   useCallback,
   useEffect,
@@ -7,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { preload } from "react-dom";
 
 import { FONT_FACES, loadFaces } from "../../design/system/font-faces.ts";
 import { THEME, type SettingKey, type Settings } from "../../design/system/settings-table.ts";
@@ -23,6 +26,14 @@ import {
   serialize,
 } from "../../design/system/settings.ts";
 import { MATCH_SYSTEM_NOTES } from "./text.ts";
+
+export function preloadFont(font: Settings["font"]): void {
+  if (font === "atkinson") {
+    for (const href of [nextFont, monoFont]) {
+      preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+    }
+  }
+}
 
 function readStorage(): string | null {
   try {
@@ -112,6 +123,7 @@ function useShownSettings(initial: Settings, onLayoutChange: () => void) {
       if (serialize(next) === serialize(shown.current)) return;
 
       if (next.layout !== shown.current.layout) onLayoutChange();
+      if (next.font !== shown.current.font) preloadFont(next.font);
 
       shown.current = next;
       setSettings(next);
