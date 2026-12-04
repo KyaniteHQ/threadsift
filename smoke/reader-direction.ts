@@ -48,7 +48,7 @@ export async function expectGardenBlocks(reader: Locator): Promise<void> {
       "أوراق جديدة.",
       "سجل البذور.",
     ].map(async (text) => {
-      await expectTextStart(post.getByText(text, { exact: true }), "rtl");
+      await expectTextStart(post.getByText(text, { exact: true }).filter({ visible: true }), "rtl");
     }),
   );
   await Promise.all(
