@@ -120,8 +120,9 @@ export async function seedGridCovers(page: Page) {
       [older, newer].map(async (highlight) => {
         const removed = await page.request.delete(
           `/api/items/${String(id)}/highlights/${String(highlight)}`,
+          { headers: { origin: new URL(page.url()).origin } },
         );
-        expect(removed.ok()).toBe(true);
+        expect(removed.status()).toBe(204);
       }),
     );
   };
