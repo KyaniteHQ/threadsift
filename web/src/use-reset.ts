@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { type Attempt, type Refusal, resetPassword } from "./access-api.ts";
 import { RESET } from "./access-text.ts";
@@ -24,6 +24,7 @@ function codeMessage(result: Readonly<Refusal>): string | null {
 }
 
 export function useReset(done: () => void) {
+  const revokeBox = useRef<HTMLInputElement>(null);
   const code = useField();
   useFocusOnMount(code.ref);
   const password = useField();
@@ -60,9 +61,15 @@ export function useReset(done: () => void) {
     lock.dismiss();
 
     if (usable) {
-      settle(await resetPassword(code.value, password.value));
+      settle(await resetPassword(code.value, password.value, revokeBox.current?.checked === true));
     }
   }, [code, confirm, lock, password, settle]);
 
-  return { code, password, confirm, lock, visibility, alert, ...useSubmit(run, lock.locked) };
+  return {
+    fields: { revokeBox, code, password, confirm },
+    lock,
+    visibility,
+    alert,
+    ...useSubmit(run, lock.locked),
+  };
 }

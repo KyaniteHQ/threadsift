@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
@@ -48,6 +48,7 @@ function begin(
 }
 
 export function useSessionView() {
+  const [loginNotice, setLoginNotice] = useState<string>();
   const [flow, send] = useFlow(reduceSession, startSession(), true);
   const live = useRef<Readonly<AbortController> | null>(null);
 
@@ -65,6 +66,7 @@ export function useSessionView() {
   useEffect(refresh, [refresh]);
 
   const signedIn = useCallback(() => {
+    setLoginNotice(undefined);
     begin(live, send, "signed-in");
   }, [send]);
 
@@ -79,19 +81,27 @@ export function useSessionView() {
 
   useUnauthorized(unauthorized);
 
-  const loggedOut = useCallback(() => {
-    begin(live, send, "logged-out");
-  }, [send]);
+  const loggedOut = useCallback(
+    (notice?: string) => {
+      setLoginNotice(notice);
+      begin(live, send, "logged-out");
+    },
+    [send],
+  );
 
-  const demo = flow.view.state === "demo";
-  const named = hasLibrary(flow.view) ? flow.view.database : null;
-  const database = useMemo(
+  const database = useLibraryDatabase(flow.view, refresh);
+
+  return { view: flow.view, loginNotice, database, refresh, signedIn, loggedOut };
+}
+
+function useLibraryDatabase(view: Parameters<typeof hasLibrary>[0], refresh: () => void) {
+  const demo = view.state === "demo";
+  const named = hasLibrary(view) ? view.database : null;
+  return useMemo(
     (): SignedInDatabase | null =>
       named === null ? null : { name: named, recheck: refresh, demo },
     [named, refresh, demo],
   );
-
-  return { view: flow.view, database, refresh, signedIn, loggedOut };
 }
 
 function useUnauthorized(listener: () => void) {

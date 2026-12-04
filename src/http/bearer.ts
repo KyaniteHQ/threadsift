@@ -14,6 +14,10 @@ export function challengeOf(kind: keyof typeof CHALLENGES) {
   return { "WWW-Authenticate": CHALLENGES[kind] };
 }
 
+export function signInRequired(c: Context) {
+  return c.json({ error: "Sign in or send an agent token" }, 401, challengeOf("missing"));
+}
+
 export function refusedBearer(
   c: Context,
   { kind }: Readonly<Exclude<PresentedToken, { readonly kind: "token" }>>,
