@@ -10,7 +10,13 @@ import {
   startedSession,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
-import { anonymousState, checkSetupCode, login, setUpOwner, signedInState } from "../core/owner.ts";
+import {
+  anonymousState,
+  checkSetupCode,
+  librarySession,
+  login,
+  setUpOwner,
+} from "../core/owner.ts";
 import { endAllSessions, endSession } from "../core/sessions.ts";
 import {
   changeBudget,
@@ -38,9 +44,11 @@ import { registerPasswordRoutes } from "./password-routes.ts";
 function registerSetupRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(sessionRoute, async (c) =>
     c.json(
-      (await ownerHasSession(c, ports))
-        ? await signedInState(ports.db)
-        : await anonymousState(ports),
+      ports.config.demoMode
+        ? await librarySession(ports.db, "demo")
+        : (await ownerHasSession(c, ports))
+          ? await librarySession(ports.db, "signed-in")
+          : await anonymousState(ports),
       200,
     ),
   );

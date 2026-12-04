@@ -3,7 +3,7 @@ import type { H, RouterRoute } from "hono/types";
 import { SCOPES } from "../core/contract/agent-token-contract.ts";
 import { holdsPorts, whoOf } from "./access.ts";
 
-const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+export const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
 
 function mismatch(method: string, who: string): string | null {
   if (!SCOPES.some((scope) => scope === who)) return null;

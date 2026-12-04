@@ -11,7 +11,7 @@ import { readTopicIndex } from "../core/topic-index.ts";
 
 const IndexQuerySchema = z.object({ cursor: z.string().max(CATALOG_KEY_MAX).optional() });
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const listTopicsRoute = createRoute({
   method: "get",

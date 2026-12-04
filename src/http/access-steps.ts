@@ -20,6 +20,7 @@ type Needs = "owner" | "any" | Scope;
 export type OriginCheck = "none" | "always" | "unless-authorization";
 
 export interface Plan {
+  readonly demo: "read" | "refuse";
   readonly credentials: Needs | null;
   readonly csrf: OriginCheck;
   readonly after: "next" | "credential";

@@ -10,6 +10,7 @@ function underFiles(path: string): boolean {
 
 export function unroutedPlan(path: string, routeCache: (path: string) => CacheKind | null): Plan {
   return {
+    demo: "refuse",
     credentials: "any",
     csrf: "none",
     after: "next",

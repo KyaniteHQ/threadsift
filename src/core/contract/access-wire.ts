@@ -10,6 +10,7 @@ import {
 
 export const SessionStateSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("setup"), code: z.enum(SETUP_CODE_STATUSES) }),
+  z.object({ state: z.literal("demo"), database: z.string().min(1) }),
   z.object({ state: z.literal("signed-out") }),
   z.object({ state: z.literal("signed-in"), database: z.string().min(1) }),
 ]);

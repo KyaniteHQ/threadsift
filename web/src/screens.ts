@@ -90,6 +90,10 @@ export function screenOf(view: View, path: string): ScreenState {
       return { name: "setup", problem: view.code === "set" ? null : view.code };
     case "signed-out":
       return { name: path === RESET_PATH ? "reset" : "login" };
+    case "demo":
+      return path === SETTINGS_PATH || path === IMPORT_PATH
+        ? { name: "library" }
+        : signedInScreen(path);
     case "signed-in":
       return signedInScreen(path);
     case "loading":
