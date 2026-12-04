@@ -468,7 +468,7 @@ C. Intake webhook
 
 ## Access
 
-- **Read-only demo.** With `THREADSIFT_DEMO_MODE=true`, anyone can read the library without signing in. Every page identifies the read-only demo. The Instance refuses writes, refuses `/share`, `/mcp` and owner sign-in, hides Paste, opens the Library at the Settings and Import addresses, runs no jobs and cannot use Workers AI.
+- **Read-only demo.** With `THREADSIFT_DEMO_MODE=true`, anyone can read the library without signing in. Every page identifies the read-only demo. The Instance refuses writes, refuses `/share`, `/mcp` and owner sign-in, hides Paste, opens the Library at the Settings and Import addresses, runs no jobs and cannot use Workers AI. The [demo library](demo-library.md) lists the links and the rights to show each Item.
 - **Sign out.** Sign out in the Instance menu ends this browser's session and opens the sign-in screen. Other browsers stay signed in. In the Password section of Settings, “Sign out of every browser” asks once, ends every session and opens the sign-in screen. The action ends the sessions that exist when it runs. A sign-in that finishes at the same time needs the password. Agent tokens keep working in both cases. If this browser’s session has already ended, sign in and press the button again.
 - **Owner password.** Signed in, the owner changes the password in Settings with the current one. Every other session ends, the owner's own session gets a new id, and agent tokens keep working.
 - **Lockout notice.** Sign-in, Setup and reset reserve two lines above the submit button for the notice.
