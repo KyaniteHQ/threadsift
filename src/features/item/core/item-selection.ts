@@ -16,7 +16,7 @@ import {
   itemConditions,
   listScope,
 } from "./item-filters.ts";
-import { COVER_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
+import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
 const ITEM_IDENTITY = {
   id: items.id,
@@ -89,7 +89,7 @@ function pageQuery(
       ? undefined
       : sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
 
-  return selectItems(db, { ...LISTED_COLUMNS, ...COVER_COLUMNS })
+  return selectItems(db, { ...LISTED_COLUMNS, ...LIST_CARD_COLUMNS })
     .where(and(itemConditions(filters), after))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(PAGE_SIZE + 1);
@@ -98,7 +98,11 @@ function pageQuery(
 type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
 
 function withExcerpt(row: PageRow) {
-  return { ...row, excerpt: coverExcerpt(row.excerpt, row.kind === "article") };
+  return {
+    ...row,
+    tags: row.summary === null ? [] : row.tags,
+    excerpt: coverExcerpt(row.excerpt, row.kind === "article"),
+  };
 }
 
 function itemPage(rows: readonly PageRow[]) {
