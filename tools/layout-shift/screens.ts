@@ -1,9 +1,7 @@
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { SETTINGS, type Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
-import { readInfo } from "./info.ts";
+import { type BrowserInstance, readInfo, sweepOutput } from "./info.ts";
+import { thirdCountDigit, returnToLibrary } from "./library-counts.ts";
 import {
   changeLayout,
   changeLook,
@@ -13,6 +11,7 @@ import {
   paste,
 } from "./library-flows.ts";
 import { measureLookApply } from "./look-apply.ts";
+import { modelRegionCase } from "./model-flows.ts";
 import {
   focusInReaderBar,
   highlightsActions,
@@ -37,13 +36,17 @@ type Variant = "list" | "grid" | "signed-out";
 
 const info = readInfo();
 
-function stateOf(variant: Variant, settings?: Settings): SessionState {
-  if (variant === "signed-out" || !("cookie" in info)) return { cookies: [], origins: [] };
+function stateOf(
+  variant: Variant,
+  settings?: Settings,
+  instance: BrowserInstance | undefined = "cookie" in info ? info : undefined,
+): SessionState {
+  if (variant === "signed-out" || instance === undefined) return { cookies: [], origins: [] };
 
   return {
     cookies: [
       {
-        ...info.cookie,
+        ...instance.cookie,
         domain: "127.0.0.1",
         path: "/",
         expires: -1,
@@ -54,7 +57,7 @@ function stateOf(variant: Variant, settings?: Settings): SessionState {
     ],
     origins: [
       {
-        origin: info.base,
+        origin: instance.base,
         localStorage: [
           { name: STORAGE_KEY, value: JSON.stringify(settings ?? { layout: variant }) },
         ],
@@ -77,33 +80,34 @@ function lookChoices(item: ItemPath): Screen[] {
   return SETTINGS.flatMap((row) => {
     const key = row.key;
     if (key !== "style" && key !== "font") return [];
-    const reader = key === "font";
-    return row.options.map((option, index) => {
-      const next = row.options[index + 1] ?? row.options[0];
-      const pick: Steps = async (page, tools) => {
-        await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
-        await tools.settle();
-        const panel = page.getByRole("dialog", { name: "Look settings" });
-        await measureLookApply(page, tools, key, next.id, async () => {
-          if (reader) {
-            await panel
-              .getByRole("combobox", { name: row.label })
-              .press(next === row.options[0] ? "Home" : "ArrowDown");
-          } else {
-            await chooseRadio(panel, row.label, next.label);
-          }
-        });
-      };
-      return {
-        ...screen(
-          "list",
-          reader ? item("four-bay") : "/",
-          `stored ${row.label} ${option.id}, pick ${next.id}`,
-          pick,
-        ),
-        storageState: stateOf("list", choose(DEFAULTS, key, option.id)),
-      };
-    });
+    return [false, true].flatMap((reader) =>
+      row.options.map((option, index) => {
+        const next = row.options[index + 1] ?? row.options[0];
+        const pick: Steps = async (page, tools) => {
+          await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
+          await tools.settle();
+          const panel = page.getByRole("dialog", { name: "Look settings" });
+          await measureLookApply(page, tools, key, next.id, async () => {
+            if (key === "font") {
+              await panel
+                .getByRole("combobox", { name: row.label })
+                .press(next === row.options[0] ? "Home" : "ArrowDown");
+            } else {
+              await chooseRadio(panel, row.label, next.label);
+            }
+          });
+        };
+        return {
+          ...screen(
+            "list",
+            reader ? item("four-bay") : "/",
+            `${reader ? "Reader" : "library"} stored ${row.label} ${option.id}, pick ${next.id}`,
+            pick,
+          ),
+          storageState: stateOf("list", choose(DEFAULTS, key, option.id)),
+        };
+      }),
+    );
   });
 }
 
@@ -129,6 +133,11 @@ const loads = (item: ItemPath): readonly Screen[] => [
 ];
 
 const flows = (item: ItemPath): readonly Screen[] => [
+  screen("list", "/", "Read state 99 to 100", thirdCountDigit),
+
+  ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
+    screen("list", "/settings", `Model region ${name}`, modelRegionCase(name)),
+  ),
   screen("list", "/", "open and close an Item", openAndClose("list")),
   screen("grid", "/", "open and close an Item", openAndClose("grid")),
   screen("list", "/", "filter and search", filterAndSearch),
@@ -157,7 +166,16 @@ function seededScreens(ids: Readonly<Record<string, number>>): readonly Screen[]
     return `/items/${String(id)}`;
   };
 
-  return [...loads(item), ...flows(item)];
+  const empty = "empty" in info ? info.empty : undefined;
+  const returnVisit = empty
+    ? [
+        {
+          ...screen("list", empty.base, "return to library after an Item arrives", returnToLibrary),
+          storageState: stateOf("list", undefined, empty),
+        },
+      ]
+    : [];
+  return [...loads(item), ...flows(item), ...returnVisit];
 }
 
 function newInstanceWidth(): keyof typeof WIDTHS {
@@ -179,7 +197,7 @@ const screens =
 
 export default {
   baseURL: info.base,
-  out: process.env["LAYOUT_SHIFT_OUT"] ?? join(tmpdir(), "threadsift-layout-shift"),
+  out: sweepOutput(),
   widths: "ids" in info ? WIDTHS : { [width]: WIDTHS[width] },
   video: "ids" in info,
   screens,

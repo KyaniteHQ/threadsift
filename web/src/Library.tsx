@@ -11,12 +11,14 @@ import { SkipButton } from "./SkipButton.tsx";
 import { useLibraryView } from "./use-library-view.ts";
 import type { Look } from "./use-root.ts";
 
-export function Library({
-  look,
-  arrived,
-  route,
-}: Readonly<{ look: Look; arrived: boolean; route: Route }>) {
-  const view = useLibraryView(look, route);
+interface LibraryProps {
+  readonly look: Look;
+  readonly arrived: boolean;
+  readonly route: Route;
+}
+
+export function Library({ look, arrived, route }: LibraryProps) {
+  const view = useLibraryView(look, route, arrived);
   const { root, counts, openItem, covered, side } = view;
 
   const paged = covered && look.reader === "page";
@@ -28,7 +30,8 @@ export function Library({
   const sheetOpen = hasReader && openItem !== null && look.reader === "sheet";
   const { steps, step, close } = side.reader;
   const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
-  const panes = useListPanes(root, look, hasReader);
+  const waiting = arrived && view.library.list.status === "loading" && counts === null;
+  const panes = useListPanes(root, look, hasReader, !waiting);
 
   const reader = useReaderChunk(route.openId, hasReader && look.reader === "pane");
 
@@ -36,21 +39,29 @@ export function Library({
     <>
       <SkipButton pane={view.listPane} inert={covered} />
       <Masthead inert={covered} hidden={paged} />
-      <div ref={root} className={classes.join(" ")}>
-        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} panes={panes} />
-        {hasReader ? (
-          <ReaderPane
-            reader={reader}
-            item={openItem}
-            controls={side.reader.controls}
-            nav={nav}
+      {waiting ? null : (
+        <div ref={root} className={classes.join(" ")}>
+          <ListColumn
+            view={view}
             look={look}
-            tryAgain={view.actions.retryOpened}
-            announcement={side.reader.announcement}
+            arrived={arrived}
+            openId={route.openId}
+            panes={panes}
           />
-        ) : null}
-        {sheetOpen ? null : <Announcement {...side.reader.announcement} />}
-      </div>
+          {hasReader ? (
+            <ReaderPane
+              reader={reader}
+              item={openItem}
+              controls={side.reader.controls}
+              nav={nav}
+              look={look}
+              tryAgain={view.actions.retryOpened}
+              announcement={side.reader.announcement}
+            />
+          ) : null}
+          {sheetOpen ? null : <Announcement {...side.reader.announcement} />}
+        </div>
+      )}
     </>
   );
 }

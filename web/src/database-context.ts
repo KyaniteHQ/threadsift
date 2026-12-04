@@ -1,4 +1,4 @@
-import { type ReactNode, createContext, use, useCallback, useMemo, useState } from "react";
+import { type ReactNode, createContext, use, useMemo } from "react";
 
 import { provided } from "./provided.ts";
 import { type View, hasLibrary } from "./session-state.ts";
@@ -6,8 +6,7 @@ import { type View, hasLibrary } from "./session-state.ts";
 export interface SignedInDatabase {
   readonly demo: boolean;
   readonly name: string;
-  readonly empty: boolean;
-  readonly setEmpty: (empty: boolean) => void;
+  readonly noItems: boolean;
   readonly recheck: () => void;
 }
 
@@ -31,19 +30,6 @@ export function useDatabaseRecheck(): () => void {
 
 export function useSessionDatabase(view: View, refresh: () => void): SignedInDatabase | null {
   const session = hasLibrary(view) ? view : null;
-  const [observed, setObserved] = useState<{ session: typeof session; empty: boolean } | null>(
-    null,
-  );
-  const empty =
-    observed !== null && observed.session === session
-      ? observed.empty
-      : session?.libraryEmpty === true;
-  const setEmpty = useCallback(
-    (value: boolean) => {
-      setObserved({ session, empty: value });
-    },
-    [session],
-  );
   return useMemo(
     (): SignedInDatabase | null =>
       session === null
@@ -52,10 +38,9 @@ export function useSessionDatabase(view: View, refresh: () => void): SignedInDat
             name: session.database,
             demo: session.state === "demo",
             recheck: refresh,
-            empty,
-            setEmpty,
+            noItems: session.noItems,
           },
-    [session, refresh, empty, setEmpty],
+    [session, refresh],
   );
 }
 

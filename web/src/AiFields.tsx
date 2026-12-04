@@ -2,49 +2,20 @@ import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
 
 import {
   keyOptional,
-  AI_URL_MAX,
-  AI_EFFORT_MAX,
-  AI_MODEL_MAX,
   PROVIDERS,
   CliChoiceSchema,
   isCliProvider,
-  type Provider,
 } from "../../src/core/contract/provider-families.ts";
-import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
+import { FIELD_KINDS, kindFor } from "./ai-field-kinds.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
 import { type FieldStatus, FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
 import { effortShown } from "./model-levels.ts";
+import { ModelRegion } from "./ModelRegion.tsx";
 import type { SavedKey, useAiForm } from "./use-ai-form.ts";
+import { listIdOf } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
-
-const URL_KIND = {
-  name: "baseUrl",
-  type: "url",
-  autoComplete: "off",
-  required: true,
-  maxLength: AI_URL_MAX,
-} as const;
-
-const PUBLIC_URL_KIND = { ...URL_KIND, pattern: "https://.+" } as const;
-
-const FIELD_KINDS = {
-  baseUrl: URL_KIND,
-  model: {
-    name: "model",
-    type: "text",
-    autoComplete: "off",
-    required: true,
-    maxLength: AI_MODEL_MAX,
-  },
-  effort: { name: "effort", type: "text", autoComplete: "off", maxLength: AI_EFFORT_MAX },
-  key: { name: "key", type: "password", autoComplete: "new-password", maxLength: SECRET_INPUT_MAX },
-} as const;
-
-const OPTIONAL_MODEL_KIND = { ...FIELD_KINDS.model, required: false } as const;
-
-const REQUIRED_KEY_KIND = { ...FIELD_KINDS.key, required: true } as const;
 
 function AiSelect({
   name,
@@ -156,21 +127,6 @@ function helpFor(
   return publicOnly ? AI_TEXT.publicUrlHelp : undefined;
 }
 
-function kindFor(
-  name: keyof typeof FIELD_KINDS,
-  provider: Provider,
-  publicOnly: boolean,
-  keyRequired: boolean,
-) {
-  if (name === "effort") return FIELD_KINDS.effort;
-
-  if (name === "key") return keyRequired ? REQUIRED_KEY_KIND : FIELD_KINDS.key;
-
-  if (name === "model") return isCliProvider(provider) ? OPTIONAL_MODEL_KIND : FIELD_KINDS.model;
-
-  return publicOnly ? PUBLIC_URL_KIND : FIELD_KINDS.baseUrl;
-}
-
 function keyStatus({ keyDropped }: Fields): FieldStatus {
   return { text: keyDropped ? AI_TEXT.keyDropped : "", kind: "note" };
 }
@@ -192,12 +148,7 @@ function AiField({
 }>) {
   const picker = { fields, kind, marked, disabled, help };
 
-  if (name === "model")
-    return (
-      <div className="model-field">
-        <ModelPicker {...picker} />
-      </div>
-    );
+  if (name === "model") return <ModelPicker {...picker} />;
 
   if (name === "effort") return <EffortPicker {...picker} />;
 
@@ -232,17 +183,14 @@ function AiProviderPicker({ fields, disabled }: Readonly<{ fields: Fields; disab
   );
 }
 
-export function AiFields({
-  fields,
-  disabled,
-  publicOnly,
-  savedKey,
-}: Readonly<{
-  fields: Fields;
-  disabled: boolean;
-  publicOnly: boolean;
-  savedKey: SavedKey;
-}>) {
+interface AiFieldsProps {
+  readonly fields: Fields;
+  readonly disabled: boolean;
+  readonly publicOnly: boolean;
+  readonly savedKey: SavedKey;
+}
+
+function controlsOf({ fields, disabled, publicOnly, savedKey }: AiFieldsProps) {
   const cli = isCliProvider(fields.provider);
   const names =
     cli && fields.cliChoice !== "custom"
@@ -258,24 +206,54 @@ export function AiFields({
     ),
   }));
 
-  const marked = isMixed(kinds.map(({ kind }) => kind));
+  const offersEffort = "effort" in PROVIDERS[fields.provider].fields;
+  const marked = isMixed([
+    ...kinds.map(({ kind }) => kind),
+    ...(offersEffort ? [FIELD_KINDS.effort] : []),
+  ]);
+  const controls = kinds.map(({ name, kind }) => ({
+    name,
+    field: (
+      <AiField
+        key={name}
+        name={name}
+        kind={kind}
+        fields={fields}
+        marked={marked}
+        disabled={disabled}
+        help={helpFor(name, fields, { publicOnly, savedKey })}
+      />
+    ),
+  }));
+  return { controls, marked, offersEffort, cli };
+}
 
+export function AiFields(props: AiFieldsProps) {
+  const { fields, disabled, publicOnly, savedKey } = props;
+  const { controls, marked, offersEffort, cli } = controlsOf(props);
+  const target = listIdOf(fields.provider, fields.baseUrl.value);
+  const model = controls.find(({ name }) => name === "model")?.field;
   return (
     <>
       <AiProviderPicker fields={fields} disabled={disabled} />
       {cli ? <CliChoicePicker fields={fields} disabled={disabled} /> : null}
       {marked ? <RequiredLegend /> : null}
-      {kinds.map(({ name, kind }) => (
-        <AiField
-          key={name}
-          name={name}
-          kind={kind}
-          fields={fields}
-          marked={marked}
-          disabled={disabled}
-          help={helpFor(name, fields, { publicOnly, savedKey })}
+      {controls
+        .filter(({ name }) => name !== "model" && name !== "effort")
+        .map((control) => control.field)}
+      {model === undefined ? null : (
+        <ModelRegion
+          key={target}
+          target={target}
+          view={fields.models.view}
+          hasTarget={fields.provider !== "openai-compatible" || fields.baseUrl.value.trim() !== ""}
+          offersEffort={offersEffort}
+          modelHelp={modelHelp(fields)}
+          effortHelp={helpFor("effort", fields, { publicOnly, savedKey })}
+          model={model}
+          effort={controls.find(({ name }) => name === "effort")?.field}
         />
-      ))}
+      )}
     </>
   );
 }

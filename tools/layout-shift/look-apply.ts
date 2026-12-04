@@ -62,10 +62,11 @@ export async function measureLookApply(
     const result = await watch.evaluate((finish) => finish());
     const { applied, painted } = result;
     if (applied === null || painted === null) throw new Error(`${setting} ${value} did not apply`);
+    const before = result.entries.filter(({ at }) => at < applied);
     const atApply = result.entries.filter(({ at }) => at >= applied && at <= painted);
     const later = result.entries.filter(({ at }) => at > painted);
     process.stdout.write(
-      `${JSON.stringify({ setting, value, width: page.viewportSize()?.width, applied, painted, atApply, later })}\n`,
+      `${JSON.stringify({ setting, value, width: page.viewportSize()?.width, applied, painted, before, atApply, later })}\n`,
     );
     if (later.length > 0) throw new Error(`${setting} ${value} shifted after its first paint`);
   } finally {

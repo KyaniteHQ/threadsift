@@ -55,7 +55,7 @@ export const sessionRoute = createRoute({
   responses: {
     200: jsonBody(
       SessionStateSchema,
-      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`libraryEmpty\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\`, or \`signed-in\` with \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
+      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\`, or \`signed-in\` with \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
     ),
   },
 });

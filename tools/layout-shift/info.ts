@@ -1,12 +1,19 @@
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { z } from "zod";
 
+const BrowserInstanceSchema = z.object({
+  base: z.string(),
+  cookie: z.object({ name: z.string(), value: z.string() }),
+});
+export type BrowserInstance = z.infer<typeof BrowserInstanceSchema>;
+
 const InfoSchema = z.union([
-  z.object({
-    base: z.string(),
+  BrowserInstanceSchema.extend({
     ids: z.record(z.string(), z.number()),
-    cookie: z.object({ name: z.string(), value: z.string() }),
+    empty: BrowserInstanceSchema.optional(),
   }),
   z.object({ base: z.string(), code: z.string() }),
 ]);
@@ -19,4 +26,8 @@ export function readInfo(): Info {
   if (file === undefined) throw new Error("LAYOUT_SHIFT_INFO names no info file of serve.ts");
 
   return InfoSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+}
+
+export function sweepOutput(): string {
+  return process.env["LAYOUT_SHIFT_OUT"] ?? join(tmpdir(), "threadsift-layout-shift");
 }

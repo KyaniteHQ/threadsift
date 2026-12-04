@@ -1,0 +1,162 @@
+import type { Page } from "@playwright/test";
+
+import {
+  AiSettingsViewSchema,
+  type AiSettingsView,
+  type ModelList,
+} from "../../src/core/contract/ai-settings-contract.ts";
+import type { Steps } from "./presses.ts";
+
+type Saved = NonNullable<AiSettingsView["settings"]>;
+
+const EFFORTS = ["low", "medium", "high"];
+const LEVEL_MODEL = { id: "fixture-model", efforts: EFFORTS };
+const API: Saved = {
+  provider: "anthropic",
+  baseUrl: "",
+  model: LEVEL_MODEL.id,
+  effort: "medium",
+  keySet: true,
+  keyReadable: true,
+};
+const CUSTOM: Saved = {
+  provider: "codex",
+  choice: "custom",
+  model: LEVEL_MODEL.id,
+  effort: "high",
+};
+
+const CASES = {
+  levels: { settings: API, list: { kind: "listed", source: "provider", models: [LEVEL_MODEL] } },
+  custom: { settings: CUSTOM, list: { kind: "listed", source: "cli", models: [LEVEL_MODEL] } },
+  catalog: {
+    settings: CUSTOM,
+    list: {
+      kind: "listed",
+      source: "cli",
+      models: [
+        LEVEL_MODEL,
+        ...Array.from({ length: 24 }, (_, i) => ({
+          id: `fixture-${String(i)}`,
+          label: `Catalog model ${String(i)}`,
+        })),
+      ],
+    },
+  },
+  failure: { settings: API, list: { kind: "unlisted", reason: "unreachable" } },
+} as const satisfies Record<string, { settings: Saved; list: ModelList }>;
+
+function offsets(page: Page) {
+  return page.locator("#ai").evaluate((section) => {
+    const top = section.getBoundingClientRect().top;
+    const relative = (selector: string) => {
+      const node = section.querySelector(selector);
+      return node ? node.getBoundingClientRect().top - top : null;
+    };
+    return {
+      actions: relative(".ai-actions"),
+      model: relative('input[name="model"]'),
+      effort: relative(".model-slot:nth-child(2)"),
+    };
+  });
+}
+
+function metricsOf(page: Page) {
+  return page.locator("#ai .model-field").evaluate((field) => ({
+    filter: field.querySelector('input[type="search"]') !== null,
+    choices: field.querySelectorAll('input[name="modelChoice"]').length,
+    effortChoices: field.querySelectorAll('input[name="effort"][type="radio"]').length,
+    unused: [...field.querySelectorAll(".model-slot")].map(
+      (slot) =>
+        slot.getBoundingClientRect().height -
+        (slot.querySelector(".model-controls")?.getBoundingClientRect().height ?? 0),
+    ),
+    overflow: getComputedStyle(field).overflowY,
+  }));
+}
+
+function checkControls(
+  metrics: Awaited<ReturnType<typeof metricsOf>>,
+  visit: string,
+  name: keyof typeof CASES,
+) {
+  const { list } = CASES[name];
+  if (
+    metrics.overflow === "auto" ||
+    (visit === "remembered" && metrics.unused.some((size) => size > 0))
+  )
+    throw new Error("Model region retained excess space or an outer scroller");
+  if (
+    list.kind === "listed" &&
+    (metrics.effortChoices === 0 ||
+      metrics.filter !== (name === "catalog") ||
+      metrics.choices < list.models.length)
+  )
+    throw new Error("Model or effort choices are missing");
+}
+
+async function sample(
+  page: Page,
+  settle: () => Promise<void>,
+  name: keyof typeof CASES,
+  visit: "first" | "remembered",
+) {
+  const { list } = CASES[name];
+  const release = Promise.withResolvers<void>();
+  const asked = Promise.withResolvers<void>();
+  const path = "**/api/settings/ai/models";
+  await page.route(path, async (route) => {
+    asked.resolve();
+    await release.promise;
+    await route.fulfill({ json: list });
+  });
+  try {
+    await page.reload();
+    await page.locator('#ai .model-field input[name="model"]').waitFor();
+    await asked.promise;
+    const before = await offsets(page);
+    release.resolve();
+    const target =
+      list.kind === "listed"
+        ? page.locator('#ai input[name="modelChoice"]').first()
+        : page.locator("#ai .model-field").getByRole("button", { name: "Try again" });
+    await target.waitFor({ state: "attached" });
+    await settle();
+    const after = await offsets(page);
+    const metrics = await metricsOf(page);
+    process.stdout.write(
+      `${JSON.stringify({ name, visit, width: page.viewportSize()?.width, before, after, metrics })}\n`,
+    );
+    if (
+      before.actions !== after.actions ||
+      (list.kind === "unlisted" && before.model !== after.model)
+    )
+      throw new Error("Model answer moved a control");
+    checkControls(metrics, visit, name);
+  } finally {
+    release.resolve();
+    await page.unroute(path);
+  }
+}
+
+export function modelRegionCase(name: keyof typeof CASES): Steps {
+  return async (page, { settle }) => {
+    const { settings } = CASES[name];
+    await page.route("**/api/settings/ai", async (route) => {
+      const response = await route.fetch();
+      const original = AiSettingsViewSchema.parse(await response.json());
+      await route.fulfill({
+        response,
+        json: {
+          ...original,
+          settings,
+          signedIn: ["codex"],
+          providers: [settings.provider],
+          recommendations: {},
+        },
+      });
+    });
+    await sample(page, settle, name, "first");
+    await sample(page, settle, name, "remembered");
+  };
+}

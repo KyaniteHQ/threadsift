@@ -10,7 +10,7 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
 import { type FieldState, useField } from "./use-form.ts";
-import { listIdOf, useModelAddress, useModelList } from "./use-model-list.ts";
+import { listIdOf, useModelList } from "./use-model-list.ts";
 
 export const ANOTHER_MODEL = " another";
 
@@ -106,7 +106,12 @@ interface BoundKey {
   readonly keyDropped: boolean;
 }
 
-function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): BoundKey {
+function useBoundKey(
+  provider: Provider,
+  baseUrl: FieldState,
+  key: FieldState,
+  resetModel: (address: string) => void,
+): BoundKey {
   const [typedFor, setTypedFor] = useState<string | null>(null);
   const [dropped, setDropped] = useState(false);
   const { change: changeBaseUrl } = baseUrl;
@@ -115,7 +120,9 @@ function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): 
 
   const changedBaseUrl = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      if (typedFor !== null && typedFor !== listIdOf(provider, event.target.value)) {
+      const next = listIdOf(provider, event.target.value);
+      if (next !== addressNow) resetModel(next);
+      if (typedFor !== null && typedFor !== next) {
         clearKey();
         setTypedFor(null);
         setDropped(true);
@@ -123,7 +130,7 @@ function useBoundKey(provider: Provider, baseUrl: FieldState, key: FieldState): 
 
       changeBaseUrl(event);
     },
-    [provider, typedFor, clearKey, changeBaseUrl],
+    [provider, typedFor, clearKey, changeBaseUrl, addressNow, resetModel],
   );
 
   const changedKey = useCallback(
@@ -159,28 +166,17 @@ interface Saved {
 
 interface Resets {
   readonly setProvider: (provider: Provider) => void;
-  readonly setModel: (model: string) => void;
-  readonly setEffort: (effort: string) => void;
+  readonly resetModel: (id: string) => void;
   readonly setChoice: (choice: CliChoice | undefined) => void;
-  readonly setModelTyped: (typed: boolean) => void;
   readonly clearError: () => void;
   readonly clearKey: () => void;
   readonly stayOnPage: () => void;
 }
 
 function useChangeProvider(
-  { provider, model, effort, choice, address }: Readonly<Saved>,
+  { provider, choice, address }: Readonly<Saved>,
   baseUrl: string,
-  {
-    setProvider,
-    setModel,
-    setEffort,
-    setChoice,
-    setModelTyped,
-    clearError,
-    clearKey,
-    stayOnPage,
-  }: Readonly<Resets>,
+  { setProvider, resetModel, setChoice, clearError, clearKey, stayOnPage }: Readonly<Resets>,
 ) {
   return useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
@@ -188,10 +184,8 @@ function useChangeProvider(
       const next = ProviderSchema.parse(event.target.value);
       const saved = next === provider && listIdOf(next, baseUrl) === listIdOf(next, address);
       setProvider(next);
-      setModel(saved ? model : "");
-      setEffort(saved ? effort : "");
+      resetModel(listIdOf(next, baseUrl));
       setChoice(saved ? choice : undefined);
-      setModelTyped(false);
       clearError();
       clearKey();
     },
@@ -199,14 +193,10 @@ function useChangeProvider(
       provider,
       address,
       baseUrl,
-      model,
-      effort,
       choice,
       setProvider,
-      setModel,
-      setEffort,
+      resetModel,
       setChoice,
-      setModelTyped,
       clearError,
       clearKey,
       stayOnPage,
@@ -224,12 +214,23 @@ function savedOf(offered: AiView["settings"]): Saved {
   };
 }
 
-function useKeyedList(provider: Provider, savedBaseUrl: FieldState, revision: number) {
-  const typedKey = useField();
-  const { baseUrl, key, sendable, keyDropped } = useBoundKey(provider, savedBaseUrl, typedKey);
-  const models = useModelList({ provider, baseUrl: baseUrl.value, key: sendable }, revision);
-
-  return { baseUrl, key, sendable, keyDropped, models };
+function useResetModel(
+  saved: Saved,
+  model: FieldState,
+  effort: FieldState,
+  setModelTyped: (typed: boolean) => void,
+) {
+  const { set: setModel } = model;
+  const { set: setEffort } = effort;
+  const savedId = saved.provider === undefined ? null : listIdOf(saved.provider, saved.address);
+  return useCallback(
+    (id: string) => {
+      setModel(id === savedId ? saved.model : "");
+      setEffort(id === savedId ? saved.effort : "");
+      setModelTyped(false);
+    },
+    [setModel, setEffort, setModelTyped, savedId, saved.model, saved.effort],
+  );
 }
 
 export function useAiFields(view: AiView, stayOnPage: () => void) {
@@ -241,25 +242,24 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     offered?.provider ?? providers[0] ?? PROVIDERS["openai-compatible"].id,
   );
 
-  const savedBaseUrl = useField(
-    null,
-    offered?.provider === "openai-compatible" ? offered.baseUrl : "",
-  );
+  const savedBaseUrl = useField(null, saved.address);
   const { model, effort, modelTyped, setModelTyped, changeModel, changeEffort, clearError } =
     useModelFields(provider, saved.model, saved.effort);
+  const resetModel = useResetModel(saved, model, effort, setModelTyped);
   const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
-  const { baseUrl, key, sendable, keyDropped, models } = useKeyedList(
+  const typedKey = useField();
+  const { baseUrl, key, sendable, keyDropped } = useBoundKey(
     provider,
     savedBaseUrl,
-    view.revision,
+    typedKey,
+    resetModel,
   );
+  const models = useModelList({ provider, baseUrl: baseUrl.value, key: sendable }, view.revision);
 
   const changeProvider = useChangeProvider(saved, baseUrl.value, {
     setProvider,
-    setModel: model.set,
-    setEffort: effort.set,
+    resetModel,
     setChoice,
-    setModelTyped,
     clearError,
     clearKey: key.clear,
     stayOnPage,
@@ -269,7 +269,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     provider,
     providers,
     ...cli,
-    baseUrl: useModelAddress(provider, baseUrl, model.set, effort.set, setModelTyped),
+    baseUrl,
     model,
     effort,
     modelTyped,

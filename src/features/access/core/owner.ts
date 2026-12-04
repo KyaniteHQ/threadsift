@@ -62,11 +62,11 @@ export async function anonymousState(
 export async function librarySession<State extends "signed-in" | "demo">(
   db: Database,
   state: State,
-): Promise<{ readonly state: State; readonly database: string; readonly libraryEmpty: boolean }> {
+): Promise<{ readonly state: State; readonly database: string; readonly noItems: boolean }> {
   const [identity] = await db
     .select({
       database: databaseIdentity.value,
-      libraryEmpty: sql<boolean>`not exists (select 1 from ${items})`.mapWith(Boolean),
+      noItems: sql<boolean>`not exists (select 1 from ${items})`.mapWith(Boolean),
     })
     .from(databaseIdentity)
     .where(sql`${databaseIdentity.id} = 1`);

@@ -84,10 +84,10 @@ async function addressOf(link: Locator, expected: RegExp): Promise<string> {
   return address;
 }
 
-export async function noLayoutShift(
+async function onSlowPhone(
   page: Page,
   browser: Browser,
-  library: "empty" | "populated",
+  run: (phone: Page, shiftsOn: ShiftsOn) => Promise<void>,
 ): Promise<void> {
   const context = await browser.newContext({
     baseURL: new URL(page.url()).origin,
@@ -107,17 +107,28 @@ export async function noLayoutShift(
     await phone.goto("/");
     await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
 
-    if (library === "empty") {
-      const firstRun = phone.getByRole("heading", { name: EMPTY_LIST.heading });
-      const list = await shiftsOn(phone, "empty List", firstRun);
-      await pickLayout(phone, "Grid", "grid");
-      await shiftsOn(phone, "choose Grid", firstRun);
-      await phone.reload();
-      const grid = await shiftsOn(phone, "empty Grid", firstRun);
-      expect([...list, ...grid]).toEqual([]);
-      await expectNoViolations(phone);
-      return;
-    }
+    await run(phone, shiftsOn);
+    await expectNoViolations(phone);
+  } finally {
+    await context.close();
+  }
+}
+
+export async function emptyLibraryShifts(page: Page, browser: Browser): Promise<void> {
+  await onSlowPhone(page, browser, async (phone, shiftsOn) => {
+    const firstRun = phone.getByRole("heading", { name: EMPTY_LIST.heading });
+    const list = await shiftsOn(phone, "empty List", firstRun);
+    await pickLayout(phone, "Grid", "grid");
+    expect(await shiftsOn(phone, "choose Grid", firstRun)).toEqual([]);
+    await phone.reload();
+    await expect(phone.locator(".app")).toHaveAttribute("data-layout", "grid");
+    const grid = await shiftsOn(phone, "empty Grid", firstRun);
+    expect([...list, ...grid]).toEqual([]);
+  });
+}
+
+export async function populatedLibraryShifts(page: Page, browser: Browser): Promise<void> {
+  await onSlowPhone(page, browser, async (phone, shiftsOn) => {
     const items = await shiftsOn(phone, "library", phone.locator("article.it"));
     const item = await addressOf(phone.locator("article.it a.it-open").first(), /^\/items\/\d+$/u);
     const paste = await shiftsOn(phone, "refused Paste", await refusedPaste(phone));
@@ -143,8 +154,5 @@ export async function noLayoutShift(
     const reader = await shiftsOn(phone, "Reader", phone.locator(".rd-nt"));
 
     expect([...items, ...paste, ...index, ...topic, ...settings, ...reader]).toEqual([]);
-    await expectNoViolations(phone);
-  } finally {
-    await context.close();
-  }
+  });
 }
