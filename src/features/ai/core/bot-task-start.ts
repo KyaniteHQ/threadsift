@@ -7,7 +7,7 @@ import {
   awaitsAnswerBy,
 } from "../../../core/kernel/ai-task-state.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
 import { type JobRow, aiTasks } from "../../../core/kernel/schema.ts";
 import { newCallbackCredential } from "./callback-credential.ts";
@@ -21,6 +21,7 @@ export interface BotTaskStart {
   readonly inputs: string;
   readonly inputRevision: number;
   readonly context: string;
+  readonly afterInsert?: JobWrites;
   readonly deadlineMs?: number;
   readonly holds?: Readonly<SQLWrapper>;
 }
@@ -88,6 +89,7 @@ export async function startBotTask(
       context: start.context,
     },
     and(claim, start.holds, cap) ?? cap,
+    start.afterInsert,
   );
 
   if (inserted !== null) {

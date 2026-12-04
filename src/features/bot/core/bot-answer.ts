@@ -15,6 +15,7 @@ import { enqueueQuietly } from "../../../core/kernel/job-rows.ts";
 import type { BotResult } from "../../ai/core/bot-task-answering.ts";
 import { answeredWrites, reportedWrites } from "../../ai/core/bot-task-rows.ts";
 import { botKindOf } from "./bot-task-kinds.ts";
+import { isReleaseCheck } from "./bot-verify-task.ts";
 
 export const BotAnswerSchema = z.union([
   z.strictObject({ result: z.unknown() }),
@@ -58,7 +59,11 @@ function intakeOf(
 
   return {
     kind: "write",
-    writes: answeredWrites(db, task, { resultText: parsed.normalized, now }),
+    writes: answeredWrites(db, task, {
+      resultText: parsed.normalized,
+      now,
+      state: isReleaseCheck(task.context) ? "done" : "running",
+    }),
   };
 }
 

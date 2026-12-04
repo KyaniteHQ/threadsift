@@ -1,4 +1,5 @@
 import { type SQL, type SQLWrapper, and, eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
 import type { Provider } from "../contract/provider-families.ts";
@@ -27,38 +28,13 @@ export async function insertTask(
   db: Database,
   task: Readonly<NewTask>,
   condition: Readonly<SQLWrapper>,
+  after: readonly BatchItem<"sqlite">[] = [],
 ) {
   const insert = db
     .insert(aiTasks)
-    .select(
-      db
-        .select({
-          id: sql<null>`null`.as("id"),
-          kind: sql<string>`${task.kind}`.as("kind"),
-          inputs: sql<string>`${task.inputs}`.as("inputs"),
-          inputRevision: sql<number>`${task.inputRevision}`.as("input_revision"),
-          executor: sql<string>`${task.executor}`.as("executor"),
-          provider: sql<string | null>`${task.provider}`.as("provider"),
-          model: sql<string | null>`${task.model}`.as("model"),
-          attempts: sql<number>`${task.attempts}`.as("attempts"),
-          deadline: sql<number>`${task.deadline}`.as("deadline"),
-          state: sql<"running">`'running'`.as("state"),
-          result: sql<null>`null`.as("result"),
-          refusal: sql<null>`null`.as("refusal"),
-          status: sql<null>`null`.as("status"),
-          itemId: sql<number | null>`${task.itemId}`.as("item_id"),
-          callbackHash: sql<string | null>`${task.callbackHash}`.as("callback_hash"),
-          jobId: sql<number | null>`${task.jobId}`.as("job_id"),
-          context: sql<string | null>`${task.context}`.as("context"),
-          sentAt: sql<null>`null`.as("sent_at"),
-          answeredAt: sql<null>`null`.as("answered_at"),
-          answerRefusals: sql<number>`0`.as("answer_refusals"),
-        })
-        .from(sql`(select 1)`)
-        .where(sql`${condition}`),
-    )
+    .values({ ...task, state: "running" })
     .returning({ id: aiTasks.id });
-  const written = await heldBatch(db, [insert] as const);
+  const written = await heldBatch(db, [insert, ...after] as const, condition);
   const [inserted] = written?.[0] ?? [];
 
   return inserted ?? null;

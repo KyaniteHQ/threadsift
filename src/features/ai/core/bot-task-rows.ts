@@ -72,10 +72,14 @@ function jobDue(
 export function answeredWrites(
   db: Database,
   task: Readonly<Pick<AiTaskRow, "id" | "jobId">>,
-  { resultText, now }: Readonly<{ resultText: string; now: number }>,
+  {
+    resultText,
+    now,
+    state,
+  }: Readonly<{ resultText: string; now: number; state: "running" | "done" }>,
 ): readonly BatchItem<"sqlite">[] {
   return [
-    db.update(aiTasks).set({ result: resultText, answeredAt: now }).where(openTask(task.id)),
+    db.update(aiTasks).set({ result: resultText, answeredAt: now, state }).where(openTask(task.id)),
     ...jobDue(db, task, now),
   ];
 }
