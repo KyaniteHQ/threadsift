@@ -677,7 +677,9 @@ button.hl-quote:active { background: var(--press); }
 .md li { margin-inline-start: 1.3em; }
 .md li + li { margin-top: 0.2em; }
 .md li.sub { margin-inline-start: 2.6em; list-style-type: circle; }
-.md :is(blockquote, li):has(> :first-child:dir(rtl)) { direction: rtl; }
+.md li:has(> p:first-child:dir(rtl)),
+.md blockquote:has(> :first-child:dir(rtl)),
+.md blockquote:has(> p[dir="ltr"]:first-child + p:dir(rtl)) { direction: rtl; }
 .md blockquote { padding: 0; padding-inline-start: var(--s4); border-inline-start: var(--hw) solid var(--line-2); font-style: normal; }
 /* boxes that scroll sideways (code blocks and wide tables): a fade on the right edge while
    more is hidden (data-more="1" on the wrapper), and a focus ring, so the arrow keys scroll them */

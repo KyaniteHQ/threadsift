@@ -132,6 +132,17 @@ export async function readXThread(page: Page): Promise<void> {
   await expectReaderTextStart(reader, "ltr");
   await expectStoredAuthor(page, THREAD_TITLE);
 
+  const garden = await savedItem(page.request, GARDEN_ITEM);
+  await page.goto(`/items/${String(garden)}`);
+  await expectReaderTextStart(reader, "rtl");
+  await expectTextStart(
+    reader.getByText("The first leaves appeared on Friday.", { exact: true }),
+    "ltr",
+  );
+  await expect(reader.locator(".rd-agent .label").first()).toHaveCSS("direction", "ltr");
+  await expect(reader.locator(".cm-card .x-byline").first()).toHaveCSS("direction", "ltr");
+  await expect(reader.locator(".rd-orig blockquote")).toHaveCSS("direction", "rtl");
+
   await savedItem(page.request, {
     url: STATUS_LINK,
     content: JSON.stringify(STATUS_POST),
@@ -144,17 +155,6 @@ export async function readXThread(page: Page): Promise<void> {
     },
   });
   await expectStoredAuthor(page, STATUS_TITLE);
-
-  const garden = await savedItem(page.request, GARDEN_ITEM);
-  await page.goto(`/items/${String(garden)}`);
-  await expectReaderTextStart(reader, "rtl");
-  await expectTextStart(
-    reader.getByText("The first leaves appeared on Friday.", { exact: true }),
-    "ltr",
-  );
-  await expect(reader.locator(".rd-agent .label").first()).toHaveCSS("direction", "ltr");
-  await expect(reader.locator(".cm-card .x-byline").first()).toHaveCSS("direction", "ltr");
-  await page.goto("/");
 }
 
 async function pressM(page: Page, id: number): Promise<void> {
