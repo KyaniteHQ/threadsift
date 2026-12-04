@@ -201,9 +201,12 @@
 [data-width="narrow"] { --chars: 56; }
 [data-width="wide"] { --chars: 68; }
 
+/* plain: off */
 :root, [data-hyphenation] { --post-hyphens: manual; }
-:root, [data-justify] { --post-align: start; }
 [data-hyphenation="on"] { --post-hyphens: auto; }
+
+/* plain: off */
+:root, [data-justify] { --post-align: start; }
 [data-justify="on"] { --post-align: justify; }
 
 /* Density: list spacing (--k multiplies the list's vertical spacing) and list

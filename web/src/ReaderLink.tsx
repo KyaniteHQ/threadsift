@@ -26,6 +26,12 @@ export function classed(base: string, extra: string | undefined): string {
   return extra === undefined ? base : `${base} ${extra}`;
 }
 
+export function textOf(node: Readonly<HastNode>): string {
+  if (node.type === "text") return node.value ?? "";
+
+  return (node.children ?? []).map((inner) => textOf(inner)).join("");
+}
+
 interface LinkAttributes extends Generated {
   readonly node?: HastNode | undefined;
   readonly href?: string | undefined;
@@ -49,11 +55,15 @@ export function Link({
   if (href === undefined || href === "") return <span>{children}</span>;
 
   const inside = href.startsWith("#");
+  const shown = node === undefined ? "" : textOf(node).trim();
+  const address =
+    shown === href || URL.canParse(shown) || /^[^\s/]+[.@][^\s/]+(?:\/\S*)?$/u.test(shown);
 
   return (
     <a
       id={id}
       className={classed("il-a", className)}
+      data-address={address || undefined}
       href={href}
       target={inside ? undefined : "_blank"}
       rel={inside ? undefined : "noopener noreferrer"}
