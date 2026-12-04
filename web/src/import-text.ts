@@ -3,7 +3,7 @@ import type { SkipReason } from "../../src/core/contract/import-list.ts";
 import { REDDIT_WINDOW_REQUESTS } from "../../src/core/contract/limits.ts";
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
 import { filled } from "./filled.ts";
-import type { BatchRefusal } from "./import-api.ts";
+import type { BatchRefusal, FailedEnding } from "./import-run.ts";
 import { plural } from "./plural.ts";
 import { RETRY_LABEL } from "./text.ts";
 
@@ -94,9 +94,11 @@ const FAILED = {
     "Import stopped at {done} of {total} because the instance didn’t confirm that the last batch was saved. Continue checks how far the instance got, then starts with the next link if that batch was saved, or sends it again if not. Links already saved count as known.",
 } as const;
 
+const BAD_POSITION = "The instance refused the import’s saved position.";
+const BAD_LINK = "The instance rejected link {number} in that batch.";
+
 const BATCH_REASONS = new Map<number, string>([
   [400, "The import batch format isn’t valid."],
-  [403, "This account doesn’t have permission to import the batch."],
   [413, "The import batch was too large."],
   [429, "The instance’s request limit was reached."],
 ]);
@@ -117,8 +119,6 @@ const PLAN_NAMES: Readonly<Record<CliProvider, string>> = {
   "claude-code": "Claude Code",
   codex: "Codex",
 };
-
-export type FailedEnding = Exclude<keyof typeof FAILED, "rejected"> | BatchRefusal;
 
 export function readyLabel(count: number): string {
   return plural(count, READY_SINGULAR, READY_PLURAL);
@@ -155,20 +155,15 @@ export function stoppedLabel(done: number, total: number): string {
 }
 
 function rejectionReason(ending: BatchRefusal): string | undefined {
-  if (ending.budget === true)
-    return "The agent token’s daily budget is spent. Try again after 00:00 UTC.";
-  if (ending.field === "import") return "The instance refused the import’s saved position.";
+  if (ending.field === "import") return BAD_POSITION;
   if (ending.field !== undefined)
-    return filled("The instance rejected link {number} in that batch.", {
-      number: groupedNumber(ending.field + 1),
-    });
+    return filled(BAD_LINK, { number: groupedNumber(ending.field + 1) });
   return BATCH_REASONS.get(ending.status);
 }
 
 export function failedLabel(ending: FailedEnding, done: number, total: number): string {
   const counts = { done: groupedNumber(done), total: groupedNumber(total) };
-  if (ending === "network" || ending === "unconfirmed" || ending === "restoring")
-    return filled(FAILED[ending], counts);
+  if (ending.kind !== "rejected") return filled(FAILED[ending.kind], counts);
 
   const lead = filled(FAILED.rejected, { ...counts, status: String(ending.status) });
   const reason = rejectionReason(ending);

@@ -1,7 +1,6 @@
 import { type Resume, doneOf, nextBatch, resumeOf } from "../../src/core/contract/import-list.ts";
 import { type Counts, postBatch, readImportState } from "./import-api.ts";
 import { type Landing, batchLanding } from "./import-landing.ts";
-import type { FailedEnding } from "./import-text.ts";
 import { IMPORT_BATCH_LINKS } from "./write-deadlines.ts";
 
 export interface Progress {
@@ -10,7 +9,17 @@ export interface Progress {
   readonly uncounted: number;
 }
 
-type Ending = "finished" | "complete" | "stopped" | FailedEnding;
+export interface BatchRefusal {
+  readonly kind: "rejected";
+  readonly status: number;
+  readonly field?: number | "import" | undefined;
+}
+
+export type FailedEnding =
+  | { readonly kind: "network" | "unconfirmed" | "restoring" }
+  | BatchRefusal;
+type DoneKind = "finished" | "complete" | "stopped";
+type Ending = { [K in DoneKind]: { readonly kind: K } }[DoneKind] | FailedEnding;
 
 export type Outcome = Progress & { readonly ending: Ending; readonly seen: Resume };
 
@@ -40,7 +49,7 @@ const ENDING_OF = {
   stopped: "stopped",
   lost: "unconfirmed",
   unreachable: "network",
-} as const satisfies Readonly<Record<Exclude<Landing, "landed">, Ending>>;
+} as const satisfies Readonly<Record<Exclude<Landing, "landed">, Ending["kind"]>>;
 
 function summed(before: Counts, batch: Counts): Counts {
   return {
@@ -96,11 +105,11 @@ async function stepOf(
 ): Promise<Step> {
   const before = await readImportState(name, run.signal).catch(() => "failed" as const);
 
-  if (before === "failed") return ended(run.signal.aborted ? "stopped" : "network");
+  if (before === "failed") return ended({ kind: run.signal.aborted ? "stopped" : "network" });
 
   const saved = before?.cursor ?? null;
 
-  if (saved !== written) return { kind: "ended", ending: "stopped", saved };
+  if (saved !== written) return { kind: "ended", ending: { kind: "stopped" }, saved };
 
   const request = nextBatch(links, progress.done, name, before, IMPORT_BATCH_LINKS);
   const done = progress.done + request.links.length;
@@ -111,16 +120,16 @@ async function stepOf(
 
     return answer.stored === request.import.cursor
       ? { kind: "advanced", progress: { ...progress, done, counts } }
-      : { kind: "ended", ending: "stopped", saved: answer.stored, counts };
+      : { kind: "ended", ending: { kind: "stopped" }, saved: answer.stored, counts };
   }
 
   if (answer.kind === "rejected") return ended(answer);
 
-  if (answer.kind !== "unanswered") return ended(answer.kind);
+  if (answer.kind !== "unanswered") return ended(answer);
 
   const landing = await confirmed({ name, through: done, before }, run);
 
-  if (landing !== "landed") return ended(ENDING_OF[landing]);
+  if (landing !== "landed") return ended({ kind: ENDING_OF[landing] });
 
   return {
     kind: "advanced",
@@ -138,7 +147,7 @@ async function batches(
 
   while (progress.done < links.length) {
     if (run.signal.aborted) {
-      return { ...progress, ending: "stopped", seen: resumeOf(written, links.length) };
+      return { ...progress, ending: { kind: "stopped" }, seen: resumeOf(written, links.length) };
     }
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- Batches go one after the other, so the saved cursor is the last batch that finished.
@@ -157,7 +166,7 @@ async function batches(
     run.report(progress);
   }
 
-  return { ...progress, ending: "finished", seen: resumeOf(written, links.length) };
+  return { ...progress, ending: { kind: "finished" }, seen: resumeOf(written, links.length) };
 }
 
 export async function runImport(
@@ -171,7 +180,7 @@ export async function runImport(
   const read = await savedCursor(name, run.signal);
 
   if (read === null) {
-    return { ...planned, ending: run.signal.aborted ? "stopped" : "network", seen };
+    return { ...planned, ending: { kind: run.signal.aborted ? "stopped" : "network" }, seen };
   }
 
   const saved = read.cursor;
@@ -183,7 +192,7 @@ export async function runImport(
 
   const progress = { ...planned, done: doneOf(saved) };
 
-  if (found.kind === "complete") return { ...progress, ending: "complete", seen: found };
+  if (found.kind === "complete") return { ...progress, ending: { kind: "complete" }, seen: found };
 
   run.report(progress);
 

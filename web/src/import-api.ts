@@ -1,11 +1,11 @@
 import { BatchInvalidSchema, BatchResponseSchema } from "../../src/core/contract/batch-wire.ts";
-import { BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import {
   type BatchImportState,
   BatchImportStateSchema,
 } from "../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "./calls.ts";
+import type { BatchRefusal } from "./import-run.ts";
 import { RESTORING, type Restoring, isRestoring, unlessRestoring } from "./unavailable.ts";
 import { IMPORT_BATCH_DEADLINE_MS } from "./write-deadlines.ts";
 
@@ -13,13 +13,6 @@ export interface Counts {
   readonly added: number;
   readonly known: number;
   readonly refused: number;
-}
-
-export interface BatchRefusal {
-  readonly kind: "rejected";
-  readonly status: number;
-  readonly field?: number | "import" | undefined;
-  readonly budget?: boolean;
 }
 
 type BatchAnswer =
@@ -51,9 +44,8 @@ function countsOf(outcomes: readonly (keyof Counts)[]): Counts {
 async function batchRefusal(response: Response): Promise<BatchRefusal> {
   const { status } = response;
   const refusal = { kind: "rejected", status } as const;
-  if (status !== 400 && status !== 429) return refusal;
+  if (status !== 400) return refusal;
   const body: unknown = await response.json().catch(() => null);
-  if (status === 429) return { ...refusal, budget: BudgetRefusalSchema.safeParse(body).success };
   return { ...refusal, field: BatchInvalidSchema.safeParse(body).data?.field };
 }
 

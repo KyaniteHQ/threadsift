@@ -14,7 +14,7 @@ export function ImportPage() {
   const runner = useImportRun(input.seal);
   const run = shownRun(runner.state, check);
   const locked = run.phase === "running";
-  const finished = run.phase === "ended" && run.outcome.ending === "finished";
+  const finished = run.phase === "ended" && run.outcome.ending.kind === "finished";
 
   return (
     <PageFrame title={IMPORT.title}>
