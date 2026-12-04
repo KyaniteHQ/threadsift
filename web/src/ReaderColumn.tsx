@@ -14,10 +14,11 @@ import { digestFailureText } from "./text.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
 function ReaderMeta({
+  id,
   item,
   postedAt,
   now,
-}: Readonly<{ item: Item; postedAt: number | null; now: number }>) {
+}: Readonly<{ id: string; item: Item; postedAt: number | null; now: number }>) {
   const { parts, author } = readerStrip(item);
   const posted =
     postedAt === null || Number.isNaN(new Date(postedAt).getTime())
@@ -25,7 +26,7 @@ function ReaderMeta({
       : postedLabel(postedAt, now);
 
   return (
-    <p className={item.readState === "unread" ? "rd-meta unread" : "rd-meta"}>
+    <p id={id} className={item.readState === "unread" ? "rd-meta unread" : "rd-meta"}>
       {keyed(parts).map(({ key, text }) => (
         <span key={key} className="rd-part rd-st">
           {text}
@@ -75,7 +76,12 @@ export function ReaderHead({
           {name ?? shownUrl(item.normalizedUrl)}
         </h2>
       </SharedTitle>
-      <ReaderMeta item={item} postedAt={detail?.postedAt ?? null} now={now} />
+      <ReaderMeta
+        id={`${titleId}-meta`}
+        item={item}
+        postedAt={detail?.postedAt ?? null}
+        now={now}
+      />
       <ReaderFiled topic={item.digestTopic} digest={detail?.digest ?? null} />
       {link === null ? null : (
         <a className="rd-link" href={link} target="_blank" rel="noopener noreferrer">

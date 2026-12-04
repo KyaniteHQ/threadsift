@@ -41,7 +41,11 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
 
   return (
     <>
-      <BackupState working={view.state === "running"} text={STATUS_TEXT[view.state]} />
+      <BackupState
+        phase={view.state}
+        working={view.state === "running"}
+        text={STATUS_TEXT[view.state]}
+      />
       {detail === null ? null : <p className="ai-meta">{detail}</p>}
       <Alert text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>

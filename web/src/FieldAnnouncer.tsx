@@ -46,14 +46,14 @@ export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) 
   }, []);
 
   const say = useCallback(() => {
-    if (voice.next !== null) setVoice({ ...voice, said: voice.next, next: null });
-  }, [voice]);
+    if (next !== null) setVoice((held) => ({ ...held, said: next, next: null }));
+  }, [next]);
 
   useAfter(next !== null, ANNOUNCE_SETTLE_MS, say);
 
   const mount = useCallback((element: HTMLElement | null) => {
     setSurface(element);
-    setVoice((held) => (held.next === null ? SILENT : { ...held }));
+    setVoice(SILENT);
   }, []);
 
   const api = useMemo(

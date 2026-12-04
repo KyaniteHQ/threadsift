@@ -212,7 +212,7 @@ export function RestoreBlock({
   return (
     <div className="sec">
       <p>{RESTORE_TEXT.lede}</p>
-      <BackupState working={working} text={line} settle={view.state === "cancelled"} />
+      <BackupState working={working} text={line} phase={progress?.kind ?? view.state} />
       {progress?.kind === "sending" ? (
         <progress
           className="imp-bar"
