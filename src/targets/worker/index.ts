@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { runJob } from "../../core/compose/jobs.ts";
-import { tick } from "../../core/compose/tick.ts";
+import { tick, demoTick } from "../../core/compose/tick.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { createApp } from "../../http/app.ts";
 import { isDocumentPath, isServerPath } from "../../http/document-path.ts";
@@ -62,7 +62,8 @@ async function runMessage(env: Env, message: Readonly<JobMessage>): Promise<void
 
   try {
     if (body.success) {
-      await runJob(await build(env), body.data.jobId);
+      const ports = await build(env);
+      if (!ports.config.demoMode) await runJob(ports, body.data.jobId);
     }
   } finally {
     message.ack();
@@ -75,6 +76,8 @@ export default {
   queue: async (batch: Readonly<JobBatch>, env: Env): Promise<void> => {
     await Promise.all(batch.messages.map((message) => runMessage(env, message)));
   },
-  scheduled: async (_controller: Readonly<{ cron: string }>, env: Env): Promise<void> =>
-    tick(await build(env)),
+  scheduled: async (_controller: Readonly<{ cron: string }>, env: Env): Promise<void> => {
+    const ports = await build(env);
+    await (ports.config.demoMode ? demoTick(ports) : tick(ports));
+  },
 };

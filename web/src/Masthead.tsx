@@ -1,5 +1,6 @@
 import { useRef } from "react";
 
+import { useDemoMode } from "./database-context.ts";
 import { LookPanel } from "./LookPanel.tsx";
 import { OwnerMenu } from "./OwnerMenu.tsx";
 import { PrimaryNav } from "./PrimaryNav.tsx";
@@ -12,6 +13,7 @@ export function Masthead({
   inert = false,
   hidden = false,
 }: Readonly<{ inert?: boolean; hidden?: boolean }>) {
+  const demo = useDemoMode();
   const shell = useShell();
   const { look, screen, place, path } = shell;
   const bar = useRef<HTMLDivElement>(null);
@@ -25,7 +27,9 @@ export function Masthead({
         <PrimaryNav place={place} path={path} className="mh-nav" />
         <div className="mh-end">
           <LookPanel look={look} panel={panels.look} />
-          <OwnerMenu shell={shell} compact={compact} panel={panels.menu} />
+          {!demo || compact ? (
+            <OwnerMenu shell={shell} compact={compact} panel={panels.menu} />
+          ) : null}
         </div>
       </div>
     </header>

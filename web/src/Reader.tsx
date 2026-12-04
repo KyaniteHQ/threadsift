@@ -1,6 +1,7 @@
 import { type RefObject, Suspense, useMemo, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { DemoNotice } from "./DemoNotice.tsx";
 import { BESIDE } from "./reader-place.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
@@ -114,6 +115,7 @@ export function Reader({
 
   return (
     <section className="reader" aria-labelledby={titleId}>
+      {look.reader === "pane" ? null : <DemoNotice />}
       <ReaderBar item={item} controls={controls} look={look} panel={panel} side={column.form} />
       <ReaderCol
         item={item}

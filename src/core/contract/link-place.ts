@@ -62,3 +62,15 @@ const SCHEME_AND_WWW = /^https?:\/\/(?:www\.)?/u;
 export function shownUrl(url: string): string {
   return url.replace(SCHEME_AND_WWW, "");
 }
+
+export function itemAddressFor(address: string, audience: "owner" | "public"): string {
+  const url = new URL(address);
+  if (audience === "owner" && url.username === "" && url.password === "") return address;
+  url.username = "";
+  url.password = "";
+  if (audience === "public") {
+    url.search = "";
+    url.hash = "";
+  }
+  return url.href;
+}

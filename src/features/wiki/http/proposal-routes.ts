@@ -20,7 +20,7 @@ import { readProposalPage, readProposalState } from "../core/proposal-page.ts";
 
 const ProposalQuerySchema = z.object({ cursor: cursorParam(parseNumberCursor) });
 
-const READER = access("read");
+const READER = access("read", { demoRead: true });
 
 const OWNER = access("owner");
 
