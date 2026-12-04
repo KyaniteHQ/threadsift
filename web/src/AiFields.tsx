@@ -185,6 +185,7 @@ function AiProviderPicker({ fields, disabled }: Readonly<{ fields: Fields; disab
 }
 
 interface AiFieldsProps {
+  readonly savedTarget: string | null;
   readonly fields: Fields;
   readonly disabled: boolean;
   readonly publicOnly: boolean;
@@ -247,6 +248,7 @@ export function AiFields(props: AiFieldsProps) {
       {model === undefined ? null : (
         <ModelRegion
           key={target}
+          savedTarget={props.savedTarget}
           target={cacheable ? target : null}
           view={fields.models.view}
           hasTarget={fields.provider !== "openai-compatible" || fields.baseUrl.value.trim() !== ""}

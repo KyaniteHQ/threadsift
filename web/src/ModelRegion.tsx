@@ -6,6 +6,8 @@ import { useDatabase } from "./database-context.ts";
 import { MODEL_LAYOUTS, readEntry, writeEntry } from "./database-storage.ts";
 import type { ListView } from "./use-model-list.ts";
 
+const MAX_MODEL_LAYOUT_TARGETS = 12;
+
 const Size = z.number().nonnegative();
 const LayoutSchema = z.object({
   rows: Size.int(),
@@ -58,6 +60,7 @@ function Reserve({
 function remember(
   database: string,
   target: string,
+  savedTarget: string | null,
   width: number,
   modelNode: HTMLElement,
   effortNode: HTMLElement | null,
@@ -77,12 +80,22 @@ function remember(
         : "none",
     effortRows: effortNode?.querySelectorAll(".mc-row").length ?? 0,
   };
-  const prior = stored(database);
-  if (JSON.stringify(prior[target]) !== JSON.stringify(layout))
-    writeEntry(MODEL_LAYOUTS, database, 0, JSON.stringify({ ...prior, [target]: layout }));
+  const layouts = new Map(Object.entries(stored(database)));
+  if (
+    layouts.size <= MAX_MODEL_LAYOUT_TARGETS &&
+    JSON.stringify(layouts.get(target)) === JSON.stringify(layout)
+  )
+    return;
+  layouts.delete(target);
+  layouts.set(target, layout);
+  for (const id of layouts.keys()) {
+    if (layouts.size <= MAX_MODEL_LAYOUT_TARGETS) break;
+    if (id !== savedTarget) layouts.delete(id);
+  }
+  writeEntry(MODEL_LAYOUTS, database, 0, JSON.stringify(Object.fromEntries(layouts)));
 }
 
-function useRegionLayout(target: string | null, view: ListView, hasEffort: boolean) {
+function useRegionLayout({ target, savedTarget, view }: Readonly<RegionProps>, hasEffort: boolean) {
   const database = useDatabase();
   const [remembered] = useState(() => (target === null ? undefined : stored(database)[target]));
   const modelBox = useRef<HTMLDivElement>(null);
@@ -98,7 +111,7 @@ function useRegionLayout(target: string | null, view: ListView, hasEffort: boole
       const currentWidth = modelNode.getBoundingClientRect().width;
       setWidth(currentWidth);
       if (!persist || target === null) return;
-      remember(database, target, currentWidth, modelNode, effortNode);
+      remember(database, target, savedTarget, currentWidth, modelNode, effortNode);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -107,12 +120,13 @@ function useRegionLayout(target: string | null, view: ListView, hasEffort: boole
     return () => {
       observer.disconnect();
     };
-  }, [database, target, persist, hasEffort]);
+  }, [database, target, savedTarget, persist, hasEffort]);
 
   return { modelBox, effortBox, remembered, width, settled };
 }
 
 interface RegionProps {
+  savedTarget: string | null;
   target: string | null;
   view: ListView;
   model: ReactNode;
@@ -123,22 +137,10 @@ interface RegionProps {
   effortHelp: string | undefined;
 }
 
-export function ModelRegion({
-  target,
-  view,
-  model,
-  effort,
-  offersEffort,
-  hasTarget,
-  modelHelp,
-  effortHelp,
-}: Readonly<RegionProps>) {
+export function ModelRegion(props: Readonly<RegionProps>) {
+  const { model, effort, offersEffort, hasTarget, modelHelp, effortHelp } = props;
   const hasEffort = effort !== undefined && effort !== null;
-  const { modelBox, effortBox, remembered, width, settled } = useRegionLayout(
-    target,
-    view,
-    hasEffort,
-  );
+  const { modelBox, effortBox, remembered, width, settled } = useRegionLayout(props, hasEffort);
   const exact = remembered?.width === width;
   const reserve = hasTarget && (remembered === undefined || !settled);
   const reserveEffort = offersEffort && reserve && remembered?.effort !== "none";
