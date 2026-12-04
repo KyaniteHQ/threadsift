@@ -1,17 +1,17 @@
 import { type RefObject, memo, useCallback, useEffect, useId, useRef, useState } from "react";
 
+import type { Settings } from "../../design/system/settings-table.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { Icon } from "./Icon.tsx";
+import { ItemCover } from "./ItemCover.tsx";
 import { KeptBar, KeptStrip } from "./ItemRowLines.tsx";
 import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
-import { tagHue } from "./tag-hue.ts";
 
-function rowClasses(item: Readonly<Item>, isOpen: boolean): string {
+function rowClasses(item: Readonly<ListItem>, isOpen: boolean): string {
   return [
     "it",
     ...(item.readState === "unread" ? ["unread"] : []),
@@ -21,7 +21,11 @@ function rowClasses(item: Readonly<Item>, isOpen: boolean): string {
   ].join(" ");
 }
 
-function shownImage(item: Readonly<Item>, wanted: boolean, broken: string | null): Item["image"] {
+function shownImage(
+  item: Readonly<ListItem>,
+  wanted: boolean,
+  broken: string | null,
+): ListItem["image"] {
   const { image } = item;
 
   return wanted && image !== null && image.url !== broken ? image : null;
@@ -31,7 +35,11 @@ function CardImage({
   image,
   eager,
   broke,
-}: Readonly<{ image: NonNullable<Item["image"]>; eager: boolean; broke: (url: string) => void }>) {
+}: Readonly<{
+  image: NonNullable<ListItem["image"]>;
+  eager: boolean;
+  broke: (url: string) => void;
+}>) {
   const fail = useCallback(() => {
     broke(image.url);
   }, [broke, image.url]);
@@ -46,18 +54,6 @@ function CardImage({
         decoding="async"
         onError={fail}
       />
-    </div>
-  );
-}
-
-function Tile({ item }: Readonly<{ item: Item }>) {
-  return (
-    <div
-      className="it-media it-tile"
-      data-tag={item.digestTopic === null ? undefined : tagHue(item.digestTopic)}
-      aria-hidden="true"
-    >
-      <Icon name={`source-${item.source}`} className="ic" />
     </div>
   );
 }
@@ -97,7 +93,7 @@ function RowTitle({
   isOpen,
   open,
 }: Readonly<{
-  item: Item;
+  item: ListItem;
   ids: RowIds;
   link: RefObject<HTMLAnchorElement | null>;
   isOpen: boolean;
@@ -132,6 +128,7 @@ export const ItemRow = memo(function ItemRow({
   item,
   now,
   cardImages,
+  layout,
   eager,
   isOpen,
   attention,
@@ -140,16 +137,17 @@ export const ItemRow = memo(function ItemRow({
   open,
   toggleRead,
 }: Readonly<{
-  item: Item;
+  item: ListItem;
   now: number;
+  layout: Settings["layout"];
   cardImages: boolean;
   eager: boolean;
   isOpen: boolean;
   attention: Attention;
   attended: () => void;
-  tryAgain: (item: Item) => void;
+  tryAgain: (item: ListItem) => void;
   open: (id: number) => void;
-  toggleRead: (item: Item) => void;
+  toggleRead: (item: ListItem) => void;
 }>) {
   const row = useRef<HTMLElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
@@ -167,7 +165,7 @@ export const ItemRow = memo(function ItemRow({
       </div>
       <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />
       {image === null ? (
-        cardImages && <Tile item={item} />
+        cardImages && <ItemCover item={item} layout={layout} />
       ) : (
         <CardImage image={image} eager={eager} broke={setBroken} />
       )}

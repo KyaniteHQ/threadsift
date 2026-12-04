@@ -10,7 +10,7 @@ import { DIGEST_PENDING, READER_LOADING, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { savedLabel } from "./saved-label.ts";
-import { DIGEST_UPDATE_FAILED, DIGEST_FAILED } from "./text.ts";
+import { digestFailureText } from "./text.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
 function ReaderMeta({
@@ -84,7 +84,7 @@ export function ReaderHead({
 function digestNote(item: Readonly<Item>, hasDigest: boolean): string | null {
   if (item.digestOutcome === "pending") return DIGEST_PENDING;
 
-  if (item.digestOutcome === "failed") return hasDigest ? DIGEST_UPDATE_FAILED : DIGEST_FAILED;
+  if (item.digestOutcome === "failed") return digestFailureText(hasDigest);
 
   return null;
 }

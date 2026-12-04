@@ -6,8 +6,8 @@ import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
 import type { VaultView } from "../../src/core/contract/vault-contract.ts";
-import type { XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
 import type { AiView } from "./ai-api.ts";
+import type { XSectionView } from "./x-api.ts";
 
 export type Loaded<View> =
   | { readonly kind: "failed" }
@@ -23,5 +23,5 @@ export interface SettingsLoad {
   readonly reddit: Loaded<RedditSettings>;
   readonly redditAccount: Loaded<RedditAccountView>;
   readonly tokens: Loaded<readonly Token[]>;
-  readonly x: Loaded<XSettingsView>;
+  readonly x: Loaded<XSectionView>;
 }

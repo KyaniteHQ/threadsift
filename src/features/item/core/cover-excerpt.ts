@@ -1,0 +1,74 @@
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+
+import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
+import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
+
+export const COVER_SOURCE_WINDOW = 4096;
+
+const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
+
+interface CoverNode {
+  readonly type: string;
+  readonly value?: string;
+  readonly alt?: string | null | undefined;
+  readonly children?: readonly CoverNode[];
+}
+
+function inline(node: Readonly<CoverNode>): string {
+  switch (node.type) {
+    case "text":
+    case "inlineCode":
+    case "code":
+      return node.value ?? "";
+    case "image":
+    case "imageReference":
+      return node.alt ?? "";
+    case "break":
+      return " ";
+    default:
+      return node.children?.map(inline).join("") ?? "";
+  }
+}
+
+function* blocks(node: Readonly<CoverNode>, article: boolean): Generator<string> {
+  if (
+    node.type === "paragraph" ||
+    (!article && ["heading", "code", "tableCell"].includes(node.type))
+  ) {
+    const text = inline(node).trim();
+    if (text) yield text;
+  } else {
+    for (const child of node.children ?? []) yield* blocks(child, article);
+  }
+}
+
+function sourceWindow(source: string): string {
+  const points = Array.from(source);
+  if (points.length <= COVER_SOURCE_WINDOW) return source;
+  const text = points.slice(0, COVER_SOURCE_WINDOW).join("");
+  const opening = text.lastIndexOf("](");
+  if (opening >= 0) {
+    let depth = 1;
+    for (const match of text.slice(opening + 2).matchAll(/\\.|[()]/gu)) {
+      if (match[0] === "(") depth++;
+      if (match[0] === ")") depth--;
+      if (depth === 0) break;
+    }
+    if (depth > 0) return text.slice(0, opening) + "](#)";
+  }
+  return text.replace(/<!--(?:(?!-->)[\s\S])*$/u, "").replace(/<[a-zA-Z/][^>]*$/u, "");
+}
+
+export function coverExcerpt(source: string | null, article: boolean): string | null {
+  if (source === null || source === "") return null;
+  const window = sourceWindow(source);
+  const lines: string[] = [];
+  let length = 0;
+  for (const block of blocks(markdown.parse(window), article)) {
+    lines.push(block);
+    length += block.length + 1;
+    if (article || length >= COVER_CHARACTERS * 2) break;
+  }
+  return Array.from(lines.join("\n")).slice(0, COVER_CHARACTERS).join("") || null;
+}

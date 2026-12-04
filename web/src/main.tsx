@@ -4,6 +4,10 @@ import "@fontsource/commit-mono/500.css";
 import "@fontsource/commit-mono/600.css";
 import "@fontsource/commit-mono/700.css";
 import "@fontsource-variable/schibsted-grotesk/wght.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
+import "@fontsource-variable/atkinson-hyperlegible-mono/wght.css";
+import "@fontsource-variable/atkinson-hyperlegible-mono/wght-italic.css";
 import "../../design/system/tokens.css";
 import "../../design/system/components.css";
 import "./page.css";
@@ -20,6 +24,7 @@ import "./related.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { prepareFont } from "../../design/system/font-faces.ts";
 import { App } from "./App.tsx";
 import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
 import { currentPath } from "./routing.ts";
@@ -33,6 +38,7 @@ if (container === null) {
 
 const settings = storedSettings();
 
+void prepareFont(settings.font);
 preloadEntry(currentPath(), settings, container.clientWidth);
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);

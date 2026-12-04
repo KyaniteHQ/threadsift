@@ -11,7 +11,7 @@ import { watchContext } from "./document-checks.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { PHONE } from "./screen-checks.ts";
 
-const SLOW_4G = {
+export const SLOW_4G = {
   offline: false,
   latency: 562.5,
   downloadThroughput: 180_000,

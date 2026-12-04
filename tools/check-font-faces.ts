@@ -22,7 +22,7 @@ function readSource(path: string): string {
 }
 
 function choicesOf(rules: readonly Rule[]): Choice[] {
-  return Object.entries(FONT_FACES).map(([id, faces]) => ({
+  return Object.entries(FONT_FACES).map(([id, { faces }]) => ({
     label: `Font ${id}`,
     faces,
     stacks: Object.fromEntries(

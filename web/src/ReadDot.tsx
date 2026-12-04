@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { useDemoMode } from "./database-context.ts";
 import { type RowIds, controlName } from "./ItemRowParts.tsx";
 import { ROW_MARK_READ, ROW_MARK_UNREAD } from "./reader-text.ts";
@@ -10,7 +10,7 @@ export function ReadDot({
   item,
   ids,
   toggleRead,
-}: Readonly<{ item: Item; ids: RowIds; toggleRead: (item: Item) => void }>) {
+}: Readonly<{ item: ListItem; ids: RowIds; toggleRead: (item: ListItem) => void }>) {
   const toggle = useCallback(() => {
     toggleRead(item);
   }, [item, toggleRead]);

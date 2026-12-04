@@ -8,9 +8,10 @@ import { LoadedSection } from "./LoadedSection.tsx";
 import { SectionList } from "./SectionList.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
 import { type SectionEntry, linksOf } from "./settings-part.ts";
-import { X_SECTION, useXRefresh } from "./XSection.tsx";
+import { useXSettings } from "./use-x-settings.ts";
+import { X_SECTION, XSection } from "./XSection.tsx";
 
-type XState = ReturnType<typeof useXRefresh>;
+type XState = ReturnType<typeof useXSettings>;
 
 interface ProviderState extends XState {
   readonly loaded: SettingsLoad;
@@ -20,7 +21,7 @@ const PROVIDERS: readonly SectionEntry<ProviderState>[] = [
   { link: AI_SECTION, draw: ({ loaded }) => <LoadedSection {...AI_SECTION} initial={loaded.ai} /> },
   {
     link: X_SECTION,
-    draw: ({ x, version }) => <LoadedSection key={version} {...X_SECTION} initial={x} />,
+    draw: (state) => <XSection {...state} />,
   },
   {
     link: GITHUB_SECTION,
@@ -28,8 +29,8 @@ const PROVIDERS: readonly SectionEntry<ProviderState>[] = [
   },
   {
     link: GROK_BOT_SECTION,
-    draw: ({ loaded, refresh }) => (
-      <LoadedSection {...GROK_BOT_SECTION} initial={loaded.grokBot} after={refresh} />
+    draw: ({ loaded, reload }) => (
+      <LoadedSection {...GROK_BOT_SECTION} initial={loaded.grokBot} after={reload} />
     ),
   },
   {
@@ -41,8 +42,10 @@ const PROVIDERS: readonly SectionEntry<ProviderState>[] = [
 export const PROVIDER_LINKS = linksOf(PROVIDERS);
 
 export function ProviderSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
-  const { x, version, refresh } = useXRefresh(loaded.x);
-  const state = useMemo(() => ({ x, version, refresh, loaded }), [x, version, refresh, loaded]);
-
+  const { x, patch, refreshReader, reload } = useXSettings(loaded.x);
+  const state = useMemo(
+    () => ({ x, patch, refreshReader, reload, loaded }),
+    [x, patch, refreshReader, reload, loaded],
+  );
   return <SectionList entries={PROVIDERS} state={state} />;
 }

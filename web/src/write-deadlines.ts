@@ -33,7 +33,7 @@ export const IMPORT_BATCH_PATIENCE_MS = withMargin(IMPORT_BATCH_LINKS * LINK_WAI
 
 export const HOP_WRITE_DEADLINE_MS = withMargin(HOP_DEADLINE_MS);
 
-export const REDDIT_VERIFY_DEADLINE_MS = withMargin(REQUEST_DEADLINE_MS);
+export const REQUEST_WRITE_DEADLINE_MS = withMargin(REQUEST_DEADLINE_MS);
 
 export const PROBED_WRITE_DEADLINE_MS = withMargin(PROBE_MS);
 

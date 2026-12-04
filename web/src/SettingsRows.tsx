@@ -12,7 +12,8 @@ import {
 } from "../../design/system/settings-table.ts";
 import { Icon } from "./Icon.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
-import { LOOK_MARK, LOOK_SAMPLE_TITLE, LOOK_SAMPLE_TEXT } from "./text.ts";
+import { FONT_LOAD_FAILED, LOOK_MARK, LOOK_SAMPLE_TITLE, LOOK_SAMPLE_TEXT } from "./text.ts";
+import type { FontPick } from "./use-settings.ts";
 
 type Choose = (key: SettingKey, id: string) => void;
 
@@ -189,35 +190,36 @@ function RowLabel({
 
 function Row({
   row,
-  settings,
-  themeNote,
+  value,
+  busy,
+  note,
   idBase,
   choose,
 }: Readonly<{
   row: SettingRow;
-  settings: Settings;
-  themeNote: string | null;
+  value: string;
+  busy: boolean;
+  note: string | null;
   idBase: string;
   choose: Choose;
 }>) {
   const labelId = `${idBase}-${row.key}`;
   const controlId = `${labelId}-control`;
   const noteId = `${labelId}-note`;
-  const note = row === THEME ? themeNote : null;
 
   return (
-    <div className="st-row">
+    <div className="st-row" aria-busy={busy || undefined}>
       <RowLabel row={row} labelId={labelId} controlId={controlId} />
       <Control
         row={row}
-        value={settings[row.key]}
+        value={value}
         labelId={labelId}
         controlId={controlId}
         noteId={note === null ? undefined : noteId}
         choose={choose}
       />
       {note === null ? null : (
-        <p className="st-note" id={noteId}>
+        <p className="st-note" id={noteId} role={row.key === "font" ? "alert" : undefined}>
           {note}
         </p>
       )}
@@ -228,20 +230,31 @@ function Row({
 export function SettingsRows({
   settings,
   themeNote,
+  fontPick,
   idBase,
   choose,
 }: Readonly<{
   settings: Settings;
   themeNote: string | null;
+  fontPick: FontPick;
   idBase: string;
   choose: Choose;
 }>) {
   useEffect(() => {
     for (const option of STYLE.options) void loadFaces(FONT_FACES[option.writes.font]);
   }, []);
+  const loadingFont = fontPick?.state === "loading" ? fontPick.font : null;
+  const fontNote = fontPick?.state === "failed" ? FONT_LOAD_FAILED : null;
   return SETTINGS.filter((row) => !("panel" in row && row.panel === "omit")).map((row) => (
     <Fragment key={row.key}>
-      <Row row={row} settings={settings} themeNote={themeNote} idBase={idBase} choose={choose} />
+      <Row
+        row={row}
+        value={row.key === "font" && loadingFont !== null ? loadingFont : settings[row.key]}
+        busy={row.key === "font" && loadingFont !== null}
+        note={row.key === "font" ? fontNote : row === THEME ? themeNote : null}
+        idBase={idBase}
+        choose={choose}
+      />
       {"panel" in row && row.panel === "sample" ? (
         <div className="st-sample" data-font={settings.font}>
           <span className="it-share" aria-hidden="true" />

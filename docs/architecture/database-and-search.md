@@ -76,7 +76,9 @@ Two limits, which are our choice, keep every value and statement below D1's 2,00
 - A title, author, subreddit, comment id, comment author or parent id over 4,096 bytes is refused, far above any real username, subreddit or title.
 - A comment whose stored row, as JSON with its escapes, is over 1,499,998 bytes is refused. That is the 1,500,000-byte statement budget less the array brackets, which leaves 500,000 bytes of room under 2,000,000 for the statement's own text. A body of 300,000 control characters is under the body limit and over the row limit, because each escapes to 6 bytes.
 
-`GET /api/items` leaves out the post text, because about 50 rows of long text would pass the 50 MB query-result limit. `GET /api/items/:id` returns it.
+The Item list reads the start of the first post-text search part. Publish indexes inline and file-backed post text alike, and Restore rebuilds those parts from the saved text. For a Reddit Item without a post-text part the query looks up the first Kept comment in the published generation. The detail route supplies the full text.
+
+The source window of 4,096 Unicode code points and the cover limit of 640 visible code points are estimates for the 16:10 card. One extra source character signals a cut inside markup. The server projects Markdown before sending the list so HTTP, MCP and the Grid receive the same visible text. On a local Node run, projecting 50 link-heavy windows took 173–190 ms after warm-up and reduced 204,850 source bytes to 32,000 text bytes before JSON encoding (50 copies of `[Room notes](https://example.com/manual) for the next rehearsal. ` repeated to fill the window).
 
 ## D1 limits that shape queries
 
