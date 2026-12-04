@@ -161,7 +161,7 @@
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
   --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface);
   --seg-on: var(--acc); --seg-on-fg: var(--on-acc); --seg-on-press: var(--acc); --seg-on-ring: inset 0 0 0 1px var(--on-acc);
-  --grid-gap: 0px; --grid-align: stretch; --grid-rule: var(--hw); --card-hw: 0 var(--hw) var(--hw) 0; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
+  --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
 }
 
 /* Font: the type pair's families (a variable font's family carries the suffix Fontsource gives it,
@@ -210,12 +210,17 @@
 :root, [data-justify] { --post-align: start; }
 [data-justify="on"] { --post-align: justify; }
 
-/* Density: list spacing (--k multiplies the list's vertical spacing) and list
-   text only, before Text size scales it (--t-body-base, --t-title-base). Reader text never
-   shrinks below 16px. */
 /* plain: compact */
-:root, [data-density] { --k: 0.75; --t-body-base: 0.84375rem; --t-title-base: 0.9375rem; }
-[data-density="comfortable"] { --k: 1; --t-body-base: 0.90625rem; --t-title-base: 1.03125rem; }
+:root, [data-density] {
+  --k: 0.75; --t-body-base: 0.84375rem; --t-title-base: 0.9375rem;
+  --grid-wide: 3; --grid-full: 4; --grid-gap: 0px;
+  --grid-rule: var(--hw); --card-hw: 0 var(--hw) var(--hw) 0;
+}
+[data-density="comfortable"] {
+  --k: 1; --t-body-base: 0.90625rem; --t-title-base: 1.03125rem;
+  --grid-wide: 2; --grid-full: 3; --grid-gap: var(--s2);
+  --grid-rule: 0px; --card-hw: var(--hw);
+}
 
 /* Accent: the hue. Its lightness and chroma come with the theme (--acc-l,
    --acc-c); the colour itself (--acc) is worked out below, on every element that carries
@@ -275,8 +280,8 @@
   --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
   --rail-max: 400px; --list-max: 640px; --reader-min: 480px;
   --split-ahead: 8px; --split-line: 2px; --grip-dot: 4px; --grip-gap: 3px;
-  --card-min: 320px; --cols-max: 6; --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
-  --grid-max: calc(var(--cols-max) * var(--card-min) + (var(--cols-max) - 1) * var(--grid-gap) + var(--grid-rule));
+  --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
+  --grid-max: calc(1920px + var(--hw));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
 }
 [data-layout="grid"] {
@@ -338,7 +343,7 @@
 
 /* Widths --------------------------------------------------------------
    The breakpoints: one table, read by the app's script, which measures the app's own width
-   and marks its root with data-bp. The Grid fits as many columns as --card-min allows.
+   and marks its root with data-bp.
      band     under
      phone     480
      narrow    760     (items always open full screen)
@@ -351,6 +356,10 @@
   --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px; --bp-wide: 1440px;
   --display-x: 1;
 }
+.app { --grid-columns: var(--grid-full); }
+.app[data-bp~="wide"] { --grid-columns: var(--grid-wide); }
+.app[data-bp~="narrow"] { --grid-columns: 2; }
+.app[data-bp~="phone"] { --grid-columns: 1; }
 .app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --dot-hit: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
 

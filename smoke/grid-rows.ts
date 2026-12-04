@@ -4,32 +4,25 @@ import { expect, type Page, type Request, test } from "@playwright/test";
 
 import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
-import { FILE_ROUTE, isImageRouteOf } from "../src/core/contract/file-keys.ts";
+import { FILE_ROUTE } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import {
-  checkGridCovers,
-  checkListedDigest,
-  expectTwoLines,
-  seedGridCovers,
-} from "./grid-covers.ts";
+import { checkGridCovers, checkListedDigest, seedGridCovers } from "./grid-covers.ts";
 import {
   clearGridHighlights,
   keepGridHighlights,
   removeGridHighlights,
 } from "./grid-highlights.ts";
-import { checkCardPictures, checkLoadingPicture } from "./grid-pictures.ts";
-import { afterTwoFrames } from "./reader-side-items.ts";
+import {
+  checkCardPictures,
+  checkLoadingPicture,
+  expectPictureRequests,
+  storedPng,
+} from "./grid-pictures.ts";
+import { measureRowEdges, VIEWPORTS } from "./grid-row-edges.ts";
 import { itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
 
-const VIEWPORTS = [
-  { width: 360, bands: "phone narrow medium wide full" },
-  { width: 760, bands: "medium wide full" },
-  { width: 1080, bands: "wide full" },
-  { width: 1680, bands: "full" },
-];
-
 const LONG_TITLE =
-  "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
+  "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece, from the first microphone placement to the final listen through the softest passage and the closing bars";
 
 const RECORDING_NOTES = Array.from(
   { length: 8 },
@@ -37,24 +30,7 @@ const RECORDING_NOTES = Array.from(
     "Move the microphone away from the back wall and listen to a short recording before the next take.",
 ).join("\n\n");
 
-type CardSettings = Pick<Settings, "layout" | "style" | "images">;
-
-function storedPng(page: Page, width: number, height: number) {
-  return page.evaluate(
-    ([w, h]) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ink = canvas.getContext("2d");
-      if (ink === null) throw new Error("Missing canvas context");
-      ink.fillStyle = "magenta";
-      ink.fillRect(0, 0, w, h);
-      ink.clearRect(w / 8, h / 8, (3 * w) / 4, (3 * h) / 4);
-      return canvas.toDataURL();
-    },
-    [width, height] as const,
-  );
-}
+type CardSettings = Pick<Settings, "layout" | "style" | "images" | "density">;
 
 export async function gridRows(page: Page): Promise<void> {
   const thread = await seedGridCovers(page);
@@ -108,7 +84,7 @@ async function measureGrid(page: Page, thread: number) {
   await expect.poll(async () => (await itemStatus(page.request, illustrated)).image).not.toBeNull();
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   await page.setViewportSize({ width: 1680, height: 900 });
-  const measurements: string[] = ["style,images,width,rows,maxBottomGapPx"];
+  const measurements: string[] = ["style,images,density,width,columns,rows,maxBottomGapPx"];
   const loads: (CardSettings & { pictures: string[] })[] = [];
   const record = (request: Request) => {
     const { pathname } = new URL(request.url());
@@ -117,8 +93,9 @@ async function measureGrid(page: Page, thread: number) {
     }
   };
   const loadLayout = async (settings: CardSettings) => {
+    const { style, images, density } = settings;
     const saved = await page.request.patch("/api/settings/look", {
-      data: { style: settings.style, font: settings.style, images: settings.images },
+      data: { style, font: style, images, density },
     });
     expect(saved.status()).toBe(204);
     const pictures: string[] = [];
@@ -137,7 +114,8 @@ async function measureGrid(page: Page, thread: number) {
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
-      const load = () => loadLayout({ layout: "list", style: "library", images });
+      const load = () =>
+        loadLayout({ layout: "list", style: "library", density: "compact", images });
       const pictures =
         images === "on" ? await checkLoadingPicture(page, social, load) : await load();
       if (images === "on") await checkCardPictures(page, { social, avatar, illustrated });
@@ -147,8 +125,11 @@ async function measureGrid(page: Page, thread: number) {
       await checkListedDigest(page, false);
     });
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
-      await sequence(["on", "off"] as const, async (images) => {
-        const pictures = await loadLayout({ layout: "grid", style, images });
+      const variants = (["compact", "comfortable"] as const).flatMap((density) =>
+        (["on", "off"] as const).map((images) => ({ density, images })),
+      );
+      await sequence(variants, async ({ density, images }) => {
+        const pictures = await loadLayout({ layout: "grid", style, images, density });
         await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
         const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
         await expect(long).toBeVisible();
@@ -168,18 +149,21 @@ async function measureGrid(page: Page, thread: number) {
           await checkCardPictures(page, { social, avatar, illustrated });
         }
         await page.evaluate(() => document.fonts.ready);
-        await sequence(VIEWPORTS, async ({ width, bands }) => {
+        await sequence(VIEWPORTS, async (viewport) => {
+          const { width, bands } = viewport;
           await page.setViewportSize({ width, height: 900 });
           await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
           await checkListedDigest(page, images === "off");
-          const { rows, gap } = await measureRowEdges(page, {
+          const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,
             short,
             failed,
-            width,
+            columns: viewport[density],
+            gutter: density === "compact" ? 0 : 8,
             pictures: images === "on",
+            title: LONG_TITLE,
           });
-          measurements.push([style, images, width, rows, gap].join(","));
+          measurements.push([style, images, density, width, columns, rows, gap].join(","));
         });
         await expectPictureRequests(page, pictures, images, illustrated);
       });
@@ -192,104 +176,6 @@ async function measureGrid(page: Page, thread: number) {
     loads.map((load) => JSON.stringify(load)).join("\n"),
   );
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
-  await loadLayout({ layout: "list", style: "library", images: "off" });
+  await loadLayout({ layout: "list", style: "library", density: "compact", images: "off" });
   await removeGridHighlights(page, thread);
-}
-
-async function expectPictureRequests(
-  page: Page,
-  pictures: readonly string[],
-  images: Settings["images"],
-  illustrated: number,
-) {
-  if (images === "on") {
-    await expect
-      .poll(() => pictures.filter((path) => isImageRouteOf(path, illustrated)).length)
-      .toBeGreaterThan(0);
-  } else {
-    await page.waitForLoadState("networkidle");
-    await afterTwoFrames(page);
-    expect(pictures).toEqual([]);
-    await expect(page.locator("article.it .it-media")).toHaveCount(0);
-  }
-}
-
-async function measureRowEdges(
-  page: Page,
-  fixture: Readonly<{
-    illustrated: number;
-    short: number;
-    failed: number;
-    width: number;
-    pictures: boolean;
-  }>,
-) {
-  const cards = await page.locator("article.it").evaluateAll((items) =>
-    items.map((item) => {
-      const cell = item.parentElement;
-      const title = item.querySelector(".it-title");
-      const byline = item.querySelector(".it-byline");
-      const strip = item.querySelector(".it-strip");
-      if (!cell || !title || !byline || !strip) throw new Error("Missing card content");
-      const picture = item.querySelector(".it-media")?.getBoundingClientRect();
-      const status = item.querySelector(".it-fail")?.getBoundingClientRect();
-      const bounds = item.getBoundingClientRect();
-      const inset = getComputedStyle(item);
-      const footer = byline.getBoundingClientRect().bottom;
-      return {
-        id: Number(item.dataset["key"]),
-        top: cell.getBoundingClientRect().top,
-        cellBottom: cell.getBoundingClientRect().bottom,
-        bottom: bounds.bottom,
-        innerBottom:
-          bounds.bottom -
-          Number(inset.paddingBottom.replace("px", "")) -
-          Number(inset.borderBottomWidth.replace("px", "")),
-        title: title.getBoundingClientRect().top,
-        margin: Number(getComputedStyle(title).marginTop.replace("px", "")),
-        strip: strip.getBoundingClientRect().bottom,
-        pictureBottom: picture?.bottom ?? 0,
-        pictureHeight: picture?.height ?? 0,
-        footer,
-        textBottom: Math.max(
-          ...Array.from(byline.children, (child) => child.getBoundingClientRect().bottom),
-        ),
-        statusHeight: status?.height ?? 0,
-        statusTop: status?.top,
-      };
-    }),
-  );
-  const illustrated = cards.find((card) => card.id === fixture.illustrated);
-  const short = cards.find((card) => card.id === fixture.short);
-  const failed = cards.find((card) => card.id === fixture.failed);
-  if (!illustrated || !short || !failed) throw new Error("Missing Grid fixture");
-  if (fixture.width > 360) expect(short.top).toBe(illustrated.top);
-  if (fixture.width >= 1080) expect(failed.top).toBe(illustrated.top);
-  for (const card of cards) {
-    if (fixture.pictures) expect(card.pictureHeight).toBeGreaterThan(0);
-    else expect(card.pictureHeight).toBe(0);
-  }
-  expect(failed.statusHeight).toBeGreaterThan(0);
-  const rows = Map.groupBy(cards, (card) => card.top);
-  const gaps: number[] = [];
-  for (const row of rows.values()) {
-    const rowBottom = Math.max(...row.map((card) => card.cellBottom));
-    const pictureBottom = Math.max(...row.map((card) => card.pictureBottom));
-    const statusHeight = Math.max(...row.map((card) => card.statusHeight));
-    gaps.push(...row.map((card) => Math.abs(rowBottom - card.bottom)));
-    for (const card of row) {
-      expect(card.title).toBeGreaterThanOrEqual(pictureBottom);
-      if (!fixture.pictures) expect(card.title - card.strip).toBe(card.margin);
-      expect(card.footer).toBe(card.innerBottom - statusHeight);
-      expect(card.textBottom).toBe(card.footer);
-      if (card.statusTop !== undefined) expect(card.statusTop).toBe(card.footer);
-    }
-    expect(new Set(row.map((card) => card.title)).size).toBe(1);
-    expect(new Set(row.map((card) => card.footer)).size).toBe(1);
-  }
-  const gap = Math.max(...gaps);
-  expect(gap).toBe(0);
-  const heading = page.locator(".it-title").filter({ hasText: LONG_TITLE });
-  await expectTwoLines(heading);
-  return { rows: rows.size, gap };
 }

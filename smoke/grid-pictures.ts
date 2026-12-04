@@ -1,8 +1,27 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import type { Settings } from "../design/system/settings-table.ts";
 import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { heldGet } from "./held-reads.ts";
+import { afterTwoFrames } from "./reader-side-items.ts";
+
+export function storedPng(page: Page, width: number, height: number) {
+  return page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ink = canvas.getContext("2d");
+      if (ink === null) throw new Error("Missing canvas context");
+      ink.fillStyle = "magenta";
+      ink.fillRect(0, 0, w, h);
+      ink.clearRect(w / 8, h / 8, (3 * w) / 4, (3 * h) / 4);
+      return canvas.toDataURL();
+    },
+    [width, height] as const,
+  );
+}
 
 function pictureBox(page: Page, id: number) {
   return page.locator(`article.it[data-key="${String(id)}"] .it-media`);
@@ -104,5 +123,23 @@ export async function checkLoadingPicture(page: Page, id: number, load: () => Pr
   } finally {
     held.release();
     await page.unroute(url, held.hold);
+  }
+}
+
+export async function expectPictureRequests(
+  page: Page,
+  pictures: readonly string[],
+  images: Settings["images"],
+  illustrated: number,
+) {
+  if (images === "on") {
+    await expect
+      .poll(() => pictures.filter((path) => isImageRouteOf(path, illustrated)).length)
+      .toBeGreaterThan(0);
+  } else {
+    await page.waitForLoadState("networkidle");
+    await afterTwoFrames(page);
+    expect(pictures).toEqual([]);
+    await expect(page.locator("article.it .it-media")).toHaveCount(0);
   }
 }
