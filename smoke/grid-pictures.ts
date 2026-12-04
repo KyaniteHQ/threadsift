@@ -4,6 +4,23 @@ import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { heldGet } from "./held-reads.ts";
 
+export function storedPng(page: Page, width: number, height: number) {
+  return page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ink = canvas.getContext("2d");
+      if (ink === null) throw new Error("Missing canvas context");
+      ink.fillStyle = "magenta";
+      ink.fillRect(0, 0, w, h);
+      ink.clearRect(w / 8, h / 8, (3 * w) / 4, (3 * h) / 4);
+      return canvas.toDataURL();
+    },
+    [width, height] as const,
+  );
+}
+
 function pictureBox(page: Page, id: number) {
   return page.locator(`article.it[data-key="${String(id)}"] .it-media`);
 }

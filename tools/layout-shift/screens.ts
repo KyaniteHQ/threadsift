@@ -114,7 +114,15 @@ function lookChoices(item: ItemPath): Screen[] {
 
 const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/", "library"),
-  screen("grid", "/", "library"),
+  ...(["compact", "comfortable"] as const).map((density) =>
+    Object.assign(screen("grid", "/", `library stored Density ${density}`), {
+      storageState: stateOf("grid", {
+        ...DEFAULTS,
+        layout: "grid",
+        density,
+      }),
+    }),
+  ),
   screen("list", item("four-bay"), "Reader, Reddit thread"),
   screen("list", item("ups"), "Reader, article with a picture"),
   screen("list", item("local-first"), "Reader, X post"),
