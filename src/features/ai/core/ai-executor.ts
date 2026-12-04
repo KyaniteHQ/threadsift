@@ -141,7 +141,7 @@ function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiC
     cause instanceof AiAddressRefused ||
     (APICallError.isInstance(cause) && cause.cause instanceof AiAddressRefused)
   )
-    return refusedAi("refused");
+    return refusedAi("redirected");
 
   if (
     APICallError.isInstance(cause) &&

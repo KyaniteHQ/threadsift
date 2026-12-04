@@ -12,6 +12,9 @@ export const AI_TEXT = {
   publicUrlHelp:
     "Use a public HTTPS address. A private address, such as Ollama on your home network, works only in a container install.",
   title: "AI",
+  saveDigests:
+    "Starts digests for older readable items that have none. Provider charges may apply.",
+  redirected: "The Base URL redirected. Enter the final address instead.",
   noProvider:
     "Saving a provider starts making digests for already saved items that have readable content and no digest. A saved link alone has no content for a digest. New items with content also get digests. This uses the provider, so its usual charges may apply.",
   intro:
@@ -173,10 +176,8 @@ export const AI_TEXT = {
     "The provider cut off the digest at its output limit. Choose a model that answers briefly in JSON or has a larger output limit, then save again.",
   unreachable: "Couldn’t reach the provider. Check the Base URL and the network connection.",
   timeout: "The provider took too long to answer. Try Verify again.",
-  refused:
-    "Threadsift rejected this Base URL. Enter an HTTP or HTTPS address that doesn’t redirect and has no user name, password, query or fragment, then save again.",
-  refusedPublic:
-    "Threadsift rejected this Base URL. Enter a public HTTPS address that doesn’t redirect and has no user name, password, query or fragment, then save again.",
+  refused: "Enter an HTTP or HTTPS address with no username, password, query or fragment.",
+  refusedPublic: "Enter a public HTTPS address with no username, password, query or fragment.",
   "not-configured": "Save a provider first.",
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",

@@ -30,6 +30,7 @@ const STATE_TEXT = {
   "no-list": AI_TEXT.modelsNoList,
   empty: AI_TEXT.modelsEmpty,
   refused: AI_TEXT.modelsRefused,
+  redirected: AI_TEXT.redirected,
   failed: AI_TEXT.modelsFailed,
 } as const satisfies Record<Extract<ListView, { readonly kind: "unlisted" }>["reason"], string>;
 

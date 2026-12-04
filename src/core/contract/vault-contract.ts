@@ -45,8 +45,11 @@ const VaultFolderInputSchema = z.strictObject({
     .transform((path) => path.replaceAll(/\/{2,}/gu, "/").replace(/\/$/u, "") || "/"),
 });
 
-export const VaultInputSchema = z.union([GithubInputSchema, VaultFolderInputSchema]);
-export const VaultVerifyInputSchema = z.union([
+export const VaultInputSchema = z.discriminatedUnion("mode", [
+  GithubInputSchema,
+  VaultFolderInputSchema,
+]);
+export const VaultVerifyInputSchema = z.discriminatedUnion("mode", [
   GithubInputSchema.extend({ token: GithubInputSchema.shape.token.optional() }),
   VaultFolderInputSchema,
 ]);

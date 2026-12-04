@@ -7,6 +7,7 @@ import {
   type VaultView,
 } from "../../src/core/contract/vault-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
+import { filled } from "./filled.ts";
 import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { useField } from "./use-form.ts";
@@ -160,10 +161,18 @@ async function performObsidian(
   clear: () => void,
 ): Promise<Outcome> {
   const result = await (action === "remove" ? removeObsidian() : sendObsidian(action, fields));
-  if (result === null)
-    return { kind: "error", text: fields.mode === "folder" ? TEXT.folderInvalid : TEXT.invalid };
   if ("kind" in result) {
-    if (result.kind === "refused") return { kind: "error", text: REASONS[result.reason] };
+    if (result.kind === "error") return result;
+    if (result.kind === "refused") {
+      const reason = REASONS[result.reason];
+      return {
+        kind: "error",
+        text:
+          fields.mode === "folder" && result.reason.startsWith("folder-")
+            ? folderError(fields.folder, reason)
+            : reason,
+      };
+    }
     return { kind: "ok", text: fields.mode === "folder" ? TEXT.folderVerified : TEXT.verified };
   }
   changed(result);
@@ -171,15 +180,35 @@ async function performObsidian(
   return { kind: "ok", text: action === "remove" ? TEXT.removed : TEXT.saved };
 }
 
+function folderError(folder: string, reason: string): string {
+  return folder === "" ? reason : `${filled(TEXT.folderRefused, { folder })} ${reason}`;
+}
+
+function invalidField(field: PropertyKey | undefined, fields: Draft) {
+  const text =
+    fields.mode === "folder"
+      ? folderError(fields.folder, TEXT.folderInvalid)
+      : field === "repository"
+        ? TEXT.invalidRepository
+        : field === "branch"
+          ? TEXT.invalidBranch
+          : TEXT.invalidToken;
+  return { kind: "error", text } as const;
+}
+
 function sendObsidian(action: "save" | "verify", fields: Draft) {
   if (action === "save") {
     const input = VaultInputSchema.safeParse(fields);
-    return input.success ? saveObsidian(input.data) : null;
+    return input.success
+      ? saveObsidian(input.data)
+      : invalidField(input.error.issues[0]?.path[0], fields);
   }
   const candidate =
     fields.mode === "github" && fields.token === ""
       ? { mode: fields.mode, repository: fields.repository, branch: fields.branch }
       : fields;
   const input = VaultVerifyInputSchema.safeParse(candidate);
-  return input.success ? verifyObsidian(input.data) : null;
+  return input.success
+    ? verifyObsidian(input.data)
+    : invalidField(input.error.issues[0]?.path[0], fields);
 }

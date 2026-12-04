@@ -64,7 +64,7 @@ async function fetchPage(
 
     return (cut ? null : listing.read(text)) ?? unlisted("no-list");
   } catch (error) {
-    if (error instanceof AiAddressRefused) return unlisted("refused");
+    if (error instanceof AiAddressRefused) return unlisted("redirected");
 
     report("model-list-failed", { provider, error: errorClassOf(error) });
 
