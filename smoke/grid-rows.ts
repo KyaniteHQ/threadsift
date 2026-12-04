@@ -92,9 +92,9 @@ async function measureGrid(page: Page, thread: number) {
   try {
     await sequence(["off", "on"] as const, async (images) => {
       const pictures = await loadLayout({ layout: "list", style: "library", images });
-      await checkListedDigest(page, false);
       await expectPictureRequests(page, pictures, images, illustrated);
       if (images === "off") await keepGridHighlights(page, thread);
+      await checkListedDigest(page, false);
     });
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
       await sequence(["on", "off"] as const, async (images) => {
