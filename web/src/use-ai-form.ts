@@ -12,7 +12,7 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import { type AiView, saveAiSettings, verifyAi } from "./ai-api.ts";
 import { modelRefusal, settingsInput } from "./ai-form-input.ts";
-import { AI_TEXT, CLI_TEXT, rejectedSentence, signedOutSentence } from "./ai-text.ts";
+import { AI_TEXT, CLI_TEXT, redirectText, rejectedSentence, signedOutSentence } from "./ai-text.ts";
 import { filled } from "./filled.ts";
 import { effortToSend } from "./model-levels.ts";
 import { useAiFields } from "./use-ai-fields.ts";
@@ -50,6 +50,8 @@ function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean
 
   if (provider === GROK_BOT_PROVIDER && refusal.reason === "not-configured")
     return AI_TEXT.grokBotFirst;
+
+  if (refusal.reason === "redirected") return redirectText(provider);
 
   if (publicOnly && refusal.reason === "refused") return AI_TEXT.refusedPublic;
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   VaultInputSchema,
@@ -73,23 +73,37 @@ function useDraft(view: VaultView) {
     [mode, folder.value, repository.value, branch.value, token.value],
   );
 
-  return { mode, setMode, repository, branch, folder, token, fields };
+  const fail = useCallback<FailField>(
+    (key, message) => {
+      ({ repository, branch, token })[key].fail(message);
+    },
+    [repository, branch, token],
+  );
+  return { mode, setMode, repository, branch, folder, token, fields, fail };
 }
 
-function useTasks(fields: Draft, changed: (view: VaultView) => void, clear: () => void) {
+type GithubField = "repository" | "branch" | "token";
+type FailField = (field: GithubField, message: string) => void;
+
+function useTasks(
+  fields: Draft,
+  changed: (view: VaultView) => void,
+  clear: () => void,
+  fail: FailField,
+) {
   return useMemo(() => {
     const perform =
       (action: Action): Task =>
       () =>
-        performObsidian(action, fields, changed, clear);
+        performObsidian(action, fields, changed, clear, fail);
 
     return { save: perform("save"), verify: perform("verify"), remove: perform("remove") };
-  }, [fields, changed, clear]);
+  }, [fields, changed, clear, fail]);
 }
 
 function useActions(
   view: VaultView,
-  { mode, fields, token }: Readonly<ReturnType<typeof useDraft>>,
+  { mode, fields, token, fail }: Readonly<ReturnType<typeof useDraft>>,
   changed: (view: VaultView) => void,
 ) {
   const { flow, run } = useActionFlow<Action>(FAILED);
@@ -100,7 +114,7 @@ function useActions(
     remove: view.mode === "github" && view.token === "none" ? TEXT.missing : null,
   } as const;
 
-  const task = useTasks(fields, changed, token.clear);
+  const task = useTasks(fields, changed, token.clear, fail);
 
   const submit = useAction({
     run,
@@ -159,16 +173,23 @@ async function performObsidian(
   fields: Draft,
   changed: (view: VaultView) => void,
   clear: () => void,
-): Promise<Outcome> {
+  fail: FailField,
+): Promise<Outcome | null> {
   const result = await (action === "remove" ? removeObsidian() : sendObsidian(action, fields));
   if ("kind" in result) {
+    if (result.kind === "field") {
+      fail(result.field, result.text);
+      return null;
+    }
     if (result.kind === "error") return result;
     if (result.kind === "refused") {
       const reason = REASONS[result.reason];
       return {
         kind: "error",
         text:
-          fields.mode === "folder" && result.reason.startsWith("folder-")
+          fields.mode === "folder" &&
+          result.reason !== "folder-unavailable" &&
+          result.reason.startsWith("folder-")
             ? folderError(fields.folder, reason)
             : reason,
       };
@@ -185,15 +206,15 @@ function folderError(folder: string, reason: string): string {
 }
 
 function invalidField(field: PropertyKey | undefined, fields: Draft) {
-  const text =
-    fields.mode === "folder"
-      ? folderError(fields.folder, TEXT.folderInvalid)
-      : field === "repository"
-        ? TEXT.invalidRepository
-        : field === "branch"
-          ? TEXT.invalidBranch
-          : TEXT.invalidToken;
-  return { kind: "error", text } as const;
+  if (fields.mode === "folder")
+    return { kind: "error", text: folderError(fields.folder, TEXT.folderInvalid) } as const;
+  const key = field === "repository" || field === "branch" ? field : "token";
+  const texts = {
+    repository: TEXT.invalidRepository,
+    branch: TEXT.invalidBranch,
+    token: TEXT.invalidToken,
+  };
+  return { kind: "field", field: key, text: texts[key] } as const;
 }
 
 function sendObsidian(action: "save" | "verify", fields: Draft) {

@@ -45,14 +45,21 @@ const VaultFolderInputSchema = z.strictObject({
     .transform((path) => path.replaceAll(/\/{2,}/gu, "/").replace(/\/$/u, "") || "/"),
 });
 
-export const VaultInputSchema = z.discriminatedUnion("mode", [
-  GithubInputSchema,
-  VaultFolderInputSchema,
-]);
-export const VaultVerifyInputSchema = z.discriminatedUnion("mode", [
-  GithubInputSchema.extend({ token: GithubInputSchema.shape.token.optional() }),
-  VaultFolderInputSchema,
-]);
+const modeError = { error: "Mode must be github or folder." };
+
+export const VaultInputSchema = z.discriminatedUnion(
+  "mode",
+  [GithubInputSchema, VaultFolderInputSchema],
+  modeError,
+);
+export const VaultVerifyInputSchema = z.discriminatedUnion(
+  "mode",
+  [
+    GithubInputSchema.extend({ token: GithubInputSchema.shape.token.optional() }),
+    VaultFolderInputSchema,
+  ],
+  modeError,
+);
 export type VaultVerifyInput = z.infer<typeof VaultVerifyInputSchema>;
 
 const GithubViewSchema = z.object({

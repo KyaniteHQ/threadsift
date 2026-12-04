@@ -19,8 +19,8 @@ export function allowedAiUrl(address: string, publicOnly: boolean): boolean {
     : url.protocol === "http:" || url.protocol === "https:";
 }
 
-export class AiAddressRefused extends Error {
+export class AiRedirected extends Error {
   constructor() {
-    super("AI address refused");
+    super("AI endpoint redirected");
   }
 }

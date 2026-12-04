@@ -21,7 +21,7 @@ import {
   refusedAi,
   rejectsKeyWith400,
 } from "../../../core/contract/ai-contract.ts";
-import { AiAddressRefused } from "../../../core/contract/ai-url.ts";
+import { AiRedirected } from "../../../core/contract/ai-url.ts";
 import type { RunnerTask } from "../../../core/kernel/ai-runtime.ts";
 import { aiTransport } from "./ai-transport.ts";
 
@@ -138,8 +138,8 @@ function refusesEffort(cause: unknown, effort: string | undefined): boolean {
 
 function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiConnection>) {
   if (
-    cause instanceof AiAddressRefused ||
-    (APICallError.isInstance(cause) && cause.cause instanceof AiAddressRefused)
+    cause instanceof AiRedirected ||
+    (APICallError.isInstance(cause) && cause.cause instanceof AiRedirected)
   )
     return refusedAi("redirected");
 
