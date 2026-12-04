@@ -642,17 +642,14 @@ button.hl-quote:active { background: var(--press); }
 [data-bp~="phone"] .cm.deep > .cm-row > .cm-card, [data-bp~="phone"] .cm.deep > .cm-row > .cm-stub { box-shadow: inset 1px 0 0 var(--line-2); }
 @media (forced-colors: active) { [data-bp~="phone"] .cm.deep > .cm-row > .cm-card, [data-bp~="phone"] .cm.deep > .cm-row > .cm-stub { border-inline-start: 3px solid CanvasText; } }
 
-/* 9. Post text, inline text, pictures ----------------------------------------
-   Paragraphs, headings, rules, quotes, both list types, code and tables. Prose is set at the
-   one reading size (--t-read, never below 16px); code blocks are the one exception, at
-   --t-code. Long unbroken strings may break anywhere only in code and link text; prose breaks
-   a word only when it can't fit at all, and table cells never break inside a word, and never
-   inside a number range (kept whole by a .nw span). */
 .md { min-width: 0; font-family: var(--f-read); font-size: var(--t-read); line-height: var(--lh-read); overflow-wrap: break-word; }
 .md .il-code { overflow-wrap: anywhere; }
 .md p, .md ul, .md ol, .md blockquote, .md .code, .md .h, .md .sxw { margin: 0 0 0.75em; }
 .md > :last-child { margin-bottom: 0; }
 .md p, .md li, .md blockquote { text-wrap: pretty; }
+.rd-orig .md :is(p, li), .st-sample p { hyphens: var(--post-hyphens); text-align: var(--post-align); }
+.rd-orig .md :is(code, [data-address], table, .code) { hyphens: manual; }
+.rd-orig .md :is(table, .code) { text-align: start; }
 .md .h { scroll-margin-top: var(--s4); font-size: min(var(--t-read), var(--t-h2) * var(--post-h-cap)); line-height: var(--lh-title); }
 .md .h:focus:not(:focus-visible) { outline: none; }
 .md .h-2 { margin-top: 1.8em; padding-top: 0.7em; border-top: var(--hw) solid var(--line); font-family: var(--f-display); font-weight: var(--dw-strong); letter-spacing: var(--dls); word-spacing: var(--dws); }

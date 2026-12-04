@@ -48,6 +48,7 @@ import {
 } from "./reader-side-items.ts";
 import { relatedItem, savedItem } from "./saved-item.ts";
 import { atViewport } from "./screen-checks.ts";
+import { checkPostReadingOptions } from "./style-choices.ts";
 
 async function contentsFollowsReading(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}`);
@@ -205,6 +206,7 @@ async function contentsListsComments(page: Page, id: number): Promise<void> {
   await expect(entry(page, COMMENTS_TITLE)).toContainText("2 of 3");
   await expect(reader(page).locator(".rd-cm")).toHaveCount(0);
   await expect(reader(page).locator(".rel, .rd-comments").first()).toHaveClass("rel");
+  await checkPostReadingOptions(page);
   await entry(page, COMMENTS_TITLE).focus();
 }
 
