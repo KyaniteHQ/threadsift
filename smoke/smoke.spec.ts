@@ -112,7 +112,7 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
     readSavedPage(page, ARTICLE));
   await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, and clearing the search brings the same Item back at the same address", () =>
     noReaderWithoutMatches(page, ARTICLE));
-  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion animates nothing", () =>
+  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion cross-fades in place", () =>
     readerMotion(page));
   await test.step("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were", () =>
     refusedWhileRestoreHolds(page));

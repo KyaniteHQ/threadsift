@@ -8,7 +8,7 @@ import { whileRestoreHolds } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 
 const MotionsSchema = z.array(
-  z.object({ done: z.boolean(), moved: z.array(z.string()), changing: z.number() }),
+  z.object({ done: z.boolean(), moved: z.array(z.string()), faded: z.array(z.string()) }),
 );
 
 export const MOTION_ITEM = {
@@ -24,16 +24,16 @@ export const MOTION_ITEM = {
 };
 
 export function watchMotion(): void {
+  if (!("startViewTransition" in document)) return;
   const start = document.startViewTransition.bind(document);
-  const runs: { done: boolean; moved: readonly string[]; changing: number }[] = [];
+  const runs: z.infer<typeof MotionsSchema> = [];
   const write = (): void => {
     document.documentElement.dataset["motion"] = JSON.stringify(runs);
   };
 
   document.startViewTransition = (update) => {
     const transition = start(update);
-    const moved: readonly string[] = [];
-    const run = { done: false, moved, changing: 0 };
+    const run: (typeof runs)[number] = { done: false, moved: [], faded: [] };
     runs.push(run);
     write();
 
@@ -42,23 +42,23 @@ export function watchMotion(): void {
       write();
     };
     const measure = (): void => {
-      const changing = document.documentElement
+      const effects = document.documentElement
         .getAnimations({ subtree: true })
         .map((each) => each.effect)
         .filter((each) => each instanceof KeyframeEffect)
-        .filter((each) => (each.pseudoElement ?? "").startsWith("::view-transition"))
-        .filter((each) => {
-          const frames = each.getKeyframes();
+        .filter((each) => (each.pseudoElement ?? "").startsWith("::view-transition"));
+      const changing = (keys: readonly string[]) =>
+        effects
+          .flatMap((effect) => {
+            const frames = effect.getKeyframes();
+            return keys.some((key) => frames.some((frame) => frame[key] !== frames[0]?.[key]))
+              ? [effect.pseudoElement ?? ""]
+              : [];
+          })
+          .toSorted();
 
-          return ["opacity", "transform", "width", "height"].some(
-            (key) => String(frames.at(0)?.[key]) !== String(frames.at(-1)?.[key]),
-          );
-        });
-
-      run.changing = changing.length;
-      run.moved = changing
-        .map((each) => /^::view-transition-group\((.+)\)$/u.exec(each.pseudoElement ?? "")?.[1])
-        .filter((name): name is string => name !== undefined && name !== "root");
+      run.faded = changing(["opacity"]);
+      run.moved = changing(["transform", "width", "height"]);
       write();
     };
 
@@ -74,11 +74,16 @@ const motions = async (page: Page) =>
     JSON.parse(await page.evaluate(() => document.documentElement.dataset["motion"] ?? "[]")),
   );
 
+export const supportsMotion = (page: Page) =>
+  page.evaluate(() => "startViewTransition" in document);
+
 export async function motionOf(page: Page, act: () => Promise<void>, readers: number) {
+  const supported = await supportsMotion(page);
   const since = (await motions(page)).length;
 
   await act();
   await expect(page.locator(".reader-slot")).toHaveCount(readers);
+  if (!supported) return [];
   await expect
     .poll(
       async () => {

@@ -330,7 +330,7 @@ An empty state is one heading at Headline size, one line and, where a place help
 Kept comments nest with an indent per level that is capped, so deep threads stay readable. Context stubs, dropped parent comments shown as one line so a kept reply under them still reads correctly, are muted, one line, and dashed when they have a box; the stub's label, such as "Not shown", is in the mono face, and its preview text is upright. A long unbroken commenter name wraps inside the comment's head.
 
 ### Motion
-Opening an item grows its card or row into the reader over `--dur-move` with `--ease-move`. Fades and small turns take `--dur-fade`. Under reduced motion the app skips the grow, the spinner and shimmer stop, and the filter chevron stops turning.
+Opening an item grows its card or row into the reader over `--dur-move` with `--ease-move`. Fades and small turns take `--dur-fade`. Under reduced motion the views cross-fade in place, the spinner and shimmer stop, and the filter chevron stops turning.
 
 ## Do's and Don'ts
 
@@ -381,7 +381,7 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 
 ### Motion
 
-- One orchestrated move: opening an Item grows its row or card into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. The View Transitions API can carry the card's cover and title into the Reader header.
+- One orchestrated move: opening an Item grows its row or card into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. The Grid card’s picture or Cover fades into the Reader surface while its title moves into the Reader title.
 - Fades and small turns take `--dur-fade`. A card stays still on hover: its edge darkens instead of lifting. Lists never enter in a staggered cascade. Agent work shows as a status word and a 1px line, never as a glow or a sparkle.
 - Every move has the reduced-motion form the Motion rule above describes.
 

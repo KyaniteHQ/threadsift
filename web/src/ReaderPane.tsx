@@ -24,13 +24,13 @@ import type { Look } from "./use-root.ts";
 
 function CoveringItem({
   id,
-  pane,
+  look,
   children,
-}: Readonly<{ id: number; pane: boolean; children: ReactNode }>) {
-  if (pane) return children;
+}: Readonly<{ id: number; look: Look; children: ReactNode }>) {
+  if (look.reader === "pane") return children;
 
   return (
-    <SharedItem key={id} id={id}>
+    <SharedItem key={id} id={id} grid={look.settings.layout === "grid"}>
       {children}
     </SharedItem>
   );
@@ -101,7 +101,7 @@ export function ReaderPane({
   return (
     <ArrivalsContext value={arrivals}>
       <Placed place={look.reader} titleId={titleId} nav={nav} announcement={announcement}>
-        <CoveringItem id={item.id} pane={look.reader === "pane"}>
+        <CoveringItem id={item.id} look={look}>
           {reader}
         </CoveringItem>
       </Placed>

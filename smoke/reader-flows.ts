@@ -18,7 +18,13 @@ import {
   THREAD_LINK,
   THREAD_TITLE,
 } from "./reader-items.ts";
-import { MOTION_ITEM, checkGridSheet, motionOf, watchMotion } from "./reader-motion-flow.ts";
+import {
+  MOTION_ITEM,
+  checkGridSheet,
+  motionOf,
+  supportsMotion,
+  watchMotion,
+} from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -183,7 +189,11 @@ export async function retryStaleReader(page: Page): Promise<void> {
 export async function readerMotion(page: Page): Promise<void> {
   const id = await savedItem(page.request, MOTION_ITEM);
   const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
-  const shared = [[`lib-item-${String(id)}`]];
+  const supported = await supportsMotion(page);
+  const groups = ["item", "title"].map(
+    (part) => `::view-transition-group(lib-${part}-${String(id)})`,
+  );
+  const shared = supported ? [groups] : [];
   const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
 
   await page.addInitScript(watchMotion);
@@ -206,18 +216,9 @@ export async function readerMotion(page: Page): Promise<void> {
     0,
   );
 
-  expect(
-    opened.map((run) => run.moved),
-    "the open grows only this Item's card",
-  ).toEqual(shared);
-  expect(
-    escaped.map((run) => run.moved),
-    "Escape runs the Reader back into it",
-  ).toEqual(shared);
-  expect(
-    backed.map((run) => run.moved),
-    "Back runs the Reader back into it",
-  ).toEqual(shared);
+  for (const runs of [opened, escaped, backed]) {
+    expect(runs.map((run) => run.moved)).toEqual(shared);
+  }
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reduced = await motionOf(page, () => card.click(), 1);
@@ -225,9 +226,14 @@ export async function readerMotion(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   expect(
-    reduced.map((run) => run.changing),
-    "reduced motion animates nothing",
-  ).toEqual([0]);
+    reduced.map((run) => run.moved),
+    "reduced motion keeps both snapshots still",
+  ).toEqual(supported ? [[]] : []);
+  if (supported)
+    expect(reduced[0]?.faded).toEqual([
+      "::view-transition-new(reader-fade)",
+      "::view-transition-old(reader-fade)",
+    ]);
 
   await page.evaluate(
     ([key, value]) => {
