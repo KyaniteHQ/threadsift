@@ -35,6 +35,9 @@
   position: static;
   min-block-size: 1lh;
 }
+.app[data-bp~="phone"] .auth form > .fld-err[role="alert"] {
+  min-block-size: 2lh;
+}
 .auth-title {
   margin: 0;
   font-family: var(--f-display);
