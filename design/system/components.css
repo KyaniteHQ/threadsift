@@ -311,6 +311,7 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .skel i { position: absolute; top: var(--s1); width: 60%; height: var(--s1); }
 
 [data-layout="list"] .it { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "share share" "meta meta" "title media" "tags media" "byline media" "note note"; column-gap: var(--s3); padding: 0 var(--s4) calc(var(--s3) * var(--k)); border-bottom: var(--hw) solid var(--line); }
+[data-layout="list"] .it > .tags { margin-top: calc(var(--s1) * var(--k)); }
 [data-layout="list"] .it .it-share { margin-inline: calc(var(--s4) * -1); }
 [data-layout="list"] .it-strip { padding-block: max(calc(var(--s2) * var(--k)), var(--dot-room)) max(0px, calc(var(--dot-room) - var(--s1) * var(--k))); }
 [data-layout="list"] .it:hover { background: var(--surface-2); }

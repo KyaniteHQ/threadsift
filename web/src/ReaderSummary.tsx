@@ -6,17 +6,19 @@ import { keyed } from "./keyed.ts";
 import { Tags } from "./Tags.tsx";
 import { TopicLink } from "./TopicLink.tsx";
 
+const NO_TAGS: readonly string[] = [];
+
 export function ReaderFiled({
   topic,
   digest,
 }: Readonly<{ topic: string | null; digest: ItemDetail["digest"] }>) {
-  const tags = digest?.tags;
-  if (topic === null && (tags?.length ?? 0) === 0) return null;
+  const tags = digest?.tags ?? NO_TAGS;
+  if (topic === null && tags.length === 0) return null;
 
   return (
     <p className="rd-filed">
       {topic === null ? null : <TopicLink name={topic} />}
-      {tags && <Tags tags={tags} />}
+      <Tags tags={tags} />
     </p>
   );
 }

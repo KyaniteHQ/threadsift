@@ -1,8 +1,15 @@
 import { sql } from "drizzle-orm";
-import { z } from "zod";
 
-import { FirstKeptSchema, type ListItem } from "../../../core/contract/item-wire.ts";
-import { DIGEST_SOURCE_COLUMNS, digestField } from "../../../core/kernel/digest-stored.ts";
+import {
+  FirstKeptSchema,
+  type ListItem,
+  TagNamesSchema,
+} from "../../../core/contract/item-wire.ts";
+import {
+  DIGEST_SOURCE_COLUMNS,
+  isReadableDigest,
+  readStoredDigest,
+} from "../../../core/kernel/digest-stored.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import {
   digests,
@@ -18,12 +25,15 @@ import { COVER_SOURCE_WINDOW, coverExcerpt } from "./cover-excerpt.ts";
 
 const postPart = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
 
-const tagNames = z.array(z.string()).readonly();
+export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
 export const LIST_CARD_COLUMNS = {
-  summary: digestField("summary", digests.digest),
-  tags: sql<string>`(select json_group_array(${tags.name} order by ${itemTags}.rowid) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${digests.itemId})`.mapWith(
-    (value: string) => tagNames.parse(JSON.parse(value)),
+  summary: sql<string | null>`${digests.digest}`.mapWith((stored: string) => {
+    const read = readStoredDigest(stored);
+    return isReadableDigest(read) ? read.digest.summary : null;
+  }),
+  tags: sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${digests.itemId})`.mapWith(
+    (value: string) => TagNamesSchema.parse(JSON.parse(value)),
   ),
   language: githubRepos.language,
   description: githubRepos.description,

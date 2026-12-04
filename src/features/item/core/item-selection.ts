@@ -98,7 +98,11 @@ function pageQuery(
 type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
 
 function withExcerpt(row: PageRow) {
-  return { ...row, excerpt: coverExcerpt(row.excerpt, row.kind === "article") };
+  return {
+    ...row,
+    tags: row.summary === null ? [] : row.tags,
+    excerpt: coverExcerpt(row.excerpt, row.kind === "article"),
+  };
 }
 
 function itemPage(rows: readonly PageRow[]) {

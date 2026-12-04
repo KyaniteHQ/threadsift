@@ -14,6 +14,8 @@ export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.nu
 
 export const COVER_CHARACTERS = 640;
 
+export const TagNamesSchema = z.array(z.string()).readonly();
+
 export const FirstKeptSchema = z
   .object({ author: z.string().nullable(), text: z.string() })
   .readonly();
@@ -48,8 +50,15 @@ export type Item = z.infer<typeof ItemSchema>;
 
 export const ListItemSchema = withShownStatus(
   ItemBaseSchema.extend({
-    summary: z.string().nullable(),
-    tags: z.array(z.string()).readonly(),
+    summary: z
+      .string()
+      .nullable()
+      .describe(
+        "List only. The stored Digest's Summary, or null when the Digest is missing or unreadable.",
+      ),
+    tags: TagNamesSchema.describe(
+      "List only. Catalog Tag names in Reader order, or an empty array when the Digest is missing or unreadable.",
+    ),
     language: z.string().nullable(),
     description: z.string().nullable(),
     excerpt: z.string().nullable(),

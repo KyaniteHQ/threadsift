@@ -29,9 +29,12 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   const pending = page
     .locator("article.it")
     .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
-  await expect(thread.locator(".tag")).toHaveText(["recording", "audio"]);
+  const tags = thread.getByRole("list", { name: "Tags" });
+  await expect(tags).toBeVisible();
+  await expect(tags.getByRole("listitem")).toHaveText(["recording", "audio"]);
   await expect(pending).toBeVisible();
-  await expect(pending.locator(".tags, .it-summary")).toHaveCount(0);
+  await expect(pending.getByRole("list", { name: "Tags" })).toHaveCount(0);
+  await expect(pending.locator(".it-summary")).toHaveCount(0);
   const summary = thread.locator(".it-summary");
   if (showSummary) {
     await expect(summary).toHaveText(SUMMARY);
@@ -106,11 +109,23 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
   const pending = items.find((item) => item.originalUrl.includes("/q6/"));
   if (!pending) throw new Error("Missing unpublished thread");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
-  expect(pending.firstKept).toBeNull();
+  expect(pending).toMatchObject({ firstKept: null, tags: [], summary: null });
   const link = new URL(pending.normalizedUrl);
   await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
   const post = items.find((item) => item.digestTitle === STATUS_TITLE);
   if (!thread || !post) throw new Error("Missing thread cover");
+  expect(thread.tags).toEqual(["recording", "audio"]);
+  expect(thread.summary).toBe(SUMMARY);
+  await Promise.all(
+    ["", "/status"].map(async (suffix) => {
+      const response = await page.request.get(`/api/items/${String(thread.id)}${suffix}`);
+      expect(response.ok()).toBe(true);
+      const body: unknown = await response.json();
+      expect(body).toHaveProperty("item.id", thread.id);
+      expect(body).not.toHaveProperty("item.tags");
+      expect(body).not.toHaveProperty("item.summary");
+    }),
+  );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });
   await expect(card(thread.id).locator(".cover-lines")).toContainText(COMMENT);
   expect(post.excerpt).toContain(STATUS_POST.post.text);
