@@ -54,13 +54,13 @@ export const HighlightEntry = memo(function HighlightEntry({
           <span className="src">{SOURCE_LABELS[item.source]}</span>
           <SavedTime savedAt={item.savedAt} now={now} />
         </p>
-        <h2 className="hp-title">
+        <h2 dir="auto" className="hp-title">
           <InternalLink
             className="hp-open"
             to={to}
             aria-describedby={gone ? `${textId} ${goneId}` : textId}
           >
-            {item.title === null ? HIGHLIGHTS_PAGE.untitled : <bdi dir="auto">{item.title}</bdi>}
+            {item.title ?? HIGHLIGHTS_PAGE.untitled}
           </InternalLink>
         </h2>
         <Kind entry={entry} now={now} />

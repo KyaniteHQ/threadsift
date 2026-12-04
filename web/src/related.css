@@ -36,6 +36,10 @@
   font-weight: 600;
   line-height: var(--lh-ui);
 }
+.rel-title {
+  margin: 0;
+  line-height: var(--lh-text);
+}
 .rel-link {
   color: var(--text);
   font-family: var(--f-display);

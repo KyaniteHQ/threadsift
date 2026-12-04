@@ -43,13 +43,13 @@ export const TopicItemRow = memo(function TopicItemRow({
     <li>
       <article className="rl-row" data-read={item.read}>
         <TopicItemMeta item={item} now={now} unreadId={unreadId} />
-        <h2 className="rl-title">
+        <h2 dir="auto" className="rl-title">
           <InternalLink
             className="rl-open"
             to={itemPath(item.id)}
             aria-describedby={item.read ? summaryId : `${unreadId} ${summaryId}`}
           >
-            <bdi dir="auto">{item.title}</bdi>
+            {item.title}
           </InternalLink>
         </h2>
         <p id={summaryId} className="rl-sum tp-sum" dir="auto">

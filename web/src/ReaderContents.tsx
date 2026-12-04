@@ -65,7 +65,6 @@ function Entry({
       ref={focusHeir}
       type="button"
       className="nav-link"
-      dir={entry.kind === "heading" ? "auto" : undefined}
       aria-current={current ? "location" : undefined}
       aria-keyshortcuts={shortcut ? SHORTCUTS.contents : undefined}
       onClick={go}
@@ -113,7 +112,11 @@ export function Contents({
           const key = keyOf(entry, ids);
 
           return (
-            <li key={key} data-depth={entry.kind === "heading" ? entry.depth : undefined}>
+            <li
+              key={key}
+              dir={entry.kind === "heading" ? "auto" : undefined}
+              data-depth={entry.kind === "heading" ? entry.depth : undefined}
+            >
               <Entry
                 entry={entry}
                 ids={ids}

@@ -76,7 +76,20 @@ export const GARDEN_ITEM = {
     post: {
       id: GARDEN_POST_ID,
       author: "samar",
-      text: "زرعت بذور الريحان صباحاً.\n\nThe first leaves appeared on Friday.",
+      text: [
+        "زرعت بذور الريحان صباحاً.",
+        "The first leaves appeared on Friday.",
+        "## موسم الريحان",
+        "- [x] سقيت البذور.\n- [ ] أفحص التراب.",
+        "فصل بين القائمتين.",
+        "- [x] وضعت الأصيص.\n\n- [ ] أراقب الأوراق.",
+        "> > ضوء الصباح.",
+        "> - أوراق جديدة.",
+        "> | النبتة | العدد |\n> | --- | --- |\n> | ريحان | 12 |",
+        "> ```txt\n> seed = 12\n> ```\n>\n> سجل البذور.",
+        "- - غصن صغير.\n- | الصنف |\n  | --- |\n  | أخضر |\n-     leaf = 3\n\n  عدد الأوراق.",
+        "سجلت `C++` في الدفتر.",
+      ].join("\n\n"),
       postedAt: THREAD.post.postedAt,
       replies: 2,
       quoted: [

@@ -35,11 +35,11 @@ export const PostText = memo(function PostText({
   const root = useRef<HTMLDivElement>(null);
   const scope = useId();
 
-  const components = usePostTextComponents(targetKey);
+  const { components, profiles } = usePostTextComponents(targetKey);
   const pictures = usePictures(itemId, images);
 
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);
-  const rehype = useMemo(() => markPlugins(spans, itemId), [spans, itemId]);
+  const rehype = useMemo(() => markPlugins(spans, itemId, profiles), [spans, itemId, profiles]);
 
   usePostTextRoot(root, onHeadings);
 

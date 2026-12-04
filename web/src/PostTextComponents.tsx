@@ -42,6 +42,7 @@ function columnsOf(node: Readonly<HastNode> | undefined): number {
 function Heading({
   tag: Tag,
   base,
+  dir,
   id,
   className,
   children,
@@ -50,7 +51,7 @@ function Heading({
 
   return (
     <Tag
-      dir="auto"
+      dir={dir}
       id={scoped(scope, id)}
       tabIndex={-1}
       className={classed(base, className)}
@@ -119,24 +120,13 @@ function Table({ node, children }: Readonly<WithNode & { children?: ReactNode }>
 
 function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   return (
-    <span aria-hidden="true" {...{ [TASK_BOX]: "" }}>
+    <span dir="ltr" aria-hidden="true" {...{ [TASK_BOX]: "" }}>
       {checked === true ? "[x] " : "[ ] "}
     </span>
   );
 }
 
-function textBlock(Tag: "p" | "li" | "blockquote" | "td" | "th") {
-  return function TextBlock({ node: _node, ...props }: Readonly<WithNode & Generated>) {
-    return <Tag {...props} dir="auto" />;
-  };
-}
-
 const POST_TEXT_COMPONENTS: Components = {
-  p: textBlock("p"),
-  li: textBlock("li"),
-  blockquote: textBlock("blockquote"),
-  td: textBlock("td"),
-  th: textBlock("th"),
   h1: H2,
   h2: H2,
   h3: H3,
@@ -159,5 +149,9 @@ const X_COMPONENTS: Components = {
 };
 
 export function usePostTextComponents(targetKey: string) {
-  return useXQuotes(targetKey) ? X_COMPONENTS : POST_TEXT_COMPONENTS;
+  const attribution = useXQuotes(targetKey);
+  return {
+    components: attribution ? X_COMPONENTS : POST_TEXT_COMPONENTS,
+    profiles: attribution?.profiles,
+  };
 }
