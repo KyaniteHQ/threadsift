@@ -4,7 +4,12 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { checkGridCovers, checkListedDigest, seedGridCovers } from "./grid-covers.ts";
+import {
+  checkGridCovers,
+  checkListedDigest,
+  expectTwoLines,
+  seedGridCovers,
+} from "./grid-covers.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
@@ -166,15 +171,7 @@ async function measureRowEdges(
   }
   const gap = Math.max(...gaps);
   expect(gap).toBe(0);
-  const lines = await page
-    .locator(".it-title")
-    .filter({ hasText: LONG_TITLE })
-    .evaluate((heading) => ({
-      visible: Math.round(
-        heading.clientHeight / Number(getComputedStyle(heading).lineHeight.replace("px", "")),
-      ),
-      clipped: heading.scrollHeight > heading.clientHeight,
-    }));
-  expect(lines).toEqual({ visible: 2, clipped: true });
+  const heading = page.locator(".it-title").filter({ hasText: LONG_TITLE });
+  await expectTwoLines(heading);
   return { rows: rows.size, gap };
 }

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
@@ -11,6 +11,16 @@ const DESCRIPTION = "Tools for recording a rehearsal.";
 
 const SUMMARY =
   "Compare how the room sounds from two microphone positions. Record the same quiet passage from each position, then listen for the balance of strings and the length of the room reflections before choosing where to put the stand.";
+
+export async function expectTwoLines(text: Locator): Promise<void> {
+  const lines = await text.evaluate((node) => ({
+    visible: Math.round(
+      node.clientHeight / Number(getComputedStyle(node).lineHeight.replace("px", "")),
+    ),
+    clipped: node.scrollHeight > node.clientHeight,
+  }));
+  expect(lines).toEqual({ visible: 2, clipped: true });
+}
 
 export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
   const thread = page
@@ -25,12 +35,7 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   const summary = thread.locator(".it-summary");
   if (showSummary) {
     await expect(summary).toHaveText(SUMMARY);
-    expect(
-      await summary.evaluate((node) => ({
-        lines: Math.round(node.clientHeight / Number(getComputedStyle(node).lineHeight)),
-        clipped: node.scrollHeight > node.clientHeight,
-      })),
-    ).toEqual({ lines: 2, clipped: true });
+    await expectTwoLines(summary);
   } else {
     await expect(summary).toHaveCount(0);
   }
