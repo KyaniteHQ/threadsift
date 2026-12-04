@@ -1,10 +1,14 @@
 import { REDDIT_ACCOUNT_VIEW_STATES } from "./reddit-account-state-names.ts";
 
+export const MULTIPLE_REDDIT_SESSIONS =
+  "Found more than one Reddit session. Use one signed-in session and try again.";
+
 export const REDDIT_CONNECT_STATES = [
   "unavailable",
   ...REDDIT_ACCOUNT_VIEW_STATES,
   "no-access",
   "signed-out",
+  "multiple-sessions",
   "scope-refused",
   "token-refused",
   "unreachable",

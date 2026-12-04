@@ -8,6 +8,13 @@ export const TEXT = {
   openSettings: "Open settings",
   accessMissing:
     "The extension doesn’t have permission to reach your Threadsift address. Select Save settings in Threadsift extension settings so your browser asks for access.",
+  nonWebTab: "This tab isn’t a web page. Open one to save it.",
+  unsupportedShort:
+    "The extension can’t save a short link or Reddit share link. Open the destination page and save it.",
+  unsupportedGithub: "The extension can’t save a GitHub page. Paste its link in Threadsift.",
+  unsupportedX: "The extension can’t save an X page. Paste its link in Threadsift.",
+  unsupportedReddit:
+    "The extension can’t save a Reddit page other than a post or comment. Paste its link in Threadsift.",
   pageBlocked:
     "Couldn’t read this page. It may not be a web page, or the browser may block extensions on it.",
   tokenRefused: "Threadsift rejected the saved agent token. It is wrong or was revoked.",
@@ -93,7 +100,12 @@ export const TEXT = {
   redditConnect: "Connect Reddit",
   redditReconnect: "Reconnect",
   redditDisconnect: "Disconnect",
-  redditWorking: "Updating Reddit connection…",
+  connecting: "Connecting your Reddit account…",
+  reconnecting: "Reconnecting your Reddit account…",
+  disconnecting: "Disconnecting your Reddit account…",
+  connectFailed: "Couldn’t confirm whether your Reddit account connected. Reload to check.",
+  reconnectFailed: "Couldn’t confirm whether your Reddit account reconnected. Reload to check.",
+  disconnectFailed: "Couldn’t confirm whether your Reddit account disconnected. Reload to check.",
   redditNone: "No Reddit account is connected.",
   redditConnected: "Your Reddit account is connected.",
   redditExpired:
@@ -111,8 +123,6 @@ export const TEXT = {
     "The saved agent token is wrong or was revoked. Replace it in the Agent token field of Threadsift extension settings.",
   redditUnreachable:
     "Couldn’t reach your Threadsift address. Check the address and your connection.",
-  redditFailed:
-    "Couldn’t finish updating the Reddit connection. Reload the page to check whether it changed.",
   redditReadFailed: "Couldn’t check whether a Reddit account is connected. Reload the page.",
   redditAccessKept:
     "Your Reddit account was removed from Threadsift, but the browser kept the extension’s cookie access. Select Disconnect again to remove it.",

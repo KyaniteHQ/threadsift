@@ -70,5 +70,5 @@ export async function savePage(): Promise<SaveState> {
     return { kind: "access-missing" };
   }
 
-  return tab === null ? { kind: "page-blocked" } : saveTab(config, tab);
+  return tab === null ? { kind: "non-web-tab" } : saveTab(config, tab);
 }
