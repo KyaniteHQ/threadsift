@@ -85,6 +85,7 @@ const MODEL_UNLISTED_REASONS = [
   "no-list",
   "empty",
   "refused",
+  "redirected",
 ] as const;
 
 export type ModelUnlistedReason = (typeof MODEL_UNLISTED_REASONS)[number];

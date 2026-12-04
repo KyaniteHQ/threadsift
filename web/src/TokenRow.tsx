@@ -39,11 +39,10 @@ function metaOf(token: Token, now: number): string {
       ? SETTINGS.neverUsed
       : filled(SETTINGS.lastUsed, { when: ageLabel(token.lastUsedAt, now) });
 
+  if (token.scopes.length === 0) return `${created} · ${used}`;
+
   const scopes = filled(SETTINGS.scopesMeta, {
-    scopes:
-      token.scopes.length === 0
-        ? SETTINGS.scopesNone
-        : token.scopes.map((scope) => SCOPE_LABELS[scope]).join(", "),
+    scopes: token.scopes.map((scope) => SCOPE_LABELS[scope]).join(", "),
   });
 
   return `${created} · ${used} · ${scopes}`;
@@ -237,6 +236,7 @@ export function TokenRow({
       <div className="tok-main">
         <p className="tok-name">{token.name}</p>
         <p className="tok-meta">{metaOf(token, now)}</p>
+        {token.scopes.length === 0 ? <p className="fld-err">{SETTINGS.scopesNone}</p> : null}
         <p className="tok-meta">{budgetMeta(token)}</p>
         <output className="fld-err">
           {token.budget.kind === "spent" ? SETTINGS.budgetSpent : null}

@@ -60,9 +60,9 @@ A supplied `page` or `content` that replaces stored content needs an owner sessi
 
 `POST /api/items` takes `url` and, optionally, a `digest`, `fill`, and at most one of `content` and `page`.
 
-- `content` is the `.json` of a Reddit thread (one text, or 1 to 101 texts with the answers behind its `more` stubs, each up to 4 MiB) or, for an X link, exactly one JSON text of the post and its replies (`XThreadSchema`, at most 500 replies). A `content` that does not parse as a thread of the link answers 400. So does an X thread with fewer replies than the saved one, because the saved thread stays.
+- `content` is the `.json` of a Reddit thread (one text, or 1 to 101 texts with the answers behind its `more` stubs, each up to 4 MiB) or, for an X link, exactly one JSON text of the post and its replies (`XThreadSchema`, at most 500 replies, with neither a display name nor a profile picture URL). A `content` that does not parse as a thread of the link answers 400. So does an X thread with fewer replies than the saved one, because the saved thread stays.
 - `fill: true` saves a Reddit thread only into the Item with that link while it holds no saved thread.
-- `page` is the Extension's own-tab read, up to 1,000,000 bytes. It takes no X or GitHub link, no short link or Reddit share link, and no Reddit link that is not a post or comment (400 with `code: unsupported-link`). A page is saved at the address a short link leads to, so the caller sends it there, or sends the short link alone and the Paste resolves it.
+- `page` is the Extension's own-tab read, up to 1,000,000 bytes. It takes no X or GitHub link, no short link or Reddit share link, and no Reddit link that is not a post or comment (400 with `unsupported-x`, `unsupported-github`, `unsupported-short` or `unsupported-reddit` in `code`). A page is saved at the address a short link leads to, so the caller sends it there, or sends the short link alone and the Paste resolves it.
 - A link whose host is not globally reachable answers 400.
 - The answer is 201 for a new Item and 200 for a known one it refreshed. It is 409 when a `page` meets a Reddit thread already saved, and 503 when a Restore holds the library and the write would store an Item.
 
@@ -74,7 +74,7 @@ A supplied `page` or `content` that replaces stored content needs an owner sessi
 
 - It runs the Paste on each link in order, except that a link the library already holds is not refreshed and answers `known`. An Import adds Items, and refreshing a library would cost one model call per link.
 - `results[i]` answers `links[i]` with `added`, `known` or `refused` (a host that is not globally reachable, which does not stop the other links).
-- An invalid entry answers 400 and saves nothing.
+- An invalid batch answers 400 and saves nothing. Its optional `field` gives the zero-based index of an invalid link or `import` for an invalid saved position. A malformed batch with neither has only the error text.
 
 `import` is `{name, cursor, previous?, previousUpdatedAt?}`. The caller picks the `name` and an opaque `cursor`, such as the last bookmark id. A `previous` of null saves the cursor only while nothing is stored. A request without `previous` saves it with no guard, so a late one can move a cursor back; the bot uses it for the legacy `x-bookmarks` cursor and for `x-bookmarks-all`. The batch refuses the reserved name `x-bookmarks-marker`; only its revision-guarded PUT writes it. A text `previous` comes with `previousUpdatedAt`, the `updatedAt` that `GET /api/imports/{name}` answered with that cursor. The Instance then saves the cursor only while the stored cursor equals `previous` and the stored `updatedAt` equals `previousUpdatedAt`. A cursor that left `previous` and came back to it has a new `updatedAt`, so a late request that sends a text `previous` does not match and cannot move the cursor back. A request that sends a text `previous` without `previousUpdatedAt`, sends `previousUpdatedAt` with `previous` null or absent, or sends another key in `import` answers 400 and saves nothing.
 

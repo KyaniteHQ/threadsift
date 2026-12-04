@@ -373,7 +373,9 @@ A run reads a few dozen replies at most. Every X thread follows two rules, which
 The post, each quoted post and each reply carry `images`, the addresses of their photos.
 
 - The CLI run copies them from the `Media` lines of the tool results (a video lists only a `video.twimg.com` address, so a video is not kept). The Grok Bot sends photos in its intake answer, which `XBotThreadSchema` takes. No run has read them through the bot's own tools yet ([Open items and unverified claims](open-items-and-unverified-claims.md)).
-- An address is kept only when it equals its parsed form, is an `https://pbs.twimg.com/media/` address and is at most 4,096 bytes (`isXImageUrl`). The join writes each address as a Markdown image, so an address that equals its parsed form cannot carry Markdown into a post the check has already judged. The download refuses a redirect to any address that fails the same rule.
+- An address is kept only when it equals its parsed form, is an `https://pbs.twimg.com/media/` address and is at most 4,096 bytes (`isXImageUrl`). The join writes each address as a Markdown image, so an address that equals its parsed form cannot carry Markdown into a post the check has already judged. Downloads accept redirects only to the same host under `/media/` or `/profile_images/`.
+- Only the X API lookup and replies search request the display name and profile picture on their existing author expansion. The fetch job stores pictures under the Item's file route. The shared image budget takes the root author's picture first, then quoted authors, then reply authors in stored order, then post photos. A profile picture never supplies the Grid Cover. X's default picture on `abs.twimg.com` is not fetched, so the Reader shows the neutral tile.
+- The Grok Bot, grok CLI and Paste accept a handle and refuse both identity fields. The Extension supplies neither field.
 - The X API reader takes photos from the `attachments.media_keys` expansion and keeps a `photo` with its `url` (`photosOf`).
 - Every reader keeps photos only on author-thread replies. A Paste carries none, because `XThreadSchema` takes `images` only empty.
 - The join puts each photo after the text it belongs to: after the post, inside the block quote of its quoted post, and after each follow-up. A post with an open code fence or an open HTML comment, `script`, `pre`, `style` or `textarea` block gets it closed first, or it would swallow the photo. A post of only photos has the tool's `(No text content)` placeholder replaced by an empty text, so X's answer, which holds only the media link, matches. Its title is `@<handle>`.
@@ -391,7 +393,7 @@ Outcomes map to existing fetch results only. When `structuredOutput` is null, th
 
 - `outcomeOf` maps the run's end to a result and a category. `internal` marks an error of our own code, logged as `x-fetch-error` with the error's class and errno code and no message. `x-fetch-refused` names every category and the exit code and holds no output.
 - The Item stores the cause of an `unreadable` result, or `x-post-absent`, in `items.x_note`. Every write of a fetch result sets it in the same statement, so a later successful fetch clears it.
-- A Link-only Item with `x-unconfirmed` or `cli-failed` offers Try again. Every other `unreadable` and `status` result leaves no retry button, so the owner pastes the link again after signing in.
+- A Link-only Item with `x-unconfirmed`, `cli-failed` or `bot-timed-out` offers Try again. A Bot timeout also offers Try again for an earlier saved thread. Every other `unreadable` and `status` result leaves no retry button, so the owner pastes the link again after signing in.
 
 ### Sign-in state
 
@@ -406,7 +408,7 @@ Outcomes map to existing fetch results only. When `structuredOutput` is null, th
 
 `POST /api/items` with `content` for an X link is exactly one JSON text (`saveThread`). A second text, `page` and `fill` answer 400.
 
-- `XThreadSchema` defines the shape. Every id is a digit string with no leading zero, because status ids are above 2^53. A handle is letters, digits and underscores only, so no `@` or space reaches the Reader's byline or the OP comparison. `images` stay empty.
+- `XThreadSchema` defines the shape. Every id is a digit string with no leading zero, because status ids are above 2^53. A handle is letters, digits and underscores only, so no `@` or space reaches the Reader's byline or the OP comparison. `images` stay empty. A supplied display name or profile picture URL is refused.
 - `parseXThread` returns the same `ParsedThread` as the Reddit parser, so `publishThread`, the content generation, the closing of open fetch jobs and the Digest opening are the Reddit code. The bounds are the Reddit parser's plus 500 replies (`X_REPLIES_MAX`).
 - The title is the first line of the post text, cut at a word to 120 characters (`postTitle`), until a Digest gives a clean one. `archived_at` is null.
 

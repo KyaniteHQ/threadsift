@@ -1,0 +1,1 @@
+ALTER TABLE `threads` ADD `x_attribution` text;

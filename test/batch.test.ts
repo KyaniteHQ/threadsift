@@ -3,8 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import type { z } from "zod";
 
-import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
-import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
+import { BatchInvalidSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
 import { lateCallKeepsCursor, lateCallWithoutUpdatedAtSavesNothing } from "./batch-fixtures.ts";
 import { calls } from "./fetchers/batch.mts";
@@ -186,7 +185,9 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
     for (const answer of answers) {
       assert.equal(answer.status, 400);
-      assert.match(ErrorResponseSchema.parse(JSON.parse(answer.body)).error, /^links\.1/u);
+      const refusal = BatchInvalidSchema.parse(JSON.parse(answer.body));
+      assert.match(refusal.error, /^links\.1/u);
+      assert.equal(refusal.field, 1);
     }
 
     assert.equal(await instance.itemTotal(), itemsBefore);
@@ -213,6 +214,10 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     assert.deepEqual(
       refused.map((answer) => answer.status),
       [400, 400, 400, 400, 400, 400, 400, 400],
+    );
+    assert.deepEqual(
+      refused.map((answer) => BatchInvalidSchema.parse(JSON.parse(answer.body)).field),
+      [undefined, undefined, "import", "import", "import", "import", "import", "import"],
     );
     assert.equal(await instance.itemTotal(), itemsBefore);
   });

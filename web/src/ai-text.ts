@@ -1,5 +1,9 @@
 import { GROK_BOT_FIRST, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot-contract.ts";
-import type { CliProvider } from "../../src/core/contract/provider-families.ts";
+import {
+  PROVIDERS,
+  type Provider,
+  type CliProvider,
+} from "../../src/core/contract/provider-families.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
@@ -12,8 +16,13 @@ export const AI_TEXT = {
   publicUrlHelp:
     "Use a public HTTPS address. A private address, such as Ollama on your home network, works only in a container install.",
   title: "AI",
+  saveDigests:
+    "Starts digests for older readable items with no digest. Provider charges may apply.",
+  fixedRedirect:
+    "The provider answered with a redirect. Try again later or choose another provider.",
+  redirected: "The Base URL redirected. Enter the final address instead.",
   noProvider:
-    "Saving a provider starts making digests for already saved items that have readable content and no digest. A saved link alone has no content for a digest. New items with content also get digests. This uses the provider, so its usual charges may apply.",
+    "No provider is saved. Save one so new items with readable content can get digests. A link alone has no content for a digest.",
   intro:
     "Choose a provider and save, then use Verify to run one real digest of a small sample. It doesn’t add an item.",
   provider: "Provider",
@@ -132,7 +141,7 @@ export const AI_TEXT = {
   connect: "Connect",
   connecting: "Connecting…",
   connectHelp:
-    "Connect opens OpenRouter to create a key for this instance and saves it like a key you enter here. Saving a provider starts digests for older items that have none, which uses model calls.",
+    "Opens OpenRouter to create a key for this instance. Threadsift saves it like a key entered manually.",
   connectUnavailable:
     "To connect with OpenRouter and create a key, set THREADSIFT_PUBLIC_ORIGIN to this instance’s public web address. You can still enter an API key by hand.",
   connectStale:
@@ -173,10 +182,8 @@ export const AI_TEXT = {
     "The provider cut off the digest at its output limit. Choose a model that answers briefly in JSON or has a larger output limit, then save again.",
   unreachable: "Couldn’t reach the provider. Check the Base URL and the network connection.",
   timeout: "The provider took too long to answer. Try Verify again.",
-  refused:
-    "Threadsift rejected this Base URL. Enter an HTTP or HTTPS address that doesn’t redirect and has no user name, password, query or fragment, then save again.",
-  refusedPublic:
-    "Threadsift rejected this Base URL. Enter a public HTTPS address that doesn’t redirect and has no user name, password, query or fragment, then save again.",
+  refused: "Enter an HTTP or HTTPS address with no username, password, query or fragment.",
+  refusedPublic: "Enter a public HTTPS address with no username, password, query or fragment.",
   "not-configured": "Save a provider first.",
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",
@@ -224,4 +231,8 @@ export function signedOutSentence(provider: CliProvider): string {
   const { before, command, after } = signedOutParts(provider);
 
   return `${before}${command}${after}`;
+}
+
+export function redirectText(provider: Provider): string {
+  return "baseUrl" in PROVIDERS[provider].fields ? AI_TEXT.redirected : AI_TEXT.fixedRedirect;
 }

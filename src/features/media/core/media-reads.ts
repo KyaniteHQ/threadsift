@@ -2,10 +2,11 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { readerUrl } from "../../../core/contract/reader-url.ts";
+import { X_PROFILE_PREFIX } from "../../../core/contract/x-images.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
 
-const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.outcome} = 'stored' order by ${media.position} limit 1`;
+const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.outcome} = 'stored' and not (${items.source} = 'x' and ${media.sourceUrl} glob ${X_PROFILE_PREFIX + "*"}) order by ${media.position} limit 1`;
 
 export const IMAGE_VIEW_COLUMNS = {
   imageKey: sql<string | null>`(select ${media.fileKey} ${FIRST_STORED})`.as("image_key"),

@@ -1,9 +1,8 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import { needsResolving, takesPage } from "../../../core/contract/links.ts";
 import {
+  pageRefusal,
   PAGE_BYTES,
   type SuppliedPage,
-  UNSUPPORTED_PAGE_LINK,
   pageBytes,
 } from "../../../core/contract/supplied-page.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
@@ -40,17 +39,14 @@ export async function savePage(
 
   if (refused !== null) return refused;
 
-  if (needsResolving(absoluteUrl)) {
+  const code = pageRefusal(absoluteUrl);
+  if (code !== null) {
     return {
       kind: "invalid",
       field: "page",
-      reason: SHORTENED_LINK_PAGE,
-      code: UNSUPPORTED_PAGE_LINK,
+      reason: code === "unsupported-short" ? SHORTENED_LINK_PAGE : NOT_A_PAGE_LINK,
+      code,
     };
-  }
-
-  if (!takesPage(absoluteUrl)) {
-    return { kind: "invalid", field: "page", reason: NOT_A_PAGE_LINK, code: UNSUPPORTED_PAGE_LINK };
   }
 
   if (pageBytes(page) > PAGE_BYTES) return { kind: "too-large", field: "page" };

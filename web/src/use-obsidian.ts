@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ChangeEvent, useCallback, useMemo, useState } from "react";
 
 import {
   VaultInputSchema,
@@ -7,9 +7,10 @@ import {
   type VaultView,
 } from "../../src/core/contract/vault-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
+import { filled } from "./filled.ts";
 import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
-import { useField } from "./use-form.ts";
+import { type FieldState, useField } from "./use-form.ts";
 import {
   type Outcome,
   type Task,
@@ -58,12 +59,25 @@ const LABELS = {
   remove: { label: TEXT.remove, busyLabel: TEXT.removing },
 } as const;
 
+function useGithubField(value: string): FieldState {
+  const field = useField(null, value);
+  const { change, fail } = field;
+  const edit = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      fail(null);
+      change(event);
+    },
+    [change, fail],
+  );
+  return { ...field, change: edit };
+}
+
 function useDraft(view: VaultView) {
   const [mode, setMode] = useState<Mode>(view.mode);
-  const repository = useField(null, view.mode === "github" ? view.repository : "");
-  const branch = useField(null, view.mode === "github" ? view.branch : "main");
+  const repository = useGithubField(view.mode === "github" ? view.repository : "");
+  const branch = useGithubField(view.mode === "github" ? view.branch : "main");
   const folder = useField(null, view.mode === "folder" ? view.folder : "");
-  const token = useField();
+  const token = useGithubField("");
   const fields = useMemo<Draft>(
     () =>
       mode === "folder"
@@ -72,23 +86,37 @@ function useDraft(view: VaultView) {
     [mode, folder.value, repository.value, branch.value, token.value],
   );
 
-  return { mode, setMode, repository, branch, folder, token, fields };
+  const fail = useCallback<FailField>(
+    (key, message) => {
+      ({ repository, branch, token })[key].fail(message);
+    },
+    [repository, branch, token],
+  );
+  return { mode, setMode, repository, branch, folder, token, fields, fail };
 }
 
-function useTasks(fields: Draft, changed: (view: VaultView) => void, clear: () => void) {
+type GithubField = "repository" | "branch" | "token";
+type FailField = (field: GithubField, message: string) => void;
+
+function useTasks(
+  fields: Draft,
+  changed: (view: VaultView) => void,
+  clear: () => void,
+  fail: FailField,
+) {
   return useMemo(() => {
     const perform =
       (action: Action): Task =>
       () =>
-        performObsidian(action, fields, changed, clear);
+        performObsidian(action, fields, changed, clear, fail);
 
     return { save: perform("save"), verify: perform("verify"), remove: perform("remove") };
-  }, [fields, changed, clear]);
+  }, [fields, changed, clear, fail]);
 }
 
 function useActions(
   view: VaultView,
-  { mode, fields, token }: Readonly<ReturnType<typeof useDraft>>,
+  { mode, fields, token, fail }: Readonly<ReturnType<typeof useDraft>>,
   changed: (view: VaultView) => void,
 ) {
   const { flow, run } = useActionFlow<Action>(FAILED);
@@ -99,7 +127,7 @@ function useActions(
     remove: view.mode === "github" && view.token === "none" ? TEXT.missing : null,
   } as const;
 
-  const task = useTasks(fields, changed, token.clear);
+  const task = useTasks(fields, changed, token.clear, fail);
 
   const submit = useAction({
     run,
@@ -158,12 +186,27 @@ async function performObsidian(
   fields: Draft,
   changed: (view: VaultView) => void,
   clear: () => void,
-): Promise<Outcome> {
+  fail: FailField,
+): Promise<Outcome | null> {
   const result = await (action === "remove" ? removeObsidian() : sendObsidian(action, fields));
-  if (result === null)
-    return { kind: "error", text: fields.mode === "folder" ? TEXT.folderInvalid : TEXT.invalid };
   if ("kind" in result) {
-    if (result.kind === "refused") return { kind: "error", text: REASONS[result.reason] };
+    if (result.kind === "field") {
+      fail(result.field, result.text);
+      return null;
+    }
+    if (result.kind === "error") return result;
+    if (result.kind === "refused") {
+      const reason = REASONS[result.reason];
+      return {
+        kind: "error",
+        text:
+          fields.mode === "folder" &&
+          result.reason !== "folder-unavailable" &&
+          result.reason.startsWith("folder-")
+            ? folderError(fields.folder, reason)
+            : reason,
+      };
+    }
     return { kind: "ok", text: fields.mode === "folder" ? TEXT.folderVerified : TEXT.verified };
   }
   changed(result);
@@ -171,15 +214,35 @@ async function performObsidian(
   return { kind: "ok", text: action === "remove" ? TEXT.removed : TEXT.saved };
 }
 
+function folderError(folder: string, reason: string): string {
+  return folder === "" ? reason : `${filled(TEXT.folderRefused, { folder })} ${reason}`;
+}
+
+function invalidField(field: PropertyKey | undefined, fields: Draft) {
+  if (fields.mode === "folder")
+    return { kind: "error", text: folderError(fields.folder, TEXT.folderInvalid) } as const;
+  const key = field === "repository" || field === "branch" ? field : "token";
+  const texts = {
+    repository: TEXT.invalidRepository,
+    branch: TEXT.invalidBranch,
+    token: TEXT.invalidToken,
+  };
+  return { kind: "field", field: key, text: texts[key] } as const;
+}
+
 function sendObsidian(action: "save" | "verify", fields: Draft) {
   if (action === "save") {
     const input = VaultInputSchema.safeParse(fields);
-    return input.success ? saveObsidian(input.data) : null;
+    return input.success
+      ? saveObsidian(input.data)
+      : invalidField(input.error.issues[0]?.path[0], fields);
   }
   const candidate =
     fields.mode === "github" && fields.token === ""
       ? { mode: fields.mode, repository: fields.repository, branch: fields.branch }
       : fields;
   const input = VaultVerifyInputSchema.safeParse(candidate);
-  return input.success ? verifyObsidian(input.data) : null;
+  return input.success
+    ? verifyObsidian(input.data)
+    : invalidField(input.error.issues[0]?.path[0], fields);
 }

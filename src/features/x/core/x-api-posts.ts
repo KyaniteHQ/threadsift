@@ -55,7 +55,14 @@ const ApiPostSchema = z
 
 export type ApiPost = z.output<typeof ApiPostSchema>;
 
-const UserSchema = z.looseObject({ id: z.string(), username: z.string() }).readonly();
+const UserSchema = z
+  .looseObject({
+    id: z.string(),
+    username: z.string(),
+    name: z.string().optional(),
+    profile_image_url: z.string().optional(),
+  })
+  .readonly();
 
 const MediaSchema = z
   .looseObject({ media_key: z.string(), type: z.string(), url: z.string().optional() })

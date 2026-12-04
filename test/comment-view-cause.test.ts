@@ -136,6 +136,7 @@ it("shows not-run for a restored thread with no Digest in an Instance with a Pro
   assert.deepEqual((await into.detail(id)).comments.view, {
     filter: "unfiltered",
     cause: "not-run",
+    action: "digest",
     count: { filter: "unfiltered", shown: 3, total: 6 },
   });
 });

@@ -86,7 +86,7 @@ export const CARD_TITLES = {
   digesting: "Making the digest…",
   digested: "Added with digest",
   added: "Added",
-  refreshed: "Already saved and refreshed",
+  refreshed: "Refreshed",
   unchanged: "Already saved",
 } as const;
 

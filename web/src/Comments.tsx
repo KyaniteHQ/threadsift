@@ -1,125 +1,19 @@
-import { type CSSProperties, type FocusEvent, useCallback, useEffect, useId, useRef } from "react";
+import { type CSSProperties, useRef } from "react";
 
 import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import {
-  COMMENTS_TITLE,
-  CONTEXT_LABEL,
-  STUB_TEXTS,
-  handleOf,
-} from "../../src/core/contract/reader-text.ts";
-import { useCommentFold } from "./comment-fold.ts";
-import { useOpenOnReveal } from "./highlights-context.ts";
+import { COMMENTS_TITLE, CONTEXT_LABEL, STUB_TEXTS } from "../../src/core/contract/reader-text.ts";
+import { KeptComment } from "./KeptComment.tsx";
 import { LoadComments } from "./LoadComments.tsx";
-import { PlaceLink } from "./PlaceLink.tsx";
-import { PostTextView } from "./post-text-module.ts";
 import { type CommentsSection, commentsSectionOf } from "./reader-sections.ts";
-import {
-  OP_LABEL,
-  SHOW_FULL_COMMENT,
-  SHOW_LESS,
-  countLabel,
-  isSameHandle,
-  scoreLabel,
-} from "./reader-text.ts";
+import { countLabel, isSameHandle } from "./reader-text.ts";
+import { CommentNote } from "./ReaderNote.tsx";
 import { type Branch, useCommentPages } from "./use-comment-pages.ts";
+import type { RetryOpened } from "./use-list-actions.ts";
 
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
-}
-
-type Comment = Extract<CommentNode, { kind: "comment" }>;
-
-function useOpenFold(commentId: string) {
-  const more = useRef<HTMLButtonElement>(null);
-  const fromTop = useRef(false);
-  const [open, setOpen] = useOpenOnReveal(({ key }) => key === commentId);
-
-  const toggle = useCallback(() => {
-    setOpen((now) => !now);
-  }, [setOpen]);
-
-  const lessFromTop = useCallback(() => {
-    fromTop.current = true;
-    setOpen(false);
-  }, [setOpen]);
-
-  useEffect(() => {
-    if (!open && fromTop.current) {
-      fromTop.current = false;
-      more.current?.focus({ preventScroll: true });
-    }
-  }, [open]);
-
-  const reveal = useCallback(
-    (event: Readonly<Pick<FocusEvent<HTMLElement>, "target">>) => {
-      if (event.target.matches(":focus-visible")) setOpen(true);
-    },
-    [setOpen],
-  );
-
-  return { more, open, toggle, lessFromTop, reveal };
-}
-
-function CommentText({ comment }: Readonly<{ comment: Comment }>) {
-  const box = useRef<HTMLDivElement>(null);
-  const { more, open, toggle, lessFromTop, reveal } = useOpenFold(comment.id);
-  const fold = useCommentFold(box);
-  const bodyId = useId();
-
-  return (
-    <>
-      {fold === "long" && open ? (
-        <button
-          type="button"
-          className="btn btn-plain cm-more cm-more-top"
-          aria-expanded="true"
-          aria-controls={bodyId}
-          onClick={lessFromTop}
-        >
-          {SHOW_LESS}
-        </button>
-      ) : null}
-      <div
-        ref={box}
-        id={bodyId}
-        className={fold !== "none" && !open ? "cm-fold folded" : "cm-fold"}
-        onFocus={fold === "none" ? undefined : reveal}
-      >
-        <PostTextView text={comment.body} targetKey={comment.id} />
-      </div>
-      {fold === "none" ? null : (
-        <button
-          ref={more}
-          type="button"
-          className="btn btn-plain cm-more"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={toggle}
-        >
-          {open ? SHOW_LESS : SHOW_FULL_COMMENT}
-        </button>
-      )}
-    </>
-  );
-}
-
-function KeptComment({
-  comment,
-  source,
-  op,
-}: Readonly<{ comment: Comment; source: Item["source"]; op: boolean }>) {
-  return (
-    <div className="cm-card">
-      <p className="cm-head">
-        <span className="cm-author">{handleOf(source, comment.author)}</span>
-        {op ? <span className="op">{OP_LABEL}</span> : null}
-        <span>{comment.score === null ? "" : scoreLabel(comment.score, source)}</span>
-      </p>
-      <CommentText comment={comment} />
-    </div>
-  );
 }
 
 function Stub({ kind }: Readonly<{ kind: keyof typeof STUB_TEXTS }>) {
@@ -204,22 +98,38 @@ function Branches({
 
 function CommentTree({
   item,
-  section: { counts, note, needsProvider },
+  section: { counts, note, action },
+  announce,
+  tryAgain,
   nodes,
   id,
-}: Readonly<{ item: Item; section: CommentsSection; nodes: readonly CommentNode[]; id: string }>) {
+}: Readonly<{
+  item: Item;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  section: CommentsSection;
+  nodes: readonly CommentNode[];
+  id: string;
+}>) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const { branches, load } = useCommentPages(nodes, item.id);
 
   return (
     <section id={id} className="rd-comments">
       <div className="rd-sec-h">
-        <h3 className="rd-h" tabIndex={-1}>
+        <h3 ref={heading} className="rd-h" tabIndex={-1}>
           {COMMENTS_TITLE}
         </h3>
         {counts === null ? null : <p className="rd-count">{countLabel(counts, "heading")}</p>}
       </div>
-      {note === null ? null : <p className="rd-note">{note}</p>}
-      {needsProvider ? <PlaceLink to="ai-settings" /> : null}
+      <CommentNote
+        item={item}
+        note={note}
+        action={action}
+        heading={heading}
+        announce={announce}
+        tryAgain={tryAgain}
+      />
       {branches.length === 0 ? null : (
         <Branches load={load} branches={branches} owner={item} first />
       )}
@@ -237,8 +147,16 @@ export function drawsCommentText(comments: Readonly<ItemDetail["comments"]>): bo
 export function Comments({
   item,
   detail,
+  announce,
+  tryAgain,
   id,
-}: Readonly<{ item: Item; detail: ItemDetail; id: string }>) {
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  id: string;
+}>) {
   const section = commentsSectionOf(detail.comments.view);
 
   return section === null ? null : (
@@ -246,6 +164,8 @@ export function Comments({
       key={item.id}
       item={item}
       section={section}
+      tryAgain={tryAgain}
+      announce={announce}
       nodes={detail.comments.nodes}
       id={id}
     />

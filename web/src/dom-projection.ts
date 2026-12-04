@@ -53,7 +53,12 @@ function adaptor() {
       return text;
     }
 
-    if (!(node instanceof HTMLElement) || node.localName === "button") return null;
+    if (
+      !(node instanceof HTMLElement) ||
+      node.localName === "button" ||
+      Object.hasOwn(node.dataset, "projectionIgnore")
+    )
+      return null;
 
     const children = Array.from(node.childNodes).flatMap((child) => {
       const adapted = adapt(child);

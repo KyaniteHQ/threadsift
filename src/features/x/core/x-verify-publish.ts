@@ -52,7 +52,7 @@ function reportVerified({
   thread,
   dropped,
   followUps,
-  quoted,
+  quotes,
   unverifiedTails,
   photoless,
 }: Readonly<Ready>): void {
@@ -60,7 +60,7 @@ function reportVerified({
     replies: thread.replies.length,
     dropped,
     followUps,
-    quoted,
+    quoted: quotes.length,
     unverifiedTails,
     photoless,
   });

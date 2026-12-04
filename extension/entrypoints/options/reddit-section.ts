@@ -41,15 +41,16 @@ function settlePress(answer: RedditView): void {
   void refreshReddit();
 }
 
-function press(action: RedditAction): void {
+async function press(action: RedditAction): Promise<void> {
   if (current.kind === "working") return;
 
   begin();
-  move({ kind: "working", access: false });
+  move({ kind: "working", access: false, action });
 
-  void (action === "disconnect" ? disconnectRedditFromPage() : connectRedditFromPage()).then(
-    settlePress,
-  );
+  const answer = await (action === "disconnect"
+    ? disconnectRedditFromPage()
+    : connectRedditFromPage(action));
+  settlePress(answer);
 }
 
 function hideSection(hidden: boolean): void {
@@ -71,7 +72,7 @@ function render(view: Readonly<RedditView>): void {
     heading,
     redditActions(view).map((action) =>
       button(redditLabel(action), () => {
-        press(action);
+        void press(action);
       }),
     ),
   );

@@ -61,23 +61,22 @@ export const X_API_TEXT = {
 
 export const X_API_NOTICES = {
   "api-not-set-up":
-    "Couldn’t read this X post because no paid X API token is saved. Other readers weren’t tried, and any earlier copy was kept. Open Settings, X posts to save a token or choose another reader.",
+    "Couldn’t read this X post because no paid X API token is saved. Other readers weren’t tried. Open Settings, X posts to save a token or choose another reader.",
   "api-key-unopened":
-    "Couldn’t read this X post because the saved paid X API token can’t be opened. Other readers weren’t tried, and any earlier copy was kept. Open Settings, X posts to replace the token or choose another reader.",
+    "Couldn’t read this X post because the saved paid X API token can’t be opened. Other readers weren’t tried. Open Settings, X posts to replace the token or choose another reader.",
   "api-key-rejected":
-    "Couldn’t read this X post because the paid X API rejected the saved token. Any earlier copy was kept. Replace the token in Settings, X posts.",
+    "Couldn’t read this X post because the paid X API rejected the saved token. Replace the token in Settings, X posts.",
   "api-not-enrolled":
-    "Couldn’t read this X post through the paid X API because the X developer app isn’t in the pay-per-use package. Any earlier copy was kept. Enroll it in the pay-per-use package on X, then try again.",
+    "Couldn’t read this X post through the paid X API because the X developer app isn’t in the pay-per-use package. Enroll it in the pay-per-use package on X, then try again.",
   "api-ip-blocked":
-    "Couldn’t read this X post through the paid X API because this instance’s IP address isn’t on your X account allowlist. Any earlier copy was kept. Add the IP address to the allowlist on X, then try again.",
+    "Couldn’t read this X post through the paid X API because this instance’s IP address isn’t on your X account allowlist. Add the IP address to the allowlist on X, then try again.",
   "api-out-of-credits":
-    "Couldn’t read this X post through the paid X API because your X account is out of credits or reached its spending limit. Any earlier copy was kept. Add credits or raise the spending limit on X, then try again.",
+    "Couldn’t read this X post through the paid X API because your X account is out of credits or reached its spending limit. Add credits or raise the spending limit on X, then try again.",
   "api-refused":
-    "Couldn’t read this X post because the paid X API refused the request. Any earlier copy was kept. Check your X developer account or try again later.",
-  "api-unreachable":
-    "Couldn’t read this X post because the connection to the paid X API failed. Any earlier copy was kept. Try again later.",
+    "Couldn’t read this X post because the paid X API refused the request. Check your X developer account or try again later.",
+  "api-unreachable": "Couldn’t reach the paid X API to read this X post. Try again later.",
   "api-answer-unreadable":
-    "Couldn’t read this X post because the paid X API returned an unreadable response. Any earlier copy was kept. Try again later.",
+    "Couldn’t read this X post because the paid X API returned an unreadable response. Try again later.",
 } as const;
 
 export const USD = new Intl.NumberFormat("en-US", {
