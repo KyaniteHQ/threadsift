@@ -49,8 +49,7 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await expect(page.locator(".reader-ph")).toBeVisible();
   await expect(page).toHaveURL(address);
 
-  await page.getByRole("textbox", { name: PASTE_LABEL }).fill(open.link);
-  await page.getByRole("button", { name: ADD_LABEL }).click();
+  await pasteLink(page, open.link);
   await expect(title).toHaveText(open.title);
   await expect(clear).toBeVisible();
   expect(await readState()).toBe(before);
@@ -63,4 +62,9 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await clear.click();
   await expect(title).toHaveText(open.title);
   await expect(page).toHaveURL(address);
+}
+
+export async function pasteLink(page: Page, link: string): Promise<void> {
+  await page.getByRole("textbox", { name: PASTE_LABEL }).fill(link);
+  await page.getByRole("button", { name: ADD_LABEL, exact: true }).click();
 }

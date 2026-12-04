@@ -75,7 +75,7 @@
      filter rail's column minimum (15em), the 14em flex basis of a text
      block that wraps under its neighbour (the settings footnote, a token
      row's name, the revealed token);
-   - 1lh, the height of one line of text: a ghost row's line, the list
+   - 1lh, the height of one line of text: the cover's mask and height rounding, a ghost row's line, the list
      header's height, the margin that centres the read mark on the kept
      strip and the room the strip keeps for it, the offset that centres the
      square before a strip or byline part on the part's first line, the padding that centres
@@ -182,6 +182,13 @@
   --f-ui: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
   --dw: 700; --dw-soft: 500; --dz: 0.92; --dws: 0em; --dls: -0.02em;
 }
+[data-font="atkinson"] {
+  --f-display: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-ui: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-read: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+  --dw: 650; --dw-strong: 750; --cw: 0.49; --dws: 0em; --dls: -0.01em;
+}
 
 /* plain: medium */
 :root, [data-size] { --tz: 1; }
@@ -265,6 +272,10 @@
 }
 [data-layout="grid"] {
   --display-base: 1.875rem;
+  --cover-inset: clamp(var(--s3), 5cqi, var(--s5));
+  --cover-size: clamp(var(--t-meta), 4.5cqi, var(--t-floor));
+  --cover-host-size: calc(var(--cover-size) * 1.15);
+  --cover-line: calc(var(--cover-size) * var(--lh-text));
   --img-ratio: 16 / 10;
   /* the sheet: its widest, the room kept on each side for its side buttons (a 44px button,
      12px from the sheet, and 16px from the window's edge), and its width now */

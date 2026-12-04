@@ -1,21 +1,22 @@
 import type { FetchResult } from "../../src/core/contract/fetch-results.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
+import type { SaveTarget } from "./api.ts";
 import {
   CARD_TITLES,
+  digestFailureText,
   NOTICES,
   type NoteKey,
   type NoticeKey,
-  type Press,
   failureTitleOf,
   noticeDetail,
-  waitTitle,
+  processingTitle,
 } from "./text.ts";
 import { waitText } from "./wait-text.ts";
 
 export type Shown = Readonly<{ seq: number; url: string }> &
   (
-    | { readonly kind: "notice"; readonly key: NoticeKey; readonly press: Press }
+    | { readonly kind: "notice"; readonly key: NoticeKey; readonly retry: SaveTarget | null }
     | {
         readonly kind: "item";
         readonly itemId: number;
@@ -96,17 +97,18 @@ export function noteOf(item: Readonly<Item>): NoticeKey | null {
   return noteOfResult(item.fetch);
 }
 
-type SavedOutcome = "added" | "refreshed" | "unchanged";
+type SavedOutcome = "added" | "digested" | "refreshed" | "unchanged";
 
 type SavedAs = Readonly<{ known: boolean; refreshed: boolean }>;
 
 function savedOutcomeOf(item: Readonly<Item>, saved: Readonly<SavedAs>): SavedOutcome {
-  if (!saved.known) return "added";
+  if (!saved.known)
+    return item.digestTitle !== null && item.digestOutcome === "none" ? "digested" : "added";
 
   return saved.refreshed && item.fetch === "ok" ? "refreshed" : "unchanged";
 }
 
-function savedLook(note: NoticeKey | null, outcome: SavedOutcome) {
+function savedLook(note: string | null, outcome: SavedOutcome) {
   if (note !== null) {
     return { icon: "warn", tone: "tone-warn" } as const;
   }
@@ -116,17 +118,26 @@ function savedLook(note: NoticeKey | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
+function savedNote(item: Readonly<Item>): string | null {
+  if (item.digestOutcome === "failed") return digestFailureText(item.digestTitle !== null);
+
+  const key = noteOf(item);
+  return key === null ? null : NOTICES[key];
+}
+
 function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
-  const note = noteOf(item);
+  const note = savedNote(item);
   const outcome = savedOutcomeOf(item, saved);
+
+  const title = outcome === "digested" ? item.digestTitle : item.title;
 
   return {
     ...savedLook(note, outcome),
     title: CARD_TITLES[outcome],
-    name: item.title ?? whereOf(item),
-    note: note === null ? null : NOTICES[note],
+    name: title ?? whereOf(item),
+    note,
     wait: null,
-    itemTitle: item.title,
+    itemTitle: title,
     alert: false,
     closes: true,
     actions: "open",
@@ -139,7 +150,7 @@ function readingFace(item: Readonly<Item>): Face {
   return {
     icon: "spin",
     tone: "tone-acc",
-    title: wait === null ? CARD_TITLES.reading : waitTitle(wait),
+    title: processingTitle(item),
     name: item.title ?? whereOf(item),
     note: wait === null ? null : waitText(wait, Date.now()),
     wait,
@@ -188,12 +199,12 @@ export function faceOf(shown: Readonly<Shown>, items: readonly Item[]): Face | n
       tone: "tone-warn",
       title: NOTICES[shown.key],
       name: null,
-      note: noticeDetail(shown.key, shown.press),
+      note: noticeDetail(shown.key, shown.retry === null ? "paste" : "retry"),
       wait: null,
       itemTitle: null,
       alert: true,
       closes: false,
-      actions: "dismiss",
+      actions: shown.retry === null ? "dismiss" : "retry",
     };
   }
 

@@ -3,12 +3,11 @@ import { type SQL, and, desc, eq, sql } from "drizzle-orm";
 import { type ItemCursor, formatCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { DIGEST_SOURCE_COLUMNS, DIGEST_VIEW_COLUMNS } from "../../../core/kernel/digest-stored.ts";
+import { DIGEST_VIEW_COLUMNS } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
-import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
-import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
-import { COMMENT_COUNT_COLUMNS, FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
+import { FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
+import { coverExcerpt } from "./cover-excerpt.ts";
 import {
   type ItemFilters,
   type ItemScope,
@@ -17,13 +16,7 @@ import {
   itemConditions,
   listScope,
 } from "./item-filters.ts";
-
-const VIEW_INPUT_COLUMNS = {
-  ...DIGEST_SOURCE_COLUMNS,
-  ...WAIT_VIEW_COLUMNS,
-  ...COMMENT_COUNT_COLUMNS,
-  ...IMAGE_VIEW_COLUMNS,
-};
+import { COVER_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
 const ITEM_IDENTITY = {
   id: items.id,
@@ -96,10 +89,21 @@ function pageQuery(
       ? undefined
       : sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
 
-  return listedItems(db)
+  return selectItems(db, { ...LISTED_COLUMNS, ...COVER_COLUMNS })
     .where(and(itemConditions(filters), after))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(PAGE_SIZE + 1);
+}
+
+type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
+
+function withExcerpt(row: PageRow) {
+  return { ...row, excerpt: coverExcerpt(row.excerpt, row.kind === "article") };
+}
+
+function itemPage(rows: readonly PageRow[]) {
+  const page = pageTail(rows, PAGE_SIZE, formatCursor);
+  return { items: page.items.map(withExcerpt), next: page.next };
 }
 
 export async function listItems(
@@ -111,7 +115,7 @@ export async function listItems(
 
   if (cursor !== null) {
     return {
-      ...pageTail(await pageQuery(db, scope, cursor), PAGE_SIZE, formatCursor),
+      ...itemPage(await pageQuery(db, scope, cursor)),
       counts: null,
     };
   }
@@ -121,7 +125,7 @@ export async function listItems(
     ...countQueries(db, scope),
   ]);
 
-  return { ...pageTail(rows, PAGE_SIZE, formatCursor), counts: filterCounts(counted) };
+  return { ...itemPage(rows), counts: filterCounts(counted) };
 }
 
 export function getListedItem(db: Database, id: number): Promise<ListedItemRow | undefined> {

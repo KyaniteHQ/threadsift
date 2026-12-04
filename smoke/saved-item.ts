@@ -82,7 +82,7 @@ const DATABASE_COMMAND = {
   ],
 } as const;
 
-function runOnDatabase(statement: string): Promise<void> {
+export function runOnDatabase(statement: string): Promise<void> {
   const target = process.env["THREADSIFT_TARGET"] === "worker" ? "worker" : "container";
   const [command = "", ...args] = DATABASE_COMMAND[target];
 

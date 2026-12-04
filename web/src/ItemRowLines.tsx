@@ -1,9 +1,9 @@
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { Icon } from "./Icon.tsx";
-import { bylineHandle, keptBarStyle, stripParts } from "./kept-strip.ts";
+import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { SavedTime } from "./SavedTime.tsx";
-import { starsLabel } from "./text.ts";
+import { processingTitle, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
 
@@ -15,8 +15,8 @@ function Name({ text }: Readonly<{ text: string }>) {
   );
 }
 
-export function Byline({ item, now, id }: Readonly<{ item: Item; now: number; id: string }>) {
-  const handle = bylineHandle(item);
+export function Byline({ item, now, id }: Readonly<{ item: ListItem; now: number; id: string }>) {
+  const handle = rowStrip(item).author;
 
   return (
     <p id={id} className="it-byline">
@@ -28,15 +28,20 @@ export function Byline({ item, now, id }: Readonly<{ item: Item; now: number; id
   );
 }
 
-export function KeptBar({ item }: Readonly<{ item: Item }>) {
+export function KeptBar({ item }: Readonly<{ item: ListItem }>) {
   return <span className="it-share" style={keptBarStyle(item)} aria-hidden="true" />;
 }
 
-export function KeptStrip({ item, id }: Readonly<{ item: Item; id: string }>) {
+export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>) {
   return (
     <p id={id} className="it-src">
-      {item.status === "processing" ? <Icon name="spin" className="ic ic-s proc-ic spin" /> : null}
-      {keyed(stripParts(item)).map(({ key, text }) => (
+      {item.status === "processing" ? (
+        <>
+          <Icon name="spin" className="ic ic-s proc-ic spin" />
+          <span className="vh">{processingTitle(item)}</span>
+        </>
+      ) : null}
+      {keyed(rowStrip(item).parts).map(({ key, text }) => (
         <span key={key}>{text}</span>
       ))}
     </p>

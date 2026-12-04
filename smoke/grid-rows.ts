@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { checkGridCovers, seedGridCovers } from "./grid-covers.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
 
 const VIEWPORTS = [
@@ -17,7 +18,10 @@ const LONG_TITLE =
   "How to record a rehearsal in a small room and keep the quietest instruments clear when the whole ensemble plays together at the end of the piece";
 
 export async function gridRows(page: Page): Promise<void> {
-  const failed = await savedItem(page.request, { url: "https://rehearsal-notes.invalid/session" });
+  await seedGridCovers(page);
+  const failed = await savedItem(page.request, {
+    url: "https://rehearsal-notes.invalid/session?take=2",
+  });
   const picture = await page.evaluate(() => document.createElement("canvas").toDataURL());
   const illustrated = await savedItem(page.request, {
     url: "https://example.com/recording",
@@ -56,6 +60,8 @@ export async function gridRows(page: Page): Promise<void> {
           .locator(`article[data-key="${String(failed)}"]`)
           .getByRole("button", { name: /Try again/u }),
       ).toBeVisible();
+      if (images === "off") await expect(page.locator("article.it .it-media")).toHaveCount(0);
+      if (images === "on" && style === "library") await checkGridCovers(page, failed);
       await page.evaluate(() => document.fonts.ready);
       await sequence(VIEWPORTS, async ({ width, bands }) => {
         await page.setViewportSize({ width, height: 900 });
@@ -92,7 +98,7 @@ async function measureRowEdges(
       const byline = item.querySelector(".it-byline");
       const strip = item.querySelector(".it-strip");
       if (!cell || !title || !byline || !strip) throw new Error("Missing card content");
-      const picture = item.querySelector("img.pic")?.getBoundingClientRect();
+      const picture = item.querySelector(".it-media")?.getBoundingClientRect();
       const status = item.querySelector(".it-fail")?.getBoundingClientRect();
       const bounds = item.getBoundingClientRect();
       const inset = getComputedStyle(item);
@@ -126,7 +132,10 @@ async function measureRowEdges(
   if (!illustrated || !short || !failed) throw new Error("Missing Grid fixture");
   if (fixture.width > 360) expect(short.top).toBe(illustrated.top);
   if (fixture.width >= 1080) expect(failed.top).toBe(illustrated.top);
-  if (fixture.pictures) expect(illustrated.pictureHeight).toBeGreaterThan(0);
+  for (const card of cards) {
+    if (fixture.pictures) expect(card.pictureHeight).toBeGreaterThan(0);
+    else expect(card.pictureHeight).toBe(0);
+  }
   expect(failed.statusHeight).toBeGreaterThan(0);
   const rows = Map.groupBy(cards, (card) => card.top);
   const gaps: number[] = [];

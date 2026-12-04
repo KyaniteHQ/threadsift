@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 
+import { eq } from "drizzle-orm";
+
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { items } from "../src/core/kernel/schema.ts";
+import { fetchedPartWrites } from "../src/features/item/core/search.ts";
+import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import type { Instance } from "./instance.ts";
 
 export const postTextKey = (id: number): string => `items/${String(id)}/post-1-1.md`;
@@ -26,6 +31,21 @@ export function itemTextAt(instance: Instance, id: number, key: string): void {
     key,
     id,
   );
+}
+
+export async function movedToFile(instance: Instance, id: number, text: string): Promise<void> {
+  const { columns } = await placePostText(
+    instance.core,
+    { itemId: id, attemptKey: postTextKey(id) },
+    text,
+  );
+
+  const key = columns?.postTextKey;
+
+  assert.ok(columns !== null && key !== null && key !== undefined, "the text is placed in a file");
+  const { db } = instance.core;
+  const at = eq(items.id, id);
+  await db.batch([db.update(items).set(columns).where(at), ...fetchedPartWrites(db, at, text)]);
 }
 
 export const exportKeys = (instance: Instance, id: number): Promise<readonly string[]> =>

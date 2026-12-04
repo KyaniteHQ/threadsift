@@ -12,6 +12,7 @@ import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { type Naming, namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
+import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { matching } from "./search.ts";
@@ -151,6 +152,7 @@ function catalogRows(db: Database, facet: "topic" | "tag") {
 function totals(db: Database) {
   return db
     .select({
+      providerSaved: sql<boolean>`${providerSet()}`.mapWith(Boolean),
       total: count(),
       unread: sql<number>`coalesce(sum(${items.readState} = 'unread'), 0)`,
     })
@@ -182,6 +184,7 @@ export function countQueries(db: Database, filters: Readonly<ItemScope>) {
 }
 
 interface Totals {
+  readonly providerSaved: boolean;
   readonly total: number;
   readonly unread: number;
 }
@@ -253,6 +256,7 @@ export function filterCounts([
   tagCounted,
 ]: CountResults): FilterCounts {
   return {
+    providerSaved: library?.providerSaved ?? false,
     total: library?.total ?? 0,
     unread: library?.unread ?? 0,
     reads: tally(READ_STATES, reads),

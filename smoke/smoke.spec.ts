@@ -1,6 +1,6 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
-import { ADD_LABEL, CARD_TITLES, PASTE_LABEL } from "../web/src/text.ts";
+import { CARD_TITLES } from "../web/src/text.ts";
 import { emptyLibraryLayout, mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
@@ -14,7 +14,7 @@ import {
   refusedWhileRestoreHolds,
   retryStaleReader,
 } from "./reader-flows.ts";
-import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
+import { noReaderWithoutMatches, pasteLink, readSavedPage } from "./saved-page-flow.ts";
 import { screenSteps } from "./screen-steps.ts";
 
 const X_LINK = "https://x.com/someone/status/1234567890";
@@ -75,19 +75,14 @@ function cardTitle(page: Page, title: string): Locator {
   return page.locator(".ps-title").and(page.getByText(title, { exact: true }));
 }
 
-async function paste(page: Page, link: string): Promise<void> {
-  await page.getByRole("textbox", { name: PASTE_LABEL }).fill(link);
-  await page.getByRole("button", { name: ADD_LABEL }).click();
-}
-
 async function pasteXLink(page: Page): Promise<void> {
   const row = page.locator("article.it.it-link-only");
 
-  await paste(page, X_LINK);
+  await pasteLink(page, X_LINK);
   await expect(row).toContainText(X_ROW);
   await page.reload();
   await expect(row).toContainText(X_ROW);
-  await paste(page, X_LINK);
+  await pasteLink(page, X_LINK);
   await expect(
     cardTitle(page, CARD_TITLES.unchanged).or(cardTitle(page, CARD_TITLES.refreshed)),
   ).toBeVisible();

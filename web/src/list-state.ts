@@ -3,23 +3,23 @@ import type { Dispatch, SetStateAction } from "react";
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { Item, ListItem } from "../../src/core/contract/item-wire.ts";
 import { isEmptyResult } from "./filters.ts";
 import { countedWith } from "./list-counts.ts";
 import { type More, newer } from "./list-paging.ts";
 import type { Ticket } from "./use-ticket.ts";
 
 export type ListState =
-  | { readonly status: "loading"; readonly known: readonly Item[] }
+  | { readonly status: "loading"; readonly known: readonly ListItem[] }
   | {
       readonly status: "failed";
-      readonly known: readonly Item[];
+      readonly known: readonly ListItem[];
       readonly counts: FilterCounts | null;
     }
   | {
       readonly status: "ready";
-      readonly known: readonly Item[];
-      readonly items: readonly Item[];
+      readonly known: readonly ListItem[];
+      readonly items: readonly ListItem[];
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly query: string;
@@ -44,15 +44,15 @@ export function hasRows(list: Readonly<ListState>): boolean {
   return list.status !== "ready" || !isEmptyResult(list.items.length, list.next);
 }
 
-function replaced(items: readonly Item[], item: Readonly<Item>): Item[] {
+function replaced(items: readonly ListItem[], item: Readonly<ListItem>): ListItem[] {
   return items.map((current) => (current.id === item.id ? item : current));
 }
 
-function upserted(items: readonly Item[], item: Readonly<Item>): Item[] {
+function upserted(items: readonly ListItem[], item: Readonly<ListItem>): ListItem[] {
   return items.some((current) => current.id === item.id) ? replaced(items, item) : [item, ...items];
 }
 
-function placed(list: Readonly<Ready>, item: Readonly<Item>): Item[] {
+function placed(list: Readonly<Ready>, item: Readonly<ListItem>): ListItem[] {
   const { items } = list;
 
   if (items.some((current) => current.id === item.id)) return replaced(items, item);
@@ -69,7 +69,7 @@ function placed(list: Readonly<Ready>, item: Readonly<Item>): Item[] {
 function withItem(
   list: Readonly<ListState>,
   before: Readonly<Item>,
-  item: Readonly<Item>,
+  item: Readonly<ListItem>,
   unfiltered: boolean,
 ): ListState {
   const known = replaced(list.known, item);
@@ -85,7 +85,16 @@ function withItem(
 }
 
 export function withKnown(list: Readonly<ListState>, item: Readonly<Item>): ListState {
-  return { ...list, known: upserted(list.known, item) };
+  const current = list.known.find((known) => known.id === item.id);
+  const known = {
+    language: null,
+    description: null,
+    excerpt: null,
+    firstKept: null,
+    ...current,
+    ...item,
+  };
+  return { ...list, known: upserted(list.known, known) };
 }
 
 export function survivorOf(list: Readonly<ListState>, id: number): number | null {
@@ -114,7 +123,7 @@ export function withRead(
 
   return current === undefined || sameItem(current, read)
     ? list
-    : withItem(list, current, read, unfiltered);
+    : withItem(list, current, { ...current, ...read }, unfiltered);
 }
 
 export function withReadState(
@@ -131,7 +140,7 @@ export function withReadState(
 }
 
 export function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+  return JSON.stringify(left) === JSON.stringify({ ...left, ...right });
 }
 
 export type Answer = ItemList & { readonly query: string };
