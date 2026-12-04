@@ -27,9 +27,9 @@ typography:
   wordmark:
     fontFamily: "'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif"
     fontSize: "24px"
-    fontWeight: 600
+    fontWeight: 750
     lineHeight: 1.15
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.045em"
   headline:
     fontFamily: "'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif"
     fontSize: "20px"
@@ -211,7 +211,7 @@ Dark and Sepia redefine every neutral and the accent's lightness and chroma in `
 Schibsted Grotesk sets titles, lists, labels and reading text, and Commit Mono sets code. The Font setting also offers the Broadsheet, Workbench and Atkinson Hyperlegible pairs. Until Commit Mono loads, a local Menlo or DejaVu Sans Mono, scaled to the same character width, stands in (`Mono Fallback`), so the kept strip and code keep their width when the face arrives. A device with neither font draws Courier New, which has the same character width, before the system's mono face. The wordmark keeps Schibsted Grotesk, the brand's face, under every Font and Style.
 
 ### Hierarchy
-- **Wordmark** (`--t-brand`): "Thread" in ink and "sift" in the accent ink, in the masthead and on the sign-in screen, in Schibsted Grotesk at weight 600 and -0.015em tracking (`--f-brand`, `--brand-w`, `--brand-ls`). Its size is the Display size of the layout with the 0.85 scale under 760px (`--display-x`) and without the Font's display factor, so no Font or Style changes the wordmark. It has no minimum against Headline; only the 12px text floor holds it. Until Schibsted Grotesk loads, a local Arial Bold, scaled to the same width, stands in (`Schibsted Grotesk Fallback`).
+- **Wordmark** (`--t-brand`): "Threadsift" in ink with an accent-ink rule under "sift", in the masthead and on the sign-in screen, in Schibsted Grotesk at weight 750 and -0.045em tracking (`--f-brand`, `--brand-w`, `--brand-ls`). Its size is the Display size of the layout with the 0.85 scale under 760px (`--display-x`) and without the Font's display factor, so no Font or Style changes the wordmark. It has no minimum against Headline; only the 12px text floor holds it. Until Schibsted Grotesk loads, a local Arial Bold stands in (`Schibsted Grotesk Fallback`).
 - **Display** (`--t-display`): the reader title and the page headings such as Settings and Import. It scales to 0.85 under 760px, except that the reader title and the page headings never go under `--rd-title-min` (1.1) times Headline, 22px at the default 16px browser font, so the reader title stays the largest heading in the Reader and a page heading stays above the section headings on its page, in every Font and Style.
 - **Headline** (`--t-h2`): reader section headings such as Original post, Comments and README, the heading of an empty state, and the heading of each sign-in and setup screen. It is never under the 16px reading floor divided by `--post-h-cap`, about 16.84px, so a heading inside a post keeps the floor too.
 - **Title** (`--t-title`): Item titles in rows and cards use `--lh-title` (1.25). Related Item titles in the Reader use the same Title role with `--lh-text` (1.5) so longer titles have room to wrap. An item's title takes `--dw-soft` (560 in the default Library pair), and an unread item's title takes `--dw-strong`, which each Font sets: 700 in the default Library pair. A row with no title shows its link in the title slot on one line with an end ellipsis; the paste card shows the pasted link in full, wrapped.
@@ -443,7 +443,7 @@ The table below is the Theme's lightness steps at Quarto's neutral hue and chrom
 
 - **Neutral world:** cool limestone, a grey with almost no colour: `--nh` 180, `--nc` 0.005.
 - **Accent:** Moss, hue 145, one of today's five accents, read here as a pine-green ink.
-- **Wordmark and icon:** the wordmark is "Thread" in ink and "sift" in the accent ink, in Schibsted Grotesk at weight 600, as the kit's masthead draws it. The icon is a square of the Moss accent fill with corners of 2 in 64, holding a nested thread in the on-accent colour: three kept rows that step in one level each, with a hairline above each reply for a comment that was dropped. The rows sit 4 in 64 left of centre, so the mark's weight is centred. It reads at 16px as three white rows on green, and stands on Light and Dark surfaces without an edge. The design system's icon source holds the drawing, and `pnpm run build:icons` writes the favicon, the manifest's icons, the Apple touch icon and the Extension's icons from it, with the colours of the Light Theme and the Moss accent in the tokens. The maskable icon scales the mark until its farthest corner lies 1px of the 512px icon inside the circle of radius 40% that every mask keeps, so no antialiased pixel of the mark falls outside it.
+- **Wordmark and icon:** the Margin cut wordmark sets “Threadsift” in Schibsted Grotesk with an accent-ink rule under “sift”. The icon is a square in the Light Theme's soft Moss tint. An ink bracket gathers two lines of a kept passage. The whole drawing fits inside the maskable icon's safe circle, so the favicon, manifest icons, Apple touch icon and Extension icons use the same drawing at every size. `pnpm run build:icons` renders them from the design system's icon source and tokens.
 - **Faces:** Schibsted Grotesk for display, UI, titles and reading text, and Commit Mono for the kept strip and code. Schibsted Grotesk: SIL OFL 1.1, from [Google Fonts](https://github.com/google/fonts), on Fontsource as a variable font. Commit Mono: SIL OFL 1.1, from [the Commit Mono repository](https://github.com/eigilnikolajsen/commit-mono), on Fontsource in static weights 200 to 700.
 - **Corners:** 2px on controls and small parts. Grid cards use `--card-r`, 0 at both Densities.
 - **Hairlines:** 1px everywhere. Compact Grid cards share their rules, with no gap between cells, so the grid reads as one ruled table.
