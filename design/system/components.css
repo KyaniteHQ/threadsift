@@ -467,6 +467,7 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .side-next { right: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3)); }
 ::view-transition-group(.lib-item) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-move); }
 @media (prefers-reduced-motion: reduce) {
+  :root { view-transition-name: none; }
   :root:active-view-transition-type(navigation) { view-transition-name: reader-fade !important; }
   :is(.it, .it-title, .reader-slot, .rd-title) { view-transition-name: none !important; }
   ::view-transition-group(reader-fade) { animation: none; }
