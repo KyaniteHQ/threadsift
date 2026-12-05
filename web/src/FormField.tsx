@@ -124,8 +124,12 @@ function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
     <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
       {(announced) => (
-        <div className="fld-status" id={`${id}-status`} data-kind={status.kind}>
-          <span className="fld-status-text" aria-hidden={announced || undefined}>
+        <div className="fld-status" data-kind={status.kind}>
+          <span
+            id={`${id}-status`}
+            className="fld-status-text"
+            aria-hidden={announced || undefined}
+          >
             {status.text}
           </span>
           {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}

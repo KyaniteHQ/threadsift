@@ -24,25 +24,35 @@ export interface FieldState {
   readonly set: (value: string) => void;
 }
 
-export function useField(initialError: string | null = null, initialValue = ""): FieldState {
-  const ref = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(initialValue);
+function useFailureFocus(
+  ref: RefObject<HTMLInputElement | null>,
+  failure: Readonly<{ message: string | null; focus: boolean; otherError: string }>,
+) {
   const announce = useContext(FieldVoiceContext)?.announce;
-  const [describeError, setDescribeError] = useState(true);
-  const left = useCallback(() => {
-    setDescribeError(true);
-  }, []);
-  const [failure, setFailure] = useState({ message: initialError, focus: false, otherError: "" });
   useLayoutEffect(() => {
     const field = ref.current;
     if (!field || failure.message === null || !failure.focus) return;
     const alreadyFocused = document.activeElement === field;
     if (!alreadyFocused) field.focus();
-    const spoken = [alreadyFocused ? failure.message : "", failure.otherError]
+    const spoken = [
+      alreadyFocused || failure.otherError !== "" ? failure.message : "",
+      failure.otherError,
+    ]
       .filter(Boolean)
       .join(" ");
     if (spoken) announce?.(spoken, true);
-  }, [announce, failure]);
+  }, [announce, failure, ref]);
+}
+
+export function useField(initialError: string | null = null, initialValue = ""): FieldState {
+  const ref = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState(initialValue);
+  const [describeError, setDescribeError] = useState(true);
+  const left = useCallback(() => {
+    setDescribeError(true);
+  }, []);
+  const [failure, setFailure] = useState({ message: initialError, focus: false, otherError: "" });
+  useFailureFocus(ref, failure);
 
   const change = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setValue(event.target.value);
@@ -50,7 +60,9 @@ export function useField(initialError: string | null = null, initialValue = ""):
 
   const fail = useCallback(
     (message: string | null, focus = true, otherError: string | null = null) => {
-      setDescribeError(message === null || document.activeElement !== ref.current);
+      setDescribeError(
+        message === null || (otherError === null && document.activeElement !== ref.current),
+      );
       setFailure({ message, focus, otherError: otherError ?? "" });
     },
     [],
