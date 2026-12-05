@@ -54,6 +54,10 @@ export async function gridRows(page: Page): Promise<void> {
 async function measureGrid(page: Page, thread: number) {
   const logo = await storedPng(page, 600, 160);
   const screenshot = await storedPng(page, 180, 601);
+  const rtl = await savedItem(page.request, {
+    url: "https://example.com/river-recording",
+    page: { title: "دفتر تسجيل النهر", author: "ليلى حسن", markdown: RECORDING_NOTES },
+  });
   const avatar = await savedItem(page.request, {
     url: "https://example.com/room-avatar",
     page: {
@@ -72,10 +76,6 @@ async function measureGrid(page: Page, thread: number) {
      update items set article_words=null where id=${String(avatar)};
      insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
   );
-  const rtl = await savedItem(page.request, {
-    url: "https://example.com/river-recording",
-    page: { title: "دفتر تسجيل النهر", author: "ليلى حسن", markdown: RECORDING_NOTES },
-  });
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
@@ -135,11 +135,6 @@ async function measureGrid(page: Page, thread: number) {
       if (images === "off") await keepGridHighlights(page, thread);
       await checkListedDigest(page, false);
     });
-    await page.setViewportSize({ width: 360, height: 900 });
-    await sequence(["compact", "comfortable"] as const, async (density) => {
-      await loadLayout({ layout: "list", style: "library", density, images: "off" });
-      await checkReadingTime(page, reading);
-    });
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
       const variants = (["compact", "comfortable"] as const).flatMap((density) =>
         (["on", "off"] as const).map((images) => ({ density, images })),
@@ -185,6 +180,11 @@ async function measureGrid(page: Page, thread: number) {
         });
         await expectPictureRequests(page, pictures, images, illustrated);
       });
+    });
+    await page.setViewportSize({ width: 360, height: 900 });
+    await sequence(["compact", "comfortable"] as const, async (density) => {
+      await loadLayout({ layout: "list", style: "library", density, images: "off" });
+      await checkReadingTime(page, reading);
     });
   } finally {
     page.off("request", record);
