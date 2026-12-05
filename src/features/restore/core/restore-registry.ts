@@ -131,7 +131,13 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
 
     if (found === undefined) throw new Error(`${name} has no column ${column}`);
 
-    return { name: column, cell: cellOf(found) };
+    return {
+      name: column,
+      cell:
+        found === schema.items.articleWords
+          ? z.number().int().positive().nullable()
+          : cellOf(found),
+    };
   });
 
   return {

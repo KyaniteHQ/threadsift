@@ -209,6 +209,12 @@ Migration 0021 creates an empty `instance_look` table. Existing rows in other ta
 - **Deploy window.** The previous build keeps appearance in the browser and ignores the new table. Once the new build serves requests, a signed-in browser can supply choices for missing rows.
 - **Rollback.** The previous build can run with the table present. To undo the schema as well, save any shared choices to keep, then execute `DROP TABLE instance_look` and `DELETE FROM d1_migrations WHERE name = '0021_instance_look.sql'` in one transaction. Removing the migration record lets the next update create the table again.
 
+### Article word counts
+
+Migration 0022 adds a nullable word count to the Item in place. The column carries its own CHECK so the migration generator can add it without copying the Items table. Existing rows have no count. Take a new Export after the update because a Restore checks the migration before it reads the rows.
+
+During the deploy window the previous build writes no count. If rolling back after the new build has saved counts, clear the counts before the old build serves writes. Otherwise it can keep a stale estimate when it replaces an Article’s text or fail the CHECK when it changes the Item to Other. A later refresh on the new build stores the count again.
+
 ### Names and variables
 
 - Names. `env.live` in the Worker configuration names the Worker `threadsift-live` (the top-level name plus `-live`), the D1 database `threadsift-live`, the Queue `threadsift-live-jobs` as producer and consumer, the bucket `threadsift-live-files` and the `AI` binding. An environment inherits `main`, `assets`, `triggers`, `limits` and `alias`, but not bindings or variables ([Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/), [configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)). It carries no `database_id`, because `wrangler d1 migrations apply --remote` looks the database up by `database_name` through the Cloudflare API. It sets `workers_dev` and inherits the top-level observability settings, including `redact_query_string`. The database and the Queue exist already. For a new Instance in another account, `pnpm run deploy --secrets-file <file>` creates the missing D1 database before migrations, and Wrangler creates the bucket and Queue during the deploy ([Cloudflare deploy button](cloudflare-deploy-button.md)).

@@ -42,6 +42,7 @@ export const LIST_CARD_COLUMNS = {
   tags: sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${digests.itemId})`.mapWith(
     (value: string) => TagNamesSchema.parse(JSON.parse(value)),
   ),
+  articleWords: items.articleWords,
   language: githubRepos.language,
   description: githubRepos.description,
   excerpt: sql<

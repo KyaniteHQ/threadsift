@@ -32,7 +32,7 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
 
 | Table | What it holds |
 |---|---|
-| `items` | One row per Item. `normalized_url` is the one unique identity (Item identity). |
+| `items` | One row per Item. An Article’s word count belongs to its saved post text. A refresh replaces them together. Older Articles keep an unknown count until a refresh supplies it. `normalized_url` is the one unique identity (Item identity). |
 | `item_aliases` | One row per short link that made or reached an Item (Short-link aliases). |
 | `github_repos` | One row per GitHub repository Item. `topics` are GitHub's, not Threadsift Topics or Tags. |
 | `threads` | One row per Item and content generation that has a Reddit or X thread. |

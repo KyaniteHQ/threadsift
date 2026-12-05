@@ -44,6 +44,7 @@ export const BACKUP_TABLES = {
       "topic_id",
       "read_state",
       "post_text_key",
+      "article_words",
       "x_note",
     ],
     leftOut: ["pending_digest", "added_by_token"],

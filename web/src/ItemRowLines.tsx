@@ -6,6 +6,8 @@ import { SavedTime } from "./SavedTime.tsx";
 import { Tags } from "./Tags.tsx";
 import { processingTitle, starsLabel } from "./text.ts";
 
+const WORDS_PER_MINUTE = 238;
+
 const UNBROKEN = /^\S+$/u;
 
 function Name({ text }: Readonly<{ text: string }>) {
@@ -23,6 +25,9 @@ export function Byline({ item, now, id }: Readonly<{ item: ListItem; now: number
     <p id={id} className="it-byline">
       {handle === "" ? null : <Name text={handle} />}
       <SavedTime savedAt={item.savedAt} now={now} />
+      {item.kind === "article" && item.articleWords !== null && (
+        <span>{String(Math.ceil(item.articleWords / WORDS_PER_MINUTE))} min read</span>
+      )}
       {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
       {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}
     </p>

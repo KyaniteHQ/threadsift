@@ -12,7 +12,15 @@ export type Settled = Pick<ItemRow, "fetch" | "xNote" | "reason"> &
   Partial<
     Pick<
       ItemRow,
-      "title" | "author" | "community" | "fetchedAt" | "source" | "kind" | "postText" | "postedAt"
+      | "title"
+      | "author"
+      | "community"
+      | "fetchedAt"
+      | "source"
+      | "kind"
+      | "postText"
+      | "postedAt"
+      | "articleWords"
     >
   >;
 
@@ -80,7 +88,13 @@ export function settle(fetched: Readonly<Concluded>, current: string | null, now
       fetchedAt: now,
     };
 
-    return content === null ? settled : { ...settled, ...contentFields(content) };
+    return content === null
+      ? settled
+      : {
+          ...settled,
+          ...contentFields(content),
+          articleWords: content.kind === "article" ? content.words : null,
+        };
   }
 
   const result = fetched.status;
