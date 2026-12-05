@@ -244,7 +244,7 @@ Each Paste carries a caller-sent Digest ([the v1 spec](../spec.md), Agent output
 
 ## X API probe
 
-`devenv tasks run x-api:probe` sends one named probe to the X API with the owner's Bearer token, and its requests can spend the owner's X credit. Only the owner runs it, by hand. No workflow runs it, no gate task runs it, and no core test or smoke check calls the X API. The task sets `wantedBy = [ ]` and has a namespace of its own, so only its own name, or the `x-api` prefix, selects it: another task run with `--mode after` or `--mode all`, or a prefix such as `live`, never starts it. Each probe answers a question that X's docs leave open:
+`devenv tasks run x-api:probe` sends one named probe to the X API with the owner's Bearer token, and its requests can spend the owner's X credit. Only the owner or the roadmap's orchestrator runs it, by hand, within the caps of [Spending](../../AGENTS.md#spending). No workflow runs it, no gate task runs it, and no core test or smoke check calls the X API. No other task pulls it in, and it has a namespace of its own, so only its own name, or the `x-api` prefix, selects it: another task run with `--mode after` or `--mode all`, or a prefix such as `live`, never starts it. Each probe answers a question that X's docs leave open:
 
 | Probe | Question | Requests |
 |---|---|---|
