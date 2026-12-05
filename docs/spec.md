@@ -414,7 +414,7 @@ All five kinds are built, each with its weekly check, Reject and Accept. [Propos
 | OpenRouter, by key or the Connect button | yes | yes | yes |
 | Anthropic, OpenAI or xAI API key | yes | yes | yes |
 | Any OpenAI-compatible URL (Ollama and others) | yes | yes, at a public HTTPS address | no |
-| Workers AI | no | yes | maybe |
+| Workers AI | no | yes | no |
 | Claude Code or Codex signed in in this container | yes, when the app finds the CLI | no | no |
 | Grok Bot (the owner's plan runs every AI task: Digests, Topic overviews, Related Items, Proposals) | yes | yes | yes |
 | Sign in with ChatGPT | later | later | only after OpenAI approves it |
@@ -539,8 +539,8 @@ The Daily budget counts new Items, which can use Provider calls or X credit. Del
 
 ## Hosted product (after the first release)
 
-- AI comes from API keys, OpenRouter's Connect, Workers AI or the user's Grok Bot. There is no Claude plan login. Sign in with ChatGPT and an xAI plan login come only after the vendor says they are allowed.
-- Reddit Items are Link-only, plus what the user's Extension sends, with no archive fill and no account option, until Reddit gives written consent for a paid service.
+- AI comes from API keys, OpenRouter's Connect or the user's Grok Bot. Workers AI would bill the operator's Cloudflare account, so it is not offered. There is no Claude plan login. Sign in with ChatGPT and an xAI plan login come only after the vendor says they are allowed.
+- Reddit Items are Link-only Items, with no thread kept from the Extension, no archive fill and no account option, until Reddit gives written consent for a paid service, because Reddit's Developer Terms make no exception for content that a user's own browser sends.
 - X Items are Link-only Items. X has published no answer on whether a Digest must go when its post is deleted, whether a shown post needs a lookup first, or how many end users pay-per-use allows ([Decisions and evidence](architecture/decisions-and-evidence.md#x-developer-terms)).
 - The price is not decided ([Decisions and evidence](architecture/decisions-and-evidence.md), The hosted product).
 

@@ -42,7 +42,7 @@ Use these exact terms in code, docs and issues.
 
 ## Issues
 
-Work is tracked in GitHub issues on `kyanitehq/threadsift` (use `gh`). The `ready-for-agent` label marks an issue an agent can pick up as written.
+Future work is the ordered list in [the roadmap](roadmap.md). An issue on `kyanitehq/threadsift` (use `gh`) exists only for a roadmap item the owner gave one, and for Renovate's Dependency Dashboard (#5). The `ready-for-agent` label marks an issue an agent can pick up as written.
 
 ## Spending
 
