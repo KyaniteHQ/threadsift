@@ -7,7 +7,7 @@ import { baseOf, replaceMedia, retainedVideos } from "../contract/article-media.
 import { collapsed } from "../contract/format.ts";
 import { MAX_ARTICLE_DEPTH, MAX_ARTICLE_IMAGES, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
-import { projectText } from "../contract/text-projection.ts";
+import { articleWordCount } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
 import { PageUnreadable } from "./page-unreadable.ts";
 
@@ -27,10 +27,6 @@ const PublishedSchema = z.union([
   z.iso.datetime({ offset: true }).transform((value) => Date.parse(value)),
   z.iso.date().transform((value) => Date.parse(`${value}T00:00:00Z`)),
 ]);
-
-const CJK_SCRIPTS = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}";
-
-const WORDS = new RegExp(`[${CJK_SCRIPTS}]|[^\\s${CJK_SCRIPTS}]+`, "gu");
 
 const refuseRequests: typeof globalThis.fetch = () =>
   Promise.reject(new Error("an extractor may not make requests"));
@@ -129,10 +125,6 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
   });
 }
 
-function wordsIn(text: string): number {
-  return text.match(WORDS)?.length ?? 0;
-}
-
 export function readSuppliedPage(page: SuppliedPage): ArticleReading {
   const linked = (page.videos ?? []).flatMap((video) => {
     const url = URL.parse(video)?.href;
@@ -146,7 +138,7 @@ export function readSuppliedPage(page: SuppliedPage): ArticleReading {
     title: collapsed(page.title),
     author: page.author ?? "",
     postText,
-    words: wordsIn(projectText(postText)),
+    words: articleWordCount(postText),
     postedAt: postedAtOf(page.published ?? ""),
     linked,
   });

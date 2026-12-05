@@ -1,8 +1,17 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  customType,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
 import {
+  ARTICLE_KIND,
   FAILURE_REASONS,
   KINDS,
   READ_STATES,
@@ -12,6 +21,11 @@ import {
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { caseOf, listed } from "./schema-checks.ts";
+
+const articleWordCount = customType<{ data: number; driverData: number }>({
+  dataType: () =>
+    `integer constraint items_article_words_check check (article_words is null or (kind = '${ARTICLE_KIND}' and typeof(article_words) = 'integer' and article_words > 0))`,
+});
 
 export const items = sqliteTable(
   "items",
@@ -25,6 +39,7 @@ export const items = sqliteTable(
     title: text("title"),
     author: text("author"),
     community: text("community"),
+    articleWords: articleWordCount("article_words"),
     postText: text("post_text"),
     postTextKey: text("post_text_key"),
     postedAt: integer("posted_at"),

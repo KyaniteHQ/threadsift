@@ -4,7 +4,7 @@ import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { SavedTime } from "./SavedTime.tsx";
 import { Tags } from "./Tags.tsx";
-import { processingTitle, starsLabel } from "./text.ts";
+import { processingTitle, readingTimeLabel, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
 
@@ -23,6 +23,7 @@ export function Byline({ item, now, id }: Readonly<{ item: ListItem; now: number
     <p id={id} className="it-byline">
       {handle === "" ? null : <Name text={handle} />}
       <SavedTime savedAt={item.savedAt} now={now} />
+      {item.articleWords === null ? null : <span>{readingTimeLabel(item.articleWords)}</span>}
       {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
       {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}
     </p>

@@ -6,7 +6,12 @@ import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { FILE_ROUTE } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { checkGridCovers, checkListedDigest, seedGridCovers } from "./grid-covers.ts";
+import {
+  checkGridCovers,
+  checkListedDigest,
+  checkReadingTime,
+  seedGridCovers,
+} from "./grid-covers.ts";
 import {
   clearGridHighlights,
   keepGridHighlights,
@@ -49,6 +54,10 @@ export async function gridRows(page: Page): Promise<void> {
 async function measureGrid(page: Page, thread: number) {
   const logo = await storedPng(page, 600, 160);
   const screenshot = await storedPng(page, 180, 601);
+  const rtl = await savedItem(page.request, {
+    url: "https://example.com/river-recording",
+    page: { title: "دفتر تسجيل النهر", author: "ليلى حسن", markdown: RECORDING_NOTES },
+  });
   const avatar = await savedItem(page.request, {
     url: "https://example.com/room-avatar",
     page: {
@@ -63,7 +72,8 @@ async function measureGrid(page: Page, thread: number) {
   await expect.poll(async () => (await itemStatus(page.request, social)).image).not.toBeNull();
   const repo = "https://github.com/recording-tools/room-logo";
   await runOnDatabase(
-    `update items set source='github', kind='github-repo', original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
+    `update items set source='github', kind='github-repo', article_words=null, original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
+     update items set article_words=null where id=${String(avatar)};
      insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
   );
   const failed = await savedItem(page.request, {
@@ -111,6 +121,7 @@ async function measureGrid(page: Page, thread: number) {
     await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
     return pictures;
   };
+  const reading = { illustrated, unknown: avatar, rtl, thread };
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
@@ -153,6 +164,8 @@ async function measureGrid(page: Page, thread: number) {
           const { width, bands } = viewport;
           await page.setViewportSize({ width, height: 900 });
           await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
+          if (width === 360 && style === "library" && images === "off")
+            await checkReadingTime(page, reading);
           await checkListedDigest(page, images === "off");
           const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,
@@ -167,6 +180,11 @@ async function measureGrid(page: Page, thread: number) {
         });
         await expectPictureRequests(page, pictures, images, illustrated);
       });
+    });
+    await page.setViewportSize({ width: 360, height: 900 });
+    await sequence(["compact", "comfortable"] as const, async (density) => {
+      await loadLayout({ layout: "list", style: "library", density, images: "off" });
+      await checkReadingTime(page, reading);
     });
   } finally {
     page.off("request", record);

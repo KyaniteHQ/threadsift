@@ -28,7 +28,7 @@ export function postTextRows(
     const owner = String(item.data.id);
     const replacement = keys.get(owner) ?? null;
     return isItemFile(item.data.post_text_key, "post-text", owner) && replacement !== null
-      ? { ...row, post_text_key: replacement }
+      ? { ...row, post_text_key: replacement, article_words: null }
       : row;
   });
 }

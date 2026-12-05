@@ -1,0 +1,1 @@
+ALTER TABLE `items` ADD `article_words` integer constraint items_article_words_check check (article_words is null or (kind = 'article' and typeof(article_words) = 'integer' and article_words > 0));

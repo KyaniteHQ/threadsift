@@ -1,11 +1,13 @@
 export const SOURCES = ["reddit", "x", "github", "article", "other"] as const;
 
+export const ARTICLE_KIND = "article";
+
 export const KINDS = [
   "reddit-post",
   "reddit-comment",
   "x-post",
   "github-repo",
-  "article",
+  ARTICLE_KIND,
   "link",
 ] as const;
 
@@ -46,6 +48,6 @@ export const SOURCE_OF_KIND: Readonly<Record<Kind, Source>> = {
   "reddit-comment": "reddit",
   "x-post": "x",
   "github-repo": "github",
-  article: "article",
+  [ARTICLE_KIND]: "article",
   link: "other",
 };

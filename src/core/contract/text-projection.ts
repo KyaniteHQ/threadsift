@@ -283,3 +283,11 @@ export function projectTree(root: Readonly<HastNode>): Projection {
 export function projectText(markdown: string): string {
   return textOf(cellsIn(PROCESSOR.runSync(PROCESSOR.parse(markdown))));
 }
+
+const CJK_SCRIPTS = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}";
+
+const WORDS = new RegExp(`[${CJK_SCRIPTS}]|[^\\s${CJK_SCRIPTS}]+`, "gu");
+
+export function articleWordCount(markdown: string): number {
+  return projectText(markdown).match(WORDS)?.length ?? 0;
+}
