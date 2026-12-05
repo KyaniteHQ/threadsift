@@ -69,8 +69,6 @@ const ARTICLE = {
   sentence: SENTENCE,
 };
 
-const SMOKE_TIMEOUT_MS = 240_000;
-
 function cardTitle(page: Page, title: string): Locator {
   return page.locator(".ps-title").and(page.getByText(title, { exact: true }));
 }
@@ -92,8 +90,6 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   page,
   browser,
 }) => {
-  test.setTimeout(SMOKE_TIMEOUT_MS);
-
   const expectNoCspViolations = await watchContext(page.context());
 
   await test.step("every answer tells search engines not to list the Instance, and the app page carries its security headers on / and on a deep address", () =>
