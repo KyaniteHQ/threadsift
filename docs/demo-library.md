@@ -1,6 +1,6 @@
 # Demo library
 
-The public demo starts with an empty library. The owner chooses each link and approves the seeded library in the pull request before its address becomes public.
+The public demo starts with an empty library. The owner chooses each link and approves the list in its pull request, and looks at the seeded Items before the demo's address becomes public.
 
 ## Which links qualify
 
