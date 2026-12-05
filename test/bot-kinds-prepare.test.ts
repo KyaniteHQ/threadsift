@@ -82,8 +82,8 @@ async function xItems(instance: Instance, pasted: readonly Pasted[]): Promise<nu
   return ids;
 }
 
-function markedXApi(instance: Instance, read: boolean): void {
-  instance.database.exec("update threads set x_api_read = ?", read ? 1 : 0);
+function markedXApi(instance: Instance): void {
+  instance.database.exec("update threads set x_api_read = 1");
 }
 
 async function ranJob(instance: Instance, kind: OwnedJobKind, itemId: number) {
@@ -121,7 +121,7 @@ describe("what a kind does when there is nothing to ask the bot", () => {
   });
 });
 
-describe("a kind whose input holds only Items read through the X API asks the Provider nothing and ends", () => {
+describe("a kind whose input holds only Items read through the X API asks the Provider", () => {
   for (const xCase of X_API_CASES) {
     it(xCase.kind, async () => {
       const instance = await botInstance();
@@ -131,21 +131,12 @@ describe("a kind whose input holds only Items read through the X API asks the Pr
         const owner = ids.at(-1) ?? 0;
 
         await selectGrokBot(instance);
-        markedXApi(instance, true);
+        markedXApi(instance);
         retireTasks(instance);
 
         const marked = await ranJob(instance, xCase.kind, owner);
 
-        assert.deepEqual(
-          [jobRow(instance, marked).state, taskRows(instance, "job_id = ?", marked).length],
-          ["done", 0],
-        );
-
-        markedXApi(instance, false);
-
-        const control = await ranJob(instance, xCase.kind, owner);
-
-        assert.equal(taskRows(instance, "job_id = ?", control).length, 1);
+        assert.equal(taskRows(instance, "job_id = ?", marked).length, 1);
       } finally {
         await instance.close();
       }
@@ -153,8 +144,8 @@ describe("a kind whose input holds only Items read through the X API asks the Pr
   }
 });
 
-describe("a Digest of another Item carries no Topic or Tag name that only Items read through the X API use", () => {
-  it("leaves out the names while the Items are marked, and sends them once the mark is gone", async () => {
+describe("a Digest of another Item carries the Topic and Tag names that only Items read through the X API use", () => {
+  it("sends the names while the Items are marked", async () => {
     const instance = await botInstance();
     const SentSchema = z.object({ inputs: z.string(), context: z.string().nullable() });
     const sentText = (jobId: number) =>
@@ -168,21 +159,12 @@ describe("a Digest of another Item carries no Topic or Tag name that only Items 
       const article = await paste(instance, "article", { title: "Article", noDigest: true });
 
       await selectGrokBot(instance);
-      markedXApi(instance, true);
+      markedXApi(instance);
 
-      const marked = sentText(await ranJob(instance, "digest", article));
-
-      markedXApi(instance, false);
-      retireTasks(instance);
-
-      const control = sentText(await ranJob(instance, "digest", article));
+      const sent = sentText(await ranJob(instance, "digest", article));
 
       assert.deepEqual(
-        [marked.includes("Zephyr lattices"), marked.includes("zephyrtag"), marked.length > 0],
-        [false, false, true],
-      );
-      assert.deepEqual(
-        [control.includes("Zephyr lattices"), control.includes("zephyrtag")],
+        [sent.includes("Zephyr lattices"), sent.includes("zephyrtag")],
         [true, true],
       );
     } finally {

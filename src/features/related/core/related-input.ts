@@ -6,7 +6,7 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   type StoredDigest,
-  providerDigests,
+  allStoredDigests,
   readStoredDigest,
   unchangedDigests,
 } from "../../../core/kernel/digest-stored.ts";
@@ -103,7 +103,7 @@ function readableCandidate(row: Readonly<StoredDigest>) {
 }
 
 export async function readPick(db: Database, itemId: number): Promise<PickRead> {
-  const [row] = await providerDigests(db, [itemId]);
+  const [row] = await allStoredDigests(db, [itemId]);
 
   if (row === undefined) return { kind: "absent" };
 
@@ -122,7 +122,7 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
 
   const ids = await candidateIds(db, itemId, relatedTerms(source));
 
-  const rows = ids.length === 0 ? [] : await providerDigests(db, ids);
+  const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
 
   const byId = new Map(rows.map((each) => [each.itemId, each]));
 

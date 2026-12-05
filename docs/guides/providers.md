@@ -191,7 +191,7 @@ The comparison tool runs the same Digest task through several Providers and reco
 
 Workers AI bills by use. Leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset in a comparison run, so that the `workers-ai` row records `workers-ai-credentials-missing` and no call is sent. No comparison run calls Workers AI, the owner's included.
 
-1. Choose the Items to compare from the owner's library. The tool accepts one or more Items. An Item whose thread came through the X API is skipped as `provider-may-not-read` while the constant `X_API_PROVIDER_DIGESTS` is `false`, because no text read through the X API goes to a Provider. Put their numeric Item ids, or their original or normalized URLs, in a JSON array outside every git checkout.
+1. Choose the Items to compare from the owner's library. The tool accepts one or more Items. Put their numeric Item ids, or their original or normalized URLs, in a JSON array outside every git checkout.
 2. Make an output folder outside every git checkout, and keep the Item list there as `items.json`. Capture the inputs from the container's SQLite database, with read access to the data volume:
 
    ```sh

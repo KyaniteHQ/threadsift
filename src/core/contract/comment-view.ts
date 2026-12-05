@@ -5,14 +5,7 @@ import type { DigestOutcome } from "./item-contract.ts";
 import type { COMMENT_KINDS } from "./reddit-contract.ts";
 import { WholeCount } from "./whole-count.ts";
 
-const UnfilteredCauseSchema = z.enum([
-  "pending",
-  "failed",
-  "no-provider",
-  "not-run",
-  "older",
-  "x-api-read",
-]);
+const UnfilteredCauseSchema = z.enum(["pending", "failed", "no-provider", "not-run", "older"]);
 
 export type UnfilteredCause = z.infer<typeof UnfilteredCauseSchema>;
 
@@ -36,7 +29,7 @@ const ViewSchema = z.discriminatedUnion("filter", [
     })
     .refine((view) => {
       if (view.action === undefined) return true;
-      if (view.cause === "pending" || view.cause === "x-api-read") return false;
+      if (view.cause === "pending") return false;
       if (view.cause === "not-run") return view.action === "digest";
       return view.cause !== "no-provider" || view.action === "provider";
     }),
@@ -82,7 +75,6 @@ export interface ThreadReport {
     readonly stored: boolean;
     readonly provider: boolean;
     readonly eligible: boolean;
-    readonly providerMayRead: boolean;
   };
 }
 
@@ -96,10 +88,8 @@ export const NO_COMMENTS: CommentsView = {
 };
 
 function causeOf(digest: Readonly<ThreadReport["digest"]>): UnfilteredCause {
-  const { outcome, stored, provider, providerMayRead } = digest;
+  const { outcome, stored, provider } = digest;
   if (outcome !== "none") return outcome;
-
-  if (!providerMayRead) return "x-api-read";
 
   if (stored) return "older";
 
@@ -227,7 +217,7 @@ function viewOf(
     case "unfiltered": {
       const cause = causeOf(digest);
       const view = { filter: standing, cause, count: countOf(standing, counts) } as const;
-      if (!digest.eligible || !digest.providerMayRead || cause === "pending") return view;
+      if (!digest.eligible || cause === "pending") return view;
       return { ...view, action: digest.provider ? "digest" : "provider" };
     }
     default:
