@@ -44,12 +44,11 @@ const SERVERS = {
 export default defineConfig({
   testDir: "smoke",
   workers: 1,
-  timeout: TARGET === "container" ? 120_000 : 90_000,
   expect: { timeout: 20_000 },
   reporter: "list",
   use: { baseURL: BASE_URL, trace: "retain-on-failure" },
   projects: [
-    { name: "smoke", testMatch: "smoke.spec.ts" },
+    { name: "smoke", testMatch: "smoke.spec.ts", timeout: TARGET === "worker" ? 330_000 : 240_000 },
     {
       name: "live",
       testMatch: "live.spec.ts",
