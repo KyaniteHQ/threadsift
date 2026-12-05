@@ -87,4 +87,9 @@ The remaining headings give each link's expected Topic. The repository archive f
 
 ## The owner's own posts and writing
 
-The owner adds their own X posts and writing here.
+The owner wrote each post below on their own X account. Neither is a reply, and neither quotes another post.
+
+| Link | Source | Rights |
+|---|---|---|
+| [Secure Boot with NixOS beside Windows](https://x.com/orcsrise/status/2120951899411111936) | X | The owner's own post |
+| [I Built a Free Gemini 3 Pro 4K Image Studio](https://x.com/orcsrise/status/2021688219184538011) | X | The owner's own post, an X Article |
