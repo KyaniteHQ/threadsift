@@ -1,7 +1,6 @@
-import { and, count, eq, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { providerMayRead } from "../../../core/kernel/digest-source.ts";
 import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { SentSubject, TagSubject, TopicSubject } from "./proposal-sent.ts";
@@ -47,7 +46,7 @@ export const TOPICS_OF_TAG: SentNames<TagSubject> = {
         .from(itemTags)
         .innerJoin(items, eq(items.id, itemTags.itemId))
         .innerJoin(topics, eq(topics.id, items.topicId))
-        .where(and(among(itemTags.tagId, ids), providerMayRead(items.id)))
+        .where(among(itemTags.tagId, ids))
         .groupBy(itemTags.tagId, topics.id),
     ),
   subject: (base, names) => ({ ...base, topics: names }),
@@ -66,7 +65,7 @@ export const TAGS_OF_TOPIC: SentNames<TopicSubject> = {
         .from(items)
         .innerJoin(itemTags, eq(itemTags.itemId, items.id))
         .innerJoin(tags, eq(tags.id, itemTags.tagId))
-        .where(and(among(items.topicId, ids), providerMayRead(items.id)))
+        .where(among(items.topicId, ids))
         .groupBy(items.topicId, tags.id),
     ),
   subject: (base, names) => ({ ...base, tags: names }),

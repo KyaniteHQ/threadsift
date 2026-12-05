@@ -68,8 +68,6 @@ export const UNFILTERED_NOTES = {
   "no-provider": "Showing comments without a digest. Save a provider so one can be made.",
   "not-run": "Showing comments without a digest. No run is queued.",
   older: "Showing comments without the digest. It used earlier text.",
-  "x-api-read":
-    "Showing comments without a digest. This item was read through the X API. Threadsift doesn’t send these items to a provider for a digest.",
 } as const satisfies Record<UnfilteredCause, string>;
 
 export const ALL_REMOVED =

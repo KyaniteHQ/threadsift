@@ -92,7 +92,7 @@ describe("the Reader does not say that no Provider is saved once the Grok Bot is
   });
 });
 
-describe("the Reader says no Digest will filter an Item read through the X API", () => {
+describe("the Reader names the same cause for an Item read through the X API as for any other", () => {
   let instance: Instance;
 
   before(async () => {
@@ -101,7 +101,7 @@ describe("the Reader says no Digest will filter an Item read through the X API",
 
   after(() => instance.close());
 
-  it("names 'x-api-read' in place of 'no-provider', and keeps it once the Grok Bot is the Provider", async () => {
+  it("names 'no-provider' with no Provider, and 'pending' once the Grok Bot is the Provider", async () => {
     const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
       url: X_LINK,
       content: JSON.stringify(authored()),
@@ -112,12 +112,12 @@ describe("the Reader says no Digest will filter an Item read through the X API",
     assert.equal(causeOf(await view(item.id)), "no-provider");
 
     instance.database.exec("update threads set x_api_read = 1");
-    assert.equal(causeOf(await view(item.id)), "x-api-read");
+    assert.equal(causeOf(await view(item.id)), "no-provider");
 
     const chosen = await chooseGrokBot(instance);
 
     assert.equal(chosen.status, 200, chosen.body);
-    assert.equal(causeOf(await view(item.id)), "x-api-read");
+    assert.equal(causeOf(await view(item.id)), "pending");
   });
 });
 

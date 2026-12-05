@@ -9,8 +9,6 @@ export const X_API_ORIGIN = "https://api.x.com";
 
 export const X_API_PROBLEMS = `${X_API_ORIGIN}/2/problems/`;
 
-export const X_API_PROVIDER_DIGESTS = false;
-
 export const MICROS_PER_USD = 1_000_000;
 
 export const X_API_POST_MICROS = 5000;

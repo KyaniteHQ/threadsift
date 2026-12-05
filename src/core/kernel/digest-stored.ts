@@ -4,7 +4,7 @@ import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
-import { hasDigestSource, providerMayRead } from "./digest-source.ts";
+import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
 import { digests, items, topics } from "./schema.ts";
 import { among } from "./sql-expressions.ts";
@@ -81,7 +81,7 @@ export function unchangedDigests(reads: readonly DigestRead[]): SQL {
   return sql`select json_extract(seen.value, '$.id') from json_each(${JSON.stringify(reads)}) as seen where ${seenIs(digests.taskId, "task")} and ${seenIs(storedTags, "tags")} and (json_type(seen.value, '$.topic') is null or ${seenIs(digests.topic, "topic")})`;
 }
 
-function digestRows(db: Database, where: SQL) {
+export function allStoredDigests(db: Database, itemIds: readonly number[]) {
   return db
     .select({
       itemId: digests.itemId,
@@ -91,18 +91,7 @@ function digestRows(db: Database, where: SQL) {
       topic: digests.topic,
     })
     .from(digests)
-    .where(where);
-}
-
-export function allStoredDigests(db: Database, itemIds: readonly number[]) {
-  return digestRows(db, among(digests.itemId, itemIds));
-}
-
-export function providerDigests(db: Database, itemIds: readonly number[]) {
-  return digestRows(
-    db,
-    sql`${among(digests.itemId, itemIds)} and ${providerMayRead(digests.itemId)}`,
-  );
+    .where(among(digests.itemId, itemIds));
 }
 
 export type StoredDigest = Awaited<ReturnType<typeof allStoredDigests>>[number];
