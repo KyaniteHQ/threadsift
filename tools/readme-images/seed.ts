@@ -3,6 +3,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { catalogKey } from "../../src/core/contract/catalog-key.ts";
+import {
+  ItemDetailResponseSchema,
+  SavedItemResponseSchema,
+} from "../../src/core/contract/item-route-wire.ts";
 import type { Instance } from "./instance.ts";
 import { ARTICLE_ITEMS, NOTES } from "./library-articles.ts";
 import { REDDIT_ITEMS } from "./library-reddit.ts";
@@ -38,18 +42,17 @@ export const ITEMS: readonly SeedItem[] = NEWEST_FIRST.toReversed().flatMap((key
   LIBRARY.filter((item) => item.key === key),
 );
 
-const ItemSchema = z.object({ item: z.object({ id: z.number(), status: z.string() }) });
-
-const DetailSchema = z.object({
-  item: z.object({ status: z.string(), related: z.array(z.unknown()) }),
-});
-
 const TopicSchema = z.object({
   topic: z.object({ itemCount: z.number() }),
   overview: z.object({ state: z.string(), text: z.string().nullable(), builtFrom: z.number() }),
 });
 
 export type Ids = Readonly<Record<string, number>>;
+
+async function itemDetail(instance: Readonly<Instance>, id: number) {
+  return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/items/${String(id)}`))
+    .item;
+}
 
 async function pasteAll(rig: Readonly<Rig>, instance: Readonly<Instance>): Promise<Ids> {
   const ids: Record<string, number> = {};
@@ -65,9 +68,18 @@ async function pasteAll(rig: Readonly<Rig>, instance: Readonly<Instance>): Promi
       content,
       page: page === undefined ? undefined : { ...page, markdown: art + page.markdown },
     };
-    const saved = ItemSchema.parse(await instance.send("POST", "/api/items", body));
+    const saved = SavedItemResponseSchema.parse(await instance.send("POST", "/api/items", body));
 
     ids[key] = saved.item.id;
+    await until(
+      async () => {
+        const item = await itemDetail(instance, saved.item.id);
+
+        return item.status === "ready" && item.digest !== null;
+      },
+      Date.now() + WIKI_WAIT_MS,
+      `the published Digest for ${key}`,
+    );
   });
 
   return ids;
@@ -75,20 +87,9 @@ async function pasteAll(rig: Readonly<Rig>, instance: Readonly<Instance>): Promi
 
 async function until(done: () => Promise<boolean>, deadline: number, what: string): Promise<void> {
   if (await done()) return;
-  if (Date.now() > deadline) throw new Error(`${what} were not ready in time.`);
+  if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}.`);
   await delay(POLL_MS);
   await until(done, deadline, what);
-}
-
-async function itemsReady(instance: Readonly<Instance>, ids: Ids): Promise<boolean> {
-  const states = await Promise.all(
-    Object.values(ids).map(
-      async (id) =>
-        DetailSchema.parse(await instance.send("GET", `/api/items/${String(id)}`)).item.status,
-    ),
-  );
-
-  return states.every((state) => state === "ready");
 }
 
 async function overviewsWritten(instance: Readonly<Instance>): Promise<boolean> {
@@ -106,16 +107,22 @@ async function overviewsWritten(instance: Readonly<Instance>): Promise<boolean> 
 }
 
 async function relatedPicked(instance: Readonly<Instance>, ids: Ids): Promise<boolean> {
-  const [, ...laterItems] = ITEMS;
-  const picks = await Promise.all(
-    laterItems.map(
-      async ({ key }) =>
-        DetailSchema.parse(await instance.send("GET", `/api/items/${String(ids[key])}`)).item
-          .related,
-    ),
+  const [, ...laterItems] = Object.entries(ids);
+  const picked = await Promise.all(
+    laterItems.map(async ([key, id]) => {
+      const { related } = await itemDetail(instance, id);
+
+      if (key !== "four-bay") return related.length > 0;
+      const expected = [ids["backups"], ids["ups"]];
+
+      return (
+        related.length === expected.length &&
+        expected.every((expectedId) => related.some((pick) => pick.id === expectedId))
+      );
+    }),
   );
 
-  return picks.every((related) => related.length > 0);
+  return picked.every(Boolean);
 }
 
 export async function seedLibrary(
@@ -132,7 +139,6 @@ export async function seedLibrary(
   const ids = await pasteAll(rig, instance);
   const deadline = Date.now() + WIKI_WAIT_MS;
 
-  await until(() => itemsReady(instance, ids), deadline, "The seeded Items");
   await sequence(
     ITEMS.filter(({ read }) => read === true),
     async ({ key }) => {
@@ -144,8 +150,8 @@ export async function seedLibrary(
   await sequence([...NOTES], async ([key, body]) => {
     await instance.send("PUT", `/api/items/${String(ids[key])}/note`, { body, revision: 0 });
   });
-  await until(() => overviewsWritten(instance), deadline, "The Topic overviews");
-  await until(() => relatedPicked(instance, ids), deadline, "The Related Items");
+  await until(() => overviewsWritten(instance), deadline, "the Topic overviews");
+  await until(() => relatedPicked(instance, ids), deadline, "the Related Items");
 
   return ids;
 }

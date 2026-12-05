@@ -19,6 +19,7 @@ await inScratch("threadsift-readme-images-", async (scratch, held) => {
 
   mkdirSync(out);
   await produce(ROOT, scratch, out, held);
+  requireDaysInYear();
   mkdirSync(ASSETS, { recursive: true });
   for (const name of readdirSync(out)) copyFileSync(join(out, name), join(ASSETS, name));
 });
