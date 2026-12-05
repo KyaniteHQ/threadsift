@@ -1,4 +1,4 @@
-import { type FocusEvent, useState } from "react";
+import { type FocusEvent, useId, useState } from "react";
 
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { Icon } from "./Icon.tsx";
@@ -68,6 +68,20 @@ function Actions({
   );
 }
 
+function CardTitle({ face, id }: Readonly<{ face: Face; id: string }>) {
+  return (
+    <p className="ps-head">
+      <Icon
+        name={face.icon}
+        className={face.icon === "spin" ? `ic ${face.tone} spin` : `ic ${face.tone}`}
+      />
+      <span id={id} className="ps-title" aria-hidden="true">
+        {face.title}
+      </span>
+    </p>
+  );
+}
+
 export function PasteCard({
   url,
   face,
@@ -87,18 +101,18 @@ export function PasteCard({
   retry: () => void;
   open: () => void;
 }>) {
+  const titleId = useId();
   const { held, handlers } = useHeld();
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
 
   return (
-    <div className="ps paste-card" tabIndex={modal ? -1 : undefined} {...handlers}>
-      <p className="ps-head">
-        <Icon
-          name={face.icon}
-          className={face.icon === "spin" ? `ic ${face.tone} spin` : `ic ${face.tone}`}
-        />
-        <span className="ps-title">{face.title}</span>
-      </p>
+    <fieldset
+      aria-labelledby={titleId}
+      className="ps paste-card"
+      tabIndex={modal ? -1 : undefined}
+      {...handlers}
+    >
+      <CardTitle face={face} id={titleId} />
       {face.itemTitle === null ? null : <p className="ps-item">{face.itemTitle}</p>}
       {url === "" ? null : <p className="ps-url">{shownUrl(url)}</p>}
       {face.wait === null ? null : (
@@ -108,6 +122,6 @@ export function PasteCard({
       )}
       {face.wait !== null || face.note === null ? null : <p className="ps-sub">{face.note}</p>}
       <Actions actions={face.actions} dismiss={dismiss} retry={retry} open={open} />
-    </div>
+    </fieldset>
   );
 }

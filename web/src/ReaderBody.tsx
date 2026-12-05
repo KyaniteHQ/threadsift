@@ -87,7 +87,9 @@ export function ReaderBody({
 export function ReaderLoading() {
   return (
     <>
-      <span className="rd-note rd-loading">{READER_LOADING}</span>
+      <span className="rd-note rd-loading" aria-hidden="true">
+        {READER_LOADING}
+      </span>
       <SettledAnnouncement text={READER_LOADING} />
     </>
   );

@@ -102,12 +102,7 @@ export function Sheet({
   return (
     <div className="reader-surface">
       <div className="reader-surface" ref={modal ? undefined : attach} />
-      <dialog
-        ref={dialog}
-        className="sheet"
-        aria-labelledby={modal ? titleId : undefined}
-        aria-describedby={modal ? `${titleId}-meta` : undefined}
-      >
+      <dialog ref={dialog} className="sheet" aria-labelledby={modal ? titleId : undefined}>
         <div className="reader-surface" ref={modal ? attach : undefined} />
         {modal ? (
           <>
