@@ -141,4 +141,4 @@ The [architecture status table](docs/architecture.md) lists the parts still in d
 
 Copyright (C) 2026 Kyanite Labs.
 
-Threadsift is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See the [license text](LICENSE). Outside contributors sign the [Threadsift contributor licence agreement](CLA.md) using the instructions in their pull request.
+Threadsift is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See the [license text](LICENSE). Only collaborators can open a pull request. A collaborator other than the owner signs the [Threadsift contributor licence agreement](CLA.md) using the instructions in their pull request.

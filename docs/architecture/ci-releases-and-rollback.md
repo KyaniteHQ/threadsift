@@ -110,6 +110,8 @@ The setup action installs Nix and the `devenv` CLI, and caches the pnpm store an
 
 The CLA workflow uses `pull_request_target` and `issue_comment` to write to the base repository for fork pull requests. It uses temporary GitHub tokens and performs no checkout.
 
+The repository lets only collaborators open a pull request: `gh api repos/KyaniteHQ/threadsift --jq .pull_request_creation_policy` prints `collaborators_only`. The workflow checks a collaborator who is neither the owner nor `renovate[bot]`, and every author once the setting is `all` again.
+
 - The owner and `renovate[bot]` are exempt. Every other pull request needs its author's signature, and the action checks the commit authors it sees. An author with no commit attributed to their account must add one to sign.
 - The author's signature covers co-authored work they submit under section 7 of the agreement.
 - The action reads at most 100 commits, and the workflow rejects a pull request with more. Squash it first.

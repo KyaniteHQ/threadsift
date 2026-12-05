@@ -44,7 +44,7 @@ Threadsift has two aims:
 
 ## Product
 
-- **Name and licence.** The product is Threadsift. The licence is AGPL-3.0-only. The required CLA check verifies that outside contributors have signed the contributor licence agreement.
+- **Name and licence.** The product is Threadsift. The licence is AGPL-3.0-only. Only collaborators can open a pull request, and the required CLA check verifies that each author other than the owner and `renovate[bot]` has signed the contributor licence agreement.
 - **App type.** A public web app with an owner login. Each connected agent gets its own token. The app needs a public HTTPS address so that Grok Bot can reach it.
 - **Static files.** The container sends the document security policy on every page. Browsers can cache hashed assets as immutable and must revalidate other static files ([Web app](architecture/web-app.md#caching-and-headers)).
 - **Search engines.** Every answer of an Instance, on both install targets, carries `X-Robots-Tag: noindex, nofollow`, so a search engine does not list the Instance's address. The one exception is the 400 that the container's Node server writes for a request it cannot parse as HTTP. The Instance answers 404 for `/robots.txt`, because a crawler that `robots.txt` keeps out never fetches a page and never reads its `noindex` rule ([HTTP interfaces](architecture/http-interfaces.md), Search engines). On Cloudflare the platform can answer `/robots.txt` before the Worker runs: a domain on the Free plan with no `robots.txt` of its own gets Cloudflare's Content Signals Policy, a file of comments that holds no rule ([Cloudflare docs, Managed robots.txt](https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/)).
