@@ -211,9 +211,11 @@ Migration 0021 creates an empty `instance_look` table. Existing rows in other ta
 
 ### Article word counts
 
-Migration 0022 adds a nullable word count to the Item in place. The column carries its own CHECK so the migration generator can add it without copying the Items table. Existing rows have no count. Take a new Export after the update because a Restore checks the migration before it reads the rows.
+Migration 0022 adds a nullable word count to each Item. Drizzle Kit adds the column in place. Existing Items keep an unknown count until a fetch stores Article text.
 
-During the deploy window the previous build writes no count. If rolling back after the new build has saved counts, clear the counts before the old build serves writes. Otherwise it can keep a stale estimate when it replaces an Article’s text or fail the CHECK when it changes the Item to Other. A later refresh on the new build stores the count again.
+- **A Restore that runs.** Finish any Restore or cancellation undo before updating. A running phase that checks the release ends `failed` with `other-release` when the migration changes. Its rows stay and Paste remains blocked until you cancel the Restore. Take a new Export afterwards.
+- **Deploy window.** The previous build writes no count. Once the new build starts saving counts, an older writer can leave a stale count when it replaces the text or fail the CHECK when it changes an Article to Other.
+- **Rollback.** Stop all writers, including fetch jobs. To revert the schema, run `ALTER TABLE items DROP COLUMN article_words` and `DELETE FROM d1_migrations WHERE name = '0022_article_word_count.sql'` in one transaction before starting the previous build. Removing the ledger row lets the next update reapply 0022. An Export taken after this rollback names 0021 and Restore on 0022 refuses it with `other-release`. To keep the migrated schema instead, run `UPDATE items SET article_words = NULL WHERE article_words IS NOT NULL` before restarting. An Export made by the previous build with 0022 still applied names 0022 but lacks the column in its Item rows. Restore on the new build refuses those rows with `missing-column`. Take a fresh Export once the new build serves again.
 
 ### Names and variables
 

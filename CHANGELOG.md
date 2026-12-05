@@ -4,7 +4,7 @@
 
 ### Before you update
 
-- Let a running Restore end, or cancel it and wait until the cancel has finished, before you update. A migration adds the table `database_identity`, another adds the Topic of each Topic overview job (`jobs.topic_id`) another lets an API Provider's AI settings store an effort and another adds the table `threadsift_bot`, so a Restore that still runs a phase with the release check when the update applies them ends `failed` with `other-release`.
+- Let a running Restore end, or cancel it and wait until the cancel has finished, before you update. A migration adds the table `database_identity`, another adds the Topic of each Topic overview job (`jobs.topic_id`), another lets an API Provider's AI settings store an effort, another adds the table `threadsift_bot` and migration 0022 adds the Article word count, so a Restore that still runs a phase with the release check when the update applies them ends `failed` with `other-release`.
 - Take a new Export after the update. Restore accepts only an Export of the migration the Instance runs, so it refuses an Export taken before this update.
 - Save a Note you are writing before you update. The first time you open the updated web app signed in, it deletes the Note drafts and Restore upload fingerprints that the older web app stored. A Restore upload that stopped half sent then accepts the next file you choose, so choose the same zip again.
 - On Cloudflare, an overview job that the previous Worker opens while the deploy runs has no Topic. It runs when the previous Worker claims it, and it ends without a run when the new Worker claims it. Its Topic runs again at its next Digest, at Try again, or when the owner accepts an overview-gap Proposal ([CI, releases and rollback](docs/architecture/ci-releases-and-rollback.md#the-topic-of-an-overview-job)).
@@ -12,8 +12,7 @@
 
 ### Added
 
-- An Article’s List row and Grid card show its estimated reading time beside the saved time. Older Articles gain an estimate when a refresh saves their text again.
-
+- An Article's List row and Grid card show its estimated reading time beside the saved time. Older Articles gain an estimate when a refresh saves their text again.
 - Settings has a Threadsift bot section. It shows the bot release this Instance expects beside the release the bot runs and when the bot last reported, and it holds the choice to install bot updates automatically, which is the default, or when asked. A Threadsift bot of bot-v14 or later reports its version after it answers a webhook task and when a bookmark sync reads its cursor, and with automatic install on it installs the expected release when that is newer than its own. A bot from before bot-v14 follows the Instance after you say "update threadsift" once in its chat. The bot's agent token needs the Add scope to report.
 - Anthropic, xAI and OpenRouter get an Effort list in the AI settings, under Model, with the levels the Provider's own model list reports for the chosen model. A level you choose goes with every AI task in the Provider's documented parameter, and Model default sends none. OpenAI and a compatible URL report no levels, so they show none. OpenRouter's Connect does not save an Effort.
 - Each release attaches the Extension's Chrome zip, Firefox zip and source archive, and each stable release is submitted to the Chrome Web Store and Firefox Add-ons. A daily check reports when a store rejects, takes down or warns the Extension, or still shows an older version 21 days after a release.
