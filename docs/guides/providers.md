@@ -199,7 +199,7 @@ Workers AI bills by use. Leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset in a comparis
    direnv exec . node tools/provider-comparison.ts capture /path/to/data/threadsift.db /tmp/threadsift-comparison/items.json /tmp/threadsift-comparison
    ```
 
-   The command prints the capture folder. Keep its `inputs.json`, which freezes the app's selected comments, catalog and linked-page text together. Use that same file in later runs, even if the library changes.
+   The command prints the capture folder. Keep its `inputs.json`, which freezes the app's selected comments, catalog and linked-page text together. Use that same file in later runs, even if the library changes. An `inputs.json` from an older capture can hold the record `provider-may-not-read` for an Item that capture skipped. A run reads that file and records the Item as unavailable with that reason. Capture the Item list again to include the Item.
 
    Capture changes no library data. It reuses a current model Digest input when one exists, and otherwise prepares one from the Item and its linked page through the app's core functions. When it prepares an input for an Item with stored post text, it reads that text from the `files` folder beside the database, so copy that folder beside a copy of the database; an Item whose text file is missing gets the reason `post-text-unreadable`. An Item without usable content gets a reason in each Provider's record. If linked GitHub pages need the library's saved GitHub token, inject that Instance's `THREADSIFT_SECRET_KEY` for capture. If capture reports `Duplicate Items`, remove the repeated selector and capture again.
 

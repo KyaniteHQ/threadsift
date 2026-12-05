@@ -81,7 +81,7 @@ export function unchangedDigests(reads: readonly DigestRead[]): SQL {
   return sql`select json_extract(seen.value, '$.id') from json_each(${JSON.stringify(reads)}) as seen where ${seenIs(digests.taskId, "task")} and ${seenIs(storedTags, "tags")} and (json_type(seen.value, '$.topic') is null or ${seenIs(digests.topic, "topic")})`;
 }
 
-function digestRows(db: Database, where: SQL) {
+export function allStoredDigests(db: Database, itemIds: readonly number[]) {
   return db
     .select({
       itemId: digests.itemId,
@@ -91,11 +91,7 @@ function digestRows(db: Database, where: SQL) {
       topic: digests.topic,
     })
     .from(digests)
-    .where(where);
-}
-
-export function allStoredDigests(db: Database, itemIds: readonly number[]) {
-  return digestRows(db, among(digests.itemId, itemIds));
+    .where(among(digests.itemId, itemIds));
 }
 
 export type StoredDigest = Awaited<ReturnType<typeof allStoredDigests>>[number];

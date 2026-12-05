@@ -269,7 +269,7 @@ Once a UTC day while a token is saved, the schedule runs `readXApiUsage`. It cla
 
 Text read through the X API reaches the owner's Provider like the text of any other Item. The Digest, the Related Items pick, the Topic page overview, the weekly Proposals, the catalog of Topic and Tag names that a Digest of another Item carries, and the Provider comparison tool take such an Item as they take any other ([Providers](../guides/providers.md), Compare Providers).
 
-`threads.x_api_read` still marks a thread the X API reader stored. No query reads it. It keeps the origin of each thread, so a hold that returns can name these Items without a backfill.
+`threads.x_api_read` still marks a thread the X API reader stored. No Provider check reads it, so it does not decide which Items an AI task takes. The Export keeps it as the origin of each thread, so a hold that returns can name these Items without a backfill.
 
 The [X API token guide](../guides/x-api-token.md) tells the owner to name the step that sends post text to a Provider in the app's description first. X has not confirmed the step in writing for Threadsift, and the owner's decision to send the text rests on the answer of X staff that [X developer terms](decisions-and-evidence.md#x-developer-terms) quotes.
 

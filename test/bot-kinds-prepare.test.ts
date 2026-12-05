@@ -18,39 +18,48 @@ type Pasted = Omit<Parameters<typeof paste>[2], "url" | "content">;
 interface XApiCase {
   readonly kind: OwnedJobKind;
   readonly items: readonly Pasted[];
+  readonly sent: readonly string[];
 }
 
 const X_API_CASES: readonly XApiCase[] = [
-  { kind: "digest", items: [{ title: "X", noDigest: true }] },
+  {
+    kind: "digest",
+    items: [{ title: "X", noDigest: true }],
+    sent: ["Quasar lattice decoder notes, part 0."],
+  },
   {
     kind: "related_pick",
     items: [
-      { title: "Quasar lattice", tags: ["quasar"] },
-      { title: "Quasar notes", tags: ["quasar"] },
-      { title: "Quasar lattice decoder", tags: ["quasar"] },
+      { title: "Quasar lattice zero", tags: ["quasar"], topic: "Lattices" },
+      { title: "Quasar notes one", tags: ["quasar"], topic: "Lattices" },
+      { title: "Quasar lattice decoder two", tags: ["quasar"], topic: "Lattices" },
     ],
+    sent: ["Quasar lattice decoder two", "Quasar lattice zero", "Quasar notes one", "Lattices"],
   },
   {
     kind: "topic_overview",
     items: [
-      { title: "Alpha one", topic: "Alpha" },
-      { title: "Alpha two", topic: "Alpha" },
+      { title: "Alpha one", topic: "Alpha", summary: "Alpha one summary." },
+      { title: "Alpha two", topic: "Alpha", summary: "Alpha two summary." },
     ],
+    sent: ["Alpha one summary.", "Alpha two summary.", "Alpha one", "Alpha two"],
   },
   {
     kind: "proposals",
     items: [
-      { title: "A", tags: ["machine learning", "ml"] },
-      { title: "B", tags: ["machine-learning"] },
+      { title: "A", tags: ["machine learning", "ml"], topic: "Tensor lattices" },
+      { title: "B", tags: ["machine-learning"], topic: "Spin glasses" },
     ],
+    sent: ["machine learning", "Tensor lattices"],
   },
   {
     kind: "topic_proposals",
     items: [
-      { title: "A", topic: "Machine learning" },
-      { title: "B", topic: "machine-learning" },
+      { title: "A", topic: "Machine learning", tags: ["tagqa"] },
+      { title: "B", topic: "machine-learning", tags: ["tagqb"] },
       { title: "C", topic: "Games" },
     ],
+    sent: ["Machine learning", "machine-learning", "tagqa", "tagqb"],
   },
   {
     kind: "disagreement_proposals",
@@ -58,8 +67,18 @@ const X_API_CASES: readonly XApiCase[] = [
       { title: "A", topic: "Alpha", summary: "Use a file copy." },
       { title: "B", topic: "Alpha", summary: "Never use a file copy." },
     ],
+    sent: ["Use a file copy.", "Never use a file copy.", "Alpha"],
   },
 ];
+
+const SentSchema = z.object({ inputs: z.string(), context: z.string().nullable() });
+
+function sentText(instance: Instance, jobId: number): string {
+  return instance.database
+    .rows(SentSchema, "select inputs, context from ai_tasks where job_id = ?", jobId)
+    .map(({ inputs, context }) => `${inputs}${context ?? ""}`)
+    .join("");
+}
 
 async function xItems(instance: Instance, pasted: readonly Pasted[]): Promise<number[]> {
   const ids: number[] = [];
@@ -137,6 +156,13 @@ describe("a kind whose input holds only Items read through the X API asks the Pr
         const marked = await ranJob(instance, xCase.kind, owner);
 
         assert.equal(taskRows(instance, "job_id = ?", marked).length, 1);
+
+        const sent = sentText(instance, marked);
+
+        assert.deepEqual(
+          xCase.sent.filter((text) => !sent.includes(text)),
+          [],
+        );
       } finally {
         await instance.close();
       }
@@ -147,12 +173,6 @@ describe("a kind whose input holds only Items read through the X API asks the Pr
 describe("a Digest of another Item carries the Topic and Tag names that only Items read through the X API use", () => {
   it("sends the names while the Items are marked", async () => {
     const instance = await botInstance();
-    const SentSchema = z.object({ inputs: z.string(), context: z.string().nullable() });
-    const sentText = (jobId: number) =>
-      instance.database
-        .rows(SentSchema, "select inputs, context from ai_tasks where job_id = ?", jobId)
-        .map(({ inputs, context }) => `${inputs}${context ?? ""}`)
-        .join("");
 
     try {
       await xItems(instance, [{ title: "X", topic: "Zephyr lattices", tags: ["zephyrtag"] }]);
@@ -161,7 +181,7 @@ describe("a Digest of another Item carries the Topic and Tag names that only Ite
       await selectGrokBot(instance);
       markedXApi(instance);
 
-      const sent = sentText(await ranJob(instance, "digest", article));
+      const sent = sentText(instance, await ranJob(instance, "digest", article));
 
       assert.deepEqual(
         [sent.includes("Zephyr lattices"), sent.includes("zephyrtag")],

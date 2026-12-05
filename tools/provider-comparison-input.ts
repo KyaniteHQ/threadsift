@@ -15,6 +15,16 @@ import { compatibleSource } from "./provider-comparison-source.ts";
 const Selector = z.union([z.number().int().positive(), z.url()]);
 const SelectedItem = z.object({ id: z.number().int().positive(), generation: z.number().int() });
 const StoredTask = z.object({ id: z.number().int().positive(), inputs: z.string() });
+const UNAVAILABLE_REASONS = [
+  "item-not-found",
+  "invalid-digest-input",
+  "post-text-unreadable",
+  "no-digest-content",
+  "digest-input-too-large",
+] as const;
+
+const REFUSAL_OF_EARLIER_CAPTURES = "provider-may-not-read";
+
 const CapturedItem = z.discriminatedUnion("kind", [
   z
     .object({
@@ -35,13 +45,7 @@ const CapturedItem = z.discriminatedUnion("kind", [
     kind: z.literal("unavailable"),
     selector: Selector,
     itemId: z.number().int().positive().nullable(),
-    reason: z.enum([
-      "item-not-found",
-      "invalid-digest-input",
-      "post-text-unreadable",
-      "no-digest-content",
-      "digest-input-too-large",
-    ]),
+    reason: z.enum([...UNAVAILABLE_REASONS, REFUSAL_OF_EARLIER_CAPTURES]),
   }),
 ]);
 
