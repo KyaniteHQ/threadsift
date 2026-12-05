@@ -180,10 +180,7 @@ export const SETTINGS = [
     kind: "segments",
     look: true,
     default: "on",
-    options: [
-      { id: "on", label: "On" },
-      { id: "off", label: "Off" },
-    ],
+    options: [OFF_ON[1], OFF_ON[0]],
   }),
 ] as const;
 

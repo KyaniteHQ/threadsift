@@ -53,7 +53,7 @@ These rules hold for every text a person reads in the web app, the browser exten
 3. **Never cheer, hurry or claim.** No exclamation marks, no emoji, no praise of the reader or of Threadsift, and no "just", "simply", "instantly" or "seamless". Never promise a time or a result Threadsift cannot know.
    - Bad: "Done! Your link is saved in seconds."
    - Good: "Added"
-4. **An error says what failed, why when Threadsift knows it, and what the person can do next.** Name what failed in plain words (such as the website, GitHub, Reddit, X, the Grok Bot, a saved token or a form field), and skip the next step in prose when a button beside the error already names it. Never blame the person, and never show an error code or raw technical message as the text.
+4. **An error says what failed, why when Threadsift knows it, and what the person can do next.** Name what failed in plain words (such as the website, GitHub, Reddit, X, the Grok Bot, a saved token or a form field), and skip the next step in prose when a button beside the error already names it. Never blame the person, and never show an error code or raw technical message as the text. When the instance cannot classify an import batch refusal, append the HTTP status to the message so the owner of a self-hosted instance can find the fault.
    - Bad: "Error 401. Invalid credentials."
    - Good: "GitHub rejected the saved token. Replace or remove it in Settings."
 5. **Every control names its result or destination.** A button is a verb, or a verb and its object. A link names where it goes, never "Click here" or "Learn more". A field label names what goes in the field; instructions and rules live in a visible hint outside the field, while a placeholder gives only a short example and never replaces the label.
