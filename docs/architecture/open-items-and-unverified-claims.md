@@ -181,7 +181,7 @@ Not verified:
 
 ### X API reader
 
-No run has sent a request to X through the Instance's reader yet. Probes S4 and S5 are prepared and wait for the owner's go ([CI, releases and rollback](ci-releases-and-rollback.md#x-api-probe)). The core tests of the planner, the counter and its charge rule, the mapper and the notes show them on literal X answers. The S4 and S5 dry runs (`X_API_DRY_RUN=1`) run the local Instance against a port that never connects.
+Probes S4 and S5 each read one post through the Instance's reader and published its Item, on the container and on the Worker ([CI, releases and rollback](ci-releases-and-rollback.md#x-api-probe)). The core tests of the planner, the counter and its charge rule, the mapper and the notes show them on literal X answers. The S4 and S5 dry runs (`X_API_DRY_RUN=1`) run the local Instance against a port that never connects.
 
 Not verified:
 
