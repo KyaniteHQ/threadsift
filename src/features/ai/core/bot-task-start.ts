@@ -14,7 +14,7 @@ import { newCallbackCredential } from "./callback-credential.ts";
 
 const GROK_BOT_IN_FLIGHT = 10;
 
-const BOT_TASK_DEADLINE_MS = 60 * 60 * 1000;
+export const BOT_TASK_DEADLINE_MS = 60 * 60 * 1000;
 
 export interface BotTaskStart {
   readonly kind: string;

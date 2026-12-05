@@ -235,7 +235,8 @@ describe("the background work that adds a record the zip may hold waits while a 
   it("claims no week of the weekly check while held and claims it once the run no longer holds", async () => {
     const [held, released] = await weeklyClaims();
 
-    assert.deepEqual([held, released > 0], [0, true]);
+    assert.deepEqual(held.after, held.before);
+    assert.notDeepEqual(released.after, released.before);
   });
 
   it("moves no Tag of an accepted merge while held and finishes the merge once after", async () => {

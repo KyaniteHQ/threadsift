@@ -1,13 +1,13 @@
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
 import { sweepDigests } from "../src/core/kernel/digest-sweep.ts";
 import { continueMerges } from "../src/features/wiki/core/merge-accept.ts";
-import { weeklyStages } from "../src/features/wiki/core/proposal-kinds.ts";
 import { mergeLines } from "./accept-fixtures.ts";
 import { botInstance, chooseGrokBot, selectGrokBot } from "./bot-task-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
 import { closing, heldThenReleased, ownerLibrary, stagedMerge } from "./restoring-fixtures.ts";
+import { weeklyStageClaims } from "./weekly-claim-fixtures.ts";
 
 const QUEUED_DIGEST =
   "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at) select 'digest', id, original_url, 'queued', ?, 0 from items where id = ?";
@@ -77,19 +77,10 @@ export async function owedDigestJobs(): Promise<readonly [held: number, released
   });
 }
 
-export async function weeklyClaims(): Promise<readonly [held: number, released: number]> {
+export async function weeklyClaims() {
   const { instance } = await ownerLibrary();
 
-  return closing(instance, () =>
-    heldThenReleased(instance, async () => {
-      for (const [, run] of weeklyStages(instance.core, Date.now())) {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- The sweep runs its stages in order.
-        await run();
-      }
-
-      return instance.database.rowCount("scheduled_runs");
-    }),
-  );
+  return closing(instance, () => heldThenReleased(instance, () => weeklyStageClaims(instance)));
 }
 
 export async function heldMerge() {

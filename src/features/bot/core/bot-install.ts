@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 
-import type {
-  BotInstallAnswer,
-  BotInstallReport,
-  BotState,
-  BotUpdateView,
+import {
+  releaseNumber,
+  type BotInstallAnswer,
+  type BotInstallReport,
+  type BotState,
+  type BotUpdateView,
 } from "../../../core/contract/bot-install-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { AUTO_INSTALL_DEFAULT, threadsiftBot } from "../../../core/kernel/schema.ts";
@@ -13,10 +14,6 @@ import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 type BotInstallPorts = Pick<Ports, "db">;
 
 type BotRow = typeof threadsiftBot.$inferSelect;
-
-function releaseNumber(tag: string): number {
-  return Number(tag.slice("bot-v".length));
-}
 
 function stateOf(expected: string, row: Readonly<BotRow> | undefined): BotState {
   if (

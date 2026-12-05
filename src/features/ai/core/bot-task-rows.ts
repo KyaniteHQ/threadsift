@@ -1,6 +1,7 @@
 import { type SQL, type SQLWrapper, and, desc, eq, lte, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { BOT_RELEASE_PREFIX, verifyContext } from "../../../core/contract/bot-install-contract.ts";
 import {
   type AiTaskRow,
   BOT_ERROR_REFUSAL,
@@ -136,7 +137,14 @@ export function abandonedTasks(db: Database, keeping: string) {
   return db
     .update(aiTasks)
     .set({ state: "failed", result: null, refusal: ABANDONED_REFUSAL, status: null })
-    .where(and(eq(aiTasks.executor, GROK_BOT_EXECUTOR), RUNNING, ne(aiTasks.kind, keeping)));
+    .where(
+      and(
+        eq(aiTasks.executor, GROK_BOT_EXECUTOR),
+        RUNNING,
+        ne(aiTasks.kind, keeping),
+        sql`coalesce(${aiTasks.context}, '') not glob ${verifyContext(BOT_RELEASE_PREFIX + "*")}`,
+      ),
+    );
 }
 
 export function answeredTask(db: Database, taskId: number, now: number) {

@@ -271,6 +271,8 @@ When the pinned tag is missing locally, `check` and `refresh` look it up on `ori
 
 ### Self-update
 
+On both install targets, the minute tick checks the expected release within a minute of a start and on every later tick. The highest expected release observed in `scheduled_runs` prevents a rollback from waking the Bot. A configured Bot that last reported an older version gets a verification Digest even with automatic install off. Its task row records delivery or an answer, so a restart skips a delivered wake. A full task cap, an unavailable connection, a failed POST or a stop between task creation and delivery leaves the next minute tick free to try again. A new task supersedes an unsent one once the webhook send window has passed. A POST that times out after the Bot received it can deliver twice. The Bot’s update check is idempotent. Older skills already answer this task, which makes the script check for updates. The connection-test ping ends before that check.
+
 The bot follows the Instance forward: an Instance names one bot release, and with automatic install on the bot installs it only when it is newer than the bot's own release. The bot never moves itself back to an older release, and "update threadsift" never installs a release before bot-v14, the first one with the updater, because an older script would never ask the Instance again.
 
 - **What the Instance names.** `EXPECTED_BOT_RELEASE` holds the tag that `SKILL.md` pins and the SHA-256 of `RELEASE.sha256`. `tools/bot-release.sh` writes it in `refresh` and `release`, and `check` fails when it differs from the files of the bot folder, so the gate keeps it true.

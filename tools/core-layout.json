@@ -132,7 +132,13 @@
     ],
     "restore": ["named-files.ts", "restore-job.ts", "restore-parts.ts"],
     "related": ["related-job.ts", "related-kind.ts"],
-    "bot": ["ai-task-read.ts", "bot-answer.ts", "bot-verify.ts", "grok-bot-ping.ts"]
+    "bot": [
+      "ai-task-read.ts",
+      "bot-answer.ts",
+      "bot-release-wake.ts",
+      "bot-verify.ts",
+      "grok-bot-ping.ts"
+    ]
   },
   "testEntries": {
     "access": [],

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## bot-v17
+
+- When the Instance starts with a newer expected bot release, it sends a webhook task so the bot checks for the update even while bookmark sync is paused.
+- When the Daily budget stops a bookmark sync, the alert explains what happens on the next sync without assuming how often you scheduled it. After a successful sync, a later budget stop alerts you again. A manual Import has its own reply with the command to continue. The opening Import message explains the steps in short paragraphs. The Providers guide gives the X archive search limits.
+
 ## bot-v16
 
 - Bookmark sync remembers up to 2,000 bookmark ids across runs. Removing a bookmark from the first page keeps the rest of that window, so a deleted Item stays out while its id is remembered. Re-adding the old top bookmark no longer hides new bookmarks on the page. The first sync after updating keeps the old stop position while it builds the marker. “Import all my bookmarks” reaches older posts below the pages the sync reads.

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 
+import { wakeBotForRelease } from "../../features/bot/core/bot-release-wake.ts";
 import { mirrorVault } from "../../features/vault/core/vault-mirror.ts";
 import { claimingRun } from "../../features/wiki/core/scheduled-claim.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
@@ -16,7 +17,7 @@ export async function demoTick(ports: JobPorts): Promise<void> {
   await Promise.all(DEMO_CHECKS.map((check) => check(ports)));
 }
 
-export async function tick(ports: JobPorts): Promise<void> {
+async function sweepWhenDue(ports: JobPorts): Promise<void> {
   const claimed = await claimingRun(ports.db, SWEEP_TASK, Date.now(), TICK_SPACING_MS, sql`true`);
 
   if (claimed.length > 0) {
@@ -29,4 +30,9 @@ export async function tick(ports: JobPorts): Promise<void> {
       );
     }
   }
+}
+
+export async function tick(ports: JobPorts): Promise<void> {
+  const [swept] = await Promise.allSettled([sweepWhenDue(ports), wakeBotForRelease(ports)]);
+  if (swept.status === "rejected") throw swept.reason;
 }

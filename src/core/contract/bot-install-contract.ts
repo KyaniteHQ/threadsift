@@ -1,6 +1,29 @@
 import { z } from "zod";
 
-const BotReleaseTagSchema = z.string().regex(/^bot-v(?:0|[1-9][0-9]{0,8})$/u);
+export const BOT_RELEASE_PREFIX = "bot-v";
+const RELEASE_DIGITS = 9;
+const BotReleaseTagSchema = z
+  .string()
+  .regex(new RegExp(`^${BOT_RELEASE_PREFIX}(?:0|[1-9][0-9]{0,${RELEASE_DIGITS - 1}})$`, "u"));
+
+export function releaseNumber(tag: string): number {
+  return Number(tag.slice(BOT_RELEASE_PREFIX.length));
+}
+
+export function releaseSortKey(tag: string): string {
+  return String(releaseNumber(tag)).padStart(RELEASE_DIGITS, "0");
+}
+
+export const VerifyContextSchema = z
+  .strictObject({
+    verify: z.literal(true),
+    release: BotReleaseTagSchema.optional(),
+  })
+  .readonly();
+
+export function verifyContext(release?: string): string {
+  return JSON.stringify({ verify: true, release } satisfies z.infer<typeof VerifyContextSchema>);
+}
 
 export const BotReleaseSchema = z.object({
   tag: BotReleaseTagSchema,
