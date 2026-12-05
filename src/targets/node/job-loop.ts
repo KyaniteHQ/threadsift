@@ -7,7 +7,6 @@ import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import { logFailure } from "../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../core/kernel/job-outcome.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
-import { wakeBotForRelease } from "../../features/bot/core/bot-release-wake.ts";
 import { CAPACITY } from "./capacity.ts";
 
 const LOOP_POLL_MS = 5000;
@@ -47,7 +46,6 @@ export class JobLoop {
     if (!this.ports().config.demoMode) {
       await abandonRunning(this.ports().db);
       this.running = true;
-      this.track(() => wakeBotForRelease(this.ports()));
       this.timers.push(
         setInterval(() => {
           this.wake();

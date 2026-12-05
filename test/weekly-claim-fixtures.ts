@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { WEEKLY_TASK } from "../src/core/contract/proposal-contract.ts";
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
+import { weeklyStages } from "../src/features/wiki/core/proposal-kinds.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 
@@ -64,4 +66,15 @@ export async function sweptWithClaim(
   });
 
   return jobsOf(instance, task).length;
+}
+
+export async function weeklyStageClaims(instance: Instance) {
+  const snapshot = () =>
+    Object.values(WEEKLY_TASK).map((task) => ({ task, rows: claims(instance, task) }));
+  const before = snapshot();
+  for (const [, run] of weeklyStages(instance.core, Date.now())) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The sweep runs its stages in order.
+    await run();
+  }
+  return { before, after: snapshot() };
 }

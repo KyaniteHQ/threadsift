@@ -1,4 +1,5 @@
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
+import { VERIFY_DEADLINE_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Closed, whileOpen } from "../../../core/kernel/restore-hold.ts";
@@ -10,7 +11,11 @@ import { verifyAi } from "./verify-model.ts";
 type VerifyPorts = Pick<Ports, "db" | "ai" | "secrets" | "network" | "crypto">;
 
 async function verifiedByBot(ports: VerifyPorts, signal: AbortSignal): Promise<Verified> {
-  const taskId = await sendVerificationDigest(ports, VERIFY_START, signal);
+  const taskId = await sendVerificationDigest(
+    ports,
+    { ...VERIFY_START, deadlineMs: VERIFY_DEADLINE_MS },
+    signal,
+  );
   return taskId === null
     ? refusedAi("provider-busy")
     : awaitVerifiedDigest(ports.db, { taskId, signal });

@@ -1,5 +1,4 @@
 import { type SQL, type SQLWrapper, and, eq, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
 import type { Provider } from "../contract/provider-families.ts";
@@ -28,13 +27,12 @@ export async function insertTask(
   db: Database,
   task: Readonly<NewTask>,
   condition: Readonly<SQLWrapper>,
-  after: readonly BatchItem<"sqlite">[] = [],
 ) {
   const insert = db
     .insert(aiTasks)
     .values({ ...task, state: "running" })
     .returning({ id: aiTasks.id });
-  const written = await heldBatch(db, [insert, ...after] as const, condition);
+  const written = await heldBatch(db, [insert] as const, condition);
   const [inserted] = written?.[0] ?? [];
 
   return inserted ?? null;

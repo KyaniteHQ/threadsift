@@ -33,5 +33,6 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
 }
 
 export async function tick(ports: JobPorts): Promise<void> {
-  await Promise.all([sweepWhenDue(ports), wakeBotForRelease(ports)]);
+  const [swept] = await Promise.allSettled([sweepWhenDue(ports), wakeBotForRelease(ports)]);
+  if (swept.status === "rejected") throw swept.reason;
 }
