@@ -253,8 +253,9 @@ Each Paste carries a caller-sent Digest ([the v1 spec](../spec.md), Agent output
 | S3 | What a deleted, a protected and a suspended post return | three single lookups and one batch lookup of the three ids |
 | S4 | Whether the X API reader publishes one Item on the container within its limits | the reader's own requests for one post, on a local Node Instance |
 | S5 | The same on the Worker | the reader's own requests for the same post, on a local Worker (`worker-local`) |
+| S7 | The price and the duration of one batch compliance job, and the shape of its results | one job of 10 ids: create, upload, poll, download |
 
-The task refuses S6 and S7, which are not defined yet. Every probe starts and ends with a balance read (`GET /2/usage/credits`).
+The task refuses S6, which is not defined yet. Every probe starts and ends with a balance read (`GET /2/usage/credits`).
 
 S4 and S5 start a fresh local Instance with a scratch database and folder, with no grok CLI and no Grok Bot. The Instance listens on 127.0.0.1 only, on a free port that the task picks: the container gets `HOST=127.0.0.1`, and the Worker gets `--ip 127.0.0.1`. The task sends its first request only after the Instance's own output says it listens on that port: the container's `http-listening` line or wrangler's `Ready on` line. It then checks that the Instance is still running once the port answers, so a different process on the port gets no setup code and no token. The Worker serves an empty assets folder inside the scratch folder, because the task calls API routes only, so the task needs no web build.
 
@@ -278,10 +279,10 @@ The task reads its input from the environment, as the other live tasks do:
 
 | Variable | Value |
 |---|---|
-| `X_API_PROBE` | `S1` to `S5` |
-| `X_API_POST_IDS` | different post ids, comma-separated: 1 for S1, S4 and S5; 2 for S2, the plain one first; 3 for S3, in the order deleted, protected, suspended |
+| `X_API_PROBE` | `S1` to `S5`, or `S7` |
+| `X_API_POST_IDS` | different post ids, comma-separated: 1 for S1, S4 and S5; 2 for S2, the plain one first; 3 for S3, in the order deleted, protected, suspended; 10 for S7 |
 | `X_API_FIELD_NAMES` | S2 only: `tweet` or `post`, the names to send |
-| `X_API_CAP_USD`, `X_API_CAP_POSTS` | the caps of the run, at most 2 USD and 400 posts |
+| `X_API_CAP_USD`, `X_API_CAP_POSTS` | the caps of the run, at most 2 USD and 400 posts; S7 needs at least 0.50 USD |
 | `X_API_BEARER_TOKEN` | the app's Bearer token from the owner's secret store, set in the environment of this one command. It must be 1 to 4,096 printable ASCII characters with no space (`HeaderSecretSchema`), and the refusal never names the value |
 | `X_API_RUNS_DIR` | an absolute folder that git ignores or that is outside every git work tree, such as a runs folder in the owner's private folder |
 | `X_API_DRY_RUN` | `1` prints each planned request with its worst-case cost and sends nothing to X; for S4 and S5 it also runs the local Instance as above. It needs no token and no runs folder. Any other value is refused |
@@ -298,6 +299,7 @@ How the task bounds the spend:
 - **An answer above the plan.** When a lookup returns more billable posts or users than the plan counted for it, the task skips to the last balance read and exits 1.
 - **One send for each request.** The task sends with Node's `https.request` and `agent: false`, a new connection for each request, and never repeats a request on any status. It does not use `fetch`, because Node's `fetch` sends a request again after a 421 on a reused connection, as the 421 step of [HTTP-network-or-cache fetch](https://fetch.spec.whatwg.org/#http-network-or-cache-fetch) in the Fetch standard asks. A 401, a 429, a status above 599, no answer within 30 s or a network failure ends the run with the answer saved, and so does a 5xx to any request but a usage read. Any other status is saved. A usage read that answers it, a 5xx included, stays charged at its worst case and the run goes on; such a run does not show whether a usage read costs anything, and its balance-lag check rests on the lookups alone. A lookup that answers it goes on only when its answer can be counted. A balance read that is not a 200 with `data.total_balance` ends the run, as Balance lag says.
 - **Balance lag.** Each balance read after the first waits 60 s, because the balance may lag the requests. A balance read that is not a 200 with `data.total_balance` stops the run and exits 1; when the last one fails, the summary says the measured spend is unknown.
+- **A batch compliance job (S7).** The task counts the job at 0.10 USD, the amount above which the probe stops for review, and its two balance reads at 0.20 USD each, so its worst case is 0.50 USD. It sends `POST /2/compliance/jobs` for a job of type `tweets`, a `PUT` of the ids to the `upload_url`, a `GET /2/compliance/jobs/<id>` every 20 s until the job is `complete`, and a `GET` of the `download_url`. The token goes only to addresses on `https://api.x.com`. A job that is not complete after 45 min, or that ends any other way, is cancelled with `DELETE /2/compliance/jobs/<id>`, because X allows one active `tweets` job at a time ([integration guide](https://docs.x.com/x-api/compliance/batch-compliance/integrate)). The record holds the status of each call, the time since the job was created, the job status and the results with `id`, `action` and `reason`, and never an address. A run whose measured spend is above 0.10 USD ends `over-cap`, whatever the dollar cap.
 - **Billing once a day.** X bills a post or a user once per UTC day ([pricing](https://docs.x.com/x-api/getting-started/pricing#deduplication)), so a second lookup of the same post on one day normally costs nothing; X calls this deduplication a soft guarantee. S1's second lookup reads the same post with the other set of names, so its counted spend exceeds its measured spend. S2 and S3 need posts that nothing read earlier the same UTC day.
 
 The runs folder is checked before the first request. The task resolves the real path of `X_API_RUNS_DIR`, refuses a link whose target is missing, and asks git with no inherited `GIT_*` variable whether the nearest existing folder is in a work tree. Inside a work tree, git must report every file the run will write as ignored. After it creates the run folder, the task checks again that its real path is the one it checked.

@@ -61,9 +61,10 @@ function probeInputOf(): ProbeInput {
     throw new Refusal(`X_API_PROBE is not a probe; the probes are ${PROBES.join(", ")}`);
   const known = probe.data;
 
-  if (known === "S6" || known === "S7")
-    throw new Refusal(`probe ${known} is not defined yet; this task runs S1 to S5`);
-  const [first = "", second = "", third = ""] = postIds(known);
+  if (known === "S6")
+    throw new Refusal("probe S6 is not defined yet; this task runs S1 to S5 and S7");
+  const ids = postIds(known);
+  const [first = "", second = "", third = ""] = ids;
 
   switch (known) {
     case "S1":
@@ -81,6 +82,8 @@ function probeInputOf(): ProbeInput {
     case "S4":
     case "S5":
       return { probe: known, postId: first };
+    case "S7":
+      return { probe: known, postIds: ids };
     default:
       return known satisfies never;
   }

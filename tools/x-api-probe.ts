@@ -1,6 +1,8 @@
 import { appStep, dryAppRun } from "./x-api-probe-app-step.ts";
+import { complianceStep } from "./x-api-probe-compliance-step.ts";
 import {
   ASSUMPTIONS,
+  COMPLIANCE_JOB_MICROS,
   billedOf,
   billedPostsOf,
   capsRecord,
@@ -17,7 +19,6 @@ import {
   Refusal,
   SUMMARY_FILE,
   endsRunOn,
-  usageFailureRuleOf,
   worstOf,
 } from "./x-api-probe-plan.ts";
 import type { PlannedRequest } from "./x-api-probe-plan.ts";
@@ -31,6 +32,7 @@ import {
 } from "./x-api-probe-report.ts";
 import { createdRunFolder } from "./x-api-probe-runs-dir.ts";
 import { type Run, step, writeRecord } from "./x-api-probe-step.ts";
+import { usageFailureRuleOf } from "./x-api-probe-usage-rule.ts";
 
 const MIDNIGHT_MARGIN_MS = 15 * 60_000;
 
@@ -59,7 +61,17 @@ function appNext(label: string, outcome: Extract<Outcome, { kind: "app" }>): Nex
     : { kind: "stop", ending: { kind: "unpublished", label, why: outcome.why } };
 }
 
-function nextOf(config: Config, sent: Sent, outcome: Exclude<Outcome, { kind: "app" }>): Next {
+function jobNext(label: string, outcome: Extract<Outcome, { kind: "job" }>): Next {
+  return outcome.finished
+    ? { kind: "go" }
+    : { kind: "stop", ending: { kind: "unfinished", label, why: outcome.why } };
+}
+
+function nextOf(
+  config: Config,
+  sent: Sent,
+  outcome: Exclude<Outcome, { kind: "app" } | { kind: "job" }>,
+): Next {
   const { label, role, worst } = sent.request;
 
   if (outcome.kind === "no-answer")
@@ -92,6 +104,7 @@ function nextOf(config: Config, sent: Sent, outcome: Exclude<Outcome, { kind: "a
     case "usage":
     case "closing-balance":
     case "app-read":
+    case "compliance":
       return { kind: "go" };
     default:
       return role satisfies never;
@@ -99,28 +112,30 @@ function nextOf(config: Config, sent: Sent, outcome: Exclude<Outcome, { kind: "a
 }
 
 function sentBy(run: Run, index: number, request: PlannedRequest): Promise<Sent> {
-  return request.role === "app-read" ? appStep(run, index, request) : step(run, index, request);
+  if (request.role === "app-read") return appStep(run, index, request);
+  if (request.role === "compliance") return complianceStep(run, index, request);
+  return step(run, index, request);
 }
 
 function nextAfter(config: Config, sent: Sent): Next {
   const { outcome } = sent;
 
-  return outcome.kind === "app"
-    ? appNext(sent.request.label, outcome)
-    : nextOf(config, sent, outcome);
+  if (outcome.kind === "app") return appNext(sent.request.label, outcome);
+  if (outcome.kind === "job") return jobNext(sent.request.label, outcome);
+  return nextOf(config, sent, outcome);
 }
 
 function overCap(config: Config, state: RunState): Ending | null {
   const opening = balanceAt(state, "opening-balance");
   const closing = balanceAt(state, "closing-balance");
 
-  if (opening === null || closing === null || opening - closing <= config.caps.usdMicros)
-    return null;
-  return {
-    kind: "over-cap",
-    measuredUsd: usd(opening - closing),
-    capUsd: usd(config.caps.usdMicros),
-  };
+  const limit =
+    config.input.probe === "S7"
+      ? Math.min(config.caps.usdMicros, COMPLIANCE_JOB_MICROS)
+      : config.caps.usdMicros;
+
+  if (opening === null || closing === null || opening - closing <= limit) return null;
+  return { kind: "over-cap", measuredUsd: usd(opening - closing), capUsd: usd(limit) };
 }
 
 async function runPlan(run: Run): Promise<RunState> {

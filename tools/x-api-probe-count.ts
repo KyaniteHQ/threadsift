@@ -69,6 +69,7 @@ export function readingOf(role: RequestRole, text: string): Reading {
       calls: includes?.calls?.length ?? 0,
       errors: errors?.length ?? 0,
       usageReads: 0,
+      complianceJobs: 0,
     },
     postIds: posts.map((post) => post.id),
     problems: (errors ?? []).map((problem) => problemOf(problem)),

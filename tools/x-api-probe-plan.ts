@@ -29,12 +29,17 @@ export type ProbeInput =
       readonly protectedId: string;
       readonly suspendedId: string;
     }
-  | { readonly probe: "S4" | "S5"; readonly postId: string };
+  | { readonly probe: "S4" | "S5"; readonly postId: string }
+  | { readonly probe: "S7"; readonly postIds: readonly string[] };
 
-export const POST_ID_COUNT = { S1: 1, S2: 2, S3: 3, S4: 1, S5: 1 } as const satisfies Record<
-  ProbeInput["probe"],
-  number
->;
+export const POST_ID_COUNT = {
+  S1: 1,
+  S2: 2,
+  S3: 3,
+  S4: 1,
+  S5: 1,
+  S7: 10,
+} as const satisfies Record<ProbeInput["probe"], number>;
 
 type Expansion =
   | "author_id"
@@ -62,7 +67,8 @@ export type RequestRole =
   | "closing-balance"
   | "usage"
   | "lookup"
-  | "app-read";
+  | "app-read"
+  | "compliance";
 
 export type PlannedRequest = {
   readonly label: string;
@@ -136,6 +142,17 @@ function usageRead(): PlannedRequest {
     path: "/2/usage/tweets",
     query: { days: "1", "usage.fields": "daily_client_app_usage" },
     worst: { ...NO_COUNTS, usageReads: 1 },
+    settleFirst: false,
+  };
+}
+
+function complianceRead(): PlannedRequest {
+  return {
+    label: "compliance",
+    role: "compliance",
+    path: "/2/compliance/jobs",
+    query: {},
+    worst: { ...NO_COUNTS, complianceJobs: 1 },
     settleFirst: false,
   };
 }
@@ -223,6 +240,8 @@ function probeSteps(input: ProbeInput): readonly PlannedRequest[] {
     case "S4":
     case "S5":
       return [appRead(input.probe, input.postId)];
+    case "S7":
+      return [complianceRead()];
     default:
       return input satisfies never;
   }
@@ -255,26 +274,6 @@ export function endsRunOn(request: PlannedRequest, status: number): boolean {
     status > 599 ||
     (isServerError(status) && request.role !== "usage")
   );
-}
-
-const USAGE_UNANSWERED =
-  "does not show whether a usage read costs anything, and its balance-lag check rests on the lookups alone";
-
-export function usageFailureRuleOf(
-  probe: ProbeName,
-  plan: readonly PlannedRequest[],
-): string | undefined {
-  const labels = plan.flatMap((request) => (request.role === "usage" ? [request.label] : []));
-
-  return labels.length === 0
-    ? undefined
-    : `An answer to ${labels.join(", ")} with a status below 600 other than 200, 401 and 429 is saved, stays charged at its worst case, and the run goes on; such a run of ${probe} ${USAGE_UNANSWERED}.`;
-}
-
-export function usageQuestionOf(request: PlannedRequest, status: number): string | undefined {
-  return request.role === "usage" && status !== 200 && !endsRunOn(request, status)
-    ? `unanswered: the usage read failed with ${status}, so this run ${USAGE_UNANSWERED}`
-    : undefined;
 }
 
 export const BALANCE_SETTLE_MS = 60_000;
