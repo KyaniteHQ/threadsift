@@ -45,7 +45,7 @@ function idsAbout(about: readonly string[]): readonly number[] {
     if (about.some((word) => title.includes(word))) ids.push(id);
   }
 
-  return ids.slice(0, CITES_MAX);
+  return ids.toSorted((a, b) => a - b).slice(0, CITES_MAX);
 }
 
 function overviewAnswer(input: string): string {
