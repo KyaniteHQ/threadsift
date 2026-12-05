@@ -87,7 +87,7 @@ a.btn { text-decoration: none; }
 .mh-row { display: flex; align-items: center; gap: var(--s5); min-width: 0; min-height: var(--mast-h); padding-inline: var(--frame-pad); }
 .masthead[data-covered] { visibility: hidden; }
 .app[data-bp~="narrow"] .mh-row { gap: var(--s3); }
-.masthead .wordmark { flex: none; margin: 0; color: var(--text); text-decoration: none; }
+.masthead .wordmark { flex: none; min-inline-size: var(--brand-width); margin: 0; color: var(--text); text-decoration: none; }
 .mh-nav { align-self: stretch; display: flex; }
 .mh-nav ul, .om-nav ul { display: flex; margin: 0; padding: 0; list-style: none; }
 .mh-nav ul { gap: var(--s5); }
@@ -100,7 +100,7 @@ a.btn { text-decoration: none; }
 .mh-end { display: flex; align-items: center; gap: var(--s2); margin-inline-start: auto; }
 .pop-anchor { position: relative; display: flex; }
 .look-btn { width: var(--ctl-h); padding: 0; }
-.look-mark { font-family: var(--f-brand); font-size: var(--t-title); font-weight: var(--brand-w); letter-spacing: var(--brand-ls); line-height: var(--lh-display); }
+.look-mark { font-family: var(--f-brand); font-size: var(--t-title); font-weight: var(--look-mark-w); letter-spacing: var(--look-mark-ls); line-height: var(--lh-display); }
 .look-btn[aria-expanded="true"], .om-btn[aria-expanded="true"] { background: var(--surface-2); }
 .om-btn { gap: var(--s1); }
 .om-btn .ic-s { color: var(--muted); }
@@ -374,7 +374,7 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .lib.covered .bg { visibility: hidden; }
 .lib-side { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .wordmark { font-family: var(--f-brand); font-weight: var(--brand-w); text-rendering: geometricPrecision; letter-spacing: var(--brand-ls); font-size: var(--t-brand); line-height: var(--lh-display); }
-.wordmark .wm-sift { color: var(--acc-ink); }
+.wordmark .wordmark-rule { border-bottom: var(--brand-rule) solid var(--acc-ink); }
 .search, .filters-slot { min-width: 0; }
 .search-row { display: flex; align-items: stretch; gap: var(--s2); min-width: 0; }
 .search-row .field { flex: 0 1 var(--search-w); min-width: 0; }

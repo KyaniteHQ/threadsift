@@ -268,7 +268,7 @@ function readerBar(it, mode, seq, from) {
   </div>`;
 }
 const aaBtn = () => `<button class="btn quiet" type="button" popovertarget="look" aria-label="Look settings">Aa</button>`;
-const wordmark = () => `<h1 class="wm-h"><a class="wordmark" href="#" data-act="none">Thread<span class="wm-sift">sift</span></a></h1>`;
+const wordmark = () => `<h1 class="wm-h"><a class="wordmark" href="#" data-act="none">Thread<span class="wordmark-rule">sift</span></a></h1>`;
 
 function seg(name, opts, current, extra = "") {
   return `<div class="seg" role="radiogroup" aria-label="${esc(extra || name)}">${opts

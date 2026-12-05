@@ -5,7 +5,7 @@ import { WORDMARK_LINK_LABEL } from "./text.ts";
 export function Wordmark() {
   return (
     <>
-      Thread<span className="wm-sift">sift</span>
+      Thread<span className="wordmark-rule">sift</span>
     </>
   );
 }
