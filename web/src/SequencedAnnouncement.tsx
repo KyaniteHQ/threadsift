@@ -10,6 +10,7 @@ interface Message {
   readonly press: number;
   readonly failed: boolean;
   readonly id: number;
+  readonly delay: number;
 }
 
 interface Sequence {
@@ -27,6 +28,7 @@ function advance(
   press: number,
   phase: string,
   failed: boolean,
+  delay: number,
   surface: HTMLElement | null,
 ): Sequence {
   let { pending } = sequence;
@@ -34,7 +36,7 @@ function advance(
   if (text !== "" && (sequence.text !== text || sequence.press !== press)) {
     const last = pending.at(-1);
     const replace = last?.phase === phase && last.press === press;
-    const message = { text, phase, press, failed, id: replace ? last.id : serial };
+    const message = { text, phase, press, failed, delay, id: replace ? last.id : serial };
     pending = [...(replace ? pending.slice(0, -1) : pending), message];
   }
   return {
@@ -53,7 +55,7 @@ interface SequenceProps {
   press?: number;
   failed?: boolean;
   surface?: HTMLElement | null;
-  firstDelay?: number;
+  delay?: number;
   children?: (announced: boolean) => ReactNode;
 }
 
@@ -63,7 +65,7 @@ export function SequencedAnnouncement({
   press = 0,
   failed = false,
   surface = null,
-  firstDelay = ANNOUNCE_SETTLE_MS,
+  delay = ANNOUNCE_SETTLE_MS,
   children,
 }: Readonly<SequenceProps>) {
   const [sequence, setSequence] = useState<Sequence>(() => ({
@@ -75,7 +77,7 @@ export function SequencedAnnouncement({
     spoken: null,
   }));
   if (sequence.text !== text || sequence.press !== press || sequence.surface !== surface)
-    setSequence(advance(sequence, text, press, phase, failed, surface));
+    setSequence(advance(sequence, text, press, phase, failed, delay, surface));
 
   const nextId = sequence.pending[0]?.id;
   const speak = useCallback(() => {
@@ -85,7 +87,7 @@ export function SequencedAnnouncement({
       return { ...held, spoken: next, pending: held.pending.slice(1) };
     });
   }, [nextId, surface]);
-  useAfter(nextId !== undefined, sequence.spoken === null ? firstDelay : ANNOUNCE_SETTLE_MS, speak);
+  useAfter(nextId !== undefined, sequence.pending[0]?.delay ?? ANNOUNCE_SETTLE_MS, speak);
 
   const { spoken } = sequence;
   const region = (

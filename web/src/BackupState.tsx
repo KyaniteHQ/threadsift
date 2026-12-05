@@ -11,7 +11,7 @@ export function BackupState({
     <SequencedAnnouncement
       text={text ?? ""}
       phase={phase}
-      firstDelay={phase === "sending" ? ANNOUNCE_SETTLE_MS / 2 : ANNOUNCE_SETTLE_MS}
+      delay={phase === "sending" ? ANNOUNCE_SETTLE_MS / 2 : ANNOUNCE_SETTLE_MS}
     >
       {(announced) =>
         working || text !== null ? (

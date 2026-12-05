@@ -124,9 +124,11 @@ function Actions({
           {NOTE_SAVE}
         </button>
       ) : null}
-      <span className="nt-msg" aria-hidden="true">
-        {justSaved ? NOTE_SAVED : ""}
-      </span>
+      {justSaved ? (
+        <span className="nt-msg" aria-hidden="true">
+          {NOTE_SAVED}
+        </span>
+      ) : null}
       <SettledAnnouncement text={justSaved ? NOTE_SAVED : ""} />
       {offered ? (
         <span id={keys} className="nt-msg nt-keys">
