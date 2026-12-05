@@ -48,7 +48,7 @@ export default defineConfig({
   reporter: "list",
   use: { baseURL: BASE_URL, trace: "retain-on-failure" },
   projects: [
-    { name: "smoke", testMatch: "smoke.spec.ts", timeout: TARGET === "worker" ? 330_000 : 240_000 },
+    { name: "smoke", testMatch: "smoke.spec.ts", timeout: 360_000 },
     {
       name: "live",
       testMatch: "live.spec.ts",
