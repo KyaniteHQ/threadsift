@@ -15,8 +15,7 @@ A GitHub Item holds the description, topics, star count, primary language, last 
 
 Each Wikipedia article footer says, “Text is available under the Creative Commons Attribution-ShareAlike 4.0 License; additional terms may apply.” The demo follows the article-link attribution option in the [Wikimedia Terms of Use, section 7](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content).
 
-Use one Note per Wikipedia Item. Credit the article to its Wikipedia contributors, link its checked revision and link the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). In the same Note, mark the clean title, Summary, Key points and Topic page overview that follow the article as adaptations and offer them under CC BY-SA 4.0. Include any Related Item reason or Known disagreement that adapts the article. This licensing choice awaits the owner's approval of the seeded library in the pull request.
-
+Use one Note per Wikipedia Item. Credit the article to its Wikipedia contributors, link its checked revision and link the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). In the same Note, mark the clean title, Summary, Key points and Topic page overview that follow the article as adaptations and offer them under CC BY-SA 4.0. Include any Related Item reason or Known disagreement that adapts the article.
 ### Article pictures
 
 Keep only pictures with a documented free licence or public-domain basis. Drop every other picture, including one whose rights are unknown. Each picture kept needs its own row here. In the Item's Note, give its file link, author, licence link and any changes. Keep any adaptation of a ShareAlike picture under its applicable licence.
