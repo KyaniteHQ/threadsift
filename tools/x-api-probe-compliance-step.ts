@@ -11,6 +11,10 @@ import { type Run, writeRecord } from "./x-api-probe-step.ts";
 
 const POLL_MS = 20_000;
 const DEADLINE_MS = 45 * 60_000;
+const PROBLEM_CHARACTERS = 500;
+const ACTIVE_JOB_CONFLICT = 409;
+const ACTIVE_JOB_MESSAGE =
+  "create answered 409: X allows one active tweets job, and an earlier run left one active; list it with GET /2/compliance/jobs and cancel it with DELETE /2/compliance/jobs/<id>, or let it finish";
 const JOBS = `${API_ORIGIN}/2/compliance/jobs`;
 
 const JobSchema = z.object({
@@ -36,6 +40,7 @@ type Call = {
   readonly afterMs: number;
   readonly status: number | null;
   readonly jobStatus: string | null;
+  readonly problem: string | null;
 };
 
 type JobRead = {
@@ -77,19 +82,28 @@ function wireOf(token: string): Wire {
     waitedMs: () => Date.now() - started,
     send: async (label, outgoing) => {
       const answer = await sentWith(outgoing, token);
-      const jobStatus =
-        answer.kind === "answer" && label !== "download" && label !== "upload"
-          ? jobOf(label, answer.status, answer.text).status
-          : null;
+
+      if (answer.kind === "no-answer") {
+        calls.push({
+          label,
+          afterMs: Date.now() - started,
+          status: null,
+          jobStatus: null,
+          problem: null,
+        });
+        throw new Unfinished(`${label} got no answer (${answer.errorClass})`);
+      }
+      const refused = answer.status < 200 || answer.status > 299;
 
       calls.push({
         label,
         afterMs: Date.now() - started,
-        status: answer.kind === "answer" ? answer.status : null,
-        jobStatus,
+        status: answer.status,
+        jobStatus: refused ? null : (parsedJson(JobSchema, answer.text)?.data.status ?? null),
+        problem: refused ? answer.text.slice(0, PROBLEM_CHARACTERS) : null,
       });
-      if (answer.kind === "no-answer")
-        throw new Unfinished(`${label} got no answer (${answer.errorClass})`);
+      if (answer.status === ACTIVE_JOB_CONFLICT && label === "create")
+        throw new Unfinished(ACTIVE_JOB_MESSAGE);
       return answer;
     },
   };
