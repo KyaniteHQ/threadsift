@@ -12,12 +12,10 @@ import { type PasteOptions, usePaste } from "./use-paste.ts";
 
 function PasteForm({
   paste: { field, value, saving, change, submit },
-  describedBy,
-  invalid,
+  reasonId,
 }: Readonly<{
   paste: Pick<ReturnType<typeof usePaste>, "field" | "value" | "saving" | "change" | "submit">;
-  describedBy: string | undefined;
-  invalid: boolean;
+  reasonId: string | undefined;
 }>) {
   const id = useId();
 
@@ -38,8 +36,8 @@ function PasteForm({
           autoCorrect="off"
           placeholder={PASTE_PLACEHOLDER}
           value={value}
-          aria-invalid={invalid}
-          aria-describedby={describedBy}
+          aria-invalid={reasonId !== undefined}
+          aria-details={reasonId}
           onChange={change}
         />
       </label>
@@ -49,12 +47,12 @@ function PasteForm({
 }
 
 export function PasteBox(props: PasteOptions) {
+  const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const { host, modal } = usePasteSurface(root);
   const paste = usePaste(props, host);
   const { shown, face, saving, close, dismiss, retry, openShown } = paste;
 
-  const cardId = useId();
   useEscape(dismiss, root, shown !== null);
 
   useLayoutEffect(() => {
@@ -71,7 +69,7 @@ export function PasteBox(props: PasteOptions) {
     shown === null || face === null ? null : (
       <PasteCard
         key={shown.seq}
-        id={cardId}
+        titleId={titleId}
         url={shown.kind === "item" ? shown.url : ""}
         face={face}
         saving={saving}
@@ -87,10 +85,9 @@ export function PasteBox(props: PasteOptions) {
     <div ref={root} className="paste">
       <PasteForm
         paste={paste}
-        describedBy={face === null ? undefined : cardId}
-        invalid={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key)}
+        reasonId={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key) ? titleId : undefined}
       />
-      <PasteAnnouncements face={face} saving={saving} />
+      <PasteAnnouncements face={face} saving={saving} press={shown?.seq ?? 0} />
       {createPortal(card, host)}
     </div>
   );

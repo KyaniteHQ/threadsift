@@ -127,5 +127,5 @@ export function Agent({
 }
 
 export function ReaderLoading() {
-  return <output className="rd-note rd-loading">{READER_LOADING}</output>;
+  return <span className="rd-note rd-loading">{READER_LOADING}</span>;
 }

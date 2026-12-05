@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
+import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
 import { useAfter } from "./use-form.ts";
 
 function useSettled(text: string | null, active: boolean): string {
@@ -21,5 +21,5 @@ export function SettledAnnouncement({
   text,
   active = true,
 }: Readonly<{ text: string | null; active?: boolean }>) {
-  return <Announcement text={useSettled(text, active)} failed={false} />;
+  return <output className="vh">{useSettled(text, active)}</output>;
 }

@@ -1,7 +1,7 @@
 import { type RefObject, useContext, useLayoutEffect, useState } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
+import { FieldVoiceContext } from "./field-voice-context.ts";
 import { attachHost } from "./surface-host.ts";
 
 function followPaste(host: HTMLElement, box: HTMLElement) {

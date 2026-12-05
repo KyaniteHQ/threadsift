@@ -11,15 +11,12 @@ const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", 
 const CANNOT_THROW = {
   "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"],
 };
-
 const SERVER_MODULES = ["^(drizzle-orm|hono)(/|$)", "^@hono/", "^node:", "^cloudflare:"];
-
 const HONO_PATTERN = {
   regex: "^(hono(/|$)|@hono/)",
   message:
     "src/core and the core halves do not import hono or @hono/*; move the code that needs it into the http half of the feature that owns the route, src/features/<feature>/http/, or into src/http/ (docs/architecture/repository-layout.md).",
 };
-
 const PORT_PATTERNS = [
   {
     regex: "^(node|cloudflare):",
@@ -199,7 +196,10 @@ export default defineConfig({
     "anti-slop/no-unsafe-dictionary-type": "error",
   },
   overrides: [
-    { files: ["web/src/Tags.tsx"], rules: { "jsx-a11y/prefer-tag-over-role": "off" } },
+    {
+      files: ["web/src/PasteCard.tsx", "web/src/Tags.tsx"],
+      rules: { "jsx-a11y/prefer-tag-over-role": "off" },
+    },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {
       files: ["test/**", "smoke/**"],

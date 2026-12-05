@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { SETUP } from "./access-text.ts";
+import { AssertiveNote } from "./Alert.tsx";
 import { AuthShell } from "./AuthShell.tsx";
 import { CodeStep } from "./CodeStep.tsx";
 import { Command } from "./Command.tsx";
@@ -13,11 +14,11 @@ import { StartStep } from "./StartStep.tsx";
 
 function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
   return (
-    <div role="alert" className="stack">
+    <AssertiveNote as="div" className="stack">
       <h1 className="auth-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
       <p>{reason === "missing" ? SETUP.missingHelp : SETUP.shortHelp}</p>
       {reason === "missing" ? <Command text={SETUP.missingCommand} /> : null}
-    </div>
+    </AssertiveNote>
   );
 }
 

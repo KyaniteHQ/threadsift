@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-
+import { AssertiveNote } from "./Alert.tsx";
 import { Notice } from "./ListBody.tsx";
 import { RETRY_LABEL } from "./text.ts";
 
@@ -31,17 +30,6 @@ function RetryButton({
   );
 }
 
-function Alert({
-  className,
-  children,
-}: Readonly<{ className?: string | undefined; children: ReactNode }>) {
-  return (
-    <div className={className} role="alert">
-      {children}
-    </div>
-  );
-}
-
 export function AlertRegion({
   className,
   buttonClass,
@@ -49,14 +37,14 @@ export function AlertRegion({
   retry,
 }: Readonly<RegionProps & { retry: (() => void) | null }>) {
   return (
-    <Alert className={className}>
+    <AssertiveNote as="div" className={className}>
       {text === null ? null : (
         <>
           <p className="rd-note">{text}</p>
           <RetryButton buttonClass={buttonClass} retry={retry} />
         </>
       )}
-    </Alert>
+    </AssertiveNote>
   );
 }
 
@@ -66,9 +54,9 @@ export function RetryNotice({
   action,
 }: Readonly<{ failed: boolean; text: string; action: () => void }>) {
   return (
-    <Alert className="notice-slot">
+    <AssertiveNote as="div" className="notice-slot">
       {failed ? <Notice text={text} action={action} label={RETRY_LABEL} /> : null}
-    </Alert>
+    </AssertiveNote>
   );
 }
 

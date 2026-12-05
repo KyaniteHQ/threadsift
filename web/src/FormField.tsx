@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { FIELD_TEXT } from "./text.ts";
 import type { FieldState } from "./use-form.ts";
 
@@ -85,7 +86,7 @@ function Input({
   left: (() => void) | undefined;
 }>) {
   const { ref, value, error, change } = field;
-  const { edit, blur } = useFieldEvents(browser, voice, change, left);
+  const { edit, blur } = useFieldEvents(browser, voice, change, field.left, left);
 
   return (
     <input
@@ -121,15 +122,25 @@ export interface FieldStatus {
 
 function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
-    <output className="fld-status" id={`${id}-status`} data-kind={status.kind}>
-      <span className="fld-status-text">{status.text}</span>
-      {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
-      {status.retry === undefined ? null : (
-        <button type="button" className="btn" onClick={status.retry.run}>
-          {status.retry.label}
-        </button>
+    <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
+      {(announced) => (
+        <div className="fld-status" data-kind={status.kind}>
+          <span
+            id={`${id}-status`}
+            className="fld-status-text"
+            aria-hidden={announced || undefined}
+          >
+            {status.text}
+          </span>
+          {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
+          {status.retry === undefined ? null : (
+            <button type="button" className="btn" onClick={status.retry.run}>
+              {status.retry.label}
+            </button>
+          )}
+        </div>
       )}
-    </output>
+    </SequencedAnnouncement>
   );
 }
 
@@ -166,6 +177,9 @@ export function FormField({
   const statusId = status === undefined ? null : `${id}-status`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
+  const reasonId = failed && field.describeError ? errorId : null;
+  const described = joined(helpId, statusId, reasonId, needId);
+
   return (
     <div className="fld">
       <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
@@ -183,7 +197,7 @@ export function FormField({
           left={left}
           id={id}
           kind={kind}
-          described={joined(helpId, statusId, failed ? errorId : null, needId)}
+          described={described}
         />
         {children}
       </div>
@@ -200,7 +214,7 @@ function FieldFeedback({
 }: Readonly<{ error: string | null; errorId: string; needId: string | null }>) {
   return (
     <>
-      <p className="fld-err" id={errorId} role="alert">
+      <p className="fld-err" id={errorId}>
         {error}
       </p>
       {needId === null ? null : (
@@ -239,6 +253,7 @@ function useFieldEvents(
   browser: BrowserCheck,
   voice: ReturnType<typeof useRequiredVoice>,
   change: FieldState["change"],
+  restoreDescription: () => void,
   left: (() => void) | undefined,
 ) {
   const { sync } = browser;
@@ -261,9 +276,10 @@ function useFieldEvents(
   const blur = useCallback(
     (event: SyntheticEvent<HTMLInputElement>) => {
       check(event);
+      restoreDescription();
       left?.();
     },
-    [check, left],
+    [check, left, restoreDescription],
   );
 
   return { edit, blur } as const;

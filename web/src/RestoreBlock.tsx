@@ -1,9 +1,10 @@
 import { use, useEffect, useState } from "react";
 
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { Counts, RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { Alert } from "./Alert.tsx";
-import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
-import { Icon } from "./Icon.tsx";
+import { BackupFailure, BackupState } from "./BackupState.tsx";
+import { FieldVoiceContext } from "./field-voice-context.ts";
 import {
   RESTORE_TEXT,
   doneLabel,
@@ -50,28 +51,35 @@ function statusLine(view: RestoreStatus, progress: Progress | null): string | nu
   }
 }
 
-function FileWait({ text }: Readonly<{ text: string }>) {
+function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }>) {
   const voice = use(FieldVoiceContext);
   const announce = voice?.announce;
   const retract = voice?.retract;
   const [first] = useState(text);
 
   useEffect(() => {
+    if (!entered) return NOTHING;
     announce?.(first);
     return () => retract?.(first);
-  }, [announce, retract, first]);
+  }, [announce, retract, first, entered]);
 
   return <p className="ai-meta">{text}</p>;
 }
 
 function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Progress | null }>) {
+  const waitId = view.state === "running" && view.fileWait !== null ? view.id : null;
+  const [initialWait, setInitialWait] = useState(waitId);
+  if (initialWait !== null && initialWait !== waitId) setInitialWait(null);
   if (progress !== null) return null;
 
   switch (view.state) {
     case "uploading":
       return <p className="ai-meta">{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
-      if (view.fileWait !== null) return <FileWait key={view.id} text={runningLabel(view)} />;
+      if (view.fileWait !== null)
+        return (
+          <FileWait entered={initialWait !== view.id} key={view.id} text={runningLabel(view)} />
+        );
 
       return (
         <p className="ai-meta">
@@ -96,7 +104,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
       );
     }
     case "failed":
-      return <Alert text={failureLabel(view.failure, view)} />;
+      return null;
     case "none":
     case "cancelling":
     case "cancelled":
@@ -212,10 +220,7 @@ export function RestoreBlock({
   return (
     <div className="sec">
       <p>{RESTORE_TEXT.lede}</p>
-      <output className="bk-state">
-        {working ? <Icon name="spin" className="ic ic-s spin" /> : null}
-        {line}
-      </output>
+      <BackupState working={working} text={line} phase={progress?.kind ?? view.state} />
       {progress?.kind === "sending" ? (
         <progress
           className="imp-bar"
@@ -225,6 +230,11 @@ export function RestoreBlock({
         />
       ) : null}
       <Detail view={view} progress={progress} />
+      <BackupFailure
+        text={
+          progress === null && view.state === "failed" ? failureLabel(view.failure, view) : null
+        }
+      />
       {progress === null ? (
         <Actions view={view} acting={acting} cancel={cancel} resume={resume} />
       ) : null}

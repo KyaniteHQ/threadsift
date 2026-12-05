@@ -39,7 +39,7 @@ export function Skeleton({
 }: Readonly<{ label: string; row: string; title: string }>) {
   return (
     <>
-      <output className="vh">{label}</output>
+      <span className="vh">{label}</span>
       {SKELETON_ROWS.map((at) => (
         <Ghost key={at} row={row} line="it-meta" title={title} />
       ))}
@@ -56,7 +56,7 @@ function GhostItems() {
 }
 
 function LoadingNote() {
-  return <output className="vh">{LOADING_LABEL}</output>;
+  return <span className="vh">{LOADING_LABEL}</span>;
 }
 
 function Loading() {

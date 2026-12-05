@@ -5,6 +5,7 @@ import { FIELDS, PASSWORD, SETUP } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { LENGTH_PROBLEM, checkNewPassword } from "./password-length.ts";
 import { PasswordField, UsernameHint, usePasswordVisibility } from "./PasswordField.tsx";
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useField, useSubmit } from "./use-form.ts";
 import { useLock } from "./use-lock.ts";
@@ -89,7 +90,7 @@ export function PasswordChangeForm() {
         shown={shown}
       />
       <Alert text={lock.message ?? (outcome === "failed" ? PASSWORD.failed : null)} />
-      <output className="vh">{outcome === "changed" ? PASSWORD.changed : ""}</output>
+      <SettledAnnouncement text={outcome === "changed" ? PASSWORD.changed : ""} />
       {outcome === "changed" ? <p aria-hidden="true">{PASSWORD.changed}</p> : null}
       <SwapButton
         label={PASSWORD.change}

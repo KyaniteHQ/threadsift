@@ -1,13 +1,13 @@
 import { useCallback, useLayoutEffect } from "react";
 
 import type { Proposal, ProposalPage } from "../../src/core/contract/proposal-contract.ts";
-import { Announcement } from "./Announcement.tsx";
 import { useDemoMode } from "./database-context.ts";
 import { type Listing, ListPage } from "./ListPage.tsx";
 import { localDate } from "./log-date.ts";
 import { REJECT_SELECTOR } from "./proposal-dom.ts";
 import { ProposalRow } from "./ProposalRow.tsx";
 import { PROPOSALS_PAGE, proposalsEmptyLine } from "./proposals-text.ts";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { DEMO_TEXT } from "./text.ts";
 import { useProposalsPage } from "./use-proposals-page.ts";
 
@@ -71,7 +71,7 @@ export function ProposalsPage() {
         draw={draw}
         notice={notice}
       />
-      <Announcement text={announcement} failed={false} />
+      <SequencedAnnouncement {...announcement} phase="decision" />
     </>
   );
 }

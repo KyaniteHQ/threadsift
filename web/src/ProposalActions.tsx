@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import type { Proposal } from "../../src/core/contract/proposal-contract.ts";
+import { AssertiveNote } from "./Alert.tsx";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { ACCEPT_CLASS, REJECT_CLASS, rowDescription } from "./proposal-dom.ts";
 import type { Busy } from "./proposals-api.ts";
@@ -69,9 +70,7 @@ function Notes({
 
   return (
     <>
-      <p className="rd-note" role="alert">
-        {alert}
-      </p>
+      <AssertiveNote className="rd-note">{alert}</AssertiveNote>
       <output className="rd-note">{status}</output>
       {row.kind === "busy" && row.busy === "no-provider" ? <PlaceLink to="ai-settings" /> : null}
       {applying && isMerge(proposal) && proposal.failedRuns > 0 && (

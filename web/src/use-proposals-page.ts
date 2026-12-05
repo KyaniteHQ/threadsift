@@ -26,19 +26,17 @@ export function useProposalsPage() {
   const { state, retry, refresh } = source;
   const reload = useCallback(() => refresh(coversLoaded), [refresh]);
   const [focusResult, setFocusResult] = useState(false);
-  const [announcement, setAnnouncement] = useState(SILENT);
+  const [announcement, setAnnouncement] = useState({ text: SILENT, press: 0 });
   const [notice, setNotice] = useState<string | null>(null);
 
   const begin = useCallback(() => {
     setNotice(null);
-    setAnnouncement(SILENT);
   }, []);
 
   const finish = useCallback(
     async (text: string | null) => {
       setNotice(text);
 
-      if (text !== null) setAnnouncement(text);
       await retry();
       setFocusResult(true);
     },
@@ -46,8 +44,9 @@ export function useProposalsPage() {
   );
 
   const focusedResult = useCallback(() => {
+    if (notice !== null) setAnnouncement((last) => ({ text: notice, press: last.press + 1 }));
     setFocusResult(false);
-  }, []);
+  }, [notice]);
 
   const { rowFor, ...press } = usePresses({ begin, finish });
 

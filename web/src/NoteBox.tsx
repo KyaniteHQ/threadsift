@@ -10,6 +10,7 @@ import {
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../src/core/contract/reader-text.ts";
+import { AssertiveNote } from "./Alert.tsx";
 import { useNoteArrival } from "./place-arrival.ts";
 import { SHORTCUTS } from "./reader-shortcuts.ts";
 import {
@@ -25,6 +26,7 @@ import {
   NOTE_TOO_LONG,
   NOTE_USE_NEWER,
 } from "./reader-text.ts";
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { useNote } from "./use-note.ts";
 
 function Newer({
@@ -75,20 +77,14 @@ function Refusals({
 }>) {
   return (
     <>
-      <p className="nt-msg" role="alert">
-        {failed ? NOTE_FAILED : null}
-      </p>
-      <p className="nt-msg" role="alert">
-        {held ? NOTE_RESTORING : null}
-      </p>
-      <p className="nt-msg" role="alert">
-        {tooLong ? NOTE_TOO_LONG : null}
-      </p>
-      <div role="alert">
+      <AssertiveNote className="nt-msg">{failed ? NOTE_FAILED : null}</AssertiveNote>
+      <AssertiveNote className="nt-msg">{held ? NOTE_RESTORING : null}</AssertiveNote>
+      <AssertiveNote className="nt-msg">{tooLong ? NOTE_TOO_LONG : null}</AssertiveNote>
+      <AssertiveNote as="div">
         {newer === null ? null : (
           <Newer note={newer} pending={pending} keepMine={keepMine} takeNewer={takeNewer} />
         )}
-      </div>
+      </AssertiveNote>
     </>
   );
 }
@@ -128,7 +124,12 @@ function Actions({
           {NOTE_SAVE}
         </button>
       ) : null}
-      <output className="nt-msg">{justSaved ? NOTE_SAVED : ""}</output>
+      {justSaved ? (
+        <span className="nt-msg" aria-hidden="true">
+          {NOTE_SAVED}
+        </span>
+      ) : null}
+      <SettledAnnouncement text={justSaved ? NOTE_SAVED : ""} />
       {offered ? (
         <span id={keys} className="nt-msg nt-keys">
           {NOTE_KEYS}
