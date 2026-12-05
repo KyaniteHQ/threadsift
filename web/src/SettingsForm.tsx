@@ -1,7 +1,6 @@
 import { type ReactNode, type SubmitEvent, useCallback, useId, useState } from "react";
 
-import { AssertiveNote } from "./Alert.tsx";
-import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import type { ActionButton, Outcome } from "./use-settings-action.ts";
 
@@ -100,16 +99,23 @@ function usePresses(outcome: Outcome | null): number {
 
 export function SettingsResult({ outcome }: Readonly<{ outcome: Outcome | null }>) {
   const presses = usePresses(outcome);
-  const done = outcome?.kind === "ok" ? outcome.text : null;
-  const failure = outcome?.kind === "error" ? outcome.text : null;
-
+  const failed = outcome?.kind === "error";
   return (
-    <>
-      {done === null ? null : <span aria-hidden="true">{done}</span>}
-      <SettledAnnouncement key={presses} text={done} />
-      <AssertiveNote className="fld-err">
-        {failure === null ? null : <span key={presses}>{failure}</span>}
-      </AssertiveNote>
-    </>
+    <SequencedAnnouncement
+      press={presses}
+      phase="result"
+      text={outcome?.text ?? ""}
+      failed={failed}
+    >
+      {(announced) =>
+        outcome === null ? null : failed ? (
+          <p className="fld-err" aria-hidden={announced || undefined}>
+            {outcome.text}
+          </p>
+        ) : (
+          <span aria-hidden={announced || undefined}>{outcome.text}</span>
+        )
+      }
+    </SequencedAnnouncement>
   );
 }

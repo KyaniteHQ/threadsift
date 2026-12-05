@@ -44,8 +44,13 @@ function advance(
     press,
     surface,
     serial,
-    pending: text === "" ? [] : pending,
-    spoken: sequence.surface === surface && text !== "" ? sequence.spoken : null,
+    pending: text === "" && press === 0 ? [] : pending,
+    spoken:
+      sequence.surface === surface &&
+      text !== "" &&
+      !(sequence.press !== press && sequence.spoken?.text === text)
+        ? sequence.spoken
+        : null,
   };
 }
 
@@ -80,13 +85,15 @@ export function SequencedAnnouncement({
     setSequence(advance(sequence, text, press, phase, failed, delay, surface));
 
   const nextId = sequence.pending[0]?.id;
+  const repeats = sequence.spoken !== null && sequence.pending[0]?.text === sequence.spoken.text;
   const speak = useCallback(() => {
     setSequence((held) => {
       const next = held.pending[0];
       if (!next || next.id !== nextId || held.surface !== surface) return held;
+      if (repeats) return { ...held, spoken: null };
       return { ...held, spoken: next, pending: held.pending.slice(1) };
     });
-  }, [nextId, surface]);
+  }, [nextId, repeats, surface]);
   useAfter(nextId !== undefined, sequence.pending[0]?.delay ?? ANNOUNCE_SETTLE_MS, speak);
 
   const { spoken } = sequence;

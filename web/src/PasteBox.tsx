@@ -37,7 +37,7 @@ function PasteForm({
           placeholder={PASTE_PLACEHOLDER}
           value={value}
           aria-invalid={reasonId !== undefined}
-          aria-errormessage={reasonId}
+          aria-details={reasonId}
           onChange={change}
         />
       </label>

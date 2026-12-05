@@ -17,6 +17,8 @@ export interface FieldState {
   readonly error: string | null;
   readonly ref: RefObject<HTMLInputElement | null>;
   readonly change: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly describeError: boolean;
+  readonly left: () => void;
   readonly fail: (message: string | null, focus?: boolean, otherError?: string | null) => void;
   readonly clear: () => void;
   readonly set: (value: string) => void;
@@ -26,6 +28,10 @@ export function useField(initialError: string | null = null, initialValue = ""):
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialValue);
   const announce = useContext(FieldVoiceContext)?.announce;
+  const [describeError, setDescribeError] = useState(true);
+  const left = useCallback(() => {
+    setDescribeError(true);
+  }, []);
   const [failure, setFailure] = useState({ message: initialError, focus: false, otherError: "" });
   useLayoutEffect(() => {
     const field = ref.current;
@@ -44,6 +50,7 @@ export function useField(initialError: string | null = null, initialValue = ""):
 
   const fail = useCallback(
     (message: string | null, focus = true, otherError: string | null = null) => {
+      setDescribeError(message === null || document.activeElement !== ref.current);
       setFailure({ message, focus, otherError: otherError ?? "" });
     },
     [],
@@ -53,7 +60,17 @@ export function useField(initialError: string | null = null, initialValue = ""):
     setValue("");
   }, []);
 
-  return { value, error: failure.message, ref, change, fail, clear, set: setValue };
+  return {
+    value,
+    error: failure.message,
+    describeError,
+    left,
+    ref,
+    change,
+    fail,
+    clear,
+    set: setValue,
+  };
 }
 
 export function useFocusOnMount(ref: RefObject<HTMLElement | null>, enabled = true): void {
