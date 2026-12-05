@@ -16,6 +16,7 @@ A GitHub Item holds the description, topics, star count, primary language, last 
 Each Wikipedia article footer says, “Text is available under the Creative Commons Attribution-ShareAlike 4.0 License; additional terms may apply.” The demo follows the article-link attribution option in the [Wikimedia Terms of Use, section 7](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content).
 
 Use one Note per Wikipedia Item. Credit the article to its Wikipedia contributors, link its checked revision and link the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). In the same Note, mark the clean title, Summary, Key points and Topic page overview that follow the article as adaptations and offer them under CC BY-SA 4.0. Include any Related Item reason or Known disagreement that adapts the article.
+
 ### Article pictures
 
 Keep only pictures with a documented free licence or public-domain basis. Drop every other picture, including one whose rights are unknown. Each picture kept needs its own row here. In the Item's Note, give its file link, author, licence link and any changes. Keep any adaptation of a ShareAlike picture under its applicable licence.
@@ -28,7 +29,7 @@ Keep only pictures with a documented free licence or public-domain basis. Drop e
 | Small multiple | [Utah elections.png](https://commons.wikimedia.org/wiki/File:Utah_elections.png) | Bplewe | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Static site generator | [ServerSideTemplates.gif](https://commons.wikimedia.org/wiki/File:ServerSideTemplates.gif) | Krauss | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) |
 
-The remaining headings give each link's expected Topic. The repository archive flags, licence files, article revisions, footer statements and picture credits were checked on 2026-12-04.
+The headings from Command-line tools to Personal publishing give each link's expected Topic. The repository archive flags, licence files, article revisions, footer statements and picture credits were checked on 2026-12-04.
 
 ## Command-line tools
 
@@ -86,9 +87,9 @@ The remaining headings give each link's expected Topic. The repository archive f
 
 ## The owner's own posts and writing
 
-The owner wrote each post below on their own X account. Neither is a reply, and neither quotes another post.
+The owner wrote each post below on their own X account. Neither is a reply, and neither quotes another post: the data X serves to its embed widget for each post was read on 2026-12-05 and names no reply target and no quoted post.
 
 | Link | Source | Rights |
 |---|---|---|
-| [Secure Boot with NixOS beside Windows](https://x.com/orcsrise/status/2120951899411111936) | X | The owner's own post |
-| [I Built a Free Gemini 3 Pro 4K Image Studio](https://x.com/orcsrise/status/2021688219184538011) | X | The owner's own post, an X Article |
+| [Post of 2026-11-12 on Secure Boot for NixOS beside Windows](https://x.com/orcsrise/status/2120951899411111936) | X | The owner's own post |
+| [Post of 2026-02-11, “I Built a Free Gemini 3 Pro 4K Image Studio — Here's How”](https://x.com/orcsrise/status/2021688219184538011) | X | The owner's own long-form post (X calls it an Article) |
