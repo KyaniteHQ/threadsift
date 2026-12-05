@@ -1,7 +1,6 @@
 import {
   type ReactNode,
   type RefObject,
-  createContext,
   use,
   useCallback,
   useEffect,
@@ -13,6 +12,7 @@ import { createPortal } from "react-dom";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
+import { FieldVoiceContext } from "./field-voice-context.ts";
 import { useAfter } from "./use-form.ts";
 
 interface Voice {
@@ -21,16 +21,7 @@ interface Voice {
   readonly failed: boolean;
 }
 
-interface FieldVoice {
-  readonly surface: HTMLElement | null;
-  readonly mount: (element: HTMLElement | null) => void;
-  readonly announce: (text: string, failed?: boolean) => void;
-  readonly retract: (text: string) => void;
-}
-
 const SILENT: Voice = { said: "", next: null, failed: false };
-
-export const FieldVoiceContext = createContext<FieldVoice | null>(null);
 
 export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) {
   const [voice, setVoice] = useState(SILENT);

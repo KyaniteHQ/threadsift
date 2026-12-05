@@ -4,7 +4,7 @@ import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { Counts, RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { Alert } from "./Alert.tsx";
 import { BackupFailure, BackupState } from "./BackupState.tsx";
-import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
+import { FieldVoiceContext } from "./field-voice-context.ts";
 import {
   RESTORE_TEXT,
   doneLabel,

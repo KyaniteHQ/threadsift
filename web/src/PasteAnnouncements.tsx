@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
+import { FieldVoiceContext } from "./field-voice-context.ts";
 import { type Face, announcementsOf } from "./paste-card.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { SAVING_STATUS } from "./text.ts";

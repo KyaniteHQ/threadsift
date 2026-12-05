@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
+import { FieldVoiceContext } from "./field-voice-context.ts";
 
 export interface FieldState {
   readonly value: string;
