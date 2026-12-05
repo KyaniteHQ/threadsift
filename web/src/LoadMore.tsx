@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 
+import { AssertiveNote } from "./Alert.tsx";
 import type { More } from "./list-paging.ts";
 import { LOADING_MORE, LOAD_MORE, RETRY_LABEL } from "./text.ts";
 
@@ -33,9 +34,7 @@ export function LoadMore({
 
   return (
     <div className={box}>
-      <p className={note} role="alert">
-        {more === "failed" ? failedText : null}
-      </p>
+      <AssertiveNote className={note}>{more === "failed" ? failedText : null}</AssertiveNote>
       <button type="button" className="btn" aria-disabled={disabled} onClick={loadMore}>
         {moreLabel(more, loading)}
       </button>

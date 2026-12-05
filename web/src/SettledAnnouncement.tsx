@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
 import { useAfter } from "./use-form.ts";
 
-export function useSettled(text: string | null, active: boolean): string {
+function useSettled(text: string | null, active: boolean): string {
   const [settled, setSettled] = useState("");
 
   const settle = useCallback(() => {

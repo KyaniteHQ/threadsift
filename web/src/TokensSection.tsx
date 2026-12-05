@@ -5,6 +5,7 @@ import { Alert } from "./Alert.tsx";
 import { TOKENS_ID } from "./routing.ts";
 import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { TokenForm } from "./TokenForm.tsx";
 import { TokenList } from "./TokenList.tsx";
 import { TokenReveal } from "./TokenReveal.tsx";
@@ -50,7 +51,10 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
         nameField={nameRef}
       />
       {creating || tokens.length === 0 ? null : <RevokeAll count={tokens.length} act={revokeAll} />}
-      <output>{bulk.done && tokens.length === 0 ? SETTINGS.revokedAll : ""}</output>
+      {bulk.done && tokens.length === 0 ? (
+        <span aria-hidden="true">{SETTINGS.revokedAll}</span>
+      ) : null}
+      <SettledAnnouncement text={bulk.done && tokens.length === 0 ? SETTINGS.revokedAll : ""} />
     </SettingsSection>
   );
 }

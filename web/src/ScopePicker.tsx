@@ -2,6 +2,7 @@ import { useCallback, useId } from "react";
 
 import { SCOPES, type Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "./access-text.ts";
+import { AssertiveNote } from "./Alert.tsx";
 
 export const SCOPE_LABELS = {
   read: SETTINGS.scopeRead,
@@ -74,9 +75,9 @@ export function ScopePicker({
           ))}
         </ul>
       </fieldset>
-      <p id={errorId} className="fld-err" role="alert">
+      <AssertiveNote id={errorId} className="fld-err">
         {error}
-      </p>
+      </AssertiveNote>
     </div>
   );
 }

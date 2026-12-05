@@ -7,7 +7,7 @@ import { localDate } from "./log-date.ts";
 import { REJECT_SELECTOR } from "./proposal-dom.ts";
 import { ProposalRow } from "./ProposalRow.tsx";
 import { PROPOSALS_PAGE, proposalsEmptyLine } from "./proposals-text.ts";
-import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { DEMO_TEXT } from "./text.ts";
 import { useProposalsPage } from "./use-proposals-page.ts";
 
@@ -71,7 +71,7 @@ export function ProposalsPage() {
         draw={draw}
         notice={notice}
       />
-      <SettledAnnouncement text={announcement} />
+      <SequencedAnnouncement {...announcement} phase="decision" />
     </>
   );
 }

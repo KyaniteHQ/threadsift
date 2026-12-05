@@ -30,8 +30,7 @@
   background: var(--surface);
   font-size: var(--t-body);
 }
-.fld > .fld-err:empty,
-[aria-live="assertive"]:empty {
+.fld > .fld-err:empty {
   position: absolute;
 }
 

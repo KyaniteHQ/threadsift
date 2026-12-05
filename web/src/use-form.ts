@@ -4,17 +4,20 @@ import {
   type SubmitEvent,
   useCallback,
   useEffect,
+  useContext,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
+
+import { FieldVoiceContext } from "./FieldAnnouncer.tsx";
 
 export interface FieldState {
   readonly value: string;
   readonly error: string | null;
   readonly ref: RefObject<HTMLInputElement | null>;
   readonly change: (event: ChangeEvent<HTMLInputElement>) => void;
-  readonly fail: (message: string | null) => void;
+  readonly fail: (message: string | null, focus?: boolean, otherError?: string | null) => void;
   readonly clear: () => void;
   readonly set: (value: string) => void;
 }
@@ -22,27 +25,35 @@ export interface FieldState {
 export function useField(initialError: string | null = null, initialValue = ""): FieldState {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialValue);
-  const [error, setError] = useState<string | null>(initialError);
+  const announce = useContext(FieldVoiceContext)?.announce;
+  const [failure, setFailure] = useState({ message: initialError, focus: false, otherError: "" });
+  useLayoutEffect(() => {
+    const field = ref.current;
+    if (!field || failure.message === null || !failure.focus) return;
+    const alreadyFocused = document.activeElement === field;
+    if (!alreadyFocused) field.focus();
+    const spoken = [alreadyFocused ? failure.message : "", failure.otherError]
+      .filter(Boolean)
+      .join(" ");
+    if (spoken) announce?.(spoken, true);
+  }, [announce, failure]);
 
   const change = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setValue(event.target.value);
   }, []);
 
-  const fail = useCallback((message: string | null) => {
-    if (message === null) setError(null);
-    else {
-      flushSync(() => {
-        setError(message);
-      });
-      ref.current?.focus();
-    }
-  }, []);
+  const fail = useCallback(
+    (message: string | null, focus = true, otherError: string | null = null) => {
+      setFailure({ message, focus, otherError: otherError ?? "" });
+    },
+    [],
+  );
 
   const clear = useCallback(() => {
     setValue("");
   }, []);
 
-  return { value, error, ref, change, fail, clear, set: setValue };
+  return { value, error: failure.message, ref, change, fail, clear, set: setValue };
 }
 
 export function useFocusOnMount(ref: RefObject<HTMLElement | null>, enabled = true): void {

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
@@ -7,57 +7,98 @@ import { useAfter } from "./use-form.ts";
 interface Message {
   readonly text: string;
   readonly phase: string;
+  readonly press: number;
   readonly failed: boolean;
+  readonly id: number;
 }
 
 interface Sequence {
-  readonly latest: string;
+  readonly text: string;
+  readonly press: number;
   readonly surface: HTMLElement | null;
+  readonly serial: number;
   readonly pending: readonly Message[];
   readonly spoken: Message | null;
 }
 
-function enqueue(pending: readonly Message[], message: Message): readonly Message[] {
-  if (pending.at(-1)?.phase === message.phase) return [...pending.slice(0, -1), message];
+function advance(
+  sequence: Sequence,
+  text: string,
+  press: number,
+  phase: string,
+  failed: boolean,
+  surface: HTMLElement | null,
+): Sequence {
+  let { pending } = sequence;
+  const serial = sequence.serial + 1;
+  if (text !== "" && (sequence.text !== text || sequence.press !== press)) {
+    const last = pending.at(-1);
+    const replace = last?.phase === phase && last.press === press;
+    const message = { text, phase, press, failed, id: replace ? last.id : serial };
+    pending = [...(replace ? pending.slice(0, -1) : pending), message];
+  }
+  return {
+    text,
+    press,
+    surface,
+    serial,
+    pending: text === "" ? [] : pending,
+    spoken: sequence.surface === surface && text !== "" ? sequence.spoken : null,
+  };
+}
 
-  return [...pending, message];
+interface SequenceProps {
+  text: string;
+  phase: string;
+  press?: number;
+  failed?: boolean;
+  surface?: HTMLElement | null;
+  firstDelay?: number;
+  children?: (announced: boolean) => ReactNode;
 }
 
 export function SequencedAnnouncement({
   text,
   phase,
+  press = 0,
   failed = false,
   surface = null,
-}: Readonly<{ text: string; phase: string; failed?: boolean; surface?: HTMLElement | null }>) {
-  const [sequence, setSequence] = useState<Sequence>({
-    latest: text,
+  firstDelay = ANNOUNCE_SETTLE_MS,
+  children,
+}: Readonly<SequenceProps>) {
+  const [sequence, setSequence] = useState<Sequence>(() => ({
+    text,
+    press,
     surface,
+    serial: 0,
     pending: [],
     spoken: null,
-  });
-  if (sequence.latest !== text || sequence.surface !== surface) {
-    const changed = sequence.latest !== text && text !== "";
-    const pending = changed ? enqueue(sequence.pending, { text, phase, failed }) : sequence.pending;
-    setSequence({
-      latest: text,
-      surface,
-      pending: text === "" ? [] : pending,
-      spoken: sequence.surface === surface && text !== "" ? sequence.spoken : null,
-    });
-  }
+  }));
+  if (sequence.text !== text || sequence.press !== press || sequence.surface !== surface)
+    setSequence(advance(sequence, text, press, phase, failed, surface));
 
-  const next = sequence.pending[0];
+  const nextId = sequence.pending[0]?.id;
   const speak = useCallback(() => {
-    setSequence((held) =>
-      held.surface === surface && next !== undefined && held.pending[0] === next
-        ? { ...held, spoken: next, pending: held.pending.slice(1) }
-        : held,
-    );
-  }, [next, surface]);
-  useAfter(next !== undefined, ANNOUNCE_SETTLE_MS, speak);
+    setSequence((held) => {
+      const next = held.pending[0];
+      if (!next || next.id !== nextId || held.surface !== surface) return held;
+      return { ...held, spoken: next, pending: held.pending.slice(1) };
+    });
+  }, [nextId, surface]);
+  useAfter(nextId !== undefined, sequence.spoken === null ? firstDelay : ANNOUNCE_SETTLE_MS, speak);
 
+  const { spoken } = sequence;
   const region = (
-    <Announcement text={sequence.spoken?.text ?? ""} failed={sequence.spoken?.failed ?? false} />
+    <Announcement
+      text={spoken?.text ?? ""}
+      failed={spoken?.failed ?? false}
+      messageId={spoken?.id}
+    />
   );
-  return surface === null ? region : createPortal(region, surface);
+  return (
+    <>
+      {children?.(spoken !== null && spoken.text === text)}
+      {surface === null ? region : createPortal(region, surface)}
+    </>
+  );
 }

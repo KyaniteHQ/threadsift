@@ -5,7 +5,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { keptBarStyle, readerStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
-import { DIGEST_PENDING, postedLabel } from "./reader-text.ts";
+import { DIGEST_PENDING, READER_LOADING, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { savedLabel } from "./saved-label.ts";
@@ -124,4 +124,8 @@ export function Agent({
       )}
     </>
   );
+}
+
+export function ReaderLoading() {
+  return <span className="rd-note rd-loading">{READER_LOADING}</span>;
 }

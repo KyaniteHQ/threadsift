@@ -57,10 +57,14 @@ function useLimits({ view, patch, run }: Readonly<XControls>) {
         dayLimitMicros: toMicros(dayValue),
       });
       const issues = input.error?.issues ?? [];
-      day.fail(issues.some((issue) => issue.path[0] === "dayLimitMicros") ? copy.dayError : null);
-      item.fail(
-        issues.some((issue) => issue.path[0] === "itemLimitMicros") ? copy.itemError : null,
-      );
+      const itemError = issues.some((issue) => issue.path[0] === "itemLimitMicros")
+        ? copy.itemError
+        : null;
+      const dayError = issues.some((issue) => issue.path[0] === "dayLimitMicros")
+        ? copy.dayError
+        : null;
+      item.fail(itemError, true, dayError);
+      day.fail(dayError, itemError === null);
       if (!input.success) return null;
       const previous = draft?.previous ?? { itemLimitMicros, dayLimitMicros };
       const saved = await saveXLimits({ ...input.data, previous });

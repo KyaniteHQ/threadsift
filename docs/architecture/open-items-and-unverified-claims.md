@@ -280,6 +280,9 @@ Not verified:
 
 ## Access, HTTP and screens
 
+- The shared assertive announcement has not been run with NVDA, JAWS or VoiceOver. Check a Paste failure and a refused form submission with each reader.
+
+
 - Open: the throttle counts attempts across the Instance for each kind. Anyone who can reach the Instance can lock first-run setup, sign-in or an enabled password reset for up to an hour at a time. The sign-in lock also blocks the signed-in owner from changing the password. The operator can [clear the affected lock](../guides/self-hosting.md#clear-a-password-or-setup-lock). Open sessions and agent tokens keep working. A per-address count would need a trusted forwarded-for header, which neither target guarantees ([Access](access-owner-login-agent-tokens-mcp.md), Throttle).
 - A request body well over 64 MiB on the container, or one that crosses a proxy. The 413 carries `Connection: close`, and RFC 9112 section 9.6 warns the client can get a reset before it reads the answer while it is still sending. Only bodies of exactly 64 MiB and of 64 MiB plus one byte on loopback ran, and each client received the 413.
 - Two setups at the same moment. Neither local runtime interleaves two requests between the owner check and the insert, so the `ON CONFLICT DO NOTHING` on the `owner` row is what keeps one owner, and deployed D1 can interleave them.

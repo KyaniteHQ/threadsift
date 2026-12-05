@@ -9,7 +9,6 @@ import { type Attention, ItemRow } from "./ItemRow.tsx";
 import type { More } from "./list-paging.ts";
 import type { ListState } from "./list-state.ts";
 import { LoadMore } from "./LoadMore.tsx";
-import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { SharedItem } from "./SharedItem.tsx";
 import { DEMO_TEXT, EMPTY_LIST, LOADING_LABEL, LOAD_FAILED } from "./text.ts";
 import { useNearEnd } from "./use-near-end.ts";
@@ -40,7 +39,7 @@ export function Skeleton({
 }: Readonly<{ label: string; row: string; title: string }>) {
   return (
     <>
-      <SettledAnnouncement text={label} />
+      <span className="vh">{label}</span>
       {SKELETON_ROWS.map((at) => (
         <Ghost key={at} row={row} line="it-meta" title={title} />
       ))}
@@ -57,7 +56,7 @@ function GhostItems() {
 }
 
 function LoadingNote() {
-  return <SettledAnnouncement text={LOADING_LABEL} />;
+  return <span className="vh">{LOADING_LABEL}</span>;
 }
 
 function Loading() {

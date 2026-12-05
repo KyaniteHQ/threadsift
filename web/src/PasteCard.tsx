@@ -1,6 +1,7 @@
-import { type FocusEvent, useId, useState } from "react";
+import { type FocusEvent, useCallback, useState } from "react";
 
 import { shownUrl } from "../../src/core/contract/link-place.ts";
+import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
 import { Icon } from "./Icon.tsx";
 import type { Face } from "./paste-card.ts";
 import { PASTE_OPEN } from "./reader-text.ts";
@@ -68,14 +69,20 @@ function Actions({
   );
 }
 
-function CardTitle({ face, id }: Readonly<{ face: Face; id: string }>) {
+function CardTitle({ face, id, modal }: Readonly<{ face: Face; id: string; modal: boolean }>) {
+  const [entered, setEntered] = useState(false);
+  const reveal = useCallback(() => {
+    setEntered(true);
+  }, []);
+  if (!modal && entered) setEntered(false);
+  useAfter(modal && !entered, ANNOUNCE_SETTLE_MS, reveal);
   return (
     <p className="ps-head">
       <Icon
         name={face.icon}
         className={face.icon === "spin" ? `ic ${face.tone} spin` : `ic ${face.tone}`}
       />
-      <span id={id} className="ps-title" aria-hidden="true">
+      <span id={id} className="ps-title" aria-hidden={(modal && !entered) || undefined}>
         {face.title}
       </span>
     </p>
@@ -83,6 +90,7 @@ function CardTitle({ face, id }: Readonly<{ face: Face; id: string }>) {
 }
 
 export function PasteCard({
+  titleId,
   url,
   face,
   modal,
@@ -92,6 +100,7 @@ export function PasteCard({
   retry,
   open,
 }: Readonly<{
+  titleId: string;
   url: string;
   face: Face;
   saving: boolean;
@@ -101,18 +110,17 @@ export function PasteCard({
   retry: () => void;
   open: () => void;
 }>) {
-  const titleId = useId();
   const { held, handlers } = useHeld();
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
 
   return (
     <fieldset
-      aria-labelledby={titleId}
+      aria-label={face.name ?? undefined}
       className="ps paste-card"
       tabIndex={modal ? -1 : undefined}
       {...handlers}
     >
-      <CardTitle face={face} id={titleId} />
+      <CardTitle face={face} id={titleId} modal={modal} />
       {face.itemTitle === null ? null : <p className="ps-item">{face.itemTitle}</p>}
       {url === "" ? null : <p className="ps-url">{shownUrl(url)}</p>}
       {face.wait === null ? null : (

@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
 } from "react";
 
+import { AssertiveNote } from "./Alert.tsx";
 import { joined } from "./FormField.tsx";
 import { FIELD_TEXT } from "./text.ts";
 import { checkedOrFirst } from "./use-focus-across-swap.ts";
@@ -208,9 +209,9 @@ export function ChoiceList({
         required={required}
         labelledBy={id}
       />
-      <p className="fld-err" id={errorId} role="alert">
+      <AssertiveNote className="fld-err" id={errorId}>
         {error}
-      </p>
+      </AssertiveNote>
     </div>
   );
 }

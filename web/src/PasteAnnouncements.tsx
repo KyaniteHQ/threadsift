@@ -8,15 +8,17 @@ import { SAVING_STATUS } from "./text.ts";
 export function PasteAnnouncements({
   face,
   saving,
-}: Readonly<{ face: Face | null; saving: boolean }>) {
+  press,
+}: Readonly<{ face: Face | null; saving: boolean; press: number }>) {
   const { polite, alert } = announcementsOf(face);
-  const surface = useContext(FieldVoiceContext)?.surface ?? null;
+  const surface = useContext(FieldVoiceContext)?.surface ?? document.body;
   return (
     <SequencedAnnouncement
       text={saving ? SAVING_STATUS : polite || alert}
       phase={saving ? SAVING_STATUS : (face?.title ?? "")}
       failed={!saving && alert !== ""}
       surface={surface}
+      press={press}
     />
   );
 }

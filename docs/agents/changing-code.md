@@ -82,7 +82,7 @@ Write them, the README and the guides included, by the `technical-writing` skill
 - For any change to what a screen shows or how it behaves, load the `impeccable` skill. Every value comes from the design system's tokens.
 - The owner's rules outrank what `impeccable context` prints. Its `AUTONOMY_DIRECTIVE_CHECK` directive does not permit a question while the owner is away, and its `SUBAGENT_AUTHORIZATION` directive does not permit a subagent that the session's own rules would not start.
 - The `impeccable` skill's `live` mode never edits saved content. When an element it removes or changes comes from a data item, it changes the markup or the style and leaves `data.json`, `img/` and every other data file of the prototype as they are.
-- A value that changes on a timer is not a live region. A screen reader reads each tick aloud, so announce a change once, through the page's announcer: `announcement` in the Proposals page hook, drawn by the `Announcement` component.
+- A value that changes on a timer is not a live region. A screen reader reads each tick aloud, so announce a change once, through the page’s announcer. The Proposals page queues each completed decision in `SequencedAnnouncement`.
 - An action that cannot work says why before the press. Show the reason beside the control and tie it with `aria-describedby`. See `SettingsActions`.
 - For HTML, CSS and browser APIs, load the `modern-web-guidance` skill (its plugin is enabled in the project's Claude Code settings) and follow the guide it returns. The browser target is Baseline Widely available.
 

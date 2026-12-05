@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
-import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { FIELD_TEXT } from "./text.ts";
 import type { FieldState } from "./use-form.ts";
 
@@ -122,18 +122,21 @@ export interface FieldStatus {
 
 function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
-    <>
-      <div className="fld-status" id={`${id}-status`} data-kind={status.kind}>
-        <span className="fld-status-text">{status.text}</span>
-        {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
-        {status.retry === undefined ? null : (
-          <button type="button" className="btn" onClick={status.retry.run}>
-            {status.retry.label}
-          </button>
-        )}
-      </div>
-      <SettledAnnouncement text={status.text} />
-    </>
+    <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
+      {(announced) => (
+        <div className="fld-status" id={`${id}-status`} data-kind={status.kind}>
+          <span className="fld-status-text" aria-hidden={announced || undefined}>
+            {status.text}
+          </span>
+          {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
+          {status.retry === undefined ? null : (
+            <button type="button" className="btn" onClick={status.retry.run}>
+              {status.retry.label}
+            </button>
+          )}
+        </div>
+      )}
+    </SequencedAnnouncement>
   );
 }
 

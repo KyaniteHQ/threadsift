@@ -12,10 +12,10 @@ import { type PasteOptions, usePaste } from "./use-paste.ts";
 
 function PasteForm({
   paste: { field, value, saving, change, submit },
-  invalid,
+  reasonId,
 }: Readonly<{
   paste: Pick<ReturnType<typeof usePaste>, "field" | "value" | "saving" | "change" | "submit">;
-  invalid: boolean;
+  reasonId: string | undefined;
 }>) {
   const id = useId();
 
@@ -36,7 +36,8 @@ function PasteForm({
           autoCorrect="off"
           placeholder={PASTE_PLACEHOLDER}
           value={value}
-          aria-invalid={invalid}
+          aria-invalid={reasonId !== undefined}
+          aria-errormessage={reasonId}
           onChange={change}
         />
       </label>
@@ -46,6 +47,7 @@ function PasteForm({
 }
 
 export function PasteBox(props: PasteOptions) {
+  const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const { host, modal } = usePasteSurface(root);
   const paste = usePaste(props, host);
@@ -67,6 +69,7 @@ export function PasteBox(props: PasteOptions) {
     shown === null || face === null ? null : (
       <PasteCard
         key={shown.seq}
+        titleId={titleId}
         url={shown.kind === "item" ? shown.url : ""}
         face={face}
         saving={saving}
@@ -80,8 +83,11 @@ export function PasteBox(props: PasteOptions) {
 
   return (
     <div ref={root} className="paste">
-      <PasteForm paste={paste} invalid={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key)} />
-      <PasteAnnouncements face={face} saving={saving} />
+      <PasteForm
+        paste={paste}
+        reasonId={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key) ? titleId : undefined}
+      />
+      <PasteAnnouncements face={face} saving={saving} press={shown?.seq ?? 0} />
       {createPortal(card, host)}
     </div>
   );

@@ -1,6 +1,5 @@
 import type { ExportStatus } from "../../src/core/contract/export-contract.ts";
-import { Alert } from "./Alert.tsx";
-import { BackupState } from "./BackupState.tsx";
+import { BackupFailure, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import { EXPORT_TEXT, failureLabel, progressLabel, readyDetailLabel } from "./export-text.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
@@ -47,7 +46,7 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
         text={STATUS_TEXT[view.state]}
       />
       {detail === null ? null : <p className="ai-meta">{detail}</p>}
-      <Alert text={view.state === "failed" ? failureLabel(view.failure) : null} />
+      <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>
   );
 }
