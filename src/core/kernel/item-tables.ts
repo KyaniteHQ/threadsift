@@ -11,6 +11,7 @@ import {
 
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
 import {
+  ARTICLE_KIND,
   FAILURE_REASONS,
   KINDS,
   READ_STATES,
@@ -23,7 +24,7 @@ import { caseOf, listed } from "./schema-checks.ts";
 
 const articleWordCount = customType<{ data: number; driverData: number }>({
   dataType: () =>
-    "integer constraint items_article_words_check check (article_words is null or (kind = 'article' and typeof(article_words) = 'integer' and article_words > 0))",
+    `integer constraint items_article_words_check check (article_words is null or (kind = '${ARTICLE_KIND}' and typeof(article_words) = 'integer' and article_words > 0))`,
 });
 
 export const items = sqliteTable(

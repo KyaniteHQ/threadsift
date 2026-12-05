@@ -167,6 +167,21 @@ export const VARIANTS: readonly (readonly [RestoreRefusal, string, Variant])[] =
     (entries) => zipOf(changedFirstLine(entries, "topics", () => "[1,2,3]")),
   ],
   [
+    "format",
+    "a word count on an Item that is not an Article",
+    (entries) =>
+      zipOf(
+        changedFirstLine(entries, "items", (row) =>
+          JSON.stringify({
+            ...RowSchema.parse(JSON.parse(row)),
+            kind: "link",
+            source: "other",
+            article_words: 239,
+          }),
+        ),
+      ),
+  ],
+  [
     "other-release",
     "a manifest from another migration",
     (entries) =>

@@ -3,6 +3,8 @@ import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqli
 import { z } from "zod";
 
 import { isImageRouteOf, isItemFile } from "../../../core/contract/file-keys.ts";
+import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import { ArticleWordsSchema } from "../../../core/contract/item-wire.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
@@ -65,10 +67,17 @@ function valueOf(name: string, columnType: string, values: readonly string[]): z
   }
 }
 
+const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map([
+  [`items.${schema.items.articleWords.name}`, ArticleWordsSchema],
+]);
+
 function cellOf(
+  table: string,
   column: Readonly<{ name: string; columnType: string; notNull: boolean; enumValues: unknown }>,
 ) {
-  const cell = valueOf(column.name, column.columnType, Names.parse(column.enumValues) ?? []);
+  const cell =
+    CELL_OVERRIDES.get(`${table}.${column.name}`) ??
+    valueOf(column.name, column.columnType, Names.parse(column.enumValues) ?? []);
 
   return column.notNull ? cell : cell.nullable();
 }
@@ -133,10 +142,7 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
 
     return {
       name: column,
-      cell:
-        found === schema.items.articleWords
-          ? z.number().int().positive().nullable()
-          : cellOf(found),
+      cell: cellOf(name, found),
     };
   });
 
@@ -258,12 +264,25 @@ function validFileReference(table: string, row: Readonly<Row>): boolean {
   return parsed.success && isItemFile(parsed.data, kind, String(row[owner]));
 }
 
+const ItemKind = z.enum(KINDS);
+
+function validItem(row: Readonly<Row>): boolean {
+  const kind = ItemKind.safeParse(row["kind"]);
+  return (
+    kind.success &&
+    SOURCE_OF_KIND[kind.data] === row["source"] &&
+    (row["article_words"] === null || kind.data === ARTICLE_KIND) &&
+    (row["post_text"] === null || row["post_text_key"] === null)
+  );
+}
+
 export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
   const verdict = columnsVerdict(spec, row);
 
   if (verdict !== "valid") return verdict;
 
   return spec.columns.every(({ name, cell }) => cell.safeParse(row[name]).success) &&
+    (spec.name !== "items" || validItem(row)) &&
     validFileReference(spec.name, row)
     ? "valid"
     : "format";
