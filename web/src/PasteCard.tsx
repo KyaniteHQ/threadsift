@@ -114,7 +114,8 @@ export function PasteCard({
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
 
   return (
-    <fieldset
+    <div
+      role="group"
       aria-label={face.name ?? undefined}
       className="ps paste-card"
       tabIndex={modal ? -1 : undefined}
@@ -130,6 +131,6 @@ export function PasteCard({
       )}
       {face.wait !== null || face.note === null ? null : <p className="ps-sub">{face.note}</p>}
       <Actions actions={face.actions} dismiss={dismiss} retry={retry} open={open} />
-    </fieldset>
+    </div>
   );
 }

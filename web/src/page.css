@@ -114,10 +114,6 @@ dialog.sheet {
   color: inherit;
 }
 
-.paste-card {
-  margin: 0;
-}
-
 .paste-surface {
   display: contents;
 }
