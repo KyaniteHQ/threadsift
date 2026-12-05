@@ -6,6 +6,7 @@ import { type ReaderPlace, readerPlaceOf } from "./reader-place.ts";
 import { type FontPick, useSettings } from "./use-settings.ts";
 
 export interface Look {
+  readonly ready: boolean;
   readonly phone: boolean;
   readonly narrow: boolean;
   readonly medium: boolean;

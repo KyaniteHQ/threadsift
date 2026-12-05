@@ -55,3 +55,60 @@ export const STALE_TITLE = "A page the Reader keeps an earlier copy of";
 export const FIRST_COPY = "The first copy of a page that the Reader keeps on screen.";
 
 export const FIRST_TEXT = Array.from({ length: 24 }, () => FIRST_COPY).join("\n\n");
+
+const GARDEN_POST_ID = "3000000000000000041";
+const GARDEN_REPLY = reply(
+  "3000000000000000042",
+  GARDEN_POST_ID,
+  "rana",
+  "بقي التراب رطباً حتى المساء.",
+);
+const GARDEN_FOLLOW_UP = reply(
+  "3000000000000000043",
+  GARDEN_POST_ID,
+  "samar",
+  "وضعت الوعاء قرب النافذة.",
+);
+
+export const GARDEN_ITEM = {
+  url: `https://x.com/samar/status/${GARDEN_POST_ID}`,
+  content: JSON.stringify({
+    post: {
+      id: GARDEN_POST_ID,
+      author: "samar",
+      text: [
+        "زرعت بذور الريحان صباحاً.",
+        "The first leaves appeared on Friday.",
+        "## موسم الريحان",
+        "- [x] سقيت البذور.\n- [x] Water the seedlings.\n- [ ] أفحص التراب.",
+        "فصل بين القائمتين.",
+        "- [x] وضعت الأصيص.\n\n- [ ] أراقب الأوراق.",
+        "> > ضوء الصباح.",
+        "> - أوراق جديدة.",
+        "> | النبتة | العدد |\n> | --- | --- |\n> | ريحان | 12 |",
+        "> ```txt\n> seed = 12\n> ```\n>\n> سجل البذور.",
+        "- - غصن صغير.\n- | الصنف |\n  | --- |\n  | أخضر |\n-     leaf = 3\n\n  عدد الأوراق.",
+        "سجلت `C++` في الدفتر.",
+      ].join("\n\n"),
+      postedAt: THREAD.post.postedAt,
+      replies: 2,
+      quoted: [
+        {
+          id: "3000000000000000040",
+          author: "nadia",
+          text: "تحتاج البذور إلى ضوء خفيف.",
+          postedAt: THREAD.post.postedAt,
+        },
+      ],
+    },
+    replies: [GARDEN_FOLLOW_UP, GARDEN_REPLY],
+  }),
+  digest: {
+    title: "زراعة الريحان",
+    topic: "Gardening",
+    tags: ["basil"],
+    summary: "تنبت بذور الريحان في تربة رطبة.",
+    keyPoints: ["اسق البذور برفق."],
+    keptComments: [GARDEN_REPLY.id, GARDEN_FOLLOW_UP.id],
+  },
+};

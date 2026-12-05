@@ -3,13 +3,15 @@ import { PageFrame } from "./PageFrame.tsx";
 import { PageGhost } from "./PageGhost.tsx";
 import { SettingsRail } from "./SettingsRail.tsx";
 import { SettingsSections } from "./SettingsSections.tsx";
+import { useShell } from "./shell-context.ts";
 import { useHashTarget } from "./use-hash-target.ts";
 import { useSettingsLoad } from "./use-settings-load.ts";
 
 export function SettingsPage() {
+  const { look } = useShell();
   const loaded = useSettingsLoad();
 
-  useHashTarget(loaded !== null);
+  useHashTarget(look.ready && loaded !== null);
 
   return (
     <PageFrame title={SETTINGS.title} column="settings">

@@ -35,11 +35,15 @@ export function ReaderSummary({
       <h3 id={labelId} className="label" tabIndex={-1}>
         {SUMMARY_LABEL}
       </h3>
-      <p className="rd-summary">{digest.summary}</p>
+      <p className="rd-summary" dir="auto">
+        {digest.summary}
+      </p>
       <h3 className="label">{KEY_POINTS_LABEL}</h3>
       <ul role="list" className="rd-points">
         {keyed(digest.keyPoints).map(({ key, text }) => (
-          <li key={key}>{text}</li>
+          <li key={key} dir="auto">
+            {text}
+          </li>
         ))}
       </ul>
     </aside>

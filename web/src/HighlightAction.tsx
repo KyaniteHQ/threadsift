@@ -155,7 +155,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
 
   return (
     <li className="hl-pop-row">
-      <span className="hl-quote">
+      <span className="hl-quote" dir="auto">
         <span>
           <RowPart id={parts[0]} className="hl-ctx" whole={before === prefix ? null : prefix}>
             <QuoteText text={before} />

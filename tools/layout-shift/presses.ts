@@ -76,7 +76,7 @@ export const wait = (page: Page, ms: number): Press => [
 ];
 
 export async function loaded(page: Page): Promise<void> {
-  await page.locator("main, form").first().waitFor();
+  await page.locator("main:visible, form:visible, .reader:visible").first().waitFor();
   await page.waitForFunction(
     () => document.querySelector('main[aria-busy="true"], .pg-ghost, .it-ghost') === null,
   );

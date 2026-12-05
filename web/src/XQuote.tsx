@@ -6,6 +6,7 @@ import { POST_KEY } from "./highlight-target.ts";
 import { XAttributionScope, XPostByline } from "./XPostByline.tsx";
 
 interface ElementProps {
+  readonly dir?: string | undefined;
   readonly node?: HastNode | undefined;
   readonly children?: ReactNode;
 }
@@ -13,12 +14,13 @@ interface ElementProps {
 const Header = createContext<HastNode | undefined>(undefined);
 
 export function useXQuotes(targetKey: string) {
-  return use(XAttributionScope) !== null && targetKey === POST_KEY;
+  const scope = use(XAttributionScope);
+  return targetKey === POST_KEY ? scope : null;
 }
 
-export function QuoteBlock({ node, children }: Readonly<ElementProps>) {
+export function QuoteBlock({ node, dir, children }: Readonly<ElementProps>) {
   return (
-    <blockquote>
+    <blockquote dir={dir}>
       <Header value={node}>{children}</Header>
     </blockquote>
   );
@@ -28,7 +30,7 @@ function nodeText(node: Readonly<HastNode>): string {
   return node.value ?? (node.children ?? []).map((child) => nodeText(child)).join("");
 }
 
-export function QuoteParagraph({ node, children }: Readonly<ElementProps>) {
+export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) {
   const header = use(Header);
   const profiles = use(XAttributionScope)?.profiles;
   const anchor = node?.children?.[0];
@@ -38,9 +40,9 @@ export function QuoteParagraph({ node, children }: Readonly<ElementProps>) {
     node?.children?.length !== 1 ||
     anchor?.tagName !== "a"
   )
-    return <p>{children}</p>;
+    return <p dir={dir}>{children}</p>;
   const link = z.string().safeParse(anchor.properties?.href);
-  if (!link.success) return <p>{children}</p>;
+  if (!link.success) return <p dir={dir}>{children}</p>;
   const href = link.data;
   const parts = /^https:\/\/x\.com\/([^/]+)\/status\/(\d+)$/u.exec(href);
   const author = parts?.[1];
@@ -50,9 +52,9 @@ export function QuoteParagraph({ node, children }: Readonly<ElementProps>) {
   const quote = profile?.quotes?.find(
     (entry) => entry.id === parts?.[2] && entry.line === node.position?.start.line,
   );
-  if (author === undefined || !quote) return <p>{children}</p>;
+  if (author === undefined || !quote) return <p dir={dir}>{children}</p>;
   return (
-    <p>
+    <p dir="ltr">
       <span hidden>{nodeText(anchor)}</span>
       <XPostByline
         author={author}

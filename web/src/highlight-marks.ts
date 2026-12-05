@@ -9,7 +9,9 @@ import {
   type Piece,
   projectTree,
 } from "../../src/core/contract/text-projection.ts";
+import type { XAttribution } from "../../src/core/contract/x-attribution.ts";
 import { idsAttribute } from "./highlight-ids.ts";
+import { rehypeDirection } from "./post-direction.ts";
 
 export interface MarkSpan {
   readonly id: number;
@@ -24,8 +26,6 @@ interface Cut {
 }
 
 type CutsOf = (node: Readonly<HastNode>) => readonly Cut[] | undefined;
-
-const NO_PLUGINS: PluggableList = [];
 
 function textOf(node: Readonly<HastNode>): string {
   return node.tagName === "img" ? imageText(node) : (node.value ?? "");
@@ -172,6 +172,12 @@ function rehypeMarks({ spans, itemId }: Readonly<MarkOptions>) {
   };
 }
 
-export function markPlugins(spans: readonly MarkSpan[], itemId: number | null): PluggableList {
-  return spans.length === 0 ? NO_PLUGINS : [[rehypeMarks, { spans, itemId }]];
+export function markPlugins(
+  spans: readonly MarkSpan[],
+  itemId: number | null,
+  profiles?: XAttribution | null,
+): PluggableList {
+  const plugins: PluggableList = [[rehypeDirection, profiles]];
+  if (spans.length > 0) plugins.push([rehypeMarks, { spans, itemId }]);
+  return plugins;
 }
