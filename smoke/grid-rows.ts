@@ -63,7 +63,7 @@ async function measureGrid(page: Page, thread: number) {
   await expect.poll(async () => (await itemStatus(page.request, social)).image).not.toBeNull();
   const repo = "https://github.com/recording-tools/room-logo";
   await runOnDatabase(
-    `update items set source='github', kind='github-repo', original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
+    `update items set source='github', kind='github-repo', article_words=null, original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
      insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
   );
   const failed = await savedItem(page.request, {
@@ -109,6 +109,17 @@ async function measureGrid(page: Page, thread: number) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
     await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
+    if (style === "library" && density === "compact" && images === "off") {
+      const byline = page.locator(`article.it[data-key="${String(avatar)}"] .it-byline`);
+      const covered = page.locator(`article.it[data-key="${String(thread)}"]`);
+      await expect(byline.getByText("1 min read", { exact: true })).toBeVisible();
+      await expect(covered.locator(".it-byline")).not.toContainText("min read");
+      await expect(covered.locator(".it-src")).toContainText("Kept 2 of 2");
+      await covered.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: test.info().outputPath(`reading-time-${settings.layout}.png`),
+      });
+    }
     return pictures;
   };
   page.on("request", record);

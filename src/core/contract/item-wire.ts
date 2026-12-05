@@ -62,6 +62,12 @@ export const ListItemSchema = withShownStatus(
     tags: TagNamesSchema.describe(
       "List only. Catalog Tag names in Reader order, or an empty array when the Digest is missing or unreadable.",
     ),
+    articleWords: z
+      .number()
+      .int()
+      .positive()
+      .nullable()
+      .describe("Word count of the saved Article text, or null when unavailable."),
     language: z.string().nullable(),
     description: z.string().nullable(),
     excerpt: z.string().nullable(),

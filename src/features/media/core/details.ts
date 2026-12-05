@@ -37,7 +37,7 @@ interface PageText {
 }
 
 export type Content =
-  | ({ readonly kind: "article" } & PageText)
+  | ({ readonly kind: "article"; readonly words: number } & PageText)
   | ({ readonly kind: "page" } & PageText)
   | { readonly kind: "empty-page" }
   | { readonly kind: "thread"; readonly thread: StoredThread; readonly archivedAt: number | null }
@@ -100,7 +100,7 @@ function articleDetails(
       : {
           author,
           community: null,
-          content: { kind: "article", postText, postedAt, videos, images, url },
+          content: { kind: "article", words, postText, postedAt, videos, images, url },
         },
   );
 }
