@@ -55,10 +55,10 @@ const PHASE_TEXT = {
   finish: "Finishing…",
 } as const satisfies Record<RunningPhase, string>;
 
-const FILE_WAIT_ONE = "Waiting so any earlier file writes can finish, about 1 minute left";
+const FILE_WAIT_ONE = "Waiting for any earlier file writes to finish, about {minutes} minute left";
 
 const FILE_WAIT_MANY =
-  "Waiting so any earlier file writes can finish, about {minutes} minutes left";
+  "Waiting for any earlier file writes to finish, about {minutes} minutes left";
 
 const SO_FAR = "{records} so far";
 
