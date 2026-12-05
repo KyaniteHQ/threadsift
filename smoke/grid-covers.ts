@@ -23,6 +23,24 @@ export async function expectTwoLines(text: Locator): Promise<void> {
   expect(lines).toEqual({ visible: 2, clipped: true });
 }
 
+export async function checkReadingTime(
+  page: Page,
+  items: Readonly<{ illustrated: number; unknown: number; rtl: number; thread: number }>,
+): Promise<void> {
+  const card = (id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
+  const long = card(items.illustrated).locator(".it-byline");
+  await expect(long.getByText("1 min read", { exact: true })).toBeVisible();
+  expect(await long.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
+  const rtl = card(items.rtl).locator(".it-byline");
+  await expect(rtl.locator("bdi")).toHaveCSS("direction", "rtl");
+  await expect(rtl.getByText("1 min read", { exact: true })).toBeVisible();
+  const unknown = card(items.unknown).locator(".it-byline");
+  await expect(unknown.locator(":scope > *")).toHaveCount(1);
+  await expect(unknown.locator("time:only-child")).toBeVisible();
+  await expect(card(items.thread).locator(".it-byline")).not.toContainText("min read");
+  await expect(card(items.thread).locator(".it-src")).toContainText("Kept 2 of 2");
+}
+
 export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
   const thread = page
     .locator("article.it")

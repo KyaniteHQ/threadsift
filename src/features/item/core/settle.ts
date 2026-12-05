@@ -2,6 +2,7 @@ import { type SQL, eq } from "drizzle-orm";
 
 import type { FetchResult } from "../../../core/contract/fetch-results.ts";
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { type ItemRow, items } from "../../../core/kernel/schema.ts";
@@ -93,7 +94,8 @@ export function settle(fetched: Readonly<Concluded>, current: string | null, now
       : {
           ...settled,
           ...contentFields(content),
-          articleWords: content.kind === "article" ? content.words : null,
+          articleWords:
+            content.kind === "article" ? articleWordCount(content.postText) || null : null,
         };
   }
 

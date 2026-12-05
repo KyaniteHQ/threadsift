@@ -6,7 +6,12 @@ import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { FILE_ROUTE } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { checkGridCovers, checkListedDigest, seedGridCovers } from "./grid-covers.ts";
+import {
+  checkGridCovers,
+  checkListedDigest,
+  checkReadingTime,
+  seedGridCovers,
+} from "./grid-covers.ts";
 import {
   clearGridHighlights,
   keepGridHighlights,
@@ -64,8 +69,13 @@ async function measureGrid(page: Page, thread: number) {
   const repo = "https://github.com/recording-tools/room-logo";
   await runOnDatabase(
     `update items set source='github', kind='github-repo', article_words=null, original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
+     update items set article_words=null where id=${String(avatar)};
      insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
   );
+  const rtl = await savedItem(page.request, {
+    url: "https://example.com/river-recording",
+    page: { title: "دفتر تسجيل النهر", author: "ليلى حسن", markdown: RECORDING_NOTES },
+  });
   const failed = await savedItem(page.request, {
     url: "https://rehearsal-notes.invalid/session?take=2",
   });
@@ -109,19 +119,9 @@ async function measureGrid(page: Page, thread: number) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".app").first()).toHaveAttribute("data-layout", settings.layout);
     await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
-    if (style === "library" && density === "compact" && images === "off") {
-      const byline = page.locator(`article.it[data-key="${String(avatar)}"] .it-byline`);
-      const covered = page.locator(`article.it[data-key="${String(thread)}"]`);
-      await expect(byline.getByText("1 min read", { exact: true })).toBeVisible();
-      await expect(covered.locator(".it-byline")).not.toContainText("min read");
-      await expect(covered.locator(".it-src")).toContainText("Kept 2 of 2");
-      await covered.scrollIntoViewIfNeeded();
-      await page.screenshot({
-        path: test.info().outputPath(`reading-time-${settings.layout}.png`),
-      });
-    }
     return pictures;
   };
+  const reading = { illustrated, unknown: avatar, rtl, thread };
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
@@ -134,6 +134,11 @@ async function measureGrid(page: Page, thread: number) {
       await expectPictureRequests(page, pictures, images, illustrated);
       if (images === "off") await keepGridHighlights(page, thread);
       await checkListedDigest(page, false);
+    });
+    await page.setViewportSize({ width: 360, height: 900 });
+    await sequence(["compact", "comfortable"] as const, async (density) => {
+      await loadLayout({ layout: "list", style: "library", density, images: "off" });
+      await checkReadingTime(page, reading);
     });
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
       const variants = (["compact", "comfortable"] as const).flatMap((density) =>
@@ -164,6 +169,8 @@ async function measureGrid(page: Page, thread: number) {
           const { width, bands } = viewport;
           await page.setViewportSize({ width, height: 900 });
           await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
+          if (width === 360 && style === "library" && images === "off")
+            await checkReadingTime(page, reading);
           await checkListedDigest(page, images === "off");
           const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,
