@@ -24,7 +24,7 @@ export const OBSIDIAN_TEXT = {
     "That folder doesn’t exist in the container. Check the mounted path and try again.",
   folderPermission:
     "This instance can’t write to the vault folder or its Threadsift folder. Check the mount permissions and try again.",
-  folderInvalid: "Enter an absolute path in the container with no . or .. parts.",
+  folderInvalid: "Enter an absolute path inside the container without . or .. segments.",
   folderUnavailable: "A folder destination is only available when Threadsift runs in a container.",
   vaultBusy:
     "The vault mirror is finishing a write, so settings can’t be saved or removed yet. Wait a moment and try again.",

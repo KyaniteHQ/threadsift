@@ -31,7 +31,7 @@ export const TEXT = {
   threadKept: "Couldn’t read this Reddit thread. The saved item in Threadsift stays as it was.",
   unreachable: "Couldn’t reach your Threadsift address. Check the address and your connection.",
   nameNotFound:
-    "Couldn’t save this page. The browser couldn’t find the Threadsift address’s name. Check your network and the address in Threadsift extension settings.",
+    "Couldn’t save this page. The browser couldn’t find the Threadsift address. Check its spelling in Threadsift extension settings, and check your network connection.",
   connectionRefused:
     "Couldn’t save this page. Nothing at the Threadsift address accepted the connection. Check that Threadsift is running.",
   timedOut:
@@ -55,7 +55,7 @@ export const TEXT = {
   saveSettings: "Save settings",
   checkWorks: "Settings saved. Your Threadsift instance answered, and the agent token works.",
   checkNameNotFound:
-    "Settings saved. The browser couldn’t find the address’s name. Check the spelling of the address and whether your network can look it up.",
+    "Settings saved. The browser couldn’t find that address. Check its spelling and your network connection, then try Save settings again.",
   checkConnectionRefused:
     "Settings saved. Nothing at that address accepted the connection. Check that Threadsift is running there and the port in the address is right.",
   checkTimedOut:
