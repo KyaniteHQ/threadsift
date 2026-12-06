@@ -73,10 +73,8 @@ function showReddit(view: Readonly<RedditView>): void {
     .filter((action) => action !== "disconnect")
     .map((action) => button(redditLabel(action), () => void reconnect()));
 
-  const text = view.kind === "expired" ? TEXT.popupExpired : redditStatusText(view);
-
   redditBlock.hidden = false;
-  say(redditStatus, text, redditTone(view));
+  say(redditStatus, redditStatusText(view), redditTone(view));
   replaceControls(redditButtons, title, controls);
 }
 

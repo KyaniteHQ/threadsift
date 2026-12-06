@@ -186,7 +186,8 @@ export const FONT_LOAD_FAILED = "Couldn’t load that font. Try choosing it agai
 export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
 export const LOOK_SAMPLE_TEXT =
   "A plain text file still opens 20 years later without the program that wrote it.";
-export const RESET_NOTE = "Theme stays the same.";
+export const RESET_NOTE =
+  "Other signed-in browsers get the defaults on their next load. Theme and Layout stay the same.";
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",

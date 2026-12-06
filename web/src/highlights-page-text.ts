@@ -5,7 +5,7 @@ export const HIGHLIGHTS_PAGE = {
   masthead: "Highlights",
   title: "Highlights",
   searchLabel: "Search highlights and notes",
-  searchPlaceholder: "Highlights and notes",
+  searchPlaceholder: "Word or phrase",
   loading: "Loading highlights and notes…",
   loadFailed: "Couldn’t load highlights and notes.",
   emptyHeading: "No highlights or notes yet",

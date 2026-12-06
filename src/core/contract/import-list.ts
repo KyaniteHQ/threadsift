@@ -44,6 +44,7 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 
 export interface ImportList {
   readonly links: readonly string[];
+  readonly rows: readonly number[];
   readonly skipped: Readonly<Record<SkipReason, Skipped>>;
 }
 
@@ -219,7 +220,7 @@ function verdictOf(address: URL | null): Verdict {
 }
 
 export function parseImportList(text: string): ImportList {
-  const links = new Set<string>();
+  const rows = new Map<string, number>();
 
   const skipped = { noLink: emptyTally(), tooLong: emptyTally() } satisfies Record<
     SkipReason,
@@ -230,7 +231,7 @@ export function parseImportList(text: string): ImportList {
     const verdict = verdictOf(entry.address);
 
     if ("link" in verdict) {
-      links.add(verdict.link);
+      if (!rows.has(verdict.link)) rows.set(verdict.link, entry.row);
     } else {
       const tally = skipped[verdict.skip];
 
@@ -242,7 +243,7 @@ export function parseImportList(text: string): ImportList {
     }
   }
 
-  return { links: [...links], skipped };
+  return { links: [...rows.keys()], rows: [...rows.values()], skipped };
 }
 
 export async function importNameOf(links: readonly string[]): Promise<string> {

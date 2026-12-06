@@ -8,7 +8,7 @@ import { plural } from "./plural.ts";
 
 export const EXPORT_TEXT = {
   sectionTitle: "Backup",
-  intro: `An export makes one zip file of the whole library: every item and the records around it. It works best when no import is running. This instance keeps a finished export for ${String(EXPORT_KEEP_MS / HOUR_MS)} hours and then deletes it.`,
+  intro: `An export makes one zip file of the whole library: items, comments, saved images, digests, topics, tags, highlights, notes and the log. It works best when no import is running. This instance keeps a finished export for ${String(EXPORT_KEEP_MS / HOUR_MS)} hours and then deletes it.`,
   caution:
     "The zip is not encrypted. In a viewer that renders raw HTML, a saved page’s text could run code its author wrote.",
   loadFailed: "Couldn’t load the export status. Reload the page.",

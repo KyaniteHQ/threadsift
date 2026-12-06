@@ -11,14 +11,15 @@ import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const RESTORE_TEXT = {
-  lede: "A restore reads an export zip into this instance and brings back every item and the records around it. It works only while the library is empty.",
+  lede: "Upload an export zip to bring back every library record, saved image and post text file. A restore works only while the library is empty.",
   choose: "Choose export zip",
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",
   wrongFile: "That file isn’t the zip you started uploading. Choose the same zip.",
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
-  checking: "Checking the export zip…",
+  checking: "Checking the zip…",
   running: "Restoring…",
+  waitingStatus: "Waiting to restore files…",
   done: "Restore finished",
   enterAgain:
     "The zip holds no provider key, password or agent tokens. This instance keeps its current password. Set the provider and make new agent tokens in Settings.",
@@ -47,7 +48,7 @@ const INTERRUPTED_MANY =
   "The upload stopped with {done} of {count} parts received. Choose the same zip again to send what’s missing.";
 
 const PHASE_TEXT = {
-  check: "Checking the zip…",
+  check: RESTORE_TEXT.checking,
   tables: "Restoring records…",
   files: "Restoring files…",
   search: "Rebuilding search…",
@@ -55,10 +56,11 @@ const PHASE_TEXT = {
   finish: "Finishing…",
 } as const satisfies Record<RunningPhase, string>;
 
-const FILE_WAIT_ONE = "Waiting for any earlier file writes to finish, about {minutes} minute left";
+const FILE_WAIT_ONE =
+  "The wait has up to {minutes} minute left. An earlier restore may still be writing files.";
 
 const FILE_WAIT_MANY =
-  "Waiting for any earlier file writes to finish, about {minutes} minutes left";
+  "The wait has up to {minutes} minutes left. An earlier restore may still be writing files.";
 
 const SO_FAR = "{records} so far";
 

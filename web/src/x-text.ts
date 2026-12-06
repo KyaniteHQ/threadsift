@@ -76,13 +76,14 @@ export type XNoticeKey = XReadNote | "x-unreadable" | "x-kept";
 
 export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "bot-not-set-up":
-    "Couldn’t read this X post because no Grok Bot is set up. The grok CLI wasn’t tried. Set up the Grok Bot or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because no Grok Bot is set up. The grok CLI wasn’t tried. Set up the bot in Settings, Grok Bot, or change the reader in Settings, X posts, then paste the link again.",
   "bot-key-unopened":
-    "Couldn’t read this X post because the Grok Bot’s saved key can’t be opened. The grok CLI wasn’t tried. Replace the key or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the Grok Bot’s saved key can’t be opened. The grok CLI wasn’t tried. Save the address again with a new key in Settings, Grok Bot, or change the reader in Settings, X posts, then paste the link again.",
   "bot-address-refused":
-    "Couldn’t read this X post because the Grok Bot’s saved address isn’t a public https address. The grok CLI wasn’t tried. Change the address or the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the Grok Bot’s saved address isn’t a public https address. The grok CLI wasn’t tried. Change the address in Settings, Grok Bot, or change the reader in Settings, X posts, then paste the link again.",
   "bot-timed-out": "The Grok Bot timed out while reading this X post.",
-  "bot-failed": "The Grok Bot couldn’t read this X post.",
+  "bot-failed":
+    "Couldn’t read this X post through the Grok Bot. Check Settings, Grok Bot and run Test, then paste the link again.",
   "bot-unavailable": "The Grok Bot said it can’t read this X post.",
   "cli-not-installed":
     "Couldn’t read this X post because the grok CLI isn’t installed on this instance. Check Settings, X posts for how to install it, then paste the link again.",
@@ -104,7 +105,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "x-answer-refused":
     "Couldn’t read this X post. The grok CLI gave the wrong post, or a thread that failed Threadsift’s checks.",
   "x-fewer-replies":
-    "The saved copy was kept because this refresh had fewer replies. Threadsift never saves a refresh with fewer replies.",
+    "Reading this X post again found fewer replies, so Threadsift kept the saved copy.",
   "x-post-absent": "X doesn’t show this post. It may have been deleted or may not exist.",
   "x-unreadable": "This post couldn’t be read.",
   "x-kept": "This post couldn’t be read, so the saved copy was kept.",

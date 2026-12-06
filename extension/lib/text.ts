@@ -17,7 +17,8 @@ export const TEXT = {
     "The extension can’t save a Reddit page other than a post or comment. Paste its link in Threadsift.",
   pageBlocked:
     "The extension couldn’t read this page. The page or browser blocked access. Paste the link in Threadsift.",
-  tokenRefused: "Threadsift rejected the saved agent token. It is wrong or was revoked.",
+  tokenRefused:
+    "Threadsift rejected the saved agent token because it is wrong or was revoked. Create a new one under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   deleteRefused:
     "Couldn’t replace this item because the agent token doesn’t include Delete. The saved item stays as it was. To replace it, create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings and enter the token in Threadsift extension settings. Delete is needed for replacement only.",
   scopeRefused:
@@ -28,7 +29,8 @@ export const TEXT = {
     "The extension can’t save this page. It doesn’t save X pages, GitHub pages, short links or Reddit share links. On Reddit, it saves only posts and comments.",
   budgetSpent:
     "Couldn’t save this page. The saved agent token reached its daily budget. You can raise it with Change budget under Agent tokens in Threadsift’s Settings. Otherwise, saving works again after 00:00 UTC.",
-  threadKept: "Couldn’t read this Reddit thread. The saved item in Threadsift stays as it was.",
+  threadKept:
+    "Threadsift kept the saved item for this Reddit thread as it was. Open the extension on this page to try again.",
   unreachable: "Couldn’t reach your Threadsift address. Check the address and your connection.",
   nameNotFound:
     "Couldn’t save this page. The browser couldn’t find the Threadsift address. Check its spelling in Threadsift extension settings, and check your network connection.",
@@ -109,7 +111,7 @@ export const TEXT = {
   redditNone: "No Reddit account is connected.",
   redditConnected: "Your Reddit account is connected.",
   redditExpired:
-    "Reddit stopped accepting the saved session. Reconnect while this browser is signed in to Reddit.",
+    "Reddit stopped accepting the saved session. You need to be signed in to Reddit in a normal window of this browser first.",
   redditUnreadable: "Threadsift can’t open the saved Reddit session.",
   redditMissing:
     "This Threadsift instance has no secret key to seal a session. You can’t connect a Reddit account until the instance owner sets one.",
@@ -126,8 +128,6 @@ export const TEXT = {
   redditReadFailed: "Couldn’t check whether a Reddit account is connected. Reload the page.",
   redditAccessKept:
     "Your Reddit account was removed from Threadsift, but the browser kept the extension’s cookie access. Select Disconnect again to remove it.",
-  popupExpired:
-    "Reddit no longer accepts the saved session. You need to be signed in to Reddit in this browser to reconnect.",
   manifestDescription:
     "Save the current page, or a Reddit thread with its comments, to your Threadsift reading library.",
   actionTitle: "Save to Threadsift",

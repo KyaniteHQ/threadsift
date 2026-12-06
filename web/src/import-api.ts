@@ -5,7 +5,7 @@ import {
 } from "../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "./calls.ts";
-import type { BatchRefusal } from "./import-run.ts";
+import type { BatchRefusal, Fault } from "./import-run.ts";
 import { RESTORING, type Restoring, isRestoring, unlessRestoring } from "./unavailable.ts";
 import { IMPORT_BATCH_DEADLINE_MS } from "./write-deadlines.ts";
 
@@ -41,15 +41,27 @@ function countsOf(outcomes: readonly (keyof Counts)[]): Counts {
   return tally;
 }
 
-async function batchRefusal(response: Response): Promise<BatchRefusal> {
-  const { status } = response;
-  const refusal = { kind: "rejected", status } as const;
-  if (status !== 400) return refusal;
-  const body: unknown = await response.json().catch(() => null);
-  return { ...refusal, field: BatchInvalidSchema.safeParse(body).data?.field };
+function faultOf(field: number | "import" | undefined, from: number): Fault {
+  if (field === undefined) return { kind: "none" };
+
+  return field === "import" ? { kind: "position" } : { kind: "link", index: from + field };
 }
 
-export async function postBatch(request: Readonly<ImportRequest>): Promise<BatchAnswer> {
+async function batchRefusal(response: Response, from: number): Promise<BatchRefusal> {
+  const { status } = response;
+  const body: unknown = status === 400 ? await response.json().catch(() => null) : null;
+
+  return {
+    kind: "rejected",
+    status,
+    fault: faultOf(BatchInvalidSchema.safeParse(body).data?.field, from),
+  };
+}
+
+export async function postBatch(
+  request: Readonly<ImportRequest>,
+  from: number,
+): Promise<BatchAnswer> {
   try {
     const response = await unlessRestoring(
       await call(post(IMPORT_BATCH_DEADLINE_MS), "/api/items/batch", { json: request }),
@@ -57,7 +69,7 @@ export async function postBatch(request: Readonly<ImportRequest>): Promise<Batch
 
     if (isRestoring(response)) return RESTORING;
 
-    if (!response.ok) return await batchRefusal(response);
+    if (!response.ok) return await batchRefusal(response, from);
 
     const { results, import: stored } = await parsedBody(response, BatchResponseSchema);
 
