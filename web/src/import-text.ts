@@ -1,5 +1,5 @@
 import { byteSize, groupedNumber } from "../../src/core/contract/format.ts";
-import type { ImportList, SkipReason } from "../../src/core/contract/import-list.ts";
+import type { ImportList, LineRange, SkipReason } from "../../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES, REDDIT_WINDOW_REQUESTS } from "../../src/core/contract/limits.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
@@ -76,6 +76,7 @@ const SKIPPED: Readonly<Record<SkipReason, { singular: string; plural: string; l
 
 const SKIPPED_LINE = "Line {line}";
 const SKIPPED_MORE = "and {count} more";
+const MORE_LINES = "{count} more";
 
 const RESUME_PARTIAL =
   "An earlier import handled {done} of {total} links. Resume import sends the remaining links.";
@@ -98,11 +99,13 @@ const FAILED = {
 
 const REFUSED = {
   badLink:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the link on line {line} ({link}) because it doesn’t accept that address. Links already added come back as known. Remove that line from Links, then choose Start import.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the link on line {line} ({link}) because it doesn’t accept that address. Links already added come back as known. Remove that line from Links, then use the import button again.",
+  badLinks:
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the link on lines {lines} ({link}) because it doesn’t accept that address. Links already added come back as known. Remove all of those lines from Links, then use the import button again.",
   badPosition:
     "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the count of handled links Threadsift sent. Choose Resume import to read the count from the instance again.",
   badFormat:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the links that were sent. Choose Resume import to try the same list again, or fix the list in Links and choose Start import.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the links that were sent. Choose Resume import to try the same list again, or fix the list in Links and use the import button.",
   tooLarge: `Import stopped with {done} of {total} links handled (HTTP {status}). A proxy in front of the instance refused the request as too large. Raise the proxy’s request size limit to at least ${byteSize(BODY_LIMIT_BYTES)}, then choose Resume import.`,
   limit:
     "Import stopped with {done} of {total} links handled (HTTP {status}). The import reached a request limit on the instance or a proxy. Wait a few minutes, then choose Resume import.",
@@ -169,6 +172,23 @@ function refusedByStatus(status: number): string {
   return REFUSED.otherStatus;
 }
 
+const LINES_SHOWN = 5;
+
+const LIST = new Intl.ListFormat("en", { type: "conjunction" });
+
+function rangeLabel({ first, last }: Readonly<LineRange>): string {
+  return first === last ? groupedNumber(first) : `${groupedNumber(first)}-${groupedNumber(last)}`;
+}
+
+function linesLabel(places: readonly LineRange[]): string {
+  const more = places.length - LINES_SHOWN;
+  const shown = places.slice(0, LINES_SHOWN).map((place) => rangeLabel(place));
+
+  return LIST.format(
+    more > 0 ? [...shown, filled(MORE_LINES, { count: groupedNumber(more) })] : shown,
+  );
+}
+
 type Counted = Readonly<{ done: string; total: string }>;
 type Listed = Readonly<Pick<ImportList, "links" | "rows">>;
 
@@ -178,11 +198,18 @@ function refusedLabel({ status, fault }: Readonly<BatchRefusal>, counts: Counted
   if (fault.kind === "position") return filled(REFUSED.badPosition, values);
 
   const link = fault.kind === "link" ? list.links[fault.index] : undefined;
-  const line = fault.kind === "link" ? list.rows[fault.index] : undefined;
+  const places = fault.kind === "link" ? list.rows[fault.index] : undefined;
+  const first = places?.[0];
 
-  if (link === undefined || line === undefined) return filled(refusedByStatus(status), values);
+  if (link === undefined || places === undefined || first === undefined) {
+    return filled(refusedByStatus(status), values);
+  }
 
-  return filled(REFUSED.badLink, { ...values, line: groupedNumber(line), link: shownUrl(link) });
+  const shown = shownUrl(link);
+
+  return places.length === 1 && first.first === first.last
+    ? filled(REFUSED.badLink, { ...values, line: groupedNumber(first.first), link: shown })
+    : filled(REFUSED.badLinks, { ...values, lines: linesLabel(places), link: shown });
 }
 
 export function failedLabel(

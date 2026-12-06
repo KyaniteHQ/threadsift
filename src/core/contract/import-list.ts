@@ -44,7 +44,7 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 
 export interface ImportList {
   readonly links: readonly string[];
-  readonly rows: readonly number[];
+  readonly rows: readonly (readonly LineRange[])[];
   readonly skipped: Readonly<Record<SkipReason, Skipped>>;
 }
 
@@ -65,14 +65,19 @@ export type Resume =
   | { readonly kind: "partial"; readonly done: number }
   | { readonly kind: "complete" };
 
+export interface LineRange {
+  readonly first: number;
+  readonly last: number;
+}
+
 interface Entry {
-  readonly row: number;
+  readonly lines: LineRange;
   readonly text: string;
   readonly address: URL | null;
 }
 
 interface CsvRecord {
-  readonly line: number;
+  readonly lines: LineRange;
   readonly cells: readonly string[];
 }
 
@@ -133,13 +138,13 @@ function* csvRecords(text: string): Generator<CsvRecord> {
     line += splitLines(found[0]).length - 1;
 
     if (groups["end"] !== ",") {
-      yield { line: startLine, cells };
+      yield { lines: { first: startLine, last: groups["end"] === "" ? line : line - 1 }, cells };
       cells = [];
       startLine = line;
     }
   }
 
-  if (cells.length > 0) yield { line: startLine, cells };
+  if (cells.length > 0) yield { lines: { first: startLine, last: line }, cells };
 }
 
 function proseAddress(field: string): URL | null {
@@ -163,7 +168,11 @@ function permalinkAddress(field: string): URL | null {
 function* lineEntries(text: string): Generator<Entry> {
   for (const [index, line] of splitLines(text).entries()) {
     if (line.trim() !== "") {
-      yield { row: index + 1, text: line.trim(), address: addressOf(line) };
+      yield {
+        lines: { first: index + 1, last: index + 1 },
+        text: line.trim(),
+        address: addressOf(line),
+      };
     }
   }
 }
@@ -175,10 +184,10 @@ function isFilled(cells: readonly string[]): boolean {
 function* columnEntries(text: string, column: number): Generator<Entry> {
   let afterHeader = false;
 
-  for (const { line, cells } of csvRecords(text)) {
+  for (const { lines, cells } of csvRecords(text)) {
     if (isFilled(cells)) {
       if (afterHeader) {
-        yield { row: line, text: cells.join(","), address: permalinkAddress(cells[column] ?? "") };
+        yield { lines, text: cells.join(","), address: permalinkAddress(cells[column] ?? "") };
       }
 
       afterHeader = true;
@@ -220,7 +229,7 @@ function verdictOf(address: URL | null): Verdict {
 }
 
 export function parseImportList(text: string): ImportList {
-  const rows = new Map<string, number>();
+  const rows = new Map<string, LineRange[]>();
 
   const skipped = { noLink: emptyTally(), tooLong: emptyTally() } satisfies Record<
     SkipReason,
@@ -231,14 +240,17 @@ export function parseImportList(text: string): ImportList {
     const verdict = verdictOf(entry.address);
 
     if ("link" in verdict) {
-      if (!rows.has(verdict.link)) rows.set(verdict.link, entry.row);
+      const held = rows.get(verdict.link);
+
+      if (held === undefined) rows.set(verdict.link, [entry.lines]);
+      else held.push(entry.lines);
     } else {
       const tally = skipped[verdict.skip];
 
       tally.count += 1;
 
       if (tally.first.length < SKIPPED_SHOWN) {
-        tally.first.push({ row: entry.row, text: entry.text.slice(0, SKIPPED_TEXT_MAX) });
+        tally.first.push({ row: entry.lines.first, text: entry.text.slice(0, SKIPPED_TEXT_MAX) });
       }
     }
   }
