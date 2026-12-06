@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+import { type AiRefusal, AiRefusalSchema } from "./ai-contract.ts";
+
+export const DIGEST_FAILURES = [
+  "key-refused",
+  "provider-down",
+  "text-refused",
+  "answer-unusable",
+  "model-unusable",
+  "provider-unset",
+  "text-unreadable",
+  "text-too-long",
+  "text-empty",
+  "gave-up",
+] as const;
+
+export type DigestFailure = (typeof DIGEST_FAILURES)[number];
+
+export const DigestFailureSchema = z.enum(DIGEST_FAILURES);
+
+export function digestFailureOf(refusal: AiRefusal): DigestFailure {
+  switch (refusal) {
+    case "wrong-key":
+      return "key-refused";
+    case "unreachable":
+    case "timeout":
+    case "provider-busy":
+      return "provider-down";
+    case "declined":
+      return "text-refused";
+    case "no-json":
+    case "cut-off":
+      return "answer-unusable";
+    case "model-not-found":
+    case "invalid-effort":
+      return "model-unusable";
+    case "not-configured":
+    case "key-needed":
+    case "secret-missing":
+    case "provider-unavailable":
+    case "cli-not-started":
+    case "refused":
+    case "redirected":
+      return "provider-unset";
+    default: {
+      const exhaustive: never = refusal;
+
+      return exhaustive;
+    }
+  }
+}
+
+export const DIGEST_FAILURE_OF_REFUSAL = AiRefusalSchema.options.map(
+  (refusal) => [refusal, digestFailureOf(refusal)] as const,
+);

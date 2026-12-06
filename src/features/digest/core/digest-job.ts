@@ -13,7 +13,7 @@ import { readForPublishing } from "./digest-publish.ts";
 async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<JobOutcome> {
   const { item, anchors } = await readForPublishing(ports.db, job.itemId);
 
-  if (item === undefined) return { writes: keptNotUpdated(ports.db, job.itemId) };
+  if (item === undefined) return { writes: keptNotUpdated(ports.db, job.itemId, "text-empty") };
 
   if (item.pendingDigest === null) return digestKind.attempt(ports, job);
 

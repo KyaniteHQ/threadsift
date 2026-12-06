@@ -41,6 +41,7 @@ export function refreshKey(item: Readonly<Item>): string {
     item.title,
     item.digestTitle,
     item.digestOutcome,
+    item.digestFailure,
     counts?.filter,
     counts?.shown,
     counts?.total,

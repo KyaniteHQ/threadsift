@@ -18,7 +18,10 @@ const SECOND_RETRY_MS = 120_000;
 const FAILURE_SHOWN = {
   digest: (instance: Instance, owner: number) =>
     Promise.resolve(
-      instance.database.rowCount("items", `id = ${String(owner)} and digest_failed = 1`) === 1,
+      instance.database.rowCount(
+        "items",
+        `id = ${String(owner)} and digest_failure = 'provider-down'`,
+      ) === 1,
     ),
   topic_overview: (instance: Instance) =>
     Promise.resolve(topicFailures(instance).some(({ failure }) => failure === "gave-up")),
@@ -133,7 +136,13 @@ describe("with Grok Bot saved as the Provider the production runner counts a kin
       const done = jobRow(instance, job.id);
 
       assert.deepEqual([done.state, done.attempts], ["done", 0]);
-      assert.ok(await FAILURE_SHOWN.digest(instance, owner));
+      assert.equal(
+        instance.database.rowCount(
+          "items",
+          `id = ${String(owner)} and digest_failure = 'provider-unset'`,
+        ),
+        1,
+      );
       assert.equal(taskRows(instance).length, known);
     } finally {
       await instance.close();

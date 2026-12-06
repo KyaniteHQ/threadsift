@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { isImageRouteOf, isItemFile } from "../../../core/contract/file-keys.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
-import { ArticleWordsSchema } from "../../../core/contract/item-wire.ts";
+import { ArticleWordsSchema, DigestFailureSchema } from "../../../core/contract/item-wire.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
@@ -67,8 +67,9 @@ function valueOf(name: string, columnType: string, values: readonly string[]): z
   }
 }
 
-const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map([
+const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   [`items.${schema.items.articleWords.name}`, ArticleWordsSchema],
+  [`items.${schema.items.digestFailure.name}`, DigestFailureSchema],
 ]);
 
 function cellOf(

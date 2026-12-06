@@ -50,7 +50,7 @@ async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
         address: known.originalUrl,
         now: Date.now(),
       }),
-      markDigest(ports.db, id, "cleared"),
+      markDigest(ports.db, id, null),
       selectItems(ports.db, LISTED_COLUMNS).where(eq(items.normalizedUrl, known.normalizedUrl)),
     ] as const,
     sql`exists (select 1 from ${items} where ${live})`,

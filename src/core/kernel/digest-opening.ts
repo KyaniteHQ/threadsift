@@ -5,12 +5,14 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   not,
   notExists,
   or,
   sql,
 } from "drizzle-orm";
 
+import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { Database } from "./database.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
@@ -71,6 +73,7 @@ export function digestAfterFetch(
     ...keptNotUpdated(
       db,
       job.itemId,
+      sql<DigestFailure>`case when ${hasDigestSource()} then 'provider-unset' else 'text-empty' end`,
       or(sql`not (${configured})`, not(hasDigestSource())) ?? sql`0`,
     ),
   ];
@@ -92,7 +95,7 @@ export function owedDigests(
     and(
       sql`${provider}`,
       NOT_FAILED,
-      or(eq(items.digestFailed, false), sql`${retried}`),
+      or(isNull(items.digestFailure), sql`${retried}`),
       not(hasDigest(items.id)),
       holdsNoRestore(db),
     ) ?? sql`0`;

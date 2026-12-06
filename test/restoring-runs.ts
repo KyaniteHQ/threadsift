@@ -56,7 +56,7 @@ export async function lastAttemptWhileHeld() {
         "jobs",
         "kind = 'digest' and state = 'queued' and attempts = 2",
       ),
-      failed: instance.database.rowCount("items", "digest_failed = 1"),
+      failed: instance.database.rowCount("items", "digest_failure is not null"),
     };
   });
 }

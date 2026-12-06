@@ -5,12 +5,11 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { keptBarStyle, readerStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
-import { DIGEST_PENDING, READER_LOADING, postedLabel } from "./reader-text.ts";
+import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { savedLabel } from "./saved-label.ts";
 import { SharedTitle } from "./SharedItem.tsx";
-import { digestFailureText } from "./text.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
 function ReaderMeta({
@@ -90,7 +89,7 @@ export function ReaderHead({
 function digestNote(item: Readonly<Item>, hasDigest: boolean): string | null {
   if (item.digestOutcome === "pending") return DIGEST_PENDING;
 
-  if (item.digestOutcome === "failed") return digestFailureText(hasDigest);
+  if (item.digestOutcome === "failed") return digestFailureNote(item.digestFailure, hasDigest);
 
   return null;
 }

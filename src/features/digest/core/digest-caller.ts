@@ -17,7 +17,7 @@ export async function attemptCaller(
     anchors,
   }: Readonly<{ pendingDigest: string; anchors: Readonly<AnchorSnapshot> }>,
 ): Promise<JobOutcome> {
-  if (!item.hasContent) return emptyInput(ports.db, item);
+  if (!item.hasContent) return emptyInput(ports.db, item, "text-empty");
 
   const digest = parseStoredDigest(pendingDigest);
 

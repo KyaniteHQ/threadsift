@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { DIGEST_FAILURES } from "../contract/digest-failure.ts";
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
 import {
   ARTICLE_KIND,
@@ -25,6 +26,14 @@ import { caseOf, listed } from "./schema-checks.ts";
 const articleWordCount = customType<{ data: number; driverData: number }>({
   dataType: () =>
     `integer constraint items_article_words_check check (article_words is null or (kind = '${ARTICLE_KIND}' and typeof(article_words) = 'integer' and article_words > 0))`,
+});
+
+const digestFailureColumn = customType<{
+  data: (typeof DIGEST_FAILURES)[number];
+  driverData: string;
+}>({
+  dataType: () =>
+    `text constraint items_digest_failure_check check (digest_failure is null or digest_failure in (${DIGEST_FAILURES.map((failure) => `'${failure}'`).join(", ")}))`,
 });
 
 export const items = sqliteTable(
@@ -47,7 +56,8 @@ export const items = sqliteTable(
     pendingDigest: text("pending_digest"),
     topicId: integer("topic_id").references(() => topics.id),
     generation: integer("generation").notNull().default(0),
-    digestFailed: integer("digest_failed", { mode: "boolean" }).notNull().default(false),
+    legacyDigestFailed: integer("digest_failed", { mode: "boolean" }).notNull().default(false),
+    digestFailure: digestFailureColumn("digest_failure"),
     readState: text("read_state", { enum: READ_STATES }).notNull().default("unread"),
     reason: text("reason", { enum: FAILURE_REASONS }),
     fetch: text("fetch_result", { enum: FETCH_RESULTS }),

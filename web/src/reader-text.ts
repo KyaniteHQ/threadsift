@@ -1,4 +1,5 @@
 import type { CommentCount, UnfilteredCause } from "../../src/core/contract/comment-view.ts";
+import type { DigestFailure } from "../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../src/core/contract/highlight-anchor.ts";
 import type { Source } from "../../src/core/contract/item-contract.ts";
@@ -8,7 +9,7 @@ import { STORED_PICTURE_TEXT } from "../../src/core/contract/reader-url.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 import { ageLabel, dateLabel } from "./saved-label.ts";
-import { CLOSE_LABEL } from "./text.ts";
+import { CLOSE_LABEL, digestFailureText } from "./text.ts";
 
 export const READER_PLACEHOLDER = "Select an item";
 export const MARK_READ = "Mark read";
@@ -42,6 +43,24 @@ export const READER_LOADING = "Loading item…";
 export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";
 export const DIGEST_PENDING = "Writing the summary and key points…";
+const DIGEST_FAILURE_CAUSES = {
+  "key-refused": "The provider rejected the saved key; check it in Settings.",
+  "provider-down": "The provider was busy or didn’t answer after 3 tries; it may work later.",
+  "text-refused":
+    "The provider’s content filter refused this item’s text; another model or provider may accept it.",
+  "answer-unusable": "The provider didn’t return a usable digest; another model may do better.",
+  "model-unusable": "The provider rejected the saved model or effort level; change it in Settings.",
+  "provider-unset": "The provider isn’t set up or can’t be used; check it in Settings.",
+  "text-unreadable": "Threadsift couldn’t read this item’s saved text from storage.",
+  "text-too-long": "This item’s title and details alone are too long to send to the provider.",
+  "text-empty": "This item has no readable text or comments to make a digest from.",
+  "gave-up": "Threadsift ran out of tries and recorded no reason; it may work later.",
+} as const satisfies Readonly<Record<DigestFailure, string>>;
+
+export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): string {
+  return `${digestFailureText(hasDigest)}. ${DIGEST_FAILURE_CAUSES[failure]}`;
+}
+
 export const NO_POST_TEXT = "This item has no post text.";
 
 export const FILL_NOTE =

@@ -1,3 +1,4 @@
+import type { DigestFailure } from "../../../core/contract/digest-failure.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { markDigest, unusableInput } from "../../../core/kernel/digest-marker.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -33,12 +34,18 @@ function refusedInput(db: Database, item: Readonly<DigestInput>, fixedBytes: num
   });
 
   return guardedOutcome(db, generationCurrent(item), {
-    writes: [markDigest(db, item.id, "attempt-failed")],
+    writes: [markDigest(db, item.id, "text-too-long")],
   });
 }
 
-export function emptyInput(db: Database, item: Readonly<DigestInput>): JobOutcome {
-  return guardedOutcome(db, generationCurrent(item), { writes: unusableInput(db, item.id) });
+export function emptyInput(
+  db: Database,
+  item: Readonly<DigestInput>,
+  failure: Extract<DigestFailure, "text-empty" | "provider-unset">,
+): JobOutcome {
+  return guardedOutcome(db, generationCurrent(item), {
+    writes: unusableInput(db, item.id, failure),
+  });
 }
 
 export async function preparedDigest(
@@ -54,7 +61,11 @@ export async function preparedDigest(
 
   if ("outcome" in hop) return settled(hop.outcome);
 
-  if (hop.page === null && !item.hasContent) return settled(emptyInput(ports.db, item));
+  if (hop.page === null && !item.hasContent) {
+    return settled(
+      emptyInput(ports.db, item, hop.providerUnusable ? "provider-unset" : "text-empty"),
+    );
+  }
 
   const catalog = await readCatalog(ports.db);
   const prompt = await modelInput(ports.db, item, filed.text, catalog, hop.page);
