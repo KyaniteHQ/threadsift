@@ -1,9 +1,9 @@
 export const OBSIDIAN_TEXT = {
   title: "Obsidian",
   intro:
-    "The vault mirror writes item notes and files, topic pages, the Index and the Log as Markdown to the GitHub repository for your Obsidian vault. Changes go one way, from Threadsift to the vault. Verify checks the branch without saving settings or writing files. Save queues the whole library.",
+    "The vault mirror writes every item note with its files, every topic page, the Index and the Log as Markdown to a branch of a GitHub repository for your vault. Changes go one way, and Threadsift never reads the vault back.",
   containerIntro:
-    "The vault mirror writes item notes and files, topic pages, the Index and the Log as Markdown to your Obsidian vault. Changes go one way, from Threadsift to the vault.",
+    "The vault mirror writes every item note with its files, every topic page, the Index and the Log as Markdown into your vault. Changes go one way, and Threadsift never reads the vault back.",
   modeLabel: "Destination",
   githubMode: "GitHub repository",
   folderMode: "Folder",
@@ -13,17 +13,18 @@ export const OBSIDIAN_TEXT = {
   conflict:
     "Skipped the note at {path} because a file Threadsift didn’t write is already there. Move that file so Threadsift can write the note.",
   folderPath:
-    "A path the vault mirror expects is a symbolic link or isn’t a folder. Check the paths in your vault and try again.",
-  folderFull: "The mounted vault is out of disk space or quota. Free up space and try again.",
+    "A path the vault mirror uses is a symbolic link or isn’t a folder. Replace it with an ordinary folder and try again.",
+  folderFull:
+    "The mounted vault is out of disk space or at its storage limit. Free up space and try again.",
   folderLinks:
-    "The mounted file system doesn’t support hard links. Choose a folder on a file system that supports them.",
+    "The mounted file system doesn’t support hard links. Mount a file system that supports them and try again.",
   folderFailed: "A file operation in the vault folder failed. Try again.",
   folderConfigured: "The vault folder is saved on this instance.",
   folderVerified: "The mounted folder is writable.",
   folderMissing:
-    "That folder doesn’t exist in the container. Check the mounted path and try again.",
+    "That path doesn’t exist in the container. Check the mount and path, then try again.",
   folderPermission:
-    "This instance can’t write to the vault folder or its Threadsift folder. Check the mount permissions and try again.",
+    "The instance can’t write to the vault folder or its Threadsift folder. Check the permissions and try again.",
   folderInvalid: "Enter an absolute path inside the container without . or .. segments.",
   folderUnavailable: "A folder destination is only available when Threadsift runs in a container.",
   vaultBusy:
@@ -32,7 +33,7 @@ export const OBSIDIAN_TEXT = {
   repositoryHelp: "Enter the GitHub repository for your vault as owner/repo.",
   branchLabel: "Branch",
   branchHelp: "Enter an existing branch in that repository, such as main.",
-  tokenLabel: "Token",
+  tokenLabel: "Vault repository token",
   tokenHelp:
     "Use a fine-grained GitHub token limited to this repository, with Contents read and write permission. Threadsift keeps it sealed on this instance and never shows it again.",
   save: "Save",
@@ -41,7 +42,8 @@ export const OBSIDIAN_TEXT = {
   verifying: "Verifying…",
   remove: "Remove",
   removing: "Removing…",
-  saved: "Vault mirror settings are saved. The whole library is queued.",
+  saved:
+    "The settings are saved. Threadsift queued every item, every topic page, the Index and the Log for the vault mirror.",
   removed: "Vault mirror settings were removed.",
   verified:
     "The token reached the repository and branch. Verify doesn’t test write permission or write files.",
@@ -55,10 +57,9 @@ export const OBSIDIAN_TEXT = {
   verifyFailed: "Couldn’t verify the vault mirror settings. Try again.",
   removeFailed:
     "Couldn’t confirm whether the vault mirror settings were removed. Reload the page to check, or try again.",
-  invalidRepository: "Enter the repository as owner/repo.",
+  invalidRepository: "Enter the owner and repository name as owner/repo.",
   invalidBranch: "Enter a valid Git branch name.",
   invalidToken: "Enter a valid GitHub token.",
-  folderRefused: "Threadsift can’t use vault folder {folder}.",
   wrongToken: "GitHub rejected the token. Check it and try again.",
   notFound:
     "GitHub couldn’t find that repository or branch with this token. Check the repository name, branch name and which repositories the token can access.",

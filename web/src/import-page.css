@@ -37,6 +37,9 @@
 .imp-status p {
   margin: 0;
 }
+.imp-run .fld-err {
+  overflow-wrap: anywhere;
+}
 .imp-box {
   display: block;
   width: 100%;

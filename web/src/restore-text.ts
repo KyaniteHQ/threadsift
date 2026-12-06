@@ -11,13 +11,13 @@ import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const RESTORE_TEXT = {
-  lede: "A restore reads an export zip into this instance and brings back every item and the records around it. It works only while the library is empty.",
+  lede: "Upload an export zip to bring back every library record, saved image and post text file. A restore works only while the library is empty.",
   choose: "Choose export zip",
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",
   wrongFile: "That file isn’t the zip you started uploading. Choose the same zip.",
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
-  checking: "Checking the export zip…",
+  checking: "Checking the zip…",
   running: "Restoring…",
   done: "Restore finished",
   enterAgain:
@@ -47,7 +47,7 @@ const INTERRUPTED_MANY =
   "The upload stopped with {done} of {count} parts received. Choose the same zip again to send what’s missing.";
 
 const PHASE_TEXT = {
-  check: "Checking the zip…",
+  check: RESTORE_TEXT.checking,
   tables: "Restoring records…",
   files: "Restoring files…",
   search: "Rebuilding search…",
@@ -55,10 +55,11 @@ const PHASE_TEXT = {
   finish: "Finishing…",
 } as const satisfies Record<RunningPhase, string>;
 
-const FILE_WAIT_ONE = "Waiting for any earlier file writes to finish, about {minutes} minute left";
+const FILE_WAIT_ONE =
+  "Waiting up to {minutes} minute before restoring files so an earlier restore can’t overwrite them…";
 
 const FILE_WAIT_MANY =
-  "Waiting for any earlier file writes to finish, about {minutes} minutes left";
+  "Waiting up to {minutes} minutes before restoring files so an earlier restore can’t overwrite them…";
 
 const SO_FAR = "{records} so far";
 

@@ -9,10 +9,14 @@ export interface Progress {
   readonly uncounted: number;
 }
 
+export type Fault =
+  | { readonly kind: "position" }
+  | { readonly kind: "link"; readonly index: number; readonly link: string };
+
 export interface BatchRefusal {
   readonly kind: "rejected";
   readonly status: number;
-  readonly field?: number | "import" | undefined;
+  readonly fault?: Fault | undefined;
 }
 
 export type FailedEnding =

@@ -5,7 +5,7 @@ import {
 } from "../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "./calls.ts";
-import type { BatchRefusal } from "./import-run.ts";
+import type { BatchRefusal, Fault } from "./import-run.ts";
 import { RESTORING, type Restoring, isRestoring, unlessRestoring } from "./unavailable.ts";
 import { IMPORT_BATCH_DEADLINE_MS } from "./write-deadlines.ts";
 
@@ -41,12 +41,27 @@ function countsOf(outcomes: readonly (keyof Counts)[]): Counts {
   return tally;
 }
 
-async function batchRefusal(response: Response): Promise<BatchRefusal> {
+function faultOf(
+  field: number | "import" | undefined,
+  links: ImportRequest["links"],
+): Fault | undefined {
+  if (field === undefined) return undefined;
+  if (field === "import") return { kind: "position" };
+
+  const link = links[field]?.url;
+
+  return link === undefined ? undefined : { kind: "link", index: field, link };
+}
+
+async function batchRefusal(
+  response: Response,
+  links: ImportRequest["links"],
+): Promise<BatchRefusal> {
   const { status } = response;
   const refusal = { kind: "rejected", status } as const;
   if (status !== 400) return refusal;
   const body: unknown = await response.json().catch(() => null);
-  return { ...refusal, field: BatchInvalidSchema.safeParse(body).data?.field };
+  return { ...refusal, fault: faultOf(BatchInvalidSchema.safeParse(body).data?.field, links) };
 }
 
 export async function postBatch(request: Readonly<ImportRequest>): Promise<BatchAnswer> {
@@ -57,7 +72,7 @@ export async function postBatch(request: Readonly<ImportRequest>): Promise<Batch
 
     if (isRestoring(response)) return RESTORING;
 
-    if (!response.ok) return await batchRefusal(response);
+    if (!response.ok) return await batchRefusal(response, request.links);
 
     const { results, import: stored } = await parsedBody(response, BatchResponseSchema);
 

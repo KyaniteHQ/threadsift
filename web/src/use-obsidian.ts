@@ -7,7 +7,6 @@ import {
   type VaultView,
 } from "../../src/core/contract/vault-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
-import { filled } from "./filled.ts";
 import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { type FieldState, useField } from "./use-form.ts";
@@ -59,7 +58,7 @@ const LABELS = {
   remove: { label: TEXT.remove, busyLabel: TEXT.removing },
 } as const;
 
-function useGithubField(value: string): FieldState {
+function useClearingField(value: string): FieldState {
   const field = useField(null, value);
   const { change, fail } = field;
   const edit = useCallback(
@@ -74,10 +73,10 @@ function useGithubField(value: string): FieldState {
 
 function useDraft(view: VaultView) {
   const [mode, setMode] = useState<Mode>(view.mode);
-  const repository = useGithubField(view.mode === "github" ? view.repository : "");
-  const branch = useGithubField(view.mode === "github" ? view.branch : "main");
-  const folder = useField(null, view.mode === "folder" ? view.folder : "");
-  const token = useGithubField("");
+  const repository = useClearingField(view.mode === "github" ? view.repository : "");
+  const branch = useClearingField(view.mode === "github" ? view.branch : "main");
+  const folder = useClearingField(view.mode === "folder" ? view.folder : "");
+  const token = useClearingField("");
   const fields = useMemo<Draft>(
     () =>
       mode === "folder"
@@ -88,15 +87,15 @@ function useDraft(view: VaultView) {
 
   const fail = useCallback<FailField>(
     (key, message) => {
-      ({ repository, branch, token })[key].fail(message);
+      ({ repository, branch, token, folder })[key].fail(message);
     },
-    [repository, branch, token],
+    [repository, branch, token, folder],
   );
   return { mode, setMode, repository, branch, folder, token, fields, fail };
 }
 
-type GithubField = "repository" | "branch" | "token";
-type FailField = (field: GithubField, message: string) => void;
+type FormFieldKey = "repository" | "branch" | "token" | "folder";
+type FailField = (field: FormFieldKey, message: string) => void;
 
 function useTasks(
   fields: Draft,
@@ -194,18 +193,17 @@ async function performObsidian(
       fail(result.field, result.text);
       return null;
     }
-    if (result.kind === "error") return result;
     if (result.kind === "refused") {
-      const reason = REASONS[result.reason];
-      return {
-        kind: "error",
-        text:
-          fields.mode === "folder" &&
-          result.reason !== "folder-unavailable" &&
-          result.reason.startsWith("folder-")
-            ? folderError(fields.folder, reason)
-            : reason,
-      };
+      const text = REASONS[result.reason];
+      if (
+        fields.mode === "folder" &&
+        result.reason !== "folder-unavailable" &&
+        result.reason.startsWith("folder-")
+      ) {
+        fail("folder", text);
+        return null;
+      }
+      return { kind: "error", text };
     }
     return { kind: "ok", text: fields.mode === "folder" ? TEXT.folderVerified : TEXT.verified };
   }
@@ -214,13 +212,9 @@ async function performObsidian(
   return { kind: "ok", text: action === "remove" ? TEXT.removed : TEXT.saved };
 }
 
-function folderError(folder: string, reason: string): string {
-  return folder === "" ? reason : `${filled(TEXT.folderRefused, { folder })} ${reason}`;
-}
-
 function invalidField(field: PropertyKey | undefined, fields: Draft) {
   if (fields.mode === "folder")
-    return { kind: "error", text: folderError(fields.folder, TEXT.folderInvalid) } as const;
+    return { kind: "field", field: "folder", text: TEXT.folderInvalid } as const;
   const key = field === "repository" || field === "branch" ? field : "token";
   const texts = {
     repository: TEXT.invalidRepository,

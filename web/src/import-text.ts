@@ -1,6 +1,7 @@
 import { groupedNumber } from "../../src/core/contract/format.ts";
 import type { SkipReason } from "../../src/core/contract/import-list.ts";
 import { REDDIT_WINDOW_REQUESTS } from "../../src/core/contract/limits.ts";
+import { shownUrl } from "../../src/core/contract/link-place.ts";
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
 import { filled } from "./filled.ts";
 import type { BatchRefusal, FailedEnding } from "./import-run.ts";
@@ -14,7 +15,7 @@ export const IMPORT = {
   boxHint: "One link per line",
   fileLabel: "From a file",
   fileHint:
-    "If the first line names a permalink or url column, as in Reddit’s saved_posts.csv, Threadsift reads one link per row from that column; otherwise it reads one link per line. Choosing a file replaces what is in Links.",
+    "Threadsift reads one link per line, or one per row from a permalink or url column if the first line names one, as in Reddit’s saved_posts.csv. Choosing a file replaces what is in Links.",
   fileButton: "Choose file",
   fileFailed: "Couldn’t read the file.",
   checking: "Checking this list…",
@@ -24,15 +25,16 @@ export const IMPORT = {
   start: "Start import",
   startNeedsLinks: "No links yet",
   reading: "Reading the file…",
-  resume: "Continue",
+  resume: "Resume import",
   again: "Import again",
   progressLabel: "Import progress",
   countsNote:
-    "Known links are already in the library and stay as they are. Refused links lead to addresses that can’t be reached from the public internet, so the instance won’t fetch them.",
+    "Known links are already in the library and stay as they are. Blocked links use private or local addresses that can’t be reached from the public internet.",
   stop: "Stop",
   stopping: "Stopping…",
-  stoppingStatus: "The import stops after the current batch.",
-  waiting: "The instance is slow to answer. Waiting to confirm whether the last batch was saved…",
+  stoppingStatus: "Stopping once the links being sent are saved…",
+  waiting:
+    "The instance is slow to answer. Waiting to confirm whether the last links sent were saved…",
   finished: "Import finished.",
   noProvider: "Imported links are added now. Save a provider so Threadsift can make their digests.",
   redditUnreadableFilled:
@@ -76,32 +78,38 @@ const SKIPPED_LINE = "Line {line}";
 const SKIPPED_MORE = "and {count} more";
 
 const RESUME_PARTIAL =
-  "Threadsift already imported {done} of {total} links from this list. Continue starts at the next link.";
+  "An earlier import saved {done} of {total} links. Resume import sends the remaining links.";
 
 const PROGRESS_ONE = "{done} of {count} link";
 const PROGRESS_MANY = "{done} of {count} links";
-const STOPPED = "Import stopped at {done} of {total}.";
+const STOPPED = "Import stopped with {done} of {total} links saved.";
 
 const PLAN_NOTICE =
   "Your provider is {provider}, so an import can use up your plan’s limits. A provider with an API key is a better fit.";
 
 const FAILED = {
   restoring:
-    "Import stopped at {done} of {total} because a restore holds the library. The links before that point are saved; import the rest once the restore has finished or been cancelled in Backup in Settings.",
-  network: "Import stopped at {done} of {total} because the instance couldn’t be reached.",
-  rejected: "The instance refused an import batch at {done} of {total} (HTTP {status}).",
+    "Import stopped with {done} of {total} links saved. Nothing can be saved during a restore. Finish or cancel the restore in Backup in Settings, then choose Resume import.",
+  network:
+    "Import stopped with {done} of {total} links saved. Couldn’t reach the instance. Check the connection to the instance, then choose Resume import.",
   unconfirmed:
-    "Import stopped at {done} of {total} because the instance didn’t confirm that the last batch was saved. Continue checks how far the instance got, then starts with the next link if that batch was saved, or sends it again if not. Links already saved count as known.",
+    "Import stopped with {done} of {total} links confirmed. The instance didn’t answer in time, so Threadsift doesn’t know whether the last links sent were saved. Choose Resume import to check how far the instance got and either continue with the next link or send those links again.",
 } as const;
 
-const BAD_POSITION = "The instance refused the import’s saved position.";
-const BAD_LINK = "The instance rejected link {number} in that batch.";
-
-const BATCH_REASONS = new Map<number, string>([
-  [400, "The import batch format isn’t valid."],
-  [413, "The import batch was too large."],
-  [429, "The instance’s request limit was reached."],
-]);
+const REFUSED = {
+  badLink:
+    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused link {number} ({link}) because it doesn’t accept that address. Any links already saved count as known. Remove that link from Links, then choose Start import.",
+  badPosition:
+    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused the count of done links sent to it. Choose Resume import to read the count from the instance again.",
+  badFormat:
+    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused the links because it couldn’t read them. Check the list in Links, then choose Resume import.",
+  tooLarge:
+    "Import stopped with {done} of {total} links saved (HTTP {status}). The request was larger than the instance or a proxy in front of it accepts. Choose Resume import. If it happens again, check the proxy’s request size limit.",
+  limit:
+    "Import stopped with {done} of {total} links saved (HTTP {status}). A request limit was reached on the instance or a proxy in front of it. Wait a few minutes, then choose Resume import.",
+  otherStatus:
+    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused the links. Choose Resume import to try again.",
+} as const;
 
 const UNCOUNTED_ONE =
   "The outcome of {count} link is missing from these counts because the instance was slow to answer.";
@@ -112,7 +120,7 @@ const UNCOUNTED_MANY =
 const COUNTS = {
   added: "{count} added",
   known: "{count} known",
-  refused: "{count} refused",
+  refused: "{count} blocked",
 } as const;
 
 const PLAN_NAMES: Readonly<Record<CliProvider, string>> = {
@@ -154,20 +162,27 @@ export function stoppedLabel(done: number, total: number): string {
   return filled(STOPPED, { done: groupedNumber(done), total: groupedNumber(total) });
 }
 
-function rejectionReason(ending: BatchRefusal): string | undefined {
-  if (ending.field === "import") return BAD_POSITION;
-  if (ending.field !== undefined)
-    return filled(BAD_LINK, { number: groupedNumber(ending.field + 1) });
-  return BATCH_REASONS.get(ending.status);
+function refusedTemplate({ status, fault }: Readonly<BatchRefusal>): string {
+  if (fault?.kind === "position") return REFUSED.badPosition;
+  if (fault?.kind === "link") return REFUSED.badLink;
+  if (status === 400) return REFUSED.badFormat;
+  if (status === 413) return REFUSED.tooLarge;
+  if (status === 429) return REFUSED.limit;
+  return REFUSED.otherStatus;
 }
 
 export function failedLabel(ending: FailedEnding, done: number, total: number): string {
   const counts = { done: groupedNumber(done), total: groupedNumber(total) };
   if (ending.kind !== "rejected") return filled(FAILED[ending.kind], counts);
 
-  const lead = filled(FAILED.rejected, { ...counts, status: String(ending.status) });
-  const reason = rejectionReason(ending);
-  return reason === undefined ? lead : `${lead} ${reason}`;
+  const { fault } = ending;
+
+  return filled(refusedTemplate(ending), {
+    ...counts,
+    status: String(ending.status),
+    number: fault?.kind === "link" ? groupedNumber(done + fault.index + 1) : "",
+    link: fault?.kind === "link" ? shownUrl(fault.link) : "",
+  });
 }
 
 export function uncountedLabel(count: number): string {
