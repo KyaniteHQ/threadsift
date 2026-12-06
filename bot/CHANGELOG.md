@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## bot-v18
+
+- Setup says that the template carries no routine and that it creates `threadsift-webhook` and `threadsift-bookmarks` itself.
+- Setup sends the owner to the Bot setup page of Threadsift for the agent token, the webhook and the test task, and keeps the Settings path for an Instance without the page.
+
 ## bot-v17
 
 - When the Instance starts with a newer expected bot release, it sends a webhook task so the bot checks for the update even while bookmark sync is paused.

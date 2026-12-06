@@ -10,7 +10,7 @@ import { fetchRedditSettings } from "./reddit-api.ts";
 import type { Loaded, SettingsLoad } from "./settings-load-types.ts";
 import { fetchXSettings } from "./x-api.ts";
 
-async function settled<View>(
+export async function settled<View>(
   load: (signal: AbortSignal) => Promise<View>,
   signal: AbortSignal,
 ): Promise<Loaded<View>> {

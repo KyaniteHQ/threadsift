@@ -147,6 +147,13 @@ export function abandonedTasks(db: Database, keeping: string) {
     );
 }
 
+export async function rejectedAnswer(db: Database, taskId: number): Promise<void> {
+  await db
+    .update(aiTasks)
+    .set({ answerRefusals: sql`${aiTasks.answerRefusals} + 1` })
+    .where(openTask(taskId));
+}
+
 export function answeredTask(db: Database, taskId: number, now: number) {
   return db
     .update(aiTasks)

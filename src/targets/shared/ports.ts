@@ -2,7 +2,7 @@ import type { AiRuntime } from "../../core/kernel/ai-runtime.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { sealedSecrets } from "../../core/kernel/sealed-secret.ts";
 import { nodeCrypto } from "./crypto.ts";
-import { publicOriginOf, xApiOriginOf } from "./public-origin.ts";
+import { botReleaseOriginOf, publicOriginOf, xApiOriginOf } from "./public-origin.ts";
 import type { Settings } from "./settings.ts";
 
 export interface TargetAdapters extends Omit<Ports, "config" | "secrets" | "crypto" | "ai"> {
@@ -10,7 +10,14 @@ export interface TargetAdapters extends Omit<Ports, "config" | "secrets" | "cryp
 }
 
 export async function portsOf(
-  { secretKey, zeroOpenRouterPrice, publicOrigin, xApiOrigin, ...plain }: Readonly<Settings>,
+  {
+    secretKey,
+    zeroOpenRouterPrice,
+    publicOrigin,
+    xApiOrigin,
+    botReleaseOrigin,
+    ...plain
+  }: Readonly<Settings>,
   adapters: Readonly<TargetAdapters>,
 ): Promise<Ports> {
   return {
@@ -26,6 +33,7 @@ export async function portsOf(
       ...plain,
       publicOrigin: publicOriginOf(publicOrigin),
       xApiOrigin: xApiOriginOf(xApiOrigin),
+      botReleaseOrigin: botReleaseOriginOf(botReleaseOrigin),
     },
   };
 }

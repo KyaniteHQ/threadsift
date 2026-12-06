@@ -5,7 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import { z } from "zod";
 
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { awaitVerifiedDigest } from "../src/features/bot/core/bot-verify-wait.ts";
+import { asVerified, awaitVerifiedDigest } from "../src/features/bot/core/bot-verify-wait.ts";
 import { DIGEST_ANSWER } from "./bot-kinds-cases.ts";
 import { acceptedByBot, botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
 import type { Instance } from "./instance.ts";
@@ -83,7 +83,9 @@ export async function verifyingTask(
   { id }: Readonly<{ id: number }>,
 ) {
   const caller = new AbortController();
-  const result = awaitVerifiedDigest(instance.core.db, { taskId: id, signal: caller.signal });
+  const result = awaitVerifiedDigest(instance.core.db, { taskId: id, signal: caller.signal }).then(
+    asVerified,
+  );
 
   t.after(async () => {
     caller.abort();

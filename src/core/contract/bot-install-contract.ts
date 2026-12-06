@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 export const BOT_RELEASE_PREFIX = "bot-v";
+
+export const BOT_RELEASE_ORIGIN = "https://raw.githubusercontent.com";
+
+export const BOT_RELEASE_REPOSITORY = "KyaniteHQ/threadsift";
 const RELEASE_DIGITS = 9;
 const BotReleaseTagSchema = z
   .string()

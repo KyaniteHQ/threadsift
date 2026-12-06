@@ -2,7 +2,9 @@ import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
 import { FormField, isMixed, RequiredLegend } from "./FormField.tsx";
 import { GROK_BOT_TEXT, KEY_STATES } from "./grok-bot-text.ts";
+import { InternalLink } from "./InternalLink.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
+import { BOT_SETUP_PATH } from "./routing.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import type { FieldState } from "./use-form.ts";
 import { useGrokBotForm, GROK_BOT_STATE_ID } from "./use-grok-bot-form.ts";
@@ -28,7 +30,7 @@ const KEY_REQUIRED_KIND = { ...KEY_KIND, required: true } as const;
 
 const KEY_SAVED_KIND = { ...KEY_KIND, placeholder: GROK_BOT_TEXT.keySavedPlaceholder } as const;
 
-function GrokBotFields({
+export function GrokBotFields({
   view,
   address,
   keyField,
@@ -100,5 +102,13 @@ export const GROK_BOT_SECTION: SectionSpec<GrokBotView> = {
   title: GROK_BOT_TEXT.sectionTitle,
   intro: GROK_BOT_TEXT.intro,
   loadFailed: GROK_BOT_TEXT.loadFailed,
+  lead: (
+    <p className="fld-help">
+      {GROK_BOT_TEXT.settingsLinkLead}{" "}
+      <InternalLink className="fl-link" to={BOT_SETUP_PATH}>
+        {GROK_BOT_TEXT.settingsLink}
+      </InternalLink>
+    </p>
+  ),
   Form: GrokBotForm,
 };

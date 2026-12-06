@@ -32,6 +32,8 @@ interface StartOptions {
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
 
+const UNSENT_BOT_RELEASE_ORIGIN = "https://bot-release.invalid";
+
 let ownerTemplate: Promise<Uint8Array> | undefined;
 
 function templateDatabase(): Promise<Uint8Array> {
@@ -129,6 +131,7 @@ export class Instance {
       THREADSIFT_PUBLIC_ORIGIN: publicOrigin,
       THREADSIFT_FETCHERS: fetchers,
       THREADSIFT_X_API_ORIGIN: xApiOrigin,
+      THREADSIFT_BOT_RELEASE_ORIGIN: UNSENT_BOT_RELEASE_ORIGIN,
     });
 
     const node = await startNode(database.db, environment);

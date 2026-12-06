@@ -29,6 +29,8 @@ export const HIGHLIGHTS_PATH = "/highlights";
 
 export const IMPORT_PATH = "/import";
 
+export const BOT_SETUP_PATH = "/bot-setup";
+
 export const INDEX_PATH = "/topics";
 
 export const LOG_PATH = "/log";
@@ -36,6 +38,12 @@ export const LOG_PATH = "/log";
 export const PROPOSALS_PATH = "/proposals";
 
 export const RESET_PATH = "/reset";
+
+const OWNER_ONLY_PATHS: ReadonlySet<string> = new Set([SETTINGS_PATH, IMPORT_PATH, BOT_SETUP_PATH]);
+
+export function isOwnerOnlyPath(path: string): boolean {
+  return OWNER_ONLY_PATHS.has(path);
+}
 
 export type ItemWrite = "open" | "step";
 

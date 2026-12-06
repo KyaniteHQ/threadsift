@@ -1,19 +1,59 @@
 import { and, eq, isNotNull } from "drizzle-orm";
+import { z } from "zod";
 
-import { AiRefusalSchema, refusedAi } from "../../../core/contract/ai-contract.ts";
+import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { VerifyResultSchema } from "../../../core/contract/ai-settings-contract.ts";
 import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import { completedAiTask, failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
-import { type AiTaskRow, stateOf } from "../../../core/kernel/ai-task-state.ts";
+import { type AiTaskRow, reportedError, stateOf } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
 
 const VERIFY_POLL_MS = 1000;
 
-export type Verified = import("zod").infer<typeof VerifyResultSchema>;
+export type Verified = z.infer<typeof VerifyResultSchema>;
+
+const BotRefusalSchema = z.enum([
+  "wrong-key",
+  "unreachable",
+  "timeout",
+  "refused",
+  "not-configured",
+  "secret-missing",
+  "no-json",
+]);
+
+type BotRefusal = z.infer<typeof BotRefusalSchema>;
+
+export type BotVerdict =
+  | Extract<Verified, { readonly kind: "done" }>
+  | { readonly kind: "refused"; readonly reason: BotRefusal; readonly status: number | null }
+  | { readonly kind: "send-timeout" }
+  | { readonly kind: "queue-full" }
+  | { readonly kind: "bot-error" }
+  | { readonly kind: "rejected-answer" };
+
+export function asVerified(verdict: BotVerdict): Verified {
+  switch (verdict.kind) {
+    case "done":
+    case "refused":
+      return verdict;
+    case "send-timeout":
+    case "rejected-answer":
+      return refusedAi("timeout");
+    case "queue-full":
+    case "bot-error":
+      return refusedAi("provider-busy");
+    default: {
+      const exhaustive: never = verdict;
+
+      return exhaustive;
+    }
+  }
+}
 
 type VerifyStage =
   | { readonly kind: "waiting" }
@@ -53,13 +93,22 @@ async function readTask(db: Database, taskId: number) {
   return task ?? null;
 }
 
-function refusalOf({ refusal, status }: Readonly<Pick<AiTaskRow, "refusal" | "status">>) {
-  const parsed = AiRefusalSchema.safeParse(refusal);
+function timeoutOf(task: Readonly<Pick<AiTaskRow, "sentAt" | "answerRefusals">>): BotVerdict {
+  if (task.sentAt === null) return { kind: "send-timeout" };
 
-  return refusedAi(parsed.success ? parsed.data : "unreachable", status);
+  return task.answerRefusals > 0 ? { kind: "rejected-answer" } : refusedAi("timeout");
 }
 
-async function answeredDigest(db: Database, task: Readonly<AiTaskRow>): Promise<Verified> {
+function refusalOf(task: Readonly<AiTaskRow>): BotVerdict {
+  if (reportedError(task)) return { kind: "bot-error" };
+
+  const parsed = BotRefusalSchema.safeParse(task.refusal);
+  const reason = parsed.success ? parsed.data : "unreachable";
+
+  return reason === "timeout" ? timeoutOf(task) : refusedAi(reason, task.status);
+}
+
+async function answeredDigest(db: Database, task: Readonly<AiTaskRow>): Promise<BotVerdict> {
   const parsed = parsedJson(ModelDigestSchema, task.result ?? "");
 
   if (parsed === null) {
@@ -84,7 +133,7 @@ async function timedOut(db: Database, taskId: number): Promise<boolean> {
 async function waitStep(
   db: Database,
   context: Readonly<{ taskId: number; endsAt: number; signal: AbortSignal }>,
-): Promise<Verified> {
+): Promise<BotVerdict> {
   const { taskId, endsAt, signal } = context;
   const task = await readTask(db, taskId);
 
@@ -98,7 +147,7 @@ async function waitStep(
     case "failed":
       return refusalOf(task);
     case "timed-out":
-      return (await timedOut(db, taskId)) ? refusedAi("timeout") : waitStep(db, context);
+      return (await timedOut(db, taskId)) ? timeoutOf(task) : waitStep(db, context);
     case "waiting":
       await pause(VERIFY_POLL_MS, signal);
 
@@ -114,6 +163,6 @@ async function waitStep(
 export function awaitVerifiedDigest(
   db: Database,
   { taskId, signal }: Readonly<{ taskId: number; signal: AbortSignal }>,
-): Promise<Verified> {
+): Promise<BotVerdict> {
   return waitStep(db, { taskId, signal, endsAt: Date.now() + VERIFY_WAIT_MS });
 }

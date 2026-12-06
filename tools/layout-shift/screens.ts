@@ -163,6 +163,7 @@ const loads = (item: ItemPath): readonly Screen[] => [
   screen("list", "/proposals", "Proposals page"),
   screen("list", "/log", "Log"),
   screen("list", "/import", "Import"),
+  screen("list", "/bot-setup", "Bot setup"),
   screen("list", "/settings", "Settings"),
   screen("list", "/settings#backup", "Settings, Backup"),
   {

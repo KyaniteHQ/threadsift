@@ -13,7 +13,7 @@ import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import { enqueueQuietly } from "../../../core/kernel/job-rows.ts";
 import type { BotResult } from "../../ai/core/bot-task-answering.ts";
-import { answeredWrites, reportedWrites } from "../../ai/core/bot-task-rows.ts";
+import { answeredWrites, rejectedAnswer, reportedWrites } from "../../ai/core/bot-task-rows.ts";
 import { botKindOf } from "./bot-task-kinds.ts";
 
 export const BotAnswerSchema = z.union([
@@ -76,7 +76,7 @@ async function committed(
   return { kind: "accepted" };
 }
 
-export function acceptBotAnswer(
+export async function acceptBotAnswer(
   ports: JobPorts,
   task: Readonly<AiTaskRow>,
   answer: StoredAnswer,
@@ -84,7 +84,9 @@ export function acceptBotAnswer(
   const now = Date.now();
   const intake = intakeOf(ports.db, task, { answer, now });
 
-  if (intake.kind !== "write") return Promise.resolve(intake);
+  if (intake.kind === "invalid" && task.jobId === null) await rejectedAnswer(ports.db, task.id);
+
+  if (intake.kind !== "write") return intake;
 
   return committed(ports, task, intake.writes);
 }

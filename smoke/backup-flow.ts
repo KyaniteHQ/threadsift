@@ -93,11 +93,13 @@ export async function backupFlow(page: Page): Promise<void> {
   await expect(sectionButton(page, EXPORT_TEXT.start)).toBeVisible();
 
   await sectionButton(page, EXPORT_TEXT.start).click();
-  await expect(section(page).getByText(EXPORT_TEXT.ready)).toBeVisible({ timeout: EXPORT_WAIT_MS });
+  await expect(section(page).getByText(EXPORT_TEXT.ready).first()).toBeVisible({
+    timeout: EXPORT_WAIT_MS,
+  });
   await expect(sectionButton(page, EXPORT_TEXT.remove)).toBeVisible();
 
   await page.reload();
-  await expect(section(page).getByText(EXPORT_TEXT.ready)).toBeVisible();
+  await expect(section(page).getByText(EXPORT_TEXT.ready).first()).toBeVisible();
 
   expectManifestNamesItems(await downloadedZip(page), itemIds);
 

@@ -60,6 +60,10 @@ _Avoid_: Sweep, compliance job, sync
 The public Grok Bot template that saves links from chat, syncs X bookmarks and answers Threadsift's webhook for its user.
 _Avoid_: Grok integration, assistant
 
+**Bot setup**:
+The page at `/bot-setup` that connects the Threadsift bot to an Instance in 4 steps: the template address, the Instance's public address and an agent token, the saved webhook, and a test task. The bot's chat sends the owner to steps 2 to 4. The test task is one Digest task sent through the saved webhook; it passes only when the bot posts back a readable Digest.
+_Avoid_: Bot wizard, onboarding, integration page
+
 **Digest**:
 The agent's output for one Item, stored apart from the fetched content: clean title, Topic, Tags, Summary, Key points and the ids of Kept comments. A caller may send one with a Paste; it waits for the fetched text and publishes without a Provider call.
 _Avoid_: Analysis, enrichment, AI output

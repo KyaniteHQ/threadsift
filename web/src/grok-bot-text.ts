@@ -10,6 +10,8 @@ export const GROK_BOT_TEXT = {
   intro: "Connect your Grok Bot once. Saving sends nothing to the bot.",
   xLinks:
     "When the X posts section allows it, Threadsift sends pasted X links to the saved Grok Bot so each item gets the post text, replies and a digest. Without a way to read X links, each becomes a link-only item, saved without the post’s content. You can also choose Grok Bot as the provider in the AI section to run every AI task in the library.",
+  settingsLinkLead: "Connect the Threadsift bot to this Instance in 4 steps.",
+  settingsLink: "Open Bot setup",
   tokenPointer:
     "The bot’s chat skills need an agent token with the Read and Add scopes. Make one in the Agent tokens section and give it to the bot to keep.",
   addressLabel: "Webhook address",

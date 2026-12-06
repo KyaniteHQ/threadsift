@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
 import {
+  BotSetupPage,
   HighlightsPage,
   ImportPage,
   IndexPage,
@@ -28,6 +29,7 @@ function placeOf(screen: SignedInState): Place | null {
       return "index";
     case "settings":
     case "import":
+    case "bot-setup":
       return null;
     default:
       return screen satisfies never;
@@ -47,6 +49,8 @@ function SignedInContent({
       return <HighlightsPage look={look} />;
     case "import":
       return <ImportPage />;
+    case "bot-setup":
+      return <BotSetupPage />;
     case "index":
       return <IndexPage />;
     case "log":

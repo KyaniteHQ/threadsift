@@ -57,6 +57,7 @@ const ENTRIES = [
   SETTINGS.tokensTitle,
   EXPORT_TEXT.sectionTitle,
   IMPORT.settingsLink,
+  "Bot setup",
   SETTINGS.signOut,
 ];
 

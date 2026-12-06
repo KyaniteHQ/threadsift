@@ -1,11 +1,19 @@
 import { z } from "zod";
 
-import { resolveUrl } from "./addresses.ts";
+import { isRefusedHost, resolveUrl } from "./addresses.ts";
 import { allowedAiUrl } from "./ai-url.ts";
 import { HOP_DEADLINE_MS } from "./request-waits.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 
 export const GROK_BOT_PING_KIND = "ping";
+
+export const THREADSIFT_BOT_TEMPLATE_URL = "https://x.ai/bot/oQiF1E7zmx2VTHQTOlyei";
+
+export const GROK_BOT_IN_FLIGHT = 10;
+
+export const SETUP_ROUTINES = ["threadsift-webhook", "threadsift-bookmarks"] as const;
+
+export type SetupRoutine = (typeof SETUP_ROUTINES)[number];
 
 export const AI_TASK_PATH = "/api/ai-tasks/{id}";
 
@@ -72,6 +80,53 @@ const GrokBotResultSchema = z.enum(GROK_BOT_RESULTS);
 export type GrokBotResult = z.infer<typeof GrokBotResultSchema>;
 
 export const GrokBotTestSchema = z.object({ result: GrokBotResultSchema });
+
+const GrokBotTaskResultSchema = z.enum([
+  "ok",
+  "wrong-key",
+  "unreachable",
+  "timeout",
+  "refused",
+  "not-configured",
+  "secret-missing",
+  "send-timeout",
+  "busy",
+  "bot-error",
+  "bad-answer",
+]);
+
+export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;
+
+export const GrokBotTaskTestSchema = z.object({ result: GrokBotTaskResultSchema });
+
+export const GrokBotAddressSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("usable"), origin: z.string() }),
+  z.object({ state: z.literal("unset") }),
+  z.object({ state: z.literal("unusable") }),
+]);
+
+export type GrokBotAddress = z.infer<typeof GrokBotAddressSchema>;
+
+const BOT_HOST = /^[A-Za-z0-9.-]+$/u;
+
+function botReachableOrigin(origin: string): string | null {
+  const url = resolveUrl(origin);
+
+  return url !== null &&
+    url.protocol === "https:" &&
+    BOT_HOST.test(url.hostname) &&
+    !isRefusedHost(url.hostname)
+    ? url.origin
+    : null;
+}
+
+export function botAddressOf(configured: string | null): GrokBotAddress {
+  if (configured === null) return { state: "unset" };
+
+  const origin = botReachableOrigin(configured);
+
+  return origin === null ? { state: "unusable" } : { state: "usable", origin };
+}
 
 export const ERROR_TEXT_MAX = 200;
 

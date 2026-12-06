@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import {
   GrokBotInputSchema,
@@ -9,6 +9,7 @@ import { removeGrokBot, saveGrokBot, testGrokBot } from "./grok-bot-api.ts";
 import { GROK_BOT_TEXT, KEY_STATES, RESULT_TEXT } from "./grok-bot-text.ts";
 import { type FieldState, useField } from "./use-form.ts";
 import {
+  type ActionButton,
   type Task,
   outcomeOf,
   useAction,
@@ -25,6 +26,8 @@ const FAILED = {
   test: GROK_BOT_TEXT.testFailed,
   remove: GROK_BOT_TEXT.removeFailed,
 } as const satisfies Record<Action, string>;
+
+const SAVE_FAILED = { save: GROK_BOT_TEXT.saveFailed } as const;
 
 const LABELS = {
   save: { label: GROK_BOT_TEXT.save, busyLabel: GROK_BOT_TEXT.saving },
@@ -100,36 +103,80 @@ const test: Task = async () => {
   return { kind: result === "ok" ? "ok" : "error", text: RESULT_TEXT[result] };
 };
 
-function useRemove({ address, key }: Readonly<Fields>, changed: Changed): Task {
+function useForget({ address, key }: Readonly<Fields>): () => void {
   const { fail: failAddress, set: setAddress } = address;
   const { fail: failKey, clear: clearKey } = key;
 
+  return useCallback(() => {
+    setAddress("");
+    clearKey();
+    failAddress(null);
+    failKey(null);
+  }, [setAddress, clearKey, failAddress, failKey]);
+}
+
+function useRemove(forget: () => void, changed: Changed): Task {
   return useCallback(async () => {
     const removed = await removeGrokBot();
 
     if (removed.kind === "in-use") return { kind: "error", text: GROK_BOT_TEXT.removeInUse };
 
     changed(removed.view);
-    setAddress("");
-    clearKey();
-    failAddress(null);
-    failKey(null);
+    forget();
 
     return { kind: "ok", text: GROK_BOT_TEXT.removed };
-  }, [setAddress, clearKey, failAddress, failKey, changed]);
+  }, [forget, changed]);
 }
 
-function testUnavailable({ key }: Readonly<GrokBotView>): string | null {
+export function testUnavailable({ key }: Readonly<GrokBotView>): string | null {
   if (key === "usable") return null;
 
   return key === "none" ? GROK_BOT_TEXT.resultNotConfigured : KEY_STATES[key];
 }
 
-export function useGrokBotForm(view: GrokBotView, changed: Changed) {
+export function useWebhookFields(view: GrokBotView, changed: Changed) {
   const address = useField(null, view.webhookUrl ?? "");
   const key = useField();
-  const { flow, run } = useActionFlow<Action>(FAILED);
   const fields = { address, key };
+  const save = useSave(view, fields, changed);
+  const forget = useForget(fields);
+
+  return { address, key, keyRequired: keyIsRequired(view, address.value), save, forget };
+}
+
+export function useWebhookSave(view: GrokBotView, changed: Changed) {
+  const webhook = useWebhookFields(view, changed);
+  const { flow, run } = useActionFlow<"save">(SAVE_FAILED);
+  const unavailable = view.key === "missing" ? KEY_STATES.missing : null;
+  const submit = useAction({ run, action: "save", unavailable, task: webhook.save });
+
+  const buttons = useMemo<readonly ActionButton<"save">[]>(
+    () => [
+      {
+        action: "save",
+        ...LABELS.save,
+        blocked: unavailable !== null,
+        secondary: false,
+      },
+    ],
+    [unavailable],
+  );
+
+  return {
+    address: webhook.address,
+    key: webhook.key,
+    keyRequired: webhook.keyRequired,
+    flow,
+    result: outcomeOf(flow),
+    busy: flow.kind === "running",
+    buttons,
+    submit,
+  };
+}
+
+export function useGrokBotForm(view: GrokBotView, changed: Changed) {
+  const webhook = useWebhookFields(view, changed);
+  const { flow, run } = useActionFlow<Action>(FAILED);
 
   const unavailable = {
     save: view.key === "missing" ? KEY_STATES.missing : null,
@@ -141,7 +188,7 @@ export function useGrokBotForm(view: GrokBotView, changed: Changed) {
     run,
     action: "save",
     unavailable: unavailable.save,
-    task: useSave(view, fields, changed),
+    task: webhook.save,
   });
 
   const testNow = useAction({ run, action: "test", unavailable: unavailable.test, task: test });
@@ -150,7 +197,7 @@ export function useGrokBotForm(view: GrokBotView, changed: Changed) {
     run,
     action: "remove",
     unavailable: unavailable.remove,
-    task: useRemove(fields, changed),
+    task: useRemove(webhook.forget, changed),
   });
 
   const buttons = useActionButtons({
@@ -162,13 +209,13 @@ export function useGrokBotForm(view: GrokBotView, changed: Changed) {
   });
 
   return {
-    address,
-    key,
+    address: webhook.address,
+    key: webhook.key,
     flow,
     result: outcomeOf(flow),
     busy: flow.kind === "running",
     buttons,
-    keyRequired: keyIsRequired(view, address.value),
+    keyRequired: webhook.keyRequired,
     submit,
   };
 }

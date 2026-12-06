@@ -6,19 +6,32 @@ import { groupedNumber } from "../../../core/contract/format.ts";
 import {
   GrokBotInUseSchema,
   GrokBotInputSchema,
+  GrokBotAddressSchema,
   GrokBotSaveResponseSchema,
+  GrokBotTaskTestSchema,
   GrokBotTestSchema,
   GrokBotViewSchema,
+  GROK_BOT_IN_FLIGHT,
+  botAddressOf,
   GROK_BOT_IN_USE,
   KEY_NEEDED,
+  VERIFY_WAIT_MS,
 } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { SECRET_INPUT_MAX } from "../../../core/contract/secret-input.ts";
 import { SECOND_MS } from "../../../core/contract/time-units.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, jsonRequest, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import {
+  jsonBody,
+  jsonRequest,
+  accessNote,
+  accessRefusals,
+  restoringResponse,
+} from "../../../http/openapi.ts";
+import { restoring } from "../../../http/refusals.ts";
 import { pingGrokBot } from "../../bot/core/grok-bot-ping.ts";
+import { testGrokBotTask } from "../../bot/core/grok-bot-task-test.ts";
 import { readGrokBot, removeGrokBot, saveGrokBot } from "../core/grok-bot-settings.ts";
 
 const OWNER = access("owner");
@@ -92,6 +105,35 @@ const testRoute = createRoute({
   },
 });
 
+const taskTestRoute = createRoute({
+  method: "post",
+  path: "/api/settings/grok-bot/task-test",
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  responses: {
+    ...accessRefusals(OWNER),
+    200: jsonBody(
+      GrokBotTaskTestSchema,
+      `What one test task got back. The Instance sends the bot the verification Digest task through the saved address and key, and waits up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds for its answer. \`ok\` means the bot answered with a readable Digest. \`wrong-key\` (401 or 403), \`unreachable\` (any other refused or failed send), \`send-timeout\` (the send ran out of time before the bot took the task), \`timeout\` (the bot took the task and posted no answer in time), \`refused\` (the saved address fails the address rule), \`not-configured\`, \`secret-missing\`, \`busy\` (the bot already holds ${String(GROK_BOT_IN_FLIGHT)} unanswered tasks, so none was sent), \`bot-error\` (the bot took the task and reported an error) and \`bad-answer\` (the bot's answer was not a readable Digest) say why not. The test costs the bot one run and calls no model of this Instance.`,
+    ),
+    503: restoringResponse("no test task is sent."),
+  },
+});
+
+const addressRoute = createRoute({
+  method: "get",
+  path: "/api/settings/grok-bot/address",
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  responses: {
+    ...accessRefusals(OWNER),
+    200: jsonBody(
+      GrokBotAddressSchema,
+      "The Instance's public address as the Threadsift bot can use it. `usable` carries the origin. `unset` means THREADSIFT_PUBLIC_ORIGIN is not set. `unusable` means it is set to an address the bot cannot use. An address is usable when it is an https address whose host is a name or an IPv4 address that Grok can reach from the internet: a private or loopback host, a name that is only local and an IPv6 literal are not.",
+    ),
+  },
+});
+
 export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(readRoute, async (c) => c.json(await readGrokBot(ports), 200));
   app.openapi(saveRoute, async (c) => {
@@ -123,4 +165,10 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(testRoute, async (c) =>
     c.json({ result: await pingGrokBot(ports, c.req.raw.signal) }, 200),
   );
+  app.openapi(addressRoute, (c) => c.json(botAddressOf(ports.config.publicOrigin), 200));
+  app.openapi(taskTestRoute, async (c) => {
+    const tested = await testGrokBotTask(ports, c.req.raw.signal);
+
+    return tested.kind === "restoring" ? restoring(c) : c.json({ result: tested.result }, 200);
+  });
 }
