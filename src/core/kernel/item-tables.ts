@@ -19,6 +19,7 @@ import {
   SOURCES,
   SOURCE_OF_KIND,
 } from "../contract/item-contract.ts";
+import { READING_PROGRESS_MAX, READING_PROGRESS_MIN } from "../contract/reading-progress.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { caseOf, listed } from "./schema-checks.ts";
@@ -34,6 +35,11 @@ const digestFailureColumn = customType<{
 }>({
   dataType: () =>
     `text constraint items_digest_failure_check check (digest_failure is null or digest_failure in (${DIGEST_FAILURES.map((failure) => `'${failure}'`).join(", ")}))`,
+});
+
+const readingProgressColumn = customType<{ data: number; driverData: number }>({
+  dataType: () =>
+    `integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between ${String(READING_PROGRESS_MIN)} and ${String(READING_PROGRESS_MAX)}))`,
 });
 
 export const items = sqliteTable(
@@ -59,6 +65,7 @@ export const items = sqliteTable(
     legacyDigestFailed: integer("digest_failed", { mode: "boolean" }).notNull().default(false),
     digestFailure: digestFailureColumn("digest_failure"),
     readState: text("read_state", { enum: READ_STATES }).notNull().default("unread"),
+    readingProgress: readingProgressColumn("reading_progress"),
     reason: text("reason", { enum: FAILURE_REASONS }),
     fetch: text("fetch_result", { enum: FETCH_RESULTS }),
     xNote: text("x_note", { enum: X_READ_NOTES }),

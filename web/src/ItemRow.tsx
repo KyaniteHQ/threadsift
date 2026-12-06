@@ -14,7 +14,7 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemCover } from "./ItemCover.tsx";
-import { KeptBar, KeptStrip, RowDigest } from "./ItemRowLines.tsx";
+import { KeptStrip, RowBars, RowDigest } from "./ItemRowLines.tsx";
 import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
@@ -200,7 +200,7 @@ export const ItemRow = memo(function ItemRow({
 
   return (
     <article ref={row} className={rowClasses(item, isOpen)} data-key={item.id}>
-      <KeptBar item={item} />
+      <RowBars item={item} />
       <div className="it-strip">
         <ReadDot item={item} ids={ids} toggleRead={toggleRead} />
         <KeptStrip item={item} id={ids.meta} />

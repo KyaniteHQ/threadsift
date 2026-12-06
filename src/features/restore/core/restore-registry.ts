@@ -4,7 +4,11 @@ import { z } from "zod";
 
 import { isImageRouteOf, isItemFile } from "../../../core/contract/file-keys.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
-import { ArticleWordsSchema, DigestFailureSchema } from "../../../core/contract/item-wire.ts";
+import {
+  ArticleWordsSchema,
+  DigestFailureSchema,
+  ReadingProgressSchema,
+} from "../../../core/contract/item-wire.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
@@ -70,6 +74,7 @@ function valueOf(name: string, columnType: string, values: readonly string[]): z
 const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   [`items.${schema.items.articleWords.name}`, ArticleWordsSchema],
   [`items.${schema.items.digestFailure.name}`, DigestFailureSchema],
+  [`items.${schema.items.readingProgress.name}`, ReadingProgressSchema],
 ]);
 
 function cellOf(
@@ -229,14 +234,18 @@ export function tableSpec(name: string): TableSpec | undefined {
 
 type LineVerdict = "valid" | "unknown-column" | "missing-column" | "format";
 
+const LEFT_OUT_BY_EARLIER_BUILD = `items.${schema.items.readingProgress.name}`;
+
 function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
   const held = new Set(spec.columns.map(({ name }) => name));
 
   if (Object.keys(row).some((column) => !held.has(column))) return "unknown-column";
 
-  if (spec.columns.some(({ name }) => !Object.hasOwn(row, name))) return "missing-column";
+  const missing = spec.columns.filter(({ name }) => !Object.hasOwn(row, name));
 
-  return "valid";
+  return missing.every(({ name }) => `${spec.name}.${name}` === LEFT_OUT_BY_EARLIER_BUILD)
+    ? "valid"
+    : "missing-column";
 }
 
 const FILE_REFERENCES = {
@@ -282,7 +291,7 @@ export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): Line
 
   if (verdict !== "valid") return verdict;
 
-  return spec.columns.every(({ name, cell }) => cell.safeParse(row[name]).success) &&
+  return spec.columns.every(({ name, cell }) => cell.safeParse(row[name] ?? null).success) &&
     (spec.name !== "items" || validItem(row)) &&
     validFileReference(spec.name, row)
     ? "valid"

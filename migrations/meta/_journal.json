@@ -176,6 +176,13 @@
       "when": 1796556701235,
       "tag": "0024_digest_failure",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796568356761,
+      "tag": "0025_reading_progress",
+      "breakpoints": true
     }
   ]
 }

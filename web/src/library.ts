@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useState } from "react";
+import { type RefObject, useCallback, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { ReadState } from "../../src/core/contract/item-contract.ts";
@@ -7,6 +7,7 @@ import {
   type SaveTarget,
   type SaveResult,
   putReadState,
+  putReadingProgress,
   regenerateDigest,
   removeItem,
   saveLink,
@@ -24,13 +25,20 @@ import {
   withKnown,
   withRead,
   withReadState,
+  withReadingProgress,
   withoutItem,
 } from "./list-state.ts";
+import {
+  NO_PROGRESS_SENDER,
+  type ProgressSender,
+  createProgressSender,
+} from "./progress-sender.ts";
 import { useLatest } from "./use-latest.ts";
 
 export interface Writes {
   readonly reloadList: () => void;
   readonly setRead: (id: number, state: ReadState) => Promise<void>;
+  readonly progress: ProgressSender;
   readonly forget: (id: number) => void;
   readonly remove: (
     id: number,
@@ -113,6 +121,22 @@ function useSetRead(setList: SetList, upkeep: Readonly<Upkeep>) {
   );
 }
 
+function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): ProgressSender {
+  const demo = useDemoMode();
+  const sender = useMemo(
+    () =>
+      createProgressSender(putReadingProgress, {
+        answered: ({ id, readingProgress }) => {
+          setList((current) => withReadingProgress(current, id, readingProgress));
+        },
+        reconcile: reads.reload,
+      }),
+    [reads.reload, setList],
+  );
+
+  return demo ? NO_PROGRESS_SENDER : sender;
+}
+
 function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {
   const { reads, latest } = upkeep;
 
@@ -144,6 +168,7 @@ export function useLibrary() {
   const upkeep = { reads, unfiltered, latest };
   const save = useSave(reads, setList);
   const setRead = useSetRead(setList, upkeep);
+  const progress = useKeepProgress(setList, upkeep);
   const remove = useRemove(setList, upkeep);
   const forget = useForget(setList, reads);
   usePolling(list, setList, upkeep, forget);
@@ -162,6 +187,7 @@ export function useLibrary() {
     filters,
     save,
     setRead,
+    progress,
     remove,
     forget,
     retry,

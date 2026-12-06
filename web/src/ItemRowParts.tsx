@@ -4,7 +4,7 @@ import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { Byline } from "./ItemRowLines.tsx";
+import { Byline, ReadingValue } from "./ItemRowLines.tsx";
 import { itemNotice, rejectsToken } from "./paste-card.ts";
 import { SETTINGS_PATH } from "./routing.ts";
 import { RETRY_LABEL, TOKEN_REFUSED } from "./text.ts";
@@ -105,7 +105,7 @@ function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
   );
 }
 
-export function Status({
+function StatusLines({
   item,
   now,
   ids,
@@ -142,5 +142,16 @@ export function Status({
         <Failed item={item} ids={ids} tryAgain={tryAgain} />
       )}
     </div>
+  );
+}
+
+export function Status(
+  props: Readonly<{ item: ListItem; now: number; ids: RowIds; tryAgain: (item: ListItem) => void }>,
+) {
+  return (
+    <>
+      <StatusLines {...props} />
+      <ReadingValue item={props.item} />
+    </>
   );
 }

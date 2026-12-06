@@ -1,3 +1,9 @@
+export function scrolledFraction(slot: HTMLElement): number {
+  const range = slot.scrollHeight - slot.clientHeight;
+
+  return range > 0 ? Math.min(1, Math.max(0, slot.scrollTop / range)) : 0;
+}
+
 export function followProgress(slot: HTMLElement, bar: HTMLElement): (() => void) | undefined {
   if (CSS.supports("animation-timeline: scroll()")) return undefined;
 
@@ -5,9 +11,7 @@ export function followProgress(slot: HTMLElement, bar: HTMLElement): (() => void
 
   const set = (): void => {
     frame = 0;
-    const range = slot.scrollHeight - slot.clientHeight;
-    const fraction = range > 0 ? Math.min(1, Math.max(0, slot.scrollTop / range)) : 0;
-    bar.style.setProperty("--progress", fraction.toFixed(4));
+    bar.style.setProperty("--progress", scrolledFraction(slot).toFixed(4));
   };
 
   const schedule = (): void => {

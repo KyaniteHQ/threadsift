@@ -1,8 +1,14 @@
 import { z } from "zod";
 
 import { collapsed } from "../../src/core/contract/format.ts";
+import {
+  READING_PROGRESS_MAX,
+  READING_PROGRESS_MIN,
+  type ReadingProgress,
+} from "../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { SIDE_COLUMN_BESIDE } from "./reader-place.ts";
+import { scrolledFraction } from "./reading-progress.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";
 const ANCHORS = ".rd-head, .rd-agent, .rd-note, .rel-entry, .md > *";
@@ -133,6 +139,14 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
   }
 
   return null;
+}
+
+export function progressAt(slot: HTMLElement): ReadingProgress | null {
+  const fraction = scrolledFraction(slot);
+
+  if (fraction === 0) return null;
+
+  return Math.min(READING_PROGRESS_MAX, Math.max(READING_PROGRESS_MIN, Math.round(fraction * 100)));
 }
 
 export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boolean {

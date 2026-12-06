@@ -8,6 +8,7 @@ import type {
 import { within } from "../../src/core/contract/deadline.ts";
 import type { CreateHighlightRequest } from "../../src/core/contract/highlight-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
+import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
 import type { XApiLimitsWrite } from "../../src/core/contract/x-api-contract.ts";
 
 let unauthorized: (() => void) | null = null;
@@ -36,12 +37,14 @@ export type JsonBody =
   | Readonly<ImportRequest>
   | Readonly<CreateTokenRequest>
   | Readonly<ChangeBudgetRequest>
-  | Readonly<RevokeTokensRequest>;
+  | Readonly<RevokeTokensRequest>
+  | Readonly<ReadingProgressRequest>;
 
 interface Call {
   readonly json?: JsonBody;
   readonly bytes?: Readonly<Blob>;
   readonly signsOut?: boolean;
+  readonly keepalive?: boolean;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -104,11 +107,11 @@ function requestInit(
 export async function call(
   method: Method,
   path: string,
-  { json, bytes, signsOut = true, signal }: Readonly<Call> = {},
+  { json, bytes, signsOut = true, keepalive = false, signal }: Readonly<Call> = {},
 ): Promise<Response> {
   const verb = methodOf(method);
 
-  const init = requestInit(verb, json, bytes);
+  const init = { ...requestInit(verb, json, bytes), keepalive };
 
   const limit = signalOf(method, signal);
   const response = await fetch(path, limit === undefined ? init : { ...init, signal: limit });

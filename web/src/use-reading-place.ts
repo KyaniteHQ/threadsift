@@ -1,50 +1,35 @@
-import { type RefObject, useLayoutEffect } from "react";
+import { type RefObject, useLayoutEffect, useMemo } from "react";
 
+import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { useDatabase } from "./database-context.ts";
 import { useArrivals } from "./place-arrival.ts";
+import type { ProgressSender } from "./progress-sender.ts";
 import {
   type PlaceOwner,
   anchorAt,
   keepPlace,
   placeOf,
+  progressAt,
   scrollToAnchor,
   watchNavigation,
 } from "./reading-place.ts";
+import type { DetailState } from "./use-item-detail.ts";
+import { useLatest } from "./use-latest.ts";
 
 const SAVE_DELAY_MS = 400;
 
-type Phase =
-  | { readonly kind: "waiting"; readonly ownerMoved: () => boolean }
-  | { readonly kind: "watching"; readonly watching: AbortController }
-  | { readonly kind: "closed" };
+type Measured = (percent: ReadingProgress | null) => void;
 
-function startWatching(slot: HTMLElement, owner: PlaceOwner): AbortController {
-  const watching = new AbortController();
-  const { signal } = watching;
-  let timer = 0;
-
-  const save = (): void => {
-    window.clearTimeout(timer);
-    keepPlace(owner, anchorAt(slot));
-  };
-
-  const onScroll = (): void => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(save, SAVE_DELAY_MS);
-  };
-
-  slot.addEventListener("scroll", onScroll, { passive: true, signal });
-  window.addEventListener("pagehide", save, { signal });
-  signal.addEventListener("abort", save, { once: true });
-
-  return watching;
+interface ProgressSink {
+  readonly keep: Measured;
+  readonly flush: Measured;
+  readonly pending: () => boolean;
 }
 
-function restorePlace(slot: HTMLElement, owner: PlaceOwner): void {
-  const anchor = placeOf(owner);
-
-  if (anchor !== null) scrollToAnchor(slot, anchor);
+interface Movement {
+  readonly moved: () => boolean;
+  readonly placed: () => void;
 }
 
 const SCROLL_KEYS: ReadonlySet<string> = new Set([
@@ -57,7 +42,7 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
   "End",
 ]);
 
-function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): () => boolean {
+function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Movement {
   let armed = false;
   let moved = false;
   let seenAt = slot.scrollTop;
@@ -94,70 +79,155 @@ function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): () => boolean
     moved = true;
   });
 
-  return () => moved || scrolledByOwner();
+  return {
+    moved: () => moved || scrolledByOwner(),
+    placed: () => {
+      armed = false;
+      seenAt = slot.scrollTop;
+    },
+  };
 }
 
-function waitForFonts(slot: HTMLElement, owner: PlaceOwner): () => void {
-  const waiting = new AbortController();
-  let phase: Phase = { kind: "waiting", ownerMoved: watchOwnerScroll(slot, waiting.signal) };
+function restorePlace(slot: HTMLElement, owner: PlaceOwner): void {
+  const anchor = placeOf(owner);
 
-  const keepMoved = (): void => {
-    if (phase.kind === "waiting" && phase.ownerMoved()) keepPlace(owner, anchorAt(slot));
+  if (anchor !== null) scrollToAnchor(slot, anchor);
+}
+
+interface VisitSaves {
+  readonly keep: () => void;
+  readonly leave: () => void;
+  readonly restore: () => void;
+}
+
+function visitSaves(
+  slot: HTMLElement,
+  owner: PlaceOwner,
+  movement: Movement,
+  sink: ProgressSink,
+  arriving: boolean,
+): VisitSaves {
+  let restored = arriving;
+  let sent: ReadingProgress | null | undefined;
+
+  const save = (send: Measured, repeat: boolean): void => {
+    const moved = movement.moved();
+
+    if (restored || moved) keepPlace(owner, anchorAt(slot));
+
+    const percent = progressAt(slot);
+
+    if (moved && (repeat || percent !== sent)) {
+      sent = percent;
+      send(percent);
+    }
+  };
+
+  return {
+    keep: () => {
+      save(sink.keep, false);
+    },
+    leave: () => {
+      save(sink.flush, sink.pending());
+    },
+    restore: () => {
+      if (restored) return;
+
+      if (!movement.moved()) {
+        restorePlace(slot, owner);
+        movement.placed();
+      }
+
+      restored = true;
+    },
+  };
+}
+
+function watchVisit(
+  slot: HTMLElement,
+  owner: PlaceOwner,
+  arriving: boolean,
+  sink: ProgressSink,
+): () => void {
+  slot.scrollTop = 0;
+
+  const visit = new AbortController();
+  const { signal } = visit;
+  const saves = visitSaves(slot, owner, watchOwnerScroll(slot, signal), sink, arriving);
+  let timer = 0;
+  let deadline = 0;
+
+  const settle = (): void => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(saves.keep, SAVE_DELAY_MS);
   };
 
   const restore = (): void => {
-    if (phase.kind !== "waiting") return;
+    if (signal.aborted) return;
 
-    waiting.abort();
     window.clearTimeout(deadline);
-    if (!phase.ownerMoved()) restorePlace(slot, owner);
-    phase = { kind: "watching", watching: startWatching(slot, owner) };
+    saves.restore();
   };
 
-  const deadline = window.setTimeout(restore, READ_DEADLINE_MS);
+  slot.addEventListener("scroll", settle, { passive: true, signal });
+  window.addEventListener("pagehide", saves.leave, { signal });
 
-  window.addEventListener("pagehide", keepMoved, { signal: waiting.signal });
-  void document.fonts.ready.then(restore);
+  if (!arriving) {
+    deadline = window.setTimeout(restore, READ_DEADLINE_MS);
+    void document.fonts.ready.then(restore);
+  }
 
   return () => {
     window.clearTimeout(deadline);
-
-    if (phase.kind === "waiting") {
-      waiting.abort();
-      keepMoved();
-    } else if (phase.kind === "watching") {
-      phase.watching.abort();
-    }
-
-    phase = { kind: "closed" };
+    window.clearTimeout(timer);
+    saves.keep();
+    visit.abort();
   };
 }
 
-function watchAfterFonts(slot: HTMLElement, owner: PlaceOwner, arriving: boolean): () => void {
-  slot.scrollTop = 0;
+function progressSink(
+  itemId: number,
+  measured: Readonly<{ current: Readonly<Measuring> }>,
+): ProgressSink {
+  const via =
+    (act: "keep" | "flush"): Measured =>
+    (percent) => {
+      const { progress, database, revision } = measured.current;
 
-  if (!arriving) return waitForFonts(slot, owner);
+      if (revision !== null) progress[act](itemId, { percent, database, revision });
+    };
 
-  const watching = startWatching(slot, owner);
-
-  return () => {
-    watching.abort();
+  return {
+    keep: via("keep"),
+    flush: via("flush"),
+    pending: () => measured.current.progress.pending(itemId),
   };
+}
+
+interface Measuring {
+  readonly progress: ProgressSender;
+  readonly database: string;
+  readonly revision: number | null;
 }
 
 export function useReadingPlace(
   slot: RefObject<HTMLElement | null>,
   itemId: number,
-  ready: boolean,
+  shown: Readonly<DetailState>,
+  progress: ProgressSender,
 ): void {
   const { pending } = useArrivals();
   const database = useDatabase();
+  const ready = shown.status === "ready";
+  const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
+  const measured = useLatest<Measuring>({ progress, database, revision });
+  const sink = useMemo(() => progressSink(itemId, measured), [itemId, measured]);
 
   useLayoutEffect(() => {
     const element = slot.current;
 
     return ready && element !== null
-      ? watchAfterFonts(element, { database, itemId }, pending())
+      ? watchVisit(element, { database, itemId }, pending(), sink)
       : undefined;
-  }, [slot, database, itemId, ready, pending]);
+  }, [slot, database, itemId, ready, pending, sink]);
 }

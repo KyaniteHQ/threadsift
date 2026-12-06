@@ -84,6 +84,7 @@ function ReaderCol({
           <ReaderBody
             {...{ item, slot, state, actions, side, now, titleId, focusTitle, tryAgain }}
             announce={controls.announce}
+            progress={controls.progress}
           />
         </Suspense>
       </div>

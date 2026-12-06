@@ -488,12 +488,13 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
    comments total and Back's word. Under 480px every control is 44px. */
 .rd-bar { --progress: 0; position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: calc((var(--bar-h) - var(--hw) - var(--target)) / 2) var(--reader-pad); border-bottom: var(--hw) solid var(--line); background: var(--reader-bg); }
 [data-reader="pane"] .rd-bar { padding-inline: max(var(--reader-pad), calc((100% - var(--reader-bar-w)) / 2)); }
-.rd-progress { position: absolute; left: 0; right: 0; bottom: calc(var(--hw) * -1); height: 2px; background: var(--acc); transform: scaleX(var(--progress)); transform-origin: 0 0; pointer-events: none; }
+.rd-progress, .it-progress { position: absolute; left: 0; right: 0; bottom: calc(var(--hw) * -1); height: 2px; background: var(--acc); transform: scaleX(var(--progress)); transform-origin: 0 0; pointer-events: none; }
+.it-progress { bottom: 0; }
 @keyframes reading-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @supports (animation-timeline: scroll()) {
   .rd-progress { animation: reading-progress auto linear; animation-timeline: scroll(); }
 }
-@media (forced-colors: active) { .rd-progress { forced-color-adjust: none; background: CanvasText; } }
+@media (forced-colors: active) { .rd-progress, .it-progress { forced-color-adjust: none; background: CanvasText; } }
 .rd-back { padding-inline-start: var(--s2); }
 .rd-back.bare { width: var(--ctl-h); padding: 0; }
 .rd-cm { font-variant-numeric: tabular-nums; }

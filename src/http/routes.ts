@@ -16,6 +16,7 @@ import { registerItemDetailRoute } from "../features/item/http/item-detail-route
 import { registerItemRoutes } from "../features/item/http/item-routes.ts";
 import { registerNoteRoutes } from "../features/item/http/note-routes.ts";
 import { registerReadStateRoute } from "../features/item/http/read-state-route.ts";
+import { registerReadingProgressRoute } from "../features/item/http/reading-progress-route.ts";
 import { registerFileRoutes } from "../features/media/http/file-routes.ts";
 import { registerBatchRoutes } from "../features/paste/http/batch-routes.ts";
 import { registerImportRoute } from "../features/paste/http/import-route.ts";
@@ -39,6 +40,7 @@ export function registerRoutes(app: OpenAPIHono, ports: Ports): void {
     registerSaveRoute,
     registerItemRoutes,
     registerReadStateRoute,
+    registerReadingProgressRoute,
     registerItemDetailRoute,
     registerHighlightRoutes,
     registerNoteRoutes,

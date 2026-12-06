@@ -16,6 +16,7 @@ import {
   SavedItemResponseSchema,
 } from "../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
 import {
   OverviewRetryResponseSchema,
   type Overview,
@@ -68,6 +69,25 @@ export async function putReadState(id: number, readState: ReadState): Promise<It
       },
     )
   ).item;
+}
+
+export async function putReadingProgress(
+  id: number,
+  request: Readonly<ReadingProgressRequest>,
+  { keepalive, signal }: Readonly<{ keepalive: boolean; signal: AbortSignal | undefined }>,
+): Promise<Item | "stale"> {
+  const response = await callOk(
+    put(DATABASE_WRITE_DEADLINE_MS),
+    `/api/items/${id}/reading-progress`,
+    {
+      json: request,
+      keepalive,
+      signal,
+      tolerates: [409],
+    },
+  );
+
+  return response.status === 409 ? "stale" : (await parsedBody(response, ItemResponseSchema)).item;
 }
 
 function filteredReads<List, Page>(path: string, list: ZodType<List>, page: ZodType<Page>) {

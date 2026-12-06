@@ -220,6 +220,12 @@ export const READ_LABELS: Readonly<Record<ReadState, string>> = {
   read: "Read",
 };
 
+export const READING_PROGRESS_LABEL = "Reached {percent}%";
+
+export function readingProgressName(percent: number): string {
+  return filled(READING_PROGRESS_LABEL, { percent: String(percent) });
+}
+
 export const ALL_ROWS = { topic: "Show all {count} topics", tag: "Show all {count} tags" } as const;
 export const SHOW_FEWER = "Show fewer";
 export const FILTERS_BUTTON = "Filters";

@@ -8,6 +8,7 @@ import { drawsMarkdown } from "./ReaderOriginal.tsx";
 import type { SideSlot } from "./side-column.ts";
 import type { DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
+import type { ReaderControls } from "./use-reader-controls.ts";
 import { useReadingPlace } from "./use-reading-place.ts";
 
 const TEXT_FAILED: DetailState = { status: "failed" };
@@ -24,11 +25,16 @@ function useTextReady(state: DetailState): boolean {
   return state.status === "ready" && drawsMarkdown(state.detail) ? use(postTextReady()) : true;
 }
 
-function useShownState(state: DetailState, slot: RefObject<HTMLElement | null>, itemId: number) {
+function useShownState(
+  state: DetailState,
+  slot: RefObject<HTMLElement | null>,
+  itemId: number,
+  progress: ReaderControls["progress"],
+) {
   const textReady = useTextReady(state);
   const shown = textReady ? state : TEXT_FAILED;
 
-  useReadingPlace(slot, itemId, shown.status === "ready");
+  useReadingPlace(slot, itemId, shown, progress);
 
   return { textReady, shown };
 }
@@ -40,6 +46,7 @@ export function ReaderBody({
   actions,
   side,
   announce,
+  progress,
   now,
   titleId,
   focusTitle,
@@ -51,12 +58,13 @@ export function ReaderBody({
   actions: DetailActions;
   side: SideSlot;
   announce: (text: string) => void;
+  progress: ReaderControls["progress"];
   now: number;
   titleId: string;
   focusTitle: boolean;
   tryAgain: RetryOpened;
 }>) {
-  const { textReady, shown } = useShownState(state, slot, item.id);
+  const { textReady, shown } = useShownState(state, slot, item.id, progress);
   const loading = shown.status === "loading";
   const content = { item, actions, side, announce, tryAgain, now };
 

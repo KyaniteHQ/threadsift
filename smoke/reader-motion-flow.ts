@@ -5,9 +5,18 @@ import { STORAGE_KEY } from "../design/system/settings.ts";
 import { EXPAND_READER, PASTE_OPEN } from "../web/src/reader-text.ts";
 import { CLOSE_LABEL, DISMISS_LABEL, RETRY_LABEL, NOTICES, noticeDetail } from "../web/src/text.ts";
 import { LONG_PAGE } from "./reader-side-items.ts";
+import {
+  NEVER_OPENED,
+  checkCloseRightAfterScrolling,
+  checkReadingProgress,
+  checkReopenWithoutScrolling,
+  storedProgress,
+} from "./reading-progress-flow.ts";
 import { savedItem, whileRestoreHolds } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 import { checkReducedMotion, motionOf, supportsMotion, watchMotion } from "./view-transition.ts";
+
+const HALF = 50;
 
 const MOTION_ITEM = {
   url: "https://reader-motion.invalid/guides/motion",
@@ -79,11 +88,13 @@ async function savedPlace(page: Page, itemId: number) {
 }
 
 async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
-  const readingPosition = 900;
   const slot = page.locator("dialog.sheet .reader-slot");
   const close = slot.getByRole("button", { name: CLOSE_LABEL, exact: true });
 
   await slot.locator(".rd-orig .md").waitFor();
+  const readingPosition = await slot.evaluate((s) =>
+    Math.floor((s.scrollHeight - s.clientHeight) / 2),
+  );
   await slot.hover();
   await page.mouse.wheel(0, readingPosition);
   await expect(slot).toHaveJSProperty("scrollTop", readingPosition);
@@ -100,6 +111,7 @@ async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
     )
     .toBeCloseTo(fraction, 2);
   await expect.poll(() => savedPlace(page, itemId)).not.toBeNull();
+  await expect.poll(() => storedProgress(page, itemId)).toBe(HALF);
   const whileReading = await savedPlace(page, itemId);
 
   await close.focus();
@@ -114,9 +126,19 @@ async function closeScrolledSheet(page: Page, itemId: number): Promise<void> {
   expect(await savedPlace(page, itemId)).toEqual(whileReading);
 }
 
-async function checkGridSheet(page: Page, id: number, card: Locator): Promise<void> {
+async function checkGridSheet(
+  page: Page,
+  ids: Readonly<{ opened: number; unopened: number }>,
+  card: Locator,
+): Promise<void> {
   await test.step("focusing Close keeps the Sheet scrolled and closing it preserves the saved reading place", () =>
-    closeScrolledSheet(page, id));
+    closeScrolledSheet(page, ids.opened));
+  await test.step("an Item read to half shows a line at half on its card after a reload and in a second browser, and an Item no step opens shows none", () =>
+    checkReadingProgress(page, ids, HALF));
+  await test.step("opening an Item and closing it without a scroll keeps the progress another browser stored", () =>
+    checkReopenWithoutScrolling(page, card, ids.opened));
+  await test.step("closing the Sheet right after a scroll stores the progress", () =>
+    checkCloseRightAfterScrolling(page, card, ids.opened));
   await test.step("the Paste card keeps its position, answers a retry and returns keyboard focus in the Sheet", () =>
     pasteOverSheet(page, card));
   await expandGridReader(page, card);
@@ -200,7 +222,12 @@ async function retryWhileOpen(page: Page, opener: Locator, sheet: Locator, paste
   });
 }
 
-async function checkGridMotion(page: Page, id: number, card: Locator): Promise<void> {
+async function checkGridMotion(
+  page: Page,
+  ids: Readonly<{ opened: number; unopened: number }>,
+  card: Locator,
+): Promise<void> {
+  const id = ids.opened;
   const supported = await supportsMotion(page);
   const groups = ["item", "title"].map(
     (part) => `::view-transition-group(lib-${part}-${String(id)})`,
@@ -232,12 +259,13 @@ async function checkGridMotion(page: Page, id: number, card: Locator): Promise<v
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await checkReducedMotion(page, card, MOTION_ITEM.page.title, supported);
-  await checkGridSheet(page, id, card);
+  await checkGridSheet(page, ids, card);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 }
 
 export async function readerMotion(page: Page): Promise<void> {
   const id = await savedItem(page.request, MOTION_ITEM);
+  const unopened = await savedItem(page.request, NEVER_OPENED);
   const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
   const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
 
@@ -247,7 +275,11 @@ export async function readerMotion(page: Page): Promise<void> {
     },
     [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
-  await checkGridMotion(page, id, card);
+  await checkGridMotion(page, { opened: id, unopened }, card);
+  const removed = await page.request.delete(`/api/items/${String(unopened)}`, {
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(removed.status(), "the removal of the Item no step opens").toBe(204);
 
   await page.evaluate(
     ([key, value]) => {
