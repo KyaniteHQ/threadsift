@@ -117,11 +117,15 @@ export async function hoppedPage(
   ports: JobPorts,
   job: Readonly<ClaimedJob>,
   item: Readonly<DigestInput>,
-): Promise<{ readonly page: HopPage } | { readonly outcome: JobOutcome }> {
-  if (item.linkedUrl === null || !(await aiCanRun(ports))) return { page: null };
+): Promise<
+  { readonly page: HopPage; readonly providerUnusable: boolean } | { readonly outcome: JobOutcome }
+> {
+  if (item.linkedUrl === null) return { page: null, providerUnusable: false };
+
+  if (!(await aiCanRun(ports))) return { page: null, providerUnusable: true };
 
   const page = await linkedPageOf(ports, job, item);
   const stale = await staleOutcome(ports.db, item);
 
-  return stale === null ? { page } : { outcome: stale };
+  return stale === null ? { page, providerUnusable: false } : { outcome: stale };
 }

@@ -144,7 +144,7 @@ The scheduled sweep closes running AI tasks as `failed/timeout` through `expireA
 
 ### Stale input
 
-Every ending that stores the failure marker from an attempt's own read of the Item writes it under the same generation and pending-value guard as a publication. The endings are a refusal, an input over the cap, an unreadable file and an empty input. When the Item's content or caller-sent Digest changed while the attempt ran, the guard fails and the job requeues without storing the marker. The next attempt reads the new input.
+Every ending that stores the failure marker (with its reason, [The reason of a failed Digest](#the-reason-of-a-failed-digest)) from an attempt's own read of the Item writes it under the same generation and pending-value guard as a publication. The endings are a refusal, an input over the cap, an unreadable file and an empty input. When the Item's content or caller-sent Digest changed while the attempt ran, the guard fails and the job requeues without storing the marker. The next attempt reads the new input.
 
 ### Attempts belong to a generation
 
@@ -160,18 +160,38 @@ The exhaust batch stores the marker exactly when the closing batch opens no Dige
 - holds one that the job claimed (the job failed 3 times on it, so a repeat would fail the same way), or
 - has no Digest source left, which the Item's pending Digest takes away from a Reddit link post whose only source is its linked page.
 
-A Digest that arrived after the last claim stores no marker, because the job it opens publishes it. Every other failure that lasts, such as an unreachable Provider, still ends as `digestFailed` once the 3 attempts on one generation are spent, and the job does not reopen itself.
+A Digest that arrived after the last claim stores no marker, because the job it opens publishes it. Every other failure that lasts, such as an unreachable Provider, still ends with the marker `gave-up` or the reason of its last refusal once the 3 attempts on one generation are spent, and the job does not reopen itself.
+
+### The reason of a failed Digest
+
+`items.digest_failure` holds the cause of the last failed Digest, or null. `digestFailureOf` maps each refusal of a model call to a code, and the other endings write their own:
+
+| Code | Written by |
+|---|---|
+| `key-refused` | `wrong-key` |
+| `provider-down` | `unreachable`, `timeout`, `provider-busy`, after the last attempt |
+| `text-refused` | `declined` |
+| `answer-unusable` | `no-json`, `cut-off` |
+| `model-unusable` | `model-not-found`, `invalid-effort` |
+| `provider-unset` | `not-configured`, `key-needed`, `secret-missing`, `provider-unavailable`, `cli-not-started`, `refused`, `redirected`, a refresh that finds an earlier Digest, no Provider and no caller-sent Digest, and a link-only Item whose saved Provider cannot run, so its linked page is not read |
+| `text-unreadable` | a post text file that is unreadable on the last attempt |
+| `text-too-long` | fixed metadata over the input cap |
+| `text-empty` | an empty input (no saved text, no comments and no linked page that was read and held text), and a refresh that leaves no Digest source |
+| `gave-up` | `markAttemptsSpent` when the latest task of the job holds no refusal, holds the refusal that stands in for an error the Grok Bot reported, or no task exists, and the backfill of migration 0024 for an old marker whose latest Digest task was not refused for a wrong key |
+
+The refusal itself stays in the `ai_tasks` row of the failed call. A Grok Bot task that times out, is refused at the send or reports an error makes the attempt throw, and the job retries. When the third attempt is spent, `markAttemptsSpent` reads the refusal of the job's latest task and maps it through `digestFailureOf`, so a refused key ends as `key-refused` and a timeout as `provider-down`. An error the Grok Bot reported through its callback is stored as `provider-busy` (`BOT_ERROR_REFUSAL`) and names no cause, so it does not map. `markAttemptsSpent` writes `gave-up` when the job has no task, its latest task holds no refusal, or that refusal is the stand-in. A stored Digest, a retry that opens a job and a withdrawn X post clear the column.
 
 ### Digest state and retry
 
 Only the failure marker is stored. `pending` comes from an open Digest job.
 
-- `markDigest` takes `cleared` (a Digest was stored or a retry opened a job) or `attempt-failed` (a refusal, an input over the cap, or a post text file that is still unreadable on the last attempt). Both act only while a Digest job is open. An empty input sets the marker at once through `unusableInput`.
-- `keptNotUpdated` clears the marker, then sets it again when an earlier Digest is kept and its `when` holds. Either outcome can coexist with a stored Digest.
+- `markDigest` takes null (a Digest was stored or a retry opened a job) or a `DigestFailure` (a refusal, an input over the cap, or a post text file that is still unreadable on the last attempt). Both act only while a Digest job is open. An empty input sets the marker `text-empty` at once through `unusableInput`.
+- `keptNotUpdated` clears the marker, then sets it again with the reason it is given when an earlier Digest is kept and its `when` holds. Either outcome can coexist with a stored Digest.
+- The Item view carries its failure reason as `digestFailure`. `DIGEST_VIEW_COLUMNS` derives `digestOutcome` and `digestFailure` from one expression: an open fetch job gives `none`, an open Digest job gives `pending`, and otherwise the stored code gives `failed` with that code, or `none`. So a reason that is still stored stays hidden while a job is open. `shownStatus` and the Item schema accept only these pairs, for every status: `none` or `pending` with null, and `failed` with a code.
 - The Item view carries its retry action (`paste`, `digest` or none), so the UI follows one server rule. `shownStatus` gives a ready Item with a failure marker `digest` when `hasDigestSource` holds for it, and `paste` when it does not.
 - `POST /api/items/{id}/digest` opens one job over existing text at attempt 0. It leaves an already-open Digest or a failed Item unchanged, because the statements that clear the pending Digest and open the job both name `NOT_FAILED`, so an Item that fails between the read and the batch gets no job ([HTTP interfaces](http-interfaces.md), Digest, status and reads).
 - A refresh that stores new text without opening a Digest job marks an older Digest as failed in the same batch.
-- A Provider save and an active OpenRouter Connect use `saveWithDigests`. One `INSERT ... SELECT` opens Digest jobs for older Items with a Digest source, no stored Digest and no open Digest job, setting them to `processing`. An Item failure marker always excludes the Item. A Digest failure excludes it unless its latest Digest task was refused as `wrong-key`. The container wakes its loop after the batch commits. An eligible Item with usable text can incur a model call at the existing runner concurrency.
+- A Provider save and an active OpenRouter Connect use `saveWithDigests`. One `INSERT ... SELECT` opens Digest jobs for older Items with a Digest source, no stored Digest and no open Digest job, setting them to `processing`. An Item failure marker always excludes the Item. A Digest failure excludes it unless its stored reason is `key-refused`; migration 0024 stores `key-refused` for an earlier failure whose latest Digest task was refused for a wrong key. The container wakes its loop after the batch commits. An eligible Item with usable text can incur a model call at the existing runner concurrency.
 
 ## Owed Digests
 

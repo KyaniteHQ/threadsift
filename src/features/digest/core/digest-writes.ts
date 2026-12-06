@@ -47,7 +47,7 @@ export function digestWrites(db: Database, { stored, entries, kept }: Readonly<D
     ...digestPartWrites(db, eq(items.id, itemId)),
     ...commentPartWrites(db, eq(items.id, itemId), kept.bodies),
     db.update(items).set({ pendingDigest: null }).where(eq(items.id, itemId)),
-    markDigest(db, itemId, "cleared"),
+    markDigest(db, itemId, null),
     ...STALE.itemChanged(db, eq(items.id, itemId)),
   ];
 }

@@ -269,7 +269,7 @@ describe("a Reddit post whose only source is a candidate link ends failed with T
 
       const settled = await instance.settledItem(item.id);
 
-      assert.equal(settled.digestOutcome, "failed");
+      assert.equal(settled.digestFailure, "text-empty");
       assert.equal(settled.retry, "digest");
     } finally {
       await instance.close();
@@ -290,7 +290,7 @@ describe("a Reddit post whose only source is a candidate link ends failed with T
 
       const settled = await instance.settledItem(item.id);
 
-      assert.equal(settled.digestOutcome, "failed");
+      assert.equal(settled.digestFailure, "provider-unset");
       assert.equal(settled.retry, "digest");
     } finally {
       await instance.close();

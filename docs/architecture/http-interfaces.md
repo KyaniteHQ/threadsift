@@ -85,6 +85,7 @@ The Instance saves the cursor only after every link has an outcome, so a call th
 ## Digest, status and reads
 
 - `POST /api/items/:id/digest` queues a Digest over the stored text and never fetches the Item's own link (a Reddit post's linked page is read again for the Digest). It does nothing while a Digest is open or the Item is failed.
+- Every Item the routes answer carries `digestOutcome` (`none`, `pending` or `failed`) and `digestFailure`. `digestFailure` is the code of the cause of the last failed Digest when `digestOutcome` is `failed`, and null otherwise. An open fetch or Digest job gives `none` or `pending` and hides a stored code ([Jobs, leases and the schedule](jobs-leases-and-the-schedule.md#digest-state-and-retry)).
 - `GET /api/items/:id/status` answers the Item without post text, posted date or list-only fields. Poll it while the Item is `processing`.
 - `GET /api/items/:id` answers the Item with its post text, Digest, comments (with the `view` that says why the Reader shows what it shows), Highlights, Note and up to 5 Related Items (`RELATED_MAX`). The MCP `read` tool answers the same.
 - `GET /api/files/items/:id/:name` serves a stored image of that Item and nothing else.

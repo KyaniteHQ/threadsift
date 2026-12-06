@@ -1,5 +1,6 @@
 import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
 
+import type { DigestFailure } from "../contract/digest-failure.ts";
 import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
@@ -96,6 +97,8 @@ export function allStoredDigests(db: Database, itemIds: readonly number[]) {
 
 export type StoredDigest = Awaited<ReturnType<typeof allStoredDigests>>[number];
 
+const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestFailure}, 'none') end)`;
+
 export const DIGEST_VIEW_COLUMNS = {
   digestTitle: sql<string | null>`${digests.title}`.as("digest_title"),
   digestTopic: sql<
@@ -104,8 +107,12 @@ export const DIGEST_VIEW_COLUMNS = {
     "digest_topic",
   ),
   digestOutcome:
-    sql<DigestOutcome>`case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' when ${items.digestFailed} then 'failed' else 'none' end`.as(
+    sql<DigestOutcome>`case when ${DIGEST_ACTIVITY} in ('none', 'pending') then ${DIGEST_ACTIVITY} else 'failed' end`.as(
       "digest_outcome",
+    ),
+  digestFailure:
+    sql<DigestFailure | null>`case when ${DIGEST_ACTIVITY} in ('none', 'pending') then null else ${DIGEST_ACTIVITY} end`.as(
+      "digest_failure",
     ),
 };
 

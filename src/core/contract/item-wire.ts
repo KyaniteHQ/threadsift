@@ -1,12 +1,15 @@
 import { z } from "zod";
 
 import { CommentCountSchema } from "./comment-view.ts";
+import { DigestFailureSchema } from "./digest-failure.ts";
 import { FETCH_RESULTS } from "./fetch-results.ts";
 import { DIGEST_OUTCOMES, KINDS, READ_STATES, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
+
+export { DigestFailureSchema };
 
 export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
@@ -33,6 +36,7 @@ export const ItemBaseSchema = z.object({
   digestTitle: z.string().nullable(),
   digestTopic: z.string().nullable(),
   digestOutcome: z.enum(DIGEST_OUTCOMES),
+  digestFailure: DigestFailureSchema.nullable(),
   author: z.string().nullable(),
   community: z.string().nullable(),
   fetchedAt: z.number().int().nullable(),

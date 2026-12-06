@@ -24,7 +24,7 @@ async function unreadableText(
 
   return {
     ...guardedOutcome(db, generationCurrent(item), {
-      writes: [markDigest(db, item.id, "attempt-failed")],
+      writes: [markDigest(db, item.id, "text-unreadable")],
     }),
     failedAttempt: true,
   };
