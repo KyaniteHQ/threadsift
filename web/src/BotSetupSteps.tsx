@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useId, useState } from "react";
 
 import {
+  type GrokBotAddress,
   type GrokBotView,
   SETUP_ROUTINES,
   THREADSIFT_BOT_TEMPLATE_URL,
@@ -56,21 +57,33 @@ function AddStep() {
   );
 }
 
-function Address({ address }: Readonly<{ address: Loaded<string | null> }>) {
+function Address({ address }: Readonly<{ address: Loaded<GrokBotAddress> }>) {
   if (address.kind === "failed") return <Alert text={GROK_BOT_TEXT.loadFailed} />;
 
-  if (address.view === null) return <p>{BOT_SETUP_TEXT.addressMissing}</p>;
+  const { view } = address;
 
-  return (
-    <>
-      <p className="label">{BOT_SETUP_TEXT.addressLabel}</p>
-      <Command text={address.view} />
-      <p className="fld-help">{BOT_SETUP_TEXT.addressHelp}</p>
-    </>
-  );
+  switch (view.state) {
+    case "unset":
+      return <p>{BOT_SETUP_TEXT.addressUnset}</p>;
+    case "unusable":
+      return <p>{BOT_SETUP_TEXT.addressUnusable}</p>;
+    case "usable":
+      return (
+        <>
+          <p className="label">{BOT_SETUP_TEXT.addressLabel}</p>
+          <Command text={view.origin} />
+          <p className="fld-help">{BOT_SETUP_TEXT.addressHelp}</p>
+        </>
+      );
+    default: {
+      const exhaustive: never = view;
+
+      return exhaustive;
+    }
+  }
 }
 
-function AddressStep({ address }: Readonly<{ address: Loaded<string | null> }>) {
+function AddressStep({ address }: Readonly<{ address: Loaded<GrokBotAddress> }>) {
   return (
     <Step title={BOT_SETUP_TEXT.step2Title}>
       <p>{BOT_SETUP_TEXT.step2Body}</p>

@@ -23,12 +23,8 @@ export function fetchGrokBotSettings(signal?: AbortSignal) {
   return parsedFrom("GET", ENDPOINT, GrokBotViewSchema, { signal });
 }
 
-export async function fetchGrokBotAddress(signal?: AbortSignal) {
-  const { publicOrigin } = await parsedFrom("GET", `${ENDPOINT}/address`, GrokBotAddressSchema, {
-    signal,
-  });
-
-  return publicOrigin;
+export function fetchGrokBotAddress(signal?: AbortSignal) {
+  return parsedFrom("GET", `${ENDPOINT}/address`, GrokBotAddressSchema, { signal });
 }
 
 export function saveGrokBot(input: Readonly<GrokBotInput>) {

@@ -1,4 +1,4 @@
-import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
+import type { GrokBotAddress, GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import { BotSetupSteps } from "./BotSetupSteps.tsx";
 import { fetchGrokBotAddress, fetchGrokBotSettings } from "./grok-bot-api.ts";
 import { PageFrame } from "./PageFrame.tsx";
@@ -9,7 +9,7 @@ import { useRead } from "./use-read.ts";
 
 export interface BotSetupLoad {
   readonly view: Loaded<GrokBotView>;
-  readonly address: Loaded<string | null>;
+  readonly address: Loaded<GrokBotAddress>;
 }
 
 const FAILED: BotSetupLoad = { view: { kind: "failed" }, address: { kind: "failed" } };

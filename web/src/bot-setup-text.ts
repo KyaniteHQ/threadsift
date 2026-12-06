@@ -25,8 +25,10 @@ export const BOT_SETUP_TEXT = {
   addressLabel: "Instance address",
   addressHelp:
     "The bot runs in Grok’s cloud and needs a public https address. If you reach this Instance at another public https address, enter that one in chat.",
-  addressMissing:
-    "This Instance has no public address set. The bot can’t reach an Instance without a public https address. Set THREADSIFT_PUBLIC_ORIGIN to its public https address, then restart the Instance.",
+  addressUnset:
+    "THREADSIFT_PUBLIC_ORIGIN isn’t set. The bot runs in Grok’s cloud, so it can reach this Instance only on the public internet. In this Instance’s configuration, set THREADSIFT_PUBLIC_ORIGIN to its public https address, then restart the Instance.",
+  addressUnusable:
+    "THREADSIFT_PUBLIC_ORIGIN is set to an address the bot can’t use. The bot runs in Grok’s cloud and needs https with a public name or public IPv4 address. An http, local, private or IPv6 address won’t work. Change the setting in this Instance’s configuration, then restart the Instance.",
   makeToken: "Make agent token",
   makingToken: "Making…",
   tokenName: "Threadsift bot",

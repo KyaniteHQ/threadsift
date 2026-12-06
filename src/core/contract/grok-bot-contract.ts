@@ -99,12 +99,18 @@ export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;
 
 export const GrokBotTaskTestSchema = z.object({ result: GrokBotTaskResultSchema });
 
-export const GrokBotAddressSchema = z.object({ publicOrigin: z.string().nullable() });
+export const GrokBotAddressSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("usable"), origin: z.string() }),
+  z.object({ state: z.literal("unset") }),
+  z.object({ state: z.literal("unusable") }),
+]);
+
+export type GrokBotAddress = z.infer<typeof GrokBotAddressSchema>;
 
 const BOT_HOST = /^[A-Za-z0-9.-]+$/u;
 
-export function botReachableOrigin(origin: string | null): string | null {
-  const url = origin === null ? null : resolveUrl(origin);
+function botReachableOrigin(origin: string): string | null {
+  const url = resolveUrl(origin);
 
   return url !== null &&
     url.protocol === "https:" &&
@@ -112,6 +118,14 @@ export function botReachableOrigin(origin: string | null): string | null {
     !isRefusedHost(url.hostname)
     ? url.origin
     : null;
+}
+
+export function botAddressOf(configured: string | null): GrokBotAddress {
+  if (configured === null) return { state: "unset" };
+
+  const origin = botReachableOrigin(configured);
+
+  return origin === null ? { state: "unusable" } : { state: "usable", origin };
 }
 
 export const ERROR_TEXT_MAX = 200;

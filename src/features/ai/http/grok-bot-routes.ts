@@ -12,7 +12,7 @@ import {
   GrokBotTestSchema,
   GrokBotViewSchema,
   GROK_BOT_IN_FLIGHT,
-  botReachableOrigin,
+  botAddressOf,
   GROK_BOT_IN_USE,
   KEY_NEEDED,
   VERIFY_WAIT_MS,
@@ -129,7 +129,7 @@ const addressRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       GrokBotAddressSchema,
-      "The address that this Instance's own settings name and the Threadsift bot can use, or null when none is set or the one set does not qualify. It qualifies when it is an https address whose host is a name or an IPv4 address that Grok can reach from the internet: a private or loopback host, a name that is only local and an IPv6 literal do not.",
+      "The Instance's public address as the Threadsift bot can use it. `usable` carries the origin. `unset` means THREADSIFT_PUBLIC_ORIGIN is not set. `unusable` means it is set to an address the bot cannot use. An address is usable when it is an https address whose host is a name or an IPv4 address that Grok can reach from the internet: a private or loopback host, a name that is only local and an IPv6 literal are not.",
     ),
   },
 });
@@ -165,9 +165,7 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(testRoute, async (c) =>
     c.json({ result: await pingGrokBot(ports, c.req.raw.signal) }, 200),
   );
-  app.openapi(addressRoute, (c) =>
-    c.json({ publicOrigin: botReachableOrigin(ports.config.publicOrigin) }, 200),
-  );
+  app.openapi(addressRoute, (c) => c.json(botAddressOf(ports.config.publicOrigin), 200));
   app.openapi(taskTestRoute, async (c) => {
     const tested = await testGrokBotTask(ports, c.req.raw.signal);
 
