@@ -20,6 +20,7 @@ Two rules shape the code:
 - [Live regions](#live-regions)
 - [Settings page](#settings-page)
 - [The Import screen](#the-import-screen)
+- [The Bot setup screen](#the-bot-setup-screen)
 - [Installable app and share arrivals](#installable-app-and-share-arrivals)
 
 ## Delivery
@@ -130,7 +131,7 @@ In List from `--bp-medium` up, `PaneSplits` owns the widths of the filter rail a
 
 ## Screen chunks
 
-The entry chunk holds the library and the setup, sign-in and reset screens. The library is the screen a signed-in owner sees first. Which of the other three shows is known only after the session answer, and a lazy one would add a request before its form. Every other screen is its own chunk: Settings, Import, Proposals, the Log, Highlights, the Index, the Topic page and the Reader. `CHUNKS` lists each one with the test of the addresses that name it, and a new lazy screen goes there.
+The entry chunk holds the library and the setup, sign-in and reset screens. The library is the screen a signed-in owner sees first. Which of the other three shows is known only after the session answer, and a lazy one would add a request before its form. Every other screen is its own chunk: Settings, Import, Bot setup, Proposals, the Log, Highlights, the Index, the Topic page and the Reader. `CHUNKS` lists each one with the test of the addresses that name it, and a new lazy screen goes there.
 
 - `preloadEntry` starts the chunk that the current address names when the entry module runs, so a reload does not wait for the session answer first.
 - The entry module listens for `pointerover` and `focusin` on the app's container, and `preloadLinked` starts the chunk of the same-origin link under the pointer or the focus. One listener covers every link, so a new link needs no handler. The Item link of a row or a card stretches over it, so the pointer on the row starts the Reader chunk. The row's own controls, such as the read-state button, sit above that link and start nothing. A touch tap fires `pointerover` just before the press.
@@ -170,7 +171,7 @@ The work may still be running or may have landed. The screen reads the state fro
 
 The Instance may have stored the change, may not have, or may have stopped half way. On the container the handler keeps running after the browser ends the request. On Cloudflare the request's work may be canceled when the client disconnects ([Workers limits, Duration](https://developers.cloudflare.com/workers/platform/limits/)), and the Worker passes nothing to `ctx.waitUntil()`, so a handler still running at the deadline can stop before its last write.
 
-Two kinds of request read the request's signal and stop on a disconnect instead. The Settings verify and test routes (AI Verify, Grok Bot Test, and the GitHub, Vault mirror and Reddit account Verify) pass the signal to their upstream request. An MCP request's transport closes on a disconnect. Its `add` tool passes no signal to the save, so on the container the save runs to its end, and on Cloudflare the save can be canceled as above. On Cloudflare, `request.signal` aborts on a client disconnect only for a compatibility date of 2026-11-17 or later or with the `enable_request_signal` flag ([Workers, Request](https://developers.cloudflare.com/workers/runtime-apis/request/)). The Worker's configuration sets the compatibility date 2026-11-19, so it needs no flag. The abort on a deployed Worker is not verified ([Open items and unverified claims](open-items-and-unverified-claims.md), Deploy and update on Cloudflare).
+Two kinds of request read the request's signal and stop on a disconnect instead. The Settings verify and test routes (AI Verify, Grok Bot Test and test task, and the GitHub, Vault mirror and Reddit account Verify) pass the signal to their upstream request. An MCP request's transport closes on a disconnect. Its `add` tool passes no signal to the save, so on the container the save runs to its end, and on Cloudflare the save can be canceled as above. On Cloudflare, `request.signal` aborts on a client disconnect only for a compatibility date of 2026-11-17 or later or with the `enable_request_signal` flag ([Workers, Request](https://developers.cloudflare.com/workers/runtime-apis/request/)). The Worker's configuration sets the compatibility date 2026-11-19, so it needs no flag. The abort on a deployed Worker is not verified ([Open items and unverified claims](open-items-and-unverified-claims.md), Deploy and update on Cloudflare).
 
 A read-state write and a token budget save send an absolute value, so one that timed out can still land after a later one and leave the stored value different from the screen until the next read. That needs an Instance that holds one request for more than 20 s and answers the next one first. Every other caller treats any rejection as its screen's failed state with the action offered again. [Changing code](../agents/changing-code.md) says how a repeated write accepts the answer of its first try.
 
@@ -346,7 +347,7 @@ A live region that is inserted together with its text is not reliably announced.
 
 `useActionFlow` takes one fallback text per action, so a press that fails without a known reason names the button pressed. A Save or Connect button with nothing to act on, and a Verify or Test button that has no help line, keeps `aria-disabled` and still takes the press. `useAction` gets an `Unavailable` text, and a `refuse` event shows it in the section's result line without starting a request and without touching a request already running. A blocked submit button carries `formNoValidate`, so a required empty field does not hide the reason. `SettingsResult` keys each result by press. The visible success text appears immediately, the polite output follows after focus settles, and a refusal goes to the shared assertive region.
 
-While nothing is saved, the Verify and Test button of the AI, GitHub token, Grok Bot, X posts and Reddit account sections stays unavailable, and `SettingsActions` shows the reason as a help line tied to the button with `aria-describedby`, so it is read before any press. The Remove or Disconnect button of the GitHub token, Grok Bot, X posts, Reddit account and Obsidian sections does the same while nothing is saved, and the Obsidian section shows that reason in the help line instead of its status line. A row draws one help line for each different reason and ties each button to its own, so Verify and Remove can show two reasons together, and equal reasons show once. A button blocked for the reason a help line states, such as Save in the Obsidian section when the Instance has no sealing key, is tied to it too. A Verify, Test, Remove or Disconnect button with a help line takes no press. A Save button with a help line still submits the form, and the refusal also shows in the result line. For every other blocked reason, such as an unreadable saved value, the press stays refused with the reason in the result line.
+While nothing is saved, the Verify and Test button of the AI, GitHub token, Grok Bot, X posts and Reddit account sections stays unavailable, and `SettingsActions` shows the reason as a help line tied to the button with `aria-describedby`, so it is read before any press. The Remove or Disconnect button of the GitHub token, Grok Bot, X posts, Reddit account and Obsidian sections does the same while nothing is saved, and the Obsidian section shows that reason in the help line instead of its status line. A row draws one help line for each different reason and ties each button to its own, so Verify and Remove can show two reasons together, and equal reasons show once. A button blocked for the reason a help line states, such as Save in the Obsidian section when the Instance has no sealing key, is tied to it too. The Send test task button of the Bot setup page works the same way until a webhook is saved. A Verify, Test, Remove or Disconnect button with a help line takes no press. A Save button with a help line still submits the form, and the refusal also shows in the result line. For every other blocked reason, such as an unreadable saved value, the press stays refused with the reason in the result line.
 
 ### Model list
 
@@ -397,6 +398,17 @@ The browser reads the pasted text or the chosen `.csv` or `.txt` file, so the In
 - A file read that finishes after newer input or a started run is dropped (`useImportInput`). The list input stays read-only during a run, and Stop aborts its wait (`useImportRun`).
 - The Import name needs `crypto.subtle`, which browsers offer only in secure contexts. The `__Host-` session cookie already limits the signed-in app to HTTPS or `localhost`.
 - The plan Provider notice reads `GET /api/settings/ai`, which can wait up to 15 s for the `claude auth status` probe. It sits below the run controls, where its late arrival moves nothing, and it never blocks the run.
+
+## The Bot setup screen
+
+`BotSetupPage` is an owner-only page in its own chunk, in the 880px column of the other pages. `isOwnerOnlyPath` names the addresses of this page, Settings and Import, so a demo visitor who opens one is sent to the library.
+
+- The 4 steps are an ordered list, and the numbers are a CSS counter on each step's heading. The template address and the Instance address are `Command` boxes with a Copy button. The Instance address is `window.location.origin`, the address the owner is signed in to.
+- Create token (`BotSetupToken`) calls `createToken` with `DEFAULT_SCOPES` and `DEFAULT_TOKEN_BUDGET` and shows the value once in `TokenReveal`, as the Agent tokens section does.
+- Step 3 is `GrokBotWebhookForm` of the Grok Bot section with only its Save button, so the fields, their texts and `PUT /api/settings/grok-bot` have one source. Remove stays in Settings. The Grok Bot section links to this page.
+- Send test task (`useBotTaskTest`) calls `POST /api/settings/grok-bot/task-test` with `AI_VERIFY_DEADLINE_MS` as its deadline, since the route holds the request for the bot's answer ([HTTP interfaces](http-interfaces.md), Settings routes). The button is unavailable, with its reason tied to it, until `GET /api/settings/grok-bot` reports `usable`. Each `result` has its own text in `TASK_RESULT_TEXT`, and a 503 shows the Restore text.
+
+The texts come from the copy script ([Changing code](../agents/changing-code.md), Interface text).
 
 ## Installable app and share arrivals
 

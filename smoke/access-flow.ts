@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { FIELDS, LOGIN, SETTINGS, SETUP } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
-import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
+import { OWNER_ENTRIES } from "../web/src/owner-entries.ts";
 import { EMPTY_LIST, INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
 import { emptyScreensStayPut, frameStaysPut } from "./frame-flow.ts";
 import { heldGet, listReads } from "./held-reads.ts";
@@ -52,13 +52,7 @@ export async function signOutAndIn(page: Page): Promise<void> {
   await expect(libraryHeading(page)).toBeVisible();
 }
 
-const ENTRIES = [
-  SETTINGS.instanceSettings,
-  SETTINGS.tokensTitle,
-  EXPORT_TEXT.sectionTitle,
-  IMPORT.settingsLink,
-  SETTINGS.signOut,
-];
+const ENTRIES = [...OWNER_ENTRIES.map((entry) => entry.label), SETTINGS.signOut];
 
 const DISMISSED = "data-dismissed";
 

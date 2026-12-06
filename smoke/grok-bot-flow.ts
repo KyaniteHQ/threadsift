@@ -1,5 +1,10 @@
 import { type Page, expect } from "@playwright/test";
 
+import {
+  SETUP_ROUTINES,
+  THREADSIFT_BOT_TEMPLATE_URL,
+} from "../src/core/contract/grok-bot-contract.ts";
+import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
 import { expectFitsPhone, openInstanceSettings } from "./screen-checks.ts";
 import { expectCurrentSection } from "./settings-rail-flow.ts";
@@ -75,4 +80,23 @@ export async function grokBotFlow(page: Page): Promise<void> {
   await expect(page.getByText(GROK_BOT_TEXT.removed)).toBeVisible();
   await expect(page.getByText(GROK_BOT_TEXT.stateNone)).toBeVisible();
   await expect(addressField(page)).toHaveValue("");
+
+  await botSetupFlow(page);
+}
+
+async function botSetupFlow(page: Page): Promise<void> {
+  await section(page).getByRole("link", { name: BOT_SETUP_TEXT.settingsLink }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: BOT_SETUP_TEXT.pageTitle }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: BOT_SETUP_TEXT.templateOpen })).toHaveAttribute(
+    "href",
+    THREADSIFT_BOT_TEMPLATE_URL,
+  );
+  await expect(page.locator(".bs-routines code")).toHaveText([...SETUP_ROUTINES]);
+  await expect(page.getByLabel(GROK_BOT_TEXT.addressLabel)).toHaveValue("");
+  const send = page.getByRole("button", { name: BOT_SETUP_TEXT.sendTask, exact: true });
+  await expect(send).toHaveAttribute("aria-disabled", "true");
+  await expect(send).toHaveAccessibleDescription(BOT_SETUP_TEXT.taskUnavailable);
+  await expectFitsPhone(page);
 }

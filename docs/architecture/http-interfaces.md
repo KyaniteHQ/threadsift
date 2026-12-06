@@ -121,6 +121,8 @@ The settings routes for the Reddit account, the Grok Bot, the Threadsift bot's u
 
 The Test and Verify calls of these sections answer every outcome inside HTTP 200, so the bot's or Reddit's own 401 never signs the owner out. Verify with Grok Bot as the Provider holds the request for up to 60 seconds (`VERIFY_WAIT_MS`) while the bot answers, then answers `refused` with `timeout` and closes the task, so a late answer is 409.
 
+`POST /api/settings/grok-bot/task-test` is the Bot setup page's test. It sends the same verification Digest task through the saved webhook and holds the request until the bot answers or `VERIFY_DEADLINE_MS` (the 60 s wait plus the hop deadline) ends. It answers 200 with one `result`: `ok` only for a readable Digest, and otherwise `wrong-key`, `unreachable`, `timeout`, `refused`, `not-configured`, `secret-missing`, `busy` or `bad-answer`. A Restore that holds the library answers 503 and sends no task. The route is closed to agent tokens like the other Grok Bot settings routes.
+
 ## The bot install route
 
 `PUT /api/bot/install` needs an agent token with the `add` scope, which the Threadsift bot's token has, and answers 403 to the owner's session. The bot sends the release of its files, of its skill and the release it refused, and the answer names the release this Instance expects with the hash of its `RELEASE.sha256`, and the owner's automatic install choice ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)). Each report replaces the last one and records its time, so a repeated report changes only that time. Another client with an `add` token, such as the Extension's, could still send a report, so Settings shows when the last report came.

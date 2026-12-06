@@ -2,12 +2,19 @@ import {
   type GrokBotInput,
   GrokBotInUseSchema,
   GrokBotSaveResponseSchema,
+  type GrokBotTaskResult,
+  GrokBotTaskTestSchema,
   GrokBotTestSchema,
   GrokBotViewSchema,
 } from "../../src/core/contract/grok-bot-contract.ts";
 import { callOk, del, parsedBody, parsedFrom, post, resultFrom } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
-import { DATABASE_WRITE_DEADLINE_MS, HOP_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
+import { isRestoring, callUnlessRestoring } from "./unavailable.ts";
+import {
+  AI_VERIFY_DEADLINE_MS,
+  DATABASE_WRITE_DEADLINE_MS,
+  HOP_WRITE_DEADLINE_MS,
+} from "./write-deadlines.ts";
 
 const ENDPOINT = "/api/settings/grok-bot";
 
@@ -33,4 +40,18 @@ export async function removeGrokBot() {
 
 export function testGrokBot() {
   return resultFrom(post(HOP_WRITE_DEADLINE_MS), `${ENDPOINT}/test`, GrokBotTestSchema);
+}
+
+type TaskTest =
+  | { readonly kind: "tested"; readonly result: GrokBotTaskResult }
+  | { readonly kind: "restoring" };
+
+export async function testGrokBotTask(): Promise<TaskTest> {
+  const response = await callUnlessRestoring(post(AI_VERIFY_DEADLINE_MS), `${ENDPOINT}/task-test`);
+
+  if (isRestoring(response)) return { kind: "restoring" };
+
+  const { result } = await parsedBody(response, GrokBotTaskTestSchema);
+
+  return { kind: "tested", result };
 }

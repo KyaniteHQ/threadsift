@@ -21,6 +21,10 @@ async function verifiedByBot(ports: VerifyPorts, signal: AbortSignal): Promise<V
     : awaitVerifiedDigest(ports.db, { taskId, signal });
 }
 
+export function verifyGrokBot(ports: VerifyPorts, signal: AbortSignal): Promise<Verified | Closed> {
+  return whileOpen(() => verifiedByBot(ports, signal));
+}
+
 export function verifyProvider(
   ports: VerifyPorts,
   signal: AbortSignal,

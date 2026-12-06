@@ -1,0 +1,62 @@
+.bs-col {
+  gap: var(--s5);
+}
+.bs-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  margin: 0;
+  padding: 0;
+  max-inline-size: var(--measure-help);
+  list-style: none;
+  counter-reset: bs-step;
+}
+.bs-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  counter-increment: bs-step;
+}
+.bs-step + .bs-step {
+  padding-block-start: var(--s5);
+  border-block-start: var(--hw) solid var(--line);
+}
+.bs-step p {
+  margin: 0;
+}
+.bs-h {
+  margin: 0;
+}
+.bs-h::before {
+  content: counter(bs-step) ". ";
+  color: var(--muted);
+  font-family: var(--f-mono);
+}
+.bs-step .label {
+  margin-block-start: var(--s2);
+}
+.bs-routines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bs-routines li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.bs-open {
+  padding-inline: 0;
+}
+.bs-token,
+.bs-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.bs-token {
+  margin-block-start: var(--s3);
+}

@@ -8,6 +8,7 @@ import { narrowAt } from "./bands.ts";
 import { unavailable } from "./module-unavailable.ts";
 import { readerPlaceOf } from "./reader-place.ts";
 import {
+  BOT_SETUP_PATH,
   HIGHLIGHTS_PATH,
   IMPORT_PATH,
   INDEX_PATH,
@@ -32,6 +33,8 @@ const settingsPage = once(() => import("./SettingsPage.tsx").then((m) => m.Setti
 
 const importPage = once(() => import("./ImportPage.tsx").then((m) => m.ImportPage));
 
+const botSetupPage = once(() => import("./BotSetupPage.tsx").then((m) => m.BotSetupPage));
+
 const logPage = once(() => import("./LogPage.tsx").then((m) => m.LogPage));
 
 const proposalsPage = once(() => import("./ProposalsPage.tsx").then((m) => m.ProposalsPage));
@@ -52,6 +55,7 @@ const CHUNKS: readonly Readonly<{
 }>[] = [
   { names: (path) => path === SETTINGS_PATH, load: settingsPage },
   { names: (path) => path === IMPORT_PATH, load: importPage },
+  { names: (path) => path === BOT_SETUP_PATH, load: botSetupPage },
   { names: (path) => path === LOG_PATH, load: logPage },
   { names: (path) => path === PROPOSALS_PATH, load: proposalsPage },
   { names: (path) => path === HIGHLIGHTS_PATH, load: highlightsPage },
@@ -105,6 +109,8 @@ function page<Props extends object>(load: () => Promise<ComponentType<Props>>) {
 export const SettingsPage = page(settingsPage);
 
 export const ImportPage = page(importPage);
+
+export const BotSetupPage = page(botSetupPage);
 
 export const LogPage = page(logPage);
 

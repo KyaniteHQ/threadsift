@@ -7,6 +7,12 @@ import { HeaderSecretSchema } from "./secret-input.ts";
 
 export const GROK_BOT_PING_KIND = "ping";
 
+export const THREADSIFT_BOT_TEMPLATE_URL = "https://x.ai/bot/oQiF1E7zmx2VTHQTOlyei";
+
+export const SETUP_ROUTINES = ["threadsift-webhook", "threadsift-bookmarks"] as const;
+
+export type SetupRoutine = (typeof SETUP_ROUTINES)[number];
+
 export const AI_TASK_PATH = "/api/ai-tasks/{id}";
 
 const PUBLIC_ONLY = true;
@@ -72,6 +78,22 @@ const GrokBotResultSchema = z.enum(GROK_BOT_RESULTS);
 export type GrokBotResult = z.infer<typeof GrokBotResultSchema>;
 
 export const GrokBotTestSchema = z.object({ result: GrokBotResultSchema });
+
+const GrokBotTaskResultSchema = z.enum([
+  "ok",
+  "wrong-key",
+  "unreachable",
+  "timeout",
+  "refused",
+  "not-configured",
+  "secret-missing",
+  "busy",
+  "bad-answer",
+]);
+
+export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;
+
+export const GrokBotTaskTestSchema = z.object({ result: GrokBotTaskResultSchema });
 
 export const ERROR_TEXT_MAX = 200;
 

@@ -1,8 +1,10 @@
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
 import {
+  BOT_SETUP_PATH,
   HIGHLIGHTS_PATH,
   IMPORT_PATH,
+  isOwnerOnlyPath,
   INDEX_PATH,
   LOG_PATH,
   PROPOSALS_PATH,
@@ -18,6 +20,7 @@ const TITLES = {
   settings: "Settings, Threadsift",
   highlights: "Highlights, Threadsift",
   import: "Import, Threadsift",
+  "bot-setup": "Bot setup, Threadsift",
   index: "Index, Threadsift",
   log: "Log, Threadsift",
   proposals: "Proposals, Threadsift",
@@ -37,6 +40,7 @@ export type ScreenState =
   | Named<"settings">
   | Named<"highlights">
   | Named<"import">
+  | Named<"bot-setup">
   | Named<"index">
   | Named<"log">
   | Named<"proposals">
@@ -50,6 +54,7 @@ const SIGNED_IN_SCREENS = [
   "settings",
   "highlights",
   "import",
+  "bot-setup",
   "index",
   "log",
   "proposals",
@@ -73,6 +78,8 @@ function signedInScreen(path: string): ScreenState {
 
   if (path === IMPORT_PATH) return { name: "import" };
 
+  if (path === BOT_SETUP_PATH) return { name: "bot-setup" };
+
   if (path === INDEX_PATH) return { name: "index" };
 
   if (path === LOG_PATH) return { name: "log" };
@@ -91,9 +98,7 @@ export function screenOf(view: View, path: string): ScreenState {
     case "signed-out":
       return { name: path === RESET_PATH ? "reset" : "login" };
     case "demo":
-      return path === SETTINGS_PATH || path === IMPORT_PATH
-        ? { name: "library" }
-        : signedInScreen(path);
+      return isOwnerOnlyPath(path) ? { name: "library" } : signedInScreen(path);
     case "signed-in":
       return signedInScreen(path);
     case "loading":

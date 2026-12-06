@@ -131,7 +131,7 @@ Run no `codex` command in that home before step 2. A command that loads Codex's 
 
 Threadsift hands X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
 
-Open Settings, find Grok Bot, paste the routine's webhook address and key, press **Save**, then press **Test**.
+Open **Bot setup** in the Instance menu and follow its 4 steps: add the template, copy the Instance address and create an agent token, paste the routine's webhook address and key and press **Save**, then press **Send test task**. The task goes through the saved webhook and passes only when the bot posts back a readable Digest, so a pass proves the webhook, the routine, the bot's skill and the Instance address saved in the bot. It costs the bot one run. The Grok Bot section of Settings holds the same address and key fields and a **Test** button that sends a harmless ping, which proves only that the routine woke.
 
 In Settings, X posts, choose Auto (the default), Grok Bot or X API (paid). On the container you can also choose the grok CLI. The Auto line names the reader it would use now and explains why. Auto sends a pasted link to the saved bot when its settings can send. Otherwise the container fetches it with the grok CLI when the CLI is installed, whether or not it is signed in. Otherwise Threadsift reads it through the X API when an X API Bearer token is saved, which can spend the owner's X API credit. Auto does not move on to the X API after the CLI fails. With no reader available, the link stays a Link-only Item. [Fetchers](../architecture/fetchers.md), X, holds the rules of each choice.
 

@@ -16,6 +16,7 @@ import "./highlights-page.css";
 import "./row-list.css";
 import "./topic-page.css";
 import "./import-page.css";
+import "./bot-setup-page.css";
 import "./index-page.css";
 import "./log-page.css";
 import "./proposals-page.css";

@@ -139,7 +139,8 @@
       "bot-answer.ts",
       "bot-release-wake.ts",
       "bot-verify.ts",
-      "grok-bot-ping.ts"
+      "grok-bot-ping.ts",
+      "grok-bot-task-test.ts"
     ]
   },
   "testEntries": {

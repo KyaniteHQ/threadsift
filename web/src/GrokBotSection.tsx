@@ -1,8 +1,13 @@
+import { useMemo } from "react";
+
 import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
+import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { FormField, isMixed, RequiredLegend } from "./FormField.tsx";
 import { GROK_BOT_TEXT, KEY_STATES } from "./grok-bot-text.ts";
+import { InternalLink } from "./InternalLink.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
+import { BOT_SETUP_PATH } from "./routing.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import type { FieldState } from "./use-form.ts";
 import { useGrokBotForm, GROK_BOT_STATE_ID } from "./use-grok-bot-form.ts";
@@ -65,16 +70,20 @@ function GrokBotFields({
   );
 }
 
-function GrokBotForm({
+export function GrokBotWebhookForm({
   view,
   changed,
-}: Readonly<{ view: GrokBotView; changed: (view: GrokBotView) => void }>) {
+  only,
+}: Readonly<{ view: GrokBotView; changed: (view: GrokBotView) => void; only?: "save" }>) {
   const form = useGrokBotForm(view, changed);
+  const { buttons: all } = form;
+  const buttons = useMemo(
+    () => (only === undefined ? all : all.filter(({ action }) => action === only)),
+    [all, only],
+  );
 
   return (
     <>
-      <p className="fld-help">{GROK_BOT_TEXT.xLinks}</p>
-      <p className="fld-help">{GROK_BOT_TEXT.tokenPointer}</p>
       <SettingsForm
         action="/api/settings/grok-bot"
         busy={form.busy}
@@ -87,10 +96,23 @@ function GrokBotForm({
           keyField={form.key}
           keyRequired={form.keyRequired}
         />
-        <SettingsActions running={runningAction(form.flow)} buttons={form.buttons} />
-        <p className="fld-help">{GROK_BOT_TEXT.testCost}</p>
+        <SettingsActions running={runningAction(form.flow)} buttons={buttons} />
+        {only === undefined ? <p className="fld-help">{GROK_BOT_TEXT.testCost}</p> : null}
       </SettingsForm>
       <SettingsResult outcome={form.result} />
+    </>
+  );
+}
+
+function GrokBotForm({
+  view,
+  changed,
+}: Readonly<{ view: GrokBotView; changed: (view: GrokBotView) => void }>) {
+  return (
+    <>
+      <p className="fld-help">{GROK_BOT_TEXT.xLinks}</p>
+      <p className="fld-help">{GROK_BOT_TEXT.tokenPointer}</p>
+      <GrokBotWebhookForm view={view} changed={changed} />
     </>
   );
 }
@@ -100,5 +122,13 @@ export const GROK_BOT_SECTION: SectionSpec<GrokBotView> = {
   title: GROK_BOT_TEXT.sectionTitle,
   intro: GROK_BOT_TEXT.intro,
   loadFailed: GROK_BOT_TEXT.loadFailed,
+  lead: (
+    <p className="fld-help">
+      {BOT_SETUP_TEXT.settingsLinkLead}{" "}
+      <InternalLink className="fl-link" to={BOT_SETUP_PATH}>
+        {BOT_SETUP_TEXT.settingsLink}
+      </InternalLink>
+    </p>
+  ),
   Form: GrokBotForm,
 };
