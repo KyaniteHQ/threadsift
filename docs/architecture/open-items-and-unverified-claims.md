@@ -191,6 +191,7 @@ Not verified:
 - The price of `GET /2/usage/tweets` and `GET /2/usage/credits`. The Instance counts each at 0.20 USD.
 - Whether a request with no answer, a 5xx answer or a 200 of an unknown shape was billed. The Instance counts each at its worst case.
 - The price of a batch compliance job of a whole library. Probe S7 sent 10 ids and the balance did not move, which bounds the price below 0.001 USD an id because the balance moves in 0.01 USD steps. The Instance reserves that bound for each id before a job starts and counts the measured fall of the balance after it, so the daily check limit holds either way. A billing lag after the second balance read would undercount.
+- The longest delay before the batch job reports a delete. Four jobs and 7 deleted posts (2026-12-06) saw it between about 40 and 75 min, and one job 46 min after a delete returned nothing while another returned deletes 40 to 46 min old. No run has found a bound, so a delete may reach the daily check later than the next day's.
 - That Check now's lookup bills only the posts X still shows. Probe S3 measured one deleted, one protected and one suspended post, each answered 200 with an error entry and no charge. No run has sent 100 ids at once, so the reservation of 100 posts and the refund that follows are not measured.
 - The error entries the lookup answers for the posts of a suspended or deactivated author. Probe S3 saw one suspended post; X's docs name only `resource-not-found` and `not-authorized-for-resource` ([fetchers](fetchers.md#outcomes-and-notes)).
 
