@@ -71,6 +71,12 @@ describe("the Import list parser turns literal text into the links the batch cal
     );
 
     assert.deepEqual(list.links, ["https://www.reddit.com/r/a/comments/abc/x/"]);
+    assert.deepEqual(list.rows, [
+      [
+        { first: 2, last: 2 },
+        { first: 5, last: 5 },
+      ],
+    ]);
     assert.equal(list.skipped.noLink.count, 2);
     assert.deepEqual(list.skipped.noLink.first, [
       { row: 3, text: "def," },
@@ -113,6 +119,19 @@ describe("the Import list parser turns literal text into the links the batch cal
     assert.deepEqual(list.links, ["https://right.example/"]);
     assert.deepEqual(list.skipped.noLink.first, [{ row: 4, text: "x,nothing" }]);
     assert.equal(list.skipped.noLink.count, 1);
+    assert.deepEqual(list.rows, [[{ first: 3, last: 3 }]]);
+
+    const spanning = parseImportList(
+      'id,url\n1,"https://a.example/\nx"\n2,"https://a.example/\ny"\n',
+    );
+
+    assert.deepEqual(spanning.links, ["https://a.example/"]);
+    assert.deepEqual(spanning.rows, [
+      [
+        { first: 2, last: 3 },
+        { first: 4, last: 5 },
+      ],
+    ]);
   });
 
   it("names a list by the SHA-256 of its links, so an edited list is another Import", async () => {
