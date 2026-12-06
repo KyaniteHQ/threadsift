@@ -18,6 +18,7 @@ export interface ReaderControls {
   readonly reloadList: Writes["reloadList"];
   readonly titleFocus: number | null;
   readonly toggleRead: (item: Item) => void;
+  readonly progress: Writes["progress"];
   readonly remove: (item: Item) => Promise<void>;
   readonly forget: (id: number) => void;
   readonly announce: (text: string) => void;
@@ -43,24 +44,22 @@ export interface ReaderState {
 
 function useControls({
   look,
-  navigation,
-  reloadList,
+  navigation: { close, titleFocus },
+  writes,
   toggleRead,
   remove,
-  forget,
   announce,
   hintPlaced,
 }: Readonly<{
   look: Look;
-  reloadList: Writes["reloadList"];
   navigation: Readonly<Pick<ReturnType<typeof useNavigation>, "close" | "titleFocus">>;
+  writes: Pick<Writes, "reloadList" | "forget" | "progress">;
   toggleRead: ReaderControls["toggleRead"];
   remove: ReaderControls["remove"];
-  forget: ReaderControls["forget"];
   announce: ReaderControls["announce"];
   hintPlaced: ReaderControls["hintPlaced"];
 }>): ReaderControls {
-  const { close, titleFocus } = navigation;
+  const { reloadList, forget, progress } = writes;
   const mode = modeOf(look);
   const settingsKey = JSON.stringify(look.settings);
 
@@ -71,6 +70,7 @@ function useControls({
       reloadList,
       titleFocus,
       toggleRead,
+      progress,
       remove,
       forget,
       announce,
@@ -83,6 +83,7 @@ function useControls({
       forget,
       hintPlaced,
       mode,
+      progress,
       reloadList,
       remove,
       settingsKey,
@@ -124,8 +125,7 @@ export function useReaderControls({
     navigation,
     toggleRead,
     remove,
-    forget: writes.forget,
-    reloadList: writes.reloadList,
+    writes,
     announce,
     hintPlaced: setHintInBar,
   });

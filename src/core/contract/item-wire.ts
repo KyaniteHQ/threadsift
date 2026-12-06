@@ -6,10 +6,11 @@ import { FETCH_RESULTS } from "./fetch-results.ts";
 import { DIGEST_OUTCOMES, KINDS, READ_STATES, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
+import { ReadingProgressSchema } from "./reading-progress.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
-export { DigestFailureSchema };
+export { DigestFailureSchema, ReadingProgressSchema };
 
 export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
@@ -43,6 +44,7 @@ export const ItemBaseSchema = z.object({
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
   readState: z.enum(READ_STATES),
+  readingProgress: ReadingProgressSchema.nullable(),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),
   wait: WaitSchema.nullable(),

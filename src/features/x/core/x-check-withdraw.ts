@@ -60,6 +60,7 @@ function clearedItem(db: Database, itemId: number, after: After) {
       topicId: null,
       pendingDigest: null,
       digestFailure: null,
+      readingProgress: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
       xNote: after === "refresh" ? null : "x-post-absent",

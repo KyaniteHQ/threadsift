@@ -27,6 +27,7 @@ const itemOf = (id: number, savedAt: number): Item =>
     digestTopic: null,
     digestOutcome: "none",
     digestFailure: null,
+    readingProgress: null,
     author: null,
     community: null,
     fetchedAt: null,

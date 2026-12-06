@@ -43,6 +43,7 @@ export const BACKUP_TABLES = {
       "digest_failure",
       "topic_id",
       "read_state",
+      "reading_progress",
       "post_text_key",
       "article_words",
       "x_note",

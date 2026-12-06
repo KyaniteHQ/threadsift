@@ -4,7 +4,7 @@ import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { SavedTime } from "./SavedTime.tsx";
 import { Tags } from "./Tags.tsx";
-import { processingTitle, readingTimeLabel, starsLabel } from "./text.ts";
+import { processingTitle, readingProgressName, readingTimeLabel, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
 
@@ -32,6 +32,33 @@ export function Byline({ item, now, id }: Readonly<{ item: ListItem; now: number
 
 export function KeptBar({ item }: Readonly<{ item: ListItem }>) {
   return <span className="it-share" style={keptBarStyle(item)} aria-hidden="true" />;
+}
+
+function ReadingBar({ item }: Readonly<{ item: ListItem }>) {
+  const percent = item.readingProgress;
+
+  return percent === null ? null : (
+    <span
+      className="it-progress"
+      style={Object.fromEntries([["--progress", percent / 100]])}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function ReadingValue({ item }: Readonly<{ item: ListItem }>) {
+  const percent = item.readingProgress;
+
+  return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;
+}
+
+export function RowBars({ item }: Readonly<{ item: ListItem }>) {
+  return (
+    <>
+      <KeptBar item={item} />
+      <ReadingBar item={item} />
+    </>
+  );
 }
 
 export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>) {

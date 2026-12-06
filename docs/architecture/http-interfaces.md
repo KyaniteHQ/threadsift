@@ -92,7 +92,7 @@ The Instance saves the cursor only after every link has an outcome, so a call th
 
 ## Read state, Highlights and Notes
 
-The owner alone sets Read state, so `PUT /api/items/:id/read-state` answers 403 to an agent token. All Highlight and Note writes answer 403 to an agent token too. `GET /api/highlights` answers one page of the Highlights page and is open to agent tokens.
+The owner alone sets Read state, so `PUT /api/items/:id/read-state` answers 403 to an agent token. `PUT /api/items/:id/reading-progress` takes `{ "percent": 1 to 100 or null, "database": the Instance's identity, "revision": the revision of the Item's text }`, answers the Item in the shape of its status, and answers 403 to an agent token and 404 for an Item that is gone. It answers 409 when the Item's text changed since the revision, the Instance's identity is another one, or a percent is sent for an Item that stores no text, and 503 while a Restore holds the library. Setting the stored value changes nothing. All Highlight and Note writes answer 403 to an agent token too. `GET /api/highlights` answers one page of the Highlights page and is open to agent tokens.
 
 - `POST /api/items/:id/highlights` answers 409 when the text changed since the owner read it, and 400 with `code` `selector-mismatch` when the passage does not stand at its hint in that text.
 - Its `target.commentId` takes the comment id that `GET /api/items/:id` answers (`CommentId`), in any letter case, and answers 400 for an id with Reddit's `t1_` prefix, which a Digest's `keptComments` still accept. A Reader tab that loaded an Item from a build that stored the prefix sends it, so that tab must be reloaded.

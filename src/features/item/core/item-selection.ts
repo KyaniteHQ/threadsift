@@ -33,6 +33,7 @@ const ITEM_IDENTITY = {
 const ITEM_FETCHED = {
   fetchedAt: items.fetchedAt,
   readState: items.readState,
+  readingProgress: items.readingProgress,
   reason: items.reason,
   fetch: items.fetch,
   xNote: items.xNote,

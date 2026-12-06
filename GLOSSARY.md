@@ -158,6 +158,10 @@ _Avoid_: Thread (alone, it also means the replies), self-replies, author chain
 The posts an X post quotes: the post it quotes, the post that one quotes, and so on, 5 at most. The Reader shows each as part of the post text under the post that quotes it, with its author, time and link, once it is checked against X (a Paste's own text is not checked); a quoted post that fails the check, with the ones after it, and a quoted post that X shows but the read did not return, are replaced by a line that says quoted posts were not saved.
 _Avoid_: Quote thread, quoted tweet, embed
 
+**Reading progress**:
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. The Reader's reading place stays in the browser tab; the progress is shared by every browser. It is not Read state, which the owner sets.
+_Avoid_: Read state, Progress bar, Completion
+
 ### Keeping
 
 **Highlight**:

@@ -4,6 +4,7 @@ import type { FilterCounts } from "../../src/core/contract/filter-counts-contrac
 import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
 import type { Item, ListItem } from "../../src/core/contract/item-wire.ts";
+import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { isEmptyResult } from "./filters.ts";
 import { countedWith } from "./list-counts.ts";
 import { type More, newer } from "./list-paging.ts";
@@ -141,6 +142,23 @@ export function withReadState(
   return current === undefined || current.readState === readState
     ? list
     : withItem(list, current, { ...current, readState }, unfiltered);
+}
+
+export function withReadingProgress(
+  list: Readonly<ListState>,
+  id: number,
+  readingProgress: ReadingProgress | null,
+): ListState {
+  const current = list.known.find((item) => item.id === id);
+
+  if (current === undefined || current.readingProgress === readingProgress) return list;
+
+  const patched = (items: readonly ListItem[]): ListItem[] =>
+    items.map((item) => (item.id === id ? { ...item, readingProgress } : item));
+
+  return list.status === "ready"
+    ? { ...list, known: patched(list.known), items: patched(list.items) }
+    : { ...list, known: patched(list.known) };
 }
 
 export function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
