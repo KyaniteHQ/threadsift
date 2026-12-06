@@ -4,6 +4,7 @@ import { SettingsSection } from "./SettingsSection.tsx";
 import type { useXSettings } from "./use-x-settings.ts";
 import { useXActions, type XControls } from "./x-api-form.ts";
 import { X_TEXT } from "./x-text.ts";
+import { XCheckPanel } from "./XCheckPanel.tsx";
 import { XLimitForm } from "./XLimitForm.tsx";
 import { ReaderChoice } from "./XReaderChoice.tsx";
 import { CliNotes, States } from "./XReaderStates.tsx";
@@ -23,6 +24,7 @@ function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
       <SettingsResult
         outcome={flow.kind === "done" && flow.action === "limits" ? flow.outcome : null}
       />
+      <XCheckPanel {...controls} />
       <XTokenForm {...controls} />
       <SettingsResult
         outcome={

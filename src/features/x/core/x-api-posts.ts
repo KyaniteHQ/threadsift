@@ -12,6 +12,9 @@ const ABSENT_PROBLEMS = new Set([
   `${X_API_PROBLEMS}not-authorized-for-resource`,
 ]);
 
+export const isAbsentProblem = (type: string | undefined): boolean =>
+  type !== undefined && ABSENT_PROBLEMS.has(type);
+
 const UrlEntitySchema = z
   .looseObject({
     url: z.string(),

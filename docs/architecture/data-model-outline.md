@@ -76,8 +76,9 @@ The Drizzle schema lists every column, index and constraint. The rest is here: h
 | `github_cooldown` | The time before which the Instance sends no GitHub request. |
 | `grok_bot_settings` | The owner's Grok Bot, one row. No row means no Grok Bot is set up. |
 | `x_settings` | The owner's choice of the reader of X links. No row means `auto`. |
-| `x_api_settings` | The owner's X API Bearer token, the spend limit for each Item on each UTC day and the one for each UTC day, one row. No row, or a null token, means no token is saved. |
-| `x_api_spend` | One row per UTC day: the micro-USD reserved and settled for every request to X (reads, Verify and the daily usage read), the posts and users counted, and X's own count of the day's posts from the daily usage read. |
+| `x_api_settings` | The owner's X API Bearer token, the spend limit for each Item on each UTC day, the one for each UTC day and the daily check's limit (`check_limit_micros`), one row. No row, or a null token, means no token is saved. |
+| `x_api_spend` | One row per UTC day: the micro-USD reserved and settled for every request to X (reads, Verify and the daily usage read), the posts and users counted, and X's own count of the day's posts from the daily usage read. `check_micros` holds the spend of Check now on the day, which the reader's limits never count. |
+| `x_checks` | Two rows: row 1 is the daily batch job of the check of stored X posts, row 2 the last Check now. Each holds the state (`running`, `done` or `failed`), the compliance job's id while the batch job runs, the start and end times, the ids checked, the posts removed and refreshed, and the failure reason. No row means that check has not run. |
 | `x_api_item_spend` | One row per Item and UTC day: the micro-USD the X API reader reserved and settled for that Item, so the Item limit holds across retries and restarts. It goes with its Item, so a deleted Item's link pasted again starts a new Item counter; the day limit still bounds the day. |
 | `threadsift_bot` | Whether the Threadsift bot installs the expected bot release by itself, and the bot's last report of its versions and of a release it refused, with the report's time. No row means automatic install with no report. |
 | `reddit_settings` | The owner's Reddit settings. No row means the archive fill is on. |

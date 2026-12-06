@@ -1,3 +1,5 @@
+import type { ZodType } from "zod";
+
 import {
   type XApiLimitsWrite,
   XApiLimitsConflictSchema,
@@ -59,10 +61,14 @@ export async function saveXLimits(limits: Readonly<XApiLimitsWrite>) {
     : parsedBody(response, XApiSettingsViewSchema);
 }
 
+function postedTo<Parsed>(action: string, schema: ZodType<Parsed>) {
+  return parsedFrom(post(REQUEST_WRITE_DEADLINE_MS), `${X_API_SETTINGS}/${action}`, schema);
+}
+
+export function runXCheck() {
+  return postedTo("check", XApiSettingsViewSchema);
+}
+
 export function verifyXToken() {
-  return parsedFrom(
-    post(REQUEST_WRITE_DEADLINE_MS),
-    `${X_API_SETTINGS}/verify`,
-    XApiVerifyResultSchema,
-  );
+  return postedTo("verify", XApiVerifyResultSchema);
 }

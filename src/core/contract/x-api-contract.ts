@@ -28,6 +28,10 @@ export const X_API_ITEM_LIMIT_MICROS = 1_000_000;
 
 export const X_API_DAY_LIMIT_MICROS = 3_000_000;
 
+export const X_API_CHECK_LIMIT_MICROS = 5_000_000;
+
+const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
+
 export const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
 
 const X_API_DAY_LIMIT_MIN_MICROS = X_API_USAGE_READ_MICROS + X_API_ITEM_LIMIT_MIN_MICROS;
@@ -46,6 +50,7 @@ export type XApiTokenInput = z.infer<typeof XApiTokenInputSchema>;
 
 export const XApiLimitsInputSchema = z
   .object({
+    checkLimitMicros: z.number().int().min(X_API_POST_MICROS).max(X_API_CHECK_LIMIT_MAX_MICROS),
     itemLimitMicros: z
       .number()
       .int()
@@ -83,21 +88,6 @@ export const XApiSpendSchema = z.object({
 
 export type XApiSpend = z.infer<typeof XApiSpendSchema>;
 
-export const XApiSettingsViewSchema = z.object({
-  token: z.enum(X_API_TOKEN_STATES),
-  secretReady: z.boolean(),
-  itemLimitMicros: WholeCount,
-  dayLimitMicros: WholeCount,
-  today: XApiSpendSchema,
-});
-
-export type XApiSettingsView = z.infer<typeof XApiSettingsViewSchema>;
-
-export const XApiLimitsConflictSchema = z.object({
-  reason: z.literal("limits-changed"),
-  settings: XApiSettingsViewSchema,
-});
-
 export const X_API_REFUSALS = [
   "secret-missing",
   "not-configured",
@@ -112,6 +102,53 @@ export const X_API_REFUSALS = [
 ] as const;
 
 export type XApiRefusal = (typeof X_API_REFUSALS)[number];
+
+export const X_CHECK_STATES = ["never", "running", "done", "failed"] as const;
+
+export const X_CHECK_TRIGGERS = ["schedule", "manual"] as const;
+
+export const X_CHECK_FAILURES = [
+  "over-limit",
+  "timed-out",
+  "job-failed",
+  "upload-refused",
+  ...X_API_REFUSALS,
+] as const;
+
+export type XCheckFailure = (typeof X_CHECK_FAILURES)[number];
+
+export const XCheckViewSchema = z.object({
+  state: z.enum(X_CHECK_STATES),
+  trigger: z.enum(X_CHECK_TRIGGERS).nullable(),
+  startedAt: WholeCount.nullable(),
+  endedAt: WholeCount.nullable(),
+  ids: WholeCount,
+  removed: WholeCount,
+  refreshed: WholeCount,
+  reason: z.enum(X_CHECK_FAILURES).nullable(),
+  storedPosts: WholeCount,
+  needMicros: WholeCount,
+  spentTodayMicros: WholeCount,
+});
+
+export type XCheckView = z.infer<typeof XCheckViewSchema>;
+
+export const XApiSettingsViewSchema = z.object({
+  token: z.enum(X_API_TOKEN_STATES),
+  secretReady: z.boolean(),
+  itemLimitMicros: WholeCount,
+  dayLimitMicros: WholeCount,
+  checkLimitMicros: WholeCount,
+  today: XApiSpendSchema,
+  check: XCheckViewSchema,
+});
+
+export type XApiSettingsView = z.infer<typeof XApiSettingsViewSchema>;
+
+export const XApiLimitsConflictSchema = z.object({
+  reason: z.literal("limits-changed"),
+  settings: XApiSettingsViewSchema,
+});
 
 const X_API_VERIFY_REFUSALS = [...X_API_REFUSALS, "day-limit"] as const;
 

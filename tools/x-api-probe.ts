@@ -55,16 +55,16 @@ function openingNext(config: Config, sent: Sent): Next {
 
 type Outcome = Sent["outcome"];
 
+function stoppedUnless(ok: boolean, ending: Ending): Next {
+  return ok ? { kind: "go" } : { kind: "stop", ending };
+}
+
 function appNext(label: string, outcome: Extract<Outcome, { kind: "app" }>): Next {
-  return outcome.published
-    ? { kind: "go" }
-    : { kind: "stop", ending: { kind: "unpublished", label, why: outcome.why } };
+  return stoppedUnless(outcome.published, { kind: "unpublished", label, why: outcome.why });
 }
 
 function jobNext(label: string, outcome: Extract<Outcome, { kind: "job" }>): Next {
-  return outcome.finished
-    ? { kind: "go" }
-    : { kind: "stop", ending: { kind: "unfinished", label, why: outcome.why } };
+  return stoppedUnless(outcome.finished, { kind: "unfinished", label, why: outcome.why });
 }
 
 function nextOf(

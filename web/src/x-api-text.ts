@@ -1,5 +1,7 @@
 import {
   MICROS_PER_USD,
+  X_API_POST_MICROS,
+  type XCheckFailure,
   type XApiVerifyRefusal,
   type XApiSettingsView,
 } from "../../src/core/contract/x-api-contract.ts";
@@ -28,6 +30,22 @@ export const X_API_TEXT = {
   removeToken: "Remove token",
   verifyToken: "Verify token",
   saveLimits: "Save limits",
+  checkLimit: "Daily check limit (USD)",
+  checkError:
+    "Enter a daily check limit from {checkMin} to 100 USD. Use a period or comma, with up to 6 decimal places.",
+  checkSpend:
+    "The daily check has its own limit of {check} per UTC day, and {spent} is counted today. Together, the reading and check limits are {total}, the most this instance can spend on X in a UTC day.",
+  checkHelp:
+    "The daily check removes what X deleted, protected, suspended or deactivated, leaving link-only items, and reads edited posts again; the check itself is free and can take about half an hour. Check now finds removals at once, doesn’t find edited posts, and costs {price} for each stored post X still shows and nothing for a removed post. Both count against one daily check limit per UTC day, apart from the reading limit.",
+  checkNow: "Check now",
+  checkingNow: "Checking…",
+  checkNeed: "With {posts} stored X posts, Check now costs at most {need}.",
+  checkNever: "No check has run yet.",
+  checkRunning: "A check is running, and X hasn’t finished yet.",
+  checkDone:
+    "The last check ended at {when}: {ids} checked, {removed} removed, {refreshed} read again.",
+  checkFailed: "The last check at {when} didn’t finish. {reason}",
+  checkNoToken: "Check now needs a saved Bearer token that Threadsift can read.",
   itemLimit: "Per-item limit (USD)",
   dayLimit: "UTC day limit (USD)",
   verifyCost:
@@ -39,7 +57,7 @@ export const X_API_TEXT = {
   readsWait:
     "Today’s remaining limit is under the per-item limit. Paid X API reads that need that room wait until the next UTC day.",
   limitsHelp:
-    "Enter amounts in USD: 0.10 to 10 per item, and 0.30 to 100 per UTC day. The day limit must be at least the item limit. Use a period or comma, with up to 6 decimal places.",
+    "Enter amounts in USD: 0.10 to 10 per item, 0.30 to 100 per UTC day (at least the item limit), and {checkMin} to 100 for the daily check. Use a period or comma, with up to 6 decimal places.",
   itemError:
     "Enter an item limit from 0.10 to 10 USD. Use a period or comma, with up to 6 decimal places.",
   dayError:
@@ -115,3 +133,32 @@ export const VERIFY_REFUSALS = {
   "day-limit":
     "Today’s UTC spend limit has no room left for Verify token. Raise the limit or try again on another UTC day.",
 } as const satisfies Readonly<Record<XApiVerifyRefusal, string>>;
+
+export const CHECK_REASONS = {
+  "over-limit":
+    "The check stopped because the daily check limit has no room left today; results for posts already checked are kept. Wait until the next UTC day, or raise the daily check limit.",
+  "timed-out": "X didn’t complete the check in time. The next check starts within the hour.",
+  "job-failed": "X ended the check without a result. The next check starts within the hour.",
+  "upload-refused": "X refused the list of post ids. The next check starts within the hour.",
+  "api-rate-limited": "X is limiting requests. The next check starts within the hour.",
+  "api-answer-refused":
+    "Threadsift couldn’t read X’s answer. The next check starts within the hour.",
+  "secret-missing": VERIFY_REFUSALS["secret-missing"],
+  "not-configured": VERIFY_REFUSALS["not-configured"],
+  "api-key-rejected": VERIFY_REFUSALS["api-key-rejected"],
+  "api-not-enrolled": VERIFY_REFUSALS["api-not-enrolled"],
+  "api-ip-blocked": VERIFY_REFUSALS["api-ip-blocked"],
+  "api-out-of-credits": VERIFY_REFUSALS["api-out-of-credits"],
+  "api-refused": VERIFY_REFUSALS["api-refused"],
+  "api-unreachable": VERIFY_REFUSALS["api-unreachable"],
+} as const satisfies Readonly<Record<XCheckFailure, string>>;
+
+export const CHECK_MIN = xAmount(X_API_POST_MICROS);
+
+export function checkSpendText(spend: Readonly<XApiSettingsView>) {
+  return filled(X_API_TEXT.checkSpend, {
+    check: xAmount(spend.checkLimitMicros),
+    spent: xAmount(spend.check.spentTodayMicros),
+    total: xAmount(spend.dayLimitMicros + spend.checkLimitMicros),
+  });
+}

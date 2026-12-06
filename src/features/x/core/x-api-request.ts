@@ -13,11 +13,18 @@ const NOT_CONNECTED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 const CausedSchema = z.looseObject({ cause: z.unknown() });
 
+export interface XApiBody {
+  readonly type: string;
+  readonly text: string;
+}
+
 export interface XApiCall {
   readonly origin: string;
   readonly token: string;
   readonly path: string;
   readonly signal: AbortSignal;
+  readonly method?: "POST" | "PUT" | "DELETE" | undefined;
+  readonly body?: XApiBody | undefined;
 }
 
 export type Delivery =
@@ -32,17 +39,32 @@ export interface XApiSent {
 
 const UNREACHABLE: XApiAnswer = { kind: "refused", reason: "api-unreachable", status: null };
 
+function headersOf(token: string, body: Readonly<XApiBody> | undefined): Headers {
+  const headers = new Headers({
+    ...REQUEST_HEADERS,
+    accept: "application/json",
+    authorization: `Bearer ${token}`,
+  });
+
+  if (body !== undefined) headers.set("content-type", body.type);
+  return headers;
+}
+
 async function sent({
   origin,
   token,
   path,
   signal,
+  method,
+  body,
 }: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
   if (signal.aborted) return "not-sent";
 
   try {
     return await originFetch(`${origin}${path}`, {
-      headers: { ...REQUEST_HEADERS, accept: "application/json", authorization: `Bearer ${token}` },
+      method: method ?? "GET",
+      headers: headersOf(token, body),
+      body: body?.text ?? null,
       signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_DEADLINE_MS)]),
     });
   } catch (cause) {
@@ -56,7 +78,7 @@ async function sent({
   }
 }
 
-export async function xApiGet(call: Readonly<XApiCall>): Promise<XApiSent> {
+export async function xApiSend(call: Readonly<XApiCall>): Promise<XApiSent> {
   const response = await sent(call);
 
   if (response === "not-sent" || response === "unknown")
