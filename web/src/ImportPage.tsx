@@ -32,7 +32,7 @@ export function ImportPage() {
           </PastePart>
           <FilePart input={input} locked={locked} />
         </div>
-        <RunStatus check={check} run={run} total={list.links.length} />
+        <RunStatus check={check} run={run} list={list} />
         <RedditNote links={list.links} finished={finished} />
         <ProviderNotice />
       </main>

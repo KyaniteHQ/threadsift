@@ -35,7 +35,7 @@ function statusLine(view: RestoreStatus, progress: Progress | null): string | nu
 
   switch (view.state) {
     case "running":
-      return RESTORE_TEXT.running;
+      return view.fileWait === null ? RESTORE_TEXT.running : RESTORE_TEXT.waitingStatus;
     case "cancelling":
       return RESTORE_TEXT.cancellingStatus;
     case "done":

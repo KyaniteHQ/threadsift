@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-import type { Resume } from "../../src/core/contract/import-list.ts";
+import type { ImportList, Resume } from "../../src/core/contract/import-list.ts";
 import { Alert } from "./Alert.tsx";
 import type { Outcome, Progress } from "./import-run.ts";
 import {
@@ -59,13 +59,13 @@ function progressOf(run: RunState): Progress | null {
   return run.phase === "ended" && run.outcome.ending.kind !== "complete" ? run.outcome : null;
 }
 
-function alertOf(check: Check, run: RunState, total: number): string | null {
+function alertOf(check: Check, run: RunState, list: Readonly<ImportList>): string | null {
   if (run.phase === "ended") {
     const { ending, done } = run.outcome;
 
     return ending.kind === "finished" || ending.kind === "complete" || ending.kind === "stopped"
       ? null
-      : failedLabel(ending, done, total);
+      : failedLabel(ending, done, list);
   }
 
   return run.phase === "idle" && check.status === "failed" ? IMPORT.checkFailed : null;
@@ -194,10 +194,11 @@ export function RunAction(props: Readonly<ActionInputs>) {
 export function RunStatus({
   check,
   run,
-  total,
-}: Readonly<{ check: Check; run: RunState; total: number }>) {
+  list,
+}: Readonly<{ check: Check; run: RunState; list: Readonly<ImportList> }>) {
+  const total = list.links.length;
   const progress = progressOf(run);
-  const alert = alertOf(check, run, total);
+  const alert = alertOf(check, run, list);
   const line = lineOf(check, run, total);
 
   return (

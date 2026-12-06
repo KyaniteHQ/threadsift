@@ -1,9 +1,9 @@
 export const OBSIDIAN_TEXT = {
   title: "Obsidian",
   intro:
-    "The vault mirror writes every item note with its files, every topic page, the Index and the Log as Markdown to a branch of a GitHub repository for your vault. Changes go one way, and Threadsift never reads the vault back.",
+    "The vault mirror writes items with their files, topic pages, the Index and the Log as Markdown to a branch of a GitHub repository for your vault. Changes go one way: Threadsift never reads the vault back.",
   containerIntro:
-    "The vault mirror writes every item note with its files, every topic page, the Index and the Log as Markdown into your vault. Changes go one way, and Threadsift never reads the vault back.",
+    "The vault mirror writes items with their files, topic pages, the Index and the Log as Markdown to a GitHub repository branch or a mounted folder for your vault. Changes go one way: Threadsift never reads the vault back.",
   modeLabel: "Destination",
   githubMode: "GitHub repository",
   folderMode: "Folder",
@@ -43,7 +43,7 @@ export const OBSIDIAN_TEXT = {
   remove: "Remove",
   removing: "Removing…",
   saved:
-    "The settings are saved. Threadsift queued every item, every topic page, the Index and the Log for the vault mirror.",
+    "The settings are saved. The whole library is queued to fill the vault over time, and later changes follow as they happen.",
   removed: "Vault mirror settings were removed.",
   verified:
     "The token reached the repository and branch. Verify doesn’t test write permission or write files.",
@@ -57,7 +57,7 @@ export const OBSIDIAN_TEXT = {
   verifyFailed: "Couldn’t verify the vault mirror settings. Try again.",
   removeFailed:
     "Couldn’t confirm whether the vault mirror settings were removed. Reload the page to check, or try again.",
-  invalidRepository: "Enter the owner and repository name as owner/repo.",
+  invalidRepository: "This value isn’t an owner and repository name separated by a single slash.",
   invalidBranch: "Enter a valid Git branch name.",
   invalidToken: "Enter a valid GitHub token.",
   wrongToken: "GitHub rejected the token. Check it and try again.",

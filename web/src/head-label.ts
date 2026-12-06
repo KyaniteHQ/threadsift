@@ -15,10 +15,10 @@ export const ITEM_HEAD = {
 } as const;
 
 const HIGHLIGHTS_HEAD = {
-  matching: "{shown} of {total} highlights and notes",
-  matchingText: "{shown} of {total} highlights and notes matching “{text}”",
-  matchingOne: "{shown} of 1 highlight or note",
-  matchingTextOne: "{shown} of 1 highlight or note matching “{text}”",
+  matching: "{shown} matching, {total} highlights and notes in the library",
+  matchingText: "{shown} matching “{text}”, {total} highlights and notes in the library",
+  matchingOne: "{shown} matching, 1 highlight or note in the library",
+  matchingTextOne: "{shown} matching “{text}”, 1 highlight or note in the library",
 } as const;
 
 export const HIGHLIGHT_KINDS = {

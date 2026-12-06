@@ -41,30 +41,27 @@ function countsOf(outcomes: readonly (keyof Counts)[]): Counts {
   return tally;
 }
 
-function faultOf(
-  field: number | "import" | undefined,
-  links: ImportRequest["links"],
-): Fault | undefined {
-  if (field === undefined) return undefined;
-  if (field === "import") return { kind: "position" };
+function faultOf(field: number | "import" | undefined, from: number): Fault {
+  if (field === undefined) return { kind: "none" };
 
-  const link = links[field]?.url;
-
-  return link === undefined ? undefined : { kind: "link", index: field, link };
+  return field === "import" ? { kind: "position" } : { kind: "link", index: from + field };
 }
 
-async function batchRefusal(
-  response: Response,
-  links: ImportRequest["links"],
-): Promise<BatchRefusal> {
+async function batchRefusal(response: Response, from: number): Promise<BatchRefusal> {
   const { status } = response;
-  const refusal = { kind: "rejected", status } as const;
-  if (status !== 400) return refusal;
-  const body: unknown = await response.json().catch(() => null);
-  return { ...refusal, fault: faultOf(BatchInvalidSchema.safeParse(body).data?.field, links) };
+  const body: unknown = status === 400 ? await response.json().catch(() => null) : null;
+
+  return {
+    kind: "rejected",
+    status,
+    fault: faultOf(BatchInvalidSchema.safeParse(body).data?.field, from),
+  };
 }
 
-export async function postBatch(request: Readonly<ImportRequest>): Promise<BatchAnswer> {
+export async function postBatch(
+  request: Readonly<ImportRequest>,
+  from: number,
+): Promise<BatchAnswer> {
   try {
     const response = await unlessRestoring(
       await call(post(IMPORT_BATCH_DEADLINE_MS), "/api/items/batch", { json: request }),
@@ -72,7 +69,7 @@ export async function postBatch(request: Readonly<ImportRequest>): Promise<Batch
 
     if (isRestoring(response)) return RESTORING;
 
-    if (!response.ok) return await batchRefusal(response, request.links);
+    if (!response.ok) return await batchRefusal(response, from);
 
     const { results, import: stored } = await parsedBody(response, BatchResponseSchema);
 

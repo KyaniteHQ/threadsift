@@ -1,6 +1,6 @@
-import { groupedNumber } from "../../src/core/contract/format.ts";
-import type { SkipReason } from "../../src/core/contract/import-list.ts";
-import { REDDIT_WINDOW_REQUESTS } from "../../src/core/contract/limits.ts";
+import { byteSize, groupedNumber } from "../../src/core/contract/format.ts";
+import type { ImportList, SkipReason } from "../../src/core/contract/import-list.ts";
+import { BODY_LIMIT_BYTES, REDDIT_WINDOW_REQUESTS } from "../../src/core/contract/limits.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
 import { filled } from "./filled.ts";
@@ -32,9 +32,9 @@ export const IMPORT = {
     "Known links are already in the library and stay as they are. Blocked links use private or local addresses that can’t be reached from the public internet.",
   stop: "Stop",
   stopping: "Stopping…",
-  stoppingStatus: "Stopping once the links being sent are saved…",
+  stoppingStatus: "Stopping once the links being sent are handled…",
   waiting:
-    "The instance is slow to answer. Waiting to confirm whether the last links sent were saved…",
+    "The instance is slow to answer. Waiting to confirm whether the last links sent were handled…",
   finished: "Import finished.",
   noProvider: "Imported links are added now. Save a provider so Threadsift can make their digests.",
   redditUnreadableFilled:
@@ -78,37 +78,36 @@ const SKIPPED_LINE = "Line {line}";
 const SKIPPED_MORE = "and {count} more";
 
 const RESUME_PARTIAL =
-  "An earlier import saved {done} of {total} links. Resume import sends the remaining links.";
+  "An earlier import handled {done} of {total} links. Resume import sends the remaining links.";
 
 const PROGRESS_ONE = "{done} of {count} link";
 const PROGRESS_MANY = "{done} of {count} links";
-const STOPPED = "Import stopped with {done} of {total} links saved.";
+const STOPPED = "Import stopped with {done} of {total} links handled.";
 
 const PLAN_NOTICE =
   "Your provider is {provider}, so an import can use up your plan’s limits. A provider with an API key is a better fit.";
 
 const FAILED = {
   restoring:
-    "Import stopped with {done} of {total} links saved. Nothing can be saved during a restore. Finish or cancel the restore in Backup in Settings, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled. Nothing can be added during a restore. Finish or cancel the restore in Backup in Settings, then choose Resume import.",
   network:
-    "Import stopped with {done} of {total} links saved. Couldn’t reach the instance. Check the connection to the instance, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled. Couldn’t reach the instance. Check the connection to the instance, then choose Resume import.",
   unconfirmed:
-    "Import stopped with {done} of {total} links confirmed. The instance didn’t answer in time, so Threadsift doesn’t know whether the last links sent were saved. Choose Resume import to check how far the instance got and either continue with the next link or send those links again.",
+    "Import stopped with {done} of {total} links handled. The instance didn’t answer in time, so the outcome of the last links sent isn’t known. Choose Resume import to check how far the instance got and send any links it hasn’t handled.",
 } as const;
 
 const REFUSED = {
   badLink:
-    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused link {number} ({link}) because it doesn’t accept that address. Any links already saved count as known. Remove that link from Links, then choose Start import.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the link on line {line} ({link}) because it doesn’t accept that address. Links already added come back as known. Remove that line from Links, then choose Start import.",
   badPosition:
-    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused the count of done links sent to it. Choose Resume import to read the count from the instance again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the count of handled links Threadsift sent. Choose Resume import to read the count from the instance again.",
   badFormat:
-    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused the links because it couldn’t read them. Check the list in Links, then choose Resume import.",
-  tooLarge:
-    "Import stopped with {done} of {total} links saved (HTTP {status}). The request was larger than the instance or a proxy in front of it accepts. Choose Resume import. If it happens again, check the proxy’s request size limit.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the links that were sent. Choose Resume import to try the same list again, or fix the list in Links and choose Start import.",
+  tooLarge: `Import stopped with {done} of {total} links handled (HTTP {status}). A proxy in front of the instance refused the request as too large. Raise the proxy’s request size limit to at least ${byteSize(BODY_LIMIT_BYTES)}, then choose Resume import.`,
   limit:
-    "Import stopped with {done} of {total} links saved (HTTP {status}). A request limit was reached on the instance or a proxy in front of it. Wait a few minutes, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The import reached a request limit on the instance or a proxy. Wait a few minutes, then choose Resume import.",
   otherStatus:
-    "Import stopped with {done} of {total} links saved (HTTP {status}). The instance refused the links. Choose Resume import to try again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). Choose Resume import to try again.",
 } as const;
 
 const UNCOUNTED_ONE =
@@ -162,27 +161,40 @@ export function stoppedLabel(done: number, total: number): string {
   return filled(STOPPED, { done: groupedNumber(done), total: groupedNumber(total) });
 }
 
-function refusedTemplate({ status, fault }: Readonly<BatchRefusal>): string {
-  if (fault?.kind === "position") return REFUSED.badPosition;
-  if (fault?.kind === "link") return REFUSED.badLink;
+function refusedByStatus(status: number): string {
   if (status === 400) return REFUSED.badFormat;
   if (status === 413) return REFUSED.tooLarge;
   if (status === 429) return REFUSED.limit;
+
   return REFUSED.otherStatus;
 }
 
-export function failedLabel(ending: FailedEnding, done: number, total: number): string {
-  const counts = { done: groupedNumber(done), total: groupedNumber(total) };
-  if (ending.kind !== "rejected") return filled(FAILED[ending.kind], counts);
+type Counted = Readonly<{ done: string; total: string }>;
+type Listed = Readonly<Pick<ImportList, "links" | "rows">>;
 
-  const { fault } = ending;
+function refusedLabel({ status, fault }: Readonly<BatchRefusal>, counts: Counted, list: Listed) {
+  const values = { ...counts, status: String(status) };
 
-  return filled(refusedTemplate(ending), {
-    ...counts,
-    status: String(ending.status),
-    number: fault?.kind === "link" ? groupedNumber(done + fault.index + 1) : "",
-    link: fault?.kind === "link" ? shownUrl(fault.link) : "",
-  });
+  if (fault.kind === "position") return filled(REFUSED.badPosition, values);
+
+  const link = fault.kind === "link" ? list.links[fault.index] : undefined;
+  const line = fault.kind === "link" ? list.rows[fault.index] : undefined;
+
+  if (link === undefined || line === undefined) return filled(refusedByStatus(status), values);
+
+  return filled(REFUSED.badLink, { ...values, line: groupedNumber(line), link: shownUrl(link) });
+}
+
+export function failedLabel(
+  ending: FailedEnding,
+  done: number,
+  list: Readonly<ImportList>,
+): string {
+  const counts = { done: groupedNumber(done), total: groupedNumber(list.links.length) };
+
+  return ending.kind === "rejected"
+    ? refusedLabel(ending, counts, list)
+    : filled(FAILED[ending.kind], counts);
 }
 
 export function uncountedLabel(count: number): string {

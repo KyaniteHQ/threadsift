@@ -19,6 +19,7 @@ export const RESTORE_TEXT = {
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
   checking: "Checking the zip…",
   running: "Restoring…",
+  waitingStatus: "Waiting to restore files…",
   done: "Restore finished",
   enterAgain:
     "The zip holds no provider key, password or agent tokens. This instance keeps its current password. Set the provider and make new agent tokens in Settings.",
@@ -56,10 +57,10 @@ const PHASE_TEXT = {
 } as const satisfies Record<RunningPhase, string>;
 
 const FILE_WAIT_ONE =
-  "Waiting up to {minutes} minute before restoring files so an earlier restore can’t overwrite them…";
+  "The wait has up to {minutes} minute left. An earlier restore may still be writing files.";
 
 const FILE_WAIT_MANY =
-  "Waiting up to {minutes} minutes before restoring files so an earlier restore can’t overwrite them…";
+  "The wait has up to {minutes} minutes left. An earlier restore may still be writing files.";
 
 const SO_FAR = "{records} so far";
 

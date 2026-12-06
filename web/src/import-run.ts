@@ -10,13 +10,14 @@ export interface Progress {
 }
 
 export type Fault =
+  | { readonly kind: "none" }
   | { readonly kind: "position" }
-  | { readonly kind: "link"; readonly index: number; readonly link: string };
+  | { readonly kind: "link"; readonly index: number };
 
 export interface BatchRefusal {
   readonly kind: "rejected";
   readonly status: number;
-  readonly fault?: Fault | undefined;
+  readonly fault: Fault;
 }
 
 export type FailedEnding =
@@ -117,7 +118,7 @@ async function stepOf(
 
   const request = nextBatch(links, progress.done, name, before, IMPORT_BATCH_LINKS);
   const done = progress.done + request.links.length;
-  const answer = await postBatch(request);
+  const answer = await postBatch(request, progress.done);
 
   if (answer.kind === "saved") {
     const counts = summed(progress.counts, answer.counts);
