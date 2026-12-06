@@ -32,7 +32,7 @@ interface StartOptions {
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
 
-const UNSENT_BOT_RELEASE_ORIGIN = "http://127.0.0.1:9";
+const UNSENT_BOT_RELEASE_ORIGIN = "https://bot-release.invalid";
 
 let ownerTemplate: Promise<Uint8Array> | undefined;
 

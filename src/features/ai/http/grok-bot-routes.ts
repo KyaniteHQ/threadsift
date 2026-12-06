@@ -12,6 +12,7 @@ import {
   GrokBotTestSchema,
   GrokBotViewSchema,
   GROK_BOT_IN_FLIGHT,
+  botReachableOrigin,
   GROK_BOT_IN_USE,
   KEY_NEEDED,
   VERIFY_WAIT_MS,
@@ -119,10 +120,6 @@ const taskTestRoute = createRoute({
   },
 });
 
-function publicHttpsOrigin(origin: string | null): string | null {
-  return origin !== null && new URL(origin).protocol === "https:" ? origin : null;
-}
-
 const addressRoute = createRoute({
   method: "get",
   path: "/api/settings/grok-bot/address",
@@ -132,7 +129,7 @@ const addressRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       GrokBotAddressSchema,
-      "The public https address that this Instance's own settings name, or null when none is set or the one set is not an https address. The Threadsift bot reaches the Instance only at a public https address.",
+      "The address that this Instance's own settings name and the Threadsift bot can use, or null when none is set or the one set does not qualify. It qualifies when it is an https address whose host is a name or an IPv4 address that Grok can reach from the internet: a private or loopback host, a name that is only local and an IPv6 literal do not.",
     ),
   },
 });
@@ -169,7 +166,7 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
     c.json({ result: await pingGrokBot(ports, c.req.raw.signal) }, 200),
   );
   app.openapi(addressRoute, (c) =>
-    c.json({ publicOrigin: publicHttpsOrigin(ports.config.publicOrigin) }, 200),
+    c.json({ publicOrigin: botReachableOrigin(ports.config.publicOrigin) }, 200),
   );
   app.openapi(taskTestRoute, async (c) => {
     const tested = await testGrokBotTask(ports, c.req.raw.signal);

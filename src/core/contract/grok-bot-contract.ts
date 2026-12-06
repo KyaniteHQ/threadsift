@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { resolveUrl } from "./addresses.ts";
+import { isRefusedHost, resolveUrl } from "./addresses.ts";
 import { allowedAiUrl } from "./ai-url.ts";
 import { HOP_DEADLINE_MS } from "./request-waits.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
@@ -100,6 +100,19 @@ export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;
 export const GrokBotTaskTestSchema = z.object({ result: GrokBotTaskResultSchema });
 
 export const GrokBotAddressSchema = z.object({ publicOrigin: z.string().nullable() });
+
+const BOT_HOST = /^[A-Za-z0-9.-]+$/u;
+
+export function botReachableOrigin(origin: string | null): string | null {
+  const url = origin === null ? null : resolveUrl(origin);
+
+  return url !== null &&
+    url.protocol === "https:" &&
+    BOT_HOST.test(url.hostname) &&
+    !isRefusedHost(url.hostname)
+    ? url.origin
+    : null;
+}
 
 export const ERROR_TEXT_MAX = 200;
 
