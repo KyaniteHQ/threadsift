@@ -8,6 +8,7 @@ import {
   ComplianceJobAnswerSchema,
   type ComplianceResult,
   cancelJobCall,
+  complianceJobName,
   complianceResultsOf,
   createJobCall,
   downloadCall,
@@ -176,7 +177,7 @@ async function jobRead(token: string, ids: readonly string[]): Promise<JobRead> 
   let created = false;
 
   try {
-    const answer = await wire.send("create", createJobCall());
+    const answer = await wire.send("create", createJobCall(complianceJobName("probe-s7")));
     const job = jobOf("create", answer.status, answer.text);
 
     created = true;

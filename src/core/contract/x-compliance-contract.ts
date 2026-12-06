@@ -2,7 +2,9 @@ import { z } from "zod";
 
 export const COMPLIANCE_JOBS_PATH = "/2/compliance/jobs";
 
-export const COMPLIANCE_JOB_NAME = "threadsift-daily-check";
+export function complianceJobName(instance: string): string {
+  return `threadsift-${instance}`;
+}
 
 export const COMPLIANCE_ACTIVE_STATUSES = ["created", "in_progress"] as const;
 
@@ -70,13 +72,13 @@ export type ComplianceCall =
       readonly body: { readonly type: string; readonly text: string };
     };
 
-export function createJobCall(): ComplianceCall {
+export function createJobCall(name: string): ComplianceCall {
   return {
     method: "POST",
     path: COMPLIANCE_JOBS_PATH,
     body: {
       type: "application/json",
-      text: JSON.stringify({ type: "tweets", name: COMPLIANCE_JOB_NAME }),
+      text: JSON.stringify({ type: "tweets", name }),
     },
   };
 }

@@ -72,6 +72,7 @@ export const xChecks = sqliteTable(
     run: text("run").notNull(),
     state: text("state", { enum: X_CHECK_ROW_STATES }).notNull(),
     jobId: text("job_id"),
+    jobName: text("job_name"),
     startedAt: integer("started_at").notNull(),
     touchedAt: integer("touched_at").notNull(),
     endedAt: integer("ended_at"),
@@ -91,6 +92,10 @@ export const xChecks = sqliteTable(
   (table) => [
     check("x_checks_id", sql`${table.id} in (1, 2)`),
     check("x_checks_trigger", sql`(${table.trigger} = 'manual') = (${table.id} = 2)`),
+    check(
+      "x_checks_job_name",
+      sql`(${table.trigger} = 'schedule') = (${table.jobName} is not null)`,
+    ),
     check("x_checks_state", sql`${table.state} in (${listed(X_CHECK_ROW_STATES)})`),
     check(
       "x_checks_slice",

@@ -90,6 +90,7 @@ export async function startedManual(ports: Readonly<CheckPorts>, now: number): P
   const resumed = previous?.state === "failed" && previous.reason === "over-limit";
   const claim = {
     trigger: "manual",
+    jobName: null,
     run: crypto.randomUUID(),
     now,
     ids: ids.length,

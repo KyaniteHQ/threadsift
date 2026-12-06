@@ -6,14 +6,17 @@ import { type Batch, endedBatch, cancelledQuietly, uploadedBatch } from "./x-che
 import { storedPostIds } from "./x-check-ids.ts";
 import { type CheckPorts, wireOf } from "./x-check-ports.ts";
 import { scopeAfter } from "./x-check-slice.ts";
-import { type Claim, checkRow, claimedRun, recordedRun } from "./x-check-state.ts";
+import { type Claim, checkRow, claimedRun, jobNameOf, recordedRun } from "./x-check-state.ts";
 import { type Created, activeOwnJob, createdJob, openedOf } from "./x-check-wire.ts";
 
 type Adopted = Exclude<Created, { readonly kind: "conflict" }>;
 
-async function adoptedJob(batch: Readonly<Batch> & { readonly token: string }): Promise<Adopted> {
+async function adoptedJob(
+  batch: Readonly<Batch> & { readonly token: string },
+  name: string,
+): Promise<Adopted> {
   const wire = wireOf(batch.ports, batch.token);
-  const listed = await activeOwnJob(wire);
+  const listed = await activeOwnJob(wire, name);
 
   if (listed.kind === "failed") return listed;
 
@@ -25,6 +28,7 @@ async function adoptedJob(batch: Readonly<Batch> & { readonly token: string }): 
 async function openedBatch(
   batch: Readonly<Batch> & { readonly token: string },
   ids: readonly string[],
+  name: string,
 ): Promise<void> {
   const { ports, token, fence } = batch;
   const { db } = ports;
@@ -32,8 +36,8 @@ async function openedBatch(
 
   await recordedRun(db, fence, { now: Date.now(), balanceMicros: balance ?? undefined });
 
-  const created = await createdJob(wireOf(ports, token));
-  const job = created.kind === "conflict" ? await adoptedJob(batch) : created;
+  const created = await createdJob(wireOf(ports, token), name);
+  const job = created.kind === "conflict" ? await adoptedJob(batch, name) : created;
 
   if (job.kind !== "created") return endedBatch(batch, { kind: "failed", reason: job.reason });
 
@@ -54,10 +58,13 @@ export async function startedBatch(ports: Readonly<CheckPorts>, now: number): Pr
 
   if (auth.kind !== "token" || (await restoreHoldsLibrary(db))) return;
 
-  const scope = scopeAfter(await checkRow(db, "schedule"), now);
+  const previous = await checkRow(db, "schedule");
+  const scope = scopeAfter(previous, now);
+  const jobName = jobNameOf(previous);
   const ids = await storedPostIds(db, scope);
   const claim: Claim = {
     trigger: "schedule",
+    jobName,
     run: crypto.randomUUID(),
     now,
     ids: ids.length,
@@ -83,5 +90,5 @@ export async function startedBatch(ports: Readonly<CheckPorts>, now: number): Pr
   if (reserved === "superseded") return;
 
   report("x-check", { phase: "started", trigger: "schedule", slice: claim.slice, ids: ids.length });
-  await openedBatch(batch, ids);
+  await openedBatch(batch, ids, jobName);
 }

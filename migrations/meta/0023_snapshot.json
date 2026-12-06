@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "08fd63c3-4a5f-453f-af0a-72fa512f5722",
+  "id": "4509c793-d79b-4b19-9b07-d4bcd50545e8",
   "prevId": "547d7347-7759-4956-ab10-0edda07a4293",
   "tables": {
     "agent_tokens": {
@@ -4171,6 +4171,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "job_name": {
+          "name": "job_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "started_at": {
           "name": "started_at",
           "type": "integer",
@@ -4296,6 +4303,10 @@
         "x_checks_trigger": {
           "name": "x_checks_trigger",
           "value": "(\"x_checks\".\"trigger\" = 'manual') = (\"x_checks\".\"id\" = 2)"
+        },
+        "x_checks_job_name": {
+          "name": "x_checks_job_name",
+          "value": "(\"x_checks\".\"trigger\" = 'schedule') = (\"x_checks\".\"job_name\" is not null)"
         },
         "x_checks_state": {
           "name": "x_checks_state",

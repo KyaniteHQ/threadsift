@@ -10,6 +10,7 @@ import {
   type XCheckSlice,
   type XCheckView,
 } from "../../../core/contract/x-api-contract.ts";
+import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
@@ -32,6 +33,7 @@ export interface Fence {
 }
 
 export interface Claim extends Fence {
+  readonly jobName: string | null;
   readonly now: number;
   readonly ids: number;
   readonly slice: XCheckSlice;
@@ -39,6 +41,10 @@ export interface Claim extends Fence {
   readonly cursor: string | null;
   readonly reservedMicros: number;
   readonly reservedDay: string | null;
+}
+
+export function jobNameOf(previous: Readonly<CheckRow> | undefined): string {
+  return previous?.jobName ?? complianceJobName(crypto.randomUUID());
 }
 
 export function checkRow(db: Database, trigger: Trigger): Promise<CheckRow | undefined> {
@@ -81,7 +87,7 @@ export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<
   } as const;
   const written = await db
     .insert(xChecks)
-    .values({ id: ROW_ID[claim.trigger], ...values })
+    .values({ id: ROW_ID[claim.trigger], jobName: claim.jobName, ...values })
     .onConflictDoUpdate({
       target: xChecks.id,
       set: values,

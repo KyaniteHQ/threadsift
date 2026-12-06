@@ -1,7 +1,6 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import {
   COMPLIANCE_ACTIVE_STATUSES,
-  COMPLIANCE_JOB_NAME,
   type ComplianceCall,
   type ComplianceJob,
   ComplianceJobAnswerSchema,
@@ -88,8 +87,8 @@ export function openedOf(wire: Readonly<Wire>, job: Readonly<ComplianceJob>): Op
   return { job, uploadPath: ownPathOf(job.upload_url, wire.origin) };
 }
 
-export async function createdJob(wire: Readonly<Wire>): Promise<Created> {
-  const sent = await answered(wire, createJobCall());
+export async function createdJob(wire: Readonly<Wire>, name: string): Promise<Created> {
+  const sent = await answered(wire, createJobCall(name));
 
   if (sent.kind === "conflict") return sent;
 
@@ -104,7 +103,7 @@ export async function createdJob(wire: Readonly<Wire>): Promise<Created> {
 
 export type Listed = { readonly kind: "ours"; readonly job: ComplianceJob | null } | Failed;
 
-export async function activeOwnJob(wire: Readonly<Wire>): Promise<Listed> {
+export async function activeOwnJob(wire: Readonly<Wire>, name: string): Promise<Listed> {
   const sent = await answered(wire, listJobsCall());
 
   if (sent.kind !== "ok") return asFailure(sent);
@@ -114,9 +113,7 @@ export async function activeOwnJob(wire: Readonly<Wire>): Promise<Listed> {
   if (parsed === null) return { kind: "failed", reason: "api-answer-refused" };
 
   const active: readonly string[] = COMPLIANCE_ACTIVE_STATUSES;
-  const own = (parsed.data ?? []).filter(
-    (job) => job.name === COMPLIANCE_JOB_NAME && active.includes(job.status),
-  );
+  const own = (parsed.data ?? []).filter((job) => job.name === name && active.includes(job.status));
 
   return { kind: "ours", job: own.length === 1 ? (own[0] ?? null) : null };
 }
