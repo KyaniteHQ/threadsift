@@ -190,7 +190,7 @@ export function parseXThreadValue(thread: XThreadValue, statusId: string): Threa
 }
 
 export function parseJoinedXThread(
-  { thread, followUps, quotes }: Readonly<JoinedPost>,
+  { thread, followUps, followUpIds, quotes }: Readonly<JoinedPost>,
   statusId: string,
   { xApiRead }: Readonly<{ xApiRead: boolean }>,
 ): StoredParse {
@@ -201,7 +201,13 @@ export function parseJoinedXThread(
       const reply = byId.get(node.id);
       return reply === undefined ? [] : [reply];
     });
-    return { ...parsed, followUps, xApiRead, authors: authorSources(thread.post, quotes, ordered) };
+    return {
+      ...parsed,
+      followUps,
+      followUpIds,
+      xApiRead,
+      authors: authorSources(thread.post, quotes, ordered),
+    };
   });
 }
 

@@ -11,13 +11,8 @@ import {
 } from "./x-api-probe-cost.ts";
 import type { Reading } from "./x-api-probe-count.ts";
 import type { Config } from "./x-api-probe-input.ts";
-import {
-  BALANCE_SETTLE_MS,
-  type PlannedRequest,
-  usageFailureRuleOf,
-  usageQuestionOf,
-  worstOf,
-} from "./x-api-probe-plan.ts";
+import { BALANCE_SETTLE_MS, type PlannedRequest, worstOf } from "./x-api-probe-plan.ts";
+import { usageFailureRuleOf, usageQuestionOf } from "./x-api-probe-usage-rule.ts";
 
 export type Ending =
   | { readonly kind: "completed" }
@@ -33,6 +28,7 @@ export type Ending =
     }
   | { readonly kind: "answer"; readonly label: string; readonly status: number }
   | { readonly kind: "unpublished"; readonly label: string; readonly why: string }
+  | { readonly kind: "unfinished"; readonly label: string; readonly why: string }
   | { readonly kind: "no-answer"; readonly label: string; readonly errorClass: string }
   | { readonly kind: "over-cap"; readonly measuredUsd: string; readonly capUsd: string };
 
@@ -41,7 +37,8 @@ export type Sent = {
   readonly outcome:
     | { readonly kind: "answer"; readonly status: number }
     | { readonly kind: "no-answer"; readonly errorClass: string }
-    | { readonly kind: "app"; readonly published: boolean; readonly why: string };
+    | { readonly kind: "app"; readonly published: boolean; readonly why: string }
+    | { readonly kind: "job"; readonly finished: boolean; readonly why: string };
   readonly reading: Reading | null;
   readonly charged: Counts;
   readonly balanceMicros: number | null;
@@ -52,13 +49,15 @@ export type RunState = { readonly sent: readonly Sent[]; readonly ending: Ending
 function queryText(request: PlannedRequest): string {
   if (request.role === "app-read")
     return `paste ${request.path} into a local Instance whose only X reader is the X API`;
+  if (request.role === "compliance")
+    return `POST ${request.path} for a job of type tweets, PUT its ids to the upload address, poll the job until X ends it, GET its results from the download address`;
   const pairs = Object.entries(request.query).map(([key, value]) => `${key}=${value}`);
 
   return `GET ${pairs.length === 0 ? request.path : `${request.path}?${pairs.join("&")}`}`;
 }
 
 function countsText(counts: Counts): string {
-  return `${billedPostsOf(counts)} posts, ${counts.users} users, ${counts.usageReads} usage reads = ${usd(costOf(counts))} USD`;
+  return `${billedPostsOf(counts)} posts, ${counts.users} users, ${counts.usageReads} usage reads, ${counts.complianceJobs} compliance jobs = ${usd(costOf(counts))} USD`;
 }
 
 export function printPlan(config: Config): void {
@@ -105,6 +104,8 @@ function outcomeText(outcome: Sent["outcome"]): string {
       return `no-answer=${outcome.errorClass}`;
     case "app":
       return `published=${String(outcome.published)} ${outcome.why}`;
+    case "job":
+      return `finished=${String(outcome.finished)} ${outcome.why}`;
     default:
       return outcome satisfies never;
   }
@@ -180,8 +181,10 @@ export function summaryOf(config: Config, folder: string, state: RunState) {
     countedSpend: {
       complete: counted.length === state.sent.length,
       posts: billedPostsOf(total),
-      atTablePricesUsd: usd(costOf({ ...total, usageReads: 0 })),
-      withUsageReadsAssumedUsd: usd(costOf(total)),
+      complianceJobs: total.complianceJobs,
+      atTablePricesUsd: usd(costOf({ ...total, usageReads: 0, complianceJobs: 0 })),
+      withUsageReadsAssumedUsd: usd(costOf({ ...total, complianceJobs: 0 })),
+      withJobsAssumedUsd: usd(costOf(total)),
     },
     chargedForCapsUsd: usd(costOf(totalOf(state.sent.map((item) => item.charged)))),
     measuredSpend: measuredSpendOf(state),

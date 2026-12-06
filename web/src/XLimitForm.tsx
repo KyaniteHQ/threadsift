@@ -5,12 +5,13 @@ import {
   XApiLimitsInputSchema,
   type XApiLimits,
 } from "../../src/core/contract/x-api-contract.ts";
+import { filled } from "./filled.ts";
 import { FormField } from "./FormField.tsx";
 import { SettingsForm } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useField } from "./use-form.ts";
 import type { XControls } from "./x-api-form.ts";
-import { X_API_TEXT as copy } from "./x-api-text.ts";
+import { CHECK_MIN, X_API_TEXT as copy, checkSpendText } from "./x-api-text.ts";
 import { saveXLimits, X_API_SETTINGS } from "./x-api.ts";
 
 const ITEM = {
@@ -21,11 +22,13 @@ const ITEM = {
   required: true,
 } as const;
 const DAY = { ...ITEM, name: "dayLimit" } as const;
+const CHECK = { ...ITEM, name: "checkLimit" } as const;
 
 interface Draft {
   readonly previous: XApiLimits;
   readonly itemLimit?: string;
   readonly dayLimit?: string;
+  readonly checkLimit?: string;
 }
 
 function toMicros(value: string) {
@@ -35,17 +38,29 @@ function toMicros(value: string) {
     : Number.NaN;
 }
 
+function limitErrors(issues: readonly { readonly path: readonly PropertyKey[] }[]) {
+  const has = (name: string) => issues.some((issue) => issue.path[0] === name);
+
+  return {
+    itemError: has("itemLimitMicros") ? copy.itemError : null,
+    dayError: has("dayLimitMicros") ? copy.dayError : null,
+    checkError: has("checkLimitMicros") ? filled(copy.checkError, { checkMin: CHECK_MIN }) : null,
+  };
+}
+
 function useLimits({ view, patch, run }: Readonly<XControls>) {
-  const { itemLimitMicros, dayLimitMicros } = view.spend;
+  const { itemLimitMicros, dayLimitMicros, checkLimitMicros } = view.spend;
   const [draft, setDraft] = useState<Draft | null>(null);
   const item = useField();
   const day = useField();
+  const check = useField();
   const itemValue = draft?.itemLimit ?? String(itemLimitMicros / MICROS_PER_USD);
   const dayValue = draft?.dayLimit ?? String(dayLimitMicros / MICROS_PER_USD);
+  const checkValue = draft?.checkLimit ?? String(checkLimitMicros / MICROS_PER_USD);
   const edit = (event: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
     setDraft((current) => ({
-      previous: { itemLimitMicros, dayLimitMicros },
+      previous: { itemLimitMicros, dayLimitMicros, checkLimitMicros },
       ...current,
       [name]: value,
     }));
@@ -55,18 +70,14 @@ function useLimits({ view, patch, run }: Readonly<XControls>) {
       const input = XApiLimitsInputSchema.safeParse({
         itemLimitMicros: toMicros(itemValue),
         dayLimitMicros: toMicros(dayValue),
+        checkLimitMicros: toMicros(checkValue),
       });
-      const issues = input.error?.issues ?? [];
-      const itemError = issues.some((issue) => issue.path[0] === "itemLimitMicros")
-        ? copy.itemError
-        : null;
-      const dayError = issues.some((issue) => issue.path[0] === "dayLimitMicros")
-        ? copy.dayError
-        : null;
+      const { itemError, dayError, checkError } = limitErrors(input.error?.issues ?? []);
       item.fail(itemError, true, dayError);
       day.fail(dayError, itemError === null);
+      check.fail(checkError, itemError === null && dayError === null);
       if (!input.success) return null;
-      const previous = draft?.previous ?? { itemLimitMicros, dayLimitMicros };
+      const previous = draft?.previous ?? { itemLimitMicros, dayLimitMicros, checkLimitMicros };
       const saved = await saveXLimits({ ...input.data, previous });
       setDraft(null);
       if ("reason" in saved) {
@@ -81,12 +92,13 @@ function useLimits({ view, patch, run }: Readonly<XControls>) {
     submit,
     item: { ...item, value: itemValue, change: edit },
     day: { ...day, value: dayValue, change: edit },
+    check: { ...check, value: checkValue, change: edit },
   };
 }
 
 export function XLimitForm(props: Readonly<XControls>) {
   const { running } = props;
-  const { submit, item, day } = useLimits(props);
+  const { submit, item, day, check } = useLimits(props);
   return (
     <SettingsForm
       noValidate
@@ -94,9 +106,11 @@ export function XLimitForm(props: Readonly<XControls>) {
       busy={running !== null}
       submit={submit}
     >
-      <p className="fld-help">{copy.limitsHelp}</p>
+      <p className="fld-help">{filled(copy.limitsHelp, { checkMin: CHECK_MIN })}</p>
       <FormField field={item} label={copy.itemLimit} kind={ITEM} />
       <FormField field={day} label={copy.dayLimit} kind={DAY} />
+      <FormField field={check} label={copy.checkLimit} kind={CHECK} />
+      <p className="fld-help">{checkSpendText(props.view.spend)}</p>
       <div className="ai-actions">
         <SwapButton
           label={copy.saveLimits}

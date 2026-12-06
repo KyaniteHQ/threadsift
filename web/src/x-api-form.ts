@@ -7,7 +7,7 @@ import { X_API_TEXT as copy } from "./x-api-text.ts";
 import { saveXReader, type XSectionView } from "./x-api.ts";
 import { X_TEXT } from "./x-text.ts";
 
-export type XAction = "reader" | "save" | "remove" | "verify" | "limits";
+export type XAction = "reader" | "save" | "remove" | "verify" | "limits" | "check";
 
 export interface XControls extends Pick<
   ReturnType<typeof useXSettings>,
@@ -24,6 +24,7 @@ const FAILED = {
   remove: copy.failed,
   verify: copy.failed,
   limits: copy.failed,
+  check: copy.failed,
 };
 
 export function useXActions(patch: XControls["patch"], refresh: XControls["reload"]) {

@@ -13,12 +13,21 @@ const NOT_CONNECTED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 const CausedSchema = z.looseObject({ cause: z.unknown() });
 
-export interface XApiCall {
+export interface XApiBody {
+  readonly type: string;
+  readonly text: string;
+}
+
+export type XApiRequest =
+  | { readonly path: string; readonly method?: "GET" | "DELETE"; readonly body?: undefined }
+  | { readonly path: string; readonly method: "POST" | "PUT"; readonly body: XApiBody };
+
+export type XApiCall = XApiRequest & {
   readonly origin: string;
   readonly token: string;
-  readonly path: string;
   readonly signal: AbortSignal;
-}
+  readonly maxBytes?: number;
+};
 
 export type Delivery =
   | { readonly kind: "not-sent" }
@@ -32,17 +41,27 @@ export interface XApiSent {
 
 const UNREACHABLE: XApiAnswer = { kind: "refused", reason: "api-unreachable", status: null };
 
-async function sent({
-  origin,
-  token,
-  path,
-  signal,
-}: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
+function headersOf(token: string, body: Readonly<XApiBody> | undefined): Headers {
+  const headers = new Headers({
+    ...REQUEST_HEADERS,
+    accept: "application/json",
+    authorization: `Bearer ${token}`,
+  });
+
+  if (body !== undefined) headers.set("content-type", body.type);
+  return headers;
+}
+
+async function sent(call: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
+  const { origin, token, path, signal } = call;
+
   if (signal.aborted) return "not-sent";
 
   try {
     return await originFetch(`${origin}${path}`, {
-      headers: { ...REQUEST_HEADERS, accept: "application/json", authorization: `Bearer ${token}` },
+      method: call.method ?? "GET",
+      headers: headersOf(token, call.body),
+      body: call.body?.text ?? null,
       signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_DEADLINE_MS)]),
     });
   } catch (cause) {
@@ -56,7 +75,7 @@ async function sent({
   }
 }
 
-export async function xApiGet(call: Readonly<XApiCall>): Promise<XApiSent> {
+export async function xApiSend(call: Readonly<XApiCall>): Promise<XApiSent> {
   const response = await sent(call);
 
   if (response === "not-sent" || response === "unknown")
@@ -66,7 +85,9 @@ export async function xApiGet(call: Readonly<XApiCall>): Promise<XApiSent> {
 
   try {
     const { bytes, cut } =
-      response.body === null ? EMPTY : await readCapped(response.body, THREAD_CONTENT_BYTES);
+      response.body === null
+        ? EMPTY
+        : await readCapped(response.body, call.maxBytes ?? THREAD_CONTENT_BYTES);
     const text = new TextDecoder().decode(bytes);
 
     if (cut)

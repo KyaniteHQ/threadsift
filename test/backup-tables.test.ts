@@ -49,6 +49,7 @@ const EXCLUDED_TABLES = {
   file_cleaning: "work-in-flight",
   github_cooldown: "work-in-flight",
   x_verifications: "work-in-flight",
+  x_checks: "work-in-flight",
   x_api_spend: "spend-counter",
   x_api_item_spend: "spend-counter",
   search_parts: "derived",

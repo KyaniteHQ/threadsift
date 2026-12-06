@@ -1,5 +1,7 @@
 import {
   MICROS_PER_USD,
+  X_API_POST_MICROS,
+  type XCheckFailure,
   type XApiVerifyRefusal,
   type XApiSettingsView,
 } from "../../src/core/contract/x-api-contract.ts";
@@ -28,6 +30,30 @@ export const X_API_TEXT = {
   removeToken: "Remove token",
   verifyToken: "Verify token",
   saveLimits: "Save limits",
+  checkLimit: "Daily check limit (USD)",
+  checkError:
+    "Enter a daily check limit from {checkMin} to 100 USD. Use a period or comma, with up to 6 decimal places.",
+  checkSpend:
+    "The daily check has its own limit of {check} per UTC day, and {spent} is counted today. Together, the reading and check limits are {total}, the most this instance can spend on X in a UTC day.",
+  checkHelp:
+    "Once a UTC day, the daily check removes stored posts that X deleted, protected, suspended or deactivated, leaving each as a link-only item, and reads edited posts again. It reserves {batchPrice} for each stored post before starting, then counts only what X billed from your X credit. The daily check takes about half an hour or more to finish and uses what X has recorded when it starts, so a post deleted up to about an hour before may not be removed until the next day’s check. Check now asks X directly, finds a deletion at once and applies the same removals while you wait; it finds no edits and costs {price} for each post X still shows. Both checks count against one daily check limit per UTC day, apart from the reading limit.",
+  checkNow: "Check now",
+  checkingNow: "Checking…",
+  checkNeed:
+    "Stored posts: {posts}; the daily check reserves {batchNeed}, and Check now costs at most {need}.",
+  dailyLabel: "Daily check",
+  stateNever: "Not run yet",
+  stateRunning: "Waiting for X to finish.",
+  stateProgress: "Checked {looked} of {ids} so far.",
+  stateDone: "Finished {when}: {ids} checked, {removed} removed, {refreshed} refreshed.",
+  stateFailed: "Stopped {when}. {reason}",
+  partOld:
+    "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts older than a year.",
+  partRecent:
+    "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts newer than a year.",
+  retryHourly: "The daily check tries again within the hour.",
+  nowRunning: "Check now is already running.",
+  checkNoToken: "Check now needs a saved Bearer token that Threadsift can read.",
   itemLimit: "Per-item limit (USD)",
   dayLimit: "UTC day limit (USD)",
   verifyCost:
@@ -39,7 +65,7 @@ export const X_API_TEXT = {
   readsWait:
     "Today’s remaining limit is under the per-item limit. Paid X API reads that need that room wait until the next UTC day.",
   limitsHelp:
-    "Enter amounts in USD: 0.10 to 10 per item, and 0.30 to 100 per UTC day. The day limit must be at least the item limit. Use a period or comma, with up to 6 decimal places.",
+    "Enter amounts in USD: 0.10 to 10 per item, 0.30 to 100 per UTC day (at least the item limit), and {checkMin} to 100 for the daily check. Use a period or comma, with up to 6 decimal places.",
   itemError:
     "Enter an item limit from 0.10 to 10 USD. Use a period or comma, with up to 6 decimal places.",
   dayError:
@@ -115,3 +141,37 @@ export const VERIFY_REFUSALS = {
   "day-limit":
     "Today’s UTC spend limit has no room left for Verify token. Raise the limit or try again on another UTC day.",
 } as const satisfies Readonly<Record<XApiVerifyRefusal, string>>;
+
+export const CHECK_REASONS = {
+  "over-limit":
+    "The daily check limit has no room left, so raise it or wait for the next UTC day. Check now continues after the last post it checked.",
+  "timed-out": "X didn’t finish the daily check in time.",
+  "job-failed": "X ended the check without a result.",
+  "job-conflict":
+    "X reported a check already running, but Threadsift couldn’t find one of its own.",
+  "upload-refused": "X refused the list of post IDs.",
+  "upload-expired": "The time to send the list of post ids to X ran out.",
+  "download-expired": "The time to fetch X’s result ran out, so the result is lost.",
+  "download-failed": "Threadsift couldn’t fetch X’s result after several tries.",
+  "result-unreadable": "X’s result had lines Threadsift couldn’t read, so it applied no changes.",
+  "api-rate-limited": "X is limiting requests.",
+  "api-answer-refused": "Threadsift couldn’t read X’s answer.",
+  "secret-missing": VERIFY_REFUSALS["secret-missing"],
+  "not-configured": VERIFY_REFUSALS["not-configured"],
+  "api-key-rejected": VERIFY_REFUSALS["api-key-rejected"],
+  "api-not-enrolled": VERIFY_REFUSALS["api-not-enrolled"],
+  "api-ip-blocked": VERIFY_REFUSALS["api-ip-blocked"],
+  "api-out-of-credits": VERIFY_REFUSALS["api-out-of-credits"],
+  "api-refused": "X refused a request. Check your developer app’s access in X’s developer console.",
+  "api-unreachable": VERIFY_REFUSALS["api-unreachable"],
+} as const satisfies Readonly<Record<XCheckFailure, string>>;
+
+export const CHECK_MIN = xAmount(X_API_POST_MICROS);
+
+export function checkSpendText(spend: Readonly<XApiSettingsView>) {
+  return filled(X_API_TEXT.checkSpend, {
+    check: xAmount(spend.checkLimitMicros),
+    spent: xAmount(spend.check.spentTodayMicros),
+    total: xAmount(spend.dayLimitMicros + spend.checkLimitMicros),
+  });
+}

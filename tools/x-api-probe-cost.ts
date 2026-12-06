@@ -16,16 +16,20 @@ export const ASSUMED = {
   usernameUsersPerPost: X_API_LOOKUP_WORST.users,
 } as const;
 
+export const COMPLIANCE_JOB_MICROS = 100_000;
+
 export const PRICE_MICROS = {
   post: X_API_POST_MICROS,
   user: X_API_USER_MICROS,
   usageRead: ASSUMED.usageReadMicros,
+  complianceJob: COMPLIANCE_JOB_MICROS,
 } as const;
 
 export const ASSUMPTIONS = [
   `A usage or balance read is counted at ${usd(ASSUMED.usageReadMicros)} USD, the highest charge on X's pricing page, because the page does not price the usage endpoints. The price of a usage read is not measured.`,
   `The username expansion is counted at ${ASSUMED.usernameUsersPerPost} users per post (the author and the authors of ${REFERENCE_TYPES} referenced posts), because the OpenAPI document does not describe it. Its bound is not measured.`,
   "Media, polls, places, topics and calls are not on X's price table, so they count 0.",
+  `A batch compliance job is counted at ${usd(COMPLIANCE_JOB_MICROS)} USD, the amount above which probe S7 stops for review, because X's pricing page does not price the endpoint. S7 measures its price.`,
   "X normally bills a post or a user once per UTC day, a deduplication its pricing page calls a soft guarantee, so a second lookup of the same post on one day normally costs nothing and the counted spend can exceed the measured spend. S1's two lookups read the same post. S2 and S3 need posts not read earlier the same UTC day.",
 ] as const;
 
@@ -44,6 +48,7 @@ export type Counts = {
   readonly calls: number;
   readonly errors: number;
   readonly usageReads: number;
+  readonly complianceJobs: number;
 };
 
 export const NO_COUNTS: Counts = {
@@ -57,6 +62,7 @@ export const NO_COUNTS: Counts = {
   calls: 0,
   errors: 0,
   usageReads: 0,
+  complianceJobs: 0,
 };
 
 export function totalOf(all: readonly Counts[]): Counts {
@@ -72,6 +78,7 @@ export function totalOf(all: readonly Counts[]): Counts {
       calls: sum.calls + next.calls,
       errors: sum.errors + next.errors,
       usageReads: sum.usageReads + next.usageReads,
+      complianceJobs: sum.complianceJobs + next.complianceJobs,
     }),
     NO_COUNTS,
   );
@@ -91,7 +98,8 @@ export function costOf(counts: Counts): number {
   return (
     billedPostsOf(counts) * PRICE_MICROS.post +
     counts.users * PRICE_MICROS.user +
-    counts.usageReads * PRICE_MICROS.usageRead
+    counts.usageReads * PRICE_MICROS.usageRead +
+    counts.complianceJobs * PRICE_MICROS.complianceJob
   );
 }
 

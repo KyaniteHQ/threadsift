@@ -3,7 +3,7 @@ import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import { type Resources, microsOf } from "./x-api-plan.ts";
 import { resourcesOf } from "./x-api-posts.ts";
-import { type Delivery, type XApiCall, xApiGet } from "./x-api-request.ts";
+import { type Delivery, type XApiCall, xApiSend } from "./x-api-request.ts";
 import { type Charge, type ItemLimit, reserved, settled, utcDayOf } from "./x-api-spend.ts";
 
 export interface Meter {
@@ -64,7 +64,7 @@ export async function meteredGet(
 
   if (!(await reserved(meter.db, reservation, meter.dayLimitMicros))) return null;
 
-  const { answer, delivery } = await xApiGet(call);
+  const { answer, delivery } = await xApiSend(call);
   const charge = chargeOf(meter.price, delivery);
 
   await bestEffort({ event: "x-api-charge-not-settled", fields: { day: reservation.day } }, () =>

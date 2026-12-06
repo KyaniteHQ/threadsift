@@ -72,6 +72,7 @@ export const BACKUP_TABLES = {
       "linked_url",
       "post_link",
       "follow_ups",
+      "follow_up_ids",
       "x_api_read",
       "x_attribution",
     ],

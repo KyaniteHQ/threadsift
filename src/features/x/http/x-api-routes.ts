@@ -22,6 +22,7 @@ import {
   saveXApiToken,
   verifyXApiToken,
 } from "../core/x-api-token.ts";
+import { checkNow } from "../core/x-check.ts";
 
 const OWNER = access("owner");
 
@@ -109,6 +110,20 @@ const verifyRoute = createRoute({
   },
 });
 
+const checkRoute = createRoute({
+  method: "post",
+  path: `${PATH}/check`,
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  responses: {
+    ...accessRefusals(OWNER),
+    200: jsonBody(
+      XApiSettingsViewSchema,
+      "The settings after Check now has started a run, or continued the one that stopped on the reason `over-limit`. The run asks X about the stored X posts with its plain lookup, 100 ids a request, for about 20 seconds, and a later tick finishes it when the process stopped. Each request reserves its worst case against the daily check limit and never against the reading limit; a request that does not fit ends the run with the reason `over-limit`, keeps the removals found before, and the next Check now continues after the last post checked. A removed post leaves no author, date, derived data, Topic overview text, open Proposal or ready Export of its Item. The `check.manual` part of the answer shows this run and `check.scheduled` the daily check.",
+    ),
+  },
+});
+
 export function registerXApiRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(readRoute, async (c) => c.json(await readXApiSettings(ports), 200));
   app.openapi(saveRoute, async (c) => c.json(await saveXApiToken(ports, c.req.valid("json")), 200));
@@ -116,6 +131,10 @@ export function registerXApiRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(limitsRoute, async (c) => {
     const result = await saveXApiLimits(ports, c.req.valid("json"));
     return "reason" in result ? c.json(result, 409) : c.json(result, 200);
+  });
+  app.openapi(checkRoute, async (c) => {
+    await checkNow(ports, Date.now());
+    return c.json(await readXApiSettings(ports), 200);
   });
   app.openapi(verifyRoute, async (c) =>
     c.json(await verifyXApiToken(ports, c.req.raw.signal), 200),

@@ -10,7 +10,7 @@ Turning demo mode on for a real library publishes it. Set `THREADSIFT_DEMO_MODE=
 
 Anonymous GET requests can read the session, API document, Item list, detail and status, Item files, Topics and their Index, Proposals, Highlights and Log. This publishes Notes, Highlights, failure reasons, saved addresses and Log entries, including vault file paths. Public Item addresses omit user information, query strings and fragments. New saves discard URL user information. Demo JSON reads send `Cache-Control: no-store` so shared caches cannot reuse them after the Instance goes private. Files retain their file response headers. Anonymous reads have no rate limit. On Cloudflare the operator pays for the D1 rows those reads consume.
 
-Queue consumers skip all jobs. The scheduler runs only the checks in `DEMO_CHECKS`, currently empty. The daily check of stored X Items belongs there when implemented. A demo never exposes a Workers AI binding to the application.
+Queue consumers skip all jobs. The scheduler runs only the checks in `DEMO_CHECKS`: the daily check of stored X posts (`runXCheck`), so a demo with a saved X API token removes what X removed, and the file cleanup (`cleanFiles`), which removes the files of an Item that a withdrawal left. The Items that check queues for a refresh stay queued, because the demo runs no jobs, and a Topic page it withdraws from stays without an overview. A demo never exposes a Workers AI binding to the application.
 
 ## Setup
 

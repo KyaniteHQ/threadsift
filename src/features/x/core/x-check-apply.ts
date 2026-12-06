@@ -1,0 +1,153 @@
+import { eq, sql } from "drizzle-orm";
+
+import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
+import { restoreHoldsLibrary, heldBatch } from "../../../core/kernel/restore-hold.ts";
+import { items } from "../../../core/kernel/schema.ts";
+import { reopenedFetch } from "../../item/core/settle.ts";
+import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
+import { type WithdrawPorts, withdrawnPost } from "./x-check-withdraw.ts";
+import { type Withdrawn, droppedReplies } from "./x-reply-withdraw.ts";
+
+export type Applied =
+  | { readonly kind: "applied"; readonly removed: number; readonly refreshed: number }
+  | { readonly kind: "held" };
+
+const REFRESH_BATCH_ITEMS = 20;
+
+type Turn<Value> = (value: Value) => Promise<Withdrawn>;
+
+async function inTurn<Value>(values: readonly Value[], each: Turn<Value>): Promise<Withdrawn> {
+  const [first, ...rest] = values;
+
+  if (first === undefined) return "withdrawn";
+
+  return (await each(first)) === "held" ? "held" : inTurn(rest, each);
+}
+
+function idsOf(results: readonly Readonly<ComplianceResult>[], action: string): readonly string[] {
+  return [...new Set(results.flatMap((result) => (result.action === action ? [result.id] : [])))];
+}
+
+async function refreshedBatch(
+  ports: Readonly<WithdrawPorts>,
+  itemIds: readonly number[],
+  now: number,
+): Promise<Withdrawn> {
+  const { db } = ports;
+  const rows = await db
+    .select({
+      itemId: items.id,
+      originalUrl: items.originalUrl,
+      normalizedUrl: items.normalizedUrl,
+    })
+    .from(items)
+    .where(sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`);
+  const results = await heldBatch(
+    db,
+    rows.flatMap((row) => [
+      reopenedFetch(db, eq(items.id, row.itemId), null),
+      openingJob(db, {
+        kind: "fetch",
+        address: row.originalUrl,
+        normalizedUrl: row.normalizedUrl,
+        now,
+      }),
+    ]),
+  );
+
+  if (results === null) return "held";
+
+  await enqueueRows(
+    ports,
+    rows.flatMap((_row, index) => openedRows(results, index * 2 + 1, 1)),
+  );
+
+  return "withdrawn";
+}
+
+async function refreshedItems(
+  ports: Readonly<WithdrawPorts>,
+  itemIds: readonly number[],
+  now: number,
+): Promise<Withdrawn> {
+  if (itemIds.length === 0) return "withdrawn";
+
+  const head = await refreshedBatch(ports, itemIds.slice(0, REFRESH_BATCH_ITEMS), now);
+
+  return head === "held" ? head : refreshedItems(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now);
+}
+
+function repliesByItem(
+  replies: readonly { readonly itemId: number; readonly id: string }[],
+): readonly (readonly [number, readonly string[]])[] {
+  const grouped = Map.groupBy(replies, ({ itemId }) => itemId);
+
+  return [...grouped].map(([itemId, rows]) => [itemId, rows.map(({ id }) => id)] as const);
+}
+
+interface Plan {
+  readonly absent: readonly number[];
+  readonly refetched: readonly number[];
+  readonly dropped: readonly (readonly [number, readonly string[]])[];
+  readonly edited: readonly number[];
+  readonly removed: number;
+}
+
+async function planned(
+  db: Database,
+  results: readonly Readonly<ComplianceResult>[],
+): Promise<Plan> {
+  const deleted = idsOf(results, "delete");
+  const edited = idsOf(results, "rehydrate");
+  const absent = new Set(await rootItemsOf(db, deleted));
+  const replies = (await repliesOf(db, deleted)).filter(({ itemId }) => !absent.has(itemId));
+  const passages = new Set([
+    ...(await quotingItemsOf(db, deleted)),
+    ...(await followingItemsOf(db, deleted)),
+    ...replies.filter(({ kept }) => kept).map(({ itemId }) => itemId),
+  ]);
+  const handled = new Set([...absent, ...passages]);
+  const dropped = repliesByItem(replies.filter(({ itemId }) => !handled.has(itemId)));
+  const changed = new Set([
+    ...(await rootItemsOf(db, edited)),
+    ...(await repliesOf(db, edited)).map(({ itemId }) => itemId),
+    ...(await quotingItemsOf(db, edited)),
+    ...(await followingItemsOf(db, edited)),
+  ]);
+
+  return {
+    absent: [...absent],
+    refetched: [...passages].filter((itemId) => !absent.has(itemId)),
+    dropped,
+    edited: [...changed].filter((itemId) => !handled.has(itemId)),
+    removed: absent.size + passages.size + dropped.reduce((sum, [, ids]) => sum + ids.length, 0),
+  };
+}
+
+export async function appliedResults(
+  ports: Readonly<WithdrawPorts>,
+  results: readonly Readonly<ComplianceResult>[],
+  now: number,
+): Promise<Applied> {
+  const { db } = ports;
+
+  if (await restoreHoldsLibrary(db)) return { kind: "held" };
+
+  const plan = await planned(db, results);
+  const outcomes = [
+    await inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
+    await inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
+    await inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
+    await refreshedItems(ports, plan.edited, now),
+  ];
+
+  return outcomes.includes("held")
+    ? { kind: "held" }
+    : {
+        kind: "applied",
+        removed: plan.removed,
+        refreshed: plan.edited.length + plan.refetched.length,
+      };
+}

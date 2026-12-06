@@ -4,12 +4,17 @@ import { wakeBotForRelease } from "../../features/bot/core/bot-release-wake.ts";
 import { mirrorVault } from "../../features/vault/core/vault-mirror.ts";
 import { claimingRun } from "../../features/wiki/core/scheduled-claim.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
+import { runXCheck } from "../../features/x/core/x-check.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import type { JobPorts } from "../kernel/job-outcome.ts";
 import { SWEEP_TASK } from "../kernel/sweep-claim.ts";
+import { cleanFiles } from "./file-cleanup.ts";
 import { sweep } from "./sweep.ts";
 
-const DEMO_CHECKS: readonly ((ports: JobPorts) => Promise<void>)[] = [];
+const DEMO_CHECKS: readonly ((ports: JobPorts) => Promise<void>)[] = [
+  (ports) => runXCheck(ports, Date.now()),
+  (ports) => cleanFiles(ports),
+];
 
 const TICK_SPACING_MS = 30_000;
 
@@ -28,6 +33,7 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
       await bestEffort({ event: "x-api-usage-failed", fields: {} }, () =>
         readXApiUsage(ports, Date.now()),
       );
+      await bestEffort({ event: "x-check-failed", fields: {} }, () => runXCheck(ports, Date.now()));
     }
   }
 }

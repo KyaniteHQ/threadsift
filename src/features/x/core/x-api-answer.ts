@@ -80,6 +80,12 @@ export function answerOf({ status, header, text }: Readonly<XApiWire>, now: numb
   }
 }
 
+export function refusalOf(answer: Readonly<XApiAnswer>): XApiRefusal {
+  if (answer.kind === "refused") return answer.reason;
+
+  return answer.kind === "limited" ? "api-rate-limited" : "api-refused";
+}
+
 type FailureRefusal = Exclude<
   XApiRefusal,
   "secret-missing" | "not-configured" | "api-rate-limited"

@@ -1,7 +1,7 @@
 import { type SQL, and, eq, isNotNull, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import {
+  X_API_CHECK_LIMIT_MICROS,
   X_API_DAY_LIMIT_MICROS,
   X_API_ITEM_LIMIT_MICROS,
   X_API_USAGE_READ_MICROS,
@@ -14,11 +14,12 @@ import {
   type XApiVerifyResult,
   refusedXApi,
 } from "../../../core/contract/x-api-contract.ts";
-import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xApiSettings } from "../../../core/kernel/schema.ts";
+import { balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
+import { checkView } from "./x-check-state.ts";
 
 export type XApiPorts = Pick<Ports, "db" | "secrets">;
 
@@ -37,11 +38,10 @@ export interface XApiSaved {
 const DEFAULT_LIMITS: XApiLimits = {
   itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
   dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+  checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
 };
 
 const NONE: XApiAuth = { kind: "none" };
-
-const CreditsSchema = z.object({ data: z.object({ total_balance: z.number() }) });
 
 export function tokenSaved(): SQL {
   return sql`exists (select 1 from ${xApiSettings} where ${isNotNull(xApiSettings.sealedToken)})`;
@@ -52,7 +52,11 @@ export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XA
 
   if (row === undefined) return { auth: NONE, limits: DEFAULT_LIMITS };
 
-  const limits = { itemLimitMicros: row.itemLimitMicros, dayLimitMicros: row.dayLimitMicros };
+  const limits = {
+    itemLimitMicros: row.itemLimitMicros,
+    dayLimitMicros: row.dayLimitMicros,
+    checkLimitMicros: row.checkLimitMicros,
+  };
 
   if (row.sealedToken === null) return { auth: NONE, limits };
 
@@ -82,12 +86,20 @@ export async function xApiTokenState(ports: Readonly<XApiPorts>): Promise<XApiTo
 }
 
 export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApiSettingsView> {
-  const [{ auth, limits }, today] = await Promise.all([
+  const now = Date.now();
+  const [{ auth, limits }, today, check] = await Promise.all([
     loadXApi(ports),
-    spentOn(ports.db, utcDayOf(Date.now())),
+    spentOn(ports.db, utcDayOf(now)),
+    checkView(ports.db, now),
   ]);
 
-  return { token: tokenStateOf(auth), secretReady: ports.secrets !== null, ...limits, today };
+  return {
+    token: tokenStateOf(auth),
+    secretReady: ports.secrets !== null,
+    ...limits,
+    today,
+    check,
+  };
 }
 
 export async function saveXApiToken(
@@ -127,6 +139,7 @@ export async function saveXApiLimits(
           eq(xApiSettings.id, 1),
           previous && eq(xApiSettings.itemLimitMicros, previous.itemLimitMicros),
           previous && eq(xApiSettings.dayLimitMicros, previous.dayLimitMicros),
+          previous && eq(xApiSettings.checkLimitMicros, previous.checkLimitMicros),
         ),
       )
       .returning({ id: xApiSettings.id }),
@@ -165,9 +178,7 @@ export async function verifyXApiToken(
 
   if (answer.kind === "refused") return refusedXApi(answer.reason, answer.status);
 
-  const credits = parsedJson(CreditsSchema, answer.text);
+  const balanceUsd = balanceUsdOf(answer.text);
 
-  return credits === null
-    ? refusedXApi("api-answer-refused")
-    : { kind: "verified", balanceUsd: credits.data.total_balance };
+  return balanceUsd === null ? refusedXApi("api-answer-refused") : { kind: "verified", balanceUsd };
 }

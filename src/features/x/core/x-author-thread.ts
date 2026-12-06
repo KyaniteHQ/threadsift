@@ -12,6 +12,7 @@ type Ids = Readonly<ReadonlySet<string>>;
 export interface JoinedAuthorThread {
   readonly thread: XThreadValue;
   readonly followUps: number;
+  readonly followUpIds: readonly string[];
 }
 
 function sameHandle(first: string, second: string): boolean {
@@ -176,5 +177,6 @@ export function joinedAuthorThread(
         .map((reply) => withParent(reply, survivingParent(reply, byId, keptOthers, post.id))),
     },
     followUps: fitting.length,
+    followUpIds: fitting.map(({ id }) => id),
   };
 }

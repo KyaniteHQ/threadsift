@@ -3,7 +3,7 @@ import { request as httpsRequest } from "node:https";
 import { errnoCodeOf, errorClassOf } from "../src/core/kernel/failure-log.ts";
 import type { PlannedRequest } from "./x-api-probe-plan.ts";
 
-const API_ORIGIN = "https://api.x.com";
+export const API_ORIGIN = "https://api.x.com";
 const REQUEST_DEADLINE_MS = 30_000;
 const KEPT_HEADERS = [
   "content-type",
@@ -36,13 +36,30 @@ function keptHeaders(headers: Headers): Readonly<Record<string, string>> {
   );
 }
 
-function answerOf(url: string, token: string): Promise<Answer> {
+export type Outgoing = {
+  readonly method: "GET" | "POST" | "PUT" | "DELETE";
+  readonly url: string;
+  readonly body?: { readonly type: string; readonly text: string };
+};
+
+function headersOf(token: string, body: Outgoing["body"]) {
+  const authorization = `Bearer ${token}`;
+
+  if (body === undefined) return { authorization };
+  return {
+    authorization,
+    "content-type": body.type,
+    "content-length": Buffer.byteLength(body.text),
+  };
+}
+
+function answerOf({ method, url, body }: Readonly<Outgoing>, token: string): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const outgoing = httpsRequest(
       url,
       {
-        method: "GET",
-        headers: { authorization: `Bearer ${token}` },
+        method,
+        headers: headersOf(token, body),
         agent: false,
         signal: AbortSignal.timeout(REQUEST_DEADLINE_MS),
       },
@@ -66,17 +83,21 @@ function answerOf(url: string, token: string): Promise<Answer> {
     );
 
     outgoing.on("error", reject);
-    outgoing.end();
+    outgoing.end(body?.text);
   });
 }
 
-export async function sentOnce(request: PlannedRequest, token: string): Promise<Answer> {
-  const url = new URL(request.path, API_ORIGIN);
-
-  for (const [key, value] of Object.entries(request.query)) url.searchParams.set(key, value);
+export async function sentWith(outgoing: Readonly<Outgoing>, token: string): Promise<Answer> {
   try {
-    return await answerOf(url.href, token);
+    return await answerOf(outgoing, token);
   } catch (error) {
     return { kind: "no-answer", errorClass: `${errorClassOf(error)}/${errnoCodeOf(error)}` };
   }
+}
+
+export function sentOnce(request: PlannedRequest, token: string): Promise<Answer> {
+  const url = new URL(request.path, API_ORIGIN);
+
+  for (const [key, value] of Object.entries(request.query)) url.searchParams.set(key, value);
+  return sentWith({ method: "GET", url: url.href }, token);
 }

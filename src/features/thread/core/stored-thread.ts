@@ -31,6 +31,7 @@ export function attributionOf(
 export interface StoredThread extends ParsedThread {
   readonly authors?: readonly AuthorSource[];
   readonly followUps?: number;
+  readonly followUpIds?: readonly string[];
   readonly xApiRead: boolean;
 }
 
