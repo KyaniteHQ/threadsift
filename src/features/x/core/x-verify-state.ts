@@ -20,6 +20,7 @@ export type Progress =
       readonly thread: XThreadValue;
       readonly dropped: number;
       readonly followUps: number;
+      readonly followUpIds: readonly string[];
       readonly quotes: JoinedPost["quotes"];
       readonly unverifiedTails: number;
       readonly photoless: number;
@@ -102,13 +103,14 @@ export function progressOf(thread: Readonly<XThreadValue>, judgedSoFar: Judged):
       .map(({ id }) => id),
   );
 
-  const { thread: joined, followUps, quotes } = joinedPost(thread, kept, judgedSoFar);
+  const { thread: joined, followUps, followUpIds, quotes } = joinedPost(thread, kept, judgedSoFar);
   const shown = new Set([thread.post.id, ...kept, ...quotes.map(({ id }) => id)]);
 
   return {
     kind: "ready",
     thread: joined,
     followUps,
+    followUpIds,
     quotes,
     dropped: thread.replies.length - kept.size,
     unverifiedTails: posts.filter(

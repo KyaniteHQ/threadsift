@@ -26,13 +26,20 @@ export const EXPORT_KEEP_MS = DAY_MS;
 
 export const EXPORT_CLEANUP_BATCH = 5;
 
-export const EXPORT_FAILURES = ["gave-up", "cancelled", "replaced", "list-changed"] as const;
+export const EXPORT_FAILURES = [
+  "gave-up",
+  "cancelled",
+  "replaced",
+  "list-changed",
+  "x-post-removed",
+] as const;
 
 export type ExportFailure = (typeof EXPORT_FAILURES)[number];
 
 const SHOWN_EXPORT_FAILURES = [
   "gave-up",
   "list-changed",
+  "x-post-removed",
 ] as const satisfies readonly ExportFailure[];
 
 export type ShownExportFailure = (typeof SHOWN_EXPORT_FAILURES)[number];

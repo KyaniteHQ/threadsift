@@ -18,14 +18,16 @@ export interface XApiBody {
   readonly text: string;
 }
 
-export interface XApiCall {
+export type XApiRequest =
+  | { readonly path: string; readonly method?: "GET" | "DELETE"; readonly body?: undefined }
+  | { readonly path: string; readonly method: "POST" | "PUT"; readonly body: XApiBody };
+
+export type XApiCall = XApiRequest & {
   readonly origin: string;
   readonly token: string;
-  readonly path: string;
   readonly signal: AbortSignal;
-  readonly method?: "POST" | "PUT" | "DELETE" | undefined;
-  readonly body?: XApiBody | undefined;
-}
+  readonly maxBytes?: number;
+};
 
 export type Delivery =
   | { readonly kind: "not-sent" }
@@ -50,21 +52,16 @@ function headersOf(token: string, body: Readonly<XApiBody> | undefined): Headers
   return headers;
 }
 
-async function sent({
-  origin,
-  token,
-  path,
-  signal,
-  method,
-  body,
-}: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
+async function sent(call: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
+  const { origin, token, path, signal } = call;
+
   if (signal.aborted) return "not-sent";
 
   try {
     return await originFetch(`${origin}${path}`, {
-      method: method ?? "GET",
-      headers: headersOf(token, body),
-      body: body?.text ?? null,
+      method: call.method ?? "GET",
+      headers: headersOf(token, call.body),
+      body: call.body?.text ?? null,
       signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_DEADLINE_MS)]),
     });
   } catch (cause) {
@@ -88,7 +85,9 @@ export async function xApiSend(call: Readonly<XApiCall>): Promise<XApiSent> {
 
   try {
     const { bytes, cut } =
-      response.body === null ? EMPTY : await readCapped(response.body, THREAD_CONTENT_BYTES);
+      response.body === null
+        ? EMPTY
+        : await readCapped(response.body, call.maxBytes ?? THREAD_CONTENT_BYTES);
     const text = new TextDecoder().decode(bytes);
 
     if (cut)

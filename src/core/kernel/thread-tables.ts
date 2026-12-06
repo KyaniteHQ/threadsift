@@ -26,6 +26,7 @@ export const threads = sqliteTable(
     linkedUrl: text("linked_url"),
     postLink: text("post_link"),
     followUps: integer("follow_ups").notNull().default(0),
+    followUpIds: text("follow_up_ids", { mode: "json" }).$type<readonly string[]>(),
     xAttribution: text("x_attribution", { mode: "json" }).$type<XAttribution>(),
     xApiRead: integer("x_api_read", { mode: "boolean" }).notNull().default(false),
   },

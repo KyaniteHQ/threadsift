@@ -35,6 +35,8 @@ const READY_DETAIL = { one: "1 file, {size}", many: "{count} files, {size}" } as
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
+  "x-post-removed":
+    "The export was deleted because it held a post that X required Threadsift to remove. Any copy you already downloaded and the Vault mirror’s Git history still hold that post, but you can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;
 
 const UNITS = ["B", "kB", "MB", "GB", "TB"] as const;

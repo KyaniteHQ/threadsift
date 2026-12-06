@@ -1,7 +1,12 @@
 import { useEffect } from "react";
 
-import { X_API_POST_MICROS } from "../../src/core/contract/x-api-contract.ts";
+import {
+  X_API_BATCH_ID_MICROS,
+  X_API_POST_MICROS,
+  type XCheckRunView,
+} from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { SettingsForm } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import type { XControls } from "./x-api-form.ts";
@@ -14,30 +19,55 @@ const HINT_ID = "x-check-hint";
 const whenText = (at: number | null) =>
   at === null ? "" : `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
-function stateText({ check }: Readonly<XControls["view"]["spend"]>): string {
-  switch (check.state) {
+const SLICE_TEXT = { all: "", old: copy.partOld, recent: copy.partRecent } as const;
+
+function outcomeText(run: Readonly<XCheckRunView>, daily: boolean): string {
+  switch (run.state) {
     case "never":
-      return copy.checkNever;
+      return copy.stateNever;
     case "running":
-      return copy.checkRunning;
+      return daily
+        ? copy.stateRunning
+        : filled(copy.stateProgress, { looked: String(run.looked), ids: String(run.ids) });
     case "done":
-      return filled(copy.checkDone, {
-        when: whenText(check.endedAt),
-        ids: String(check.ids),
-        removed: String(check.removed),
-        refreshed: String(check.refreshed),
+      return filled(copy.stateDone, {
+        when: whenText(run.endedAt),
+        ids: String(run.ids),
+        removed: String(run.removed),
+        refreshed: String(run.refreshed),
       });
     case "failed":
-      return filled(copy.checkFailed, {
-        when: whenText(check.endedAt),
-        reason: check.reason === null ? "" : CHECK_REASONS[check.reason],
+      return filled(copy.stateFailed, {
+        when: whenText(run.endedAt),
+        reason: run.reason === null ? "" : CHECK_REASONS[run.reason],
       });
     default: {
-      const exhaustive: never = check.state;
+      const exhaustive: never = run.state;
 
       return exhaustive;
     }
   }
+}
+
+function runText(run: Readonly<XCheckRunView>, daily: boolean): string {
+  const retry = daily && run.state === "failed" ? copy.retryHourly : "";
+  const part = daily && run.state !== "never" ? SLICE_TEXT[run.slice] : "";
+
+  return [outcomeText(run, daily), part, retry].filter((text) => text !== "").join(" ");
+}
+
+function RunLine({
+  label,
+  run,
+  daily,
+}: Readonly<{ label: string; run: XCheckRunView; daily: boolean }>) {
+  const line = `${label}: ${runText(run, daily)}`;
+
+  return (
+    <SequencedAnnouncement text={run.state === "running" ? "" : line} phase="check-ended">
+      {() => <p className="fld-help">{line}</p>}
+    </SequencedAnnouncement>
+  );
 }
 
 function usePolling(active: boolean, reload: XControls["reload"]) {
@@ -62,11 +92,12 @@ function useCheckSubmit({ patch, run }: Readonly<Pick<XControls, "patch" | "run"
 
 export function XCheckPanel(props: Readonly<XControls>) {
   const { view, running, reload } = props;
-  const { spend } = view;
-  const checking = spend.check.state === "running";
-  const noToken = spend.token !== "saved";
-  usePolling(checking, reload);
+  const { check } = view.spend;
+  const checking = check.manual.state === "running";
+  const noToken = view.spend.token !== "saved";
+  usePolling(checking || check.scheduled.state === "running", reload);
   const submit = useCheckSubmit(props);
+  const hint = noToken ? copy.checkNoToken : checking ? copy.nowRunning : null;
 
   return (
     <SettingsForm
@@ -75,28 +106,35 @@ export function XCheckPanel(props: Readonly<XControls>) {
       busy={running !== null}
       submit={submit}
     >
-      <p className="fld-help">{filled(copy.checkHelp, { price: xAmount(X_API_POST_MICROS) })}</p>
       <p className="fld-help">
-        {filled(copy.checkNeed, {
-          posts: String(spend.check.storedPosts),
-          need: xAmount(spend.check.needMicros),
+        {filled(copy.checkHelp, {
+          price: xAmount(X_API_POST_MICROS),
+          batchPrice: xAmount(X_API_BATCH_ID_MICROS),
         })}
       </p>
-      <output className="fld-help">{stateText(spend)}</output>
+      <p className="fld-help">
+        {filled(copy.checkNeed, {
+          posts: String(check.storedPosts),
+          batchNeed: xAmount(check.batchNeedMicros),
+          need: xAmount(check.needMicros),
+        })}
+      </p>
+      <RunLine label={copy.dailyLabel} run={check.scheduled} daily />
+      <RunLine label={copy.checkNow} run={check.manual} daily={false} />
       <div className="ai-actions">
         <SwapButton
           label={copy.checkNow}
           busyLabel={copy.checkingNow}
           busy={running === "check"}
-          blocked={running !== null || noToken}
-          describedBy={noToken ? HINT_ID : undefined}
+          blocked={running !== null || hint !== null}
+          describedBy={hint === null ? undefined : HINT_ID}
         />
       </div>
-      {noToken ? (
+      {hint === null ? null : (
         <p className="fld-help" id={HINT_ID}>
-          {copy.checkNoToken}
+          {hint}
         </p>
-      ) : null}
+      )}
     </SettingsForm>
   );
 }

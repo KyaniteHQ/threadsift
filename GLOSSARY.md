@@ -49,11 +49,11 @@ A short link's or Reddit share link's normalized address, kept with the Item it 
 _Avoid_: Redirect, mapping
 
 **Link-only Item**:
-An Item stored with its link and, when the source gave them, its title, author and, for a Reddit link, community, and with no fetched content, such as a Reddit link saved without the Extension. A Reddit Item stops being Link-only when Arctic Shift or the connected Reddit account fills its thread. An X Item becomes Link-only when the Daily check removes its post.
+An Item stored with its link and, when the source gave them, its title, author and, for a Reddit link, community, and with no fetched content, such as a Reddit link saved without the Extension. A Reddit Item stops being Link-only when Arctic Shift or the connected Reddit account fills its thread. An X Item becomes Link-only when the Daily check removes its post, and then keeps no author or posted date.
 _Avoid_: Stub, placeholder, bookmark
 
 **Daily check**:
-The job that, once a UTC day, asks X about every X post an Item stores (its post, its stored replies and the posts it quotes), removes the X content of an Item whose post X reports deleted, protected, suspended or deactivated, and reads an edited post again. **Check now** (a Settings button) asks X about the same posts at once with a plain lookup, which costs X credit, and finds no edit. Check now spends its own Daily check limit, apart from the limits of the X API reader.
+The job that, once a UTC day, asks X about every X post an Item stores (its post, its stored replies, the posts it quotes and the follow-ups of its Author thread), removes the X content of an Item whose post X reports deleted, protected, suspended or deactivated, and reads an edited post again. **Check now** (a Settings button) asks X about the same posts at once with a plain lookup, which costs X credit, and finds no edit. Settings shows the last result of each apart from the other. Both spend the Daily check limit, apart from the limits of the X API reader.
 _Avoid_: Sweep, compliance job, sync
 
 **Threadsift bot**:
@@ -161,7 +161,7 @@ _Avoid_: Quote thread, quoted tweet, embed
 ### Keeping
 
 **Highlight**:
-A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, with Accept or with Remove in the Reader. When X reports an X post of an Item as deleted, protected, suspended or deactivated, the daily check removes that Item's Highlights with the rest of its X content, and nothing else removes a Highlight the owner did not.
+A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, with Accept or with Remove in the Reader. When X reports an X post, a quoted post, an Author thread follow-up or a stored reply of an Item gone, the check removes the Highlights that sit in the X content it withdraws, and nothing else removes a Highlight the owner did not.
 _Avoid_: Clip, quote, annotation, bookmark
 
 **Note**:

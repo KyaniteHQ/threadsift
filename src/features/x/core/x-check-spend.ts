@@ -13,6 +13,10 @@ export async function checkSpentOn(db: Database, day: string): Promise<number> {
   return row?.micros ?? 0;
 }
 
+export async function checkRoomOn(db: Database, day: string, limitMicros: number): Promise<number> {
+  return Math.max(0, limitMicros - (await checkSpentOn(db, day)));
+}
+
 export function checkReserved(
   db: Database,
   day: string,
@@ -33,6 +37,8 @@ export function checkReserved(
 }
 
 export async function checkReleased(db: Database, day: string, micros: number): Promise<void> {
+  if (micros <= 0) return;
+
   await db
     .update(xApiSpend)
     .set({ checkMicros: sql`max(0, ${xApiSpend.checkMicros} - ${micros})` })

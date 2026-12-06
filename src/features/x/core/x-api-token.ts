@@ -1,5 +1,4 @@
 import { type SQL, and, eq, isNotNull, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import {
   X_API_CHECK_LIMIT_MICROS,
@@ -15,9 +14,9 @@ import {
   type XApiVerifyResult,
   refusedXApi,
 } from "../../../core/contract/x-api-contract.ts";
-import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xApiSettings } from "../../../core/kernel/schema.ts";
+import { balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
 import { checkView } from "./x-check-state.ts";
@@ -43,8 +42,6 @@ const DEFAULT_LIMITS: XApiLimits = {
 };
 
 const NONE: XApiAuth = { kind: "none" };
-
-const CreditsSchema = z.object({ data: z.object({ total_balance: z.number() }) });
 
 export function tokenSaved(): SQL {
   return sql`exists (select 1 from ${xApiSettings} where ${isNotNull(xApiSettings.sealedToken)})`;
@@ -181,9 +178,7 @@ export async function verifyXApiToken(
 
   if (answer.kind === "refused") return refusedXApi(answer.reason, answer.status);
 
-  const credits = parsedJson(CreditsSchema, answer.text);
+  const balanceUsd = balanceUsdOf(answer.text);
 
-  return credits === null
-    ? refusedXApi("api-answer-refused")
-    : { kind: "verified", balanceUsd: credits.data.total_balance };
+  return balanceUsd === null ? refusedXApi("api-answer-refused") : { kind: "verified", balanceUsd };
 }

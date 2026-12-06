@@ -119,7 +119,7 @@ const checkRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       XApiSettingsViewSchema,
-      "The settings after Check now asks X about every stored X post at once with its plain lookup, 100 ids a request, and removes the X content of each post X reports deleted, protected, suspended or deactivated. Each request reserves its worst case against the daily check limit and never against the reading limit, and a request that does not fit ends the run with the reason `over-limit` and keeps the removals found before. The `check` part of the answer shows the result.",
+      "The settings after Check now has started a run, or continued the one that stopped on the reason `over-limit`. The run asks X about the stored X posts with its plain lookup, 100 ids a request, for about 20 seconds, and a later tick finishes it when the process stopped. Each request reserves its worst case against the daily check limit and never against the reading limit; a request that does not fit ends the run with the reason `over-limit`, keeps the removals found before, and the next Check now continues after the last post checked. A removed post leaves no author, date, derived data, Topic overview text, open Proposal or ready Export of its Item. The `check.manual` part of the answer shows this run and `check.scheduled` the daily check.",
     ),
   },
 });

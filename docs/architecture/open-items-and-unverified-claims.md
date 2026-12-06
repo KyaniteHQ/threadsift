@@ -190,14 +190,14 @@ Not verified:
 - The worst case of a lookup, 4 posts and 4 users. It counts one referenced post for each of X's 3 reference types, and no run has measured an answer near it.
 - The price of `GET /2/usage/tweets` and `GET /2/usage/credits`. The Instance counts each at 0.20 USD.
 - Whether a request with no answer, a 5xx answer or a 200 of an unknown shape was billed. The Instance counts each at its worst case.
-- The price of a batch compliance job of a whole library. Probe S7 sent 10 ids and the balance did not move, which bounds the price below 0.001 USD an id because the balance moves in 0.01 USD steps. The Instance counts the job at 0.
+- The price of a batch compliance job of a whole library. Probe S7 sent 10 ids and the balance did not move, which bounds the price below 0.001 USD an id because the balance moves in 0.01 USD steps. The Instance reserves that bound for each id before a job starts and counts the measured fall of the balance after it, so the daily check limit holds either way. A billing lag after the second balance read would undercount.
 - That Check now's lookup bills only the posts X still shows. Probe S3 measured one deleted, one protected and one suspended post, each answered 200 with an error entry and no charge. No run has sent 100 ids at once, so the reservation of 100 posts and the refund that follows are not measured.
 - The error entries the lookup answers for the posts of a suspended or deactivated author. Probe S3 saw one suspended post; X's docs name only `resource-not-found` and `not-authorized-for-resource` ([fetchers](fetchers.md#outcomes-and-notes)).
 
 Not built:
 
-- The ids of an Author thread's follow-ups. The thread keeps only their count, so the [daily check](decisions-and-evidence.md#the-daily-check-of-stored-x-posts) cannot report a deleted follow-up, and one goes at the next refresh of its Item.
-- The removal of an open Proposal or a Pin that names an Item the daily check withdrew. The weekly check settles them.
+- The ids of an Author thread's follow-ups for a thread read before `threads.follow_up_ids` existed. They are stored from the next read of the Item on; until then the [daily check](decisions-and-evidence.md#the-daily-check-of-stored-x-posts) cannot report a deleted follow-up of that thread.
+- Copies of a withdrawn post that the Instance cannot reach: an Export the owner already downloaded and the Vault's Git history keep what they held when X removes the post.
 
 ## Ingest pipeline on the Worker
 

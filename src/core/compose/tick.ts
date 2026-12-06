@@ -8,10 +8,12 @@ import { runXCheck } from "../../features/x/core/x-check.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import type { JobPorts } from "../kernel/job-outcome.ts";
 import { SWEEP_TASK } from "../kernel/sweep-claim.ts";
+import { cleanFiles } from "./file-cleanup.ts";
 import { sweep } from "./sweep.ts";
 
 const DEMO_CHECKS: readonly ((ports: JobPorts) => Promise<void>)[] = [
   (ports) => runXCheck(ports, Date.now()),
+  (ports) => cleanFiles(ports),
 ];
 
 const TICK_SPACING_MS = 30_000;

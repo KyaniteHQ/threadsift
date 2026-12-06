@@ -1,0 +1,56 @@
+import { and, eq, sql } from "drizzle-orm";
+
+import type { Database } from "../../../core/kernel/database.ts";
+import { heldBatch } from "../../../core/kernel/restore-hold.ts";
+import { highlights, items, threadComments } from "../../../core/kernel/schema.ts";
+import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { commentPartWrites } from "../../item/core/search.ts";
+
+export type Withdrawn = "withdrawn" | "held";
+
+function listedIds(ids: readonly string[]) {
+  return sql`(select value from json_each(${JSON.stringify(ids)}))`;
+}
+
+export async function droppedReplies(
+  db: Database,
+  itemId: number,
+  replyIds: readonly string[],
+): Promise<Withdrawn> {
+  const remaining = await db
+    .select({ body: threadComments.body })
+    .from(threadComments)
+    .where(
+      and(
+        eq(threadComments.itemId, itemId),
+        eq(threadComments.kept, true),
+        sql`${threadComments.id} not in ${listedIds(replyIds)}`,
+      ),
+    )
+    .orderBy(threadComments.position);
+  const written = await heldBatch(db, [
+    ...STALE.itemChanged(db, eq(items.id, itemId)),
+    db
+      .delete(highlights)
+      .where(
+        and(eq(highlights.itemId, itemId), sql`${highlights.commentId} in ${listedIds(replyIds)}`),
+      ),
+    db
+      .delete(threadComments)
+      .where(
+        and(
+          eq(threadComments.itemId, itemId),
+          eq(threadComments.source, "x"),
+          eq(threadComments.kind, "comment"),
+          sql`${threadComments.id} in ${listedIds(replyIds)}`,
+        ),
+      ),
+    ...commentPartWrites(
+      db,
+      eq(items.id, itemId),
+      remaining.flatMap(({ body }) => (body === null ? [] : [body])),
+    ),
+  ] as const);
+
+  return written === null ? "held" : "withdrawn";
+}

@@ -1,134 +1,40 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
+import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { commentPartWrites } from "../../item/core/search.ts";
+import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
+import { restoreHoldsLibrary, heldBatch } from "../../../core/kernel/restore-hold.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
-import { jsonArrays } from "../../thread/core/thread-rows.ts";
-import { X_ROOT_PREFIX } from "./x-check-ids.ts";
-import type { CheckResult } from "./x-check-wire.ts";
+import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
 import { type WithdrawPorts, withdrawnPost } from "./x-check-withdraw.ts";
+import { type Withdrawn, droppedReplies } from "./x-reply-withdraw.ts";
 
-export interface Applied {
-  readonly removed: number;
-  readonly refreshed: number;
+export type Applied =
+  | { readonly kind: "applied"; readonly removed: number; readonly refreshed: number }
+  | { readonly kind: "held" };
+
+const REFRESH_BATCH_ITEMS = 20;
+
+type Turn<Value> = (value: Value) => Promise<Withdrawn>;
+
+async function inTurn<Value>(values: readonly Value[], each: Turn<Value>): Promise<Withdrawn> {
+  const [first, ...rest] = values;
+
+  if (first === undefined) return "withdrawn";
+
+  return (await each(first)) === "held" ? "held" : inTurn(rest, each);
 }
 
-interface Located {
-  readonly itemId: number;
-  readonly originalUrl: string;
-  readonly normalizedUrl: string;
-}
-
-function idsOf(results: readonly Readonly<CheckResult>[], action: string): readonly string[] {
+function idsOf(results: readonly Readonly<ComplianceResult>[], action: string): readonly string[] {
   return [...new Set(results.flatMap((result) => (result.action === action ? [result.id] : [])))];
 }
 
-function chunksOf(values: readonly string[]): readonly string[] {
-  return jsonArrays(values.map((value) => JSON.stringify(value)));
-}
-
-function listed(json: string) {
-  return sql`(select value from json_each(${json}))`;
-}
-
-async function rootsOf(db: Database, ids: readonly string[]): Promise<readonly Located[]> {
-  const found = await Promise.all(
-    chunksOf(ids.map((id) => `${X_ROOT_PREFIX}${id}`)).map((json) =>
-      db
-        .select({
-          itemId: items.id,
-          originalUrl: items.originalUrl,
-          normalizedUrl: items.normalizedUrl,
-        })
-        .from(items)
-        .where(and(eq(items.source, "x"), sql`${items.normalizedUrl} in ${listed(json)}`)),
-    ),
-  );
-
-  return found.flat();
-}
-
-async function repliesOf(db: Database, ids: readonly string[]) {
-  const found = await Promise.all(
-    chunksOf(ids).map((json) =>
-      db
-        .select({ itemId: threadComments.itemId, kept: threadComments.kept })
-        .from(threadComments)
-        .where(
-          and(
-            eq(threadComments.source, "x"),
-            eq(threadComments.kind, "comment"),
-            sql`${threadComments.id} in ${listed(json)}`,
-          ),
-        ),
-    ),
-  );
-
-  return found.flat();
-}
-
-async function quotingItemsOf(db: Database, ids: readonly string[]): Promise<readonly number[]> {
-  const found = await Promise.all(
-    chunksOf(ids).map((json) =>
-      db
-        .selectDistinct({ itemId: threads.itemId })
-        .from(threads)
-        .innerJoin(sql`json_each(${threads.xAttribution}) as author`, sql`1`)
-        .innerJoin(sql`json_each(author.value, '$.quotes') as quote`, sql`1`)
-        .where(sql`json_extract(quote.value, '$.id') in ${listed(json)}`),
-    ),
-  );
-
-  return found.flat().map(({ itemId }) => itemId);
-}
-
-async function droppedReplies(db: Database, ids: readonly string[]): Promise<number> {
-  const rows = await repliesOf(db, ids);
-  const keptIn = [...new Set(rows.filter(({ kept }) => kept).map(({ itemId }) => itemId))];
-
-  await Promise.all(
-    chunksOf(ids).map((json) =>
-      db
-        .delete(threadComments)
-        .where(
-          and(
-            eq(threadComments.source, "x"),
-            eq(threadComments.kind, "comment"),
-            sql`${threadComments.id} in ${listed(json)}`,
-          ),
-        ),
-    ),
-  );
-
-  for (const itemId of keptIn) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Each Item's search parts are rebuilt from the Kept comments that are left, one Item at a time.
-    const bodies = await db
-      .select({ body: threadComments.body })
-      .from(threadComments)
-      .where(and(eq(threadComments.itemId, itemId), eq(threadComments.kept, true)))
-      .orderBy(threadComments.position);
-
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Each Item's search parts are rebuilt from the Kept comments that are left, one Item at a time.
-    await db.batch([
-      ...STALE.itemChanged(db, eq(items.id, itemId)),
-      ...commentPartWrites(
-        db,
-        eq(items.id, itemId),
-        bodies.flatMap(({ body }) => (body === null ? [] : [body])),
-      ),
-    ] as const);
-  }
-
-  return rows.length;
-}
-
-async function refreshedItems(
+async function refreshedBatch(
   ports: Readonly<WithdrawPorts>,
   itemIds: readonly number[],
-): Promise<number> {
+  now: number,
+): Promise<Withdrawn> {
   const { db } = ports;
   const rows = await db
     .select({
@@ -138,50 +44,110 @@ async function refreshedItems(
     })
     .from(items)
     .where(sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`);
-
-  for (const row of rows) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- A refresh opens one fetch job for each Item and queues it.
-    const [, opened] = await db.batch([
+  const results = await heldBatch(
+    db,
+    rows.flatMap((row) => [
       reopenedFetch(db, eq(items.id, row.itemId), null),
       openingJob(db, {
         kind: "fetch",
         address: row.originalUrl,
         normalizedUrl: row.normalizedUrl,
-        now: Date.now(),
+        now,
       }),
-    ] as const);
+    ]),
+  );
 
-    // oxlint-disable-next-line eslint/no-await-in-loop -- A refresh opens one fetch job for each Item and queues it.
-    await enqueueRows(ports, opened);
-  }
+  if (results === null) return "held";
 
-  return rows.length;
+  await enqueueRows(
+    ports,
+    rows.flatMap((_row, index) => openedRows(results, index * 2 + 1, 1)),
+  );
+
+  return "withdrawn";
+}
+
+async function refreshedItems(
+  ports: Readonly<WithdrawPorts>,
+  itemIds: readonly number[],
+  now: number,
+): Promise<Withdrawn> {
+  if (itemIds.length === 0) return "withdrawn";
+
+  const head = await refreshedBatch(ports, itemIds.slice(0, REFRESH_BATCH_ITEMS), now);
+
+  return head === "held" ? head : refreshedItems(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now);
+}
+
+function repliesByItem(
+  replies: readonly { readonly itemId: number; readonly id: string }[],
+): readonly (readonly [number, readonly string[]])[] {
+  const grouped = Map.groupBy(replies, ({ itemId }) => itemId);
+
+  return [...grouped].map(([itemId, rows]) => [itemId, rows.map(({ id }) => id)] as const);
+}
+
+interface Plan {
+  readonly absent: readonly number[];
+  readonly refetched: readonly number[];
+  readonly dropped: readonly (readonly [number, readonly string[]])[];
+  readonly edited: readonly number[];
+  readonly removed: number;
+}
+
+async function planned(
+  db: Database,
+  results: readonly Readonly<ComplianceResult>[],
+): Promise<Plan> {
+  const deleted = idsOf(results, "delete");
+  const edited = idsOf(results, "rehydrate");
+  const absent = new Set(await rootItemsOf(db, deleted));
+  const replies = (await repliesOf(db, deleted)).filter(({ itemId }) => !absent.has(itemId));
+  const passages = new Set([
+    ...(await quotingItemsOf(db, deleted)),
+    ...(await followingItemsOf(db, deleted)),
+    ...replies.filter(({ kept }) => kept).map(({ itemId }) => itemId),
+  ]);
+  const handled = new Set([...absent, ...passages]);
+  const dropped = repliesByItem(replies.filter(({ itemId }) => !handled.has(itemId)));
+  const changed = new Set([
+    ...(await rootItemsOf(db, edited)),
+    ...(await repliesOf(db, edited)).map(({ itemId }) => itemId),
+    ...(await quotingItemsOf(db, edited)),
+    ...(await followingItemsOf(db, edited)),
+  ]);
+
+  return {
+    absent: [...absent],
+    refetched: [...passages].filter((itemId) => !absent.has(itemId)),
+    dropped,
+    edited: [...changed].filter((itemId) => !handled.has(itemId)),
+    removed: absent.size + passages.size + dropped.reduce((sum, [, ids]) => sum + ids.length, 0),
+  };
 }
 
 export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
-  results: readonly Readonly<CheckResult>[],
+  results: readonly Readonly<ComplianceResult>[],
+  now: number,
 ): Promise<Applied> {
   const { db } = ports;
-  const deleted = idsOf(results, "delete");
-  const edited = idsOf(results, "rehydrate");
-  const gone = new Set((await rootsOf(db, deleted)).map(({ itemId }) => itemId));
 
-  for (const itemId of gone) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Each Item is withdrawn in its own batch, in order.
-    await withdrawnPost(ports, itemId);
-  }
+  if (await restoreHoldsLibrary(db)) return { kind: "held" };
 
-  const changed = new Set([
-    ...(await rootsOf(db, edited)).map(({ itemId }) => itemId),
-    ...(await repliesOf(db, edited)).map(({ itemId }) => itemId),
-    ...(await quotingItemsOf(db, [...deleted, ...edited])),
-  ]);
-  const dropped = await droppedReplies(db, deleted);
-  const refreshed = await refreshedItems(
-    ports,
-    [...changed].filter((itemId) => !gone.has(itemId)),
-  );
+  const plan = await planned(db, results);
+  const outcomes = [
+    await inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
+    await inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
+    await inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
+    await refreshedItems(ports, plan.edited, now),
+  ];
 
-  return { removed: gone.size + dropped, refreshed };
+  return outcomes.includes("held")
+    ? { kind: "held" }
+    : {
+        kind: "applied",
+        removed: plan.removed,
+        refreshed: plan.edited.length + plan.refetched.length,
+      };
 }

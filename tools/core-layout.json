@@ -92,6 +92,7 @@
       "merge-accept.ts",
       "proposal-job.ts",
       "proposal-kinds.ts",
+      "proposal-retire.ts",
       "scheduled-claim.ts",
       "topic-departure.ts",
       "topic-index.ts",

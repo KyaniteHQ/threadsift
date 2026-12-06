@@ -30,7 +30,9 @@ export const X_API_DAY_LIMIT_MICROS = 3_000_000;
 
 export const X_API_CHECK_LIMIT_MICROS = 5_000_000;
 
-const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
+export const X_API_BATCH_ID_MICROS = 1000;
+
+export const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
 
 export const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
 
@@ -105,29 +107,49 @@ export type XApiRefusal = (typeof X_API_REFUSALS)[number];
 
 export const X_CHECK_STATES = ["never", "running", "done", "failed"] as const;
 
+export const X_CHECK_ROW_STATES = ["claimed", "running", "done", "failed"] as const;
+
 export const X_CHECK_TRIGGERS = ["schedule", "manual"] as const;
+
+export const X_CHECK_SLICES = ["all", "old", "recent"] as const;
+
+export type XCheckSlice = (typeof X_CHECK_SLICES)[number];
 
 export const X_CHECK_FAILURES = [
   "over-limit",
   "timed-out",
   "job-failed",
+  "job-conflict",
   "upload-refused",
+  "upload-expired",
+  "download-expired",
+  "download-failed",
+  "result-unreadable",
   ...X_API_REFUSALS,
 ] as const;
 
 export type XCheckFailure = (typeof X_CHECK_FAILURES)[number];
 
-export const XCheckViewSchema = z.object({
+export const XCheckRunViewSchema = z.object({
   state: z.enum(X_CHECK_STATES),
-  trigger: z.enum(X_CHECK_TRIGGERS).nullable(),
   startedAt: WholeCount.nullable(),
   endedAt: WholeCount.nullable(),
+  slice: z.enum(X_CHECK_SLICES),
   ids: WholeCount,
+  looked: WholeCount,
   removed: WholeCount,
   refreshed: WholeCount,
   reason: z.enum(X_CHECK_FAILURES).nullable(),
+});
+
+export type XCheckRunView = z.infer<typeof XCheckRunViewSchema>;
+
+export const XCheckViewSchema = z.object({
+  scheduled: XCheckRunViewSchema,
+  manual: XCheckRunViewSchema,
   storedPosts: WholeCount,
   needMicros: WholeCount,
+  batchNeedMicros: WholeCount,
   spentTodayMicros: WholeCount,
 });
 

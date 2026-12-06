@@ -181,8 +181,10 @@ export function summaryOf(config: Config, folder: string, state: RunState) {
     countedSpend: {
       complete: counted.length === state.sent.length,
       posts: billedPostsOf(total),
-      atTablePricesUsd: usd(costOf({ ...total, usageReads: 0 })),
-      withUsageReadsAssumedUsd: usd(costOf(total)),
+      complianceJobs: total.complianceJobs,
+      atTablePricesUsd: usd(costOf({ ...total, usageReads: 0, complianceJobs: 0 })),
+      withUsageReadsAssumedUsd: usd(costOf({ ...total, complianceJobs: 0 })),
+      withJobsAssumedUsd: usd(costOf(total)),
     },
     chargedForCapsUsd: usd(costOf(totalOf(state.sent.map((item) => item.charged)))),
     measuredSpend: measuredSpendOf(state),

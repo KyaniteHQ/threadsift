@@ -6,6 +6,8 @@ import {
   X_API_DAY_LIMIT_MICROS,
   X_API_ITEM_LIMIT_MICROS,
   X_CHECK_FAILURES,
+  X_CHECK_ROW_STATES,
+  X_CHECK_SLICES,
   X_CHECK_TRIGGERS,
 } from "../contract/x-api-contract.ts";
 import { items } from "./item-tables.ts";
@@ -66,28 +68,62 @@ export const xChecks = sqliteTable(
   "x_checks",
   {
     id: integer("id").primaryKey(),
-    state: text("state", { enum: ["running", "done", "failed"] }).notNull(),
     trigger: text("trigger", { enum: X_CHECK_TRIGGERS }).notNull(),
+    run: text("run").notNull(),
+    state: text("state", { enum: X_CHECK_ROW_STATES }).notNull(),
     jobId: text("job_id"),
     startedAt: integer("started_at").notNull(),
+    touchedAt: integer("touched_at").notNull(),
     endedAt: integer("ended_at"),
+    slice: text("slice", { enum: X_CHECK_SLICES }).notNull().default("all"),
+    bound: text("bound"),
     ids: integer("ids").notNull().default(0),
+    looked: integer("looked").notNull().default(0),
     removed: integer("removed").notNull().default(0),
     refreshed: integer("refreshed").notNull().default(0),
+    cursor: text("cursor"),
+    attempts: integer("attempts").notNull().default(0),
+    reservedMicros: integer("reserved_micros").notNull().default(0),
+    reservedDay: text("reserved_day"),
+    balanceMicros: integer("balance_micros"),
     reason: text("reason", { enum: X_CHECK_FAILURES }),
   },
   (table) => [
     check("x_checks_id", sql`${table.id} in (1, 2)`),
     check("x_checks_trigger", sql`(${table.trigger} = 'manual') = (${table.id} = 2)`),
-    check("x_checks_state", sql`${table.state} in ('running', 'done', 'failed')`),
+    check("x_checks_state", sql`${table.state} in (${listed(X_CHECK_ROW_STATES)})`),
+    check(
+      "x_checks_slice",
+      sql`${table.slice} in (${listed(X_CHECK_SLICES)}) and (${table.slice} = 'all') = (${table.bound} is null)`,
+    ),
     check(
       "x_checks_reason",
       sql`${table.reason} is null or ${table.reason} in (${listed(X_CHECK_FAILURES)})`,
     ),
     check(
+      "x_checks_claimed",
+      sql`${table.state} <> 'claimed' or (${table.trigger} = 'schedule' and ${table.jobId} is null and ${table.endedAt} is null)`,
+    ),
+    check(
       "x_checks_running",
-      sql`(${table.state} = 'running') = (${table.jobId} is not null and ${table.endedAt} is null)`,
+      sql`${table.state} <> 'running' or (${table.endedAt} is null and (${table.trigger} = 'manual') = (${table.jobId} is null))`,
+    ),
+    check(
+      "x_checks_ended",
+      sql`(${table.state} in ('done', 'failed')) = (${table.endedAt} is not null)`,
     ),
     check("x_checks_failed", sql`(${table.state} = 'failed') = (${table.reason} is not null)`),
+    check(
+      "x_checks_manual",
+      sql`${table.trigger} = 'schedule' or (${table.jobId} is null and ${table.slice} = 'all' and ${table.reservedMicros} = 0)`,
+    ),
+    check(
+      "x_checks_counts",
+      sql`${table.ids} >= 0 and ${table.looked} >= 0 and ${table.removed} >= 0 and ${table.refreshed} >= 0 and ${table.attempts} >= 0 and ${table.reservedMicros} >= 0`,
+    ),
+    check(
+      "x_checks_reservation",
+      sql`${table.reservedMicros} = 0 or ${table.reservedDay} is not null`,
+    ),
   ],
 );

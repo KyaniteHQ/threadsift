@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fa25ae55-d4b5-422c-a604-18af1f824e50",
+  "id": "08fd63c3-4a5f-453f-af0a-72fa512f5722",
   "prevId": "547d7347-7759-4956-ab10-0edda07a4293",
   "tables": {
     "agent_tokens": {
@@ -3485,6 +3485,13 @@
           "autoincrement": false,
           "default": 0
         },
+        "follow_up_ids": {
+          "name": "follow_up_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "x_attribution": {
           "name": "x_attribution",
           "type": "text",
@@ -4136,15 +4143,22 @@
           "notNull": true,
           "autoincrement": false
         },
-        "state": {
-          "name": "state",
+        "trigger": {
+          "name": "trigger",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "trigger": {
-          "name": "trigger",
+        "run": {
+          "name": "run",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -4164,6 +4178,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "touched_at": {
+          "name": "touched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "ended_at": {
           "name": "ended_at",
           "type": "integer",
@@ -4171,8 +4192,31 @@
           "notNull": false,
           "autoincrement": false
         },
+        "slice": {
+          "name": "slice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'all'"
+        },
+        "bound": {
+          "name": "bound",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "ids": {
           "name": "ids",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "looked": {
+          "name": "looked",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -4194,6 +4238,43 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "reserved_micros": {
+          "name": "reserved_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "reserved_day": {
+          "name": "reserved_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "balance_micros": {
+          "name": "balance_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "reason": {
           "name": "reason",
@@ -4218,19 +4299,43 @@
         },
         "x_checks_state": {
           "name": "x_checks_state",
-          "value": "\"x_checks\".\"state\" in ('running', 'done', 'failed')"
+          "value": "\"x_checks\".\"state\" in ('claimed', 'running', 'done', 'failed')"
+        },
+        "x_checks_slice": {
+          "name": "x_checks_slice",
+          "value": "\"x_checks\".\"slice\" in ('all', 'old', 'recent') and (\"x_checks\".\"slice\" = 'all') = (\"x_checks\".\"bound\" is null)"
         },
         "x_checks_reason": {
           "name": "x_checks_reason",
-          "value": "\"x_checks\".\"reason\" is null or \"x_checks\".\"reason\" in ('over-limit', 'timed-out', 'job-failed', 'upload-refused', 'secret-missing', 'not-configured', 'api-key-rejected', 'api-not-enrolled', 'api-ip-blocked', 'api-out-of-credits', 'api-rate-limited', 'api-refused', 'api-unreachable', 'api-answer-refused')"
+          "value": "\"x_checks\".\"reason\" is null or \"x_checks\".\"reason\" in ('over-limit', 'timed-out', 'job-failed', 'job-conflict', 'upload-refused', 'upload-expired', 'download-expired', 'download-failed', 'result-unreadable', 'secret-missing', 'not-configured', 'api-key-rejected', 'api-not-enrolled', 'api-ip-blocked', 'api-out-of-credits', 'api-rate-limited', 'api-refused', 'api-unreachable', 'api-answer-refused')"
+        },
+        "x_checks_claimed": {
+          "name": "x_checks_claimed",
+          "value": "\"x_checks\".\"state\" <> 'claimed' or (\"x_checks\".\"trigger\" = 'schedule' and \"x_checks\".\"job_id\" is null and \"x_checks\".\"ended_at\" is null)"
         },
         "x_checks_running": {
           "name": "x_checks_running",
-          "value": "(\"x_checks\".\"state\" = 'running') = (\"x_checks\".\"job_id\" is not null and \"x_checks\".\"ended_at\" is null)"
+          "value": "\"x_checks\".\"state\" <> 'running' or (\"x_checks\".\"ended_at\" is null and (\"x_checks\".\"trigger\" = 'manual') = (\"x_checks\".\"job_id\" is null))"
+        },
+        "x_checks_ended": {
+          "name": "x_checks_ended",
+          "value": "(\"x_checks\".\"state\" in ('done', 'failed')) = (\"x_checks\".\"ended_at\" is not null)"
         },
         "x_checks_failed": {
           "name": "x_checks_failed",
           "value": "(\"x_checks\".\"state\" = 'failed') = (\"x_checks\".\"reason\" is not null)"
+        },
+        "x_checks_manual": {
+          "name": "x_checks_manual",
+          "value": "\"x_checks\".\"trigger\" = 'schedule' or (\"x_checks\".\"job_id\" is null and \"x_checks\".\"slice\" = 'all' and \"x_checks\".\"reserved_micros\" = 0)"
+        },
+        "x_checks_counts": {
+          "name": "x_checks_counts",
+          "value": "\"x_checks\".\"ids\" >= 0 and \"x_checks\".\"looked\" >= 0 and \"x_checks\".\"removed\" >= 0 and \"x_checks\".\"refreshed\" >= 0 and \"x_checks\".\"attempts\" >= 0 and \"x_checks\".\"reserved_micros\" >= 0"
+        },
+        "x_checks_reservation": {
+          "name": "x_checks_reservation",
+          "value": "\"x_checks\".\"reserved_micros\" = 0 or \"x_checks\".\"reserved_day\" is not null"
         }
       }
     },

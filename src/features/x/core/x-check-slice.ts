@@ -1,0 +1,38 @@
+import { DAY_MS, HOUR_MS } from "../../../core/contract/time-units.ts";
+import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
+import { EVERY_ID, type IdScope, snowflakeBefore } from "./x-check-ids.ts";
+import { CLAIM_STALE_MS, type CheckRow } from "./x-check-state.ts";
+
+const RETRY_AFTER_FAILURE_MS = HOUR_MS;
+
+const OLD_POST_AGE_MS = 365 * DAY_MS;
+
+const SPLITTING_FAILURES = new Set<XCheckFailure>(["job-failed", "timed-out"]);
+
+export function scopeAfter(previous: Readonly<CheckRow> | undefined, now: number): IdScope {
+  if (previous === undefined) return EVERY_ID;
+
+  if (previous.state === "failed") {
+    return previous.slice === "all" &&
+      previous.reason !== null &&
+      SPLITTING_FAILURES.has(previous.reason)
+      ? { slice: "old", bound: snowflakeBefore(now - OLD_POST_AGE_MS) }
+      : { slice: previous.slice, bound: previous.bound };
+  }
+
+  return previous.state === "done" && previous.slice === "old"
+    ? { slice: "recent", bound: previous.bound }
+    : EVERY_ID;
+}
+
+export function due(row: Readonly<CheckRow> | undefined, now: number): boolean {
+  if (row === undefined) return true;
+
+  if (row.state === "running") return false;
+
+  if (row.state === "claimed") return row.touchedAt < now - CLAIM_STALE_MS;
+
+  if (row.state === "failed") return (row.endedAt ?? 0) <= now - RETRY_AFTER_FAILURE_MS;
+
+  return row.slice === "old" || row.startedAt < Math.floor(now / DAY_MS) * DAY_MS;
+}

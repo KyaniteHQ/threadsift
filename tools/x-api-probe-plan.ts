@@ -1,3 +1,4 @@
+import { X_API_POST_MICROS, type XApiLimits } from "../src/core/contract/x-api-contract.ts";
 import {
   ASSUMED,
   type Counts,
@@ -195,10 +196,14 @@ export const APP_READ = {
   S5: { target: "worker", itemLimitMicros: 100_000 },
 } as const;
 
-export function appLimitsOf(probe: "S4" | "S5") {
+export function appLimitsOf(probe: "S4" | "S5"): XApiLimits {
   const { itemLimitMicros } = APP_READ[probe];
 
-  return { itemLimitMicros, dayLimitMicros: itemLimitMicros + ASSUMED.usageReadMicros };
+  return {
+    itemLimitMicros,
+    dayLimitMicros: itemLimitMicros + ASSUMED.usageReadMicros,
+    checkLimitMicros: X_API_POST_MICROS,
+  };
 }
 
 function appRead(probe: "S4" | "S5", postId: string): PlannedRequest {

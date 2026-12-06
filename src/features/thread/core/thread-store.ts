@@ -72,10 +72,14 @@ function headerInsert(
     linkedUrl,
     postLink,
     followUps,
+    followUpIds,
     xApiRead,
     authors,
   }: Readonly<
-    Pick<StoredThread, "reported" | "linkedUrl" | "postLink" | "followUps" | "xApiRead" | "authors">
+    Pick<
+      StoredThread,
+      "reported" | "linkedUrl" | "postLink" | "followUps" | "followUpIds" | "xApiRead" | "authors"
+    >
   >,
   archivedAt: number | null,
   images: readonly { readonly sourceUrl: string; readonly fileKey: string | null }[],
@@ -92,6 +96,11 @@ function headerInsert(
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
         followUps: sql<number>`${followUps ?? 0}`.as("follow_ups"),
+        followUpIds: sql<
+          readonly string[] | null
+        >`${sql.param(followUpIds === undefined || followUpIds.length === 0 ? null : followUpIds, threads.followUpIds)}`.as(
+          "follow_up_ids",
+        ),
         xAttribution: sql<typeof attribution>`${sql.param(attribution, threads.xAttribution)}`.as(
           "x_attribution",
         ),

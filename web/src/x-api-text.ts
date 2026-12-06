@@ -36,15 +36,23 @@ export const X_API_TEXT = {
   checkSpend:
     "The daily check has its own limit of {check} per UTC day, and {spent} is counted today. Together, the reading and check limits are {total}, the most this instance can spend on X in a UTC day.",
   checkHelp:
-    "The daily check removes what X deleted, protected, suspended or deactivated, leaving link-only items, and reads edited posts again; the check itself is free and can take about half an hour. Check now finds removals at once, doesn’t find edited posts, and costs {price} for each stored post X still shows and nothing for a removed post. Both count against one daily check limit per UTC day, apart from the reading limit.",
+    "Once a UTC day, the daily check removes stored posts that X deleted, protected, suspended or deactivated, leaving each as a link-only item, and reads edited posts again. It reserves {batchPrice} for each stored post before starting, then counts only what X billed from your X credit. Check now applies the same removals while you wait, finds no edits and costs {price} for each post X still shows. Both checks count against one daily check limit per UTC day, apart from the reading limit.",
   checkNow: "Check now",
   checkingNow: "Checking…",
-  checkNeed: "With {posts} stored X posts, Check now costs at most {need}.",
-  checkNever: "No check has run yet.",
-  checkRunning: "A check is running, and X hasn’t finished yet.",
-  checkDone:
-    "The last check ended at {when}: {ids} checked, {removed} removed, {refreshed} read again.",
-  checkFailed: "The last check at {when} didn’t finish. {reason}",
+  checkNeed:
+    "Stored posts: {posts}; the daily check reserves {batchNeed}, and Check now costs at most {need}.",
+  dailyLabel: "Daily check",
+  stateNever: "Not run yet",
+  stateRunning: "Waiting for X to finish.",
+  stateProgress: "Checked {looked} of {ids} so far.",
+  stateDone: "Finished {when}: {ids} checked, {removed} removed, {refreshed} refreshed.",
+  stateFailed: "Stopped {when}. {reason}",
+  partOld:
+    "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts older than a year.",
+  partRecent:
+    "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts newer than a year.",
+  retryHourly: "The daily check tries again within the hour.",
+  nowRunning: "Check now is already running.",
   checkNoToken: "Check now needs a saved Bearer token that Threadsift can read.",
   itemLimit: "Per-item limit (USD)",
   dayLimit: "UTC day limit (USD)",
@@ -136,20 +144,25 @@ export const VERIFY_REFUSALS = {
 
 export const CHECK_REASONS = {
   "over-limit":
-    "The check stopped because the daily check limit has no room left today; results for posts already checked are kept. Wait until the next UTC day, or raise the daily check limit.",
-  "timed-out": "X didn’t complete the check in time. The next check starts within the hour.",
-  "job-failed": "X ended the check without a result. The next check starts within the hour.",
-  "upload-refused": "X refused the list of post ids. The next check starts within the hour.",
-  "api-rate-limited": "X is limiting requests. The next check starts within the hour.",
-  "api-answer-refused":
-    "Threadsift couldn’t read X’s answer. The next check starts within the hour.",
+    "The daily check limit has no room left, so raise it or wait for the next UTC day. Check now continues after the last post it checked.",
+  "timed-out": "X didn’t finish the daily check in time.",
+  "job-failed": "X ended the check without a result.",
+  "job-conflict":
+    "X reported a check already running, but Threadsift couldn’t find one of its own.",
+  "upload-refused": "X refused the list of post IDs.",
+  "upload-expired": "The time to send the list of post ids to X ran out.",
+  "download-expired": "The time to fetch X’s result ran out, so the result is lost.",
+  "download-failed": "Threadsift couldn’t fetch X’s result after several tries.",
+  "result-unreadable": "X’s result had lines Threadsift couldn’t read, so it applied no changes.",
+  "api-rate-limited": "X is limiting requests.",
+  "api-answer-refused": "Threadsift couldn’t read X’s answer.",
   "secret-missing": VERIFY_REFUSALS["secret-missing"],
   "not-configured": VERIFY_REFUSALS["not-configured"],
   "api-key-rejected": VERIFY_REFUSALS["api-key-rejected"],
   "api-not-enrolled": VERIFY_REFUSALS["api-not-enrolled"],
   "api-ip-blocked": VERIFY_REFUSALS["api-ip-blocked"],
   "api-out-of-credits": VERIFY_REFUSALS["api-out-of-credits"],
-  "api-refused": VERIFY_REFUSALS["api-refused"],
+  "api-refused": "X refused a request. Check your developer app’s access in X’s developer console.",
   "api-unreachable": VERIFY_REFUSALS["api-unreachable"],
 } as const satisfies Readonly<Record<XCheckFailure, string>>;
 
