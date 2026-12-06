@@ -10,6 +10,7 @@ import {
   DOC_PATHS,
   LOCAL_COMMANDS,
   ROUTINE_PATHS,
+  SETUP_SKILL_PATH,
   SKILL_PATH,
   WITHOUT_STATUS,
   bookmarkWordsOf,
@@ -74,12 +75,20 @@ describe("the Threadsift bot files say only what the script, the API and the sch
 
   after(() => instance.close());
 
-  it("has one skill, named threadsift, with a description that fits the limit", () => {
+  it("has the skill threadsift and the setup skill threadsift-setup, each with a description that fits the limit", () => {
     const { name, description = "" } = frontmatterOf(skill.text);
+    const setup = frontmatterOf(botFile(SETUP_SKILL_PATH).text);
 
-    assert.deepEqual(readdirSync(join(import.meta.dirname, "..", "bot", "skills")), ["threadsift"]);
+    assert.deepEqual(readdirSync(join(import.meta.dirname, "..", "bot", "skills")), [
+      "threadsift",
+      "threadsift-setup",
+    ]);
     assert.equal(name, "threadsift");
-    assert.ok(description.length > 0 && description.length <= DESCRIPTION_MAX);
+    assert.equal(setup["name"], "threadsift-setup");
+
+    for (const text of [description, setup["description"] ?? ""]) {
+      assert.ok(text.length > 0 && text.length <= DESCRIPTION_MAX);
+    }
   });
 
   it("sends from the script only to routes the OpenAPI document has and prints a word for every status of each", () => {

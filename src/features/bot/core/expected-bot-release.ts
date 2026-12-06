@@ -1,4 +1,4 @@
 export const EXPECTED_BOT_RELEASE = {
-  tag: "bot-v18",
-  manifestSha256: "8d7438f82cf1289f308e4546d7734c13ba2b29fba262a261945c791e7e65bfb7",
+  tag: "bot-v19",
+  manifestSha256: "1593a1426a898ca65fabad5c6482056a22436254612973836d83a192540036f6",
 } as const;

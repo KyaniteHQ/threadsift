@@ -38,6 +38,8 @@ export const botFile = (path: string): BotFile => ({
 
 export const SKILL_PATH = join("skills", "threadsift", "SKILL.md");
 
+export const SETUP_SKILL_PATH = join("skills", "threadsift-setup", "SKILL.md");
+
 export const ROUTINE_PATHS = [
   join("routines", "threadsift-webhook.md"),
   join("routines", "threadsift-bookmarks.md"),
@@ -45,6 +47,7 @@ export const ROUTINE_PATHS = [
 
 export const DOC_PATHS = [
   SKILL_PATH,
+  SETUP_SKILL_PATH,
   "README.md",
   "setup.md",
   "update.md",

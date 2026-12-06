@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## bot-v19
+
+- The template’s getting-started skill is now `threadsift-setup`, a small skill that installs the pinned release, saves the full skill from it as the library skill `threadsift`, and then follows `setup.md`. Before, the template carried the full skill under the name `threadsift`, which a routine run could not load and which the library would not take as a saved copy, so every webhook task of a bot added from the template failed while the connection test passed.
+- Setup checks that the skill `threadsift` is saved in the bot’s library before it creates the routines, and saves the skill from the release when it is not.
+
 ## bot-v18
 
 - Setup says that the template carries no routine and that it creates `threadsift-webhook` and `threadsift-bookmarks` itself.

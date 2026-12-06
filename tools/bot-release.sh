@@ -4,6 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 bot="$root/bot"
 skill="$bot/skills/threadsift/SKILL.md"
+setup_skill="$bot/skills/threadsift-setup/SKILL.md"
 sums="$bot/SHA256SUMS"
 manifest="$bot/RELEASE.sha256"
 expected="$root/src/features/bot/core/expected-bot-release.ts"
@@ -65,6 +66,21 @@ numbered() {
 
 pinned() {
   grep -o "$1=[^ ;]*" "$skill" | head -n 1 | cut -d= -f2
+}
+
+setup_pins() {
+  printf 'TAG=%s SUMS_SHA256=%s SKILL_SHA256=%s' "$(pinned TAG)" "$(pinned SUMS_SHA256)" "$(digest_of < "$skill")"
+}
+
+setup_pinned() {
+  grep -o 'TAG=[^ ;]* SUMS_SHA256=[^ ;]* SKILL_SHA256=[^ ;]*' "$setup_skill" | head -n 1
+}
+
+setup_pin() {
+  local pins
+  pins="$(setup_pins)"
+  [[ -n "$(setup_pinned)" ]] || { echo "the setup skill has no pin line of the form TAG=... SUMS_SHA256=... SKILL_SHA256=..." >&2; return 1; }
+  sed -E -i "s/TAG=[^ ;]+ SUMS_SHA256=[^ ;]+ SKILL_SHA256=[^ ;]+/$pins/" "$setup_skill"
 }
 
 sums_hash() {
@@ -137,6 +153,7 @@ case "$mode" in
     fi
     computed_sums > "$sums"
     pin "$(pinned TAG)" "$(sums_hash)"
+    setup_pin
     manifest_written
     expected_written
     ;;
@@ -146,6 +163,7 @@ case "$mode" in
     echo "$version" > "$bot/VERSION"
     computed_sums > "$sums"
     pin "bot-v$version" "$(sums_hash)"
+    setup_pin
     sed -E -i "s/^## Unreleased$/## Unreleased\n\n## bot-v$version/" "$bot/CHANGELOG.md"
     manifest_written
     expected_written
@@ -164,6 +182,7 @@ case "$mode" in
       [[ "$(sums_at "$commit" | digest_of)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
       [[ "$(manifest_hash_at "$commit")" == "$(manifest_hash)" ]] || { echo "a released file changed after $tag, so no bot can install it; run tools/bot-release.sh release" >&2; exit 1; }
     fi
+    [[ "$(setup_pinned)" == "$(setup_pins)" ]] || { echo "the setup skill pins another release or another skill hash than SKILL.md; run tools/bot-release.sh" >&2; exit 1; }
     [[ "$(computed_manifest_hash)" == "$(manifest_hash)" ]] || { echo "bot/RELEASE.sha256 does not match the released files of bot/; run tools/bot-release.sh" >&2; exit 1; }
     [[ -f "$expected" && "$(expected_module)" == "$(< "$expected")" ]] || { echo "the bot release the Instance expects is not the tag and hashes of bot/; run tools/bot-release.sh" >&2; exit 1; }
     ;;
