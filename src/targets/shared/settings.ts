@@ -7,6 +7,7 @@ const SETTING_NAMES = [
   "THREADSIFT_SECRET_KEY",
   "THREADSIFT_PUBLIC_ORIGIN",
   "THREADSIFT_X_API_ORIGIN",
+  "THREADSIFT_BOT_RELEASE_ORIGIN",
   "THREADSIFT_OPENROUTER_MAX_PRICE_ZERO",
 ] as const;
 
@@ -24,6 +25,7 @@ export interface Settings {
   readonly resetCode: string | undefined;
   readonly publicOrigin: string | undefined;
   readonly xApiOrigin: string | undefined;
+  readonly botReleaseOrigin: string | undefined;
   readonly secretKey: string | undefined;
   readonly zeroOpenRouterPrice: boolean;
 }
@@ -44,6 +46,7 @@ export function settingsOf(variables: SettingVariables): Settings {
     resetCode: variables.PASSWORD_RESET_CODE,
     publicOrigin: variables.THREADSIFT_PUBLIC_ORIGIN,
     xApiOrigin: variables.THREADSIFT_X_API_ORIGIN,
+    botReleaseOrigin: variables.THREADSIFT_BOT_RELEASE_ORIGIN,
     secretKey: variables.THREADSIFT_SECRET_KEY,
     zeroOpenRouterPrice,
   };

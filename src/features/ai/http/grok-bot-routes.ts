@@ -6,10 +6,12 @@ import { groupedNumber } from "../../../core/contract/format.ts";
 import {
   GrokBotInUseSchema,
   GrokBotInputSchema,
+  GrokBotAddressSchema,
   GrokBotSaveResponseSchema,
   GrokBotTaskTestSchema,
   GrokBotTestSchema,
   GrokBotViewSchema,
+  GROK_BOT_IN_FLIGHT,
   GROK_BOT_IN_USE,
   KEY_NEEDED,
   VERIFY_WAIT_MS,
@@ -111,9 +113,27 @@ const taskTestRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       GrokBotTaskTestSchema,
-      `What one test task got back. The Instance sends the bot the verification Digest task through the saved address and key, and waits up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds for its answer. \`ok\` means the bot answered with a readable Digest. \`wrong-key\` (401 or 403), \`unreachable\` (any other refused or failed send), \`timeout\` (the bot took the task and sent no answer in time, or the send timed out), \`refused\` (the saved address fails the address rule), \`not-configured\`, \`secret-missing\`, \`busy\` (the bot already holds 10 unanswered tasks) and \`bad-answer\` (an answer that is not a readable Digest) say why not. The test costs the bot one run and calls no model of this Instance.`,
+      `What one test task got back. The Instance sends the bot the verification Digest task through the saved address and key, and waits up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds for its answer. \`ok\` means the bot answered with a readable Digest. \`wrong-key\` (401 or 403), \`unreachable\` (any other refused or failed send), \`send-timeout\` (the send ran out of time before the bot took the task), \`timeout\` (the bot took the task and posted no answer in time), \`refused\` (the saved address fails the address rule), \`not-configured\`, \`secret-missing\`, \`busy\` (the bot already holds ${String(GROK_BOT_IN_FLIGHT)} unanswered tasks, so none was sent), \`bot-error\` (the bot took the task and reported an error) and \`bad-answer\` (the bot's answer was not a readable Digest) say why not. The test costs the bot one run and calls no model of this Instance.`,
     ),
     503: restoringResponse("no test task is sent."),
+  },
+});
+
+function publicHttpsOrigin(origin: string | null): string | null {
+  return origin !== null && new URL(origin).protocol === "https:" ? origin : null;
+}
+
+const addressRoute = createRoute({
+  method: "get",
+  path: "/api/settings/grok-bot/address",
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  responses: {
+    ...accessRefusals(OWNER),
+    200: jsonBody(
+      GrokBotAddressSchema,
+      "The public https address that this Instance's own settings name, or null when none is set or the one set is not an https address. The Threadsift bot reaches the Instance only at a public https address.",
+    ),
   },
 });
 
@@ -147,6 +167,9 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
   });
   app.openapi(testRoute, async (c) =>
     c.json({ result: await pingGrokBot(ports, c.req.raw.signal) }, 200),
+  );
+  app.openapi(addressRoute, (c) =>
+    c.json({ publicOrigin: publicHttpsOrigin(ports.config.publicOrigin) }, 200),
   );
   app.openapi(taskTestRoute, async (c) => {
     const tested = await testGrokBotTask(ports, c.req.raw.signal);

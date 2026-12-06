@@ -1,7 +1,11 @@
 import { LOOPBACK_HOSTNAMES } from "../../core/contract/addresses.ts";
+import { BOT_RELEASE_ORIGIN } from "../../core/contract/bot-install-contract.ts";
 import { X_API_ORIGIN } from "../../core/contract/x-api-contract.ts";
 
-type OriginVariable = "THREADSIFT_PUBLIC_ORIGIN" | "THREADSIFT_X_API_ORIGIN";
+type OriginVariable =
+  | "THREADSIFT_PUBLIC_ORIGIN"
+  | "THREADSIFT_X_API_ORIGIN"
+  | "THREADSIFT_BOT_RELEASE_ORIGIN";
 
 class OriginInvalid extends Error {
   constructor(variable: OriginVariable) {
@@ -33,6 +37,12 @@ function originOf(configured: string, variable: OriginVariable): string {
 
 export function publicOriginOf(configured: string | undefined): string | null {
   return configured === undefined ? null : originOf(configured, "THREADSIFT_PUBLIC_ORIGIN");
+}
+
+export function botReleaseOriginOf(configured: string | undefined): string {
+  return configured === undefined
+    ? BOT_RELEASE_ORIGIN
+    : originOf(configured, "THREADSIFT_BOT_RELEASE_ORIGIN");
 }
 
 export function xApiOriginOf(configured: string | undefined): string {

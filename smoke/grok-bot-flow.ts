@@ -6,7 +6,8 @@ import {
 } from "../src/core/contract/grok-bot-contract.ts";
 import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
-import { expectFitsPhone, openInstanceSettings } from "./screen-checks.ts";
+import { BOT_SETUP_NAME } from "../web/src/text.ts";
+import { expectFitsPhone, openInstanceSettings, openOwnerMenu } from "./screen-checks.ts";
 import { expectCurrentSection } from "./settings-rail-flow.ts";
 
 const ADDRESS = "https://api2.cursor.sh/automations/webhook/00000000-0000-4000-8000-000000000000";
@@ -85,10 +86,10 @@ export async function grokBotFlow(page: Page): Promise<void> {
 }
 
 async function botSetupFlow(page: Page): Promise<void> {
-  await section(page).getByRole("link", { name: BOT_SETUP_TEXT.settingsLink }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: BOT_SETUP_TEXT.pageTitle }),
-  ).toBeVisible();
+  await section(page).getByRole("link", { name: GROK_BOT_TEXT.settingsLink }).click();
+  await expect(page.getByRole("heading", { level: 1, name: BOT_SETUP_NAME })).toBeVisible();
+  await openOwnerMenu(page);
+  await page.getByRole("dialog").getByRole("link", { name: BOT_SETUP_NAME, exact: true }).click();
   await expect(page.getByRole("link", { name: BOT_SETUP_TEXT.templateOpen })).toHaveAttribute(
     "href",
     THREADSIFT_BOT_TEMPLATE_URL,
@@ -97,6 +98,6 @@ async function botSetupFlow(page: Page): Promise<void> {
   await expect(page.getByLabel(GROK_BOT_TEXT.addressLabel)).toHaveValue("");
   const send = page.getByRole("button", { name: BOT_SETUP_TEXT.sendTask, exact: true });
   await expect(send).toHaveAttribute("aria-disabled", "true");
-  await expect(send).toHaveAccessibleDescription(BOT_SETUP_TEXT.taskUnavailable);
+  await expect(send).toHaveAccessibleDescription(GROK_BOT_TEXT.resultNotConfigured);
   await expectFitsPhone(page);
 }

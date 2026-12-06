@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useCallback, useId, useState } from "react";
 
 import {
   type GrokBotView,
@@ -7,11 +7,12 @@ import {
 } from "../../src/core/contract/grok-bot-contract.ts";
 import { Alert } from "./Alert.tsx";
 import { BOT_SETUP_TEXT, ROUTINE_NOTES } from "./bot-setup-text.ts";
+import type { BotSetupLoad } from "./BotSetupPage.tsx";
 import { BotSetupTask } from "./BotSetupTask.tsx";
 import { BotSetupToken } from "./BotSetupToken.tsx";
+import { BotSetupWebhook } from "./BotSetupWebhook.tsx";
 import { Command } from "./Command.tsx";
 import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
-import { GrokBotWebhookForm } from "./GrokBotSection.tsx";
 import type { Loaded } from "./settings-load-types.ts";
 import { useLoaded } from "./use-settings-load.ts";
 
@@ -55,38 +56,68 @@ function AddStep() {
   );
 }
 
-function AddressStep() {
+function Address({ address }: Readonly<{ address: Loaded<string | null> }>) {
+  if (address.kind === "failed") return <Alert text={GROK_BOT_TEXT.loadFailed} />;
+
+  if (address.view === null) return <p>{BOT_SETUP_TEXT.addressMissing}</p>;
+
+  return (
+    <>
+      <p className="label">{BOT_SETUP_TEXT.addressLabel}</p>
+      <Command text={address.view} />
+      <p className="fld-help">{BOT_SETUP_TEXT.addressHelp}</p>
+    </>
+  );
+}
+
+function AddressStep({ address }: Readonly<{ address: Loaded<string | null> }>) {
   return (
     <Step title={BOT_SETUP_TEXT.step2Title}>
       <p>{BOT_SETUP_TEXT.step2Body}</p>
-      <p className="label">{BOT_SETUP_TEXT.addressLabel}</p>
-      <Command text={window.location.origin} />
-      <p className="fld-help">{BOT_SETUP_TEXT.addressHelp}</p>
+      <Address address={address} />
       <BotSetupToken />
     </Step>
   );
 }
 
-export function BotSetupSteps({ initial }: Readonly<{ initial: Loaded<GrokBotView> }>) {
-  const { loaded, ready } = useLoaded(initial);
+function WebhookStep({
+  loaded,
+  saved,
+}: Readonly<{ loaded: Loaded<GrokBotView>; saved: (view: GrokBotView) => void }>) {
+  return (
+    <Step title={BOT_SETUP_TEXT.step3Title}>
+      <p>{BOT_SETUP_TEXT.step3Body}</p>
+      {loaded.kind === "ready" ? (
+        <BotSetupWebhook view={loaded.view} changed={saved} />
+      ) : (
+        <Alert text={GROK_BOT_TEXT.loadFailed} />
+      )}
+    </Step>
+  );
+}
+
+export function BotSetupSteps({ initial }: Readonly<{ initial: BotSetupLoad }>) {
+  const { loaded, ready } = useLoaded(initial.view);
+  const [revision, setRevision] = useState(0);
+
+  const saved = useCallback(
+    (view: GrokBotView) => {
+      ready(view);
+      setRevision((current) => current + 1);
+    },
+    [ready],
+  );
 
   return (
     <>
       <p className="fld-help">{BOT_SETUP_TEXT.pageIntro}</p>
       <ol className="bs-steps" role="list">
         <AddStep />
-        <AddressStep />
-        <Step title={BOT_SETUP_TEXT.step3Title}>
-          <p>{BOT_SETUP_TEXT.step3Body}</p>
-          {loaded.kind === "ready" ? (
-            <GrokBotWebhookForm view={loaded.view} changed={ready} only="save" />
-          ) : (
-            <Alert text={GROK_BOT_TEXT.loadFailed} />
-          )}
-        </Step>
+        <AddressStep address={initial.address} />
+        <WebhookStep loaded={loaded} saved={saved} />
         <Step title={BOT_SETUP_TEXT.step4Title}>
           <p>{BOT_SETUP_TEXT.step4Body}</p>
-          <BotSetupTask view={loaded.kind === "ready" ? loaded.view : null} />
+          <BotSetupTask key={revision} view={loaded.kind === "ready" ? loaded.view : null} />
         </Step>
       </ol>
     </>

@@ -172,6 +172,7 @@ export const PAGES_NAV_LABEL = "Main pages";
 export const MENU_LABEL = "Menu";
 export const WORDMARK_LINK_LABEL = "Threadsift, Library";
 export const INSTANCE_LABEL = "Instance";
+export const BOT_SETUP_NAME = "Bot setup";
 
 const SIGNED_IN_LINE = "Signed in to {host}";
 

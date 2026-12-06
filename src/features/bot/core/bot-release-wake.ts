@@ -11,8 +11,8 @@ import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
 import { scheduledRuns, threadsiftBot } from "../../../core/kernel/schema.ts";
-import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
 import { releaseDispatch } from "./bot-release-dispatch.ts";
+import { botReachesRelease } from "./bot-release-ready.ts";
 import { sendVerificationDigest, VERIFY_START } from "./bot-verify-task.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 
@@ -51,7 +51,7 @@ async function checkRelease(ports: JobPorts): Promise<void> {
     await db.insert(scheduledRuns).values({ task: OBSERVED, lastRunAt: now }).onConflictDoNothing();
   }
   if (check?.send !== 1) return;
-  if ((await grokBotConnection(ports)).kind !== "ready") return;
+  if (!(await botReachesRelease(ports))) return;
 
   await dispatch.supersede(holds);
   await sendVerificationDigest(ports, { ...VERIFY_START, context: CONTEXT, holds });

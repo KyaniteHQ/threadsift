@@ -61,7 +61,7 @@ The public Grok Bot template that saves links from chat, syncs X bookmarks and a
 _Avoid_: Grok integration, assistant
 
 **Bot setup**:
-The page at `/bot-setup` that connects the Threadsift bot to an Instance in 4 steps: the template address, the Instance address and an agent token, the saved webhook, and a test task. The test task is one Digest task sent through the saved webhook; it passes only when the bot posts back a readable Digest.
+The page at `/bot-setup` that connects the Threadsift bot to an Instance in 4 steps: the template address, the Instance's public address and an agent token, the saved webhook, and a test task. The bot's chat sends the owner to steps 2 to 4. The test task is one Digest task sent through the saved webhook; it passes only when the bot posts back a readable Digest.
 _Avoid_: Bot wizard, onboarding, integration page
 
 **Digest**:

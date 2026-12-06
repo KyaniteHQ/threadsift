@@ -51,7 +51,7 @@ export function stateOf(
   }
 }
 
-function reportedError(
+export function reportedError(
   task: Readonly<Pick<AiTaskRow, "state" | "refusal" | "answeredAt">>,
 ): boolean {
   return task.state === "failed" && task.refusal === BOT_ERROR_REFUSAL && task.answeredAt !== null;

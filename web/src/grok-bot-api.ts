@@ -1,5 +1,6 @@
 import {
   type GrokBotInput,
+  GrokBotAddressSchema,
   GrokBotInUseSchema,
   GrokBotSaveResponseSchema,
   type GrokBotTaskResult,
@@ -20,6 +21,14 @@ const ENDPOINT = "/api/settings/grok-bot";
 
 export function fetchGrokBotSettings(signal?: AbortSignal) {
   return parsedFrom("GET", ENDPOINT, GrokBotViewSchema, { signal });
+}
+
+export async function fetchGrokBotAddress(signal?: AbortSignal) {
+  const { publicOrigin } = await parsedFrom("GET", `${ENDPOINT}/address`, GrokBotAddressSchema, {
+    signal,
+  });
+
+  return publicOrigin;
 }
 
 export function saveGrokBot(input: Readonly<GrokBotInput>) {

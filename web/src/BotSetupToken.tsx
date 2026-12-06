@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   DEFAULT_SCOPES,
   DEFAULT_TOKEN_BUDGET,
 } from "../../src/core/contract/agent-token-contract.ts";
-import { createToken } from "./access-api.ts";
+import { createToken, fetchTokens } from "./access-api.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
+import { InternalLink } from "./InternalLink.tsx";
+import { TOKENS_SETTINGS_PATH } from "./routing.ts";
 import { SettingsActions, SettingsResult } from "./SettingsForm.tsx";
 import { TokenReveal } from "./TokenReveal.tsx";
 import {
@@ -26,26 +28,76 @@ interface Revealed {
   readonly value: string;
 }
 
-export function BotSetupToken() {
-  const [revealed, setRevealed] = useState<Revealed | null>(null);
-  const { flow, run } = useActionFlow<Action>(FAILED);
+type Attempt =
+  | { readonly kind: "created"; readonly revealed: Revealed }
+  | { readonly kind: "failed"; readonly uncertain: boolean };
 
-  const task = useCallback<Task>(async () => {
+async function attempt(): Promise<Attempt> {
+  const before = await fetchTokens();
+
+  try {
     const { token, value } = await createToken(
       BOT_SETUP_TEXT.tokenName,
       DEFAULT_SCOPES,
       DEFAULT_TOKEN_BUDGET,
     );
 
-    setRevealed({ name: token.name, value });
+    return { kind: "created", revealed: { name: token.name, value } };
+  } catch {
+    const after = await fetchTokens().catch(() => null);
 
-    return null;
+    return {
+      kind: "failed",
+      uncertain:
+        after === null ||
+        after.some(
+          ({ id, name }) =>
+            name === BOT_SETUP_TEXT.tokenName && !before.some((known) => known.id === id),
+        ),
+    };
+  }
+}
+
+function useTokenMaking() {
+  const [revealed, setRevealed] = useState<Revealed | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const { flow, run } = useActionFlow<Action>(FAILED);
+
+  const task = useCallback<Task>(async () => {
+    setUncertain(false);
+
+    const made = await attempt();
+
+    if (made.kind === "created") {
+      setRevealed(made.revealed);
+
+      return null;
+    }
+
+    setUncertain(made.uncertain);
+
+    return {
+      kind: "error",
+      text: made.uncertain ? BOT_SETUP_TEXT.tokenUncertain : BOT_SETUP_TEXT.tokenFailed,
+    };
   }, []);
 
   const make = useAction({ run, action: "token", task });
   const dismiss = useCallback(() => {
     setRevealed(null);
   }, []);
+
+  return { flow, make, revealed, uncertain, dismiss };
+}
+
+export function BotSetupToken() {
+  const container = useRef<HTMLDivElement>(null);
+  const { flow, make, revealed, uncertain, dismiss } = useTokenMaking();
+
+  const close = useCallback(() => {
+    dismiss();
+    container.current?.querySelector<HTMLButtonElement>(".ai-actions button")?.focus();
+  }, [dismiss]);
 
   const buttons = useMemo<readonly ActionButton<Action>[]>(
     () => [
@@ -62,12 +114,17 @@ export function BotSetupToken() {
   );
 
   return (
-    <div className="bs-token">
+    <div className="bs-token" ref={container}>
       <SettingsActions running={runningAction(flow)} buttons={buttons} />
       <p className="fld-help">{BOT_SETUP_TEXT.tokenHelp}</p>
       <SettingsResult outcome={outcomeOf(flow)} />
+      {uncertain ? (
+        <InternalLink className="fl-link" to={TOKENS_SETTINGS_PATH}>
+          {BOT_SETUP_TEXT.tokenListLink}
+        </InternalLink>
+      ) : null}
       {revealed === null ? null : (
-        <TokenReveal name={revealed.name} value={revealed.value} done={dismiss} />
+        <TokenReveal name={revealed.name} value={revealed.value} done={close} />
       )}
     </div>
   );

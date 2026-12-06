@@ -188,6 +188,7 @@ Each caller maps the marker to a text of its own, never to its generic failure t
 - `saveRedditSettings`: `useSaveOnPick` shows its `restoring` text.
 - `keepHighlight`: the Highlight failure line, with the selection and the Keep panel put back. `putNote`: the `restoring` attempt of `noteReducer`, which keeps the draft in the field and goes back to idle when the draft is back to the saved note.
 - `postBatch`: the Import run ends with the `restoring` ending.
+- Send test task: the Bot setup page's own Restore text.
 
 The server holds no other write the web app sends. Shared Look writes, Reject, delete, Read state, the X reader choice, and the account, integration, Export and Restore calls read no such answer.
 
@@ -401,14 +402,15 @@ The browser reads the pasted text or the chosen `.csv` or `.txt` file, so the In
 
 ## The Bot setup screen
 
-`BotSetupPage` is an owner-only page in its own chunk, in the 880px column of the other pages. `isOwnerOnlyPath` names the addresses of this page, Settings and Import, so a demo visitor who opens one is sent to the library.
+The Bot setup page is owner-only and has its own chunk, in the 880px column of the other pages. `isOwnerOnlyPath` names its address with those of Settings and Import, so a demo visitor who opens one is sent to the library.
 
-- The 4 steps are an ordered list, and the numbers are a CSS counter on each step's heading. The template address and the Instance address are `Command` boxes with a Copy button. The Instance address is `window.location.origin`, the address the owner is signed in to.
-- Create token (`BotSetupToken`) calls `createToken` with `DEFAULT_SCOPES` and `DEFAULT_TOKEN_BUDGET` and shows the value once in `TokenReveal`, as the Agent tokens section does.
-- Step 3 is `GrokBotWebhookForm` of the Grok Bot section with only its Save button, so the fields, their texts and `PUT /api/settings/grok-bot` have one source. Remove stays in Settings. The Grok Bot section links to this page.
-- Send test task (`useBotTaskTest`) calls `POST /api/settings/grok-bot/task-test` with `AI_VERIFY_DEADLINE_MS` as its deadline, since the route holds the request for the bot's answer ([HTTP interfaces](http-interfaces.md), Settings routes). The button is unavailable, with its reason tied to it, until `GET /api/settings/grok-bot` reports `usable`. Each `result` has its own text in `TASK_RESULT_TEXT`, and a 503 shows the Restore text.
+- The 4 steps are an ordered list, and the numbers are a CSS counter on each step's heading. The template address and the Instance address are `Command` boxes with a Copy button.
+- The Instance address comes from `GET /api/settings/grok-bot/address`, the configured public origin, and never from the browser's address. The owner may sit on a LAN or `http` address that the bot, which runs in Grok's cloud, refuses. With no public `https` origin the page says what the Instance needs instead of offering an address that fails.
+- Create token makes the token as the Agent tokens section does and shows its value once. A failed answer proves nothing, so the page reads the token list before and after the press. A new "Threadsift bot" token in the list, or an unreadable list, shows the uncertain text and a link to Agent tokens, because a token whose value never reached the page cannot be shown again. Closing the value returns focus to Create token.
+- Step 3 is the Grok Bot section's address and key fields with a Save button and no Test or Remove, so the fields, their texts and the save route have one source. A save replaces the step 4 controls, so a result for the earlier address or key neither stays nor arrives late. The Grok Bot section links to this page.
+- Send test task calls `POST /api/settings/grok-bot/task-test` ([HTTP interfaces](http-interfaces.md), Settings routes). The route holds the request for the bot's answer, so the call waits as long as the AI Verify call. The button is unavailable, with its reason tied to it, until the saved key is `usable`, and its reason is the Grok Bot section's own text for each state, or the load failure text when the read failed. Each `result` has its own text, and a 503 shows the Restore text.
 
-The texts come from the copy script ([Changing code](../agents/changing-code.md), Interface text).
+The texts come from the copy script ([Changing code](../agents/changing-code.md), Interface text), with the 60 s wait and the in-flight cap filled from their constants.
 
 ## Installable app and share arrivals
 

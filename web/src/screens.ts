@@ -12,6 +12,7 @@ import {
   SETTINGS_PATH,
 } from "./routing.ts";
 import type { View } from "./session-state.ts";
+import { BOT_SETUP_NAME } from "./text.ts";
 
 const TITLES = {
   setup: "Set up Threadsift",
@@ -20,7 +21,7 @@ const TITLES = {
   settings: "Settings, Threadsift",
   highlights: "Highlights, Threadsift",
   import: "Import, Threadsift",
-  "bot-setup": "Bot setup, Threadsift",
+  "bot-setup": `${BOT_SETUP_NAME}, Threadsift`,
   index: "Index, Threadsift",
   log: "Log, Threadsift",
   proposals: "Proposals, Threadsift",

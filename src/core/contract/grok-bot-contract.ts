@@ -9,6 +9,8 @@ export const GROK_BOT_PING_KIND = "ping";
 
 export const THREADSIFT_BOT_TEMPLATE_URL = "https://x.ai/bot/oQiF1E7zmx2VTHQTOlyei";
 
+export const GROK_BOT_IN_FLIGHT = 10;
+
 export const SETUP_ROUTINES = ["threadsift-webhook", "threadsift-bookmarks"] as const;
 
 export type SetupRoutine = (typeof SETUP_ROUTINES)[number];
@@ -87,13 +89,17 @@ const GrokBotTaskResultSchema = z.enum([
   "refused",
   "not-configured",
   "secret-missing",
+  "send-timeout",
   "busy",
+  "bot-error",
   "bad-answer",
 ]);
 
 export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;
 
 export const GrokBotTaskTestSchema = z.object({ result: GrokBotTaskResultSchema });
+
+export const GrokBotAddressSchema = z.object({ publicOrigin: z.string().nullable() });
 
 export const ERROR_TEXT_MAX = 200;
 

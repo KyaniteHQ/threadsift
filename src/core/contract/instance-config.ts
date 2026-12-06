@@ -4,4 +4,5 @@ export interface InstanceConfig {
   readonly resetCode: string | undefined;
   readonly publicOrigin: string | null;
   readonly xApiOrigin: string;
+  readonly botReleaseOrigin: string;
 }
