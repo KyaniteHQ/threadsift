@@ -1,107 +1,21 @@
-import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
-
 import { allowedAiUrl } from "../../src/core/contract/ai-url.ts";
 import {
   keyOptional,
   PROVIDERS,
-  CliChoiceSchema,
   isCliProvider,
   type Provider,
 } from "../../src/core/contract/provider-families.ts";
 import { FIELD_KINDS, kindFor } from "./ai-field-kinds.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
-import {
-  FieldHelp,
-  type FieldStatus,
-  FormField,
-  isMixed,
-  joined,
-  RequiredLegend,
-} from "./FormField.tsx";
+import { AiProviderPicker, CliChoicePicker } from "./AiProviderFields.tsx";
+import { type FieldStatus, FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
 import { effortShown } from "./model-levels.ts";
 import { ModelRegion } from "./ModelRegion.tsx";
 import type { SavedKey, useAiForm } from "./use-ai-form.ts";
 import { listIdOf } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
-
-function AiSelect({
-  name,
-  label,
-  value,
-  children,
-  help,
-  disabled,
-  change,
-}: Readonly<{
-  name: string;
-  label: string;
-  value: string;
-  children: ReactNode;
-  help?: string | undefined;
-  disabled: boolean;
-  change: (event: ChangeEvent<HTMLSelectElement>) => void;
-}>) {
-  const id = useId();
-  const helpId = help === undefined ? undefined : `${id}-help`;
-  const guarded = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      if (!disabled) change(event);
-    },
-    [disabled, change],
-  );
-
-  return (
-    <div className="fld">
-      <label className="label" htmlFor={id}>
-        {label}
-      </label>
-      <FieldHelp id={helpId} help={help} />
-      <select
-        id={id}
-        name={name}
-        className="st-sel"
-        value={value}
-        aria-describedby={helpId}
-        aria-disabled={disabled || undefined}
-        onChange={guarded}
-      >
-        {children}
-      </select>
-    </div>
-  );
-}
-
-function CliChoicePicker({ fields, disabled }: Readonly<{ fields: Fields; disabled: boolean }>) {
-  const { cliChoice, fallsBack, recommendation } = fields;
-  const options = CliChoiceSchema.options.filter(
-    (choice) => choice !== "recommended" || recommendation !== undefined,
-  );
-  const help = fallsBack ? AI_TEXT.recommendationFallback : AI_TEXT.cliChoices[cliChoice].help;
-  return (
-    <AiSelect
-      name="cliChoice"
-      label={AI_TEXT.cliChoice}
-      value={cliChoice}
-      help={
-        recommendation === undefined
-          ? help
-          : help.replace("{model}", recommendation.model).replace("{effort}", recommendation.effort)
-      }
-      disabled={disabled}
-      change={fields.changeCliChoice}
-    >
-      {options.map((choice) => (
-        <option key={choice} value={choice}>
-          {AI_TEXT.cliChoices[choice].label}
-        </option>
-      ))}
-    </AiSelect>
-  );
-}
-
-export const KEY_HELP_ID = "ai-key-help";
 
 const SAVED_KEY_TEXT = {
   applies: AI_TEXT.keySet,
@@ -111,12 +25,21 @@ const SAVED_KEY_TEXT = {
 } as const;
 
 function keyHelp(provider: Provider, savedKey: SavedKey): string | undefined {
-  const optional = keyOptional(provider);
-  const status = optional && savedKey === "changed" ? undefined : SAVED_KEY_TEXT[savedKey];
+  const status = SAVED_KEY_TEXT[savedKey];
 
-  if (savedKey === "unreadable" || (savedKey === "none" && !optional)) return status;
+  if (savedKey === "unreadable") return status;
 
-  return joined(status, optional ? AI_TEXT.optionalKeyHelp : AI_TEXT.keyHelp);
+  if (keyOptional(provider))
+    return joined(savedKey === "changed" ? undefined : status, AI_TEXT.optionalKeyHelp);
+
+  return savedKey === "applies" ? joined(status, AI_TEXT.keyHelp) : status;
+}
+
+function keyReserve(provider: Provider, atSavedAddress: SavedKey): readonly string[] {
+  if (!keyOptional(provider) || (atSavedAddress !== "applies" && atSavedAddress !== "unreadable"))
+    return [];
+
+  return [atSavedAddress, "changed" as const].flatMap((state) => keyHelp(provider, state) ?? []);
 }
 
 function modelHelp({ provider, recommendation }: Fields): string | undefined {
@@ -158,6 +81,7 @@ function AiField({
   marked,
   disabled,
   help,
+  helpReserve,
 }: Readonly<{
   name: keyof typeof FIELD_KINDS;
   kind: ReturnType<typeof kindFor>;
@@ -165,6 +89,7 @@ function AiField({
   marked: boolean;
   disabled: boolean;
   help: string | undefined;
+  helpReserve: readonly string[] | undefined;
 }>) {
   const picker = { fields, kind, marked, disabled, help };
 
@@ -179,28 +104,11 @@ function AiField({
       kind={kind}
       marked={marked}
       help={help}
-      helpId={name === "key" ? KEY_HELP_ID : undefined}
+      helpReserve={helpReserve}
       left={fields.models.leave}
       status={name === "key" ? keyStatus(fields) : undefined}
+      statusAfterInput
     />
-  );
-}
-
-function AiProviderPicker({ fields, disabled }: Readonly<{ fields: Fields; disabled: boolean }>) {
-  return (
-    <AiSelect
-      name="provider"
-      label={AI_TEXT.provider}
-      value={fields.provider}
-      disabled={disabled}
-      change={fields.changeProvider}
-    >
-      {fields.providers.map((provider) => (
-        <option key={provider} value={provider}>
-          {AI_TEXT[PROVIDERS[provider].label]}
-        </option>
-      ))}
-    </AiSelect>
   );
 }
 
@@ -210,9 +118,10 @@ interface AiFieldsProps {
   readonly disabled: boolean;
   readonly publicOnly: boolean;
   readonly savedKey: SavedKey;
+  readonly keyAtSavedAddress: SavedKey;
 }
 
-function controlsOf({ fields, disabled, publicOnly, savedKey }: AiFieldsProps) {
+function controlsOf({ fields, disabled, publicOnly, savedKey, keyAtSavedAddress }: AiFieldsProps) {
   const cli = isCliProvider(fields.provider);
   const names =
     cli && fields.cliChoice !== "custom"
@@ -232,6 +141,7 @@ function controlsOf({ fields, disabled, publicOnly, savedKey }: AiFieldsProps) {
   const marked = isMixed([
     ...kinds.map(({ kind }) => kind),
     ...(offersEffort ? [FIELD_KINDS.effort] : []),
+    ...(keyOptional(fields.provider) ? [FIELD_KINDS.key] : []),
   ]);
   const controls = kinds.map(({ name, kind }) => ({
     name,
@@ -244,6 +154,7 @@ function controlsOf({ fields, disabled, publicOnly, savedKey }: AiFieldsProps) {
         marked={marked}
         disabled={disabled}
         help={helpFor(name, fields, { publicOnly, savedKey })}
+        helpReserve={name === "key" ? keyReserve(fields.provider, keyAtSavedAddress) : undefined}
       />
     ),
   }));

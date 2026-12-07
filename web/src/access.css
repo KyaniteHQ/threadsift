@@ -586,12 +586,17 @@
   align-content: start;
   gap: var(--s4);
 }
-.model-slot {
+.model-slot,
+.help-slot {
   display: grid;
   align-items: start;
 }
-.model-slot > * {
+.model-slot > *,
+.help-slot > * {
   grid-area: 1 / 1;
+}
+.help-slot > [aria-hidden] {
+  visibility: hidden;
 }
 .model-reserve {
   visibility: hidden;

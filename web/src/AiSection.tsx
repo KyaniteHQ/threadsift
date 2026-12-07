@@ -8,7 +8,7 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
 import { AI_TEXT, CLI_TEXT, signedOutParts } from "./ai-text.ts";
-import { AiFields, KEY_HELP_ID } from "./AiFields.tsx";
+import { AiFields } from "./AiFields.tsx";
 import { ConnectNotes, ConnectNotice } from "./ConnectControls.tsx";
 import { keyed } from "./keyed.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
@@ -46,12 +46,14 @@ const RUNNING = {
   leaving: "connect",
 } as const satisfies Record<Form["phase"], AiAction | null>;
 
-function verifyReasonId(view: AiView, form: Form, saveReasonId: string): string | undefined {
-  if (!form.verifyBlocked || view.settings?.provider !== form.fields.provider) return undefined;
+function verifyLine(view: AiView, form: Form, saveReasonId: string, ownId: string) {
+  const reason = view.settings === null ? null : form.verifyReason;
 
-  if (form.savedKey === "unreadable") return KEY_HELP_ID;
+  if (reason === null) return { id: undefined, text: null };
 
-  return form.saveBlocked ? saveReasonId : undefined;
+  if (reason === form.saveReason) return { id: saveReasonId, text: null };
+
+  return { id: ownId, text: reason };
 }
 
 function aiButtons(
@@ -59,14 +61,15 @@ function aiButtons(
   form: Form,
   saveReasonId: string,
   costId: string,
+  verifyReasonId: string | undefined,
 ): readonly ActionButton<AiAction>[] {
   const buttons: readonly ActionButton<AiAction>[] = [
     {
       action: "save",
       label: AI_TEXT.save,
       busyLabel: AI_TEXT.saving,
-      blocked: form.saveBlocked,
-      reasonId: form.saveBlocked ? `${costId} ${saveReasonId}` : costId,
+      blocked: form.saveReason !== null,
+      reasonId: form.saveReason === null ? costId : `${costId} ${saveReasonId}`,
       secondary: false,
     },
     {
@@ -74,9 +77,9 @@ function aiButtons(
       label: AI_TEXT.verify,
       busyLabel:
         view.settings?.provider === GROK_BOT_PROVIDER ? AI_TEXT.verifyingBot : AI_TEXT.verifying,
-      blocked: form.verifyBlocked,
-      hint: form.verifyHint,
-      reasonId: verifyReasonId(view, form, saveReasonId),
+      blocked: form.verifyReason !== null,
+      hint: view.settings === null ? (form.verifyReason ?? undefined) : undefined,
+      reasonId: verifyReasonId,
       onClick: form.verifyNow,
       secondary: true,
     },
@@ -91,6 +94,7 @@ function aiButtons(
       label: AI_TEXT.connect,
       busyLabel: AI_TEXT.connecting,
       blocked: !view.secretReady,
+      reasonId: view.secretReady ? undefined : saveReasonId,
       onClick: form.connect,
       secondary: true,
     },
@@ -168,7 +172,7 @@ function AiControls({
   form,
   saveReasonId,
 }: Readonly<{ view: AiView; form: Form; saveReasonId: string }>) {
-  const { fields, phase, savedKey, saveBlocked } = form;
+  const { fields, phase, savedKey } = form;
   const { settings } = view;
 
   return (
@@ -183,11 +187,12 @@ function AiControls({
         disabled={phase !== "idle"}
         publicOnly={view.publicOnly}
         savedKey={savedKey}
+        keyAtSavedAddress={form.keyAtSavedAddress}
       />
       <ProviderNotes
         view={view}
         provider={fields.provider}
-        saveBlocked={saveBlocked}
+        saveBlocked={form.saveReason !== null}
         saveReasonId={saveReasonId}
         effortChosen={effortToSend(fields) !== ""}
       />
@@ -200,6 +205,8 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
   const { phase, submit } = form;
   const saveReasonId = useId();
   const costId = useId();
+  const verifyId = useId();
+  const verify = verifyLine(view, form, saveReasonId, verifyId);
 
   return (
     <>
@@ -215,8 +222,13 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
         </p>
         <SettingsActions
           running={RUNNING[phase]}
-          buttons={aiButtons(view, form, saveReasonId, costId)}
+          buttons={aiButtons(view, form, saveReasonId, costId, verify.id)}
         />
+        {verify.text === null ? null : (
+          <p id={verifyId} className="fld-help">
+            {verify.text}
+          </p>
+        )}
       </SettingsForm>
       <ConnectNotice view={view} notice={form.notice} />
       <AiOutcome outcome={form.outcome} />
