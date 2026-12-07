@@ -6,6 +6,14 @@ import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
 
+export function shownText(
+  scope: Locator | Page,
+  text: string | RegExp,
+  options?: { exact?: boolean },
+): Locator {
+  return scope.getByText(text, options).and(scope.locator(":not(.vh, .vh *)"));
+}
+
 export const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
 
 const TARGET_PX = 44;

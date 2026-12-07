@@ -4,7 +4,7 @@ import { type Page, expect } from "@playwright/test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
-import { expectFitsPhone } from "./screen-checks.ts";
+import { expectFitsPhone, shownText } from "./screen-checks.ts";
 
 function folderIndexArrived(): Promise<boolean> {
   const name = `threadsift-smoke-${process.env["THREADSIFT_SMOKE_PORT"] ?? "8799"}`;
@@ -34,7 +34,7 @@ export async function obsidianFlow(page: Page): Promise<void> {
     await destination.getByRole("radio", { name: OBSIDIAN_TEXT.folderMode }).check();
     await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel).fill("/tmp");
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
-    await expect(page.getByText(OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
+    await expect(shownText(page, OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
     await expect(page.getByText(OBSIDIAN_TEXT.folderConfigured, { exact: true })).toBeVisible();
     await expect.poll(folderIndexArrived, { timeout: 75_000, intervals: [1000] }).toBe(true);
@@ -61,7 +61,7 @@ export async function obsidianFlow(page: Page): Promise<void> {
     .getByLabel(OBSIDIAN_TEXT.tokenLabel, { exact: true })
     .fill("made-up-vault-token-for-local-smoke");
   await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
-  await expect(page.getByText(OBSIDIAN_TEXT.saved, { exact: true })).toBeVisible();
+  await expect(shownText(page, OBSIDIAN_TEXT.saved, { exact: true })).toBeVisible();
   await expect(vault(page).getByLabel(OBSIDIAN_TEXT.tokenLabel, { exact: true })).toHaveValue("");
   await page.reload();
   await expect(vault(page).getByLabel(OBSIDIAN_TEXT.repositoryLabel, { exact: true })).toHaveValue(
@@ -89,6 +89,6 @@ export async function obsidianFlow(page: Page): Promise<void> {
   await page.request.delete(`/api/tokens/${String(token.token.id)}`);
   await expectFitsPhone(page);
   await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }).click();
-  await expect(page.getByText(OBSIDIAN_TEXT.removed, { exact: true })).toBeVisible();
+  await expect(shownText(page, OBSIDIAN_TEXT.removed, { exact: true })).toBeVisible();
   await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
 }

@@ -7,7 +7,12 @@ import {
 import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
 import { BOT_SETUP_NAME } from "../web/src/text.ts";
-import { expectFitsPhone, openInstanceSettings, openOwnerMenu } from "./screen-checks.ts";
+import {
+  expectFitsPhone,
+  openInstanceSettings,
+  openOwnerMenu,
+  shownText,
+} from "./screen-checks.ts";
 import { expectCurrentSection } from "./settings-rail-flow.ts";
 
 const ADDRESS = "https://api2.cursor.sh/automations/webhook/00000000-0000-4000-8000-000000000000";
@@ -46,7 +51,7 @@ export async function grokBotFlow(page: Page): Promise<void> {
 
   await addressField(page).fill(ADDRESS);
   await button(page, GROK_BOT_TEXT.save).click();
-  await expect(page.getByText(GROK_BOT_TEXT.keyNeeded)).toBeVisible();
+  await expect(shownText(page, GROK_BOT_TEXT.keyNeeded)).toBeVisible();
 
   await keyField(page).fill(KEY);
 
@@ -57,7 +62,7 @@ export async function grokBotFlow(page: Page): Promise<void> {
   );
 
   await button(page, GROK_BOT_TEXT.save).click();
-  await expect(page.getByText(GROK_BOT_TEXT.saved)).toBeVisible();
+  await expect(shownText(page, GROK_BOT_TEXT.saved)).toBeVisible();
   await xRead;
   await page.locator(".pg").evaluate((scroller) => {
     scroller.scrollTo(0, 0);
@@ -78,7 +83,7 @@ export async function grokBotFlow(page: Page): Promise<void> {
   await expectFitsPhone(page);
 
   await button(page, GROK_BOT_TEXT.remove).click();
-  await expect(page.getByText(GROK_BOT_TEXT.removed)).toBeVisible();
+  await expect(shownText(page, GROK_BOT_TEXT.removed)).toBeVisible();
   await expect(page.getByText(GROK_BOT_TEXT.stateNone)).toBeVisible();
   await expect(addressField(page)).toHaveValue("");
 
