@@ -43,6 +43,17 @@ The browser time zone is UTC and its clock is fixed to the start of the run, and
 
 The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run the command and commit the changed images with the change.
 
+## Social preview image
+
+`node tools/social-preview/build.ts` makes the social preview image again, beside the README screenshots. The image is the one a shared link to the repository shows. It holds the icon, the wordmark, two lines from the copy script, and the List of the seeded library of [README screenshots](#readme-screenshots), so it shows made-up Items only.
+
+The image is a 1280 × 640 PNG for two reasons:
+
+- GitHub takes a PNG, JPG or GIF under 1 MB and shows 1280 × 640 best ([Customizing your repository's social media preview](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)). The command fails at 1,000,000 bytes.
+- Meta asks an `og:image` for at least 1200 × 630, as close to 1.91:1 as possible ([Images in link shares](https://developers.facebook.com/docs/sharing/webmasters/images/)). A 1.91:1 crop of this image cuts about 29 px from each side, so keep every text farther than that from the sides.
+
+The image is not part of the gate. After a change to the List row, the icon, the wordmark or the library data, run the command, look at the image, and commit it with the change. GitHub keeps its own copy and has no API that sets it, so upload the new image under **Social preview** in the repository's settings after the change lands.
+
 ## Podman storage and signature policy
 
 - Storage. `CONTAINERS_STORAGE_CONF` points at a `storage.conf` that holds only an empty `[storage]` table. With the variable set, Podman reads no other `storage.conf`, so rootless Podman keeps its default paths on every host. Without it, Podman 6 takes `graphroot` from the host's `/etc/containers/storage.conf` for rootless runs too, and the GitHub `ubuntu-26.04` runner's file names `/var/lib/containers/storage`, which the runner user cannot write. The variable also hides your own `~/.config/containers/storage.conf` inside the shell. The source is `Options` in [containers/container-libs, storage v1.64.2](https://github.com/podman-container-tools/container-libs/blob/storage/v1.64.2/storage/types/options.go#L142), the storage version of Podman 6.1.4.
