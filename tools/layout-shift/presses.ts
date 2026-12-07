@@ -66,9 +66,29 @@ export const choose = (scope: Page | Locator, group: string, name: string): Prom
     .check({ force: true });
 
 export const select =
-  (list: Locator, option: { label: string } | { index: number }) => async () => {
-    await list.selectOption(option);
+  (list: Locator, option: { readonly label: string } | { readonly index: number }) => async () => {
+    await list.click();
+    const target = await list.evaluate((node, wanted) => {
+      if (!(node instanceof HTMLSelectElement) || !node.matches(":open")) {
+        throw new Error("The select did not open");
+      }
+      const choices = [...node.options].filter((choice) => !choice.matches(":disabled"));
+      const downs = choices.findIndex((choice) =>
+        "label" in wanted ? choice.label === wanted.label : choice.index === wanted.index,
+      );
+      const found = choices[downs];
+      if (found === undefined) throw new Error("The select has no such option");
+      return { downs, value: found.value };
+    }, option);
+    const keys = ["Home", ...Array.from({ length: target.downs }, () => "ArrowDown"), "Enter"];
+    await sequence(keys, (key) => list.page().keyboard.press(key));
+    if ((await list.inputValue()) !== target.value) throw new Error("The pick did not apply");
   };
+
+export async function fill(box: Locator, text: string): Promise<void> {
+  await box.fill("");
+  await box.pressSequentially(text);
+}
 
 export const wait = (page: Page, ms: number): Press => [
   `wait ${String(ms)} ms`,

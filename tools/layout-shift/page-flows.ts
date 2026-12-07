@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { LOGIN } from "../../web/src/access-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
-import { type Press, type Steps, button, choose, inTurn, select, wait } from "./presses.ts";
+import { type Press, type Steps, button, choose, fill, inTurn, select, wait } from "./presses.ts";
 
 export const readerActions =
   (grid: boolean): Steps =>
@@ -37,7 +37,7 @@ export const readerActions =
         },
       ],
       wait(page, 1500),
-      ["empty the Note again", () => note.fill("")],
+      ["empty the Note again", () => fill(note, "")],
       wait(page, 1500),
       [
         "open the Topic page from the Reader",
@@ -138,13 +138,10 @@ export const settingsActions: Steps = (page, tools) => {
     [
       "new passwords that differ",
       async () => {
-        await password
-          .getByLabel("Current password", { exact: true })
-          .fill("a-made-up-current-passphrase");
-        await password.getByLabel("New password", { exact: true }).fill("a-made-up-passphrase-1");
-        await password
-          .getByLabel("Confirm password", { exact: true })
-          .fill("a-made-up-passphrase-2");
+        const field = (name: string) => password.getByLabel(name, { exact: true });
+        await fill(field("Current password"), "a-made-up-current-passphrase");
+        await fill(field("New password"), "a-made-up-passphrase-1");
+        await fill(field("Confirm password"), "a-made-up-passphrase-2");
         await button(password, "Change password").click();
       },
     ],
@@ -175,7 +172,7 @@ export const highlightsActions: Steps = (page, tools) => {
 
   return inTurn(page, tools, [
     ["type a search", () => search.pressSequentially("rattle", { delay: 120 })],
-    ["clear the search", () => search.fill("")],
+    ["clear the search", () => fill(search, "")],
     ...bySource,
     ["open a Highlight in the Reader", () => page.locator("main article a").first().click()],
   ]);
@@ -219,7 +216,7 @@ export const signInRefusals: Steps = (page, tools) => {
     [
       "submit a wrong password",
       async () => {
-        await page.locator("input[type=password]").first().fill("a-wrong-made-up-passphrase");
+        await fill(page.locator("input[type=password]").first(), "a-wrong-made-up-passphrase");
         await signIn.click();
         await page.getByText(LOGIN.wrong).waitFor();
       },
@@ -231,7 +228,7 @@ export const signInRefusals: Steps = (page, tools) => {
 function codePresses(page: Page, code: string): readonly Press[] {
   const codeBox = page.getByRole("textbox", { name: "Setup code" });
   const enter = (text: string) => async () => {
-    await codeBox.fill(text);
+    await fill(codeBox, text);
     await button(page, "Continue").click();
   };
 
@@ -248,8 +245,8 @@ function passwordPresses(page: Page): readonly Press[] {
   const password = randomBytes(16).toString("hex");
   const confirm = page.getByRole("textbox", { name: "Confirm password" });
   const create = (confirmed: string) => async () => {
-    await page.getByRole("textbox", { name: "Password", exact: true }).fill(password);
-    await confirm.fill(confirmed);
+    await fill(page.getByRole("textbox", { name: "Password", exact: true }), password);
+    await fill(confirm, confirmed);
     await button(page, "Create password").click();
   };
 
