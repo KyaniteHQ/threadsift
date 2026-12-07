@@ -39,6 +39,8 @@ The tool starts the Node target on a free port with an empty temporary data fold
 
 Every made-up Item in `ITEMS` carries a caller-sent Digest, so no Provider writes a Digest. A Topic overview and a Related Items pick need a Provider, so the tool saves an OpenAI-compatible Provider that points at a stub on the loopback address. The stub answers those two AI tasks with fixed text. When several Items match an overview sentence, the stub cites them in the order the seed saved them. It calls no model, and nothing is billed. The run sends no data to a host outside your machine: it finishes in a network namespace that holds only the loopback interface, where Chromium's one outside call, a UDP `connect` that tests for an IPv6 route, sends nothing. The names in the library cannot exist on the real sites: X handles longer than 15 characters, Reddit user names longer than 20, subreddit names longer than 21, and the name of a made-up publication as an article's author.
 
+No capture saves reading progress. The Reader saves it shortly after a scroll, so the Reader shot's scroll could otherwise put a progress line on that Item's Grid card in one run and not in the next.
+
 The browser time zone is UTC and its clock is fixed to the start of the run, and the posts are dated relative to that time. The Reader therefore reads "3d ago" for the Reddit thread on any run date. A run before January 4 (UTC) stops, because the label would then show a year. If capture crosses the UTC New Year, the tool discards the new screenshots.
 
 The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run the command and commit the changed images with the change.
@@ -50,7 +52,9 @@ The screenshots are not part of the gate. After a change to a screen, to the lib
 The image is a 1280 × 640 PNG for two reasons:
 
 - GitHub takes a PNG, JPG or GIF under 1 MB and shows 1280 × 640 best ([Customizing your repository's social media preview](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)). The command fails at 1,000,000 bytes.
-- Meta asks an `og:image` for at least 1200 × 630, as close to 1.91:1 as possible ([Images in link shares](https://developers.facebook.com/docs/sharing/webmasters/images/)). A 1.91:1 crop of this image cuts about 29 px from each side, so keep every text farther than that from the sides.
+- For best display, Meta recommends an `og:image` of at least 1200 × 630, as close to 1.91:1 as possible. Its minimum is 200 × 200 ([Images in link shares](https://developers.facebook.com/docs/sharing/webmasters/images/)). A 1.91:1 crop of this image cuts about 29 px from each side, so keep every text farther than that from the sides.
+
+If the run crosses the UTC New Year, the command keeps the old image, because a row could then show a date in place of "saved today".
 
 The image is not part of the gate. After a change to the List row, the icon, the wordmark or the library data, run the command, look at the image, and commit it with the change. GitHub keeps its own copy and has no API that sets it, so upload the new image under **Social preview** in the repository's settings after the change lands.
 

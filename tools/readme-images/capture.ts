@@ -1,10 +1,12 @@
+import type { Page } from "@playwright/test";
+
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { sharedLook } from "../../src/core/contract/look-contract.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
-import { type Rig, SCALE } from "./rig.ts";
+import { type Rig, SCALE, type View } from "./rig.ts";
 import type { Ids } from "./seed.ts";
 import { sequence } from "./sequence.ts";
 import type { Shot, Theme } from "./views.ts";
@@ -59,33 +61,41 @@ async function stoppedMoving(element: Element): Promise<void> {
   await settle(Number.NaN, 0);
 }
 
-async function openContext(
+export interface SignedInPage {
+  readonly page: Readonly<
+    Pick<Page, "evaluate" | "getByRole" | "getByText" | "goto" | "locator" | "screenshot">
+  >;
+  readonly settled: () => Promise<void>;
+}
+
+export async function onSignedInPage<Result>(
   rig: Readonly<Rig>,
   instance: Readonly<Instance>,
-  size: Readonly<{ width: number; height: number }>,
+  view: Readonly<View>,
   settings: Settings,
-) {
-  const context = await rig.newContext({ width: size.width, height: size.height, scale: SCALE });
-
+  work: (signedIn: SignedInPage) => Promise<Result>,
+): Promise<Result> {
   await instance.send("PATCH", "/api/settings/look", sharedLook(settings));
-  await context.addCookies([cookieOf(instance)]);
-  await context.addInitScript(
-    ([key, value]) => {
-      localStorage.setItem(key ?? "", value ?? "");
-    },
-    [STORAGE_KEY, JSON.stringify(settings)],
-  );
-  const page = await context.newPage();
 
-  const settled = async () => {
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(() => document.fonts.ready);
-    await page.evaluate(animationsDone);
-  };
+  return rig.inContext(view, async (context) => {
+    await context.route("**/reading-progress", (route) => route.abort());
+    await context.addCookies([cookieOf(instance)]);
+    await context.addInitScript(
+      ([key, value]) => {
+        localStorage.setItem(key ?? "", value ?? "");
+      },
+      [STORAGE_KEY, JSON.stringify(settings)],
+    );
+    const page = await context.newPage();
 
-  const scrollEnded = () => page.locator(".rd-comments h3").evaluate(stoppedMoving);
+    const settled = async () => {
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(animationsDone);
+    };
 
-  return { page, settled, scrollEnded, close: () => context.close() };
+    return work({ page, settled });
+  });
 }
 
 export async function capture(
@@ -96,28 +106,26 @@ export async function capture(
   theme: Theme,
   file: string,
 ): Promise<void> {
-  const { page, settled, scrollEnded, close } = await openContext(rig, instance, shot, {
-    ...choose(DEFAULTS, "style", shot.style),
-    theme,
-    layout: shot.layout,
-  });
-
-  try {
-    await page.goto(`${instance.base}${shot.path(ids)}`);
-    await settled();
-    if (shot.jumpToComments) {
-      await page.getByRole("button", { name: EXPAND_READER }).click();
-      await page.getByRole("button", { name: /^Comments/u }).click();
-      await scrollEnded();
+  await onSignedInPage(
+    rig,
+    instance,
+    { width: shot.width, height: shot.height, scale: SCALE },
+    { ...choose(DEFAULTS, "style", shot.style), theme, layout: shot.layout },
+    async ({ page, settled }) => {
+      await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();
-    }
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    });
-    await page.screenshot({ path: file });
-  } finally {
-    await close();
-  }
+      if (shot.jumpToComments) {
+        await page.getByRole("button", { name: EXPAND_READER }).click();
+        await page.getByRole("button", { name: /^Comments/u }).click();
+        await page.locator(".rd-comments h3").evaluate(stoppedMoving);
+        await settled();
+      }
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      await page.screenshot({ path: file });
+    },
+  );
 }
 
 export async function keepHighlights(
@@ -125,44 +133,41 @@ export async function keepHighlights(
   instance: Readonly<Instance>,
   ids: Ids,
 ): Promise<void> {
-  const { page, settled, close } = await openContext(
+  await onSignedInPage(
     rig,
     instance,
-    { width: 1280, height: 800 },
+    { width: 1280, height: 800, scale: SCALE },
     DEFAULTS,
-  );
+    async ({ page, settled }) => {
+      await sequence(HIGHLIGHTS, async ({ key, exact }) => {
+        await page.goto(`${instance.base}/items/${String(ids[key])}`);
+        await page.getByText(exact.slice(0, 20)).first().waitFor();
+        await settled();
+        await page.evaluate((text) => {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 
-  try {
-    await sequence(HIGHLIGHTS, async ({ key, exact }) => {
-      await page.goto(`${instance.base}/items/${String(ids[key])}`);
-      await page.getByText(exact.slice(0, 20)).first().waitFor();
-      await settled();
-      await page.evaluate((text) => {
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            const at = (node.textContent ?? "").indexOf(text);
 
-        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-          const at = (node.textContent ?? "").indexOf(text);
+            if (at >= 0) {
+              const range = document.createRange();
 
-          if (at >= 0) {
-            const range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + text.length);
+              getSelection()?.removeAllRanges();
+              getSelection()?.addRange(range);
+              document.dispatchEvent(new Event("selectionchange"));
+              node.parentElement?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
 
-            range.setStart(node, at);
-            range.setEnd(node, at + text.length);
-            getSelection()?.removeAllRanges();
-            getSelection()?.addRange(range);
-            document.dispatchEvent(new Event("selectionchange"));
-            node.parentElement?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-            return;
+              return;
+            }
           }
-        }
-      }, exact);
-      await page.getByRole("button", { name: /Keep/u }).evaluate((button) => {
-        button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        }, exact);
+        await page.getByRole("button", { name: /Keep/u }).evaluate((button) => {
+          button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+        await page.getByRole("button", { name: "Remove" }).first().waitFor({ state: "attached" });
       });
-      await page.getByRole("button", { name: "Remove" }).first().waitFor({ state: "attached" });
-    });
-  } finally {
-    await close();
-  }
+    },
+  );
 }

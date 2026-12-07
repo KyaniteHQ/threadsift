@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { DEFAULTS } from "../../design/system/settings.ts";
+import { onSignedInPage } from "../readme-images/capture.ts";
+import { requireSameYear } from "../readme-images/clock.ts";
 import { launchRig, type Rig } from "../readme-images/rig.ts";
 import { buildApp, inScratch } from "../readme-images/scratch.ts";
 import { type Seeded, seeded } from "../readme-images/seeded.ts";
@@ -42,38 +45,28 @@ const dataUrl = (type: string, base64: string) => `data:${type};base64,${base64}
 const fileOf = (path: string, encoding: "base64" | "utf8") =>
   readFileSync(join(ROOT, path), encoding);
 
-async function captureApp(rig: Readonly<Rig>, { instance, ids }: Seeded): Promise<AppParts> {
-  const context = await rig.newContext(APP_WINDOW);
-
-  try {
-    await context.setExtraHTTPHeaders({ cookie: instance.cookie });
-    const page = await context.newPage();
+function captureApp(rig: Readonly<Rig>, { instance, ids }: Seeded): Promise<AppParts> {
+  return onSignedInPage(rig, instance, APP_WINDOW, DEFAULTS, async ({ page, settled }) => {
+    const wordmark = page.locator(".masthead .wordmark");
+    const firstRow = page.locator("main.list article").first();
 
     await page.goto(`${instance.base}/items/${String(ids["four-bay"])}`);
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(() => document.fonts.ready);
+    await wordmark.waitFor();
+    await firstRow.waitFor();
+    await settled();
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       for (const handle of document.querySelectorAll(".split")) handle.remove();
     });
-    const wordmark = await page.locator(".masthead .wordmark").innerHTML();
-    const firstRow = await page.locator("main.list article").first().boundingBox();
+    const row = await firstRow.boundingBox();
 
-    if (firstRow === null) throw new Error("The Item list is not on screen.");
+    if (row === null) throw new Error("The Item list is not on screen.");
     const list = await page.screenshot({
-      animations: "disabled",
-      clip: {
-        x: firstRow.x,
-        y: firstRow.y,
-        width: firstRow.width,
-        height: CARD.height / APP_WINDOW.scale,
-      },
+      clip: { x: row.x, y: row.y, width: row.width, height: CARD.height / APP_WINDOW.scale },
     });
 
-    return { wordmark, listPng: list.toString("base64") };
-  } finally {
-    await context.close();
-  }
+    return { wordmark: await wordmark.innerHTML(), listPng: list.toString("base64") };
+  });
 }
 
 function cardPage({ wordmark, listPng }: AppParts): string {
@@ -99,8 +92,9 @@ function cardPage({ wordmark, listPng }: AppParts): string {
 </div></body>`;
 }
 
-async function requireFacesInUse(families: readonly string[]): Promise<void> {
+async function requireCardReady(families: readonly string[]): Promise<void> {
   await document.fonts.ready;
+  await Promise.all(Array.from(document.images, (image) => image.decode()));
   const used = new Set(
     [...document.fonts].flatMap(({ family, status }) => (status === "loaded" ? [family] : [])),
   );
@@ -109,22 +103,18 @@ async function requireFacesInUse(families: readonly string[]): Promise<void> {
   if (unused.length > 0) throw new Error(`The card does not use ${unused.join(", ")}.`);
 }
 
-async function renderCard(rig: Readonly<Rig>, parts: AppParts): Promise<Buffer> {
-  const context = await rig.newContext(CARD);
-
-  try {
+function renderCard(rig: Readonly<Rig>, parts: AppParts): Promise<Buffer> {
+  return rig.inContext(CARD, async (context) => {
     const page = await context.newPage();
 
     await page.setContent(cardPage(parts));
     await page.evaluate(
-      requireFacesInUse,
+      requireCardReady,
       FACES.map(({ family }) => family),
     );
 
-    return await page.screenshot();
-  } finally {
-    await context.close();
-  }
+    return page.screenshot();
+  });
 }
 
 buildApp(ROOT);
@@ -138,5 +128,6 @@ await inScratch("threadsift-social-preview-", async (scratch, held) => {
       `The image is ${String(card.byteLength)} bytes, and GitHub takes less than 1 MB.`,
     );
   }
+  requireSameYear();
   writeFileSync(IMAGE, card);
 });
