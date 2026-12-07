@@ -79,7 +79,7 @@ The one broad subject of an Item, from a list the agent keeps and grows. An inco
 _Avoid_: Category, folder
 
 **Tag**:
-One of up to 3 short labels the agent sets on an Item; the UI never edits Tags. Tags follow the same naming and key rules as Topics.
+One of up to 3 short labels a Digest sets on an Item; the UI has no direct Tag editor, and an accepted merge of two Tags changes them too. Tags follow the same naming and key rules as Topics.
 _Avoid_: Label, keyword
 
 **Read state**:
@@ -147,11 +147,11 @@ The list of an Item's sections and of the post text's own headings in the side c
 _Avoid_: Table of contents, TOC, outline, section nav
 
 **Kept strip**:
-The one line of monospaced text that opens a List row and a Grid card and starts the line under the Reader's title: it names where the Item came from and, for a thread, counts the comments the Reader shows out of the thread's comments: the number its Source reports, or the number saved when that is larger.
+The monospaced text that opens a List row and a Grid card and starts the line under the Reader's title: it names where the Item came from and, for a thread, counts the comments the Reader shows out of the thread's comments: the number its Source reports, or the number saved when that is larger. It wraps between its parts when the space is narrow.
 _Avoid_: Meta line, badge, header
 
 **Cover**:
-What a Grid card shows in place of a picture for an Item with no stored picture: the Item's own first lines, a mark for its Source and a tint from its Topic. In a List row the same Item shows a tile with only the mark and the tint.
+What a Grid card shows when it has no picture to show: text from the Item, a mark for its Source and a tint from its Topic. In a List row the same Item shows a tile with only the mark and the tint. [Covers](DESIGN.md#covers) says which text it takes and in which faces.
 _Avoid_: Placeholder, generated image, thumbnail
 
 **Author thread**:

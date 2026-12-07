@@ -2,7 +2,7 @@
 
 [The spec](../spec.md) states what the app does. This page holds the reasons behind its product decisions and the measured or sourced facts the spec leaves out. A fact here carries the command, address or source that shows it. [Open items and unverified claims](open-items-and-unverified-claims.md) holds a fact no run has proven.
 
-Contents: [Product decisions](#product-decisions), [Design review](#design-review), [Reddit](#reddit), [AI providers](#ai-providers), [Grok Bot](#grok-bot), [The hosted product](#the-hosted-product), [X developer terms](#x-developer-terms), [Full-archive search window](#full-archive-search-window), [What the X API counter counts](#what-the-x-api-counter-counts), [The library wiki](#the-library-wiki), [Trigger depth on D1](#trigger-depth-on-d1), [Worker HTML cap](#worker-html-cap), [X replies read by the Grok CLI](#x-replies-read-by-the-grok-cli), [Parse time of a page](#parse-time-of-a-page), [Worker: ports and app built for each request](#worker-ports-and-app-built-for-each-request), [CPU of a login and a fetch job](#cpu-of-a-login-and-a-fetch-job), [Aborted list reads](#aborted-list-reads), [Export entry count on Node 26.13.1](#export-entry-count-on-node-26131), [Highlights page order](#highlights-page-order), [Reading place at a close](#reading-place-at-a-close), [Reading progress](#reading-progress), [A navigation that never commits](#a-navigation-that-never-commits), [GitHub token expiry in the prefilled link](#github-token-expiry-in-the-prefilled-link).
+Contents: [Product decisions](#product-decisions), [Design review](#design-review), [Reddit](#reddit), [AI providers](#ai-providers), [Grok Bot](#grok-bot), [The hosted product](#the-hosted-product), [X developer terms](#x-developer-terms), [Full-archive search window](#full-archive-search-window), [What the X API counter counts](#what-the-x-api-counter-counts), [The library wiki](#the-library-wiki), [Trigger depth on D1](#trigger-depth-on-d1), [Worker HTML cap](#worker-html-cap), [X replies read by the Grok CLI](#x-replies-read-by-the-grok-cli), [Parse time of a page](#parse-time-of-a-page), [Worker: ports and app built for each request](#worker-ports-and-app-built-for-each-request), [CPU of a login and a fetch job](#cpu-of-a-login-and-a-fetch-job), [Aborted list reads](#aborted-list-reads), [Export entry count on Node 26.13.1](#export-entry-count-on-node-26131), [Highlights page order](#highlights-page-order), [Reading place at a close](#reading-place-at-a-close), [Reading progress](#reading-progress), [A navigation that never commits](#a-navigation-that-never-commits), [GitHub token expiry in the prefilled link](#github-token-expiry-in-the-prefilled-link), [Contrast of the palette tokens](#contrast-of-the-palette-tokens).
 
 ## Product decisions
 
@@ -10,7 +10,7 @@ Contents: [Product decisions](#product-decisions), [Design review](#design-revie
 - **Licence.** AGPL-3.0-only, so a rival hosted copy must publish its changes. The contributor licence agreement (CLA) applies to outside contributions. Contributors keep copyright in their contributions and grant Kyanite Labs a perpetual, irrevocable, non-exclusive licence that includes the right to sublicense. This lets Kyanite Labs license contributions under other terms (CLA section 2).
 - **Build or adopt.** The app is its own. Karakeep, Linkwarden, Shiori and Raindrop were rejected as the base. Karakeep was the closest, but it crawls the links it is given and has no comment-thread model, so a saved thread would become flat text, and its open issues report blocked Reddit crawling ([#2885](https://github.com/karakeep-app/karakeep/issues/2885)) and ask for saving X threads ([#1468](https://github.com/karakeep-app/karakeep/issues/1468)). Its repository and docs were read on 2026-11-03.
 - **A public address.** Grok Bot's MCP connections run on Cursor's servers (Grok Bot's own answer), so the app needs a public HTTPS address.
-- **Tags.** Only the agent sets Tags, and Proposals keep the lists clean over time.
+- **Tags.** The interface has no direct Tag editor: Tags come with a Digest, and Proposals keep the lists clean over time.
 - **The Threadsift bot.** It ships as a public Grok Bot template. Its skill files are in this repository so the bot stays in step with the API, and it has one short profile because a template has one profile field.
 - **Obsidian.** The mirror is one-way, as Readwise's Obsidian sync is: the owner reads in Obsidian and edits Highlights and Notes in Threadsift. Vault repositories on other Git hosts are not in the first release ([the spec](../spec.md)).
 - **Design of new screens.** Every screen the first design lacks is built from the design system to match the existing screens. The building agent checks each from screenshots in every theme before it lands, and decides the approval.
@@ -431,3 +431,28 @@ The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's
 ## Shared appearance
 
 The owner can carry a reading style from a phone to a desktop. The Instance stores Theme and the Look settings that describe that style. Layout and Text size stay with each browser so screen width and reading distance can differ. The first browser that has a stored choice for a setting fills its missing row. Later picks update only their affected settings, so independent changes survive and the last write to the same setting wins. Restore keeps the destination owner's appearance when moving a library.
+
+## Contrast of the palette tokens
+
+Measured on 2026-12-07 on the design system's palette tokens as of commit `47172673`, with a script that the repository does not keep. No check in the gate repeats it ([Testing](testing.md), What no check covers).
+
+Method:
+
+- Each token comes from its Theme block, with the Accent's hue and the Style's neutral hue and chroma. Sepia's accent soft tint is mixed in OKLab, as its `color-mix` says.
+- Each OKLCH value is converted to linear sRGB with the [OKLab matrices](https://bottosson.github.io/posts/oklab/), and each channel is clipped to the range 0 to 1.
+- Each pair is compared by the [WCAG 2 contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio).
+
+The four grounds are the page, the surface, the sunk surface and the accent soft tint. Each cell is the lowest ratio of its pairs, cut to two decimals.
+
+| Pair | Light and Dark, Moss, Library | Light and Dark, every Accent and Style | Sepia, every Accent and Style |
+|---|---:|---:|---:|
+| Ink on the four grounds | 10.84 | 10.81 | 11.48 |
+| Muted ink on the four grounds | 5.61 | 5.59 | 5.93 |
+| Accent ink on the four grounds | 5.37 | 4.90 | 5.05 |
+| Control line against the four grounds | 3.27 | 3.22 | 3.40 |
+| On-accent text on the accent fill | 5.48 | 5.05 | 5.72 |
+| Accent fill against the page, the surface and the sunk surface | 4.86 | 4.46 | 4.68 |
+
+These values lie outside sRGB and were clipped: the accent fill and accent ink of Teal in Light and Sepia, the accent ink of Cobalt in Dark, and the accent soft tint of Cobalt and Rust in Light.
+
+The figures cover token colours at rest. They say nothing about hover, press, forced colours, Tag hues, status tones, hairlines or a rendered component. The Font changes no colour.
