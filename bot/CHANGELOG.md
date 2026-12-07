@@ -4,8 +4,9 @@
 
 ## bot-v19
 
-- The template’s getting-started skill is now `threadsift-setup`, a small skill that installs the pinned release, saves the full skill from it as the library skill `threadsift`, and then follows `setup.md`. Before, the template carried the full skill under the name `threadsift`, which a routine run could not load and which the library would not take as a saved copy, so every webhook task of a bot added from the template failed while the connection test passed.
-- Setup checks that the skill `threadsift` is saved in the bot’s library before it creates the routines, and saves the skill from the release when it is not.
+- The template’s skill is now `threadsift-setup`, a small setup skill, in place of the full skill `threadsift`. It saves the full skill from the pinned release in the skill library as `threadsift` and then follows `setup.md`. On 2026-12-06 a bot added from the template that carried `threadsift` failed every webhook task (its routine showed "Last run failed") while the connection test passed, and the next test task passed after the same text was saved as another skill and both routine prompts named it. The bot said its runs could not load the skill and that its library refuses a saved skill under the name the template’s skill holds; that is the bot’s explanation, not a verified rule.
+- Setup checks that `threadsift` is saved and enabled for this Bot before it creates the routines, and saves it from the release when it is not. A staged skill is acknowledged with `skill-saved` only after the skill tool reported the save and a readback showed it; the update guide and the skill’s own update step wait for the reported save too.
+- The setup skill’s bootstrap line and the fallback line of the skill `threadsift` download into a private folder, check every file there against its pin, and replace the installed files only after every check passed, under the install lock and with `VERSION` last. A failed check leaves the installed files as they were, and neither line replaces an install of a newer release. Each fetch stops after 7 seconds and 1 MiB, like the updater’s.
 
 ## bot-v18
 

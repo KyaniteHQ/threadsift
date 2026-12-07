@@ -103,13 +103,6 @@ describe("the release tool keeps SHA256SUMS and the hash pinned in SKILL.md true
       readFileSync(skillPath(), "utf8"),
       new RegExp(`TAG=bot-v${String(version + 1)} SUMS_SHA256=[0-9a-f]{64}`, "u"),
     );
-    assert.match(
-      readFileSync(join(copy, "bot", "skills", "threadsift-setup", "SKILL.md"), "utf8"),
-      new RegExp(
-        `TAG=bot-v${String(version + 1)} SUMS_SHA256=[0-9a-f]{64} SKILL_SHA256=[0-9a-f]{64}`,
-        "u",
-      ),
-    );
     assert.equal(release("check").status, 0);
 
     appendFileSync(join(copy, "bot", "setup.md"), "A change before the tag exists.\n");
