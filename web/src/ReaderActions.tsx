@@ -7,6 +7,7 @@ import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
 import {
+  DELETE_LABEL,
   EXPAND_READER,
   HINT_PANE,
   HINT_PANE_CONTENTS,
@@ -18,7 +19,7 @@ import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
-import { useTipDismissal } from "./use-tip-dismissal.ts";
+import { type Tip, useTooltipGroup } from "./use-tooltip-group.ts";
 
 function ReadIcon({ read }: Readonly<{ read: boolean }>) {
   return (
@@ -47,11 +48,12 @@ function ExpandReader({ expand }: Readonly<{ expand: () => void }>) {
   );
 }
 
-function OriginalLink({ item }: Readonly<{ item: Item }>) {
+function OriginalLink({ item, tip }: Readonly<{ item: Item; tip: Tip }>) {
   return (
     <a
       className="btn btn-plain rd-act"
-      data-tip={OPEN_LABELS[item.source]}
+      aria-label={OPEN_LABELS[item.source]}
+      {...tip}
       href={item.originalUrl}
       target="_blank"
       rel="noopener noreferrer"
@@ -62,16 +64,15 @@ function OriginalLink({ item }: Readonly<{ item: Item }>) {
   );
 }
 
-function tipShowing(): boolean {
-  return (
-    document.querySelector(".rd-bar.icons .rd-act[data-tip]:is(:hover, :focus-visible)") !== null
-  );
-}
-
 function MarkRead({
   item,
   toggleRead,
-}: Readonly<{ item: Item; toggleRead: ReaderControls["toggleRead"] }>) {
+  tipFor,
+}: Readonly<{
+  item: Item;
+  toggleRead: ReaderControls["toggleRead"];
+  tipFor: (id: string, label: string) => Tip;
+}>) {
   const read = item.readState === "read";
   const label = read ? MARK_UNREAD : MARK_READ;
 
@@ -85,7 +86,7 @@ function MarkRead({
       className="btn rd-act"
       aria-keyshortcuts="M"
       aria-label={label}
-      data-tip={label}
+      {...tipFor("mark", label)}
       onClick={toggle}
     >
       <ReadIcon read={read} />
@@ -112,15 +113,10 @@ export function ReaderActions({
 }>) {
   const { mode, toggleRead, remove } = controls;
   const comments = side.commentsListed ? null : item.commentCount;
-  const [dismissed, show] = useTipDismissal(tipShowing);
+  const { actionTipFor } = useTooltipGroup();
 
   return (
-    <div
-      className="rd-actions"
-      data-dismissed={dismissed || undefined}
-      onPointerOver={show}
-      onFocus={show}
-    >
+    <div className="rd-actions">
       {mode === "pane" ? (
         <p className="rd-hint" aria-hidden="true">
           {side.contentsShown ? HINT_PANE_CONTENTS : HINT_PANE}
@@ -130,11 +126,11 @@ export function ReaderActions({
       <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
       <OwnerOnly>
-        <MarkRead item={item} toggleRead={toggleRead} />
+        <MarkRead item={item} toggleRead={toggleRead} tipFor={actionTipFor} />
       </OwnerOnly>
-      <OriginalLink item={item} />
+      <OriginalLink item={item} tip={actionTipFor("open", OPEN_LABELS[item.source])} />
       <OwnerOnly>
-        <DeleteItem item={item} remove={remove} />
+        <DeleteItem item={item} remove={remove} tip={actionTipFor("delete", DELETE_LABEL)} />
       </OwnerOnly>
     </div>
   );

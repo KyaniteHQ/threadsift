@@ -61,8 +61,6 @@ const ENTRIES = [
   SETTINGS.signOut,
 ];
 
-const DISMISSED = "data-dismissed";
-
 const banner = (page: Page) => page.getByRole("banner");
 
 const layoutLabel = (page: Page, name: string) =>
@@ -115,7 +113,9 @@ function tipOf(label: Locator): Promise<{ shown: boolean; text: string; below: b
 }
 
 async function expectTip(label: Locator, name: string): Promise<void> {
-  await expect.poll(() => tipOf(label)).toEqual({ shown: true, text: `"${name}"`, below: true });
+  await expect
+    .poll(() => tipOf(label))
+    .toEqual({ shown: true, text: `"${name}" / ""`, below: true });
 }
 
 async function expectNoTip(label: Locator): Promise<void> {
@@ -145,9 +145,7 @@ async function tipsOnAPhone(page: Page): Promise<void> {
   await search.focus();
   await grid.hover();
   await expectTip(grid, GRID);
-  await expect(layoutGroup(page)).not.toHaveAttribute(DISMISSED);
   await page.keyboard.press("Escape");
-  await expect(layoutGroup(page)).toHaveAttribute(DISMISSED, "true");
   await expectNoTip(grid);
   await list.hover();
   await expectTip(list, LIST);
