@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type StoreAnswer, shownBody } from "./extension-store-access.ts";
+import type { StoreAnswer } from "./extension-store-access.ts";
+import { describeAnswer, storeErrorFields } from "./extension-store-error.ts";
 
 const SIGNATURE_WORDS = /signature|signed|verif|public key|\bkey\b/iu;
 const VERSION_WORDS = /version/iu;
@@ -17,48 +18,15 @@ export interface RefusalResult {
   readonly detail: string;
 }
 
-interface Reply {
-  readonly state: string | undefined;
-  readonly reason: string;
-}
+const UploadReplySchema = z.object({ uploadState: z.string().optional() });
 
-const ReplySchema = z
-  .object({
-    uploadState: z.string().optional(),
-    error: z
-      .object({
-        message: z.string().optional(),
-        details: z
-          .array(z.object({ reason: z.string().optional(), message: z.string().optional() }))
-          .optional(),
-      })
-      .optional(),
-  })
-  .transform((reply): Reply => ({
-    state: reply.uploadState,
-    reason: [
-      reply.error?.message ?? "",
-      ...(reply.error?.details ?? []).flatMap((detail) => [
-        detail.reason ?? "",
-        detail.message ?? "",
-      ]),
-    ]
-      .join(" ")
-      .trim(),
-  }));
-
-function replyOf(answer: Readonly<StoreAnswer>): Reply {
-  const unparsed: Reply = { state: undefined, reason: answer.ok ? "" : answer.text };
+function uploadState(answer: Readonly<StoreAnswer>): string | undefined {
   try {
-    const parsed = ReplySchema.safeParse(JSON.parse(answer.text));
-    return parsed.success ? parsed.data : unparsed;
+    const parsed = UploadReplySchema.safeParse(JSON.parse(answer.text));
+    return parsed.success ? parsed.data.uploadState : undefined;
   } catch {
-    return unparsed;
+    return undefined;
   }
-}
-
-export function shown(answer: Readonly<StoreAnswer>): string {
-  return `status ${String(answer.status)}, body: ${shownBody(answer)}`;
 }
 
 function refusedFor(reason: string): RefusalOutcome {
@@ -67,8 +35,14 @@ function refusedFor(reason: string): RefusalOutcome {
 }
 
 export function judgeUpload(answer: Readonly<StoreAnswer>): RefusalResult | undefined {
-  const { state, reason } = replyOf(answer);
-  const result = (outcome: RefusalOutcome): RefusalResult => ({ outcome, detail: shown(answer) });
+  const state = uploadState(answer);
+  const reason = storeErrorFields(answer)
+    .map((field) => field.value)
+    .join(" ");
+  const result = (outcome: RefusalOutcome): RefusalResult => ({
+    outcome,
+    detail: describeAnswer(answer),
+  });
   if (AUTH_STATUSES.has(answer.status)) return result("inconclusive");
   if (answer.ok && state === "IN_PROGRESS") return undefined;
   if (answer.ok && state === "SUCCEEDED") return result("accepted");
