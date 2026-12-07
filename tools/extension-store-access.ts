@@ -2,6 +2,7 @@ import { createHmac, createSign, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
+import { describeAnswer } from "./extension-store-error.ts";
 import { ReleaseError } from "./release-versions.ts";
 
 const ENVIRONMENT = "extension-stores";
@@ -139,39 +140,36 @@ export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer>
 
 export function refusal(call: Readonly<StoreCall>, answer: Readonly<StoreAnswer>): ReleaseError {
   return new ReleaseError(
-    `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname} answered ${String(answer.status)}: ${answer.text.slice(0, 300)}`,
+    `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname} answered ${describeAnswer(answer)}`,
   );
 }
 
-async function answered(call: Readonly<StoreCall>): Promise<string | undefined> {
+async function answered(call: Readonly<StoreCall>): Promise<StoreAnswer> {
   const answer = await attempted(call);
-  if (answer.status === 404) return undefined;
-  if (!answer.ok) throw refusal(call, answer);
-  return answer.text;
+  if (answer.ok || answer.status === 404) return answer;
+  throw refusal(call, answer);
+}
+
+async function required(call: Readonly<StoreCall>): Promise<StoreAnswer> {
+  const answer = await answered(call);
+  if (answer.status === 404) throw refusal(call, answer);
+  return answer;
 }
 
 export async function found<T>(
   call: Readonly<StoreCall>,
   schema: z.ZodType<T>,
 ): Promise<T | undefined> {
-  const text = await answered(call);
-  return text === undefined ? undefined : schema.parse(JSON.parse(text));
+  const answer = await answered(call);
+  return answer.status === 404 ? undefined : schema.parse(JSON.parse(answer.text));
 }
 
 export async function sent(call: Readonly<StoreCall>): Promise<string> {
-  const text = await answered(call);
-  if (text === undefined) {
-    throw new ReleaseError(`${call.store}: ${new URL(call.url).pathname} answered 404`);
-  }
-  return text;
+  return (await required(call)).text;
 }
 
 export async function present<T>(call: Readonly<StoreCall>, schema: z.ZodType<T>): Promise<T> {
-  const value = await found(call, schema);
-  if (value === undefined) {
-    throw new ReleaseError(`${call.store}: ${new URL(call.url).pathname} answered 404`);
-  }
-  return value;
+  return schema.parse(JSON.parse((await required(call)).text));
 }
 
 export async function chromeAuthorization(

@@ -12,7 +12,7 @@ import {
   isHoldingState,
   readChromeItem,
 } from "./extension-chrome-item.ts";
-import { type RefusalResult, judgeUpload, shown } from "./extension-chrome-refusal.ts";
+import { type RefusalResult, judgeUpload } from "./extension-chrome-refusal.ts";
 import {
   type StoreAccess,
   type StoreAnswer,
@@ -22,6 +22,7 @@ import {
   refusal,
   sent,
 } from "./extension-store-access.ts";
+import { describeAnswer } from "./extension-store-error.ts";
 import { ReleaseError, compare, parseVersion } from "./release-versions.ts";
 
 export { type RefusalResult, refusalReport } from "./extension-chrome-refusal.ts";
@@ -254,7 +255,7 @@ async function settleUpload(
     : `the upload was still IN_PROGRESS when the ${String(UPLOAD_WAIT_MS / 1000)} s wait ended`;
   return {
     outcome: polled.settled && state === "SUCCEEDED" ? "accepted" : "inconclusive",
-    detail: `${shown(answer)}; ${later}, and fetchStatus gives no reason for it`,
+    detail: `${describeAnswer(answer)}; ${later}, and fetchStatus gives no reason for it`,
   };
 }
 
