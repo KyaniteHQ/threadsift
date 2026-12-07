@@ -1,4 +1,12 @@
-import { type FocusEvent, useCallback, useEffect, useEffectEvent, useReducer, useRef } from "react";
+import {
+  type FocusEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+} from "react";
 
 type Source = "hover" | "focus";
 
@@ -23,13 +31,19 @@ function reduce(state: TipState, event: TipEvent): TipState {
   return state.active === event.id ? { ...left, active: other } : left;
 }
 
-function useEscapeDismissal(shown: boolean, dismiss: () => void): void {
+function drawn(control: Element): boolean {
+  const tip = getComputedStyle(control, "::after");
+
+  return control.isConnected && tip.content !== "none" && tip.display !== "none";
+}
+
+function useEscapeDismissal(shown: () => boolean, dismiss: () => void): void {
   const consuming = useRef(false);
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
 
-    if (shown) {
+    if (shown()) {
       event.preventDefault();
       consuming.current = true;
       dismiss();
@@ -59,9 +73,9 @@ function useEscapeDismissal(shown: boolean, dismiss: () => void): void {
 export type Tip = Readonly<{
   "data-tip": string;
   "data-tip-on": true | undefined;
-  onPointerEnter: () => void;
+  onPointerEnter: (event: Readonly<Pick<PointerEvent<HTMLElement>, "currentTarget">>) => void;
   onPointerLeave: () => void;
-  onFocus: (event: Readonly<Pick<FocusEvent, "target">>) => void;
+  onFocus: (event: Readonly<Pick<FocusEvent<HTMLElement>, "target" | "currentTarget">>) => void;
   onBlur: () => void;
 }>;
 
@@ -74,17 +88,23 @@ export type TooltipGroup = Readonly<{
 
 export function useTooltipGroup(): TooltipGroup {
   const [state, dispatch] = useReducer(reduce, IDLE);
+  const controls = useRef(new Map<string, Element>());
 
   const dismiss = useCallback(() => {
     dispatch({ type: "dismiss" });
   }, []);
 
-  useEscapeDismissal(state.active !== null, dismiss);
+  useEscapeDismissal(() => {
+    const control = state.active === null ? undefined : controls.current.get(state.active);
+
+    return control !== undefined && drawn(control);
+  }, dismiss);
 
   const tipFor = (id: string, label: string): Tip => ({
     "data-tip": label,
     "data-tip-on": state.active === id ? true : undefined,
-    onPointerEnter: () => {
+    onPointerEnter: (event) => {
+      controls.current.set(id, event.currentTarget);
       dispatch({ type: "enter", source: "hover", id });
     },
     onPointerLeave: () => {
@@ -92,6 +112,7 @@ export function useTooltipGroup(): TooltipGroup {
     },
     onFocus: (event) => {
       if (event.target instanceof Element && event.target.matches(":focus-visible")) {
+        controls.current.set(id, event.currentTarget);
         dispatch({ type: "enter", source: "focus", id });
       }
     },
