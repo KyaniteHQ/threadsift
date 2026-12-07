@@ -4,11 +4,14 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 bot="$root/bot"
 skill="$bot/skills/threadsift/SKILL.md"
+setup_skill="$bot/skills/threadsift-setup/SKILL.md"
 sums="$bot/SHA256SUMS"
 manifest="$bot/RELEASE.sha256"
 expected="$root/src/features/bot/core/expected-bot-release.ts"
 mode="${1:-refresh}"
 release_number='(0|[1-9][0-9]{0,8})'
+main_pin='TAG=[^ ;]+ SUMS_SHA256=[^ ;]+'
+setup_pin_form="$main_pin SKILL_SHA256=[^ ;]+"
 
 computed_sums() {
   (cd "$bot" && sha256sum setup.md update.md) 
@@ -63,12 +66,75 @@ numbered() {
   [[ "$(< "$bot/VERSION")" =~ ^${release_number}$ ]] || { echo "bot/VERSION must hold a whole number with no leading zero" >&2; exit 1; }
 }
 
+pin_line() {
+  local found
+  found="$(grep -oE "$2" "$1")" || found=""
+  [[ -n "$found" && "$(wc -l <<< "$found")" == 1 ]] || { echo "$1 must hold exactly one pin of the form $2" >&2; return 1; }
+  printf '%s' "$found"
+}
+
 pinned() {
-  grep -o "$1=[^ ;]*" "$skill" | head -n 1 | cut -d= -f2
+  local line
+  line="$(pin_line "$skill" "$main_pin")" || return 1
+  grep -o "$1=[^ ;]*" <<< "$line" | cut -d= -f2
+}
+
+setup_pins() {
+  printf 'TAG=%s SUMS_SHA256=%s SKILL_SHA256=%s' "$(pinned TAG)" "$(pinned SUMS_SHA256)" "$(digest_of < "$skill")"
+}
+
+setup_pinned() {
+  pin_line "$setup_skill" "$setup_pin_form"
+}
+
+setup_pin() {
+  local pins
+  pins="$(setup_pins)"
+  setup_pinned > /dev/null
+  sed -E -i "s/$setup_pin_form/$pins/" "$setup_skill"
+}
+
+pins_valid() {
+  pin_line "$skill" "$main_pin" > /dev/null && setup_pinned > /dev/null
+}
+
+work=""
+
+building() {
+  work="$(mktemp -d)"
+  trap 'rm -rf -- "${work:?}"' EXIT
+  mkdir -p "$work/src/features/bot/core"
+  cp -R "$bot" "$work/bot"
+  [[ ! -f "$expected" ]] || cp "$expected" "$work/src/features/bot/core/expected-bot-release.ts"
+  built_from="$bot"
+  built_expected="$expected"
+  bot="$work/bot"
+  skill="$bot/skills/threadsift/SKILL.md"
+  setup_skill="$bot/skills/threadsift-setup/SKILL.md"
+  sums="$bot/SHA256SUMS"
+  manifest="$bot/RELEASE.sha256"
+  expected="$work/src/features/bot/core/expected-bot-release.ts"
+}
+
+installed() {
+  local name
+  for name in VERSION SHA256SUMS RELEASE.sha256 CHANGELOG.md skills/threadsift/SKILL.md skills/threadsift-setup/SKILL.md; do
+    cp -- "$bot/$name" "$built_from/$name"
+  done
+  mkdir -p "$(dirname "$built_expected")"
+  cp -- "$expected" "$built_expected"
 }
 
 sums_hash() {
   digest_of < "$sums"
+}
+
+setup_skill_at() {
+  git -C "$root" show "$1:bot/skills/threadsift-setup/SKILL.md" 2> /dev/null | digest_of
+}
+
+setup_skill_unchanged_since() {
+  [[ "$(setup_skill_at "$1")" == "$(digest_of < "$setup_skill")" ]] || { echo "the setup skill changed after $2; run tools/bot-release.sh release" >&2; return 1; }
 }
 
 sums_at() {
@@ -123,32 +189,42 @@ expected_written() {
 
 pin() {
   local tag="$1" hash="$2"
-  sed -E -i "s/TAG=[^ ;]+ SUMS_SHA256=[^ ;]+/TAG=$tag SUMS_SHA256=$hash/" "$skill"
+  sed -E -i "s/$main_pin/TAG=$tag SUMS_SHA256=$hash/" "$skill"
 }
 
 case "$mode" in
   refresh)
     numbered
+    pins_valid
     tag="$(pinned TAG)"
     commit="$(released_commit "$tag")"
     if [[ -n "$commit" && ( "$(computed_sums | digest_of)" != "$(sums_at "$commit" | digest_of)" || "$(computed_manifest_hash)" != "$(manifest_hash_at "$commit")" ) ]]; then
       echo "a released file changed after $tag; run tools/bot-release.sh release" >&2
       exit 1
     fi
+    [[ -z "$commit" ]] || setup_skill_unchanged_since "$commit" "$tag" || exit 1
+    building
     computed_sums > "$sums"
     pin "$(pinned TAG)" "$(sums_hash)"
+    setup_pin
     manifest_written
     expected_written
+    installed
     ;;
   release)
     numbered
+    pins_valid
+    [[ "$(grep -c '^## Unreleased$' "$bot/CHANGELOG.md")" == 1 ]] || { echo "bot/CHANGELOG.md must hold exactly one Unreleased heading" >&2; exit 1; }
+    building
     version=$(( $(< "$bot/VERSION") + 1 ))
     echo "$version" > "$bot/VERSION"
     computed_sums > "$sums"
     pin "bot-v$version" "$(sums_hash)"
+    setup_pin
     sed -E -i "s/^## Unreleased$/## Unreleased\n\n## bot-v$version/" "$bot/CHANGELOG.md"
     manifest_written
     expected_written
+    installed
     echo "bot-v$version"
     ;;
   check)
@@ -163,7 +239,9 @@ case "$mode" in
     if [[ -n "$commit" ]]; then
       [[ "$(sums_at "$commit" | digest_of)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
       [[ "$(manifest_hash_at "$commit")" == "$(manifest_hash)" ]] || { echo "a released file changed after $tag, so no bot can install it; run tools/bot-release.sh release" >&2; exit 1; }
+      setup_skill_unchanged_since "$commit" "$tag" || exit 1
     fi
+    [[ "$(setup_pinned)" == "$(setup_pins)" ]] || { echo "the setup skill pins another release or another skill hash than SKILL.md; run tools/bot-release.sh" >&2; exit 1; }
     [[ "$(computed_manifest_hash)" == "$(manifest_hash)" ]] || { echo "bot/RELEASE.sha256 does not match the released files of bot/; run tools/bot-release.sh" >&2; exit 1; }
     [[ -f "$expected" && "$(expected_module)" == "$(< "$expected")" ]] || { echo "the bot release the Instance expects is not the tag and hashes of bot/; run tools/bot-release.sh" >&2; exit 1; }
     ;;

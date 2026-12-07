@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## bot-v19
+
+- The template’s skill is now `threadsift-setup`, a small setup skill, in place of the full skill `threadsift`. It saves the full skill from the pinned release in the skill library as `threadsift` and then follows `setup.md`. On 2026-12-06 a bot added from the template that carried `threadsift` failed every webhook task (its routine showed "Last run failed") while the connection test passed, and the next test task passed after the same text was saved as another skill and both routine prompts named it. The bot said its runs could not load the skill and that its library refuses a saved skill under the name the template’s skill holds; that is the bot’s explanation, not a verified rule.
+- Setup checks that `threadsift` is saved and enabled for this Bot before it creates the routines, and saves it from the release when it is not. A staged skill is acknowledged with `skill-saved` only after the skill tool reported the save and a readback showed it; the update guide and the skill’s own update step wait for the reported save too.
+- The setup skill’s bootstrap line and the fallback line of the skill `threadsift` download into a private folder, check every file there against its pin, and replace the installed files only after every check passed, under the install lock and with `VERSION` last. A failed check leaves the installed files as they were, and neither line replaces an install of a newer release. When the installed release is the line’s own, the setup line fetches and checks only the skill again, so a home whose skill was never saved is no longer stuck; it installs nothing over any other release and, after it collects this Bot’s address and token, runs the installed script’s `update auto` (or `update` for an explicit "update threadsift") instead of the installed update guide, so a shared install never moves back unasked and the save is acknowledged only after it succeeded. When `update auto` prints `current` and nothing is staged, setup runs `update` once to restore an incomplete install of that same release. Setup goes on with `setup.md` whenever the Bot has no `threadsift-webhook` routine, so one request finishes it. Setup tells the owner when the template is older than the installed release. Each fetch stops after 7 seconds and 1 MiB, like the updater’s.
+
 ## bot-v18
 
 - Setup says that the template carries no routine and that it creates `threadsift-webhook` and `threadsift-bookmarks` itself.
