@@ -3,7 +3,7 @@ import { type Page, expect } from "@playwright/test";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { REDDIT_ACCOUNT_TEXT } from "../web/src/reddit-account-text.ts";
 import { REDDIT_TEXT } from "../web/src/reddit-text.ts";
-import { expectFitsPhone, openInstanceSettings } from "./screen-checks.ts";
+import { expectFitsPhone, openInstanceSettings, shownText } from "./screen-checks.ts";
 
 const SESSION = "a-smoke-session-value.that_is-not-real";
 
@@ -45,11 +45,11 @@ export async function redditAccountFlow(page: Page): Promise<void> {
   ).toHaveCount(0);
 
   await button(page, REDDIT_ACCOUNT_TEXT.connect).click();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.valueNeeded)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.valueNeeded)).toBeVisible();
 
   await sessionField(page).fill(SESSION);
   await button(page, REDDIT_ACCOUNT_TEXT.connect).click();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.connected)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.connected)).toBeVisible();
   await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateConnected)).toBeVisible();
   await expect(button(page, REDDIT_ACCOUNT_TEXT.verify)).not.toHaveAttribute("aria-describedby");
   await expect(sessionField(page)).toHaveAttribute(
@@ -65,11 +65,11 @@ export async function redditAccountFlow(page: Page): Promise<void> {
   await expectFitsPhone(page);
 
   await button(page, REDDIT_ACCOUNT_TEXT.disconnect).click();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.disconnected)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.disconnected)).toBeVisible();
   await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled)).toBeVisible();
 
   await button(page, REDDIT_ACCOUNT_TEXT.connectExtension).click();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.extensionMissing)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.extensionMissing)).toBeVisible();
 
   await expectFitsPhone(page);
 

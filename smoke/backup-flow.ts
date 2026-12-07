@@ -8,7 +8,7 @@ import {
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
-import { expectFitsPhone, openInstanceSettings } from "./screen-checks.ts";
+import { expectFitsPhone, openInstanceSettings, shownText } from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
 const EXPORT_WAIT_MS = 90_000;
@@ -93,13 +93,13 @@ export async function backupFlow(page: Page): Promise<void> {
   await expect(sectionButton(page, EXPORT_TEXT.start)).toBeVisible();
 
   await sectionButton(page, EXPORT_TEXT.start).click();
-  await expect(section(page).getByText(EXPORT_TEXT.ready).first()).toBeVisible({
+  await expect(shownText(section(page), EXPORT_TEXT.ready)).toBeVisible({
     timeout: EXPORT_WAIT_MS,
   });
   await expect(sectionButton(page, EXPORT_TEXT.remove)).toBeVisible();
 
   await page.reload();
-  await expect(section(page).getByText(EXPORT_TEXT.ready).first()).toBeVisible();
+  await expect(shownText(section(page), EXPORT_TEXT.ready)).toBeVisible();
 
   expectManifestNamesItems(await downloadedZip(page), itemIds);
 
