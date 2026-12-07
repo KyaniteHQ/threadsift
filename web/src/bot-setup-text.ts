@@ -21,7 +21,7 @@ export const BOT_SETUP_TEXT = {
   templateOpen: "Open the template",
   step2Title: "Give the bot the address and a token",
   step2Body:
-    "When the bot asks, enter this Instance’s address in chat, then on its first secret card. Make an agent token here and paste it into the second secret card. The token shows once and never goes in the chat.",
+    "When the bot asks, enter this Instance’s address in chat, then on its first secret card. Press Create token here and paste the token into the second secret card. The token shows once and never goes in the chat.",
   addressLabel: "Instance address",
   addressHelp:
     "The bot runs in Grok’s cloud and needs a public https address. If you reach this Instance at another public https address, enter that one in chat.",
@@ -29,13 +29,13 @@ export const BOT_SETUP_TEXT = {
     "THREADSIFT_PUBLIC_ORIGIN isn’t set. The bot runs in Grok’s cloud, so it can reach this Instance only on the public internet. In this Instance’s configuration, set THREADSIFT_PUBLIC_ORIGIN to its public https address, then restart the Instance.",
   addressUnusable:
     "THREADSIFT_PUBLIC_ORIGIN is set to an address the bot can’t use. The bot runs in Grok’s cloud and needs https with a public name or public IPv4 address. An http, local, private or IPv6 address won’t work. Change the setting in this Instance’s configuration, then restart the Instance.",
-  makeToken: "Make agent token",
-  makingToken: "Making…",
+  createToken: "Create token",
+  creatingToken: "Creating…",
   tokenName: "Threadsift bot",
   tokenHelp: 'The token is named "Threadsift bot" and has the Read and Add scopes.',
-  tokenFailed: "Couldn’t make the token. Nothing was created. Try again.",
+  tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
   tokenUncertain:
-    'Couldn’t confirm whether the token was created. It may exist in Agent tokens in Settings, but its value wasn’t shown and can’t be shown again. Revoke any "Threadsift bot" token you didn’t copy, then make a new one.',
+    'Couldn’t confirm whether the token was created. It may exist in Agent tokens in Settings, but its value wasn’t shown and can’t be shown again. Revoke any "Threadsift bot" token you didn’t copy, then create a new one.',
   tokenListLink: "Open Agent tokens",
   step3Title: "Save the webhook",
   step3Body:
