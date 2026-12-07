@@ -129,6 +129,14 @@ sums_hash() {
   digest_of < "$sums"
 }
 
+setup_skill_at() {
+  git -C "$root" show "$1:bot/skills/threadsift-setup/SKILL.md" 2> /dev/null | digest_of
+}
+
+setup_skill_unchanged_since() {
+  [[ "$(setup_skill_at "$1")" == "$(digest_of < "$setup_skill")" ]] || { echo "the setup skill changed after $2; run tools/bot-release.sh release" >&2; return 1; }
+}
+
 sums_at() {
   git -C "$root" show "$1:bot/SHA256SUMS"
 }
@@ -194,6 +202,7 @@ case "$mode" in
       echo "a released file changed after $tag; run tools/bot-release.sh release" >&2
       exit 1
     fi
+    [[ -z "$commit" ]] || setup_skill_unchanged_since "$commit" "$tag" || exit 1
     building
     computed_sums > "$sums"
     pin "$(pinned TAG)" "$(sums_hash)"
@@ -230,6 +239,7 @@ case "$mode" in
     if [[ -n "$commit" ]]; then
       [[ "$(sums_at "$commit" | digest_of)" == "$(pinned SUMS_SHA256)" ]] || { echo "a hashed file changed after $tag, so the bootstrap line cannot install it; run tools/bot-release.sh release" >&2; exit 1; }
       [[ "$(manifest_hash_at "$commit")" == "$(manifest_hash)" ]] || { echo "a released file changed after $tag, so no bot can install it; run tools/bot-release.sh release" >&2; exit 1; }
+      setup_skill_unchanged_since "$commit" "$tag" || exit 1
     fi
     [[ "$(setup_pinned)" == "$(setup_pins)" ]] || { echo "the setup skill pins another release or another skill hash than SKILL.md; run tools/bot-release.sh" >&2; exit 1; }
     [[ "$(computed_manifest_hash)" == "$(manifest_hash)" ]] || { echo "bot/RELEASE.sha256 does not match the released files of bot/; run tools/bot-release.sh" >&2; exit 1; }

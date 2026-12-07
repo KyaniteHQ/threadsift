@@ -133,6 +133,19 @@ describe("the release tool keeps SHA256SUMS and the hash pinned in SKILL.md true
     git("add", ".");
     git("commit", "--quiet", "-m", "release");
     git("tag", "bot-v1");
+
+    const setupSkill = join(copy, "bot", "skills", "threadsift-setup", "SKILL.md");
+    const published = readFileSync(setupSkill, "utf8");
+
+    appendFileSync(setupSkill, "A change after the release.\n");
+    assert.match(
+      release("check").stderr,
+      /the setup skill changed after bot-v1; run tools\/bot-release\.sh release/u,
+    );
+    assert.match(release("refresh").stderr, /the setup skill changed after bot-v1/u);
+    writeFileSync(setupSkill, published);
+    assert.equal(release("check").status, 0);
+
     appendFileSync(join(copy, "bot", "update.md"), "A change after the release.\n");
 
     const refused = release("refresh");
