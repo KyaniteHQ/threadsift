@@ -78,7 +78,7 @@ function parsedFields(text: string): Fields {
   }
 }
 
-function cleaned(value: string): string {
+function shown(value: string): string {
   const characters = Array.from(
     value
       .replaceAll(/[\p{Cc}|`]+/gu, " ")
@@ -91,16 +91,13 @@ function cleaned(value: string): string {
 }
 
 export function storeErrorFields(answer: Readonly<StoreAnswer>): Fields {
-  return parsedFields(answer.text).map((field) => ({
-    name: cleaned(field.name),
-    value: cleaned(field.value),
-  }));
+  return parsedFields(answer.text);
 }
 
 export function describeAnswer(answer: Readonly<StoreAnswer>): string {
   const known = storeErrorFields(answer);
   if (known.length > 0) {
-    return `status ${String(answer.status)}: ${known.map((field) => `${field.name} "${field.value}"`).join(", ")}`;
+    return `status ${String(answer.status)}: ${known.map((field) => `${shown(field.name)} "${shown(field.value)}"`).join(", ")}`;
   }
   return answer.text.trim() === ""
     ? `status ${String(answer.status)} with an empty body`
