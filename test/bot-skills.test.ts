@@ -174,7 +174,8 @@ describe("the Threadsift bot files say only what the script, the API and the sch
       ...LOCAL_COMMANDS,
     ]);
 
-    const fixed = new Set([...reasonsOf(script), ...flagsOf(script)]);
+    const updateWords = /""\|([a-z|]+)\) ;;/u.exec(script)?.[1]?.split("|") ?? [];
+    const fixed = new Set([...reasonsOf(script), ...flagsOf(script), ...updateWords]);
     const shown = DOC_PATHS.flatMap((path) => spansOf(proseOf(botFile(path).text)));
 
     const bad = shown.flatMap((span) =>
