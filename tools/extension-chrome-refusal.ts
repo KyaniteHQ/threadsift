@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { StoreAnswer } from "./extension-store-access.ts";
+import { type StoreAnswer, shownBody } from "./extension-store-access.ts";
 
 const SIGNATURE_WORDS = /signature|signed|verif|public key|\bkey\b/iu;
 const VERSION_WORDS = /version/iu;
@@ -58,7 +58,7 @@ function replyOf(answer: Readonly<StoreAnswer>): Reply {
 }
 
 export function shown(answer: Readonly<StoreAnswer>): string {
-  return `status ${String(answer.status)}, body: ${answer.text.slice(0, 300) || "empty"}`;
+  return `status ${String(answer.status)}, body: ${shownBody(answer)}`;
 }
 
 function refusedFor(reason: string): RefusalOutcome {

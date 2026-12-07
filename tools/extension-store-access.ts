@@ -12,6 +12,7 @@ const CHROME_SCOPES = {
   write: "https://www.googleapis.com/auth/chromewebstore",
 } as const;
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const SHOWN_BODY_CHARACTERS = 4000;
 
 export const ACCESS_NAMES = {
   chromePublisher: "CHROME_PUBLISHER_ID",
@@ -137,9 +138,13 @@ export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer>
   return { status: response.status, ok: response.ok, text: await response.text() };
 }
 
+export function shownBody(answer: Readonly<StoreAnswer>): string {
+  return answer.text.replaceAll(/\s+/gu, " ").trim().slice(0, SHOWN_BODY_CHARACTERS) || "empty";
+}
+
 export function refusal(call: Readonly<StoreCall>, answer: Readonly<StoreAnswer>): ReleaseError {
   return new ReleaseError(
-    `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname} answered ${String(answer.status)}: ${answer.text.slice(0, 300)}`,
+    `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname} answered ${String(answer.status)}: ${shownBody(answer)}`,
   );
 }
 
