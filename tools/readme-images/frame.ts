@@ -51,16 +51,15 @@ export async function frame(
   const png = join(rig.scratch, `${basename(out)}.png`);
 
   writeFileSync(page, pageOf(raws, theme));
-  const context = await rig.newContext({ width: STAGE_WIDTH, height: STAGE_WIDTH, scale: SCALE });
+  await rig.inContext(
+    { width: STAGE_WIDTH, height: STAGE_WIDTH, scale: SCALE },
+    async (context) => {
+      const tab = await context.newPage();
 
-  try {
-    const tab = await context.newPage();
-
-    await tab.goto(pathToFileURL(page).href);
-    await tab.evaluate(() => document.fonts.ready);
-    await tab.locator("#stage").screenshot({ path: png });
-  } finally {
-    await context.close();
-  }
+      await tab.goto(pathToFileURL(page).href);
+      await tab.evaluate(() => document.fonts.ready);
+      await tab.locator("#stage").screenshot({ path: png });
+    },
+  );
   execFileSync("magick", [png, "-strip", "-define", "webp:lossless=true", out]);
 }

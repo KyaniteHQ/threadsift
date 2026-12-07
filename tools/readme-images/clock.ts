@@ -12,12 +12,14 @@ export const X_POSTED_AT = RUN_AT - X_DAYS_AGO * DAY_MS;
 
 const yearOf = (at: number) => new Date(at).getUTCFullYear();
 
-export function requireDaysInYear(): void {
+export function requireSameYear(): void {
   if (yearOf(Date.now()) !== yearOf(RUN_AT)) {
-    throw new Error(
-      `The UTC year changed during capture. Run the tool again after January ${String(REDDIT_DAYS_AGO)} (UTC).`,
-    );
+    throw new Error("The UTC year changed during capture. Run the tool again.");
   }
+}
+
+export function requireDaysInYear(): void {
+  requireSameYear();
   if (yearOf(REDDIT_POSTED_AT) !== yearOf(RUN_AT)) {
     throw new Error(
       `The Reader labels a post from ${String(REDDIT_DAYS_AGO)} days ago as "${String(REDDIT_DAYS_AGO)}d ago" only inside the current year. Run the tool again after January ${String(REDDIT_DAYS_AGO)} (UTC).`,
