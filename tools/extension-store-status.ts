@@ -4,6 +4,12 @@ import { z } from "zod";
 
 import { GECKO_ID } from "../extension/lib/gecko-id.ts";
 import {
+  CHROME,
+  type ChromeRevision,
+  holdsVersion,
+  readChromeItem,
+} from "./extension-chrome-item.ts";
+import {
   type StoreAccess,
   chromeAuthorization,
   firefoxAuthorization,
@@ -12,13 +18,12 @@ import {
 } from "./extension-store-access.ts";
 
 const BEHIND_LIMIT_DAYS = 21;
-const CHROME_API = "https://chromewebstore.googleapis.com/v2";
 const FIREFOX_API = "https://addons.mozilla.org/api/v5/addons/addon";
 const FIREFOX_REFUSED_ADDON = new Set(["deleted", "disabled", "rejected"]);
-const CHROME_HOLDS = new Set(["PENDING_REVIEW", "STAGED", "PUBLISHED", "PUBLISHED_TO_TESTERS"]);
 const FIREFOX_EXTENSION_NAME = "FIREFOX_EXTENSION_ID";
-const CHROME = "Chrome Web Store";
 const FIREFOX = "Firefox Add-ons";
+
+export { CHROME };
 
 export const STORES = [CHROME, FIREFOX] as const;
 
@@ -41,29 +46,6 @@ export type StoreRead =
   | { readonly kind: "read"; readonly state: StoreState }
   | { readonly kind: "failed"; readonly store: Store; readonly error: string };
 
-interface Revision {
-  readonly state: string;
-  readonly versions: readonly string[];
-}
-
-const RevisionSchema = z
-  .object({
-    state: z.string(),
-    distributionChannels: z.array(z.object({ crxVersion: z.string().optional() })).optional(),
-  })
-  .transform((revision): Revision => ({
-    state: revision.state,
-    versions: (revision.distributionChannels ?? []).flatMap((channel) =>
-      channel.crxVersion === undefined ? [] : [channel.crxVersion],
-    ),
-  }))
-  .optional();
-const ChromeStatusSchema = z.object({
-  publishedItemRevisionStatus: RevisionSchema,
-  submittedItemRevisionStatus: RevisionSchema,
-  takenDown: z.boolean().optional(),
-  warned: z.boolean().optional(),
-});
 const FirefoxAddonSchema = z.object({
   guid: z.string(),
   status: z.string(),
@@ -89,7 +71,7 @@ function behind(
   ];
 }
 
-function rejected(revision: Readonly<Revision> | undefined): readonly string[] {
+function rejected(revision: Readonly<ChromeRevision> | undefined): readonly string[] {
   return revision?.state === "REJECTED"
     ? [`${CHROME} rejected ${revision.versions.join(", ") || "a revision"}`]
     : [];
@@ -99,33 +81,20 @@ async function chromeState(
   access: Readonly<StoreAccess>,
   expected: Readonly<Expected>,
 ): Promise<StoreState> {
-  const item = await present(
-    {
-      store: CHROME,
-      url: `${CHROME_API}/publishers/${access.chromePublisher}/items/${access.chromeExtension}:fetchStatus`,
-      headers: { authorization: await chromeAuthorization(access.chromeSignIn) },
-    },
-    ChromeStatusSchema,
-  );
-  const published = item.publishedItemRevisionStatus;
-  const submitted = item.submittedItemRevisionStatus;
+  const item = await readChromeItem(access, await chromeAuthorization(access.chromeSignIn, "read"));
+  const { published, submitted } = item;
   const shown = published?.state === "PUBLISHED" ? published.versions : [];
   return {
     store: CHROME,
     shown,
-    holds: [published, submitted].some(
-      (revision) =>
-        revision !== undefined &&
-        CHROME_HOLDS.has(revision.state) &&
-        revision.versions.includes(expected.version),
-    ),
+    holds: holdsVersion(item, expected.version),
     submission:
       submitted === undefined
         ? "none"
         : `${submitted.state} ${submitted.versions.join(", ")}`.trim(),
     problems: [
-      ...(item.takenDown === true ? [`${CHROME} took the item down`] : []),
-      ...(item.warned === true ? [`${CHROME} warned the item for a policy violation`] : []),
+      ...(item.takenDown ? [`${CHROME} took the item down`] : []),
+      ...(item.warned ? [`${CHROME} warned the item for a policy violation`] : []),
       ...rejected(published),
       ...rejected(submitted),
       ...behind(CHROME, shown, expected),

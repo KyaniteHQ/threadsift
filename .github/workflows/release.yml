@@ -6,9 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Sign in to both Extension stores and upload nothing; a real upload runs only for a pushed tag
+        description: Sign the Chrome CRX and verify it, sign in to both Extension stores and upload nothing; a real upload runs only for a pushed tag
         type: boolean
         default: true
+      chrome_refusal_check:
+        description: Upload the signed Chrome package of the version the store already holds, with no cancel and no publish, and pass only when the store refuses it for its version
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -298,6 +302,10 @@ jobs:
         with:
           name: extension-files
           path: extension/.output
+      - name: Sign the Chrome CRX, the only step that holds the signing key
+        env:
+          CHROME_CRX_SIGNING_KEY: ${{ secrets.CHROME_CRX_SIGNING_KEY }}
+        run: printf '%s' "$CHROME_CRX_SIGNING_KEY" | env -u CHROME_CRX_SIGNING_KEY devenv shell -- node tools/extension-crx-sign.ts
       - id: google
         if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
         name: Get a one-hour Chrome Web Store token for the service account
@@ -309,9 +317,10 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/chromewebstore
           create_credentials_file: false
           export_environment_variables: false
-      - name: Submit the Extension to both stores, or sign in only for a dry run
+      - name: Verify the signed CRX, then submit the Extension to both stores, run the refusal check, or sign in only for a dry run
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          REFUSAL_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.chrome_refusal_check }}
           TAG: ${{ github.ref_name }}
           CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
           CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
@@ -322,7 +331,9 @@ jobs:
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
         run: |
-          if [ "$DRY_RUN" = true ]; then
+          if [ "$REFUSAL_CHECK" = true ]; then
+            devenv shell -- node tools/extension-stores.ts refusal-check
+          elif [ "$DRY_RUN" = true ]; then
             devenv shell -- node tools/extension-stores.ts submit --dry-run
           else
             devenv shell -- node tools/extension-stores.ts submit "$TAG"

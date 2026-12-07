@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import type { Browser } from "./extension-listing-check.ts";
+import { ReleaseError } from "./release-versions.ts";
 
 export const ROOT = resolve(import.meta.dirname, "..");
 export const EXTENSION = "extension";
@@ -24,6 +25,30 @@ export function extensionRelease(): Release {
   return PackageSchema.parse(
     JSON.parse(readFileSync(join(ROOT, EXTENSION, "package.json"), "utf8")),
   );
+}
+
+export const PUBLIC_KEY_FILE = join(ROOT, EXTENSION, "store-public-key.pem");
+const PRIVATE_KEY_PEM = /-----BEGIN [A-Z ]*PRIVATE KEY-----/u;
+
+export function committedPublicKey(): string {
+  let pem: string;
+  try {
+    pem = readFileSync(PUBLIC_KEY_FILE, "utf8");
+  } catch {
+    throw new ReleaseError(
+      `the public key file ${PUBLIC_KEY_FILE} is missing; commit the public key that the store's Verified CRX uploads form holds`,
+    );
+  }
+  if (PRIVATE_KEY_PEM.test(pem)) {
+    throw new ReleaseError(
+      `${PUBLIC_KEY_FILE} holds a private key; it must hold the public key only`,
+    );
+  }
+  return pem;
+}
+
+export function crxFile({ name, version }: Release): string {
+  return join(ROOT, WXT_OUTPUT, `${name}-${version}-chrome.crx`);
 }
 
 export function zipName({ name, version }: Release, kind: StoreFile): string {
