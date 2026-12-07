@@ -64,7 +64,7 @@ export function watchPopover(refs: PanelRefs, close: Close, signal: AbortSignal)
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
         event.stopPropagation();
         close(true);
