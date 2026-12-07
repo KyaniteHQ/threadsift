@@ -14,7 +14,7 @@ function useHandlers(search: (text: string) => void, leave: () => void) {
 
   const escape = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
         event.stopPropagation();
         leave();

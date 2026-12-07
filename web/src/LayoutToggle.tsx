@@ -2,7 +2,7 @@ import { type ChangeEvent, useCallback, useId } from "react";
 
 import { LAYOUT, type SettingKey, type Settings } from "../../design/system/settings-table.ts";
 import { Icon } from "./Icon.tsx";
-import { useTipDismissal } from "./use-tip-dismissal.ts";
+import { useTooltipGroup } from "./use-tooltip-group.ts";
 
 const ICONS = { list: "rows", grid: "grid" } as const satisfies Record<Settings["layout"], string>;
 
@@ -11,7 +11,7 @@ export function LayoutToggle({
   pick,
 }: Readonly<{ layout: Settings["layout"]; pick: (key: SettingKey, id: string) => void }>) {
   const name = useId();
-  const [dismissed, show] = useTipDismissal();
+  const { tipFor } = useTooltipGroup();
 
   const change = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -21,18 +21,13 @@ export function LayoutToggle({
   );
 
   return (
-    <div
-      role="radiogroup"
-      className="st-seg lay-tg"
-      aria-label={LAYOUT.label}
-      data-dismissed={dismissed || undefined}
-    >
+    <div role="radiogroup" className="st-seg lay-tg" aria-label={LAYOUT.label}>
       {LAYOUT.options.map((option) => (
         <label
           key={option.id}
           className="st-b lay-b"
           htmlFor={`${name}-${option.id}`}
-          data-tip={option.label}
+          {...tipFor(option.id, option.label)}
         >
           <input
             id={`${name}-${option.id}`}
@@ -43,8 +38,6 @@ export function LayoutToggle({
             checked={layout === option.id}
             aria-label={option.label}
             onChange={change}
-            onPointerEnter={show}
-            onFocus={show}
           />
           <Icon name={ICONS[option.id]} className="ic" />
           <span className="lay-w">{option.label}</span>

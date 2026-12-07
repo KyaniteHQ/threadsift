@@ -121,9 +121,10 @@ export const PROPOSAL_WORDS = {
   overviewCost: `Accept writes the topic’s overview again. Each call to the provider covers up to ${String(ADDED_READ_LIMIT)} items, so a topic with many items can take several calls. The run stops if a call fails.`,
   noProvider:
     "Nothing changed. This proposal stays in the list, and Accept works once you save a provider.",
-  mergeFinal: "Accept starts the merge at once. This can’t be undone in this release.",
+  mergeFinal:
+    "Accept merges the first tag into the second at once. Reject keeps both tags, and the weekly check never proposes this pair again. Neither choice can be undone.",
   topicMergeFinal:
-    "Accept starts the merge at once. This can’t be undone in this release. The merge moves the first topic’s items into the second and deletes the first topic. Its page address then opens the second topic’s page.",
+    "Accept merges the first topic into the second at once, moving its items and deleting the first topic. Its old address opens the second topic page. Reject keeps both topics, and the weekly check never proposes this pair again. Neither choice can be undone.",
   highlightRemoved: "Accept removes this highlight at once. This can’t be undone. Reject keeps it.",
   disagreementKept:
     "Accept keeps this pair on the topic page under Known disagreements. Neither item changes.",

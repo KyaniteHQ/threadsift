@@ -96,6 +96,9 @@
   min-height: auto;
   padding-inline: 0;
 }
+.app[data-bp~="phone"] .pg-back {
+  min-block-size: var(--target);
+}
 .pg-title {
   min-width: 0;
   min-block-size: 1lh;

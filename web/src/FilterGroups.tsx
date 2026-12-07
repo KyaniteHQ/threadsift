@@ -70,8 +70,7 @@ function FilterButton<Key extends string>({
       aria-labelledby={labelledBy === undefined ? undefined : `${id} ${labelledBy}`}
       onClick={press}
     >
-      <bdi dir="auto">{label}</bdi>
-      <span className="fl-n">{count}</span>
+      <bdi dir="auto">{label}</bdi> <span className="fl-n">{count}</span>
     </button>
   );
 }

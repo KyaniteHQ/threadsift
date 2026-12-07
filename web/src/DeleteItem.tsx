@@ -15,6 +15,7 @@ import {
 } from "./reader-text.ts";
 import { useFlow } from "./use-flow.ts";
 import { useModalDialog } from "./use-modal-dialog.ts";
+import type { Tip } from "./use-tooltip-group.ts";
 
 export const DELETE_DIALOG_CLASS = "dlg";
 
@@ -158,14 +159,22 @@ function useDeleteFlow(item: Item, remove: (item: Item) => Promise<void>) {
 export function DeleteItem({
   item,
   remove,
-}: Readonly<{ item: Item; remove: (item: Item) => Promise<void> }>) {
+  tip,
+}: Readonly<{ item: Item; remove: (item: Item) => Promise<void>; tip: Tip }>) {
   const { flow, ask, cancel, confirm } = useDeleteFlow(item, remove);
   const trigger = useRef<HTMLButtonElement>(null);
   useReturnFocus(flow.kind !== "closed", trigger);
 
   return (
     <>
-      <button ref={trigger} type="button" className="btn btn-plain rd-act" onClick={ask}>
+      <button
+        ref={trigger}
+        type="button"
+        className="btn btn-plain rd-act"
+        aria-label={DELETE_LABEL}
+        {...tip}
+        onClick={ask}
+      >
         <Icon name="trash" className="ic rd-del-ic" />
         <span className="rd-act-l">{DELETE_LABEL}</span>
       </button>

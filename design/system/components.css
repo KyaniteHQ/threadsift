@@ -351,7 +351,7 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
   mask-image: linear-gradient(black calc(100% - 1lh), transparent);
 }
 [data-layout="grid"] .cover-body .ic { float: inline-end; margin-inline-start: var(--s3); color: var(--muted); }
-.cover-lines p { margin: 0; }
+.cover-lines p { margin: 0; text-wrap: pretty; }
 .cover-lead { font-weight: var(--dw-soft); }
 .cover-author { font-family: var(--f-ui); font-weight: 600; }
 .cover-link { font-family: var(--f-mono); }
@@ -383,10 +383,14 @@ button.it-dot:active i { outline: var(--hw) solid var(--text); outline-offset: 2
 .lay-w { display: none; }
 .app:not([data-bp~="narrow"]) .lay-tg .st-b { width: auto; gap: var(--s2); padding: 0 var(--s3); }
 .app:not([data-bp~="narrow"]) .lay-w { display: inline; }
-.lay-b::after { content: attr(data-tip); position: absolute; z-index: var(--z-popover); top: calc(100% + var(--s2)); left: 50%; display: none; padding: var(--s1) var(--s2); transform: translateX(-50%); border: var(--float-edge) solid var(--line-2); border-radius: var(--r1); background: var(--surface); box-shadow: var(--shadow-lg); color: var(--text); font-size: var(--t-label); font-weight: 400; line-height: var(--lh-label); white-space: nowrap; }
-.lay-b::before { content: ''; position: absolute; top: 100%; inset-inline: 0; display: none; height: var(--s2); }
-.app[data-bp~="narrow"] .lay-tg:not([data-dismissed]) .lay-b:is(:hover, :has(:focus-visible))::before,
-.app[data-bp~="narrow"] .lay-tg:not([data-dismissed]) .lay-b:is(:hover, :has(:focus-visible))::after { display: block; }
+.lay-b::after, .rd-bar.icons .rd-act[data-tip]::after { content: attr(data-tip) / ""; position: absolute; z-index: var(--z-popover); top: calc(100% + var(--s2)); left: 50%; display: none; padding: var(--s1) var(--s2); transform: translateX(-50%); border: var(--float-edge) solid var(--line-2); border-radius: var(--r1); background: var(--surface); box-shadow: var(--shadow-lg); color: var(--text); font-size: var(--t-label); font-weight: 400; line-height: var(--lh-label); white-space: nowrap; }
+.lay-b::before, .rd-bar.icons .rd-act[data-tip]::before { content: ''; position: absolute; top: 100%; inset-inline: 0; display: none; height: var(--s2); }
+.app[data-bp~="narrow"] .lay-b[data-tip-on]::before,
+.app[data-bp~="narrow"] .lay-b[data-tip-on]::after,
+.rd-bar.icons .rd-act[data-tip-on]::before,
+.rd-bar.icons .rd-act[data-tip-on]::after { display: block; }
+.rd-bar.icons .rd-act[data-tip] { position: relative; }
+.rd-bar.icons .rd-act[data-tip]::after { left: auto; right: 0; transform: none; }
 .list { min-width: 0; }
 .list-hint { margin: var(--s2) 0 0; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); }   /* List's keys, when the reader bar has no room for them */
 

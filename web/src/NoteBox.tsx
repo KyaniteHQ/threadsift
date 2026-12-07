@@ -92,6 +92,8 @@ function Refusals({
 function useKeys(save: () => void) {
   return useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+      if (event.defaultPrevented) return;
+
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         save();

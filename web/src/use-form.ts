@@ -111,8 +111,11 @@ export function useEscape(
   useEffect(() => {
     const target = within === undefined ? document.documentElement : within.current;
 
-    const onKeyDown = ({ key }: Readonly<{ key: string }>): void => {
-      if (active && key === "Escape") {
+    const onKeyDown = ({
+      key,
+      defaultPrevented,
+    }: Readonly<Pick<KeyboardEvent, "key" | "defaultPrevented">>): void => {
+      if (active && key === "Escape" && !defaultPrevented) {
         onEscape();
       }
     };

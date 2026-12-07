@@ -28,6 +28,7 @@
   color: var(--text);
 }
 .pr-reason {
+  max-inline-size: var(--measure);
   font-size: var(--t-title);
   color: var(--text);
 }
@@ -49,6 +50,7 @@
 .pr-overview,
 .pr-keeps,
 .pr-final {
+  max-inline-size: var(--measure-help);
   margin: 0;
   font-size: var(--t-meta);
   color: var(--muted);

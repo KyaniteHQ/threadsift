@@ -35,7 +35,7 @@ export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
   const before = await widths();
   unread = 100;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await segments.filter({ hasText: "Unread100" }).waitFor();
+  await segments.filter({ hasText: "Unread 100" }).waitFor();
   await settle();
   process.stdout.write(
     `${JSON.stringify({ count: "99 to 100", width: page.viewportSize()?.width, before, after: await widths() })}\n`,

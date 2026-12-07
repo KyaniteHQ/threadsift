@@ -7,6 +7,7 @@ import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
 import {
+  DELETE_LABEL,
   EXPAND_READER,
   HINT_PANE,
   HINT_PANE_CONTENTS,
@@ -18,6 +19,7 @@ import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
+import { type Tip, useTooltipGroup } from "./use-tooltip-group.ts";
 
 function ReadIcon({ read }: Readonly<{ read: boolean }>) {
   return (
@@ -46,10 +48,12 @@ function ExpandReader({ expand }: Readonly<{ expand: () => void }>) {
   );
 }
 
-function OriginalLink({ item }: Readonly<{ item: Item }>) {
+function OriginalLink({ item, tip }: Readonly<{ item: Item; tip: Tip }>) {
   return (
     <a
       className="btn btn-plain rd-act"
+      aria-label={OPEN_LABELS[item.source]}
+      {...tip}
       href={item.originalUrl}
       target="_blank"
       rel="noopener noreferrer"
@@ -57,6 +61,40 @@ function OriginalLink({ item }: Readonly<{ item: Item }>) {
       <span className="rd-act-l">{OPEN_LABELS[item.source]}</span>
       <Icon name="external" className="ic" />
     </a>
+  );
+}
+
+function MarkRead({
+  item,
+  toggleRead,
+  tipFor,
+}: Readonly<{
+  item: Item;
+  toggleRead: ReaderControls["toggleRead"];
+  tipFor: (id: string, label: string) => Tip;
+}>) {
+  const read = item.readState === "read";
+  const label = read ? MARK_UNREAD : MARK_READ;
+
+  const toggle = useCallback(() => {
+    toggleRead(item);
+  }, [item, toggleRead]);
+
+  return (
+    <button
+      type="button"
+      className="btn rd-act"
+      aria-keyshortcuts="M"
+      aria-label={label}
+      {...tipFor("mark", label)}
+      onClick={toggle}
+    >
+      <ReadIcon read={read} />
+      <span className="rd-act-l swap">
+        <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
+        <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
+      </span>
+    </button>
   );
 }
 
@@ -74,12 +112,8 @@ export function ReaderActions({
   side: SideForm;
 }>) {
   const { mode, toggleRead, remove } = controls;
-  const read = item.readState === "read";
   const comments = side.commentsListed ? null : item.commentCount;
-
-  const toggle = useCallback(() => {
-    toggleRead(item);
-  }, [item, toggleRead]);
+  const { actionTipFor } = useTooltipGroup();
 
   return (
     <div className="rd-actions">
@@ -92,17 +126,11 @@ export function ReaderActions({
       <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
       <OwnerOnly>
-        <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
-          <ReadIcon read={read} />
-          <span className="rd-act-l swap">
-            <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
-            <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
-          </span>
-        </button>
+        <MarkRead item={item} toggleRead={toggleRead} tipFor={actionTipFor} />
       </OwnerOnly>
-      <OriginalLink item={item} />
+      <OriginalLink item={item} tip={actionTipFor("open", OPEN_LABELS[item.source])} />
       <OwnerOnly>
-        <DeleteItem item={item} remove={remove} />
+        <DeleteItem item={item} remove={remove} tip={actionTipFor("delete", DELETE_LABEL)} />
       </OwnerOnly>
     </div>
   );
