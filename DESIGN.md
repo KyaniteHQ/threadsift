@@ -168,7 +168,7 @@ components:
 
 Threadsift is a quiet library room. The saved text leads, and the interface stays in the background. The mood is quiet, bookish and exact. Chrome is drawn in near-white surfaces, cool greys and hairlines, and one accent hue marks state. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.
 
-This file describes the app as built. Its last section, Brand Brief, describes the target look, the Quarto direction. Where the two differ, a change to the app follows the earlier sections, and the Quarto kit in the prototype and the build of Quarto follow the Brand Brief.
+This file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules, the tokens a Style may set and the chosen direction, Quarto, and names the places where the app differs from them.
 
 The look is not one preset. Every Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme and Layout are attributes on the same root. `design/system/tokens.css` is the source every value is read from, except the literal values its header lists, and `design/system/settings-table.ts` owns the list of settings and which option is the default. The tokens in this file record the default look: the Library Style, Light theme, the Library font pair (Schibsted Grotesk and Commit Mono), Moss accent, Medium text size, Medium text width, Compact density and the List layout. The front matter gives the Title line height for rows and cards. Related Item titles in the Reader use the text line height.
 
@@ -260,7 +260,7 @@ Corners follow size: `r1` for small parts, `r4` for marks (the Read state mark, 
 ## Components
 
 ### Buttons
-A neutral button has no fill and a hairline outline in the control line colour, and takes the sunk fill on hover; `--btn-bg` holds the fill. The accent button (a full accent fill with on-accent text) is for the save button beside the paste box and the main action in a paste card; on hover it mixes 10% of the ink into its fill (`--acc-hover`). A disabled or busy button draws its outline dashed (`--off-edge`) in the strong hairline colour, with muted text. The hover fill and edge change over `--dur-fade`, and at once under reduced motion. Changing Theme switches the fill together with the text so the label keeps its contrast. Focus draws a 2px accent-ink ring 2px outside the button. A press fills a neutral button with the press fill; an accent-filled button, a checked segment and a pressed chip keep their fill and show a 1px inner ring in the text colour of the fill. The danger button keeps the hover fill and shows a 1px inner ring, because its mark loses contrast on the press fill; the Read state mark of an item instead takes a ring in the text colour round its square while pressed. While a List row, Topic page row or open Grid card is pressed, its Read state mark takes the muted colour, or the accent ink when unread, for the same reason. A plain Grid card keeps its mark colours. In forced colours, a pressed filter and a checked segment draw `Highlight` with `HighlightText` and turn forced-colour adjustment off, because Chromium otherwise draws a backplate in the page colour behind their text, and keyboard focus on them draws its ring in `CanvasText`; open Grid cards keep their system border while pressed. Disabled buttons show no press. The names ending in pressed in the front matter mean the toggled state, and button-press and list-row-press mean the moment of the press.
+A neutral button has no fill and a hairline outline in the control line colour, and takes the sunk fill on hover; `--btn-bg` holds the fill. The accent button (a full accent fill with on-accent text) is for a main action, such as the Add button beside the paste box, the main button of a paste card or of a form, Accept on a Proposal and Save on the Note; on hover it mixes 10% of the ink into its fill (`--acc-hover`). A disabled or busy button draws its outline dashed (`--off-edge`) in the strong hairline colour, with muted text. The hover fill and edge change over `--dur-fade`, and at once under reduced motion. Changing Theme switches the fill together with the text so the label keeps its contrast. Focus draws a 2px accent-ink ring 2px outside the button. A press fills a neutral button with the press fill; an accent-filled button, a checked segment and a pressed chip keep their fill and show a 1px inner ring in the text colour of the fill. The danger button keeps the hover fill and shows a 1px inner ring, because its mark loses contrast on the press fill; the Read state mark of an item instead takes a ring in the text colour round its square while pressed. While a List row, Topic page row or open Grid card is pressed, its Read state mark takes the muted colour, or the accent ink when unread, for the same reason. A plain Grid card keeps its mark colours. In forced colours, a pressed filter and a checked segment draw `Highlight` with `HighlightText` and turn forced-colour adjustment off, because Chromium otherwise draws a backplate in the page colour behind their text, and keyboard focus on them draws its ring in `CanvasText`; open Grid cards keep their system border while pressed. Disabled buttons show no press. The names ending in pressed in the front matter mean the toggled state, and button-press and list-row-press mean the moment of the press.
 
 ### Chips
 - **Filter chips:** the filter bar of Grid and the Highlights page draws each choice as a neutral button with its count; a pressed chip takes the full accent fill with on-accent text. The count keeps the room of two digits (`--count-w`) and ends at the chip's edge, so a chip keeps its width while its count changes below 100.
@@ -359,11 +359,19 @@ Opening an item grows its card or row into the reader over `--dur-move` with `--
 
 ## Brand Brief
 
-This section describes the target look, not the app as built. The sections before it describe the app as built. [The product brief](PRODUCT.md), Brand Brief, holds the idea, the signature element (the kept strip), the voice and what a Style is. This section holds the visual rules of the brand, the tokens a Style may set and the chosen direction.
+[The product brief](PRODUCT.md), Brand Brief, holds the idea, the signature element (the kept strip), the voice and what a Style is. This section holds the visual rules of the brand, the tokens a Style may set and the chosen direction.
 
 Chosen direction: Quarto. [Brand direction](docs/design/brand-direction.md) gives the reasons.
 
-Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shadows, button fill and Tag drawing become the Library Style and the brand's components. The Light and Dark Themes keep the lightness steps they have today, and Quarto's table below is built on them. Sepia keeps its own warm paper and ink and its own accent lightness and chroma, so it ignores Quarto's neutral hue and chroma. It takes the rest of Quarto: the faces, the default accent's hue, the corners, the hairlines, the shadows, the button fill and the Tag drawing.
+The app differs from this section in these places:
+
+- **Contrast check.** No check measures every combination of Style, Theme, Accent and Font ([Testing](docs/architecture/testing.md), What no check covers). That check is still a target.
+- **A bar down one side.** The current entry of the Instance menu, and in the phone sheet the current page's link, carry a 2px accent-ink line at their start (Components, Navigation).
+- **Agent work.** Only the Reader's summary box shows it as a status word and a 1px line. A processing List row or Grid card shows a spinner in its kept strip, and the paste card shows a spinner beside its status words, both while Threadsift reads the link and while the agent makes the Digest.
+
+Where the app and this section differ, a change to the app follows the earlier sections.
+
+Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shadows, button fill and Tag drawing make up the Library Style and the brand's components. Quarto's table below is built on the lightness steps of the Light and Dark Themes. Sepia keeps its own warm paper and ink and its own accent lightness and chroma, so it ignores Quarto's neutral hue and chroma. It takes the rest of Quarto: the faces, the default accent's hue, the corners, the hairlines, the shadows, the button fill and the Tag drawing.
 
 ### Shape language
 
@@ -374,15 +382,15 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 
 ### Colour world
 
-- The page is cool or neutral. The brand names one neutral hue and chroma (`--nh`, `--nc`), and a Style keeps the chroma at 0.008 or less. Every neutral of Light and Dark is the Theme's lightness step at that hue and chroma, and the Light surface takes half the chroma, the way the tokens derive the neutrals today. Warm paper and cream are a common look of product sites today, so a cream page would not mark a screen as Threadsift. Sepia stays the one warm Theme, as a reading choice.
-- List and Grid share one neutral world, so the Grid's own tilt of the greys goes.
-- The One Accent Rule and the Theme Owns Lightness Rule (Colors, above) stay. The brand names its default accent hue, and the Theme sets the accent's lightness and chroma for every hue.
+- The page is cool or neutral. The brand names one neutral hue and chroma (`--nh`, `--nc`), and a Style keeps the chroma at 0.008 or less. Every neutral of Light and Dark is the Theme's lightness step at that hue and chroma, and the Light surface takes half the chroma. Warm paper and cream are a common look of product sites today, so a cream page would not mark a screen as Threadsift. Sepia stays the one warm Theme, as a reading choice.
+- List and Grid share one neutral world, and neither tilts the greys its own way.
+- The One Accent Rule and the Theme Owns Lightness Rule (Colors, above) apply. The brand names its default accent hue, and the Theme sets the accent's lightness and chroma for every hue.
 
 ### Faces
 
 - Three roles: a UI face for titles, labels and controls; a reading face for post, comment and summary text, which may be the UI face; and a monospaced face for the kept strip and code.
-- Every face is served from the Instance, so its licence must allow self-hosting: each face named in the Brand Brief is under the SIL Open Font License 1.1 and is published on Fontsource, where the app takes today's faces from. `pnpm run check:faces` checks that every Font stack in the tokens, and the wordmark's, starts with a face the app loads.
-- The Font setting offers four pairs. Three are the pairs of the three Styles, and choosing a Style writes its pair into the setting. The fourth is chosen for legibility: Atkinson Hyperlegible Next for the UI and reading text, and Atkinson Hyperlegible Mono for the kept strip and code. Both are under the SIL OFL 1.1, from [Google Fonts](https://github.com/google/fonts), and on Fontsource as variable fonts with weights 200 to 800 and an italic. The owner can choose any of the four under any Style. The Plain Panel Rule (Typography, above) stays.
+- Every face is served from the Instance, so its licence must allow self-hosting: each face named in the Brand Brief is under the SIL Open Font License 1.1 and is published on Fontsource, where the app takes its faces from. `pnpm run check:faces` checks that every Font stack in the tokens, and the wordmark's, starts with a face the app loads.
+- The Font setting offers four pairs. Three are the pairs of the three Styles, and choosing a Style writes its pair into the setting. The fourth is chosen for legibility: Atkinson Hyperlegible Next for the UI and reading text, and Atkinson Hyperlegible Mono for the kept strip and code. Both are under the SIL OFL 1.1, from [Google Fonts](https://github.com/google/fonts), and on Fontsource as variable fonts with weights 200 to 800 and an italic. The owner can choose any of the four under any Style. The Plain Panel Rule (Typography, above) applies.
 
 ### Motion
 
@@ -392,7 +400,7 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 
 ### Covers
 
-- An Item with no stored picture gets a cover in the Grid card, in the same 16:10 box as a stored picture. The cover holds the Item's own first lines in the reading face, top left, fading out at the bottom, the Topic tint and the Source mark, and nothing else.
+- An Item with no stored picture gets a cover in the Grid card, in the same 16:10 box as a stored picture. The cover holds the Item's own first lines in the reading face, top left, fading out at the bottom, the Topic tint and the Source mark, and nothing else. A cover that shows a host and pathname sets them in the monospaced face.
 - A cover draws no strip of its own. The kept strip directly above it in the card already names the community or the Source, the handle, the language or the domain, and counts a thread's comments.
 - A repository's stars and an Article's reading time sit on the card's line under the title, with the author and the date.
 - A List row of an Item with no stored picture shows a 40px tile in place of the picture, with the Topic tint and the Source mark and no text, at every Density.
@@ -418,7 +426,7 @@ A setting still changes what it names. With Card images Off, a List row and a Gr
 | `--acc-hover`, `--acc-lift` | how the accent button answers hover | its fill mixed toward the ink, or a brightness lift; the label keeps 4.5:1 |
 | `--seg-bg`, `--seg-lift`, `--rail-seg-bg`, `--seg-on`, `--seg-on-fg`, `--seg-on-press`, `--seg-on-ring` | the ground, hover fill and selected look of segmented controls | the full accent fill with on-accent text, or the accent tint |
 
-A Style also writes a Font and an Accent into the settings. These are setting values, not tokens. Every other token belongs to the brand or to a Theme, and the lightness of every neutral and of the accent belongs to the Theme. The contrast check runs for every combination of Style, Theme, Accent and Font.
+A Style also writes a Font and an Accent into the settings. These are setting values, not tokens. Every other token belongs to the brand or to a Theme, and the lightness of every neutral and of the accent belongs to the Theme. The contrast floor applies to every combination of Style, Theme, Accent and Font.
 
 ### Quarto
 
@@ -426,7 +434,7 @@ A technical monograph: one grotesque family, a ruled matrix of hairlines, and a 
 
 Quarto is drawn as a whole component kit on synthetic Items in the prototype ([the kits README](design/prototype/kits/README.md)): buttons, fields, chips, the List row, the Grid card with a cover, the Reader header, the summary box, the comment tree and the Settings panel, in List, Grid and the Reader, in every Theme. It also says what the two other Styles set on it; the app implements them as Broadsheet and Workbench. Quarto copies no reference: it takes techniques, and its Sources line names the public page each came from.
 
-The table below is the Theme's lightness steps at Quarto's neutral hue and chroma and default accent hue. Each contrast figure is a WCAG 2 ratio of relative luminance, computed from the OKLCH value converted to sRGB. In Light and Dark, ink measures 10.8:1 or more and muted ink 5.6:1 or more on the page, the surface, the sunk surface and the accent soft tint. Accent ink measures 5.3:1 or more on those four, the control line 3.2:1 or more against them, text on the accent fill 5.4:1 or more, and the accent fill 4.8:1 or more as a mark on the page and both surfaces. Every value in the table lies inside sRGB. The other accents are measured when Quarto is built.
+The table below is the Theme's lightness steps at Quarto's neutral hue and chroma and default accent hue. Each contrast figure is a WCAG 2 ratio of relative luminance, computed from the OKLCH value converted to sRGB. In Light and Dark, ink measures 10.8:1 or more and muted ink 5.6:1 or more on the page, the surface, the sunk surface and the accent soft tint. Accent ink measures 5.3:1 or more on those four, the control line 3.2:1 or more against them, text on the accent fill 5.4:1 or more, and the accent fill 4.8:1 or more as a mark on the page and both surfaces. Every value in the table lies inside sRGB. Across all five accents and the neutrals of all three Styles, the lowest ratios in Light and Dark are 10.8:1 for ink, 5.5:1 for muted ink, 4.9:1 for accent ink, 3.2:1 for the control line, 5.0:1 for text on the accent fill and 4.4:1 for the accent fill as a mark. Where a value of another accent lies outside sRGB, its figure clips each channel.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -444,7 +452,7 @@ The table below is the Theme's lightness steps at Quarto's neutral hue and chrom
 | On accent | `oklch(0.99 0 0)` | `oklch(0.19 0.02 145)` |
 
 - **Neutral world:** cool limestone, a grey with almost no colour: `--nh` 180, `--nc` 0.005.
-- **Accent:** Moss, hue 145, one of today's five accents, read here as a pine-green ink.
+- **Accent:** Moss, hue 145, one of the five accents, read here as a pine-green ink.
 - **Wordmark and icon:** the Margin cut wordmark sets "Threadsift" in Schibsted Grotesk with an accent-ink rule under "sift". The icon is a square in the Light Theme's soft Moss tint. An ink bracket gathers two lines of a kept passage. The whole drawing fits inside the maskable icon's safe circle, so the favicon, manifest icons, Apple touch icon and Extension icons use the same drawing at every size. `pnpm run build:icons` renders them from the design system's icon source and tokens.
 - **Faces:** Schibsted Grotesk for display, UI, titles and reading text, and Commit Mono for the kept strip and code. Schibsted Grotesk: SIL OFL 1.1, from [Google Fonts](https://github.com/google/fonts), on Fontsource as a variable font. Commit Mono: SIL OFL 1.1, from [the Commit Mono repository](https://github.com/eigilnikolajsen/commit-mono), on Fontsource in static weights 200 to 700.
 - **Corners:** 2px on controls and small parts. Grid cards use `--card-r`, 0 at both Densities.
