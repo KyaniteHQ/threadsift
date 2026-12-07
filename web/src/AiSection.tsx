@@ -2,21 +2,19 @@ import { useId } from "react";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
 import {
-  keyOptional,
   type Provider,
   GROK_BOT_PROVIDER,
-  PROVIDERS,
   isCliProvider,
 } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
 import { AI_TEXT, CLI_TEXT, signedOutParts } from "./ai-text.ts";
-import { AiFields } from "./AiFields.tsx";
+import { AiFields, KEY_HELP_ID } from "./AiFields.tsx";
 import { ConnectNotes, ConnectNotice } from "./ConnectControls.tsx";
 import { keyed } from "./keyed.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { effortToSend } from "./model-levels.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
-import { type SavedKey, isSignedOut, useAiForm } from "./use-ai-form.ts";
+import { isSignedOut, useAiForm } from "./use-ai-form.ts";
 import { listIdOf } from "./use-model-list.ts";
 import type { ActionButton } from "./use-settings-action.ts";
 
@@ -48,6 +46,14 @@ const RUNNING = {
   leaving: "connect",
 } as const satisfies Record<Form["phase"], AiAction | null>;
 
+function verifyReasonId(view: AiView, form: Form, saveReasonId: string): string | undefined {
+  if (!form.verifyBlocked || view.settings?.provider !== form.fields.provider) return undefined;
+
+  if (form.savedKey === "unreadable") return KEY_HELP_ID;
+
+  return form.saveBlocked ? saveReasonId : undefined;
+}
+
 function aiButtons(
   view: AiView,
   form: Form,
@@ -70,6 +76,7 @@ function aiButtons(
         view.settings?.provider === GROK_BOT_PROVIDER ? AI_TEXT.verifyingBot : AI_TEXT.verifying,
       blocked: form.verifyBlocked,
       hint: form.verifyHint,
+      reasonId: verifyReasonId(view, form, saveReasonId),
       onClick: form.verifyNow,
       secondary: true,
     },
@@ -90,25 +97,10 @@ function aiButtons(
   ];
 }
 
-const KEY_STATUS = {
-  applies: AI_TEXT.keySet,
-  changed: AI_TEXT.keyChanged,
-  unreadable: AI_TEXT.keyUnreadable,
-  none: AI_TEXT.keyMissing,
-} as const;
+function noKeyNote(provider: Provider): string | null {
+  if (provider === GROK_BOT_PROVIDER) return AI_TEXT.grokBotKey;
 
-function keyStatus(provider: Provider, savedKey: SavedKey): string | null {
-  const { kind } = PROVIDERS[provider];
-
-  if (kind === "binding") return null;
-
-  if (kind === "bot") return AI_TEXT.grokBotKey;
-
-  if (isCliProvider(provider)) return CLI_TEXT[provider].keyNotNeeded;
-
-  if (keyOptional(provider) && savedKey === "changed") return null;
-
-  return KEY_STATUS[savedKey];
+  return isCliProvider(provider) ? CLI_TEXT[provider].keyNotNeeded : null;
 }
 
 function AiOutcome({ outcome }: Readonly<{ outcome: Form["outcome"] }>) {
@@ -127,25 +119,23 @@ function AiOutcome({ outcome }: Readonly<{ outcome: Form["outcome"] }>) {
 function ProviderNotes({
   view,
   provider,
-  savedKey,
   saveBlocked,
   saveReasonId,
   effortChosen,
 }: Readonly<{
   view: AiView;
   provider: Provider;
-  savedKey: SavedKey;
   saveBlocked: boolean;
   saveReasonId: string;
   effortChosen: boolean;
 }>) {
   const signedOut =
     isCliProvider(provider) && isSignedOut(view, provider) ? signedOutParts(provider) : null;
-  const status = keyStatus(provider, savedKey);
+  const note = noKeyNote(provider);
 
   return (
     <>
-      {status === null ? null : <p>{status}</p>}
+      {note === null ? null : <p>{note}</p>}
       {signedOut === null ? null : (
         <p id={saveReasonId} className="fld-help">
           {signedOut.before}
@@ -197,7 +187,6 @@ function AiControls({
       <ProviderNotes
         view={view}
         provider={fields.provider}
-        savedKey={savedKey}
         saveBlocked={saveBlocked}
         saveReasonId={saveReasonId}
         effortChosen={effortToSend(fields) !== ""}

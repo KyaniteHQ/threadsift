@@ -6,11 +6,19 @@ import {
   PROVIDERS,
   CliChoiceSchema,
   isCliProvider,
+  type Provider,
 } from "../../src/core/contract/provider-families.ts";
 import { FIELD_KINDS, kindFor } from "./ai-field-kinds.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
-import { type FieldStatus, FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
+import {
+  FieldHelp,
+  type FieldStatus,
+  FormField,
+  isMixed,
+  joined,
+  RequiredLegend,
+} from "./FormField.tsx";
 import { effortShown } from "./model-levels.ts";
 import { ModelRegion } from "./ModelRegion.tsx";
 import type { SavedKey, useAiForm } from "./use-ai-form.ts";
@@ -49,11 +57,7 @@ function AiSelect({
       <label className="label" htmlFor={id}>
         {label}
       </label>
-      {help === undefined ? null : (
-        <p className="fld-help" id={helpId}>
-          {help}
-        </p>
-      )}
+      <FieldHelp id={helpId} help={help} />
       <select
         id={id}
         name={name}
@@ -97,6 +101,24 @@ function CliChoicePicker({ fields, disabled }: Readonly<{ fields: Fields; disabl
   );
 }
 
+export const KEY_HELP_ID = "ai-key-help";
+
+const SAVED_KEY_TEXT = {
+  applies: AI_TEXT.keySet,
+  changed: AI_TEXT.keyChanged,
+  unreadable: AI_TEXT.keyUnreadable,
+  none: AI_TEXT.keyMissing,
+} as const;
+
+function keyHelp(provider: Provider, savedKey: SavedKey): string | undefined {
+  const optional = keyOptional(provider);
+  const status = optional && savedKey === "changed" ? undefined : SAVED_KEY_TEXT[savedKey];
+
+  if (savedKey === "unreadable" || (savedKey === "none" && !optional)) return status;
+
+  return joined(status, optional ? AI_TEXT.optionalKeyHelp : AI_TEXT.keyHelp);
+}
+
 function modelHelp({ provider, recommendation }: Fields): string | undefined {
   if (isCliProvider(provider)) {
     const { modelHelp: fallback, catalogHelp } = CLI_TEXT[provider];
@@ -118,10 +140,7 @@ function helpFor(
   if (name === "effort")
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
 
-  if (name === "key") {
-    const help = keyOptional(fields.provider) ? AI_TEXT.optionalKeyHelp : AI_TEXT.keyHelp;
-    return savedKey === "unreadable" ? undefined : help;
-  }
+  if (name === "key") return keyHelp(fields.provider, savedKey);
 
   if (name === "model") return modelHelp(fields);
 
@@ -160,6 +179,7 @@ function AiField({
       kind={kind}
       marked={marked}
       help={help}
+      helpId={name === "key" ? KEY_HELP_ID : undefined}
       left={fields.models.leave}
       status={name === "key" ? keyStatus(fields) : undefined}
     />

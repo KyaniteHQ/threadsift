@@ -148,6 +148,7 @@ interface FormFieldProps {
   field: FieldState;
   label: string;
   help?: string | undefined;
+  helpId?: string | undefined;
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
@@ -160,6 +161,7 @@ export function FormField({
   field,
   label,
   help,
+  helpId: givenHelpId,
   kind,
   children,
   marked,
@@ -173,7 +175,7 @@ export function FormField({
   const voice = useRequiredVoice(browser.missing, spoken);
   const errorId = `${id}-error`;
   const failed = field.error !== null;
-  const helpId = help === undefined ? null : `${id}-help`;
+  const helpId = help === undefined ? null : (givenHelpId ?? `${id}-help`);
   const statusId = status === undefined ? null : `${id}-status`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
@@ -183,11 +185,7 @@ export function FormField({
   return (
     <div className="fld">
       <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
-      {help === undefined ? null : (
-        <p className="fld-help" id={helpId ?? undefined}>
-          {help}
-        </p>
-      )}
+      <FieldHelp id={helpId} help={help} />
       {status && !statusAfterInput ? <Status id={id} status={status} /> : null}
       <div className="field">
         <Input
@@ -204,6 +202,17 @@ export function FormField({
       {status && statusAfterInput ? <Status id={id} status={status} /> : null}
       <FieldFeedback error={field.error} errorId={errorId} needId={needId} />
     </div>
+  );
+}
+
+export function FieldHelp({
+  id,
+  help,
+}: Readonly<{ id: string | null | undefined; help: string | undefined }>) {
+  return help === undefined ? null : (
+    <p className="fld-help" id={id ?? undefined}>
+      {help}
+    </p>
   );
 }
 
