@@ -2,11 +2,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import {
-  type RefusalOutcome,
-  probeChromeRefusal,
-  publishChromeCrx,
-} from "./extension-chrome-upload.ts";
+import { probeChromeRefusal, publishChromeCrx, refusalReport } from "./extension-chrome-upload.ts";
 import { verifyCrx } from "./extension-crx-verify.ts";
 import {
   EXTENSION,
@@ -28,7 +24,14 @@ import {
   reportStores,
 } from "./extension-store-status.ts";
 import { git, remoteTags } from "./release-git.ts";
-import { ReleaseError, TAG_PREFIX, newest, parseVersion, tagOf } from "./release-versions.ts";
+import {
+  ReleaseError,
+  TAG_PREFIX,
+  newest,
+  parseVersion,
+  previousStable,
+  tagOf,
+} from "./release-versions.ts";
 
 const USAGE =
   "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | refusal-check | status [v<X.Y.Z>]";
@@ -168,7 +171,15 @@ async function chromeFailure(
   release: Readonly<Release>,
 ): Promise<string> {
   try {
-    await publishChromeCrx(access, crxFile(release), release.version);
+    await publishChromeCrx(
+      access,
+      crxFile(release),
+      release.version,
+      previousStable(
+        remoteTags().map((tag) => tag.version),
+        release.version,
+      ),
+    );
     return "";
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
@@ -234,17 +245,6 @@ async function submit(tag: string | undefined): Promise<boolean> {
   return healthy;
 }
 
-const REFUSAL_REPORTS = {
-  "refused-for-version": (version, detail) =>
-    `PASS: the store refused the upload of ${version}, which it already holds, for its version (${detail}).`,
-  "refused-for-signature": (version, detail) =>
-    `FAIL: the store refused the upload of ${version} for its signature or key (${detail}). Check that the opted-in public key is the committed one.`,
-  inconclusive: (version, detail) =>
-    `INCONCLUSIVE: the store refused the upload of ${version}, but its answer does not settle it: it names no version, or it is an authorization error (${detail}). The claim that the store refuses a duplicate version stays open.`,
-  accepted: (version, detail) =>
-    `FAIL: the store accepted a package of ${version}, which it already holds (${detail}). A draft of ${version} may exist: open the Package tab of the item in the Chrome Developer Dashboard and discard it if it is not the published version.`,
-} satisfies Record<RefusalOutcome, (version: string, detail: string) => string>;
-
 async function refusalCheck(): Promise<boolean> {
   const release = extensionRelease();
   if (
@@ -258,7 +258,7 @@ async function refusalCheck(): Promise<boolean> {
   checkStoreFiles(release);
   checkSignedPackage(release);
   const result = await probeChromeRefusal(storeAccess(), crxFile(release), release.version);
-  const text = `${REFUSAL_REPORTS[result.outcome](release.version, result.detail)}\n`;
+  const text = `${refusalReport(result, release.version)}\n`;
   process.stdout.write(text);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary !== undefined && summary !== "") appendFileSync(summary, `${text}\n`);

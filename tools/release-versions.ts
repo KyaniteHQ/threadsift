@@ -69,6 +69,15 @@ export function newest(versions: readonly Version[]): Version | undefined {
   return versions.toSorted(compare).at(-1);
 }
 
+export function previousStable(versions: readonly Version[], current: string): string | undefined {
+  const parsed = parseVersion(current);
+  const previous =
+    parsed === undefined
+      ? undefined
+      : newest(versions.filter((other) => other.rc === undefined && compare(other, parsed) < 0));
+  return previous === undefined ? undefined : format(previous);
+}
+
 function versionIn(text: string, where: string): Version {
   const version = parseVersion(text);
   if (version === undefined) {

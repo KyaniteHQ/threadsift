@@ -12,6 +12,7 @@ import {
   isHoldingState,
   readChromeItem,
 } from "./extension-chrome-item.ts";
+import { type RefusalResult, judgeUpload, shown } from "./extension-chrome-refusal.ts";
 import {
   type StoreAccess,
   type StoreAnswer,
@@ -23,12 +24,11 @@ import {
 } from "./extension-store-access.ts";
 import { ReleaseError, compare, parseVersion } from "./release-versions.ts";
 
+export { type RefusalResult, refusalReport } from "./extension-chrome-refusal.ts";
+
 const POLL_MS = 5000;
 const UPLOAD_WAIT_MS = 120_000;
 const RECONCILE_WAIT_MS = 60_000;
-const SIGNATURE_WORDS = /signature|signed|verif|public key|\bkey\b/iu;
-const VERSION_WORDS = /version/iu;
-const AUTH_STATUSES = new Set([401, 403]);
 const JSON_HEADERS = { "content-type": "application/json" } as const;
 
 const UploadSchema = z.object({ uploadState: z.string(), crxVersion: z.string().optional() });
@@ -40,17 +40,6 @@ const PublishSchema = z.object({
     })
     .optional(),
 });
-
-export type RefusalOutcome =
-  | "refused-for-version"
-  | "refused-for-signature"
-  | "inconclusive"
-  | "accepted";
-
-export interface RefusalResult {
-  readonly outcome: RefusalOutcome;
-  readonly detail: string;
-}
 
 interface Session {
   readonly access: Readonly<StoreAccess>;
@@ -120,12 +109,28 @@ async function poll<T>(
   return poll(until, readOnce, settled);
 }
 
-function refuseDraft(item: Readonly<ChromeItem>, version: string): void {
-  if (item.lastUpload === "IN_PROGRESS" || item.lastUpload === "SUCCEEDED") {
-    throw new ReleaseError(
-      `${CHROME}: an upload of the last 24 hours is ${item.lastUpload}, and the API cannot say which version it holds, so a draft of ${version} may exist and nothing was uploaded. ${dashboard(version)}. If there is no draft of ${version}, the block ends 24 hours after that upload`,
-    );
-  }
+function consumedBy(item: Readonly<ChromeItem>, previous: string | undefined): boolean {
+  return previous !== undefined && holdsVersion(item, previous);
+}
+
+function unconsumed(state: string, version: string, previous: string | undefined): string {
+  if (state === "IN_PROGRESS") return "";
+  return previous === undefined
+    ? ", and no earlier stable release is known to show it as submitted"
+    : `, and the store shows neither a submitted nor a published ${previous}, the release before ${version}, so the upload is not known to be one this job submitted`;
+}
+
+function refuseDraft(
+  item: Readonly<ChromeItem>,
+  version: string,
+  previous: string | undefined,
+): void {
+  const state = item.lastUpload;
+  if (state !== "IN_PROGRESS" && state !== "SUCCEEDED") return;
+  if (state === "SUCCEEDED" && consumedBy(item, previous)) return;
+  throw new ReleaseError(
+    `${CHROME}: an upload of the last 24 hours is ${state}${unconsumed(state, version, previous)}. The API names neither its version nor its time, so a draft of ${version} may exist, and nothing was uploaded. Open the Package tab of the item in the Chrome Developer Dashboard and discard any draft there. fetchStatus reports the last upload of the past 24 hours only, so this stop clears 24 hours after that upload. The API gives no upload time, so rerun the job 24 hours after this failed run at the latest`,
+  );
 }
 
 function isOlder(versions: readonly string[], version: string): boolean {
@@ -155,12 +160,16 @@ async function cancelOlderReview(
   return true;
 }
 
-async function waitForUpload(session: Readonly<Session>): Promise<void> {
-  const polled = await poll(
+function awaitUpload(session: Readonly<Session>): Promise<Polled<ChromeItem>> {
+  return poll(
     Date.now() + UPLOAD_WAIT_MS,
     (left) => read(session, left),
     (item) => item.lastUpload !== "IN_PROGRESS",
   );
+}
+
+async function waitForUpload(session: Readonly<Session>): Promise<void> {
+  const polled = await awaitUpload(session);
   const state = polled.value.lastUpload;
   if (state !== "SUCCEEDED") {
     throw new ReleaseError(
@@ -214,6 +223,7 @@ export async function publishChromeCrx(
   access: Readonly<StoreAccess>,
   crx: string,
   version: string,
+  previous: string | undefined,
 ): Promise<void> {
   const session = {
     access,
@@ -226,7 +236,7 @@ export async function publishChromeCrx(
     say(`already holds ${version}, so nothing was uploaded`);
     return;
   }
-  refuseDraft(first, version);
+  refuseDraft(first, version, previous);
   const cancelled = await cancelOlderReview(session, first);
   const latest = await read(session);
   if (holdsVersion(latest, version)) {
@@ -250,20 +260,19 @@ export async function publishChromeCrx(
   say(`${basename(crx)} uploaded and submitted; the store shows ${describe(polled.value)}`);
 }
 
-function uploadStateOf(text: string): string | undefined {
-  try {
-    const parsed = UploadSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data.uploadState : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function classify(answer: Readonly<StoreAnswer>): RefusalOutcome {
-  if (answer.ok && uploadStateOf(answer.text) !== "FAILED") return "accepted";
-  if (AUTH_STATUSES.has(answer.status)) return "inconclusive";
-  if (SIGNATURE_WORDS.test(answer.text)) return "refused-for-signature";
-  return VERSION_WORDS.test(answer.text) ? "refused-for-version" : "inconclusive";
+async function settleUpload(
+  session: Readonly<Session>,
+  answer: Readonly<StoreAnswer>,
+): Promise<RefusalResult> {
+  const polled = await awaitUpload(session);
+  const state = polled.value.lastUpload ?? "no state";
+  const later = polled.settled
+    ? `the upload then read ${state}`
+    : `the upload was still IN_PROGRESS when the ${String(UPLOAD_WAIT_MS / 1000)} s wait ended`;
+  return {
+    outcome: polled.settled && state === "SUCCEEDED" ? "accepted" : "inconclusive",
+    detail: `${shown(answer)}; ${later}, and fetchStatus gives no reason for it`,
+  };
 }
 
 export async function probeChromeRefusal(
@@ -284,8 +293,5 @@ export async function probeChromeRefusal(
     );
   }
   const answer = await attempted(uploadCall(session));
-  return {
-    outcome: classify(answer),
-    detail: `status ${String(answer.status)}, body: ${answer.text.slice(0, 300) || "empty"}`,
-  };
+  return judgeUpload(answer) ?? settleUpload(session, answer);
 }
