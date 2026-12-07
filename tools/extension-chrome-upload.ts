@@ -109,27 +109,11 @@ async function poll<T>(
   return poll(until, readOnce, settled);
 }
 
-function consumedBy(item: Readonly<ChromeItem>, previous: string | undefined): boolean {
-  return previous !== undefined && holdsVersion(item, previous);
-}
-
-function unconsumed(state: string, version: string, previous: string | undefined): string {
-  if (state === "IN_PROGRESS") return "";
-  return previous === undefined
-    ? ", and no earlier stable release is known to show it as submitted"
-    : `, and the store shows neither a submitted nor a published ${previous}, the release before ${version}, so the upload is not known to be one this job submitted`;
-}
-
-function refuseDraft(
-  item: Readonly<ChromeItem>,
-  version: string,
-  previous: string | undefined,
-): void {
+function refuseDraft(item: Readonly<ChromeItem>, version: string): void {
   const state = item.lastUpload;
   if (state !== "IN_PROGRESS" && state !== "SUCCEEDED") return;
-  if (state === "SUCCEEDED" && consumedBy(item, previous)) return;
   throw new ReleaseError(
-    `${CHROME}: an upload of the last 24 hours is ${state}${unconsumed(state, version, previous)}. The API names neither its version nor its time, so a draft of ${version} may exist, and nothing was uploaded. Open the Package tab of the item in the Chrome Developer Dashboard and discard any draft there. fetchStatus reports the last upload of the past 24 hours only, so this stop clears 24 hours after that upload. The API gives no upload time, so rerun the job 24 hours after this failed run at the latest`,
+    `${CHROME}: an upload of the last 24 hours is ${state}. The API names neither its version nor its time, so a draft of ${version} may exist, and nothing was uploaded. Open the Package tab of the item in the Chrome Developer Dashboard and discard any draft there. fetchStatus reports the last upload of the past 24 hours only, so this stop clears 24 hours after that upload. The API gives no upload time, so rerun the job 24 hours after this failed run at the latest`,
   );
 }
 
@@ -223,7 +207,6 @@ export async function publishChromeCrx(
   access: Readonly<StoreAccess>,
   crx: string,
   version: string,
-  previous: string | undefined,
 ): Promise<void> {
   const session = {
     access,
@@ -236,7 +219,7 @@ export async function publishChromeCrx(
     say(`already holds ${version}, so nothing was uploaded`);
     return;
   }
-  refuseDraft(first, version, previous);
+  refuseDraft(first, version);
   const cancelled = await cancelOlderReview(session, first);
   const latest = await read(session);
   if (holdsVersion(latest, version)) {

@@ -24,14 +24,7 @@ import {
   reportStores,
 } from "./extension-store-status.ts";
 import { git, remoteTags } from "./release-git.ts";
-import {
-  ReleaseError,
-  TAG_PREFIX,
-  newest,
-  parseVersion,
-  previousStable,
-  tagOf,
-} from "./release-versions.ts";
+import { ReleaseError, TAG_PREFIX, newest, parseVersion, tagOf } from "./release-versions.ts";
 
 const USAGE =
   "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | refusal-check | status [v<X.Y.Z>]";
@@ -171,15 +164,7 @@ async function chromeFailure(
   release: Readonly<Release>,
 ): Promise<string> {
   try {
-    await publishChromeCrx(
-      access,
-      crxFile(release),
-      release.version,
-      previousStable(
-        remoteTags().map((tag) => tag.version),
-        release.version,
-      ),
-    );
+    await publishChromeCrx(access, crxFile(release), release.version);
     return "";
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
