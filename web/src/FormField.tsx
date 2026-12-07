@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
+import { FieldHelp } from "./FieldHelp.tsx";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { FIELD_TEXT } from "./text.ts";
 import type { FieldState } from "./use-form.ts";
@@ -148,6 +149,7 @@ interface FormFieldProps {
   field: FieldState;
   label: string;
   help?: string | undefined;
+  helpReserve?: readonly string[] | undefined;
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
@@ -160,6 +162,7 @@ export function FormField({
   field,
   label,
   help,
+  helpReserve,
   kind,
   children,
   marked,
@@ -183,11 +186,7 @@ export function FormField({
   return (
     <div className="fld">
       <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
-      {help === undefined ? null : (
-        <p className="fld-help" id={helpId ?? undefined}>
-          {help}
-        </p>
-      )}
+      <FieldHelp id={`${id}-help`} help={help} reserve={helpReserve} />
       {status && !statusAfterInput ? <Status id={id} status={status} /> : null}
       <div className="field">
         <Input

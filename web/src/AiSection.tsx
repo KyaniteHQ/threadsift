@@ -2,10 +2,8 @@ import { useId } from "react";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
 import {
-  keyOptional,
   type Provider,
   GROK_BOT_PROVIDER,
-  PROVIDERS,
   isCliProvider,
 } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
@@ -16,7 +14,7 @@ import { keyed } from "./keyed.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { effortToSend } from "./model-levels.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
-import { type SavedKey, isSignedOut, useAiForm } from "./use-ai-form.ts";
+import { isSignedOut, useAiForm } from "./use-ai-form.ts";
 import { listIdOf } from "./use-model-list.ts";
 import type { ActionButton } from "./use-settings-action.ts";
 
@@ -48,19 +46,30 @@ const RUNNING = {
   leaving: "connect",
 } as const satisfies Record<Form["phase"], AiAction | null>;
 
+function verifyLine(view: AiView, form: Form, saveReasonId: string, ownId: string) {
+  const reason = view.settings === null ? null : form.verifyReason;
+
+  if (reason === null) return { id: undefined, text: null };
+
+  if (reason === form.saveReason) return { id: saveReasonId, text: null };
+
+  return { id: ownId, text: reason };
+}
+
 function aiButtons(
   view: AiView,
   form: Form,
   saveReasonId: string,
   costId: string,
+  verifyReasonId: string | undefined,
 ): readonly ActionButton<AiAction>[] {
   const buttons: readonly ActionButton<AiAction>[] = [
     {
       action: "save",
       label: AI_TEXT.save,
       busyLabel: AI_TEXT.saving,
-      blocked: form.saveBlocked,
-      reasonId: form.saveBlocked ? `${costId} ${saveReasonId}` : costId,
+      blocked: form.saveReason !== null,
+      reasonId: form.saveReason === null ? costId : `${costId} ${saveReasonId}`,
       secondary: false,
     },
     {
@@ -68,8 +77,9 @@ function aiButtons(
       label: AI_TEXT.verify,
       busyLabel:
         view.settings?.provider === GROK_BOT_PROVIDER ? AI_TEXT.verifyingBot : AI_TEXT.verifying,
-      blocked: form.verifyBlocked,
-      hint: form.verifyHint,
+      blocked: form.verifyReason !== null,
+      hint: view.settings === null ? (form.verifyReason ?? undefined) : undefined,
+      reasonId: verifyReasonId,
       onClick: form.verifyNow,
       secondary: true,
     },
@@ -84,31 +94,17 @@ function aiButtons(
       label: AI_TEXT.connect,
       busyLabel: AI_TEXT.connecting,
       blocked: !view.secretReady,
+      reasonId: view.secretReady ? undefined : saveReasonId,
       onClick: form.connect,
       secondary: true,
     },
   ];
 }
 
-const KEY_STATUS = {
-  applies: AI_TEXT.keySet,
-  changed: AI_TEXT.keyChanged,
-  unreadable: AI_TEXT.keyUnreadable,
-  none: AI_TEXT.keyMissing,
-} as const;
+function noKeyNote(provider: Provider): string | null {
+  if (provider === GROK_BOT_PROVIDER) return AI_TEXT.grokBotKey;
 
-function keyStatus(provider: Provider, savedKey: SavedKey): string | null {
-  const { kind } = PROVIDERS[provider];
-
-  if (kind === "binding") return null;
-
-  if (kind === "bot") return AI_TEXT.grokBotKey;
-
-  if (isCliProvider(provider)) return CLI_TEXT[provider].keyNotNeeded;
-
-  if (keyOptional(provider) && savedKey === "changed") return null;
-
-  return KEY_STATUS[savedKey];
+  return isCliProvider(provider) ? CLI_TEXT[provider].keyNotNeeded : null;
 }
 
 function AiOutcome({ outcome }: Readonly<{ outcome: Form["outcome"] }>) {
@@ -127,25 +123,23 @@ function AiOutcome({ outcome }: Readonly<{ outcome: Form["outcome"] }>) {
 function ProviderNotes({
   view,
   provider,
-  savedKey,
   saveBlocked,
   saveReasonId,
   effortChosen,
 }: Readonly<{
   view: AiView;
   provider: Provider;
-  savedKey: SavedKey;
   saveBlocked: boolean;
   saveReasonId: string;
   effortChosen: boolean;
 }>) {
   const signedOut =
     isCliProvider(provider) && isSignedOut(view, provider) ? signedOutParts(provider) : null;
-  const status = keyStatus(provider, savedKey);
+  const note = noKeyNote(provider);
 
   return (
     <>
-      {status === null ? null : <p>{status}</p>}
+      {note === null ? null : <p>{note}</p>}
       {signedOut === null ? null : (
         <p id={saveReasonId} className="fld-help">
           {signedOut.before}
@@ -178,7 +172,7 @@ function AiControls({
   form,
   saveReasonId,
 }: Readonly<{ view: AiView; form: Form; saveReasonId: string }>) {
-  const { fields, phase, savedKey, saveBlocked } = form;
+  const { fields, phase, savedKey } = form;
   const { settings } = view;
 
   return (
@@ -193,12 +187,12 @@ function AiControls({
         disabled={phase !== "idle"}
         publicOnly={view.publicOnly}
         savedKey={savedKey}
+        keyAtSavedAddress={form.keyAtSavedAddress}
       />
       <ProviderNotes
         view={view}
         provider={fields.provider}
-        savedKey={savedKey}
-        saveBlocked={saveBlocked}
+        saveBlocked={form.saveReason !== null}
         saveReasonId={saveReasonId}
         effortChosen={effortToSend(fields) !== ""}
       />
@@ -211,6 +205,8 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
   const { phase, submit } = form;
   const saveReasonId = useId();
   const costId = useId();
+  const verifyId = useId();
+  const verify = verifyLine(view, form, saveReasonId, verifyId);
 
   return (
     <>
@@ -226,8 +222,13 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
         </p>
         <SettingsActions
           running={RUNNING[phase]}
-          buttons={aiButtons(view, form, saveReasonId, costId)}
+          buttons={aiButtons(view, form, saveReasonId, costId, verify.id)}
         />
+        {verify.text === null ? null : (
+          <p id={verifyId} className="fld-help">
+            {verify.text}
+          </p>
+        )}
       </SettingsForm>
       <ConnectNotice view={view} notice={form.notice} />
       <AiOutcome outcome={form.outcome} />
