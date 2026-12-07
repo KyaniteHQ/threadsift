@@ -13,7 +13,7 @@ export const GROK_BOT_TEXT = {
   settingsLinkLead: "Connect the Threadsift bot to this Instance in 4 steps.",
   settingsLink: "Open Bot setup",
   tokenPointer:
-    "The bot’s chat skills need an agent token with the Read and Add scopes. Make one in the Agent tokens section and give it to the bot to keep.",
+    "The bot’s chat skills need an agent token with the Read and Add scopes. Create one in the Agent tokens section and give it to the bot to keep.",
   addressLabel: "Webhook address",
   addressHelp:
     "Copy it from the routine’s panel in Grok. Use a public https address. Keep it private because it reaches the bot.",

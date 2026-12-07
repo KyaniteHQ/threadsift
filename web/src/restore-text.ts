@@ -22,7 +22,7 @@ export const RESTORE_TEXT = {
   waitingStatus: "Waiting to restore files…",
   done: "Restore finished",
   enterAgain:
-    "The zip holds no provider key, password or agent tokens. This instance keeps its current password. Set the provider and make new agent tokens in Settings.",
+    "The zip holds no provider key, password or agent tokens. This instance keeps its current password. Set the provider and create new agent tokens in Settings.",
   loadFailed: "Couldn’t load the restore status. Reload the page.",
   failed: "Couldn’t upload the zip or start the restore. Try again.",
   cancel: "Cancel restore",

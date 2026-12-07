@@ -103,8 +103,8 @@ export function BotSetupToken() {
     () => [
       {
         action: "token",
-        label: BOT_SETUP_TEXT.makeToken,
-        busyLabel: BOT_SETUP_TEXT.makingToken,
+        label: BOT_SETUP_TEXT.createToken,
+        busyLabel: BOT_SETUP_TEXT.creatingToken,
         blocked: false,
         onClick: make,
         secondary: false,
