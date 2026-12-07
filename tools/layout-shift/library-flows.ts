@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { sequence } from "../readme-images/sequence.ts";
 import { measureLookApply } from "./look-apply.ts";
-import { type Press, type Steps, button, choose, inTurn, select, wait } from "./presses.ts";
+import { type Press, type Steps, button, choose, fill, inTurn, select, wait } from "./presses.ts";
 
 const ItemsSchema = z.object({ items: z.array(z.looseObject({ id: z.number() })) });
 
@@ -99,7 +99,7 @@ export const filterAndSearch: Steps = async (page, tools) => {
     ...filters,
     ["type a search", () => search.pressSequentially("backup", { delay: 120 })],
     ["search for text no Item holds", () => search.pressSequentially("zzqq", { delay: 120 })],
-    ["clear the search", () => search.fill("")],
+    ["clear the search", () => fill(search, "")],
   ]);
 };
 
@@ -110,7 +110,7 @@ export const paste =
     const link = `https://x.com/shiftsweep_madeup_handle/status/9${stamp.slice(-12)}`;
     const unreachable = `https://shiftsweep-madeup-${stamp.slice(-8)}.invalid/page`;
     const add = (text: string) => async () => {
-      await page.getByRole("textbox", { name: "Link to add" }).fill(text);
+      await fill(page.getByRole("textbox", { name: "Link to add" }), text);
       await button(page, "Add").click();
     };
     const overSheet: readonly Press[] =
@@ -199,7 +199,10 @@ export const importRun: Steps = async (page, tools) => {
   );
 
   await inTurn(page, tools, [
-    ["type three links", () => page.getByRole("textbox", { name: "Links" }).fill(links.join("\n"))],
+    [
+      "type three links",
+      () => fill(page.getByRole("textbox", { name: "Links" }), links.join("\n")),
+    ],
     ["Start import", () => button(page, "Start import").click()],
     wait(page, 11_000),
     [
