@@ -39,6 +39,7 @@
 .rel-title {
   margin: 0;
   line-height: var(--lh-text);
+  text-wrap: balance;
 }
 .rel-link {
   color: var(--text);
@@ -71,6 +72,7 @@
   font-size: var(--t-meta);
   line-height: var(--lh-ui);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .app[data-bp~="phone"] .rel-entry {
   min-height: var(--target);

@@ -233,7 +233,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Reader titles and page headings use the Font's display face at 24px in List and 30px in Grid. Under 760px the size scales to 0.85, with a floor of 1.1 times Headline (22px at a 16px browser font). The wordmark has its own size and keeps Schibsted Grotesk."
+        "purpose": "Reader titles and page headings use the Font's display face at 24px in List and 30px in Grid. Under 760px the size scales to 0.85, with a floor of 1.12 times Headline (22.4px at a 16px browser font). The wordmark has its own size and keeps Schibsted Grotesk."
       },
       "headline": {
         "displayName": "Headline",

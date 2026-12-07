@@ -18,6 +18,7 @@ import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
+import { useTipDismissal } from "./use-tip-dismissal.ts";
 
 function ReadIcon({ read }: Readonly<{ read: boolean }>) {
   return (
@@ -50,6 +51,7 @@ function OriginalLink({ item }: Readonly<{ item: Item }>) {
   return (
     <a
       className="btn btn-plain rd-act"
+      data-tip={OPEN_LABELS[item.source]}
       href={item.originalUrl}
       target="_blank"
       rel="noopener noreferrer"
@@ -57,6 +59,41 @@ function OriginalLink({ item }: Readonly<{ item: Item }>) {
       <span className="rd-act-l">{OPEN_LABELS[item.source]}</span>
       <Icon name="external" className="ic" />
     </a>
+  );
+}
+
+function tipShowing(): boolean {
+  return (
+    document.querySelector(".rd-bar.icons .rd-act[data-tip]:is(:hover, :focus-visible)") !== null
+  );
+}
+
+function MarkRead({
+  item,
+  toggleRead,
+}: Readonly<{ item: Item; toggleRead: ReaderControls["toggleRead"] }>) {
+  const read = item.readState === "read";
+  const label = read ? MARK_UNREAD : MARK_READ;
+
+  const toggle = useCallback(() => {
+    toggleRead(item);
+  }, [item, toggleRead]);
+
+  return (
+    <button
+      type="button"
+      className="btn rd-act"
+      aria-keyshortcuts="M"
+      aria-label={label}
+      data-tip={label}
+      onClick={toggle}
+    >
+      <ReadIcon read={read} />
+      <span className="rd-act-l swap">
+        <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
+        <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
+      </span>
+    </button>
   );
 }
 
@@ -74,15 +111,16 @@ export function ReaderActions({
   side: SideForm;
 }>) {
   const { mode, toggleRead, remove } = controls;
-  const read = item.readState === "read";
   const comments = side.commentsListed ? null : item.commentCount;
-
-  const toggle = useCallback(() => {
-    toggleRead(item);
-  }, [item, toggleRead]);
+  const [dismissed, show] = useTipDismissal(tipShowing);
 
   return (
-    <div className="rd-actions">
+    <div
+      className="rd-actions"
+      data-dismissed={dismissed || undefined}
+      onPointerOver={show}
+      onFocus={show}
+    >
       {mode === "pane" ? (
         <p className="rd-hint" aria-hidden="true">
           {side.contentsShown ? HINT_PANE_CONTENTS : HINT_PANE}
@@ -92,13 +130,7 @@ export function ReaderActions({
       <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
       <OwnerOnly>
-        <button type="button" className="btn rd-act" aria-keyshortcuts="M" onClick={toggle}>
-          <ReadIcon read={read} />
-          <span className="rd-act-l swap">
-            <span className={read ? "swap-off" : undefined}>{MARK_READ}</span>
-            <span className={read ? undefined : "swap-off"}>{MARK_UNREAD}</span>
-          </span>
-        </button>
+        <MarkRead item={item} toggleRead={toggleRead} />
       </OwnerOnly>
       <OriginalLink item={item} />
       <OwnerOnly>

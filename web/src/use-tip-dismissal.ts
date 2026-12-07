@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export function useTipDismissal(): readonly [boolean, () => void] {
+export function useTipDismissal(showing?: () => boolean): readonly [boolean, () => void] {
   const [dismissed, setDismissed] = useState(false);
+  const hidden = useRef(false);
 
   useEffect(() => {
     const dismiss = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setDismissed(true);
+      if (event.key !== "Escape") return;
+
+      if (!hidden.current && showing?.() === true) event.preventDefault();
+
+      hidden.current = true;
+      setDismissed(true);
     };
 
     document.addEventListener("keydown", dismiss, { capture: true });
@@ -13,9 +19,10 @@ export function useTipDismissal(): readonly [boolean, () => void] {
     return () => {
       document.removeEventListener("keydown", dismiss, { capture: true });
     };
-  }, []);
+  }, [showing]);
 
   const show = useCallback(() => {
+    hidden.current = false;
     setDismissed(false);
   }, []);
 

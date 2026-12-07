@@ -212,8 +212,8 @@ export const FILTER_GROUPS = {
 export const ALL_CHOICE = "All";
 
 export const ALL_NAMED = {
-  source: { one: "All sources, 1 item", many: "All sources, {count} items" },
-  read: { one: "All read states, 1 item", many: "All read states, {count} items" },
+  source: { one: "All, 1 item, any source", many: "All, {count} items, any source" },
+  read: { one: "All, 1 item, any read state", many: "All, {count} items, any read state" },
 } as const;
 
 export const READ_LABELS: Readonly<Record<ReadState, string>> = {
