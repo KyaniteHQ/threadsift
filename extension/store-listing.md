@@ -44,7 +44,7 @@ Settings pages ask your instance for the Reddit account’s state when they open
 
 ## Chrome Web Store, Package
 
-Verified CRX uploads. The release workflow uploads every Chrome update as a CRX signed with the private key in the secret `CHROME_CRX_SIGNING_KEY` of the environment `extension-stores`, and a copy of that key is in the owner's secret store. The key is in no repository and not in the owner's Google account. The public key is the file `store-public-key.pem` next to this one. The owner presses Opt In under Package, Verified CRX Uploads in the Developer Dashboard once, after the release workflow's dry run has passed with the signing step, and pastes that file's text. If the key is lost, Chrome Web Store support replaces it, which takes up to one week ([CI, releases and rollback](../docs/architecture/ci-releases-and-rollback.md#verified-crx-uploads)).
+Verified CRX uploads. The release workflow uploads every Chrome update as a CRX signed with the private key in the secret `CHROME_CRX_SIGNING_KEY` of the environment `extension-stores`, and a copy of that key is in the owner's secret store. The key is in no repository and not in the owner's Google account. [The Extension's public key file](store-public-key.pem) holds the public key. The owner presses Opt In under Package, Verified CRX Uploads in the Developer Dashboard once, after the release workflow's dry run has passed with the signing step, and pastes that file's text. If the key is lost, Chrome Web Store support replaces it, which takes up to one week ([CI, releases and rollback](../docs/architecture/ci-releases-and-rollback.md#verified-crx-uploads)).
 
 ## Chrome Web Store, Privacy practices
 

@@ -43,6 +43,7 @@ export interface StoreCall {
   readonly method?: "GET" | "POST";
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string | Uint8Array<ArrayBuffer>;
+  readonly deadlineMs?: number;
 }
 
 const GoogleTokenSchema = z.object({ access_token: z.string().min(1) });
@@ -119,39 +120,50 @@ export function firefoxAuthorization(access: Readonly<StoreAccess>): string {
   return `JWT ${token}`;
 }
 
-async function answered(call: Readonly<StoreCall>): Promise<Response | undefined> {
-  const method = call.method ?? "GET";
+export interface StoreAnswer {
+  readonly status: number;
+  readonly ok: boolean;
+  readonly text: string;
+}
+
+export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer> {
   const response = await fetch(call.url, {
-    method,
+    method: call.method ?? "GET",
     headers: call.headers,
     body: call.body ?? null,
     redirect: "error",
-    signal: AbortSignal.timeout(STORE_CALL_DEADLINE_MS),
+    signal: AbortSignal.timeout(Math.min(STORE_CALL_DEADLINE_MS, call.deadlineMs ?? Infinity)),
   });
-  if (response.status === 404) return undefined;
-  if (!response.ok) {
-    const body = (await response.text()).slice(0, 300);
-    throw new ReleaseError(
-      `${call.store}: ${method} ${new URL(call.url).pathname} answered ${String(response.status)}: ${body}`,
-    );
-  }
-  return response;
+  return { status: response.status, ok: response.ok, text: await response.text() };
+}
+
+export function refusal(call: Readonly<StoreCall>, answer: Readonly<StoreAnswer>): ReleaseError {
+  return new ReleaseError(
+    `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname} answered ${String(answer.status)}: ${answer.text.slice(0, 300)}`,
+  );
+}
+
+async function answered(call: Readonly<StoreCall>): Promise<string | undefined> {
+  const answer = await attempted(call);
+  if (answer.status === 404) return undefined;
+  if (!answer.ok) throw refusal(call, answer);
+  return answer.text;
 }
 
 export async function found<T>(
   call: Readonly<StoreCall>,
   schema: z.ZodType<T>,
 ): Promise<T | undefined> {
-  const response = await answered(call);
-  return response === undefined ? undefined : schema.parse(await response.json());
+  const text = await answered(call);
+  return text === undefined ? undefined : schema.parse(JSON.parse(text));
 }
 
-export async function sent(call: Readonly<StoreCall>): Promise<Response> {
-  const response = await answered(call);
-  if (response === undefined) {
+export async function sent(call: Readonly<StoreCall>): Promise<string> {
+  const text = await answered(call);
+  if (text === undefined) {
     throw new ReleaseError(`${call.store}: ${new URL(call.url).pathname} answered 404`);
   }
-  return response;
+  return text;
 }
 
 export async function present<T>(call: Readonly<StoreCall>, schema: z.ZodType<T>): Promise<T> {
