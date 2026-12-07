@@ -103,7 +103,7 @@ async function chromeState(
     {
       store: CHROME,
       url: `${CHROME_API}/publishers/${access.chromePublisher}/items/${access.chromeExtension}:fetchStatus`,
-      headers: { authorization: await chromeAuthorization(access.chromeSignIn) },
+      headers: { authorization: await chromeAuthorization(access.chromeSignIn, "read") },
     },
     ChromeStatusSchema,
   );

@@ -26,6 +26,13 @@ export function extensionRelease(): Release {
   );
 }
 
+export const PUBLIC_KEY_FILE = join(ROOT, EXTENSION, "store-public-key.pem");
+export const CRX_OUTPUT = join(ROOT, WXT_OUTPUT, "crx");
+
+export function crxName({ name, version }: Release): string {
+  return `${name}-${version}-chrome.crx`;
+}
+
 export function zipName({ name, version }: Release, kind: StoreFile): string {
   return `${name}-${version}-${kind}.zip`;
 }

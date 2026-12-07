@@ -7,7 +7,10 @@ import { ReleaseError } from "./release-versions.ts";
 const ENVIRONMENT = "extension-stores";
 const STORE_CALL_DEADLINE_MS = 30_000;
 const JWT_SECONDS = 60;
-const CHROME_READ_SCOPE = "https://www.googleapis.com/auth/chromewebstore.readonly";
+const CHROME_SCOPES = {
+  read: "https://www.googleapis.com/auth/chromewebstore.readonly",
+  write: "https://www.googleapis.com/auth/chromewebstore",
+} as const;
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export const ACCESS_NAMES = {
@@ -39,7 +42,7 @@ export interface StoreCall {
   readonly url: string;
   readonly method?: "GET" | "POST";
   readonly headers: Readonly<Record<string, string>>;
-  readonly body?: string;
+  readonly body?: string | Uint8Array<ArrayBuffer>;
 }
 
 const GoogleTokenSchema = z.object({ access_token: z.string().min(1) });
@@ -143,6 +146,14 @@ export async function found<T>(
   return response === undefined ? undefined : schema.parse(await response.json());
 }
 
+export async function sent(call: Readonly<StoreCall>): Promise<Response> {
+  const response = await answered(call);
+  if (response === undefined) {
+    throw new ReleaseError(`${call.store}: ${new URL(call.url).pathname} answered 404`);
+  }
+  return response;
+}
+
 export async function present<T>(call: Readonly<StoreCall>, schema: z.ZodType<T>): Promise<T> {
   const value = await found(call, schema);
   if (value === undefined) {
@@ -151,11 +162,14 @@ export async function present<T>(call: Readonly<StoreCall>, schema: z.ZodType<T>
   return value;
 }
 
-export async function chromeAuthorization(account: ChromeSignIn): Promise<string> {
+export async function chromeAuthorization(
+  account: ChromeSignIn,
+  scope: keyof typeof CHROME_SCOPES,
+): Promise<string> {
   if (account.kind === "token") return `Bearer ${account.token}`;
   const assertion = encodedJwt(
     { alg: "RS256", typ: "JWT" },
-    { iss: account.email, scope: CHROME_READ_SCOPE, aud: GOOGLE_TOKEN_URL, ...issuedNow() },
+    { iss: account.email, scope: CHROME_SCOPES[scope], aud: GOOGLE_TOKEN_URL, ...issuedNow() },
     (input) => createSign("RSA-SHA256").update(input).sign(account.key, "base64url"),
   );
   const token = await present(

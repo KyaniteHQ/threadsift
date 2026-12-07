@@ -2,6 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
+import { submitChromeCrx } from "./extension-chrome-upload.ts";
+import { signChromeZip } from "./extension-crx.ts";
 import {
   EXTENSION,
   ROOT,
@@ -115,7 +117,6 @@ function submitEnv(
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !unused.has(name))),
     ...zips,
     CHROME_API_VERSION: "v2",
-    CHROME_CANCEL_PENDING: "true",
     DRY_RUN: String(dryRun),
   };
 }
@@ -149,24 +150,43 @@ function runSubmit(
     : `wxt submit ${run.error?.message ?? `exited ${String(run.status)}`}${dryRun ? " in a dry run, which uploads nothing" : ""}`;
 }
 
+async function chromeFailure(
+  access: Readonly<StoreAccess>,
+  crx: string,
+): Promise<string | undefined> {
+  try {
+    await submitChromeCrx(access, crx);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 async function submit(tag: string | undefined): Promise<boolean> {
   const release = extensionRelease();
+  const dryRun = tag === undefined;
   if (tag !== undefined) refuseUpload(tag, release);
   checkStoreFiles(release);
+  const crx = signChromeZip(release);
   const access = storeAccess();
   const expected = expectedOf(release, tag);
-  const stores = tag === undefined ? STORES : storesToSubmit(await readStores(access, expected));
+  const stores = dryRun ? STORES : storesToSubmit(await readStores(access, expected));
+  const viaWxt = dryRun ? stores : stores.filter((store) => store !== "Chrome Web Store");
   const zips = Object.fromEntries(
     STORES.flatMap((store) =>
-      zipEntries(release, store).map(([name, file]) => [name, stores.includes(store) ? file : ""]),
+      zipEntries(release, store).map(([name, file]) => [name, viaWxt.includes(store) ? file : ""]),
     ),
   );
   if (stores.length === 0) {
     process.stdout.write(`both stores already hold ${expected.version}, so nothing is uploaded\n`);
   }
-  const failure = stores.length === 0 ? undefined : runSubmit(access, zips, tag === undefined);
+  const failures = [
+    ...(!dryRun && stores.includes("Chrome Web Store") ? [await chromeFailure(access, crx)] : []),
+    ...(viaWxt.length > 0 ? [runSubmit(access, zips, dryRun)] : []),
+  ].filter((failure) => failure !== undefined);
   const healthy = reportStores(await readStores(access, expected), expected);
-  if (failure !== undefined) {
+  if (failures.length > 0) {
+    const failure = failures.join("; ");
     throw new ReleaseError(
       healthy ? failure : `${failure}; the table also shows a store problem or a failed read`,
     );

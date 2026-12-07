@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Sign in to both Extension stores and upload nothing; a real upload runs only for a pushed tag
+        description: Sign the Chrome CRX, sign in to both Extension stores and upload nothing; a real upload runs only for a pushed tag
         type: boolean
         default: true
 
@@ -309,7 +309,7 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/chromewebstore
           create_credentials_file: false
           export_environment_variables: false
-      - name: Submit the Extension to both stores, or sign in only for a dry run
+      - name: Sign the Chrome CRX, then submit the Extension to both stores, or sign in only for a dry run
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           TAG: ${{ github.ref_name }}
@@ -318,6 +318,7 @@ jobs:
           CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
           CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
           CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          CHROME_CRX_SIGNING_KEY: ${{ secrets.CHROME_CRX_SIGNING_KEY }}
           FIREFOX_EXTENSION_ID: ${{ vars.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
@@ -327,3 +328,10 @@ jobs:
           else
             devenv shell -- node tools/extension-stores.ts submit "$TAG"
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: extension-crx
+          path: extension/.output/crx/*
+          if-no-files-found: ignore
+          retention-days: 7
