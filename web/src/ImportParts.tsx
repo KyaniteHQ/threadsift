@@ -1,15 +1,9 @@
-import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
+import { type ReactNode, useId } from "react";
 
-import {
-  type ImportList,
-  SKIP_REASONS,
-  type SkipReason,
-  type Skipped as SkippedRows,
-} from "../../src/core/contract/import-list.ts";
 import { Alert } from "./Alert.tsx";
+import type { SkippedNotice } from "./import-skipped.ts";
 import {
   IMPORT,
-  readyLabel,
   skippedLabel,
   skippedLead,
   skippedLineLabel,
@@ -17,16 +11,17 @@ import {
 } from "./import-text.ts";
 import { useFilePicker } from "./use-file-picker.ts";
 import type { ImportInput } from "./use-import-input.ts";
+import { useLinksBox } from "./use-links-box.ts";
 
-function Skipped({ reason, skipped }: Readonly<{ reason: SkipReason; skipped: SkippedRows }>) {
-  const more = skipped.count - skipped.first.length;
+function Skipped({ notice: { reason, count, first } }: Readonly<{ notice: SkippedNotice }>) {
+  const more = count - first.length;
 
   return (
     <div className="imp-skipped">
-      <p>{skippedLabel(reason, skipped.count)}</p>
+      <p>{skippedLabel(reason, count)}</p>
       <p className="label">{skippedLead(reason)}</p>
       <ul role="list" className="imp-lines">
-        {skipped.first.map(({ row, text }) => (
+        {first.map(({ row, text }) => (
           <li key={row}>
             <span className="imp-line">{skippedLineLabel(row)}</span>
             <span className="imp-text">{text}</span>
@@ -38,21 +33,13 @@ function Skipped({ reason, skipped }: Readonly<{ reason: SkipReason; skipped: Sk
   );
 }
 
-function readyText(count: number, ran: boolean): string | null {
-  return count === 0 || ran ? null : readyLabel(count);
-}
-
-function Summary({ list, ran }: Readonly<{ list: ImportList; ran: boolean }>) {
-  const { links, skipped } = list;
-  const shown = SKIP_REASONS.filter((reason) => skipped[reason].count > 0);
-
-  if (links.length === 0 && shown.length === 0) return null;
+export function SkippedLines({ notices }: Readonly<{ notices: readonly SkippedNotice[] }>) {
+  if (notices.length === 0) return null;
 
   return (
     <div className="imp-summary">
-      <output>{readyText(links.length, ran)}</output>
-      {shown.map((reason) => (
-        <Skipped key={reason} reason={reason} skipped={skipped[reason]} />
+      {notices.map((notice) => (
+        <Skipped key={notice.reason} notice={notice} />
       ))}
     </div>
   );
@@ -99,27 +86,17 @@ export function FilePart({ locked, input }: Readonly<{ locked: boolean; input: I
 
 export function PastePart({
   input,
-  list,
   locked,
-  ran,
   children,
 }: Readonly<{
   input: ImportInput;
-  list: ImportList;
   locked: boolean;
-  ran: boolean;
   children: ReactNode;
 }>) {
   const id = useId();
   const hintId = useId();
-  const { text, type } = input;
-
-  const change = useCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) => {
-      type(event.target.value);
-    },
-    [type],
-  );
+  const { box, finishLine } = input;
+  const { onChange, onCompositionEnd } = useLinksBox(input);
 
   return (
     <div className="imp-part">
@@ -132,16 +109,17 @@ export function PastePart({
       <textarea
         id={id}
         className="imp-box"
-        value={text}
+        value={box.composing ?? box.text}
         readOnly={locked}
         rows={8}
         aria-describedby={hintId}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="none"
-        onChange={change}
+        onChange={onChange}
+        onCompositionEnd={onCompositionEnd}
+        onBlur={finishLine}
       />
-      <Summary list={list} ran={ran} />
       {children}
     </div>
   );

@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+export interface LinksBox {
+  readonly text: string;
+  readonly draftLine: number | null;
+  readonly composing: string | null;
+}
+
+export function boxOf(text: string, draftLine: number | null = null): LinksBox {
+  return { text, draftLine, composing: null };
+}
+
+function finished(box: LinksBox): LinksBox {
+  return box.draftLine === null ? box : { ...box, draftLine: null };
+}
+
 export function useImportInput() {
-  const [text, setText] = useState("");
+  const [box, setBox] = useState(() => boxOf(""));
   const [fileFailed, setFileFailed] = useState(false);
   const [reading, setReading] = useState(false);
   const generation = useRef(0);
@@ -13,11 +27,15 @@ export function useImportInput() {
     [],
   );
 
-  const type = useCallback((next: string) => {
+  const edit = useCallback((change: (current: LinksBox) => LinksBox) => {
     generation.current += 1;
     setFileFailed(false);
     setReading(false);
-    setText(next);
+    setBox(change);
+  }, []);
+
+  const finishLine = useCallback(() => {
+    setBox(finished);
   }, []);
 
   const choose = useCallback(async (file: Readonly<Pick<File, "text">>): Promise<void> => {
@@ -31,7 +49,7 @@ export function useImportInput() {
     try {
       const read = await file.text();
 
-      if (generation.current === mine) setText(read);
+      if (generation.current === mine) setBox(boxOf(read));
     } catch {
       if (generation.current === mine) setFileFailed(true);
     }
@@ -41,9 +59,10 @@ export function useImportInput() {
 
   const seal = useCallback(() => {
     generation.current += 1;
+    setBox((current) => boxOf(current.text));
   }, []);
 
-  return { text, fileFailed, reading, type, choose, seal };
+  return { box, fileFailed, reading, edit, finishLine, choose, seal };
 }
 
 export type ImportInput = Readonly<ReturnType<typeof useImportInput>>;
