@@ -7,6 +7,8 @@ import {
   resumeOf,
 } from "../../src/core/contract/import-list.ts";
 import { readImportState } from "./import-api.ts";
+import { skippedNotices } from "./import-skipped.ts";
+import type { LinksBox } from "./use-import-input.ts";
 
 export type Check =
   | { readonly status: "none" | "checking" | "failed" }
@@ -34,9 +36,10 @@ async function checkOf(links: readonly string[], signal: AbortSignal): Promise<C
   }
 }
 
-export function useImportList(text: string) {
-  const deferred = useDeferredValue(text);
+export function useImportList(box: LinksBox) {
+  const { text: deferred, draftLine } = useDeferredValue(box);
   const list = useMemo(() => parseImportList(deferred), [deferred]);
+  const notices = useMemo(() => skippedNotices(list.skipped, draftLine), [list, draftLine]);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { links } = list;
@@ -62,12 +65,12 @@ export function useImportList(text: string) {
   }, []);
 
   const answered =
-    text === deferred && answer?.links === links && answer.attempt === attempt
+    box.text === deferred && answer?.links === links && answer.attempt === attempt
       ? answer.check
       : null;
 
   const check: Check =
     links.length === 0 ? { status: "none" } : (answered ?? { status: "checking" });
 
-  return { list, check, retry };
+  return { list, notices, check, retry };
 }

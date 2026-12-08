@@ -24,19 +24,7 @@ const NAME_PREFIX = "list-";
 
 const NAME_DIGITS = 16;
 
-const SKIPPED_SHOWN = 5;
-
 const SKIPPED_TEXT_MAX = 120;
-
-interface SkippedRow {
-  readonly row: number;
-  readonly text: string;
-}
-
-export interface Skipped {
-  readonly count: number;
-  readonly first: readonly SkippedRow[];
-}
 
 export const SKIP_REASONS = ["noLink", "tooLong"] as const;
 
@@ -45,7 +33,7 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 export interface ImportList {
   readonly links: readonly string[];
   readonly rows: readonly (readonly LineRange[])[];
-  readonly skipped: Readonly<Record<SkipReason, Skipped>>;
+  readonly skipped: Readonly<Record<SkipReason, readonly SkippedEntry[]>>;
 }
 
 type BatchRequest = z.input<typeof BatchRequestSchema>;
@@ -68,6 +56,11 @@ export type Resume =
 export interface LineRange {
   readonly first: number;
   readonly last: number;
+}
+
+export interface SkippedEntry {
+  readonly lines: LineRange;
+  readonly text: string;
 }
 
 interface Entry {
@@ -211,15 +204,6 @@ function entriesOf(text: string): Generator<Entry> {
   return column < 0 ? lineEntries(text) : columnEntries(text, column);
 }
 
-interface Tally {
-  count: number;
-  readonly first: SkippedRow[];
-}
-
-function emptyTally(): Tally {
-  return { count: 0, first: [] };
-}
-
 type Verdict = { readonly link: string } | { readonly skip: SkipReason };
 
 function verdictOf(address: URL | null): Verdict {
@@ -231,10 +215,7 @@ function verdictOf(address: URL | null): Verdict {
 export function parseImportList(text: string): ImportList {
   const rows = new Map<string, LineRange[]>();
 
-  const skipped = { noLink: emptyTally(), tooLong: emptyTally() } satisfies Record<
-    SkipReason,
-    Tally
-  >;
+  const skipped: Record<SkipReason, SkippedEntry[]> = { noLink: [], tooLong: [] };
 
   for (const entry of entriesOf(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text)) {
     const verdict = verdictOf(entry.address);
@@ -245,13 +226,10 @@ export function parseImportList(text: string): ImportList {
       if (held === undefined) rows.set(verdict.link, [entry.lines]);
       else held.push(entry.lines);
     } else {
-      const tally = skipped[verdict.skip];
-
-      tally.count += 1;
-
-      if (tally.first.length < SKIPPED_SHOWN) {
-        tally.first.push({ row: entry.lines.first, text: entry.text.slice(0, SKIPPED_TEXT_MAX) });
-      }
+      skipped[verdict.skip].push({
+        lines: entry.lines,
+        text: entry.text.slice(0, SKIPPED_TEXT_MAX),
+      });
     }
   }
 

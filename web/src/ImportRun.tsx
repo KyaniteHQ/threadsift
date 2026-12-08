@@ -8,10 +8,12 @@ import {
   countLabel,
   failedLabel,
   progressLabel,
+  readyLabel,
   resumePartialLabel,
   stoppedLabel,
   uncountedLabel,
 } from "./import-text.ts";
+import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import type { Check } from "./use-import-list.ts";
 import { NOT_STARTED, type ImportRun, type RunState } from "./use-import-run.ts";
 
@@ -21,7 +23,7 @@ interface Action {
   readonly label: string;
   readonly accent: boolean;
   readonly press: (() => void) | null;
-  readonly reason: string | null;
+  readonly help: string | null;
 }
 
 function startLabel(resume: Resume): string {
@@ -98,7 +100,7 @@ function lineOf(check: Check, run: RunState, total: number): string | null {
 }
 
 function waitingAction(reason: string): Action {
-  return { label: IMPORT.start, accent: true, press: null, reason };
+  return { label: IMPORT.start, accent: true, press: null, help: reason };
 }
 
 interface ActionInputs {
@@ -108,19 +110,20 @@ interface ActionInputs {
   readonly runner: ImportRun;
   readonly retry: () => void;
   readonly reading: boolean;
+  readonly composing: boolean;
 }
 
 function pendingAction({ check, run, runner, retry, reading }: Readonly<ActionInputs>) {
   if (run.phase === "running") {
     return run.stopping
-      ? { label: IMPORT.stopping, accent: false, press: null, reason: null }
-      : { label: IMPORT.stop, accent: false, press: runner.stop, reason: null };
+      ? { label: IMPORT.stopping, accent: false, press: null, help: null }
+      : { label: IMPORT.stop, accent: false, press: runner.stop, help: null };
   }
 
   if (reading) return waitingAction(IMPORT.reading);
 
   if (check.status === "failed") {
-    return { label: IMPORT.retry, accent: true, press: retry, reason: null };
+    return { label: IMPORT.retry, accent: true, press: retry, help: null };
   }
 
   return check.status === "none" ? waitingAction(IMPORT.startNeedsLinks) : null;
@@ -144,7 +147,7 @@ function readyAction(
           again ? { ...NOT_STARTED, seen: COMPLETE } : { counts, uncounted, seen },
         );
       },
-      reason: null,
+      help: null,
     };
   }
 
@@ -154,7 +157,7 @@ function readyAction(
     press: () => {
       runner.start(links, name, { ...NOT_STARTED, seen: resume });
     },
-    reason: null,
+    help: readyLabel(links.length),
   };
 }
 
@@ -168,8 +171,10 @@ function actionOf(inputs: Readonly<ActionInputs>): Action {
 }
 
 export function RunAction(props: Readonly<ActionInputs>) {
-  const reasonId = useId();
+  const helpId = useId();
   const action = actionOf(props);
+  const blocked = action.press === null && action.help !== null;
+  const count = action.press === null ? null : action.help;
 
   return (
     <div className="imp-actions">
@@ -177,16 +182,15 @@ export function RunAction(props: Readonly<ActionInputs>) {
         type="button"
         className={action.accent ? "btn btn-acc" : "btn"}
         aria-disabled={action.press === null}
-        aria-describedby={action.reason === null ? undefined : reasonId}
-        onClick={action.press ?? undefined}
+        aria-describedby={blocked ? helpId : undefined}
+        onClick={props.composing ? undefined : (action.press ?? undefined)}
       >
         {action.label}
       </button>
-      {action.reason === null ? null : (
-        <p id={reasonId} className="fld-help">
-          {action.reason}
-        </p>
-      )}
+      <p id={helpId} className="fld-help imp-help">
+        {action.help}
+      </p>
+      <SettledAnnouncement text={count ?? ""} />
     </div>
   );
 }

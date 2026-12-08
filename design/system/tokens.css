@@ -111,7 +111,7 @@
   --look-mark-w: 600; --look-mark-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
   --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
   --avatar: 40px;

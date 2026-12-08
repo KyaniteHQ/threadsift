@@ -77,6 +77,9 @@
 .app[data-bp~="phone"] .imp-actions .btn {
   flex: 1 1 auto;
 }
+.app[data-bp~="phone"] .imp-help {
+  flex: 0 0 var(--import-help-w);
+}
 .app[data-bp~="phone"] .imp-file .btn {
   inline-size: 100%;
 }

@@ -10,6 +10,7 @@ import {
   resumeOf,
 } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
+import { skippedNotices } from "../web/src/import-skipped.ts";
 
 describe("the Import list parser turns literal text into the links the batch call takes", () => {
   it("reads a Reddit saved_posts.csv with relative and absolute permalinks", () => {
@@ -27,7 +28,7 @@ describe("the Import list parser turns literal text into the links the batch cal
       "https://www.reddit.com/r/homelab/comments/def/rack/",
       "https://www.reddit.com/r/selfhosted/comments/jkl/note/mno/",
     ]);
-    assert.equal(list.skipped.noLink.count, 0);
+    assert.deepEqual(list.skipped.noLink, []);
   });
 
   it("reads a url column by its header without case, quoted commas, CRLF line ends and a byte order mark", () => {
@@ -36,7 +37,7 @@ describe("the Import list parser turns literal text into the links the batch cal
     );
 
     assert.deepEqual(list.links, ["https://example.com/a?x=1,2", "https://example.com/b"]);
-    assert.equal(list.skipped.noLink.count, 0);
+    assert.deepEqual(list.skipped.noLink, []);
   });
 
   it("reads the first http or https address of each line of a list with no header", () => {
@@ -57,11 +58,10 @@ describe("the Import list parser turns literal text into the links the batch cal
       "https://example.com/two",
       "http://example.com/four",
     ]);
-    assert.equal(list.skipped.noLink.count, 3);
-    assert.deepEqual(list.skipped.noLink.first, [
-      { row: 4, text: "ftp://example.com/three" },
-      { row: 5, text: "/r/selfhosted/comments/abc/x/" },
-      { row: 6, text: "no link here" },
+    assert.deepEqual(list.skipped.noLink, [
+      { lines: { first: 4, last: 4 }, text: "ftp://example.com/three" },
+      { lines: { first: 5, last: 5 }, text: "/r/selfhosted/comments/abc/x/" },
+      { lines: { first: 6, last: 6 }, text: "no link here" },
     ]);
   });
 
@@ -77,10 +77,9 @@ describe("the Import list parser turns literal text into the links the batch cal
         { first: 5, last: 5 },
       ],
     ]);
-    assert.equal(list.skipped.noLink.count, 2);
-    assert.deepEqual(list.skipped.noLink.first, [
-      { row: 3, text: "def," },
-      { row: 4, text: "ghi,not a link" },
+    assert.deepEqual(list.skipped.noLink, [
+      { lines: { first: 3, last: 3 }, text: "def," },
+      { lines: { first: 4, last: 4 }, text: "ghi,not a link" },
     ]);
   });
 
@@ -88,8 +87,10 @@ describe("the Import list parser turns literal text into the links the batch cal
     const list = parseImportList(Array.from({ length: 7 }, () => "words").join("\n"));
 
     assert.deepEqual(list.links, []);
-    assert.equal(list.skipped.noLink.count, 7);
-    assert.equal(list.skipped.noLink.first.length, 5);
+    const [notice] = skippedNotices(list.skipped, null);
+
+    assert.equal(notice?.count, 7);
+    assert.equal(notice.first.length, 5);
   });
 
   it("keeps a long address and skips, with its own reason, only one that cannot fit in a request", () => {
@@ -98,9 +99,10 @@ describe("the Import list parser turns literal text into the links the batch cal
     const list = parseImportList([long, huge, "words"].join("\n"));
 
     assert.deepEqual(list.links, [long]);
-    assert.equal(list.skipped.tooLong.count, 1);
-    assert.deepEqual(list.skipped.tooLong.first, [{ row: 2, text: huge.slice(0, 120) }]);
-    assert.equal(list.skipped.noLink.count, 1);
+    assert.deepEqual(list.skipped.tooLong, [
+      { lines: { first: 2, last: 2 }, text: huge.slice(0, 120) },
+    ]);
+    assert.equal(list.skipped.noLink.length, 1);
   });
 
   it("keeps every character of a URL that stands alone in a line or a url field", () => {
@@ -117,8 +119,7 @@ describe("the Import list parser turns literal text into the links the batch cal
     );
 
     assert.deepEqual(list.links, ["https://right.example/"]);
-    assert.deepEqual(list.skipped.noLink.first, [{ row: 4, text: "x,nothing" }]);
-    assert.equal(list.skipped.noLink.count, 1);
+    assert.deepEqual(list.skipped.noLink, [{ lines: { first: 4, last: 4 }, text: "x,nothing" }]);
     assert.deepEqual(list.rows, [[{ first: 3, last: 3 }]]);
 
     const spanning = parseImportList(
