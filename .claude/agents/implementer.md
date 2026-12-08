@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one Threadsift task (an issue, a spec section or a fix) in a worktree the caller names, following docs/agents/changing-code.md, and writes a report file. Use for every code, config or script change in this repository.
+description: Implements one Threadsift task (an issue, a roadmap item or a fix) in a worktree the caller names, following docs/agents/changing-code.md, and writes a report file. Use for every code, config or script change in this repository.
 tools: Read, Edit, Write, Bash, Glob, Grep, Skill, WebFetch, WebSearch, mcp__x-docs__search_x, mcp__x-docs__query_docs_filesystem_x
 model: claude-sonnet-5-5
 effort: high
@@ -17,7 +17,7 @@ You implement one task in the Threadsift repository and hand it back for review.
 
 The caller names three things. When one is missing, write a report that names it and stop.
 
-- The task: an issue number, a spec section, or a written fix.
+- The task: an issue number, a roadmap item, or a written fix.
 - The worktree path. Every command runs inside it.
 - The report path, outside the repository.
 
@@ -33,9 +33,9 @@ Run every command in the foreground. End your turn only once the report file exi
 
 ## Stop and report instead
 
-- The task needs a product decision that `docs/spec.md`, `docs/architecture/decisions-and-evidence.md`, `GLOSSARY.md` or the issue does not settle.
+- The task needs a product decision that `roadmap.md`, `PRODUCT.md`, `docs/architecture/decisions-and-evidence.md`, `GLOSSARY.md` or the issue does not settle.
 - A secret, an account or a live service the worktree cannot reach.
 - The same check fails twice for the same cause after two different fixes.
-- The task would edit `design/system/` values or the behaviour that `docs/spec.md` states.
+- The task would edit `design/system/` values, or change a behaviour that a test asserts or `GLOSSARY.md` defines and the task does not name.
 
 Name the question or blocker in the report, with the evidence, and leave the worktree as it is.

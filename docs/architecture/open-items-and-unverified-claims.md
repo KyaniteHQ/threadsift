@@ -2,26 +2,7 @@
 
 This page lists what v1 does not fully build, what it has not proven by a real run, and what the gate does not run. "Not verified" means the code handles the case as written and no real run reached it. Such an entry leaves when a run proves it, and the proof goes to the doc that owns the topic. "Not run by the gate" marks a case that no test or smoke repeats, so a later change can break it unseen. Such an entry says why the gate cannot run the case or what a repeatable run needs. When a run by hand showed the case, the entry names that run. The entry leaves when the gate runs the case, and a run by hand does not remove it. A case that needs a vendor to answer on demand, a clock to pass or a failure to happen stays here with the run that would settle it, because [Testing](../testing.md) allows no fakes, stubs or test-only seams.
 
-Contents:
-
-- [Deploy and update on Cloudflare](#deploy-and-update-on-cloudflare)
-- [Vault mirror](#vault-mirror)
-- [Fetching links](#fetching-links)
-- [Reddit account, fill and Extension](#reddit-account-fill-and-extension)
-- [X reader](#x-reader)
-- [Ingest pipeline on the Worker](#ingest-pipeline-on-the-worker)
-- [Providers](#providers)
-- [Grok Bot task runs](#grok-bot-task-runs)
-- [Digests, Kept comments and races](#digests-kept-comments-and-races)
-- [Access, HTTP and screens](#access-http-and-screens)
-- [Export and Restore](#export-and-restore)
-- [Threadsift bot, Share target and bot script](#threadsift-bot-share-target-and-bot-script)
-- [Claims in other docs](#claims-in-other-docs)
-- [Product](#product)
-
 ## Deploy and update on Cloudflare
-
-The deploy button deployed `release` on Workers Paid (2026-11-19), and `pnpm run deploy` deployed `main` into a Workers Paid account (2026-11-18). [Cloudflare deploy button](cloudflare-deploy-button.md) has the details.
 
 Not verified:
 
@@ -30,7 +11,7 @@ Not verified:
 - A working preview build. The [self-hosting guide](../guides/self-hosting.md) turns off preview builds because the update pull request's preview failed.
 - The update workflow when the copy's token lacks Contents, Workflows or Pull requests write access. Each refusal needs a token that lacks that one permission.
 - `pnpm run deploy` into an empty Workers Paid account, and the setup page opening on that plan.
-- That a client disconnect aborts `request.signal` on a deployed Worker, with a compatibility date of 2026-11-17 or later. No route is verified: AI Verify, Grok Bot Test, the GitHub, Vault mirror and Reddit account Verify, and the close of an MCP request's transport. On 2026-11-24, in two `wrangler dev --local` runs (wrangler 4.162.0, local D1), with and without `--compatibility-flags enable_request_signal`, an AI Verify whose client disconnected after 3 s left its task `running` and its Provider connection open for the 70 s watched. To check AI Verify and Grok Bot Test on a deployed Worker, save an address that accepts the connection and never answers, which must be a public address because the Worker refuses a loopback one, close the client, and read whether that connection closes. For AI Verify, also read the task's row in `ai_tasks` with `wrangler d1 execute --remote`. The GitHub, Vault mirror and Reddit account Verify call fixed hosts, so no outside observer sees their upstream request end, and the MCP transport's close has no outside observer either, so this entry gives no check for them.
+- That a client disconnect aborts `request.signal` on a deployed Worker, with a compatibility date of 2026-11-17 or later. No route is verified. On 2026-11-24, in two `wrangler dev --local` runs (wrangler 4.162.0, local D1), with and without `--compatibility-flags enable_request_signal`, an AI Verify whose client disconnected after 3 s left its task `running` and its Provider connection open for the 70 s watched. To check AI Verify and Grok Bot Test on a deployed Worker, save an address that accepts the connection and never answers, which must be a public address because the Worker refuses a loopback one, close the client, and read whether that connection closes. For AI Verify, also read the task's row in `ai_tasks` with `wrangler d1 execute --remote`. The GitHub, Vault mirror and Reddit account Verify call fixed hosts, and the MCP transport's close has no outside observer, so no check exists for them.
 - That an invocation log of a callback request holds a URL without its query, and that the stored logs hold no bot error text. Read a log of a callback request, and the container proxy's access log.
 
 ## Vault mirror
@@ -51,9 +32,9 @@ Not verified on either install target: a real GitHub `Retry-After` answer follow
 Not verified, because no stable public page or on-demand service produces the case, and the container's adapter reaches only globally reachable addresses, so no local redirect server can stand in for a short link host:
 
 - A short link whose target moves or dies between two Pastes, and two simultaneous Pastes that resolve to different targets.
-- Two first saves of one short link that run at the same time, which the single-process test database cannot overlap. Core tests cover the alias guard of each batch: `holdsNoRival` in the success batch and the alias check of the failure write.
+- Two first saves of one short link that run at the same time, which the single-process test database cannot overlap.
 - That a Paste that has read its alias and is still resolving shows nothing, because it writes nothing before its batch.
-- The repeat Paste of a short link whose alias ends at a Reddit share link, through `saveItem`: the core tests call `saveResolution` with a literal resolution and the stored alias, so what the Paste writes for each resolution is checked. Three parts are checked only by reading, because no local host can answer for a short link host or for Reddit: the early return from the alias when its address is no share link, the call from `saveShortLink` to `resolveShortLink` for a stale alias, and the second hop of `resolveShortLink` from a short link to a share link and on to its post. A change that makes `saveShortLink` answer from a stale alias without resolving, or that passes `saveResolution` another alias than the one it read, passes every test. A `POST /api/items` run with only the loopback interface up (`unshare -rn`) tells it apart in one state: when another alias has already moved the Item to its post, the current code queues the fetch at the Item's own address and that change queues it at the share link (2026-11-24). The same run gives the same Item, alias and jobs while the Item is still under the share link. No core test holds the run, because with the network up the Paste asks a real short link host, and a core test reaches no host on the internet ([Testing](../testing.md), Core tests).
+- The repeat Paste of a short link whose alias ends at a Reddit share link, through `saveItem`. Three parts are checked only by reading, because no local host can answer for a short link host or for Reddit: the early return from the alias when its address is no share link, the call from `saveShortLink` to `resolveShortLink` for a stale alias, and the second hop of `resolveShortLink` from a short link to a share link and on to its post. A change that makes `saveShortLink` answer from a stale alias without resolving, or that passes `saveResolution` another alias than the one it read, passes every test. A `POST /api/items` run with only the loopback interface up (`unshare -rn`) tells it apart in one state: when another alias has already moved the Item to its post, the current code queues the fetch at the Item's own address and that change queues it at the share link (2026-11-24). No core test holds the run, because with the network up the Paste asks a real short link host ([Testing](../testing.md), Core tests).
 - A meta refresh that leads to the target's Item, to a private address, to Reddit or X, past the 20th redirect, or with a delay above 0.
 - A `<title>` after the 512 KiB cap, a remote title that changes between two Pastes, and the `deflate` encoding on a page with a title.
 - The paste box's notices for `unreadable` and `failed`.
@@ -63,7 +44,7 @@ Open: the name check is missing on the local Worker under `wrangler dev`. A name
 
 ### Cloudflare's origin error on the Worker
 
-On 2026-11-25 a throwaway deployed Worker that fetched a host that does not resolve got Cloudflare's `530` with the body `error code: 1016`, 6 of 6 runs over two host names, with `global_fetch_strictly_public` off and on. Not verified: a Paste on a deployed Instance that gets this answer through `originFetch`. `originFetch` turns Cloudflare's `530` with the body `error code: 1xxx` into a network failure ([Fetchers](fetchers.md)), but only Cloudflare sends that answer, and `wrangler dev` does not. The core test sends that status and body from a local server, in one chunk, in two chunks and with a trailing newline, and covers the answers that pass through unchanged: a `530` with another body, a `503` or a `200` whose body is an error code, and a redirect.
+On 2026-11-25 a throwaway deployed Worker that fetched a host that does not resolve got Cloudflare's `530` with the body `error code: 1016`, 6 of 6 runs over two host names, with `global_fetch_strictly_public` off and on. Not verified: a Paste on a deployed Instance that gets this answer through `originFetch` ([Fetchers](fetchers.md)). Only Cloudflare sends that answer, and `wrangler dev` does not.
 
 ### Article images, long post texts and Defuddle
 
@@ -100,7 +81,7 @@ Not verified:
 
 ### Extension in real browsers
 
-Chrome 157 and Firefox 160 saved threads, ran a Fill and gained Reddit access against a container Instance (2026-11-19). [Extension and Threadsift bot](extension-and-threadsift-bot.md) holds the build details.
+Chrome 157 and Firefox 160 saved threads, ran a Fill and gained Reddit access against a container Instance (2026-11-19).
 
 Not verified:
 
@@ -152,20 +133,7 @@ Not verified: which reader the deployed Worker's rule chose for the bot's X link
 
 ### Cause notes
 
-An Item's `xNote` has 26 values (`X_READ_NOTES`): 17 for the Grok Bot and the grok CLI and 9 `api-*` notes for the X API reader, whose causes the X API outcomes table in [Fetchers](fetchers.md#outcomes-and-notes) lists. The container checks observed 5 on a real Item: `cli-signed-out`, `cli-failed`, `x-unconfirmed`, `bot-failed` and `x-post-absent`. `bot-not-set-up` and `cli-not-installed` need a container with no bot settings or with the CLI removed. The other ten need these conditions:
-
-| Cause note | Live condition |
-|---|---|
-| `cli-not-proven` | A CLI whose trial or run lists a local tool or acts on a file |
-| `cli-unconfirmed` | A run whose tool list is missing, a binary change between the trial and the run, or an inconclusive trial |
-| `cli-usage-limit` | The CLI exits with an `error` answer whose message matches the usage-limit pattern |
-| `cli-unreachable` | The CLI exits before the deadline with an `error` answer whose message matches the network pattern |
-| `bot-key-unopened` | The explicit Grok Bot choice with an unavailable secrets store or a saved key the Instance cannot open |
-| `bot-address-refused` | The explicit Grok Bot choice with a stored webhook address that now fails validation, which Settings blocks saving |
-| `bot-timed-out` | The fetch gives up after its latest intake task stays unanswered or fails with a timeout (task deadline 60 minutes) |
-| `bot-unavailable` | An accepted Grok Bot intake answer with `unavailable` |
-| `x-answer-refused` | A decoded CLI thread that fails the Item's thread or storage rules, or a verified thread that fails the publish rules |
-| `x-fewer-replies` | A verified reread that would store fewer replies, Author thread follow-ups included, than the Item already holds |
+The container checks observed 5 of the `X_READ_NOTES` values on a real Item: `cli-signed-out`, `cli-failed`, `x-unconfirmed`, `bot-failed` and `x-post-absent`. Each other note needs a live condition that no run has met, such as a CLI usage limit, an unopened Grok Bot key or an intake task that stays unanswered.
 
 ### Grok Bot as the X reader
 
@@ -182,7 +150,7 @@ Not verified:
 
 ### X API reader
 
-Probes S4 and S5 each read one post through the Instance's reader and published its Item, on the container and on the Worker ([CI, releases and rollback](ci-releases-and-rollback.md#x-api-probe)). The core tests of the planner, the counter and its charge rule, the mapper and the notes show them on literal X answers. The S4 and S5 dry runs (`X_API_DRY_RUN=1`) run the local Instance against a port that never connects.
+Probes S4 and S5 each read one post through the Instance's reader and published its Item, on the container and on the Worker ([CI, releases and rollback](ci-releases-and-rollback.md#x-api-probe)).
 
 Not verified:
 
@@ -194,6 +162,7 @@ Not verified:
 - The price of a batch compliance job of a whole library. Probe S7 sent 10 ids and the balance did not move, which bounds the price below 0.001 USD an id because the balance moves in 0.01 USD steps. The Instance reserves that bound for each id before a job starts and counts the measured fall of the balance after it plus the price of one balance read, so the daily check limit holds either way. A billing lag after the second balance read would undercount.
 - The longest delay before the batch job reports a delete. Four jobs and 7 deleted posts (2026-12-06) saw it between about 40 and 75 min, and one job 46 min after a delete returned nothing while another returned deletes 40 to 46 min old. No run has found a bound, so a delete may reach the daily check later than the next day's.
 - That Check now's lookup bills only the posts X still shows. Probe S3 measured one deleted, one protected and one suspended post, each answered 200 with an error entry and no charge. No run has sent 100 ids at once, so the reservation of 100 posts and the refund that follows are not measured.
+- A refresh that the daily check queues on a demo Instance. A demo Instance runs only the daily check and the file cleanup (`DEMO_CHECKS`), so the fetch of an edited post never runs there.
 - The error entries the lookup answers for the posts of a suspended or deactivated author. Probe S3 saw one suspended post; X's docs name only `resource-not-found` and `not-authorized-for-resource` ([fetchers](fetchers.md#outcomes-and-notes)).
 
 Not built:
@@ -279,26 +248,35 @@ Not verified:
 - Automatic Digests: a real result becoming stale during an overlapping refresh, its discard and requeue at the same attempt count, and a mutation that removes that guard. The local Queue serializes consumers, and a live model gives a run no way to order the stale path without a fake or a sleep.
 - The one hop: Reddit's own `.json` for a link post (`curl` answered 403 from the development host, 2026-11-11, and the Extension's request needs the owner's signed-in browser), an AI timeout after a hop that retries and fetches the page again, a refresh or caller Digest that lands between the hop and the model call, the hop on a deployed Worker, and a real GitHub limit.
 - The empty-input Digest guard (`emptyInput`) through the app. No run places a commit between the job's read and its finishing batch, because a trigger inside the batch rolls back with it.
-- A write that lands between the read and the guarded batch of one request is proven only where a test holds the lock (`lockedWriter`, a second process that holds the database file's write lock). The cases that run that way are Accept of a disagreement when a Digest changes after the read, Accept of an overview-gap row when a run is queued after the read, the removal of the GitHub token when another removal took it first, a Provider switch that abandons an answered Grok Bot task while its job applies the answer, and the start of a Topic overview task when another job inserted its own after the prepare. These stay unproven:
+- A write that lands between the read and the guarded batch of one request is proven only where a test holds the lock (`lockedWriter`, a second process that holds the database file's write lock). These stay unproven:
   - Accept of a Topic merge. `acceptMerge` writes before it reads, and the guard of the unit batch (`continueMerges`, reached by `sweep` and not by a route) has no entry that places a write inside it. Revision contention on a merge unit needs 50 repeated interferences.
   - A Provider that returns between the refused batch of an overview-gap Accept and its recheck. The recheck is a read, and no lock stops a read.
   - The Paste of an X thread with fewer replies than a thread that another Paste saves after its check.
 
+## Proposals
+
+No run has covered these Proposal cases:
+
+- A Try again button on the old address of a merged-away Topic.
+- A deployed Worker, a real Cron Trigger and the first scheduled weekly run on a live Instance.
+- A Provider other than Claude Code and Grok Bot, the Worker's model path, and a refusal by a vendor.
+- The CPU time of a merge unit on a deployed D1.
+- The quality and cost of the Proposals on a real library. The runs so far used planted contradictions in libraries of 8 to 715 Items.
+- The Proposals page on a real phone.
+- The stale and lost-claim orderings of the disagreement store batch in a live run. Tests run those conditions against a real database.
+
 ## Access, HTTP and screens
 
+- Not verified: Highlights with the phone's own selection menu (iOS Safari, Android Chrome), the Highlight popover read by a screen reader, and Highlights in Firefox and WebKit.
 - The shared assertive announcement has not been run with NVDA, JAWS or VoiceOver. Check a Paste failure and a refused form submission with each reader.
-
-
 - Open: the throttle counts attempts across the Instance for each kind. Anyone who can reach the Instance can lock first-run setup, sign-in or an enabled password reset for up to an hour at a time. The sign-in lock also blocks the signed-in owner from changing the password. The operator can [clear the affected lock](../guides/self-hosting.md#clear-a-password-or-setup-lock). Open sessions and agent tokens keep working. A per-address count would need a trusted forwarded-for header, which neither target guarantees ([Access](access-owner-login-agent-tokens-mcp.md), Throttle).
 - A request body well over 64 MiB on the container, or one that crosses a proxy. The 413 carries `Connection: close`, and RFC 9112 section 9.6 warns the client can get a reset before it reads the answer while it is still sending. Only bodies of exactly 64 MiB and of 64 MiB plus one byte on loopback ran, and each client received the 413.
 - Two setups at the same moment. Neither local runtime interleaves two requests between the owner check and the insert, so the `ON CONFLICT DO NOTHING` on the `owner` row is what keeps one owner, and deployed D1 can interleave them.
 - The CPU milliseconds of a password change on a deployed Worker (two scrypt runs in one request). It answered 204 in 1.6 s of wall time with no CPU-limit error.
 - Not run by the gate: a late `signed-out` answer to a session check does not close the library after the owner signs in, and a failed Revoke keeps its question open with its alert. Both need a response that Playwright holds until a later action finishes, and no smoke file holds a response.
-- Not run by the gate: the browser entries kept per database ([Data model outline](data-model-outline.md), The Note). After Sign in the Reader shows a stored Note draft and keeps new text even when the session answer comes late, and a late answer of an earlier database in one tab keeps the draft another tab stored for the current one. A run holds `GET /api/session` with a Playwright route; for the second, the route fetches the answer at once and fulfils it after the server at the same address restarted on another database and a second tab stored a draft, within the web app's 10-second check deadline. Both ran on 2026-11-28 against a container target on loopback.
-- Not run by the gate: the Reader's reading place while its restore still waits for the fonts ([Web app](web-app.md), the reading place). Space on the bar's Back, or a key in the Note field followed by Back, closes the Reader and keeps the stored place instead of saving the top. A wheel scroll during the wait stays where it is when the fonts settle, and is saved when the Reader closes. A run needs an Item with a stored place below the top, so that a kept place differs from a saved top, and the font requests held open, for example by a Playwright route that continues each font request late, so that `document.fonts.ready` stays pending. Each action must happen before `READ_DEADLINE_MS` ends the wait. No smoke file holds a font request. One run on 2026-11-24 on the container target, in a phone-sized Chromium with the font requests held, showed each case.
+- Not run by the gate: the browser entries kept per database ([Data model outline](data-model-outline.md), The Note). After Sign in the Reader shows a stored Note draft and keeps new text even when the session answer comes late, and a late answer of an earlier database in one tab keeps the draft another tab stored for the current one. A run needs `GET /api/session` held by a Playwright route, and no smoke file holds a response. Both cases ran by hand on 2026-11-28 against a container target on loopback.
+- Not run by the gate: the Reader's reading place while its restore still waits for the fonts ([Web app](web-app.md), the reading place). Space on the bar's Back, or a key in the Note field followed by Back, closes the Reader and keeps the stored place instead of saving the top. A wheel scroll during the wait stays where it is when the fonts settle, and is saved when the Reader closes. A run needs the font requests held open, and no smoke file holds a font request. One run on 2026-11-24 on the container target, in a phone-sized Chromium with the font requests held, showed each case.
 - The look settings: a `localStorage` that refuses access with a `SecurityError`, and `100dvh` on a real phone (Playwright's mobile emulation draws no browser toolbar, so it cannot tell `dvh` from `vh`).
-- The disagreement Pin ([Proposals](../proposals.md)): that its text is the agent's own reason sentence and cites no Item text beyond what the agent wrote. To check on a real Instance, select `from_name` from `pins` where `kind = 'items-disagree'` and compare it with the Summaries and titles of the two pinned Items.
-- The Related Item pick ([Wiki](../wiki.md)): that joining the candidate terms with AND would match almost nothing, which is the reason for OR. Run the related-candidates query joined with AND over a seeded library and compare the counts with the OR query.
 
 ## Export and Restore
 
@@ -307,7 +285,7 @@ Not verified:
 - The V8 fault behind the loop-free `fitting` in the Export slice code. The cause is shown only by flags on Node 26.13.1 (`--no-maglev` and `--no-maglev-loop-peeling` remove it, [Export entry count on Node 26.13.1](decisions-and-evidence.md#export-entry-count-on-node-26131) lists the flags that do not). No standalone case reproduces it, it is not reported to Node or V8, and the Worker target's runtime (workerd) and newer Node releases were not checked. `entriesOf` and `completeLines` have the same counting shape; a comparison of both with a reference on random inputs, run in one process with the Export and Restore core tests, gave the same results under both flag sets, and no wrong result was found.
 - On a deployed Worker: a slice at the 8 MiB budget (the largest slice run was 3.9 MB), so the CRC-32 time over 8 MiB, the memory of a slice under the 128 MB isolate limit and the subrequest count of a slice are open. The Workers invocation metric counts `fetch` calls and not D1 or R2 binding calls, and Workers observability reports no memory figure.
 - A browser saving a zip of several GiB from `GET /api/export/{id}/download`, the Worker download of a multi-gigabyte zip, a client that disconnects early on the deployed Worker, and a ZIP64 zip made by the whole export chain and not by the zip writer alone.
-- The download limit on the Worker, from the Workers limits and not measured: it reads 2 objects per slice and the tail, each a subrequest of the one invocation that streams the zip, so 10,000 subrequests (Workers Paid) end a download at 4,998 slices ([Export, backup and restore](export-backup-and-restore.md) has the recount). The Cloudflare target does not support the Free plan. The largest download run on a Worker is 6.1 MB in 4 slices.
+- The download limit on the Worker, from the Workers limits and not measured: it reads 2 objects per slice and the tail, each a subrequest of the one invocation that streams the zip, so 10,000 subrequests (Workers Paid) end a download at 4,998 slices ([Limit of the download on the Worker](export-backup-and-restore.md#limit-of-the-download-on-the-worker)). The Cloudflare target does not support the Free plan. The largest download run on a Worker is 6.1 MB in 4 slices.
 - About 440 D1 statements for the Item reads of a 40-Item slice, and up to 880 when every Item is read again after a miss, plus the one query for the ids, against the 1,000 queries of one invocation. Each attempt to read an Item also makes one R2 read for each stored image the slice takes, at most 20 (`ITEM_IMAGES_MAX`), and a miss repeats them, so up to 40 for one Item. The memory of a slice is open as well. Joining a slice's `dir` object into its `part` object would halve the reads. It is not built, because the planned library (4,000 Items) needs about 200 to 8,000 reads, under the 10,000 of Workers Paid. The 200 is 100 slices of 40 Items at 2 reads each, and the 8,000 assumes one slice for each Item. Both are guesses: an Item with more than 8 MiB of images spreads over several slices, so an image-heavy library needs more, and no library's slice count was measured.
 
 ### Restore
@@ -322,6 +300,7 @@ Not verified:
 - A zip over 4 GiB. The core tests run the ZIP64 records of the zip writer and reader with 65,536 entries and with an entry at an offset past 4 GiB, but no run read or wrote that many bytes. A local Restore read a zip made before Digest and AI task pages were read together, at the same database migration. A zip exchanged between published releases remains unverified.
 - A comparison of 20 searches and 50 Items with the source. The live proof compared 51 Item documents and 6 images, and no search.
 - A real D1 row near the 2,000,000-byte limit of a bound string ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `RESTORE_BIND_BYTES` keeps a window at 1.9 MB.
+- A Restore whose Kept comments total more than 2,000,000 bytes on real D1 ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `keptBodies` reads the comment bodies apart and `commentPartWrites` chunks them, but no run crossed that size.
 - How the owner finishes the Items that had an open job in an Export taken during an Import, because nothing resumes their work after a Restore.
 
 The Restore checks only the CRC-32 and local header name of the Item note, image and post text entries, not their content.
@@ -331,14 +310,14 @@ A cancel after a Restore that wrote `reddit_settings` empties it, which reads as
 ## Threadsift bot, Share target and bot script
 
 - Not run by the gate: the `failed` answer when `mark` cannot read random bytes. No core test exercises it. On 2026-11-21, a local run of `unshare -rm sh -c 'mount --bind /dev/null /dev/urandom && bash bot/scripts/threadsift.sh mark'` printed `failed` and `no random bytes` and exited with status 2. The `check` job leaves the setup action’s `unprivileged-userns` input at its default of `false`.
-- Not run by the gate: the bot script's update path (`update`, the install, a refusal, `notice`, `skill-staged` and `skill-saved`). The install fetches from raw.githubusercontent.com, which a core test may not reach, and a listener that stands in for it is a fake. On 2026-11-29, a local run used a copy of the script with `RAW` set to a loopback listener and `--proto =https` removed, and a listener that answered `PUT /api/bot/install` and served release files ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)).
-  - `bookmarks-cursor` printed its word and then installed a newer expected release, and the report after the install named the new version with the earlier skill. `skill-staged` then printed `staged <tag>`, and `skill-saved` printed `ok` and reported the new skill.
-  - `update auto` printed `refused <tag>` and installed nothing for a release whose `SKILL.md` or routine file did not match its hash line. `notice` then printed `refused <tag>` once and `none` after it, also after a second refusal of that tag.
-  - `update auto` printed `failed` for a hash list with an eighth name, and `waits <tag>` for a tag that the listener answered with 404 and for automatic install off; `notice` printed `none` after each.
-  - `update auto` printed `older <tag>` for an older expected release, `notice` printed `older <tag>` once, and `update` with no word then installed that release.
-  - After an install whose routine prompt differed from the one in the installed `setup.md`, `notice` printed `routines <tag>` once.
-  - When `VERSION` changed to the expected tag or to a newer one while the listener delayed its answer, `update auto` fetched nothing and printed `current <tag>` or `older <tag>`.
-  - A SIGTERM during the report that follows a refusal ended `bookmarks-cursor` and `update` with status 143 within a second and left no process.
+- Not run by the gate: the bot script's update path (`update`, the install, a refusal, `notice`, `skill-staged` and `skill-saved`). The install fetches from raw.githubusercontent.com, which a core test may not reach, and a listener that stands in for it is a fake. On 2026-11-29, a local run used a copy of the script with `RAW` set to a loopback listener and `--proto =https` removed ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)). It showed each answer:
+  - `staged <tag>` from `skill-staged` and `ok` from `skill-saved`, after `bookmarks-cursor` installed a newer expected release.
+  - `refused <tag>` from `update auto` for a release whose `SKILL.md` or routine file did not match its hash line, then `refused <tag>` once from `notice` and `none` after it, also after a second refusal of that tag.
+  - `failed` from `update auto` for a hash list with an eighth name, and `waits <tag>` for a tag the listener answered with 404 and for automatic install off. `notice` printed `none` after each.
+  - `older <tag>` for an older expected release, from `update auto` and once from `notice`. `update` with no word then installed that release.
+  - `routines <tag>` once from `notice`, after an install whose routine prompt differed from the one in the installed `setup.md`.
+  - `current <tag>` or `older <tag>` from `update auto`, with no fetch, when `VERSION` changed to the expected tag or a newer one while the listener delayed its answer.
+  - Status 143 within a second and no process left, after a SIGTERM during the report that follows a refusal.
   - No run exercised the update after `task-answer`, `task-intake` or `task-error`.
 - No run on a real Bot has shown the bot's update. Not verified:
   - whether a routine run's call to the Instance, `update` included, waits on an approval card, and whether an Allow rule then lets it run unattended;
@@ -355,18 +334,18 @@ A cancel after a Restore that wrote `reddit_settings` empties it, which reads as
 Each entry names the doc that makes the claim and how to check it.
 
 - [Jobs, leases and the schedule](jobs-leases-and-the-schedule.md):
-  - An Item with post text and neither a Digest nor the failure marker gets a Digest job from the sweep. With Grok Bot chosen as the Provider, seed one that is not failed and has no open Digest job in a scratch database, run `sweepDigests` and count the Digest jobs.
   - A reopened caller job has no failure that repeats for the same content. Corrupt `pending_digest` in a scratch database so `attemptCaller` throws, run the job through exhaustion and count the Digest jobs `closeJob` reopens over several sweeps.
-  - A second overview task for one Topic is refused as stale after the first stored the page. Start two Grok Bot overview jobs for one Topic with the deferral check off and read the second task's refusal.
 - [Lint and format](lint-and-format.md): VoiceOver in Safari drops list semantics from a list with `list-style: none` unless the element carries the role. Open a page with `<ul style="list-style:none">` in Safari with VoiceOver on and check whether it announces a list.
-- [Testing](testing.md): the image prune removes labelled images that no tag points to and no container uses, and never an image that carries a tag, even when two tags share an image ID. An image a container still used at a build stays untagged until a later build runs the same prune.
+- [Testing](../testing.md#browser-smoke), Images: the image prune of `container:build` removes labelled images that no tag points to and no container uses, and never an image that carries a tag, even when two tags share an image ID. An image a container still used at a build stays untagged until a later build runs the same prune.
   - First check: build two images from a one-line Containerfile with `--label io.threadsift.smoke=true`, give the second a second tag with `podman tag`, remove the first one's tag with `podman untag`, run `podman image prune --force --filter label=io.threadsift.smoke=true`, and compare `podman images -a` before and after. The untagged image goes and the image with two tags stays.
   - Second check: start a container from the old image, rebuild the same tag, run the prune of `container:build` and look for the untagged image in `podman images -a`.
 - [CI, releases and rollback](ci-releases-and-rollback.md): Nix makes 5 attempts at a throttled download by default before the job fails ([`filetransfer-retry-attempts`](https://nix.dev/manual/nix/2.36/command-ref/conf-file.html#conf-filetransfer-retry-attempts), Nix 2.36.0 manual; the pinned `install-nix-action` installs 2.36.0), and a retry wrapper on the same address would only hide the throttle. Run the gate cold on a pull request with the cache deleted, with and without a retry wrapper, and compare the 429 counts.
 - [CI, releases and rollback](ci-releases-and-rollback.md), Releases: no tag has run the `plan` job, the moving image tags or the GitHub Release steps. Check on the first release candidate tag that `release` and the moving tags stay and that a prerelease is published, and on the first stable tag that each tag moves, that the draft lists every file before it is published, and that the release carries the Latest mark. Check on the first release candidate tag too that the `plan` job fails while the bot tag that `SKILL.md` pins is not on `origin` (`tools/bot-release.sh published`), and passes once it is.
-- [CI, releases and rollback](ci-releases-and-rollback.md), Extension stores and Store status: no run has made the `extension` job attach the three Extension files or submitted a version to either store. The manual dry run of 2026-12-05 (run 47502137753) signed in to both stores and read each store's state, the Chrome Web Store with the token that `google-github-actions/auth` makes, and the refusal check of 2026-12-07 ([run 47765856522](https://github.com/KyaniteHQ/threadsift/actions/runs/47765856522)) uploaded a signed CRX of 0.9.0 with that token, which the store refused for its version. Check on the first release candidate tag that the prerelease carries the three files and the `stores` job is skipped, and on the first stable tag that both stores list the version as submitted.
+- [CI, releases and rollback](ci-releases-and-rollback.md), Extension stores and Store status: no run has made the `extension` job attach the three Extension files or submitted a version to either store. The manual dry run of 2026-12-05 (run 47502137753) signed in to both stores and read each store's state. The refusal check of 2026-12-07 is in [Extension in real browsers](#extension-in-real-browsers). Check on the first release candidate tag that the prerelease carries the three files and the `stores` job is skipped, and on the first stable tag that both stores list the version as submitted.
 - [Fetchers](fetchers.md): every primary limit GitHub documents is per hour, which is why `MAX_COOLDOWN_MS` is one hour (list each primary limit's period in the REST API rate limits docs).
+- [The Pin of a disagreement](../wiki.md#the-pin-of-a-disagreement): the reason on a disagreement Pin is the agent's own sentence and cites no Item text beyond what the agent wrote. On a real Instance, select `from_name` from `pins` where `kind = 'items-disagree'` and compare it with the Summaries and titles of the two pinned Items.
+- [The library wiki](../wiki.md): joining the Related Item candidate terms with AND would match almost nothing, which is the reason for OR. Run the related-candidates query joined with AND over a seeded library and compare the counts with the OR query.
 
 ## Product
 
-The spec's open items stay open: hosted pricing and whether it includes AI ([the spec](../spec.md), Later). Three points of X's developer terms have no published answer: whether a Digest and a Topic page overview must go when their post is deleted on X, whether a shown X post needs a lookup first, and whether a public demo of other authors' posts fits pay-per-use ([Decisions and evidence](decisions-and-evidence.md#x-developer-terms)). The first two are risks wherever an Instance stores or shows X content. The owner's forum post of 2026-11-27 asks where a pay-per-use developer sends a use case that names the step that sends post text to a Provider for a Digest. It was not public on 2026-12-05, so X has not answered it. The Digest of an Item read through the X API does not wait for the answer ([Decisions and evidence](decisions-and-evidence.md#x-developer-terms)).
+The hosted price, and whether it includes AI, are not decided ([Hosted product](../../roadmap.md#hosted-product-after-the-first-release)). Three points of X's developer terms have no published answer: whether a Digest and a Topic page overview must go when their post is deleted on X, whether a shown X post needs a lookup first, and whether a public demo of other authors' posts fits pay-per-use ([Decisions and evidence](decisions-and-evidence.md#x-developer-terms)). The first two are risks wherever an Instance stores or shows X content. The owner's forum post of 2026-11-27 asks where a pay-per-use developer sends a use case that names the step that sends post text to a Provider for a Digest. It was not public on 2026-12-05, so X has not answered it. The Digest of an Item read through the X API does not wait for the answer ([Decisions and evidence](decisions-and-evidence.md#x-developer-terms)).

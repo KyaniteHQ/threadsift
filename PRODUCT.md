@@ -14,6 +14,13 @@ People with a large pile of saved Reddit posts and comments, X posts, GitHub rep
 
 Threadsift is a reading library. A person pastes a link, the app fetches it and keeps only the useful parts, an agent tags and summarizes it, and everything reads, searches and filters on one page. Success is a saved thread that someone actually reads, and a library that gets more useful as it grows.
 
+## Goal
+
+Threadsift has two aims:
+
+1. A free, open-source app that anyone can self-host, as a container or with a Cloudflare deploy button.
+2. Later, the same app as the owner's own hosted product, with its own pricing.
+
 ## Positioning
 
 Two mechanisms carry the claim:
@@ -31,9 +38,9 @@ Karakeep, the closest open-source tool, has no comment-thread model, so it would
 
 ## Capabilities and Constraints
 
-- `docs/spec.md` and `GLOSSARY.md` hold the features and the words; `docs/architecture/the-stack-at-a-glance.md` holds the stack.
-- The interface has no direct Tag editor. [The spec](docs/spec.md) says what sets an Item's Tags, such as a Digest, a caller-sent one included, and an accepted Tag merge.
-- Reddit content comes from the owner's own signed-in tab, from the Arctic Shift archive, or from the owner's own connected Reddit account (`docs/spec.md`, Product).
+- [The glossary](GLOSSARY.md) holds the words.
+- The interface has no direct Tag editor. A Digest, a caller-sent one included, and an accepted Tag merge set an Item's Tags.
+- Reddit content comes from the owner's own signed-in tab, from the Arctic Shift archive, or from the owner's own connected Reddit account. The server reads no Reddit thread in any other way, because Reddit blocks anonymous reads and takes no new API access requests ([Decisions and evidence](docs/architecture/decisions-and-evidence.md#reddit)).
 
 ## Brand Commitments
 
@@ -100,4 +107,4 @@ The chosen direction is Quarto, a technical monograph: one grotesque family, a r
 
 ## Accessibility & Inclusion
 
-`docs/spec.md` (Design) holds the accessibility floor.
+[The design system's Do's and Don'ts](DESIGN.md#dos-and-donts) hold the accessibility floor: the contrast ratios and the 44px target.

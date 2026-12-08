@@ -56,7 +56,7 @@ const BASE64_BASELINE =
 const WEB_FETCH = {
   name: "fetch",
   message:
-    "The web app calls the server through web/src/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md).",
+    "The web app calls the server through web/src/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md, Read and write deadlines).",
 };
 
 export default defineConfig({

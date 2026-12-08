@@ -1,58 +1,11 @@
 # One codebase, two install targets
 
-The app is one core with ports, and each install target supplies an adapter for each port. A port is a typed interface that the core calls, and an adapter is the target's implementation of it. Open Managed Agents ships one Hono app on `@hono/node-server` and on Workers this way. EdgeEver ships one Hono app on Workers and on Bun in Docker.
-
-## Contents
-
-- [The ports](#the-ports)
-- [Rules for adapters](#rules-for-adapters)
-- [Accepted exceptions to the two-adapter rule](#accepted-exceptions-to-the-two-adapter-rule)
-- [The Worker builds its ports for each request](#the-worker-builds-its-ports-for-each-request)
-- [The folders of the core](#the-folders-of-the-core)
-- [How a target builds its ports](#how-a-target-builds-its-ports)
-- [Empty variables](#empty-variables)
-- [Why Hono](#why-hono)
-
-```text
-             web app (React SPA), Extension, agents, MCP clients, Grok Bot
-                                      |
-                 Hono app from createApp(ports): API, MCP, login, setup
-                                      |
-                 core: ingest pipeline, AI tasks, wiki, export
-                                      |
-   ports:   db           files      jobs       tick       ai                   fetchers         network
-             |           |           |          |          |                   |               |
-container:  node:sqlite  folder     loop       timer      HTTP, CLI, Grok Bot  plug-in modules  platform fetch
-Cloudflare: D1           R2         Queues     Cron       HTTP, Workers AI, Grok Bot  none        Workers fetch
-```
-
-## The ports
-
-The `ports:` row names fields of `Ports`, except `tick`, which the target's timer or Cron Trigger calls. `Ports` holds only the aggregate and the types picked from it. Each port interface lives in a module named for its group:
-
-| Port | Interface |
-|---|---|
-| `db` | `Database` |
-| `files` | `FileStore` |
-| `network` | `Network` |
-| `pages` | `PageReader` |
-| `jobs` | `JobQueue` |
-| `secrets` | `Sealer` |
-| `vaultFolder` | `VaultFolder` and the Vault writers it returns |
-| `xFetcher` | `XFetcher` |
-| `crypto` | `Crypto` |
-
-Three more types hold data and are not ports: `AiRuntime` (what `Ports.ai` holds, and the runner types), `LoadedFetcher` (what `Ports.fetchers` lists) and `InstanceConfig` (`Ports.config`, which holds `setupCode`, `resetCode`, `publicOrigin` and `xApiOrigin` as plain values).
-
-An importer takes a type from the module that defines it, so no module that `Ports` names imports `Ports` back.
+The app is one core with ports, and each install target supplies an adapter for each port. A port is a typed interface that the core calls, and an adapter is the target's implementation of it.
 
 ## Rules for adapters
 
-- Core rules stay in the core. A port's contract rules live in the core, in `contract`, `kernel` or `compose`, or in the core half of the feature that owns the port. An adapter supplies only what its runtime alone can do. `networkOver`, `checkedFileStore` and `pageReaderOver` each take the adapter's transport and return the port. `networkOver` builds the `NetworkResponse` from the status, header reader and body that the transport returns.
-- What stays different between targets. These are named fields of the transport: the request headers of a GET (`Transport.getHeaders`, while a POST has one header set for both targets, `POST_HEADERS`), the connect-time DNS check (`Transport.lookup`: `globalAddressesOnly` on the container, `null` on the Worker because Cloudflare resolves the name, and the type checker refuses a transport that leaves the field out), and the `maxHtmlBytes` of the page reader.
-- The core imports no runtime module (`node:*`, `cloudflare:*`). Only the two target entries and their adapters do, so a core change runs on both targets by construction.
+- Core rules stay in the core. An adapter supplies only what its runtime alone can do. The lint bans runtime modules in the core but does not enforce this rule.
 - Ports reach routes through `createApp(ports)`, never through `c.env`, because `c.env` holds Worker bindings on Cloudflare and Node's request and response on Node.
-- Code that only one target has (CLI Providers, the grok X fetcher, fetcher plug-ins, Workers AI) is an adapter that the other target does not register. The settings screens list only registered adapters ([the v1 spec](../spec.md), AI providers).
 
 ## Accepted exceptions to the two-adapter rule
 
@@ -60,53 +13,96 @@ A port exists only when two production adapters need it. Four fields of `Ports` 
 
 | Field | Why it has fewer than two adapters |
 |---|---|
-| `crypto` | One adapter, `nodeCrypto`, serves both targets, because the Worker runs `node:crypto` through `nodejs_compat`. The port exists because the lint bans `node:` imports in the core, the features and the HTTP layer. |
-| `fetchers` | A list, not a behaviour port. It holds the fetcher plug-ins the container loaded ([Fetchers](fetchers.md), Plug-ins), and the Worker builds `fetchers: []` and has no loader, so no second production adapter can exist. A wrapper that made the empty Worker list look like a second production adapter would exist only for tests. The core reads the list as data (`pluginPage`). |
-| `xFetcher` | The container registers the grok X fetcher when `findBinary` finds `grok` on `PATH` at start, and the Worker builds `xFetcher: null`. The Grok Bot is a webhook and asynchronous, and shares no interface with it, so no second production adapter can exist. The core reads it as data (`fetchedByX`). |
-| `vaultFolder` | The container supplies the filesystem adapter, and the Worker supplies `null`. Both targets construct the GitHub adapter in the core through `Network`. Both writers implement `VaultTarget`. |
+| `crypto` | One adapter serves both targets, because the Worker runs `node:crypto` through `nodejs_compat`. The port exists because the lint bans `node:` imports in the core, the features and the HTTP layer. |
+| `fetchers` | A list, not a behaviour port. The Worker has no plug-in loader, so no second production adapter can exist. A wrapper that made the empty Worker list look like a second adapter would exist only for tests. |
+| `xFetcher` | Only the container has the grok X fetcher. The Grok Bot is a webhook and asynchronous, and shares no interface with it, so no second production adapter can exist. |
+| `vaultFolder` | The container supplies the filesystem adapter, and the Worker supplies none. Both targets build the GitHub adapter in the core through `Network`. |
 
 ## The Worker builds its ports for each request
 
-The Worker builds its ports for each API request, each valid queue message and each Cron run, and its app for each API request. A static page and an invalid queue message build nothing.
-
-It keeps no value derived from `env` in module scope. Cloudflare may reuse an isolate when only a binding, a variable or a secret changes, and such a value can outlive that change ([Workers bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/#making-changes-to-bindings): "The correct approach would be to create a new client instance for each request."). The ports hold the bindings, the secret key, the setup code, the reset code, the public origin and the X API origin, so the Worker reads each of them from the `env` of the call that uses it. `workerNetwork` and `workerPageReader` stay in module scope because they derive nothing from `env`.
-
-A failed `settingsOf` fails that request or job and leaves the next one to build again. A real input does that: `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO=yes` makes `settingsOf` throw a `ZodError`.
-
-[Decisions and evidence](decisions-and-evidence.md), Worker: ports and app built for each request, holds the stale-value bug this prevents, the cost rule and the measured cost.
-
-## The folders of the core
-
-The core is the `contract`, `kernel` and `compose` folders and the core half of each feature. The HTTP layer and the http half of each feature put it on Hono. The folders import each other in one direction, and the ports sit at the bottom of that order. [Repository layout](repository-layout.md), The tree under src, owns the order, what each folder holds and how to add a module, a route module, an entry or a feature.
-
-- `kernel` holds `Ports` and the port interface modules, except `Crypto`, which sits in `contract`. A feature calls a port and never sees an adapter.
-- `contract` imports no other folder, so the browser and the Extension get the same constants and schemas as the server.
-
-## How a target builds its ports
-
-Both targets turn their variables into `Ports` with the same two functions:
-
-1. `settingsOf` reads the variables both targets share (`SETTING_NAMES`, typed `SettingVariables`, which `settingVariablesOf` takes from `process.env` or from `Env`) and returns `Settings`.
-2. `portsOf` takes `Settings` and the target's own adapters (`TargetAdapters`) and returns `Ports`. It seals the secret key, passes `nodeCrypto`, checks the public origin (`publicOriginOf`) and the X API origin (`xApiOriginOf`) and fills `Ports.config` and `Ports.ai`.
-
-The container copies the values it reads from `process.env` once through `nodeEnvironment`, which takes the names of the shared variables from `settingVariablesOf`. `startNode` passes the result on. The Worker's `Env` extends `SettingVariables`, and `workerAdapters` builds its adapters from the bindings. The name of a shared variable therefore exists once.
-
-- A new shared setting is a name in `SETTING_NAMES` (the keys of `SettingVariables`), a field in `Settings` and a line in `settingsOf`. When the core reads it, it is also a field of `InstanceConfig`, and `portsOf` forwards it. A setting only the container reads goes in `nodeEnvironment`. One only the Worker reads goes in `Env` and `workerAdapters`.
-- `AiRuntime` is data, not a port. It has one implementation and differs between targets only in values: `publicOnly`, `zeroOpenRouterPrice`, the `request` function, the `binding` runner (Worker outside demo mode, otherwise `null`) and the `cli` runners (container, or empty). The runners are the adapters. These functions read the data: `providersOf`, `recommendationsOf`, `allowsUrl`, `resolveCli`, `signedIn`, `runAi`, `exchangeOpenRouterCode` and `awaitOpenRouterActivation`.
-- `resetCode` is the owner's reset code on both targets: `PASSWORD_RESET_CODE` after `settingVariablesOf`, in `Ports.config.resetCode`. The container reads it once at start. The Worker reads it from the `env` of each request, because it builds its ports for each request.
-- The job loop (`JobLoop`) takes a function that returns the ports, because the ports hold the loop's queue and the loop runs jobs on the ports. `startNode` passes `() => ports`, and the loop calls it only after `start`, which runs once `portsOf` has returned.
-
-## Empty variables
-
-A variable that Threadsift reads (`SETTING_NAMES` and the ones `nodeEnvironment` lists) and that is set to the empty string counts as unset. Its default applies, or the setting is absent. Each variable goes through one step:
-
-| Variables | Step | Effect |
-|---|---|---|
-| The variables that `nodeEnvironment` reads (container) | `nodeEnvironment` drops every empty entry of `process.env` | an empty `PORT` is `8080`. An empty `HOST` listens on every interface, and `HOST`, when set, must be an IPv4 or IPv6 address, such as `127.0.0.1` for loopback only. Once it listens, the container logs one `http-listening` line with the address and port. An empty `DATA_DIR` is the `.data` folder in the repository root (in the image, a link to `/data`). An empty `GROK_HOME` or `THREADSIFT_FETCHERS` is absent. An empty `THREADSIFT_GROK_AUTO_UPDATE` is `false`, so an empty value passed to the container turns off the `true` that the image sets. |
-| The shared variables of `SETTING_NAMES` (both targets) | `settingVariablesOf` applies `unsetWhenEmpty` | the container passes them through it from `process.env`. The Worker reads them, `PASSWORD_RESET_CODE` included, only through it. |
-
-The provider comparison tool calls `unsetWhenEmpty` for the Claude Code and Codex variables it reads. A nonempty `THREADSIFT_PUBLIC_ORIGIN` or `THREADSIFT_X_API_ORIGIN` of spaces, or one that is not a valid origin, or a nonempty `THREADSIFT_DEMO_MODE`, `THREADSIFT_OPENROUTER_MAX_PRICE_ZERO` or `THREADSIFT_GROK_AUTO_UPDATE` other than `true` or `false`, is still an error (a `ZodError` for the three flags). `THREADSIFT_BOT_RELEASE_ORIGIN` takes only an `https` origin on a host the Instance may fetch, so an `http` address or a loopback or private host stops the start with an error that names the setting, where the other two origins accept `http` on loopback.
+Keep no value derived from `env` in module scope. Cloudflare may reuse an isolate when only a binding, a variable or a secret changes, and such a value can outlive that change. [Decisions and evidence](decisions-and-evidence.md), Worker: ports and app built for each request, holds Cloudflare's statement, the stale-value run, the cost rule and the measured cost.
 
 ## Why Hono
 
 Hono runs on Node and on Workers with the same app object, and the container target runs plain Node, so it needs no Next.js. Nitro v3 is rejected for now: it is a release candidate (npm `latest` tag `3.0.261103-rc`, 2026-11-21), its database layer has no `batch`, it has no job queue on Node, and the deploy button's handling of its generated Wrangler config is undocumented. Hono 5 is at its first release candidate (`5.0.0-rc.1` under the npm tag `next`, 2026-11-21), and the app moves to it once it is stable.
+
+## Container image
+
+### Base image
+
+The image is Debian-based and not built by Nix, because the owner's AI CLIs come with their vendors' installers, which expect an ordinary Linux root. It adds two packages:
+
+- `ca-certificates`, which `node:slim` lacks. Codex reached no TLS host without it.
+- `curl`, which the grok installer needs.
+
+Podman 6.1.4 asks the registry for the base image's manifest on every build, even when the local store holds the pinned digest: `podman --log-level=debug build` logs `Enforcing pull policy to "newer"`. The build then waits on Docker Hub, which refuses the request once the anonymous limit of 100 pulls an hour is spent. So the image build tasks pass `--pull=never` when the store holds every pinned `FROM` image.
+
+The `Containerfile` uses `COPY --parents`, which needs Dockerfile syntax 1.20 or later in a Docker Buildx build ([Dockerfile reference, COPY](https://docs.docker.com/reference/dockerfile/#copy---parents)). It names no `# syntax=` line, because that line makes each Buildx build pull the frontend image. An older BuildKit therefore stops at the first `COPY --parents`.
+
+### pnpm
+
+- Corepack in the devenv shell checks the `packageManager` hash when it downloads pnpm, but it does not check a copy that is already in its cache.
+- `node:26-slim` ships no Corepack, because Node 25 and later do not bundle it ([Corepack](https://github.com/nodejs/corepack#readme)). So the image build checks the pnpm tarball against the hash itself.
+- The hash covers the pnpm wrapper tarball only. The native binary comes from the `@pnpm/exe.<platform>` package that npm installs next to it, and the hash in `packageManager` does not pin it. npm checks that package against the registry's integrity.
+
+### Production install
+
+The mounted `pnpm` is the native binary that the pnpm package's install script places when npm installs it in `base`. The mount therefore needs npm's global package folder and npm's install scripts left on in `base`, and the build stops with `not found` when either changes.
+
+The Fontsource packages are development dependencies, because Vite copies the font files into the web assets and the server reads none of them.
+
+### The data volume
+
+One volume at `/data` holds the database, the files, and each CLI's install folder and login. The `node` user owns the volume, so an operator installs a CLI without root. `/app/.data` is a link to `/data`, so an empty `DATA_DIR` still lands in the volume.
+
+Operators install Claude Code with its npm package, which installs the same native binary, because Anthropic's native installer would need its own folders in the volume ([setup](https://code.claude.com/docs/en/setup)).
+
+### AI CLIs
+
+The image ships no AI CLI, for two reasons. Claude Code has no open licence (npm lists "SEE LICENSE IN README.md"), and the CLIs update faster than the image.
+
+### Keep-alive timeout
+
+The container advertises a keep-alive timeout of 65 seconds, because Node's 5-second default reset a save batch: in two CI traces the reset came 5.984 to 5.991 seconds after the document requests, and a local save that reached Node directly failed the same way. Playwright's request agent does not retire a socket from the advertised timeout, so the smoke run stays clear of this race while its sockets idle for less than 66 seconds. Sources: [Node's keep-alive default change](https://github.com/nodejs/node/commit/9f7526984084b7f6d694653eee047cd5b8836ae9) and [Playwright's request agent](https://github.com/microsoft/playwright/issues/42698).
+
+### Unread request bodies
+
+The Node entry reads and discards an unread request body itself, because `@hono/node-server`'s own cleanup stops after 500 ms and closes the socket. That resets a client whose next request is already on the socket. A client that sends the body too slowly gets Node's own 408 when `server.requestTimeout` runs out, 300000 ms by default on Node 26 (`node -p "http.createServer().requestTimeout"`).
+
+## Cloudflare deploy button
+
+### What the button does
+
+Cloudflare supports deploy buttons for Workers in public repositories on github.com and gitlab.com. The button copies the repository into the deployer's own GitHub account, "where they can continue development after deploying", and writes the provisioned resource ids into that copy's Worker configuration ([Deploy buttons](https://developers.cloudflare.com/workers/platform/deploy-buttons/)).
+
+### Secrets and variables
+
+- The button reads the secret descriptions from the `release` branch, so a changed description appears after the next release ([Cloudflare support for variables and secrets](https://developers.cloudflare.com/changelog/post/2025-07-01-workers-deploy-button-supports-environment-variables-and-secrets/)).
+- The Worker configuration does not hold `THREADSIFT_PUBLIC_ORIGIN`, because the origin differs for each deployment and an absent value means no public origin.
+
+### The CLI deploy
+
+- `pnpm run deploy` creates a missing D1 database itself, because D1 must exist before Wrangler can apply migrations, and provisioning during the Worker deploy happens too late.
+- It accepts a JSON secrets file only, because Wrangler's JSON path applies no environment override or expansion.
+- `--dry-run` needs both secrets in the file, because an offline check cannot verify secrets that the Worker already holds.
+
+### Workers Paid
+
+The Worker needs the Workers Paid plan ($5 a month). Two measurements support this:
+
+- Extracting one 362 KB article page with Defuddle took 236 ms on local workerd (2026-11-04). The free plan allows 10 ms of CPU for each request ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)).
+- On the free plan, Cloudflare refuses the upload of the committed configuration, because it sets `limits.cpu_ms` (error 100328, 2026-11-17). A copy deployed there without that line fetched one article and digested it after one canceled Digest invocation and a retry about 15 minutes later. After 8 Pastes within 4 seconds, 4 of its 24 Queue invocations ended `exceededCpu` (Workers telemetry query API, view `invocations`, field `$workers.outcome`). 7.9 minutes after the first Paste, 4 of the 8 Items were still not fetched, not counting a GitHub repository Item that waited on its rate limit (2026-11-18).
+
+### Updates
+
+- The config updater keeps the order of its command-line arguments, so older copies can call it: copy config, release config, pull request body.
+- The update workflow needs a fine-grained token that the deployer adds as `UPDATE_TOKEN`, because Actions' own `GITHUB_TOKEN` may not change files under the workflows folder.
+- The update pull request shows copy-only edits as removals or reversions, and merging drops them.
+
+### Live run on 2026-11-19
+
+The owner ran the whole path on Workers Paid: the form, a private copy, owner setup, an article Paste that reached `ready`, and an update pull request that deployed after the merge. [Open items and unverified claims](open-items-and-unverified-claims.md) lists what the run did not prove.
+
+- The deploy form shows no plan notice, with or without `paid=true`, so the README states the Workers Paid requirement beside the button ([Cloudflare's 2020 announcement](https://blog.cloudflare.com/introducing-deploy-buttons/) describes a badge that the button did not return).
+- An expired GitHub authorization needs the app uninstalled and reinstalled ([fix](../guides/self-hosting.md#fix-an-expired-github-authorization)).
+- The update pull request's preview build failed, so the guide turns preview builds off ([Cloudflare's Workers Builds announcement](https://developers.cloudflare.com/changelog/post/2025-04-08-deploy-to-cloudflare-button/)).

@@ -16,7 +16,6 @@ import {
 
 const OTHER_PROJECT_SPANS: ReadonlyMap<string, readonly string[]> = new Map([
   ["docs/architecture/access-owner-login-agent-tokens-mcp.md", ["tools/list"]],
-  ["docs/architecture/files.md", ["items/1/", "items/10/"]],
 ]);
 
 const OTHER_PROJECT_SYMBOLS: ReadonlySet<string> = new Set(["env.AI.run"]);

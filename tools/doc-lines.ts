@@ -6,10 +6,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const EXCLUDED_DOCS: readonly string[] = [
-  "docs/design/reviews/",
   "CHANGELOG.md",
   "bot/CHANGELOG.md",
-  "docs/design/claude-design-prompts.md",
   ".claude/skills/impeccable/",
   ".agents/skills/impeccable/",
   ".claude/agents/impeccable-",
@@ -41,7 +39,7 @@ export interface PathRef {
   readonly lines: readonly [from: number, to: number] | undefined;
 }
 
-export interface SymbolPair {
+interface SymbolPair {
   readonly symbol: string;
   readonly ref: PathRef;
 }
@@ -51,11 +49,10 @@ export interface DocLine {
   readonly number: number;
   readonly planned: boolean;
   readonly refs: readonly PathRef[];
-  readonly spans: readonly string[];
   readonly pairs: readonly SymbolPair[];
 }
 
-export function runGit(args: readonly string[]): string {
+function runGit(args: readonly string[]): string {
   const result = spawnSync("git", args, {
     cwd: ROOT,
     encoding: "utf8",
@@ -69,7 +66,7 @@ export function runGit(args: readonly string[]): string {
   return result.stdout;
 }
 
-export function exists(path: string): boolean {
+function exists(path: string): boolean {
   return existsSync(`${ROOT}${path}`);
 }
 
@@ -214,7 +211,6 @@ export function docLines(doc: string, repository: Repository): DocLine[] {
           number,
           planned,
           refs: treeRefs(text, doc, repository),
-          spans: [],
           pairs: [],
         });
       } else {
@@ -228,7 +224,6 @@ export function docLines(doc: string, repository: Repository): DocLine[] {
             ...spans.flatMap((span) => parsePath(span, doc, repository) ?? []),
             ...linkRefs(text, doc),
           ],
-          spans,
           pairs: pairsOf(text, doc, repository),
         });
       }

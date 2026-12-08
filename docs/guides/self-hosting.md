@@ -2,40 +2,24 @@
 
 Start a container Instance with the [README's container instructions](../../README.md#try-it-on-your-machine), or deploy a Worker with the [Cloudflare button](#deploy-with-the-cloudflare-button) or [the CLI](#deploy-on-cloudflare-with-the-cli).
 
-## Contents
-
-- [Pick an image tag](#pick-an-image-tag)
-- [Keep the secret key](#keep-the-secret-key)
-- [Clear a password or setup lock](#clear-a-password-or-setup-lock)
-- [Reach it from other devices](#reach-it-from-other-devices)
-- [Let another person through Cloudflare Access](#let-another-person-through-cloudflare-access)
-- [Mount an Obsidian vault](#mount-an-obsidian-vault)
-- [Deploy with the Cloudflare button](#deploy-with-the-cloudflare-button)
-- [Deploy on Cloudflare with the CLI](#deploy-on-cloudflare-with-the-cli)
-- [Update a Cloudflare copy](#update-a-cloudflare-copy)
-
 ## Pick an image tag
 
-The image is published at `ghcr.io/kyanitehq/threadsift`. The `main` and `sha-<commit sha>` tags are `amd64` only. A release's tags are `amd64` and `arm64`.
+The image is published at `ghcr.io/kyanitehq/threadsift`.
 
-- `latest` is the newest stable release.
-- `1` follows the newest stable release of major version 1, and `1.4` the newest patch release of 1.4, which holds fixes only.
-- `1.4.2` is one release and never moves. A release candidate, such as `1.5.0-rc.1`, gets only a tag like this and moves no other tag.
+- `latest` follows the newest stable release, `1` the newest stable release of major version 1, and `1.4` the newest patch release of 1.4.
+- A release tag such as `1.4.2`, and a `sha-<commit sha>` tag, never move. A release candidate, such as `1.5.0-rc.1`, gets only its own tag.
 - `main` is the latest build that started and answered.
-- `sha-<commit sha>` is one build and never moves.
 
-The [package page](https://github.com/KyaniteHQ/threadsift/pkgs/container/threadsift) lists the tags. A commit with no tag there has no image.
+The `main` and `sha-` tags are `amd64` only. A release's tags are `amd64` and `arm64`. The [package page](https://github.com/KyaniteHQ/threadsift/pkgs/container/threadsift) lists the tags. A commit with no tag there has no image.
 
 ## Keep the secret key
 
-`THREADSIFT_SECRET_KEY` in `~/threadsift.env` is 32 random bytes written as 64 hex characters. The app encrypts the secrets you save in Settings with it: a Provider's API key, the GitHub token, the Grok Bot key, the Vault mirror's token and the Reddit session. The app also encrypts the X API Bearer token with the key. Save that token in Settings, X posts. Without the key, Settings cannot save an API key.
+`THREADSIFT_SECRET_KEY` in `~/threadsift.env` encrypts the secrets you save in Settings, the X API Bearer token included. Without the key, Settings cannot save them. Back up the file, and pass it with `--env-file` on every run.
 
-Back up the file, and pass it with `--env-file` on every run.
+When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the secrets it saved before. You can recover in two ways:
 
-When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the keys it saved before. You can recover in two ways:
-
-- Put the original key back. The keys saved under it become readable again.
-- With a valid key set, save each key again in Settings. Replace the paid X API Bearer token under X posts. Each new save replaces the unreadable key. A key saved under a replacement opens only with that replacement, so after you put the original key back, enter those keys again.
+- Put the original key back. The secrets saved under it become readable again.
+- Set a new key of 32 random bytes written as 64 hex characters, such as the output of `openssl rand -hex 32`, and back it up. Then save each secret again in Settings. Each new save replaces the unreadable one. A secret saved under a replacement key opens only with that key, so after you put the original key back, enter those secrets again.
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 
@@ -55,17 +39,26 @@ For Cloudflare, run Wrangler with the Instance's configuration and its D1 bindin
 pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
 ```
 
+## Reset a lost password
+
+1. Make a code of at least 32 characters, for example with `openssl rand -base64 24`.
+2. Set it as `PASSWORD_RESET_CODE`. For a container, add `PASSWORD_RESET_CODE=<code>` to `~/threadsift.env` and recreate the container. On Cloudflare, run `npx wrangler secret put PASSWORD_RESET_CODE --name <your Worker>` and enter the code at the prompt.
+3. Choose **Reset password** on the sign-in screen, and enter the code with a new password. The reset signs out every browser and clears the sign-in lock. Agent tokens keep working unless you check **Also revoke every agent token**.
+4. The code works once, so remove it. For a container, delete the line and recreate the container. On Cloudflare, run `npx wrangler secret delete PASSWORD_RESET_CODE --name <your Worker>`.
+
 ## Reach it from other devices
 
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
-Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. Without it, the app refuses MCP requests that come through the public host, and OpenRouter's Connect button does not work. With the line set, your proxy must pass the original `Host` header unchanged, because the app compares it with the public host for MCP requests and for OpenRouter's Connect. The app refuses an MCP request whose host is not the public host, including `localhost`. An MCP client that sends `Origin` must send the public origin. Open Settings at the public address before you press **Connect**, because Connect starts only from a page at that address. If the value is not one origin, the container exits at start. An origin is an `https://` address with no path, or an `http://` address on `localhost`, `127.0.0.1` or `[::1]`. Every later run that passes `--env-file` keeps the line.
+Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. MCP requests through the public host and OpenRouter's **Connect** need it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. Open Settings at the public address before you press **Connect**. If the value is not one origin, the container exits at start and says why.
+
+A variable that Threadsift reads and that is set to the empty string counts as unset, so its default applies. An empty `THREADSIFT_GROK_AUTO_UPDATE` therefore turns off the `true` that the image sets.
 
 ## Let another person through Cloudflare Access
 
 Follow these steps after you set the owner password, when a Cloudflare Access application guards your host and an Allow policy on that application lists email addresses. Cloudflare Access decides who reaches the app. The app keeps one owner, so a person you add reaches the sign-in screen, and only the owner password opens the library from there. Anyone who reaches the sign-in screen can lock sign-in for up to an hour by entering wrong passwords. [Clear a password or setup lock](#clear-a-password-or-setup-lock) says how to clear the lock.
 
-The commands call the Cloudflare API with your account's [Global API key](https://developers.cloudflare.com/fundamentals/api/get-started/keys/), which can change everything in the account, and they need `curl` and `jq`. Run every command in one shell, from one folder. The commands use these endpoints: [List zones](https://developers.cloudflare.com/api/resources/zones/methods/list/), [List Access applications](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/list/), [Get an Access application](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/get/), [Get an application policy](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/subresources/policies/methods/get/), [Update an application policy](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/subresources/policies/methods/update/), [List identity providers](https://developers.cloudflare.com/api/resources/zero_trust/subresources/identity_providers/methods/list/) and [Add an identity provider](https://developers.cloudflare.com/api/resources/zero_trust/subresources/identity_providers/methods/create/).
+The commands call the Cloudflare API with your account's [Global API key](https://developers.cloudflare.com/fundamentals/api/get-started/keys/), which can change everything in the account, and they need `curl` and `jq`. Run every command in one shell, from one folder.
 
 1. Create a file named `cf.headers` with three lines: `X-Auth-Email: <your Cloudflare login email>`, `X-Auth-Key: <your Global API key>` and `Content-Type: application/json`. The key then never appears in a command.
 2. Make the file readable only by you:
@@ -163,25 +156,17 @@ Add a second mount to the [container command](../../README.md#try-it-on-your-mac
 
 Use these options with rootless Podman. The user namespace maps your host user to the image's `node` user (UID and GID 1000), so the container can write files you own. The first `--volume` option replaces the README's `/data` mount, and its `:U` suffix lets Podman adjust ownership in the data volume for the new mapping. Keep `:U` off the vault mount. On SELinux, append `:z` to the vault mount to relabel it with a shared label, or `:Z` if this container alone should have access. With Docker, keep the original data mount, omit the Podman user namespace option, and grant write access to the host UID and GID that map to the container's `node` user.
 
-Open **Settings**, then the **Obsidian** section. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a filesystem that supports hard links. If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. Settings names a file that blocks a note, and moving it lets the next retry write the note. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records.
+Open **Settings**, then the **Obsidian** section. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a filesystem that supports hard links. If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records. Do not let another program move or rename folders under `Threadsift/` while the container writes the vault, because a folder renamed at the wrong moment can send one write outside the vault.
 
 ## Deploy with the Cloudflare button
 
-Use a GitHub account, `openssl`, and a Cloudflare account on the Workers Paid plan with R2 turned on.
-
-1. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release) and choose your GitHub account.
-2. Choose a project name and names for the D1 database, R2 bucket and Queue. Use names that are new to your account.
-3. Select **Create private Git repository**.
-4. Run `openssl rand -hex 32` and paste the result into `THREADSIFT_SECRET_KEY`. Keep a private backup of the key for the lifetime of the Instance.
-5. Run `openssl rand -hex 16` and paste the result into `SETUP_CODE`.
-6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the deploy succeeds, open the Worker URL. Enter the code on the setup page and choose an owner password.
-7. [Set up updates](#update-a-cloudflare-copy).
+Follow the [README's Cloudflare steps](../../README.md#deploy-on-cloudflare), then [set up updates](#update-a-cloudflare-copy).
 
 ### Fix an expired GitHub authorization
 
 If the form says "Your GitHub authorization has expired", uninstall **Cloudflare Workers and Pages** in GitHub's **Installed GitHub Apps** settings. Return to the deploy form and choose **New GitHub connection**. Under **Repository access**, choose **All repositories**, then **Install & Authorize**. If other Workers use the same installation, restore the app's access to their repositories and check their Build settings afterwards ([GitHub's installed app settings](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps)).
 
-Revoking and granting authorization again does not fix it, and neither does giving the existing installation access to all repositories (checked on 2026-11-19, [live run](../architecture/cloudflare-deploy-button.md#live-run-on-2026-11-19)).
+Revoking and granting authorization again does not fix it, and neither does giving the existing installation access to all repositories (checked on 2026-11-19).
 
 ## Deploy on Cloudflare with the CLI
 
@@ -201,7 +186,7 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm exec wrangler login
    ```
 
-3. Turn on R2 in that account. The deploy command builds the web app and checks the Worker bundle locally. It then creates the D1 database if needed, applies pending migrations, and deploys the Worker. Wrangler provisions the R2 bucket and Queue during deployment.
+3. Turn on R2 in that account. The deploy command creates the D1 database, the R2 bucket and the Queue when they are missing, applies pending migrations, and deploys the Worker.
 4. Create the secrets file outside the checkout. This command stops if the file already exists.
 
    ```sh
@@ -221,11 +206,9 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
 
 6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file and choose an owner password. Back up the file, so the Instance can still read its saved keys after a redeploy.
 
-The [Cloudflare deploy button notes](../architecture/cloudflare-deploy-button.md) explain the secrets and how the command deploys the Worker.
-
 ## Update a Cloudflare copy
 
-1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, and that build failed in the [live run](../architecture/cloudflare-deploy-button.md#live-run-on-2026-11-19). Cloudflare requires a `previews` block for a preview, and the copy has none. A preview of this Worker cannot run its Queue consumer or its cron schedule, because they do not target Previews ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).
+1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, and that build fails: Cloudflare requires a `previews` block for a preview, and the copy has none. A preview of this Worker also cannot run its Queue consumer or its cron schedule ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).
 
    Open your Worker's **Settings**, then **Build**, then **Branch control**. Turn off **Builds for non-production branches** (also labeled **Enable Preview Builds**). Confirm that the production branch matches your copy's default branch, which can be `master` ([Cloudflare branch build settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)).
 2. Enable Actions and Issues in your GitHub copy. Create a fine-grained personal access token scoped to that repository. Give it read and write access to **Contents**, **Pull requests**, and **Workflows**, and read access to **Metadata**. Save it as a repository Actions secret named `UPDATE_TOKEN`. See how to [create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) and [add a repository Actions secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository).
