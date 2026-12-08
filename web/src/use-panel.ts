@@ -156,6 +156,17 @@ function restoreInto(dialog: HTMLElement, { focusKey, scrollTop }: Readonly<Carr
   )?.focus({ preventScroll: true });
 }
 
+function holdPlace(dialog: HTMLElement): void {
+  const opener = dialog.parentElement;
+  const box = dialog.offsetParent;
+
+  if (opener === null || box === null) return;
+
+  const end = box.getBoundingClientRect().right - opener.getBoundingClientRect().right;
+
+  dialog.style.setProperty("--pop-end", `${String(end)}px`);
+}
+
 function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: CarryStore) {
   useLayoutEffect(() => {
     const dialog = refs.panel.current;
@@ -172,6 +183,7 @@ function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: Carry
       dialog.showModal();
     } else {
       dialog.show();
+      holdPlace(dialog);
     }
 
     queueMicrotask(() => {
