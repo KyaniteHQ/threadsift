@@ -44,7 +44,7 @@ The live spec is the `live` Playwright project. [Testing](../testing.md) and [CI
 
 ## Layout shift sweep
 
-The sweep measures every screen and flow for layout shift. A person or an agent starts it by hand, and it is not part of the gate.
+The sweep measures every screen and flow for layout shift. It runs only when the owner asks for it. An agent that runs it does so for that request alone, and no workflow, review or roadmap item starts it. It is not part of the gate. The smoke's layout shift step ([Smoke](#smoke)) is a different check and stays in the gate.
 
 - **The Instance.** `node tools/layout-shift/serve.ts <info file>` builds the app and starts the seeded Instance of the README screenshots ([Development environment](development-environment.md#readme-screenshots)): made-up Items, a stub Provider, and an address on the loopback interface only. It replaces the info file with a new one of mode 0600 that holds the Instance's address, Item ids and session cookie, prints the address, and runs until it gets `SIGINT` or `SIGTERM`, when it stops the Instance and deletes the info file. With `new` as its second argument it starts an Instance with no owner and writes the setup code in place of the ids and the cookie. An Instance is set up once, so that flow needs a new Instance for each run and each width, and it records no video, because the setup code shows in the page.
 - **The list.** The sweep's screen list holds each screen in each stored state and each flow as a list of presses. It reads `LAYOUT_SHIFT_INFO` (the info file), `LAYOUT_SHIFT_OUT` (the output folder, a folder under the system's temporary folder by default) and, for a new Instance, `LAYOUT_SHIFT_WIDTH` (`phone` or `desktop`).
