@@ -64,8 +64,9 @@ describe("a plug-in that does not answer before the fetch deadline ends the fetc
     const matchersBefore = (await asked()).length;
     const fetchesBefore = (await calls()).length;
 
+    const loaded = await fetchers;
     const results = await Promise.all([
-      pluginPage(await fetchers, "https://deadline.test/never", AbortSignal.abort()),
+      pluginPage(loaded, "https://deadline.test/never", AbortSignal.abort()),
       pluginPage([], "https://deadline.test/never", AbortSignal.abort()),
       pluginPage(throwing, "https://deadline.test/never", AbortSignal.abort()),
     ]);
