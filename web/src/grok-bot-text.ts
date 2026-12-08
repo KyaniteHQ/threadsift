@@ -9,14 +9,14 @@ export const GROK_BOT_TEXT = {
   sectionTitle: "Grok Bot",
   intro: "Connect your Grok Bot once. Saving sends nothing to the bot.",
   xLinks:
-    "When the X posts section allows it, Threadsift sends pasted X links to the saved Grok Bot so each item gets the post text, replies and a digest. Without a way to read X links, each becomes a link-only item, saved without the post’s content. You can also choose Grok Bot as the provider in the AI section to run every AI task in the library.",
-  settingsLinkLead: "Connect the Threadsift bot to this Instance in 4 steps.",
+    "When X posts allows it, Threadsift sends pasted X links to Grok Bot for their post text, replies and digest. Without an X reader, pasted X links stay link-only items. You can also pick Grok Bot in the AI section to run every AI task.",
+  settingsLinkLead: "Connect the Threadsift bot to this instance in 4 steps.",
   settingsLink: "Open Bot setup",
   tokenPointer:
-    "The bot’s chat skills need an agent token with the Read and Add scopes. Create one in the Agent tokens section and give it to the bot to keep.",
+    "The bot’s chat skills need an agent token with the Read and Add scopes. Create one under Agent tokens and give it to the bot.",
   addressLabel: "Webhook address",
   addressHelp:
-    "Copy it from the routine’s panel in Grok. Use a public https address. Keep it private because it reaches the bot.",
+    "Copy it from the routine’s panel in Grok. Use a public HTTPS address, and keep it private because it reaches the bot.",
   addressPlaceholder: "https://…",
   keyLabel: "Routine key",
   keyHelp:
@@ -26,21 +26,21 @@ export const GROK_BOT_TEXT = {
   stateNone: "No Grok Bot is set up on this instance.",
   stateSaved: "A Grok Bot address and key are saved on this instance.",
   stateUnreadable:
-    "This instance can no longer open the saved key. Save the address again with a new key, or remove the bot.",
+    "This instance can’t open the saved key. Save the address again with a new key, or remove the bot.",
   save: "Save",
   saving: "Saving…",
   saved: "Grok Bot saved",
   test: "Test",
   testing: "Testing…",
   testCost:
-    "Test sends one harmless ping to the saved address, with no text from the library. It wakes the routine and uses one run of the bot.",
+    "Sends a ping with no library data to the saved address. It wakes the routine and uses one bot run.",
   remove: "Remove",
   removing: "Removing…",
   removed: "Grok Bot removed",
   removeNothing: "Nothing is saved.",
   removeInUse: GROK_BOT_IN_USE,
-  invalidAddress: "Enter a public https address with no username, password, query or fragment.",
-  invalidKey: `Enter a key of at most ${groupedNumber(SECRET_INPUT_MAX)} characters, using letters, digits and punctuation only. Spaces, line breaks, and accented or other non-ASCII characters aren’t allowed.`,
+  invalidAddress: "Enter a public HTTPS address with no username, password, query or fragment.",
+  invalidKey: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters, using ASCII letters, digits and punctuation only. Spaces, line breaks and non-ASCII characters aren’t allowed.`,
   keyNeeded: "Enter a key to save this address.",
   resultOk: "The Grok Bot answered and its routine woke.",
   resultWrongKey:
@@ -50,7 +50,7 @@ export const GROK_BOT_TEXT = {
   resultUnreachable: "The Grok Bot didn’t answer. Check the address and the network connection.",
   resultTimeout: `The Grok Bot didn’t answer within ${String(HOP_DEADLINE_MS / SECOND_MS)} seconds. Try again.`,
   resultRefused:
-    "Threadsift won’t send to this address. It must be a public https address. Save a different one.",
+    "Threadsift won’t send to this address. It must be a public HTTPS address. Save a different one.",
   resultNotConfigured: "Save an address and key first.",
   loadFailed: "Couldn’t load the Grok Bot settings. Reload the page.",
   saveFailed: "Couldn’t save the Grok Bot. Try again.",

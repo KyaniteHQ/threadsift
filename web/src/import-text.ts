@@ -15,7 +15,7 @@ export const IMPORT = {
   boxHint: "One link per line",
   fileLabel: "From a file",
   fileHint:
-    "Threadsift reads one link per line, or one per row from a permalink or url column if the first line names one, as in Reddit’s saved_posts.csv. Choosing a file replaces what is in Links.",
+    "Reads one link per line, or a permalink or url column if the first line names one (as in Reddit’s saved_posts.csv). Choosing a file replaces what’s in Links.",
   fileButton: "Choose file",
   fileFailed: "Couldn’t read the file.",
   checking: "Checking this list…",
@@ -29,34 +29,34 @@ export const IMPORT = {
   again: "Import again",
   progressLabel: "Import progress",
   countsNote:
-    "Known links are already in the library and stay as they are. Blocked links use private or local addresses that can’t be reached from the public internet.",
+    "Known links are already in the library and stay unchanged. Blocked links use private or local addresses that aren’t reachable from the public internet.",
   stop: "Stop",
   stopping: "Stopping…",
   stoppingStatus: "Stopping once the links being sent are handled…",
   waiting:
     "The instance is slow to answer. Waiting to confirm whether the last links sent were handled…",
   finished: "Import finished.",
-  noProvider: "Imported links are added now. Save a provider so Threadsift can make their digests.",
+  noProvider: "Imported links are added now. Save a provider to make their digests.",
   redditUnreadableFilled:
-    "Threadsift can no longer open your saved Reddit session. Until you connect the account again, Threadsift tries to fill Reddit links from the Arctic Shift archive. Any link it can’t fill stays a link-only item, saved without its thread.",
+    "Threadsift can’t open your saved Reddit session. Until you reconnect it, Reddit links fall back to the Arctic Shift archive, or stay link-only items without their threads.",
   redditUnreadableLinkOnly:
-    "Threadsift can no longer open your saved Reddit session. Reddit links stay link-only items, saved without their threads. Connect the account again, or save threads from your tab with the browser extension.",
+    "Threadsift can’t open your saved Reddit session, so Reddit links stay link-only items without their threads. Reconnect your account, or save threads from your tab with the browser extension.",
   redditSettingsLink: "Reddit account settings",
 } as const;
 
-const REDDIT_WAIT_ONE = `Reddit allows about ${String(REDDIT_WINDOW_REQUESTS)} requests every 10 minutes. If a long thread uses them up, Threadsift waits up to 10 minutes, or up to an hour if Reddit reports too many requests. If the link waits, the library shows the time of its next check.`;
+const REDDIT_WAIT_ONE = `Reddit allows about ${String(REDDIT_WINDOW_REQUESTS)} requests every 10 minutes. If a long thread uses them up, Threadsift waits up to 10 minutes, or up to an hour if Reddit limits requests. Any wait time shows in the library.`;
 
-const REDDIT_WAIT_MANY = `Reddit allows about ${String(REDDIT_WINDOW_REQUESTS)} requests every 10 minutes. When those run out, Threadsift waits up to 10 minutes, or up to an hour if Reddit reports too many requests. The library shows each waiting link with the time of its next check.`;
+const REDDIT_WAIT_MANY = `Reddit allows about ${String(REDDIT_WINDOW_REQUESTS)} requests every 10 minutes. When those run out, Threadsift waits up to 10 minutes, or up to an hour if Reddit limits requests. Each link’s wait time shows in the library.`;
 
 const REDDIT_NOTE_ONE = `1 link is a Reddit post or comment. Threadsift reads it with the connected Reddit account. ${REDDIT_WAIT_ONE}`;
 
 const REDDIT_NOTE_MANY = `{count} links are Reddit posts or comments. Threadsift reads them one at a time with the connected Reddit account. ${REDDIT_WAIT_MANY}`;
 
 const REDDIT_DONE_ONE =
-  "1 Reddit link is saved. Threadsift continues reading it in the background, and the library shows the link’s wait.";
+  "1 Reddit link saved. Threadsift reads it in the background and shows any wait in the library.";
 
 const REDDIT_DONE_MANY =
-  "{count} Reddit links are saved. Threadsift continues reading them one at a time in the background, and the library shows each link’s wait.";
+  "{count} Reddit links saved. Threadsift reads them one at a time in the background and shows any wait in the library.";
 
 const READY_SINGULAR = "{count} link ready";
 const READY_PLURAL = "{count} links ready";
@@ -90,25 +90,25 @@ const PLAN_NOTICE =
 
 const FAILED = {
   restoring:
-    "Import stopped with {done} of {total} links handled. Nothing can be added during a restore. Finish or cancel the restore in Backup in Settings, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled. Nothing can be added during a restore. Wait for it to finish, or cancel it under Backup in Settings, then choose Resume import.",
   network:
-    "Import stopped with {done} of {total} links handled. Couldn’t reach the instance. Check the connection to the instance, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled. Couldn’t reach the instance. Check your connection, then choose Resume import.",
   unconfirmed:
-    "Import stopped with {done} of {total} links handled. The instance didn’t answer in time, so the outcome of the last links sent isn’t known. Choose Resume import to check how far the instance got and send any links it hasn’t handled.",
+    "Import stopped with {done} of {total} links handled. The instance didn’t answer in time, so the last links sent aren’t confirmed. Choose Resume import to check progress and send the rest.",
 } as const;
 
 const REFUSED = {
   badLink:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the link on line {line} ({link}) because it doesn’t accept that address. Links already added come back as known. Remove that line from Links, then use the import button again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused line {line} ({link}). Links already added return as known. Remove that line from Links, then import again.",
   badLinks:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the link on lines {lines} ({link}) because it doesn’t accept that address. Links already added come back as known. Remove all of those lines from Links, then use the import button again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused lines {lines} ({link}). Links already added return as known. Remove those lines from Links, then import again.",
   badPosition:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused the count of handled links Threadsift sent. Choose Resume import to read the count from the instance again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance rejected the progress count. Choose Resume import to read the count again.",
   badFormat:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the links that were sent. Choose Resume import to try the same list again, or fix the list in Links and use the import button.",
-  tooLarge: `Import stopped with {done} of {total} links handled (HTTP {status}). A proxy in front of the instance refused the request as too large. Raise the proxy’s request size limit to at least ${byteSize(BODY_LIMIT_BYTES)}, then choose Resume import.`,
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the sent links. Choose Resume import to retry, or fix the list in Links and import again.",
+  tooLarge: `Import stopped with {done} of {total} links handled (HTTP {status}). A proxy refused the request as too large. Raise the proxy’s size limit to at least ${byteSize(BODY_LIMIT_BYTES)}, then choose Resume import.`,
   limit:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The import reached a request limit on the instance or a proxy. Wait a few minutes, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance or a proxy limited requests. Wait a few minutes, then choose Resume import.",
   otherStatus:
     "Import stopped with {done} of {total} links handled (HTTP {status}). Choose Resume import to try again.",
 } as const;

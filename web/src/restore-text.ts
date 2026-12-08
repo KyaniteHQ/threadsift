@@ -11,7 +11,7 @@ import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const RESTORE_TEXT = {
-  lede: "Upload an export zip to bring back every library record, saved image and post text file. A restore works only while the library is empty.",
+  lede: "Upload an export zip to restore every library record, saved image and post text file. A restore works only on an empty library.",
   choose: "Choose export zip",
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",
@@ -30,7 +30,7 @@ export const RESTORE_TEXT = {
   cancellingStatus: "Removing restored records and files…",
   cancelled: "Restore cancelled. The library is empty again and ready for a new restore.",
   cancelledKept:
-    "Restore cancelled. The library is not empty, so it stays as it is. A new restore can’t start until the library is empty.",
+    "Restore cancelled. The library isn’t empty, so it stays as it is. A new restore needs an empty library.",
   resume: "Resume restore",
   resuming: "Resuming…",
   cancelFailed: "Couldn’t cancel the restore. Try again.",
@@ -89,7 +89,7 @@ const REFUSAL_TEXT = {
     "Not every part of the zip arrived. Nothing was restored. Choose the same zip to upload it again.",
   "not-a-zip": "That file isn’t an export zip. Nothing was restored.",
   "unsupported-compression":
-    "The zip is compressed, and export zips are uncompressed. Nothing was restored. Choose the export zip as it was downloaded.",
+    "The zip is compressed, but export zips are uncompressed. Nothing was restored. Choose the export zip as downloaded.",
   "bad-entry-name": "A file name inside the zip isn’t allowed. Nothing was restored.",
   "no-manifest": "The zip is missing threadsift.json. Nothing was restored.",
   format:
@@ -113,16 +113,16 @@ const REFUSAL_TEXT = {
 
 const GAVE_UP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times. Some records are already restored. Resume restore continues from the last finished step. Cancel restore removes those records.`;
 
-const CANCEL_STOPPED = `Cancelling the restore stopped after a step failed ${String(MAX_ATTEMPTS)} times. Some restored records are still in the library. Use Cancel restore again to remove them from where it stopped.`;
+const CANCEL_STOPPED = `Cancelling stopped after a step failed ${String(MAX_ATTEMPTS)} times. Some restored records remain in the library. Press Cancel restore again to continue removing them.`;
 
-const GAVE_UP_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, and some records are already restored. This restore can no longer be resumed. Cancel restore removes those records so you can choose the zip again.`;
+const GAVE_UP_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, with some records already restored. It can’t be resumed. Use Cancel restore to remove those records, then choose the zip again.`;
 
 const GAVE_UP_EMPTY = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times. The library is still empty. Resume restore tries again from the last finished step. Cancel restore ends the restore so you can choose the zip again.`;
 
-const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, and the library is still empty. This restore can no longer be resumed. Cancel restore ends the restore so you can choose the zip again.`;
+const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, and the library is still empty. It can’t be resumed. Use Cancel restore to clear it, then choose the zip again.`;
 
 const OTHER_RELEASE_HELD =
-  "The restore stopped partway because this instance now runs a different release of Threadsift from the one that made the zip. Nothing new can be saved in the library until the restore is cancelled. Cancel restore removes anything the restore wrote. Then restore a new export made with this release.";
+  "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
 
 function heldRefusalLabel(failure: RestoreRefusal): string {
   switch (failure) {

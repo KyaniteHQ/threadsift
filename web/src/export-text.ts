@@ -8,9 +8,9 @@ import { plural } from "./plural.ts";
 
 export const EXPORT_TEXT = {
   sectionTitle: "Backup",
-  intro: `An export makes one zip file of the whole library: items, comments, saved images, digests, topics, tags, highlights, notes and the log. It works best when no import is running. This instance keeps a finished export for ${String(EXPORT_KEEP_MS / HOUR_MS)} hours and then deletes it.`,
+  intro: `Exports the whole library as one zip: items, comments, saved images, digests, topics, tags, highlights, notes and the log. Run it when no import is active. Finished exports are deleted after ${String(EXPORT_KEEP_MS / HOUR_MS)} hours.`,
   caution:
-    "The zip is not encrypted. In a viewer that renders raw HTML, a saved page’s text could run code its author wrote.",
+    "The zip isn’t encrypted. Opening saved page text in a viewer that renders raw HTML could run code from that page.",
   loadFailed: "Couldn’t load the export status. Reload the page.",
   start: "Start export",
   starting: "Starting…",
@@ -23,7 +23,7 @@ export const EXPORT_TEXT = {
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",
   startRestoring:
-    "Couldn’t start the export because a restore isn’t finished. Try again after it finishes, or use Resume restore or Cancel restore first if it stopped.",
+    "Couldn’t start the export during a restore. Try again after it finishes, or use Resume restore or Cancel restore if it stopped.",
   stopFailed: "Couldn’t stop the export. It may still be running. Try again.",
   removeFailed: "Couldn’t delete the export. Try again.",
 } as const;
@@ -36,7 +36,7 @@ const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
   "x-post-removed":
-    "The export was deleted because it held a post that X required Threadsift to remove. Any copy you already downloaded and the Vault mirror’s Git history still hold that post, but you can start a new export without it.",
+    "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it, but you can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;
 
 const UNITS = ["B", "kB", "MB", "GB", "TB"] as const;

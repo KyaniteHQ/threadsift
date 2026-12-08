@@ -2,8 +2,7 @@ import type { BotState } from "../../src/core/contract/bot-install-contract.ts";
 
 export const BOT_UPDATE_TEXT = {
   sectionTitle: "Threadsift bot",
-  intro:
-    "Check the bot’s version against the expected release and choose whether it installs updates by itself.",
+  intro: "Check the bot’s version and choose whether it installs updates automatically.",
   versionLabel: "Bot version",
   expectedLabel: "Expected release",
   reportedLabel: "Last reported",
@@ -12,23 +11,22 @@ export const BOT_UPDATE_TEXT = {
   installOn: "Automatically",
   installOff: "When asked",
   helpOn:
-    "The bot installs the expected release only when it is newer than the one it runs and only after every downloaded file matches the release’s hash list; it never moves back to an older release or changes its routines.",
+    "The bot installs the expected release only when it’s newer and every file matches the release hash list. It never moves back to an older release or changes its routines.",
   helpOff: "Say “update threadsift” in the bot’s chat to install the expected release.",
   stateUnreported:
-    "The bot hasn’t reported its version yet. Only a bot running release bot-v14 or later reports, and one installed before bot-v14 never reports until you say “update threadsift” once in the bot’s chat.",
-  stateCurrent: "The bot runs the release this instance expects.",
-  stateWaitsOn:
-    "The bot runs an older release than this instance expects. It installs the expected release on its next task or routine run.",
+    "The bot hasn’t reported its version yet. Releases before bot-v14 don’t report; say “update threadsift” in the bot’s chat to update an older install.",
+  stateCurrent: "The bot is on the expected release.",
+  stateWaitsOn: "The bot is on an older release. It will update on its next task or routine run.",
   stateWaitsOff:
-    "The bot runs an older release than this instance expects. To update it, say “update threadsift” in the bot’s chat or choose Automatically.",
+    "The bot is on an older release. Say “update threadsift” in the bot’s chat to update it, or choose Automatically.",
   stateAhead:
-    "The bot runs a newer release than this instance expects, so it installs nothing and keeps its version. Say “update threadsift” in the bot’s chat to move it back to the expected release.",
+    "The bot is on a newer release than this instance expects, so it won’t update itself. Say “update threadsift” in the bot’s chat to move it back.",
   stateSkillWaits:
-    "The bot installed the files of the expected release, but its skill is still the older one. It saves the new skill the next time you send a Threadsift request in the bot’s chat.",
+    "The bot installed the release files, but still uses the older skill. It will save the new skill on your next Threadsift request in chat.",
   stateRefusedOn:
-    "The bot installed nothing because a downloaded file didn’t match the expected release’s hash list. It tells you once in its chat and tries again on later runs.",
+    "Skipped the update because a downloaded file didn’t match the release hash list. The bot alerts you once in chat and tries again on later runs.",
   stateRefusedOff:
-    "The bot installed nothing because a downloaded file didn’t match the expected release’s hash list. It tells you once in its chat and tries again only when you say “update threadsift”.",
+    "Skipped the update because a downloaded file didn’t match the release hash list. The bot alerts you once in chat and won’t try again until you say “update threadsift”.",
   saving: "Saving…",
   saveFailed: "Couldn’t save the update setting. Try again.",
   loadFailed: "Couldn’t load the Threadsift bot settings. Reload the page.",

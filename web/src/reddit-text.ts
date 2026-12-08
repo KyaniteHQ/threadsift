@@ -6,12 +6,12 @@ export const REDDIT_TEXT = {
   optionOn: "On",
   optionOff: "Off",
   stateOn:
-    "For a Reddit link added without the extension, Threadsift asks the public Arctic Shift archive for the post and comments unless a connected Reddit account reads it. If that fails, the link stays a link-only item.",
+    "Threadsift fills Reddit links added without the extension from the Arctic Shift archive unless a connected Reddit account reads them. Links that fail stay link-only items.",
   stateOff:
-    "A Reddit link added without the extension stays a link-only item unless a connected Reddit account reads it. Use the extension to save the thread.",
+    "Reddit links added without the extension stay link-only items unless a connected Reddit account reads them. Use the extension to save a thread.",
   loadFailed: "Couldn’t load the Reddit archive fill setting. Reload the page.",
   failed: "Couldn’t save the setting. Try again.",
   restoring:
-    "Couldn’t save the setting because a restore holds the library. Pick On or Off again once the restore has finished or been cancelled in Backup in Settings.",
+    "Couldn’t save the setting during a restore. Pick On or Off again after it finishes, or cancel it under Backup in Settings.",
   saving: "Saving…",
 } as const;

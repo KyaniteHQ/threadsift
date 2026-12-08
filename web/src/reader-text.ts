@@ -44,17 +44,17 @@ export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";
 export const DIGEST_PENDING = "Writing the summary and key points…";
 const DIGEST_FAILURE_CAUSES = {
-  "key-refused": "The provider rejected the saved key; check it in Settings.",
-  "provider-down": "The provider was busy or didn’t answer after 3 tries; it may work later.",
+  "key-refused": "The provider rejected the saved key. Check it in Settings.",
+  "provider-down": "The provider was busy or didn’t answer after 3 tries. It may work later.",
   "text-refused":
-    "The provider’s content filter refused this item’s text; another model or provider may accept it.",
-  "answer-unusable": "The provider didn’t return a usable digest; another model may do better.",
-  "model-unusable": "The provider rejected the saved model or effort level; change it in Settings.",
-  "provider-unset": "The provider isn’t set up or can’t be used; check it in Settings.",
+    "The provider’s content filter refused this item’s text. Another model or provider may accept it.",
+  "answer-unusable": "The provider didn’t return a usable digest. Another model may do better.",
+  "model-unusable": "The provider rejected the saved model or effort level. Change it in Settings.",
+  "provider-unset": "The provider isn’t set up or can’t be used. Check it in Settings.",
   "text-unreadable": "Threadsift couldn’t read this item’s saved text from storage.",
-  "text-too-long": "This item’s title and details alone are too long to send to the provider.",
-  "text-empty": "This item has no readable text or comments to make a digest from.",
-  "gave-up": "Threadsift ran out of tries and recorded no reason; it may work later.",
+  "text-too-long": "This item’s title and details alone are too long for the provider.",
+  "text-empty": "This item has no readable text or comments for a digest.",
+  "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
 } as const satisfies Readonly<Record<DigestFailure, string>>;
 
 export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): string {
@@ -64,7 +64,7 @@ export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): s
 export const NO_POST_TEXT = "This item has no post text.";
 
 export const FILL_NOTE =
-  "The post and comments aren’t saved yet. Open the post on Reddit in a browser with the Threadsift extension and its filling turned on to save them.";
+  "The post and comments aren’t saved yet. Open the post on Reddit in a browser with the Threadsift extension and Fill saved Reddit items turned on.";
 
 const ARCHIVE_NOTE = "The post and comments were saved from the Arctic Shift archive on {date}.";
 
@@ -82,9 +82,9 @@ export const MAKE_DIGEST = "Run digest";
 
 export const UNFILTERED_NOTES = {
   pending:
-    "Showing comments without a digest. One is being made now. Only kept comments will show once it’s ready.",
+    "Showing comments without a digest. A digest is running. Only kept comments will show once it’s ready.",
   failed: "Showing comments without a digest. The last run failed.",
-  "no-provider": "Showing comments without a digest. Save a provider so one can be made.",
+  "no-provider": "Showing comments without a digest. Save a provider to make one.",
   "not-run": "Showing comments without a digest. No run is queued.",
   older: "Showing comments without the digest. It used earlier text.",
 } as const satisfies Record<UnfilteredCause, string>;
@@ -106,7 +106,7 @@ export const KEPT_ANNOUNCEMENT = "Highlight kept";
 export const REMOVED_ANNOUNCEMENT = "Highlight removed";
 export const KEEP_FAILED = "Couldn’t keep this highlight. Select the passage again.";
 export const KEEP_RESTORING =
-  "Couldn’t keep this highlight because a restore holds the library. Press Keep again once the restore has finished or been cancelled in Backup in Settings.";
+  "Couldn’t keep this highlight during a restore. Press Keep again after it finishes, or cancel it under Backup in Settings.";
 export const KEEP_REFUSED =
   "Couldn’t keep this highlight. Select a smaller passage without pictures, footnotes or code.";
 export const SELECT_FAILED = "Can’t keep passages right now because part of the page didn’t load.";
@@ -119,7 +119,7 @@ export const NOTE_SAVE = "Save";
 export const NOTE_SAVED = "Saved";
 export const NOTE_FAILED = "Couldn’t save this note. Your text is still in the field. Try again.";
 export const NOTE_RESTORING =
-  "Couldn’t save your note because a restore holds the library; it stays in the field. Press Save again once the restore has finished or been cancelled in Backup in Settings.";
+  "Couldn’t save your note during a restore; your text stays in the field. Press Save again after it finishes, or cancel it under Backup in Settings.";
 export const NOTE_TOO_LONG = `This note is over the limit of ${groupedNumber(NOTE_MAX_CODE_POINTS)} characters. Shorten it to save.`;
 export const NOTE_CHANGED = "This note changed in another tab or device.";
 export const NOTE_NEWER_EMPTY = "The newer version is empty.";

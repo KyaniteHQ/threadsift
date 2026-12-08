@@ -29,7 +29,7 @@ export const REDDIT_ACCOUNT_TEXT = {
   stateNoneFilled:
     "No Reddit account is connected. Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
   stateNoneLinkOnly:
-    "No Reddit account is connected. Reddit links added without the extension stay link-only items. Connect an account or turn Reddit archive fill On to fill them. You can also use the extension to save threads from your tab.",
+    "No Reddit account is connected. Reddit links added without the extension stay link-only items. Connect an account, turn Reddit archive fill On, or save threads from your tab with the extension.",
   stateConnected:
     "A Reddit account is connected. Threadsift uses it to read every Reddit link added without the extension, imports included, one at a time.",
   stateExpired:
@@ -39,7 +39,7 @@ export const REDDIT_ACCOUNT_TEXT = {
   stateExpiredLinkOnly:
     "Reddit stopped accepting the saved session. Connect again. Until then, Reddit links added without the extension stay link-only items.",
   stateUnreadable:
-    "This instance can no longer open the saved session. Either its secret key changed or the stored session is damaged. Connect again.",
+    "This instance can’t open the saved session. Its secret key may have changed, or the stored session is damaged. Connect again.",
   connect: "Connect",
   connecting: "Connecting…",
   verify: "Verify",
@@ -67,12 +67,12 @@ export const REDDIT_ACCOUNT_TEXT = {
   reconnectExtension: "Reconnect with the extension",
   reconnectingExtension: "Reconnecting with the extension…",
   extensionMissing:
-    "The extension didn’t answer. It may not be installed, or it may be turned off. Use Connect Reddit in Threadsift extension settings, or paste the cookie value into the Session cookie field.",
+    "The extension didn’t answer; it may not be installed or turned on. Use Connect Reddit in Threadsift extension settings, or paste the cookie into Session cookie.",
   extensionNoAccess:
     "The extension is missing a browser permission, so nothing was sent. In Threadsift extension settings, use Connect Reddit to allow access to cookies and reddit.com, or Save settings to allow access to the Threadsift address.",
   extensionSignedOut: "This browser isn’t signed in to Reddit. Sign in and try again.",
   extensionScopeRefused:
-    "The extension’s agent token is missing the Read or Reddit scope. Create a token with the Read, Add and Reddit scopes in the Agent tokens section and enter it in Threadsift extension settings.",
+    "The extension’s agent token needs the Read and Reddit scopes. Create one with Read, Add and Reddit under Agent tokens, then enter it in Threadsift extension settings.",
   extensionTokenRefused:
     "The extension’s agent token isn’t valid or was revoked. Check or replace it in Threadsift extension settings.",
   extensionUnreachable:

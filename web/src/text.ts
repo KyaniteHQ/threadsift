@@ -32,29 +32,28 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   invalid: "Links must start with https:// or http://.",
   failed: "Couldn’t save this link.",
   restoring: "Couldn’t save during a restore",
-  refused:
-    "Saved without a title. This link leads to an address that isn’t reachable from the public internet.",
+  refused: "Saved without a title. This address isn’t reachable from the public internet.",
   unsupported: "Saved without a title. This link redirected to an address that isn’t a web page.",
   "redirect-limit": "Saved without a title. This link redirected too many times.",
   "redirect-stopped":
-    "Saved without a title. This link redirected to Reddit or X, which Threadsift doesn’t follow from another website.",
+    "Saved without a title. Threadsift doesn’t follow redirects from other websites to Reddit or X.",
   unresolved:
     "Saved as pasted, without a title. Couldn’t find the post or comment this link points to.",
   status: "Saved without a title. The website answered with an error.",
   "no-title": "Saved without a title because the page has none.",
   unreadable: "Saved without a title. Couldn’t read the website’s answer.",
   "github-token":
-    "Couldn’t update this item because GitHub rejected the saved token. Replace or remove the token in Settings, then paste the link again.",
+    "Couldn’t update this item because GitHub rejected the saved token. Replace or remove it in Settings, then paste the link again.",
   ...X_NOTICES,
-  "title-kept": "Couldn’t read a new title. The saved one was kept.",
+  "title-kept": "Couldn’t read a new title. Kept the saved one.",
   private: "Can’t save this link",
 };
 
 const RESTORING_DETAILS = {
   paste:
-    "Nothing was saved. Press Add again once the restore has finished or been cancelled in Backup in Settings.",
+    "Nothing was saved. Press Add again after the restore finishes, or cancel it under Backup in Settings.",
   retry:
-    "Nothing was saved. Press Try again once the restore has finished or been cancelled in Backup in Settings.",
+    "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
 } as const;
 
 export type Press = keyof typeof RESTORING_DETAILS;
@@ -118,8 +117,8 @@ export const WAITING = {
   "reddit-limit": {
     title: "Waiting for Reddit…",
     until:
-      "Threadsift reads one Reddit thread at a time within Reddit’s request limit and will check this one again {when}.",
-    due: "Threadsift reads one Reddit thread at a time within Reddit’s request limit and will check this one again.",
+      "Threadsift reads one Reddit thread at a time to stay within Reddit’s limit. It will check this one again {when}.",
+    due: "Threadsift reads one Reddit thread at a time to stay within Reddit’s limit. It will check this one again.",
   },
   "x-verify": {
     title: "Waiting for X…",
@@ -134,8 +133,8 @@ export const WAITING = {
   "x-api-budget": {
     title: "Waiting for the next UTC day…",
     until:
-      "The amount left under today’s X API spend limits can’t cover the next request to X. Threadsift will try again {when}.",
-    due: "The amount left under today’s X API spend limits can’t cover the next request to X. Threadsift will try again.",
+      "Today’s X API spend limit doesn’t leave enough for the next request. Threadsift will try again {when}.",
+    due: "Today’s X API spend limit doesn’t leave enough for the next request. Threadsift will try again.",
   },
   "x-api-rate": {
     title: "Waiting for X…",
@@ -249,7 +248,7 @@ export const EMPTY_LIST = {
   heading: "No items yet",
   line: "Paste a link to keep it for reading.",
   firstRun: "Paste a link to keep it for reading. Digests need a provider.",
-  noProvider: "Links can be saved now, but making digests needs a provider.",
+  noProvider: "Links can be saved now, but digests need a provider.",
 } as const;
 
 export const SOURCE_LABELS: Readonly<Record<Source, string>> = {

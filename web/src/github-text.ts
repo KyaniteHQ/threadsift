@@ -15,8 +15,7 @@ export const GITHUB_TEXT = {
   fieldLabel: "Token",
   tokenNone: "No token saved on this instance",
   tokenSaved: "Token saved on this instance",
-  tokenUnreadable:
-    "This instance can no longer read the saved token. Save a new token or remove the old one.",
+  tokenUnreadable: "This instance can’t read the saved token. Save a new one or remove it.",
   fieldHelp:
     "Threadsift stores the token encrypted on this instance and sends it only to api.github.com.",
   guideLink: "GitHub token setup guide",
@@ -30,9 +29,9 @@ export const GITHUB_TEXT = {
   removing: "Removing token…",
   removed: "Token removed",
   removeNothing: "No token saved",
-  invalidToken: `Enter a token of at most ${groupedNumber(SECRET_INPUT_MAX)} characters, using letters, digits and punctuation only. Spaces, line breaks, and accented or other non-ASCII characters aren’t allowed.`,
+  invalidToken: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters, using ASCII letters, digits and punctuation only. Spaces, line breaks and non-ASCII characters aren’t allowed.`,
   notConfigured: "Save a token first.",
-  wrongToken: "GitHub rejected the token. Check it and save it again.",
+  wrongToken: "GitHub rejected the token. Check it and save again.",
   unreachable: "Couldn’t reach GitHub. Check the connection and try again.",
   timeout: "GitHub didn’t respond in time. Try Verify token again.",
   githubErrorStatus: "GitHub responded with an error. Try Verify token again.",

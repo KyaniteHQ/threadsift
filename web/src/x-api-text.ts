@@ -14,8 +14,7 @@ export const X_API_TEXT = {
   autoApi:
     "Auto will read pasted X links through the paid X API because only its token is ready. Each item costs at most {item} per UTC day.",
   autoNone: "Auto keeps X links as link-only items because no reader is ready.",
-  spend:
-    "Paid X API limits are {item} for each item and {day} in total, per UTC day. {spent} is counted today.",
+  spend: "Paid X API limits: {item} per item and {day} per UTC day ({spent} counted today).",
   apiOnly:
     "Only the paid X API reads X links. If it can’t be used, the link stays link-only and the other readers are never tried.",
   workerCli:
@@ -34,9 +33,9 @@ export const X_API_TEXT = {
   checkError:
     "Enter a daily check limit from {checkMin} to 100 USD. Use a period or comma, with up to 6 decimal places.",
   checkSpend:
-    "The daily check has its own limit of {check} per UTC day, and {spent} is counted today. Together, the reading and check limits are {total}, the most this instance can spend on X in a UTC day.",
+    "Daily check limit: {check} per UTC day ({spent} counted today). Combined with the reading limit, this instance can spend at most {total} on X per UTC day.",
   checkHelp:
-    "Once a UTC day, the daily check removes stored posts that X deleted, protected, suspended or deactivated, leaving each as a link-only item, and reads edited posts again. It reserves {batchPrice} for each stored post before starting, then counts only what X billed from your X credit. The daily check takes about half an hour or more to finish and uses what X has recorded when it starts, so a post deleted up to about an hour before may not be removed until the next day’s check. Check now asks X directly, finds a deletion at once and applies the same removals while you wait; it finds no edits and costs {price} for each post X still shows. Both checks count against one daily check limit per UTC day, apart from the reading limit.",
+    "Once a UTC day, the daily check removes posts X deleted, protected, suspended or deactivated (leaving them as link-only items) and rereads edited posts. It reserves {batchPrice} per stored post up front, then counts only what X bills. It takes at least half an hour and uses X’s state when it starts, so a post deleted up to an hour earlier may wait until the next day’s check. Check now asks X directly, removes deletions while you wait, skips edits and costs {price} per post X still shows. Both share the daily check limit, separate from the reading limit.",
   checkNow: "Check now",
   checkingNow: "Checking…",
   checkNeed:
@@ -63,7 +62,7 @@ export const X_API_TEXT = {
   noVerify: "Verify token needs a saved Bearer token that Threadsift can read.",
   dayFull: "Verify token can’t run because today’s UTC day limit has less than {cost} left.",
   readsWait:
-    "Today’s remaining limit is under the per-item limit. Paid X API reads that need that room wait until the next UTC day.",
+    "Today’s remaining limit is below the per-item limit. Paid X API reads that need more wait until the next UTC day.",
   limitsHelp:
     "Enter amounts in USD: 0.10 to 10 per item, 0.30 to 100 per UTC day (at least the item limit), and {checkMin} to 100 for the daily check. Use a period or comma, with up to 6 decimal places.",
   itemError:
@@ -71,7 +70,7 @@ export const X_API_TEXT = {
   dayError:
     "Enter a UTC day limit from 0.30 to 100 USD that is at least the item limit. Use a period or comma, with up to 6 decimal places.",
   limitsChanged:
-    "Couldn’t save the limits because they changed after this form opened. The form now shows the saved limits. Check both and save again.",
+    "Couldn’t save the limits because they changed after this form opened. The form now shows the current values. Check them and save again.",
   saveUnconfirmed:
     "Couldn’t confirm whether the token was saved. Check the saved token state before trying again.",
   savingToken: "Saving token…",
@@ -87,17 +86,17 @@ export const X_API_TEXT = {
 
 export const X_API_NOTICES = {
   "api-not-set-up":
-    "Couldn’t read this X post because no paid X API token is saved. Other readers weren’t tried. Open Settings, X posts to save a token or choose another reader.",
+    "Couldn’t read this X post because no paid X API token is saved, and other readers weren’t tried. Open X posts in Settings to save a token or choose another reader.",
   "api-key-unopened":
-    "Couldn’t read this X post because the saved paid X API token can’t be opened. Other readers weren’t tried. Open Settings, X posts to replace the token or choose another reader.",
+    "Couldn’t read this X post because the saved paid X API token can’t be opened, and other readers weren’t tried. Open X posts in Settings to replace it or choose another reader.",
   "api-key-rejected":
-    "Couldn’t read this X post because the paid X API rejected the saved token. Replace the token in Settings, X posts.",
+    "Couldn’t read this X post because the paid X API rejected the saved token. Replace it under X posts in Settings.",
   "api-not-enrolled":
-    "Couldn’t read this X post through the paid X API because the X developer app isn’t in the pay-per-use package. Enroll it in the pay-per-use package on X, then try again.",
+    "Couldn’t read this X post because the X developer app isn’t enrolled in the pay-per-use package. Enroll it on X, then try again.",
   "api-ip-blocked":
-    "Couldn’t read this X post through the paid X API because this instance’s IP address isn’t on your X account allowlist. Add the IP address to the allowlist on X, then try again.",
+    "Couldn’t read this X post because this instance’s IP address isn’t on your X allowlist. Add it on X, then try again.",
   "api-out-of-credits":
-    "Couldn’t read this X post through the paid X API because your X account is out of credits or reached its spending limit. Add credits or raise the spending limit on X, then try again.",
+    "Couldn’t read this X post because your X account is out of credits or hit its spending limit. Add credits or raise the limit on X, then try again.",
   "api-refused":
     "Couldn’t read this X post because the paid X API refused the request. Check your X developer account or try again later.",
   "api-unreachable": "Couldn’t reach the paid X API to read this X post. Try again later.",
@@ -144,16 +143,16 @@ export const VERIFY_REFUSALS = {
 
 export const CHECK_REASONS = {
   "over-limit":
-    "The daily check limit has no room left, so raise it or wait for the next UTC day. Check now continues after the last post it checked.",
+    "The daily check limit has no room left. Raise it or wait for the next UTC day. Check now continues after the last post it checked.",
   "timed-out": "X didn’t finish the daily check in time.",
   "job-failed": "X ended the check without a result.",
   "job-conflict":
     "X reported a check already running, but Threadsift couldn’t find one of its own.",
-  "upload-refused": "X refused the list of post IDs.",
-  "upload-expired": "The time to send the list of post ids to X ran out.",
-  "download-expired": "The time to fetch X’s result ran out, so the result is lost.",
+  "upload-refused": "X refused the list of post ids.",
+  "upload-expired": "Sending the list of post ids to X timed out.",
+  "download-expired": "Fetching X’s result timed out, so the result was lost.",
   "download-failed": "Threadsift couldn’t fetch X’s result after several tries.",
-  "result-unreadable": "X’s result had lines Threadsift couldn’t read, so it applied no changes.",
+  "result-unreadable": "X’s result had unreadable lines, so nothing changed.",
   "api-rate-limited": "X is limiting requests.",
   "api-answer-refused": "Threadsift couldn’t read X’s answer.",
   "secret-missing": VERIFY_REFUSALS["secret-missing"],

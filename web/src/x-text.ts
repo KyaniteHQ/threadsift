@@ -9,7 +9,7 @@ import { X_API_NOTICES, X_API_TEXT } from "./x-api-text.ts";
 export const X_TEXT = {
   sectionTitle: "X posts",
   intro:
-    "The chosen reader fetches each pasted link to an X post. The item it makes shows the post and its replies like a Reddit thread. Links to X profiles and other X pages are saved as link-only items.",
+    "The chosen reader fetches each pasted X post link. The item shows the post and its replies like a Reddit thread. Links to X profiles and other X pages stay link-only items.",
   readerLabel: "Read X links with",
   botLabel: "Grok Bot",
   cliLabel: "grok CLI",
@@ -18,7 +18,7 @@ export const X_TEXT = {
   noteSignedOut:
     "Run this command to sign in so the grok CLI can read X links. Replace <container> with your container’s name first.",
   noteNotProven:
-    "Threadsift doesn’t use this grok CLI to read X posts. It has local tools Threadsift doesn’t allow, or it wrote or read a file during the check. Replace the grok CLI to run the check again, or restart the instance. In the command, replace <container> with your container’s name:",
+    "Threadsift won’t use this grok CLI because it exposes disallowed local tools or accessed a file during the check. Replace it to check again, or restart the instance. Replace <container> with your container’s name:",
   refusedLabel: "Skipped version",
   noteUnknown: "Couldn’t read the grok CLI’s sign-in state. Reload the page to check again.",
   noteNotInstalled:
@@ -76,23 +76,23 @@ export type XNoticeKey = XReadNote | "x-unreadable" | "x-kept";
 
 export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "bot-not-set-up":
-    "Couldn’t read this X post because no Grok Bot is set up. The grok CLI wasn’t tried. Set up the bot in Settings, Grok Bot, or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because no Grok Bot is set up, and the grok CLI wasn’t tried. Set up the bot under Grok Bot in Settings, or change the reader under X posts, then paste the link again.",
   "bot-key-unopened":
-    "Couldn’t read this X post because the Grok Bot’s saved key can’t be opened. The grok CLI wasn’t tried. Save the address again with a new key in Settings, Grok Bot, or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the Grok Bot’s saved key can’t be opened, and the grok CLI wasn’t tried. Save the address with a new key under Grok Bot in Settings, or change the reader under X posts, then paste the link again.",
   "bot-address-refused":
-    "Couldn’t read this X post because the Grok Bot’s saved address isn’t a public https address. The grok CLI wasn’t tried. Change the address in Settings, Grok Bot, or change the reader in Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the Grok Bot’s saved address isn’t a public HTTPS address, and the grok CLI wasn’t tried. Change it under Grok Bot in Settings, or change the reader under X posts, then paste the link again.",
   "bot-timed-out": "The Grok Bot timed out while reading this X post.",
   "bot-failed":
-    "Couldn’t read this X post through the Grok Bot. Check Settings, Grok Bot and run Test, then paste the link again.",
+    "Couldn’t read this X post through Grok Bot. Run Test under Grok Bot in Settings, then paste the link again.",
   "bot-unavailable": "The Grok Bot said it can’t read this X post.",
   "cli-not-installed":
-    "Couldn’t read this X post because the grok CLI isn’t installed on this instance. Check Settings, X posts for how to install it, then paste the link again.",
+    "Couldn’t read this X post because the grok CLI isn’t installed on this instance. See X posts in Settings to install it, then paste the link again.",
   "cli-signed-out":
-    "Couldn’t read this X post because the grok CLI is signed out. Check Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the grok CLI is signed out. Sign in under X posts in Settings, then paste the link again.",
   "cli-not-proven":
-    "Couldn’t read this X post. The grok CLI has local tools Threadsift doesn’t allow, or it read or wrote a file during the check. Check Settings, X posts, then paste the link again.",
+    "Couldn’t read this X post because the grok CLI exposes disallowed local tools or accessed a file during the check. Check X posts in Settings, then paste the link again.",
   "cli-unconfirmed":
-    "Couldn’t read this X post. Threadsift couldn’t confirm which local tools the grok CLI had, or that the same program file was checked and run. Paste the link again.",
+    "Couldn’t read this X post because Threadsift couldn’t confirm the grok CLI’s tools or program file. Paste the link again.",
   "cli-usage-limit":
     "Couldn’t read this X post because the grok CLI reached its usage limit. Paste the link again later.",
   "cli-unreachable":

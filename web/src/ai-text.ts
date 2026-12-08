@@ -22,9 +22,9 @@ export const AI_TEXT = {
     "The provider answered with a redirect. Try again later or choose another provider.",
   redirected: "The Base URL redirected. Enter the final address instead.",
   noProvider:
-    "No provider is saved. Save one so new items with readable content can get digests. A link alone has no content for a digest.",
+    "No provider is saved. Save one so new readable items get digests. Link-only items have no content for a digest.",
   intro:
-    "Choose a provider and save, then use Verify to run one real digest of a small sample. It doesn’t add an item.",
+    "Choose a provider and save, then press Verify to run a real digest on a short sample. It doesn’t add an item.",
   provider: "Provider",
   compatible: "OpenAI-compatible URL",
   openrouter: "OpenRouter",
@@ -44,11 +44,11 @@ export const AI_TEXT = {
   botTimeout: `The Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
   botBusy: "The Grok Bot is busy or returned an error. Try Verify later.",
   botWrongKey:
-    "The Grok Bot rejected the saved key or address. Check them in the Grok Bot section with Test, then press Verify again.",
+    "The Grok Bot rejected the saved key or address. Check them with Test in the Grok Bot section, then press Verify again.",
   botUnreachable:
-    "Couldn’t send the task to the Grok Bot. It didn’t answer, returned an error or has no routine at the saved address. Check the address in the Grok Bot section with Test, then press Verify again.",
+    "Couldn’t send the task to the Grok Bot. It didn’t answer, returned an error or has no routine at that address. Run Test in the Grok Bot section, then press Verify again.",
   botRefused:
-    "Threadsift rejected the saved Grok Bot address, so nothing was sent. Change it in the Grok Bot section to a public HTTPS address with no user name, password, query or fragment.",
+    "Threadsift rejected the saved Grok Bot address, so nothing was sent. Change it in the Grok Bot section to a public HTTPS address with no username, password, query or fragment.",
   workersAiHelp:
     "Workers AI runs on this instance’s Cloudflare account. It needs no URL or API key.",
   claudeCodeKeyNotNeeded:
@@ -96,9 +96,9 @@ export const AI_TEXT = {
   effort: "Effort",
   effortHelp: "If you choose only a model, the CLI uses that model’s default effort.",
   effortHelpApi:
-    "The levels come from the provider’s model list for this model. Model default lets the provider use its own default, and a higher level can raise what it bills.",
+    "Levels come from the provider’s list for this model. Model default uses the provider’s own setting. Higher levels can cost more.",
   effortRefused:
-    "The provider rejected this effort level. To clear it, enter the same or another model name in the Model field, then save again.",
+    "The provider rejected this effort level. Re-enter the model name or choose another in Model to clear it, then save again.",
   connectEffortNote: "Connect doesn’t save Effort, so choose it again and save after connecting.",
   modelsLoading: "Loading models…",
   modelsKeyNeeded: "Enter an API key to show the model list, or enter a model name.",
@@ -133,7 +133,7 @@ export const AI_TEXT = {
   keyDropped:
     "Threadsift cleared the key because Base URL changed. Enter it again for the new address.",
   keyUnreadable:
-    "This instance can no longer open the saved API key. Enter the API key again and save to replace it, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
+    "This instance can’t open the saved API key. Enter it again and save to replace it, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
   optionalKeyHelp:
     "A key is optional. Leave blank to keep a saved key for the same Provider and Base URL. If either changes, the old key isn’t sent.",
   keyHelp:
@@ -141,7 +141,7 @@ export const AI_TEXT = {
   connect: "Connect",
   connecting: "Connecting…",
   connectHelp:
-    "Opens OpenRouter to create a key for this instance. Threadsift saves it like a key entered manually.",
+    "Opens OpenRouter to create a key for this instance. Threadsift saves it like a key entered by hand.",
   connectUnavailable:
     "To connect with OpenRouter and create a key, set THREADSIFT_PUBLIC_ORIGIN to this instance’s public web address. You can still enter an API key by hand.",
   connectStale:
@@ -166,10 +166,10 @@ export const AI_TEXT = {
   loadFailed: "Couldn’t load AI settings. Reload the page to try again.",
   saveFailed: "Couldn’t save provider settings. Try again.",
   saveRestoring:
-    "Couldn’t save provider settings because a restore holds the library. Press Save again once the restore has finished or been cancelled in Backup in Settings.",
+    "Couldn’t save provider settings during a restore. Press Save again after it finishes, or cancel it under Backup in Settings.",
   verifyFailed: "Couldn’t verify the provider. Try again.",
   verifyRestoring:
-    "Couldn’t verify the provider because a restore holds the library. Press Verify again once the restore has finished or been cancelled in Backup in Settings.",
+    "Couldn’t verify the provider during a restore. Press Verify again after it finishes, or cancel it under Backup in Settings.",
   "secret-missing":
     "THREADSIFT_SECRET_KEY is missing, invalid or changed on this instance. Set it in the container environment or as a Worker secret to 32 random bytes (64 hex characters). If keys were already saved with an earlier secret key, restore that key instead. Then reload the page.",
   "wrong-key": "The provider rejected the API key. Check the key and save again.",

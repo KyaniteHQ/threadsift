@@ -18,9 +18,9 @@ export const TEXT = {
   pageBlocked:
     "The extension couldn’t read this page. The page or browser blocked access. Paste the link in Threadsift.",
   tokenRefused:
-    "Threadsift rejected the saved agent token because it is wrong or was revoked. Create a new one under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
+    "Threadsift rejected the saved agent token because it’s wrong or revoked. Create a new one under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   deleteRefused:
-    "Couldn’t replace this item because the agent token doesn’t include Delete. The saved item stays as it was. To replace it, create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings and enter the token in Threadsift extension settings. Delete is needed for replacement only.",
+    "Couldn’t replace this item because the agent token lacks Delete, so the saved item stays unchanged. Create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings and enter it in Threadsift extension settings. Delete is needed only for replacement.",
   scopeRefused:
     "Couldn’t save this page. The saved agent token needs the Read and Add scopes. Create a token with them under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   tooLarge: "The text on this page is too long to save.",
@@ -28,9 +28,9 @@ export const TEXT = {
   unsupportedLink:
     "The extension can’t save this page. It doesn’t save X pages, GitHub pages, short links or Reddit share links. On Reddit, it saves only posts and comments.",
   budgetSpent:
-    "Couldn’t save this page. The saved agent token reached its daily budget. You can raise it with Change budget under Agent tokens in Threadsift’s Settings. Otherwise, saving works again after 00:00 UTC.",
+    "Couldn’t save this page because the agent token reached its daily budget. Raise it with Change budget under Agent tokens in Threadsift’s Settings, or wait until 00:00 UTC.",
   threadKept:
-    "Threadsift kept the saved item for this Reddit thread as it was. Open the extension on this page to try again.",
+    "Threadsift kept the existing item for this Reddit thread. Open the extension on this page to try again.",
   unreachable: "Couldn’t reach your Threadsift address. Check the address and your connection.",
   nameNotFound:
     "Couldn’t save this page. The browser couldn’t find the Threadsift address. Check its spelling in Threadsift extension settings, and check your network connection.",
@@ -48,7 +48,7 @@ export const TEXT = {
   addressInvalid: "Enter an https:// address, or http:// for localhost or 127.0.0.1.",
   tokenLabel: "Agent token",
   tokenKept:
-    "A token is saved for the current address. Leave this field empty to keep it while the address stays the same, or enter a new one to replace it. If you change the address, enter its token.",
+    "A token is saved for this address. Leave the field empty to keep it, or enter a new one to replace it. Changing the address requires its token.",
   tokenHint:
     "Create one with the Read and Add scopes under Agent tokens in Threadsift’s Settings. Include the Reddit scope to connect a Reddit account.",
   tokenMissing: "Enter an agent token.",
@@ -63,21 +63,21 @@ export const TEXT = {
   checkTimedOut:
     "Settings saved. The address didn’t answer in time. Check the address and your connection, then try Save settings again.",
   checkSecureConnection:
-    "Settings saved. The browser couldn’t make a secure connection because the address doesn’t support https or its certificate was refused. Check that the address uses https only when your instance serves it, and that the certificate is valid.",
+    "Settings saved. The browser couldn’t make a secure connection: the address doesn’t support HTTPS or its certificate was rejected. Check that your instance serves HTTPS with a valid certificate.",
   checkUnreachable:
     "Settings saved. Couldn’t connect to the address. Check the address and your connection.",
   checkNotInstance:
-    "Settings saved. Something answered at that address, but it isn’t a Threadsift instance. Check that the address is your instance’s own and accepts agent tokens.",
+    "Settings saved. Something answered at that address, but it isn’t a Threadsift instance. Check that it points to your instance and accepts agent tokens.",
   checkInstanceOutdated:
     "Settings saved. A Threadsift instance answered, but it’s older than the extension and doesn’t support this check. Update your instance, though saving pages may still work.",
   checkTokenRefused:
-    "Settings saved. Threadsift rejected the agent token because it is wrong or was revoked. Enter a new one.",
+    "Settings saved. Threadsift rejected the agent token because it’s wrong or revoked. Enter a new one.",
   checkScopeRefused:
     "Settings saved. The agent token needs the Read and Add scopes. Create a token with them under Agent tokens in Threadsift’s Settings, then enter it here.",
   checkFailed:
     "Settings saved. Couldn’t finish checking the address. Try Save settings again later.",
   checkStale:
-    "Settings saved. You changed the fields while the check ran, so its result no longer matches them. Select Save settings again to save and check what the fields hold now.",
+    "Settings saved. You edited the fields during the check, so the result is out of date. Select Save settings again to save and check the current values.",
   settingsNotSaved: "Couldn’t save the settings, so nothing changed. Try again.",
   accessNotRemoved:
     "The browser couldn’t remove the extension’s access to the previous address. You can remove it in the browser’s extension settings.",
@@ -88,7 +88,7 @@ export const TEXT = {
     "Access to the address was denied, so the settings weren’t saved. The extension can’t save pages without it.",
   fillTitle: "Fill saved Reddit items",
   fillHint:
-    "While on, the extension runs on every Reddit page, including background tabs. On each post or comment page, it sends the address to your instance and, if a matching item has no thread yet, reads and saves it. The browser asks for access to reddit.com only if the extension does not already have it. Firefox also asks to allow sending that browsing activity.",
+    "While on, the extension runs on every Reddit page, including background tabs. On post and comment pages, it asks your instance whether the item needs its thread, then reads and saves it. The browser requests access to reddit.com if not already granted, and Firefox also asks to allow sending that browsing activity.",
   fillTurnOn: "Turn on",
   fillTurnOff: "Turn off",
   fillIsOn: "Filling is on.",
@@ -98,31 +98,30 @@ export const TEXT = {
   fillUnreadable: "Couldn’t check whether filling is on. Reload the page.",
   redditTitle: "Reddit account",
   redditHint:
-    "Connect the Reddit account this browser is signed in to so Threadsift can read Reddit links saved without the extension. Use a separate Reddit account, because Reddit’s User Agreement forbids scraping without written consent and the requests use your own session. The browser will ask for access to cookies and reddit.com when you connect.",
+    "Connect this browser’s signed-in Reddit account so Threadsift can read Reddit links saved without the extension. Use a separate account, because Reddit’s User Agreement forbids scraping without written consent and requests use that session. Connecting prompts for access to cookies and reddit.com.",
   redditConnect: "Connect Reddit",
   redditReconnect: "Reconnect",
   redditDisconnect: "Disconnect",
   connecting: "Connecting your Reddit account…",
   reconnecting: "Reconnecting your Reddit account…",
   disconnecting: "Disconnecting your Reddit account…",
-  connectFailed: "The extension couldn’t finish connecting Reddit. Try connecting again.",
-  reconnectFailed: "The extension couldn’t finish reconnecting Reddit. Try reconnecting again.",
-  disconnectFailed: "The extension couldn’t finish disconnecting Reddit. Try disconnecting again.",
+  connectFailed: "Couldn’t finish connecting Reddit. Try again.",
+  reconnectFailed: "Couldn’t finish reconnecting Reddit. Try again.",
+  disconnectFailed: "Couldn’t finish disconnecting Reddit. Try again.",
   redditNone: "No Reddit account is connected.",
   redditConnected: "Your Reddit account is connected.",
   redditExpired:
-    "Reddit stopped accepting the saved session. You need to be signed in to Reddit in a normal window of this browser first.",
+    "Reddit stopped accepting the saved session. Sign in to Reddit in a normal browser window first.",
   redditUnreadable: "Threadsift can’t open the saved Reddit session.",
   redditMissing:
     "This Threadsift instance has no secret key to seal a session. You can’t connect a Reddit account until the instance owner sets one.",
   redditNoAccess:
-    "Permissions weren’t granted, so nothing was sent. The extension needs access to cookies and reddit.com to connect Reddit, and access to the saved Threadsift address. Allow those permissions if you try again.",
+    "Permissions weren’t granted, so nothing was sent. Connecting Reddit needs access to cookies, reddit.com and your saved Threadsift address. Allow them to try again.",
   redditSignedOut:
     "This browser isn’t signed in to Reddit in a normal window. Sign in to Reddit, then try again.",
   redditScopeRefused:
-    "The saved agent token is missing the Read or Reddit scope. Create a token with the Read, Add and Reddit scopes under Agent tokens in Threadsift’s Settings. Then enter it in the Agent token field of Threadsift extension settings.",
-  redditTokenRefused:
-    "The saved agent token is wrong or was revoked. Replace it in the Agent token field of Threadsift extension settings.",
+    "The saved agent token needs the Read and Reddit scopes. Create one with Read, Add and Reddit under Agent tokens in Threadsift’s Settings, then enter it in Agent token.",
+  redditTokenRefused: "The saved agent token is wrong or revoked. Replace it in Agent token.",
   redditUnreachable:
     "Couldn’t reach your Threadsift address. Check the address and your connection.",
   redditReadFailed: "Couldn’t check whether a Reddit account is connected. Reload the page.",

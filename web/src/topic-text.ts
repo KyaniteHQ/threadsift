@@ -7,11 +7,10 @@ export const TOPIC_PAGE = {
   overviewPending: "Writing overview…",
   overviewFailed: "Couldn’t write the overview.",
   overviewRestoring:
-    "Couldn’t write the overview because a restore holds the library. Press the button again once the restore has finished or been cancelled in Backup in Settings.",
+    "Couldn’t write the overview during a restore. Press Write overview again after it finishes, or cancel it under Backup in Settings.",
   overviewNone: "No overview yet",
   writeOverview: "Write overview",
-  noProvider:
-    "Save a provider so Threadsift can write an overview. This topic’s items still show on this page.",
+  noProvider: "Save a provider to write an overview. This topic’s items still show on this page.",
   builtFromOne: "Built from 1 item",
   builtFromNoneOfOne: "Built from 0 of 1 item",
   notInOverview: "Not in overview yet",

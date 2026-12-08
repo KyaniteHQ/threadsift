@@ -20,7 +20,7 @@ export const SETUP = {
   passwordTitle: "Step 2 of 3: choose a password",
   passwordHelp: `Use at least ${PASSWORD_MIN} characters. Any character is allowed.`,
   passwordTooShort: `This password is under ${PASSWORD_MIN} characters.`,
-  passwordTooLong: `Your password must be ${groupedNumber(PASSWORD_MAX)} characters or fewer.`,
+  passwordTooLong: `This password is over ${groupedNumber(PASSWORD_MAX)} characters.`,
   passwordMismatch: "The two passwords don’t match.",
   create: "Create password",
   creating: "Creating…",
@@ -29,7 +29,7 @@ export const SETUP = {
   startEmpty: "Start with an empty library",
   startRestore: "Restore from an export",
   startRestoreHelp:
-    "Opens the Backup section of Settings to choose an export zip. A restore works only while the library is empty.",
+    "Opens Backup in Settings to choose an export zip. Restore works only on an empty library.",
   backToCode: "Use a different setup code",
   failed: "Couldn’t finish this step. Try again.",
 } as const;
@@ -54,7 +54,7 @@ export const LOGIN = {
 
 export const PASSWORD = {
   title: "Password",
-  note: "Changing your password signs out all other browsers. This browser stays signed in. Agent tokens keep working. The Sign out of every browser button includes this browser.",
+  note: "Changing your password signs out other browsers, not this one. Agent tokens keep working. Sign out of every browser signs out this one too.",
   current: "Current password",
   new: "New password",
   change: "Change password",
@@ -121,20 +121,19 @@ export const SETTINGS = {
     "Connects and disconnects your Reddit account for the browser extension. A token can never read the session back.",
   scopesRequired: "Select at least one scope.",
   scopesNone:
-    "This agent token has no access because its scopes can’t be read. Revoke it and create a replacement.",
+    "This token has no access because its scopes can’t be read. Revoke it and create a new one.",
   scopesMeta: "scopes: {scopes}",
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenCreateFailed: "Couldn’t create the token. Try again.",
   tokensLoadFailed: "Couldn’t load agent tokens. Reload the page to try again.",
   revealTitleNamed: "New token: {name}",
-  revealPaste:
-    "This token won’t be shown again. Copy it and paste it into the settings of the program that will use it.",
+  revealPaste: "This token won’t be shown again. Copy and paste it into the program’s settings.",
   tokenValue: "Token value",
   copy: "Copy",
   copied: "Copied",
   copyFailed: "The browser blocked copying. Copy the selected token from the field.",
-  commandCopyFailed: "The browser blocked copying, so copy the selected command.",
+  commandCopyFailed: "The browser blocked copying. Copy the selected command.",
   jumpLabel: "Jump to section",
   sectionsLabel: "Settings sections",
   done: "Close",
@@ -152,12 +151,12 @@ export const SETTINGS = {
   revokeAll: "Revoke all tokens",
   revokeNamed: "Revoke {name}",
   revokeEffect:
-    "The token will be deleted at once. Any program using it will lose access. This can’t be undone.",
+    "This deletes the token at once. Programs using it will lose access. This can’t be undone.",
   revokeAsk: "Revoke {name}?",
   revokeConfirm: "Revoke token",
   cancel: "Cancel",
   revokeFailed:
-    "Couldn’t confirm whether {name} was revoked. Reload the page to check, or try Revoke again.",
+    "Couldn’t confirm whether {name} was revoked. Reload the page to check, or try again.",
   budgetLabel: "Daily budget",
   budgetHint:
     "New items per day, counted from 00:00 UTC. Links already in the library don’t count. Leave empty for no budget.",

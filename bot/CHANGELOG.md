@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v20
+
+- Tightened the wording of the bot’s chat messages, update alerts and secret-request card descriptions in `setup.md`, `update.md` and the `threadsift` skill.
+
 ## bot-v19
 
 - The template’s skill is now `threadsift-setup`, a small setup skill, in place of the full skill `threadsift`. It saves the full skill from the pinned release in the skill library as `threadsift` and then follows `setup.md`. On 2026-12-06 a bot added from the template that carried `threadsift` failed every webhook task (its routine showed "Last run failed") while the connection test passed, and the next test task passed after the same text was saved as another skill and both routine prompts named it. The bot said its runs could not load the skill and that its library refuses a saved skill under the name the template’s skill holds; that is the bot’s explanation, not a verified rule.

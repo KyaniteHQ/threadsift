@@ -110,15 +110,15 @@ export const PROPOSAL_WORDS = {
   applyFailedMany:
     "Applying this merge failed {count} times. Threadsift will try again. The instance logs have a merge-unit-failed line with the error class and any database code.",
   restoring:
-    "Nothing changed because a restore holds the library. Press Accept again once the restore has finished or been cancelled in Backup in Settings.",
+    "Nothing changed during the restore. Press Accept again after it finishes, or cancel it under Backup in Settings.",
   mergeBusy: "Another merge is already running. Press Accept again once it finishes.",
   topicOverviewEffect:
-    "After the merge finishes, Threadsift writes the remaining topic’s overview again to include the moved items.",
+    "After the merge, Threadsift rewrites the remaining topic’s overview to include the moved items.",
   reject: "Reject",
   rejectFailed: "Couldn’t reject this proposal.",
   alreadyDecided: ALREADY_DECIDED,
   overviewCounts: "Items not in the overview: {uncovered} of {items}",
-  overviewCost: `Accept writes the topic’s overview again. Each call to the provider covers up to ${String(ADDED_READ_LIMIT)} items, so a topic with many items can take several calls. The run stops if a call fails.`,
+  overviewCost: `Accept rewrites the topic’s overview. Each provider call covers up to ${String(ADDED_READ_LIMIT)} items, so a large topic can take several calls. The run stops if a call fails.`,
   noProvider:
     "Nothing changed. This proposal stays in the list, and Accept works once you save a provider.",
   mergeFinal:

@@ -12,52 +12,52 @@ import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
 const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT_IN_FLIGHT) };
 
 export const BOT_SETUP_TEXT = {
-  pageIntro: "Connect the Threadsift bot to this Instance in 4 steps.",
+  pageIntro: "Connect the Threadsift bot to this instance in 4 steps.",
   step1Title: "Add the Threadsift bot",
   step1Body:
-    'Open the template in Grok Bot, add the bot, and say "set up threadsift" in its chat. The bot asks for what it needs one step at a time, so you need no other document.',
-  routinesLead: "The bot’s setup in chat creates both routines because the template carries none.",
+    "Open the template in Grok Bot, add the bot and say “set up threadsift” in its chat. The bot guides you one step at a time.",
+  routinesLead: "The template includes no routines. Setup in chat creates both.",
   templateLabel: "Template address",
   templateOpen: "Open the template",
   step2Title: "Give the bot the address and a token",
   step2Body:
-    "When the bot asks, enter this Instance’s address in chat, then on its first secret card. Press Create token here and paste the token into the second secret card. The token shows once and never goes in the chat.",
+    "When the bot asks, enter this instance’s address in chat, then in its first secret card. Press Create token and paste the token into the second secret card. The token shows once and never goes in chat.",
   addressLabel: "Instance address",
   addressHelp:
-    "The bot runs in Grok’s cloud and needs a public https address. If you reach this Instance at another public https address, enter that one in chat.",
+    "The bot runs in Grok’s cloud and needs a public HTTPS address. If you reach this instance at another public HTTPS address, enter that one in chat.",
   addressUnset:
-    "THREADSIFT_PUBLIC_ORIGIN isn’t set. The bot runs in Grok’s cloud, so it can reach this Instance only on the public internet. In this Instance’s configuration, set THREADSIFT_PUBLIC_ORIGIN to its public https address, then restart the Instance.",
+    "THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then restart.",
   addressUnusable:
-    "THREADSIFT_PUBLIC_ORIGIN is set to an address the bot can’t use. The bot runs in Grok’s cloud and needs https with a public name or public IPv4 address. An http, local, private or IPv6 address won’t work. Change the setting in this Instance’s configuration, then restart the Instance.",
+    "The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then restart.",
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenName: "Threadsift bot",
-  tokenHelp: 'The token is named "Threadsift bot" and has the Read and Add scopes.',
+  tokenHelp: "Creates a token named “Threadsift bot” with the Read and Add scopes.",
   tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
   tokenUncertain:
-    'Couldn’t confirm whether the token was created. It may exist in Agent tokens in Settings, but its value wasn’t shown and can’t be shown again. Revoke any "Threadsift bot" token you didn’t copy, then create a new one.',
+    "Couldn’t confirm whether the token was created. If a “Threadsift bot” token appears under Agent tokens in Settings, revoke it because its value can’t be shown again, then create a new one.",
   tokenListLink: "Open Agent tokens",
   step3Title: "Save the webhook",
   step3Body:
-    "Once the bot creates threadsift-webhook, paste its webhook address and sender key from Routines. Threadsift keeps the key sealed on this Instance and never shows it again. Saving sends nothing to the bot. If you save a different address or key later, the earlier test result no longer counts, so send a new test.",
+    "After the bot creates threadsift-webhook, paste its webhook address and sender key from Routines. Threadsift keeps the key sealed on this instance and never shows it again. Saving sends nothing to the bot, and changing the address or key clears any earlier test result.",
   step4Title: "Send a test task",
   step4Body: filled(
-    "The test sends one task through the saved webhook and costs one run of the bot. Threadsift waits up to {seconds} seconds for the bot to post a small answer. A pass means the webhook, routine, bot’s skill and Instance address in the bot all work. Then return to the bot’s chat.",
+    "Sends one test task through the saved webhook, using one bot run. Threadsift waits up to {seconds} seconds for an answer. A pass confirms the webhook, routine, bot skill and instance address all work. Return to the bot’s chat afterward.",
     WAIT,
   ),
   sendTask: "Send test task",
   sendingTask: "Sending…",
   taskRestoring:
-    "The test task can’t be sent while a Restore of the library is running. Finish or cancel the Restore in the Backup section of Settings, then try again.",
+    "Can’t send a test task during a restore. Try again after the restore finishes, or cancel it under Backup in Settings.",
   taskFailed:
     "Couldn’t finish the test. Threadsift doesn’t know whether the bot got the task. Try again.",
 } as const;
 
 export const ROUTINE_NOTES = {
   "threadsift-webhook":
-    "Wakes the bot when this Instance sends it a task. Step 3 uses its webhook address and sender key.",
+    "Wakes the bot when this instance sends it a task. Step 3 uses its webhook address and sender key.",
   "threadsift-bookmarks":
-    "Syncs your new X bookmarks into the library every 3 hours. Starts paused, so nothing syncs until you say yes.",
+    "Syncs your new X bookmarks every 3 hours. Starts paused until you turn it on.",
 } as const satisfies Record<SetupRoutine, string>;
 
 export const TASK_RESULT_TEXT = {
@@ -69,11 +69,11 @@ export const TASK_RESULT_TEXT = {
   "send-timeout":
     "Sending the task to the webhook ran out of time before the bot took it. Check the address in step 3 or try again.",
   timeout: filled(
-    "The bot took the task, but posted no answer within {seconds} seconds. Check the bot’s chat, the Instance address and the agent token, then try again.",
+    "The bot took the task, but posted no answer within {seconds} seconds. Check the bot’s chat, the instance address and the agent token, then try again.",
     WAIT,
   ),
   refused:
-    "Threadsift won’t send to the saved address. It must be a public https address. Save a new one.",
+    "Threadsift won’t send to the saved address. It must be a public HTTPS address. Save a new one.",
   busy: filled(
     "The bot already has {cap} tasks waiting, so Threadsift sent none. Try again later.",
     WAIT,
@@ -81,7 +81,7 @@ export const TASK_RESULT_TEXT = {
   "bot-error":
     "The bot took the task and reported an error instead of an answer. Check the bot in Grok Bot, then try again.",
   "bad-answer":
-    "The bot posted an answer Threadsift couldn’t read as the requested digest and didn’t correct it. Check the bot in Grok Bot and try again.",
+    "The bot’s answer wasn’t a readable digest, and it didn’t correct it. Check the bot in Grok Bot, then try again.",
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
   "secret-missing": AI_TEXT["secret-missing"],
 } as const satisfies Record<GrokBotTaskResult, string>;
