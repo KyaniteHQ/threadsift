@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { globSync } from "node:fs";
-import { mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
+import { existsSync, globSync, statfsSync } from "node:fs";
+import { mkdir, mkdtempDisposable, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,7 +32,45 @@ if (!args.success) {
   process.exit(2);
 }
 const [count = Math.min(availableParallelism(), fileCount)] = args.data;
-await using directory = await mkdtempDisposable(join(tmpdir(), "threadsift-shards-"));
+const SHARED_MEMORY = "/dev/shm";
+const TMPFS_MAGIC = 0x01_02_19_94;
+const MIN_SHARED_MEMORY_BYTES = 1024 ** 3;
+const SCRATCH_PREFIX = "threadsift-shards-";
+const ABANDONED_SCRATCH_AGE_MS = 60 * 60 * 1000;
+
+function sharedMemoryFits(): boolean {
+  if (!existsSync(SHARED_MEMORY)) return false;
+  const { type, bavail, bsize } = statfsSync(SHARED_MEMORY);
+  return type === TMPFS_MAGIC && bavail * bsize >= MIN_SHARED_MEMORY_BYTES;
+}
+
+async function removeAbandonedScratch(): Promise<void> {
+  const cutoff = Date.now() - ABANDONED_SCRATCH_AGE_MS;
+  const names = (await readdir(SHARED_MEMORY)).filter((name) => name.startsWith(SCRATCH_PREFIX));
+  await Promise.all(
+    names
+      .map(async (name) => {
+        const path = join(SHARED_MEMORY, name);
+        const { mtimeMs } = await stat(path);
+        if (mtimeMs < cutoff) await rm(path, { recursive: true, force: true });
+      })
+      .map((removal) => removal.catch(() => {})),
+  );
+}
+
+async function scratchFolder() {
+  if (sharedMemoryFits()) {
+    try {
+      await removeAbandonedScratch();
+      return await mkdtempDisposable(join(SHARED_MEMORY, SCRATCH_PREFIX));
+    } catch {
+      return mkdtempDisposable(join(tmpdir(), SCRATCH_PREFIX));
+    }
+  }
+  return mkdtempDisposable(join(tmpdir(), SCRATCH_PREFIX));
+}
+
+await using directory = await scratchFolder();
 const junitDir = z.string().min(1).safeParse(process.env["THREADSIFT_JUNIT_DIR"]).data;
 if (junitDir !== undefined) await mkdir(junitDir, { recursive: true });
 const shutdown = new AbortController();
@@ -61,7 +99,11 @@ function startShard(index: number, shard: string, destination: string) {
           ]),
       "test/",
     ],
-    { stdio: ["ignore", "pipe", "pipe"], signal: shutdown.signal },
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+      signal: shutdown.signal,
+      env: { ...process.env, TMPDIR: directory.path },
+    },
   );
 }
 
