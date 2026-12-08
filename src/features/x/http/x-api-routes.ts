@@ -87,7 +87,7 @@ const limitsRoute = createRoute({
     ...accessRefusals(OWNER),
     409: jsonBody(
       XApiLimitsConflictSchema,
-      "The stored limits changed since the supplied previous pair. Review the current limits before saving again.",
+      "The stored limits changed since the supplied previous limits. Review the current limits before saving again.",
     ),
     200: jsonBody(
       XApiSettingsViewSchema,
