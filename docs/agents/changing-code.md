@@ -17,6 +17,8 @@ A fact the code cannot show goes into the commit message or the doc that owns it
 - A licence header at the top of the file: a block comment that holds an `SPDX-License-Identifier:` line and any copyright lines, or the single line `// SPDX-License-Identifier: <id>`.
 - One line that names a constraint an outside dependency, platform or protocol forces and ends with its upstream `https://` link. It sits on its own line, because `eslint/no-inline-comments` refuses a comment after code.
 
+In CSS, which lint does not read, one block also stays: the header of `design/system/tokens.css`. It defines a public interface, the custom properties that scripts set and the stylesheet reads, so a change that adds such a property adds one short clause there.
+
 The `threadsift/no-comments` lint rule holds the exact patterns and refuses every other comment, doc comments on exported functions included. Lint cannot judge whether a kept suppression or link line is true. Before you finish, judge every comment the diff adds by the keep-list and the hunt of the `comment-sicko` agent.
 
 ## Design

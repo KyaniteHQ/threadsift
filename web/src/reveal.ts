@@ -16,13 +16,7 @@ function scrollingPane(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function revealInPane(element: HTMLElement): void {
-  const pane = scrollingPane(element);
-
-  if (pane === null) {
-    return;
-  }
-
+export function revealWithin(pane: HTMLElement, element: HTMLElement): void {
   const paneBox = pane.getBoundingClientRect();
   const box = element.getBoundingClientRect();
   const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(pane);
@@ -34,6 +28,12 @@ export function revealInPane(element: HTMLElement): void {
   } else if (box.bottom > bottom) {
     pane.scrollTop += Math.ceil(box.bottom - bottom);
   }
+}
+
+export function revealInPane(element: HTMLElement): void {
+  const pane = scrollingPane(element);
+
+  if (pane !== null) revealWithin(pane, element);
 }
 
 export function readerTitleOf(element: Element): HTMLElement | null {

@@ -1,8 +1,7 @@
-import { type RefObject, useId, useLayoutEffect } from "react";
+import { type RefObject, useId } from "react";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
-import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { PANEL_CLASS, type PanelRefs } from "./panel-dom.ts";
+import { PANEL_CLASS } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
 import { SettingsRows } from "./SettingsRows.tsx";
 import { LOOK_MARK, LOOK_SETTINGS_LABEL, RESET_LABEL, RESET_NOTE } from "./text.ts";
@@ -56,40 +55,16 @@ function Footer({ noteId, reset }: Readonly<{ noteId: string; reset: () => void 
   );
 }
 
-function useHeldPlace(
-  held: boolean,
-  { opener, panel }: PanelRefs,
-  masthead: RefObject<HTMLDivElement | null> | undefined,
-) {
-  useLayoutEffect(() => {
-    const dialog = panel.current;
-    const button = opener.current;
-    const box = masthead?.current;
-
-    if (!held || dialog === null || button === null || !box) return NOTHING;
-
-    const end = box.getBoundingClientRect().right - button.getBoundingClientRect().right;
-
-    dialog.style.setProperty("--pop-end", `${String(end)}px`);
-
-    return () => {
-      dialog.style.removeProperty("--pop-end");
-    };
-  }, [held, opener, panel, masthead]);
-}
-
 export function LookPanel({
   look,
   panel: state,
   masthead,
 }: Readonly<{ look: Look; panel: PanelState; masthead?: RefObject<HTMLDivElement | null> }>) {
-  const { settings, themeNote, fontPick, narrow: modal, pick: choose, reset } = look;
+  const { settings, themeNote, fontPick, narrow, pick: choose, reset } = look;
   const idBase = useId();
   const panelId = `${idBase}-panel`;
   const titleId = `${idBase}-title`;
-  const { open, toggle, closeToOpener, opener, panel } = usePanel(modal, state);
-
-  useHeldPlace(open && !modal, { opener, panel }, masthead);
+  const { open, modal, toggle, closeToOpener, opener, panel } = usePanel(narrow, state, masthead);
 
   return (
     <div className="pop-anchor">

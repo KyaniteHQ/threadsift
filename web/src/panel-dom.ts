@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 
-import { pixelsOf } from "./css-length.ts";
-import { revealInPane } from "./reveal.ts";
+import { awaitRoom, keepInWindow, sizeRow, type Squeeze } from "./panel-place.ts";
+import { revealWithin } from "./reveal.ts";
 
 export type PanelRefs = Readonly<{
   opener: RefObject<HTMLButtonElement | null>;
@@ -16,19 +16,55 @@ export function panelHoldsFocus(): boolean {
   return document.activeElement?.closest(PANEL_SELECTOR) instanceof Element;
 }
 
+const FIRST_CHOICE = '.st-body input[type="radio"]:checked';
+
+const FIRST_CONTROL = ".st-body :is(a[href], button)";
+
+const KEYED = "[data-focus-key]";
+
+const BODY = ".st-body";
+
+export interface Carry {
+  readonly focusKey: string | null;
+  readonly scrollTop: number;
+}
+
+export interface CarryStore {
+  readonly read: () => Carry;
+  readonly write: (carry: Carry) => void;
+}
+
 const SUBPIXEL = 0.5;
 
-function clippedFocus(body: HTMLElement): HTMLElement | null {
+function focusedIn(body: HTMLElement): HTMLElement | null {
   const focused = document.activeElement;
 
   if (!(focused instanceof HTMLElement) || !body.contains(focused)) return null;
 
-  const control = focused.closest("label") ?? focused;
-  const room = body.getBoundingClientRect();
-  const box = control.getBoundingClientRect();
-  const clipped = box.top < room.top - SUBPIXEL || box.bottom > room.bottom + SUBPIXEL;
+  return focused.closest("label") ?? focused;
+}
 
-  return clipped ? control : null;
+function isClipped(control: HTMLElement, pane: HTMLElement): boolean {
+  const room = pane.getBoundingClientRect();
+  const box = control.getBoundingClientRect();
+
+  return box.top < room.top - SUBPIXEL || box.bottom > room.bottom + SUBPIXEL;
+}
+
+function isFocusShown(dialog: HTMLElement, body: HTMLElement): boolean {
+  const control = focusedIn(body);
+
+  return control === null || (!isClipped(control, body) && !isClipped(control, dialog));
+}
+
+function revealFocus(dialog: HTMLElement, body: HTMLElement): void {
+  const control = focusedIn(body);
+
+  if (control === null) return;
+
+  for (const pane of [body, dialog]) {
+    if (isClipped(control, pane)) revealWithin(pane, control);
+  }
 }
 
 function sizeOf({
@@ -38,182 +74,168 @@ function sizeOf({
   return `${String(clientWidth)} ${String(clientHeight)}`;
 }
 
-export function keepFocusShown(body: HTMLElement, signal: AbortSignal): void {
+function keepFocusShown(dialog: HTMLElement, body: HTMLElement, signal: AbortSignal): void {
+  const sizes = (): string => `${sizeOf(dialog)} ${sizeOf(body)}`;
   let shown = true;
-  let size = sizeOf(body);
-
-  const reveal = (): void => {
-    const control = clippedFocus(body);
-
-    if (control !== null) revealInPane(control);
-  };
+  let size = sizes();
 
   const note = (): void => {
-    if (sizeOf(body) === size) shown = clippedFocus(body) === null;
+    if (sizes() === size) shown = isFocusShown(dialog, body);
   };
 
   const resizes = new ResizeObserver(() => {
-    size = sizeOf(body);
+    size = sizes();
 
-    if (shown) reveal();
+    if (shown) revealFocus(dialog, body);
 
     note();
   });
 
-  reveal();
-  body.addEventListener("scroll", note, { signal });
-  body.addEventListener("focusin", note, { signal });
+  dialog.addEventListener("scroll", note, { capture: true, signal });
+  dialog.addEventListener("focusin", note, { signal });
 
   signal.addEventListener("abort", () => {
     resizes.disconnect();
   });
 
+  resizes.observe(dialog);
   resizes.observe(body);
 }
 
-const POP_SHIFT = "--pop-shift";
+function keyOf(element: Element | null): string | null {
+  return element?.closest<HTMLElement>(KEYED)?.dataset["focusKey"] ?? null;
+}
 
-const POP_FIT = "--pop-fit";
+function restoreInto(dialog: HTMLElement, { focusKey, scrollTop }: Readonly<Carry>): void {
+  const body = dialog.querySelector<HTMLElement>(BODY);
 
-export function keepInWindow(panel: HTMLElement, signal: AbortSignal): void {
-  const fit = (): void => {
-    panel.style.removeProperty(POP_SHIFT);
+  if (body !== null) body.scrollTop = scrollTop;
 
-    const margin = pixelsOf(getComputedStyle(panel).getPropertyValue("--s4").trim()) ?? 0;
-    const { left, top } = panel.getBoundingClientRect();
-    const bottom = document.documentElement.clientHeight - margin;
+  const keyed = [...dialog.querySelectorAll<HTMLElement>(KEYED)].find(
+    (each) => each.dataset["focusKey"] === focusKey,
+  );
 
-    panel.style.setProperty(POP_SHIFT, `${String(Math.max(0, margin - left))}px`);
-    panel.style.setProperty(POP_FIT, `${String(bottom - top)}px`);
+  (
+    keyed ??
+    dialog.querySelector<HTMLElement>(FIRST_CHOICE) ??
+    dialog.querySelector<HTMLElement>(FIRST_CONTROL)
+  )?.focus({ preventScroll: true });
+
+  if (body !== null) revealFocus(dialog, body);
+}
+
+function followFocus(dialog: HTMLElement, carry: CarryStore, signal: AbortSignal): void {
+  let holder: Element | null = null;
+
+  const note = (): void => {
+    holder = document.activeElement;
+    carry.write({ ...carry.read(), focusKey: keyOf(holder) });
   };
 
-  const resizes = new ResizeObserver(fit);
-  const placedBy = [document.documentElement, panel.offsetParent, panel.closest(".reader-slot")];
+  const removals = new MutationObserver(() => {
+    const dropped = holder?.isConnected === false && document.activeElement === document.body;
 
-  fit();
-  window.addEventListener("resize", fit, { signal });
+    if (dropped && dialog.hasAttribute("open")) restoreInto(dialog, carry.read());
+  });
 
-  for (const element of placedBy) {
-    if (element !== null) resizes.observe(element);
-  }
+  if (dialog.contains(document.activeElement)) note();
 
+  dialog.addEventListener("focusin", note, { signal });
+
+  dialog.addEventListener(
+    "focusout",
+    ({ target }) => {
+      queueMicrotask(() => {
+        if (target === holder && holder?.isConnected === true) holder = null;
+      });
+    },
+    { signal },
+  );
+
+  removals.observe(dialog, { childList: true, subtree: true });
   signal.addEventListener("abort", () => {
-    resizes.disconnect();
-    panel.style.removeProperty(POP_SHIFT);
-    panel.style.removeProperty(POP_FIT);
+    removals.disconnect();
   });
 }
 
-function isOutside(refs: PanelRefs, target: EventTarget | null): boolean {
-  const panel = refs.panel.current;
+function followInto(dialog: HTMLElement, carry: CarryStore, signal: AbortSignal): void {
+  followFocus(dialog, carry, signal);
 
-  return (
-    panel !== null &&
-    target instanceof Node &&
-    !panel.contains(target) &&
-    refs.opener.current?.contains(target) !== true
-  );
-}
+  const body = dialog.querySelector<HTMLElement>(BODY);
 
-function isInside(
-  panel: HTMLElement,
-  point: Readonly<{ clientX: number; clientY: number }>,
-): boolean {
-  const box = panel.getBoundingClientRect();
+  if (body === null) return;
 
-  return (
-    point.clientX >= box.left &&
-    point.clientX <= box.right &&
-    point.clientY >= box.top &&
-    point.clientY <= box.bottom
-  );
-}
-
-type Close = (refocusOpener: boolean) => void;
-
-export function watchPopover(refs: PanelRefs, close: Close, signal: AbortSignal): void {
-  document.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (isOutside(refs, event.target)) {
-        close(false);
-      }
-    },
-    { capture: true, signal },
-  );
-
-  document.addEventListener(
-    "focusout",
-    (event) => {
-      if (isOutside(refs, event.relatedTarget)) {
-        close(false);
-      }
+  body.addEventListener(
+    "scroll",
+    () => {
+      carry.write({ ...carry.read(), scrollTop: body.scrollTop });
     },
     { signal },
   );
 
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        event.preventDefault();
-        event.stopPropagation();
-        close(true);
-      }
-    },
-    { capture: true, signal },
-  );
+  keepFocusShown(dialog, body, signal);
 }
 
-type Press = Readonly<Pick<MouseEvent, "target" | "clientX" | "clientY">>;
+export type PanelForm = Readonly<{
+  modal: boolean;
+  spot: Squeeze | null;
+  masthead: RefObject<HTMLElement | null> | undefined;
+  squeeze: (spot: Squeeze | null) => void;
+}>;
 
-export function watchDismissal(
+function holdEnd(
   dialog: HTMLElement,
-  dismiss: () => void,
+  opener: HTMLElement | null,
+  masthead: HTMLElement | null,
   signal: AbortSignal,
-  outside: (press: Press) => boolean = (press) => press.target === dialog,
 ): void {
-  let pressedOutside = false;
+  if (opener === null || masthead === null) return;
 
-  dialog.addEventListener(
-    "pointerdown",
-    (event) => {
-      pressedOutside = outside(event);
-    },
-    { signal },
-  );
+  const end = masthead.getBoundingClientRect().right - opener.getBoundingClientRect().right;
 
-  dialog.addEventListener(
-    "click",
-    (event) => {
-      if (pressedOutside && outside(event)) dismiss();
-
-      pressedOutside = false;
-    },
-    { signal },
-  );
-
-  dialog.addEventListener(
-    "cancel",
-    (event) => {
-      event.preventDefault();
-      dismiss();
-    },
-    { signal },
-  );
+  dialog.style.setProperty("--pop-end", `${String(end)}px`);
+  signal.addEventListener("abort", () => {
+    dialog.style.removeProperty("--pop-end");
+  });
 }
 
-export function watchSheet(refs: PanelRefs, close: Close, signal: AbortSignal): void {
-  const panel = refs.panel.current;
+export function showPanel(
+  { opener, panel }: PanelRefs,
+  { modal, spot, masthead, squeeze }: PanelForm,
+  carry: CarryStore,
+  signal: AbortSignal,
+): void {
+  const dialog = panel.current;
 
-  if (panel !== null) {
-    watchDismissal(
-      panel,
-      () => {
-        close(true);
-      },
-      signal,
-      (press) => press.target === panel && !isInside(panel, press),
-    );
+  if (dialog === null) return;
+
+  if (modal) {
+    dialog.showModal();
+    sizeRow(dialog);
+
+    if (spot !== null) {
+      awaitRoom(
+        spot,
+        () => {
+          squeeze(null);
+        },
+        signal,
+      );
+    }
+  } else {
+    dialog.show();
+    holdEnd(dialog, opener.current, masthead?.current ?? null, signal);
+    keepInWindow(dialog, squeeze, signal);
   }
+
+  queueMicrotask(() => {
+    if (signal.aborted) return;
+
+    restoreInto(dialog, carry.read());
+    followInto(dialog, carry, signal);
+  });
+
+  signal.addEventListener("abort", () => {
+    dialog.close();
+  });
 }
