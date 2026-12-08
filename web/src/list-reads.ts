@@ -64,7 +64,7 @@ function useListRead(
       if (answer === null) {
         setList((current) => failedList(current, asked));
       } else {
-        setList((current) => loaded(current, { ...answer, query: asked }));
+        setList((current) => loaded(current, { ...answer, filters: query.filters }));
       }
     };
 

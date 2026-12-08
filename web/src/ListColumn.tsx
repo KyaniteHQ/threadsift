@@ -1,5 +1,5 @@
 import { type Filters, chosenCount, isSearching } from "./filters.ts";
-import { hasRows } from "./list-state.ts";
+import { answeredFilters, hasRows, readFor } from "./list-state.ts";
 import { ListBody } from "./ListBody.tsx";
 import { ListTools } from "./ListTools.tsx";
 import { type ListPanes, PaneSplitOf } from "./PaneSplit.tsx";
@@ -44,7 +44,8 @@ function LibraryList({
         attended={actions.attended}
         tryAgain={actions.tryAgain}
         clearAll={view.clearAll}
-        clearLabel={clearLabelOf(library.filters)}
+        clearLabel={clearLabelOf(answeredFilters(library.list, library.filters))}
+        clearable={readFor(library.list, library.query)}
         open={side.reader.open}
         readerCard={side.reader.readerCard}
         toggleRead={side.reader.toggleRead}
@@ -69,6 +70,7 @@ function LibrarySide({
       counts={view.counts}
       loading={library.list.status === "loading" && !view.empty}
       filters={library.filters}
+      searching={isSearching(answeredFilters(library.list, library.filters))}
       choose={library.choose}
       clearChosen={library.clearChosen}
       hasRows={hasRows(library.list)}
@@ -103,7 +105,6 @@ export function ListColumn({
       <ListTools
         empty={view.empty}
         list={library.list}
-        filters={library.filters}
         query={library.query}
         active={!covered}
         field={searchField}

@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 
 import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
 import { type ListItem as Item, ListItemSchema } from "../src/core/contract/item-wire.ts";
+import { type Filters, queryOf } from "../web/src/filters.ts";
 import {
   type ListState,
   type Ready,
   appended,
   loaded,
+  readFor,
   withKnown,
   withMore,
   withRead,
@@ -72,13 +74,23 @@ const COUNTS: FilterCounts = {
   tags: [],
 };
 
-const ready = (items: readonly Item[], next: string | null, query = ""): Ready => ({
+const NO_SEARCH: Filters = { q: "", source: null, read: null, topic: null, tag: null };
+
+const SEARCH_A: Filters = { ...NO_SEARCH, q: "a" };
+
+const SEARCH_B: Filters = { ...NO_SEARCH, q: "b" };
+
+const QUERY_A = queryOf(SEARCH_A);
+
+const QUERY_B = queryOf(SEARCH_B);
+
+const ready = (items: readonly Item[], next: string | null, filters = NO_SEARCH): Ready => ({
   status: "ready",
   known: items,
   items,
   counts: COUNTS,
   loadedAt: 0,
-  query,
+  filters,
   next,
   more: "idle",
 });
@@ -95,10 +107,9 @@ const idsOf = (list: Readonly<ListState>): readonly number[] =>
 const moreOf = (list: Readonly<ListState>) => readyOf(list).more;
 
 const placing = (list: Ready, item: Item): ListState =>
-  withRead(withKnown(list, item), { ...item, readState: "read" }, true);
+  withRead(withKnown(list, item), { ...item, readState: "read" });
 
-const reading = (list: Ready, unfiltered: boolean): ListState =>
-  withRead(list, { ...FIVE, readState: "read" }, unfiltered);
+const reading = (list: Ready): ListState => withRead(list, { ...FIVE, readState: "read" });
 
 const page = (items: readonly Item[], next: string | null) => ({ items, next });
 
@@ -130,14 +141,14 @@ describe("a read-state change places an Item that the list holds only apart, by 
 
 describe("a read-state change keeps the rows and the counts true", () => {
   it("replaces a listed Item in its place", () => {
-    const list = reading(ready([FIVE, FOUR], null), true);
+    const list = reading(ready([FIVE, FOUR], null));
 
     assert.deepEqual(idsOf(list), [5, 4]);
     assert.equal(readyOf(list).items[0]?.readState, "read");
   });
 
   it("moves the unread and read counts of an unfiltered list", () => {
-    const list = reading(ready([FIVE, FOUR], null), true);
+    const list = reading(ready([FIVE, FOUR], null));
 
     assert.equal(readyOf(list).counts.unread, 1);
     assert.deepEqual(readyOf(list).counts.reads, [
@@ -147,24 +158,31 @@ describe("a read-state change keeps the rows and the counts true", () => {
   });
 
   it("leaves the counts of a filtered list to the next read, because the server counts them", () => {
-    const list = reading(ready([FIVE, FOUR], null), false);
+    const list = reading(ready([FIVE, FOUR], null, SEARCH_A));
 
+    assert.deepEqual(readyOf(list).counts, COUNTS);
+  });
+
+  it("keeps an Item outside a filtered result out of its rows", () => {
+    const list = placing(ready([FIVE, FOUR], null, SEARCH_A), itemOf(9, 450));
+
+    assert.deepEqual(idsOf(list), [5, 4]);
     assert.deepEqual(readyOf(list).counts, COUNTS);
   });
 
   it("changes nothing for an Item the list does not know or for an answer equal to what it holds", () => {
     const list = ready([FIVE, FOUR], null);
 
-    assert.equal(withRead(list, itemOf(8, 800), true), list);
-    assert.equal(withRead(list, FIVE, true), list);
+    assert.equal(withRead(list, itemOf(8, 800)), list);
+    assert.equal(withRead(list, FIVE), list);
   });
 });
 
 describe("the pages the browser reads join the list without repeating or skipping a row", () => {
   it("appends the next page, skips a row it already holds, and takes the new cursor", () => {
-    const list = ready([FIVE, FOUR], "400.4", "?q=a");
+    const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
     const next = appended(list, page([FOUR, itemOf(3, 300)], null), {
-      query: "?q=a",
+      query: QUERY_A,
       cursor: "400.4",
     });
 
@@ -173,32 +191,37 @@ describe("the pages the browser reads join the list without repeating or skippin
   });
 
   it("drops a page that was read for another query or another cursor", () => {
-    const list = ready([FIVE, FOUR], "400.4", "?q=a");
+    const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
 
     assert.equal(
-      appended(list, page([itemOf(3, 300)], null), { query: "?q=b", cursor: "400.4" }),
+      appended(list, page([itemOf(3, 300)], null), { query: QUERY_B, cursor: "400.4" }),
       list,
     );
     assert.equal(
-      appended(list, page([itemOf(3, 300)], null), { query: "?q=a", cursor: "300.3" }),
+      appended(list, page([itemOf(3, 300)], null), { query: QUERY_A, cursor: "300.3" }),
       list,
     );
   });
 
   it("applies a failed or loading state of a page read only to the page it was for", () => {
-    const list = ready([FIVE, FOUR], "400.4", "?q=a");
+    const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
 
-    assert.equal(moreOf(withMore(list, "?q=a", "400.4", "failed")), "failed");
-    assert.equal(moreOf(withMore(list, "?q=a", "400.4", "loading")), "loading");
-    assert.equal(withMore(list, "?q=b", "400.4", "failed"), list);
-    assert.equal(withMore(list, "?q=a", "300.3", "loading"), list);
+    assert.equal(moreOf(withMore(list, QUERY_A, "400.4", "failed")), "failed");
+    assert.equal(moreOf(withMore(list, QUERY_A, "400.4", "loading")), "loading");
+    assert.equal(withMore(list, QUERY_B, "400.4", "failed"), list);
+    assert.equal(withMore(list, QUERY_A, "300.3", "loading"), list);
   });
 
   it("replaces the rows of a reload by Item id and keeps the Items it holds apart", () => {
     const apart = itemOf(9, 450);
     const before = withKnown(ready([FIVE, FOUR], null), apart);
     const edited = { ...FIVE, title: "Item 5, renamed" };
-    const after = loaded(before, { items: [edited], counts: COUNTS, next: null, query: "?q=a" });
+    const after = loaded(before, {
+      items: [edited],
+      counts: COUNTS,
+      next: null,
+      filters: SEARCH_A,
+    });
 
     assert.deepEqual(idsOf(after), [5]);
     assert.deepEqual(
@@ -211,7 +234,7 @@ describe("the pages the browser reads join the list without repeating or skippin
         [9, "Item 9"],
       ],
     );
-    assert.equal(readyOf(after).query, "?q=a");
+    assert.equal(readFor(after, QUERY_A), true);
   });
 });
 

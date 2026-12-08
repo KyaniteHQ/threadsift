@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 
-import { type useFilters, isEmptyResult } from "./filters.ts";
+import { type useFilters, isEmptyResult, isSearching } from "./filters.ts";
 import { FilterPane } from "./Filters.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { SearchField } from "./SearchField.tsx";
@@ -20,8 +20,6 @@ export function HighlightsTools({
   filtering: Readonly<ReturnType<typeof useFilters>>;
   leave: () => void;
 }>) {
-  const { filters } = filtering;
-
   if (state.status === "failed" || (state.status === "ready" && state.counts.total === 0)) {
     return null;
   }
@@ -45,7 +43,8 @@ export function HighlightsTools({
         {state.status === "ready" ? (
           <FilterPane
             counts={state.counts}
-            filters={filters}
+            filters={filtering.filters}
+            searching={isSearching(state.query)}
             collapsible={look.narrow}
             bar
             choose={filtering.choose}

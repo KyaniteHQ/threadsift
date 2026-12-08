@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 
 import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
-import { type Filters, isFiltered, isSearching } from "./filters.ts";
+import { isFiltered, isSearching } from "./filters.ts";
 import { ITEM_HEAD, headLabel } from "./head-label.ts";
 import { LayoutToggle } from "./LayoutToggle.tsx";
 import { matchedCount } from "./list-counts.ts";
@@ -14,7 +14,6 @@ import { SEARCH_LABEL, SEARCH_PLACEHOLDER, SORT_LABEL } from "./text.ts";
 interface ListToolsProps {
   readonly empty: boolean;
   readonly list: ListState;
-  readonly filters: Filters;
   readonly field: RefObject<HTMLInputElement | null>;
   readonly searchText: string;
   readonly search: (text: string) => void;
@@ -26,8 +25,10 @@ interface ListToolsProps {
   readonly pick: (key: SettingKey, id: string) => void;
 }
 
-function headText(list: Readonly<Ready>, filters: Readonly<Filters>): string {
+function headText(list: Readonly<Ready>): string {
   if (list.counts.total === 0) return "";
+
+  const { filters } = list;
 
   const shown = list.next === null ? list.items.length : matchedCount(list.counts, filters);
   const text = isSearching(filters) ? filters.q.trim() : "";
@@ -82,8 +83,8 @@ function Tools({
 }
 
 export function ListTools({ query, active, ...tools }: Readonly<ListToolsProps>) {
-  const { list, filters } = tools;
-  const head = list.status === "ready" ? headText(list, filters) : "";
+  const { list } = tools;
+  const head = list.status === "ready" ? headText(list) : "";
 
   return (
     <>
