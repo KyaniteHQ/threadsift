@@ -36,10 +36,10 @@ export interface CarryStore {
 
 const SUBPIXEL = 0.5;
 
-function focusedIn(body: HTMLElement): HTMLElement | null {
+function focusedIn(dialog: HTMLElement): HTMLElement | null {
   const focused = document.activeElement;
 
-  if (!(focused instanceof HTMLElement) || !body.contains(focused)) return null;
+  if (!(focused instanceof HTMLElement) || !dialog.contains(focused)) return null;
 
   return focused.closest("label") ?? focused;
 }
@@ -51,18 +51,24 @@ function isClipped(control: HTMLElement, pane: HTMLElement): boolean {
   return box.top < room.top - SUBPIXEL || box.bottom > room.bottom + SUBPIXEL;
 }
 
-function isFocusShown(dialog: HTMLElement, body: HTMLElement): boolean {
-  const control = focusedIn(body);
+function panesOf(control: HTMLElement, dialog: HTMLElement, body: HTMLElement): HTMLElement[] {
+  return body.contains(control) ? [body, dialog] : [dialog];
+}
 
-  return control === null || (!isClipped(control, body) && !isClipped(control, dialog));
+function isFocusShown(dialog: HTMLElement, body: HTMLElement): boolean {
+  const control = focusedIn(dialog);
+
+  return (
+    control === null || !panesOf(control, dialog, body).some((pane) => isClipped(control, pane))
+  );
 }
 
 function revealFocus(dialog: HTMLElement, body: HTMLElement): void {
-  const control = focusedIn(body);
+  const control = focusedIn(dialog);
 
   if (control === null) return;
 
-  for (const pane of [body, dialog]) {
+  for (const pane of panesOf(control, dialog, body)) {
     if (isClipped(control, pane)) revealWithin(pane, control);
   }
 }
@@ -209,6 +215,8 @@ export function showPanel(
 
   if (dialog === null) return;
 
+  let placed = true;
+
   if (modal) {
     dialog.showModal();
     sizeRow(dialog);
@@ -225,11 +233,13 @@ export function showPanel(
   } else {
     dialog.show();
     holdEnd(dialog, opener.current, masthead?.current ?? null, signal);
-    keepInWindow(dialog, squeeze, signal);
+    placed = keepInWindow(dialog, squeeze, signal);
   }
 
   queueMicrotask(() => {
     if (signal.aborted) return;
+
+    if (!placed) keepInWindow(dialog, squeeze, signal);
 
     restoreInto(dialog, carry.read());
     followInto(dialog, carry, signal);

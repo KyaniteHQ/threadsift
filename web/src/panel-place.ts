@@ -111,10 +111,10 @@ export function keepInWindow(
   panel: HTMLElement,
   squeeze: (spot: Squeeze) => void,
   signal: AbortSignal,
-): void {
+): boolean {
   const anchor = panel.offsetParent;
 
-  if (anchor === null) return;
+  if (anchor === null) return false;
 
   const fit = (): void => {
     sizeRow(panel);
@@ -143,6 +143,8 @@ export function keepInWindow(
   signal.addEventListener("abort", () => {
     for (const property of [POP_SHIFT, POP_LEAST, POP_FIT]) panel.style.removeProperty(property);
   });
+
+  return true;
 }
 
 export function awaitRoom(
