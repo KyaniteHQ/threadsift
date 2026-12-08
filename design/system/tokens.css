@@ -117,6 +117,7 @@
   --avatar: 40px;
   --strip-share: 0.65;
   --pop-w: 25rem;
+  --sample-h: 12rem;
   --menu-w: 17rem;
   --dlg-w: 26rem;                     /* a confirmation dialog, such as Delete */
   --sel-w: 8rem;
@@ -161,7 +162,7 @@
   --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
   --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
-  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface);
+  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface); --seg-pull: 0px;
   --seg-on: var(--acc); --seg-on-fg: var(--on-acc); --seg-on-press: var(--acc); --seg-on-ring: inset 0 0 0 1px var(--on-acc);
   --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
 }
@@ -367,7 +368,7 @@
 
 /* Styles -------------------------------------------------------------- */
 [data-style="broadsheet"] {
-  --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px;
+  --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px; --seg-pull: -1px;
   --shadow: none; --shadow-lg: none;
 }
 [data-style="workbench"] { --nc: 0; }
