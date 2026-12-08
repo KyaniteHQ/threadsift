@@ -1,10 +1,17 @@
 # Development environment
 
-You need Nix, devenv and direnv. Run `direnv allow` once for each clone or worktree, because the agent edit hook and the git hooks find Node through that shell.
+You need Nix, devenv and direnv. Run `direnv allow` once for each clone or worktree, because the agent edit hook finds Node through that shell.
 
 ## Tasks
 
-`devenv test` is not the gate, because it also starts the dev processes. It does run the commit hooks on every file.
+`devenv test` is not the gate, because it also starts the dev processes.
+
+## Git hooks
+
+- **Not through prek's hook shims.** A hook shim of prek, the runner of the `git-hooks` module, hides the unstaged edits of the checkout for the whole run and keeps a patch file of each such run in `PREK_HOME` until `prek cache gc` deletes it after 30 days ([`STALE_PATCH_RETENTION`, prek 0.5.10](https://github.com/j178/prek/blob/v0.5.10/crates/prek/src/cli/cache_gc.rs#L55)). With prek 0.5.10 on 2026-12-08, a write to an edited file 3 s into a push run was reverted and the push failed. So every hook of the module is in the `manual` stage, for which devenv installs no hook shim, and the `hooks:install` task links `pre-commit` and `pre-push` in the hooks folder to this repository's hook scripts when the shell loads. The commit hook passes the staged paths to `prek run --files`, which hides nothing, and the push hook does not use prek.
+- **The commit hook** checks a partly staged file as it is in the working tree. It runs the hook list of the checkout whose shell installed the hooks last, so a checkout whose own list is older or missing still gets the commit checks, and it needs the checkout's `node_modules`.
+- **The push hook** checks a clean checkout of each pushed commit, so a push needs nothing from the checkout and unstaged or untracked files never decide the result. Its steps stop at the first failure. It runs `pnpm test` only for a push to `main` that changes a file outside the docs-only skip list, because `main` requires the CI `gate` before a branch merges and the tests would only repeat it. It runs nothing for `git push --no-verify`, a delete, a ref whose new commit the remote ref already holds, and a new branch other than `main` whose commit another remote-tracking branch holds.
+- **A checkout older than these hooks** installs prek's hook shims again when its shell loads. prek then keeps these hooks as `pre-commit.legacy` and `pre-push.legacy` and runs them first, and the next shell load in a current checkout puts these hooks back.
 
 ## Corepack and Node
 

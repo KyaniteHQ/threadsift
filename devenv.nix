@@ -6,12 +6,16 @@
 }:
 
 let
-  withNode = pkgs.writeShellScript "with-node" ''PATH=${
-    lib.makeBinPath [
-      pkgs.nodejs_26
-      pkgs.corepack
-    ]
-  }:$PATH exec "$@"'';
+  nodeTools = [
+    pkgs.nodejs_26
+    pkgs.corepack
+  ];
+  testTools = [
+    pkgs.python3
+    pkgs.curl
+    pkgs.util-linux
+  ];
+  withNode = pkgs.writeShellScript "with-node" ''PATH=${lib.makeBinPath nodeTools}:$PATH exec "$@"'';
   bin = cmd: "${withNode} ./node_modules/.bin/${cmd}";
   podmanPolicy = pkgs.writeText "policy.json" (
     builtins.toJSON { default = [ { type = "insecureAcceptAnything"; } ]; }
@@ -49,6 +53,42 @@ let
     withFirefox = false;
     withWebkit = false;
   };
+  checkedScript =
+    name: runtimeInputs: vars:
+    pkgs.writeTextFile {
+      name = "threadsift-${name}";
+      executable = true;
+      text = ''
+        #!${pkgs.runtimeShell}
+        export PATH=${lib.makeBinPath runtimeInputs}''${PATH:+:$PATH}
+        ${lib.toShellVars vars}
+        ${lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./tools/git-hooks/${name}.sh)}
+      '';
+      checkPhase = ''
+        ${pkgs.stdenv.shellDryRun} "$target"
+        ${lib.getExe pkgs.shellcheck-minimal} "$target"
+      '';
+    };
+  preCommitHook =
+    checkedScript "pre-commit"
+      [
+        config.git-hooks.package
+        config.git-hooks.gitPackage
+      ]
+      { THREADSIFT_HOOKS_CONFIG = config.git-hooks.configFile; };
+  prePushHook = checkedScript "pre-push" (
+    nodeTools
+    ++ testTools
+    ++ [
+      config.git-hooks.gitPackage
+      pkgs.coreutils
+    ]
+  ) { };
+  installHooks = checkedScript "install-hooks" [
+    config.git-hooks.gitPackage
+    pkgs.coreutils
+    pkgs.gnugrep
+  ] { };
 in
 {
   languages.javascript = {
@@ -66,11 +106,9 @@ in
     pkgs.corepack
     pkgs.jq
     pkgs.podman
-    pkgs.python3
-    pkgs.curl
-    pkgs.util-linux
     browsers
-  ];
+  ]
+  ++ testTools;
 
   scripts.worker-local = {
     description = "Apply the D1 migrations and start wrangler dev --local: worker-local <state dir> <port> [wrangler dev flags]";
@@ -107,32 +145,24 @@ in
       entry = bin "oxlint --fix --format=agent --no-error-on-unmatched-pattern";
       files = "\\.[cm]?[jt]sx?$";
       require_serial = true;
+      stages = [ "manual" ];
     };
     oxfmt-pre-commit = {
       enable = true;
       entry = bin "oxfmt --no-error-on-unmatched-pattern";
       types = [ "text" ];
-    };
-    check-pre-push = {
-      enable = true;
-      entry = "${withNode} pnpm run check";
-      pass_filenames = false;
-      always_run = true;
-      stages = [ "pre-push" ];
-    };
-    test-pre-push = {
-      enable = true;
-      entry = "${withNode} pnpm test";
-      pass_filenames = false;
-      always_run = true;
-      stages = [ "pre-push" ];
+      stages = [ "manual" ];
     };
   };
 
   tasks = {
+    "hooks:install" = {
+      after = [ "devenv:git-hooks:install" ];
+      before = [ "devenv:enterShell" ];
+      exec = "${installHooks} ${preCommitHook} ${prePushHook}";
+    };
     "ci:install" = {
       exec = "pnpm install --frozen-lockfile";
-      before = [ "devenv:git-hooks:run" ];
     };
     "ci:check" = {
       after = [ "ci:install" ];
