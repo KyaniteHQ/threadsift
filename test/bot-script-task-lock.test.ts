@@ -65,10 +65,11 @@ describe("the script runs the task commands of one task one at a time and ends e
       lockOf(task.id),
       join(world.folder.taskFolder(task.id), "token"),
     );
-    const runs = Promise.all([
-      run(["task-answer", id, await world.folder.made("answer", answers)]),
-      run(["task-answer", id, await world.folder.made("answer", answers)]),
-    ]);
+    const answerFiles = [
+      await world.folder.made("answer", answers),
+      await world.folder.made("answer", answers),
+    ];
+    const runs = Promise.all(answerFiles.map((answerFile) => run(["task-answer", id, answerFile])));
 
     await world.folder.blockedOn(lockOf(task.id), 2);
     release();
