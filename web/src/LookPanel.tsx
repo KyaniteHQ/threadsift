@@ -55,12 +55,16 @@ function Footer({ noteId, reset }: Readonly<{ noteId: string; reset: () => void 
   );
 }
 
-export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: PanelState }>) {
-  const { settings, themeNote, fontPick, narrow: modal, pick: choose, reset } = look;
+export function LookPanel({
+  look,
+  panel: state,
+  masthead,
+}: Readonly<{ look: Look; panel: PanelState; masthead?: RefObject<HTMLDivElement | null> }>) {
+  const { settings, themeNote, fontPick, narrow, pick: choose, reset } = look;
   const idBase = useId();
   const panelId = `${idBase}-panel`;
   const titleId = `${idBase}-title`;
-  const { open, toggle, closeToOpener, opener, panel } = usePanel(modal, state);
+  const { open, modal, toggle, closeToOpener, opener, panel } = usePanel(narrow, state, masthead);
 
   return (
     <div className="pop-anchor">
@@ -69,7 +73,7 @@ export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: 
         <dialog
           ref={panel}
           id={panelId}
-          className={PANEL_CLASS}
+          className={masthead ? `${PANEL_CLASS} st-held` : PANEL_CLASS}
           aria-labelledby={titleId}
           data-font={DEFAULTS.font}
         >

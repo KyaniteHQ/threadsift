@@ -1,31 +1,29 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { type PanelRefs, watchPopover, watchSheet } from "./panel-dom.ts";
-
-const FIRST_CHOICE = '.st-body input[type="radio"]:checked';
-
-const FIRST_CONTROL = ".st-body :is(a[href], button)";
-
-const KEYED = "[data-focus-key]";
-
-const BODY = ".st-body";
+import { watchPopover, watchSheet } from "./panel-dismissal.ts";
+import {
+  type Carry,
+  type CarryStore,
+  type PanelForm,
+  type PanelRefs,
+  showPanel,
+} from "./panel-dom.ts";
+import type { Squeeze } from "./panel-place.ts";
 
 type View = Readonly<{ open: boolean; refocusOpener: boolean }>;
 
 const CLOSED: View = { open: false, refocusOpener: false };
 
-interface Carry {
-  readonly focusKey: string | null;
-  readonly scrollTop: number;
-}
-
 const NO_CARRY: Carry = { focusKey: null, scrollTop: 0 };
-
-interface CarryStore {
-  readonly read: () => Carry;
-  readonly write: (carry: Carry) => void;
-}
 
 function newCarryStore(): CarryStore {
   let held = NO_CARRY;
@@ -114,53 +112,11 @@ export function useHeldPanelState(owner: string | null): PanelState {
     : { view: CLOSED, setView, carry: owned.carry };
 }
 
-function keyOf(element: Element | null): string | null {
-  return element?.closest<HTMLElement>(KEYED)?.dataset["focusKey"] ?? null;
-}
+function useShownAs(open: boolean, form: PanelForm, refs: PanelRefs, carry: CarryStore) {
+  const { modal, spot, masthead, squeeze } = form;
 
-function followInto(dialog: HTMLElement, carry: CarryStore, signal: AbortSignal): void {
-  dialog.addEventListener(
-    "focusin",
-    () => {
-      carry.write({ ...carry.read(), focusKey: keyOf(document.activeElement) });
-    },
-    { signal },
-  );
-
-  dialog.querySelector(BODY)?.addEventListener(
-    "scroll",
-    (event) => {
-      const { currentTarget } = event;
-
-      if (currentTarget instanceof Element) {
-        carry.write({ ...carry.read(), scrollTop: currentTarget.scrollTop });
-      }
-    },
-    { signal },
-  );
-}
-
-function restoreInto(dialog: HTMLElement, { focusKey, scrollTop }: Readonly<Carry>): void {
-  const body = dialog.querySelector(BODY);
-
-  if (body !== null) body.scrollTop = scrollTop;
-
-  const keyed = [...dialog.querySelectorAll<HTMLElement>(KEYED)].find(
-    (each) => each.dataset["focusKey"] === focusKey,
-  );
-
-  (
-    keyed ??
-    dialog.querySelector<HTMLElement>(FIRST_CHOICE) ??
-    dialog.querySelector<HTMLElement>(FIRST_CONTROL)
-  )?.focus({ preventScroll: true });
-}
-
-function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: CarryStore) {
   useLayoutEffect(() => {
-    const dialog = refs.panel.current;
-
-    if (!open || dialog === null) {
+    if (!open) {
       carry.write(NO_CARRY);
 
       return NOTHING;
@@ -168,24 +124,12 @@ function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: Carry
 
     const listeners = new AbortController();
 
-    if (modal) {
-      dialog.showModal();
-    } else {
-      dialog.show();
-    }
-
-    queueMicrotask(() => {
-      if (listeners.signal.aborted) return;
-
-      restoreInto(dialog, carry.read());
-      followInto(dialog, carry, listeners.signal);
-    });
+    showPanel(refs, { modal, spot, masthead, squeeze }, carry, listeners.signal);
 
     return () => {
       listeners.abort();
-      dialog.close();
     };
-  }, [open, modal, refs, carry]);
+  }, [open, modal, spot, masthead, squeeze, refs, carry]);
 }
 
 function useOpenerFocus({ open, refocusOpener }: View, refs: PanelRefs) {
@@ -215,7 +159,16 @@ function useDismissal(
   }, [open, modal, refs, close]);
 }
 
-export function usePanel(modal: boolean, { view, setView, carry }: Readonly<PanelState>) {
+export function usePanel(
+  narrow: boolean,
+  { view, setView, carry }: Readonly<PanelState>,
+  masthead?: RefObject<HTMLElement | null>,
+) {
+  const [spot, squeeze] = useState<Squeeze | null>(null);
+
+  if (spot !== null && (narrow || !view.open)) squeeze(null);
+
+  const modal = narrow || spot !== null;
   const opener = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
   const refs = useMemo(() => ({ opener, panel }), [opener, panel]);
@@ -227,7 +180,7 @@ export function usePanel(modal: boolean, { view, setView, carry }: Readonly<Pane
     [setView],
   );
 
-  useShownAs(view.open, modal, refs, carry);
+  useShownAs(view.open, { modal, spot, masthead, squeeze }, refs, carry);
   useOpenerFocus(view, refs);
   useDismissal(view.open, modal, refs, close);
 
@@ -247,5 +200,5 @@ export function usePanel(modal: boolean, { view, setView, carry }: Readonly<Pane
     close(false);
   }, [close]);
 
-  return { open: view.open, toggle, closeToOpener, dismiss, opener, panel };
+  return { open: view.open, modal, toggle, closeToOpener, dismiss, opener, panel };
 }

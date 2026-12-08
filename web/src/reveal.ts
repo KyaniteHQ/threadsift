@@ -16,22 +16,24 @@ function scrollingPane(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function revealInPane(element: HTMLElement): void {
-  const pane = scrollingPane(element);
-
-  if (pane === null) {
-    return;
-  }
-
+export function revealWithin(pane: HTMLElement, element: HTMLElement): void {
   const paneBox = pane.getBoundingClientRect();
   const box = element.getBoundingClientRect();
-  const top = paneBox.top + (pixelsOf(getComputedStyle(pane).scrollPaddingTop) ?? 0);
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(pane);
+  const top = paneBox.top + (pixelsOf(scrollPaddingTop) ?? 0);
+  const bottom = paneBox.bottom - (pixelsOf(scrollPaddingBottom) ?? 0);
 
   if (box.top < top) {
     pane.scrollTop -= Math.ceil(top - box.top);
-  } else if (box.bottom > paneBox.bottom) {
-    pane.scrollTop += Math.ceil(box.bottom - paneBox.bottom);
+  } else if (box.bottom > bottom) {
+    pane.scrollTop += Math.ceil(box.bottom - bottom);
   }
+}
+
+export function revealInPane(element: HTMLElement): void {
+  const pane = scrollingPane(element);
+
+  if (pane !== null) revealWithin(pane, element);
 }
 
 export function readerTitleOf(element: Element): HTMLElement | null {

@@ -45,11 +45,13 @@ export function OwnerMenu({
   compact,
   panel: state,
 }: Readonly<{ shell: Shell; compact: boolean; panel: PanelState }>) {
-  const modal = shell.look.narrow;
   const idBase = useId();
   const panelId = `${idBase}-menu`;
   const titleId = `${idBase}-title`;
-  const { open, toggle, closeToOpener, dismiss, opener, panel } = usePanel(modal, state);
+  const { open, modal, toggle, closeToOpener, dismiss, opener, panel } = usePanel(
+    shell.look.narrow,
+    state,
+  );
   const label = compact ? MENU_LABEL : INSTANCE_LABEL;
 
   return (

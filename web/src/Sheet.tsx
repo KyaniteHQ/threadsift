@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { useFieldAnnouncementsIn } from "./FieldAnnouncer.tsx";
 import { Icon } from "./Icon.tsx";
-import { watchDismissal } from "./panel-dom.ts";
+import { watchDismissal } from "./panel-dismissal.ts";
 import { NEXT_ITEM, PREVIOUS_ITEM } from "./reader-text.ts";
 import { attachHost } from "./surface-host.ts";
 import { useModalDialog } from "./use-modal-dialog.ts";
