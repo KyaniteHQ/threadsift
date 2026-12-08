@@ -74,11 +74,12 @@ export function Notice({
   text,
   action,
   label,
-}: Readonly<{ text: string | null; action: () => void; label: string }>) {
+  disabled = false,
+}: Readonly<{ text: string | null; action: () => void; label: string; disabled?: boolean }>) {
   return (
     <div className="noresults">
       {text === null ? null : <p>{text}</p>}
-      <button type="button" className="btn" onClick={action}>
+      <button type="button" className="btn" disabled={disabled} onClick={action}>
         {label}
       </button>
     </div>
@@ -183,6 +184,7 @@ interface ListBodyProps extends RowProps {
   readonly list: ListState;
   readonly clearAll: () => void;
   readonly clearLabel: string;
+  readonly clearable: boolean;
   readonly more: () => void;
 }
 
@@ -239,6 +241,7 @@ export const ListBody = memo(function ListBody({
   list,
   clearAll,
   clearLabel,
+  clearable,
   more,
   ...shared
 }: Readonly<ListBodyProps>) {
@@ -250,7 +253,7 @@ export const ListBody = memo(function ListBody({
   const exhausted = isEmptyResult(list.items.length, list.next);
 
   if (exhausted && list.counts.total > 0) {
-    return <Notice text={null} action={clearAll} label={clearLabel} />;
+    return <Notice text={null} action={clearAll} label={clearLabel} disabled={!clearable} />;
   }
 
   const guidance = demo || list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;

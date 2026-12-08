@@ -4,7 +4,7 @@ import type { FilterCounts } from "../../src/core/contract/filter-counts-contrac
 import type { ReadState, Source } from "../../src/core/contract/item-contract.ts";
 import { filled } from "./filled.ts";
 import { NamedSelect, RowGroup, Segments, type SegmentsKind, withAll } from "./FilterGroups.tsx";
-import { type Choice, type Filters, chosenCount, isSearching } from "./filters.ts";
+import { type Choice, type Filters, chosenCount } from "./filters.ts";
 import { Icon } from "./Icon.tsx";
 import {
   ALL_NAMED,
@@ -63,19 +63,16 @@ function FacetSegments<Key extends string>({
   );
 }
 
-function NamedRows({
-  facet,
-  bar,
-  counts,
-  filters,
-  choose,
-}: Readonly<{
-  facet: "topic" | "tag";
-  bar: boolean;
-  counts: PanelCounts;
-  filters: Filters;
-  choose: Choose;
-}>) {
+interface NamedRowsProps {
+  readonly facet: "topic" | "tag";
+  readonly bar: boolean;
+  readonly counts: PanelCounts;
+  readonly filters: Filters;
+  readonly searching: boolean;
+  readonly choose: Choose;
+}
+
+function NamedRows({ facet, bar, counts, filters, searching, choose }: Readonly<NamedRowsProps>) {
   const pick = useCallback(
     (value: string | null) => {
       choose({ facet, value });
@@ -90,7 +87,7 @@ function NamedRows({
       facet={facet}
       rows={rows}
       chosen={filters[facet]}
-      searching={isSearching(filters)}
+      searching={searching}
       pick={pick}
     />
   ) : (
@@ -98,10 +95,19 @@ function NamedRows({
       facet={facet}
       rows={rows}
       chosen={filters[facet]}
-      searching={isSearching(filters)}
+      searching={searching}
       startsOpen={facet === "topic"}
       pick={pick}
     />
+  );
+}
+
+function NamedFacets(props: Readonly<Omit<NamedRowsProps, "facet">>) {
+  return (
+    <>
+      <NamedRows facet="topic" {...props} />
+      <NamedRows facet="tag" {...props} />
+    </>
   );
 }
 
@@ -117,9 +123,36 @@ function ClearFilters({
   ) : null;
 }
 
+function ReadFacet({
+  counts,
+  chosen,
+  bar,
+  choose,
+}: Readonly<{
+  counts: PanelCounts["reads"];
+  chosen: ReadState | null;
+  bar: boolean;
+  choose: Choose;
+}>) {
+  if (counts === undefined) return null;
+
+  return (
+    <FacetSegments
+      facet="read"
+      kind={bar ? "chips" : "segments"}
+      counts={counts}
+      labels={READ_LABELS}
+      chosen={chosen}
+      choice={readChoice}
+      choose={choose}
+    />
+  );
+}
+
 function Panel({
   counts,
   filters,
+  searching,
   choose,
   clearChosen,
   hasRows,
@@ -128,6 +161,7 @@ function Panel({
 }: Readonly<{
   counts: PanelCounts;
   filters: Filters;
+  searching: boolean;
   choose: Choose;
   clearChosen: () => void;
   hasRows: boolean;
@@ -136,17 +170,7 @@ function Panel({
 }>) {
   return (
     <div id={id} className="fl-panel">
-      {counts.reads === undefined ? null : (
-        <FacetSegments
-          facet="read"
-          kind={bar ? "chips" : "segments"}
-          counts={counts.reads}
-          labels={READ_LABELS}
-          chosen={filters.read}
-          choice={readChoice}
-          choose={choose}
-        />
-      )}
+      <ReadFacet counts={counts.reads} chosen={filters.read} bar={bar} choose={choose} />
       <FacetSegments
         facet="source"
         kind={bar ? "chips" : "rows"}
@@ -156,8 +180,13 @@ function Panel({
         choice={sourceChoice}
         choose={choose}
       />
-      <NamedRows facet="topic" bar={bar} counts={counts} filters={filters} choose={choose} />
-      <NamedRows facet="tag" bar={bar} counts={counts} filters={filters} choose={choose} />
+      <NamedFacets
+        bar={bar}
+        counts={counts}
+        filters={filters}
+        searching={searching}
+        choose={choose}
+      />
       <ClearFilters filters={filters} hasRows={hasRows} clearChosen={clearChosen} />
     </div>
   );
@@ -186,6 +215,7 @@ function FilterToggle({
 export function FilterPane({
   counts,
   filters,
+  searching,
   collapsible,
   bar,
   choose,
@@ -194,6 +224,7 @@ export function FilterPane({
 }: Readonly<{
   counts: PanelCounts;
   filters: Filters;
+  searching: boolean;
   collapsible: boolean;
   bar: boolean;
   choose: Choose;
@@ -213,6 +244,7 @@ export function FilterPane({
         <Panel
           counts={counts}
           filters={filters}
+          searching={searching}
           choose={choose}
           clearChosen={clearChosen}
           hasRows={hasRows}

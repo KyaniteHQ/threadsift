@@ -13,7 +13,7 @@ import {
   saveLink,
 } from "./api.ts";
 import { useDemoMode } from "./database-context.ts";
-import { isFiltered, useFilters } from "./filters.ts";
+import { useFilters } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
 import { type Reads, useReads } from "./list-reads.ts";
 import {
@@ -48,7 +48,6 @@ export interface Writes {
 
 interface Upkeep {
   readonly reads: Reads;
-  readonly unfiltered: RefObject<boolean>;
   readonly latest: RefObject<ListState>;
 }
 
@@ -68,7 +67,7 @@ function usePolling(
   upkeep: Readonly<Upkeep>,
   onGone: (id: number) => void,
 ): void {
-  const { reads, unfiltered, latest } = upkeep;
+  const { reads, latest } = upkeep;
 
   const onRead = useCallback(
     (read: Readonly<Item>) => {
@@ -78,9 +77,9 @@ function usePolling(
         reads.reload();
       }
 
-      setList((current) => withRead(current, read, unfiltered.current));
+      setList((current) => withRead(current, read));
     },
-    [latest, reads, setList, unfiltered],
+    [latest, reads, setList],
   );
 
   const demo = useDemoMode();
@@ -105,19 +104,19 @@ function useSave(reads: Reads, setList: SetList) {
 }
 
 function useSetRead(setList: SetList, upkeep: Readonly<Upkeep>) {
-  const { reads, unfiltered } = upkeep;
+  const { reads } = upkeep;
 
   return useCallback(
     async (id: number, readState: ReadState): Promise<void> => {
       const answered = await putReadState(id, readState);
 
       flushSync(() => {
-        setList((current) => withReadState(current, id, answered.readState, unfiltered.current));
+        setList((current) => withReadState(current, id, answered.readState));
       });
 
       reads.reload();
     },
-    [reads, setList, unfiltered],
+    [reads, setList],
   );
 }
 
@@ -164,8 +163,7 @@ export function useLibrary() {
   const { filters, ...changes } = useFilters();
   const latest = useLatest(list);
   const reads = useReads(setList, filters, latest);
-  const unfiltered = useLatest(!isFiltered(filters));
-  const upkeep = { reads, unfiltered, latest };
+  const upkeep = { reads, latest };
   const save = useSave(reads, setList);
   const setRead = useSetRead(setList, upkeep);
   const progress = useKeepProgress(setList, upkeep);

@@ -12,6 +12,7 @@ function FilterSlot({
   counts,
   loading,
   filters,
+  searching,
   look,
   choose,
   clearChosen,
@@ -20,6 +21,7 @@ function FilterSlot({
   counts: FilterCounts | null;
   loading: boolean;
   filters: Filters;
+  searching: boolean;
   look: Look;
   choose: (choice: Choice) => void;
   clearChosen: () => void;
@@ -37,6 +39,7 @@ function FilterSlot({
       <FilterPane
         counts={counts}
         filters={filters}
+        searching={searching}
         collapsible={collapsible}
         bar={bar}
         choose={choose}
@@ -53,6 +56,7 @@ export function Sidebar({
   counts,
   loading,
   filters,
+  searching,
   choose,
   clearChosen,
   hasRows,
@@ -67,6 +71,7 @@ export function Sidebar({
   counts: FilterCounts | null;
   loading: boolean;
   filters: Filters;
+  searching: boolean;
   choose: (choice: Choice) => void;
   clearChosen: () => void;
   hasRows: boolean;
@@ -85,6 +90,7 @@ export function Sidebar({
         counts={counts}
         loading={loading}
         filters={filters}
+        searching={searching}
         look={look}
         choose={choose}
         clearChosen={clearChosen}

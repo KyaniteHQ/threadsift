@@ -38,7 +38,7 @@ export function HighlightsMain({ look, filtering, page }: HighlightsMainProps) {
     field.current?.focus();
   }, [clear]);
 
-  const head = state.status === "ready" ? highlightsHeadText(state.counts, filters) : "";
+  const head = state.status === "ready" ? highlightsHeadText(state.counts, state.query) : "";
 
   return (
     <main className="pg-col hp-col" aria-busy={state.status === "loading"}>
