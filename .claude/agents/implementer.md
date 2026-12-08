@@ -33,9 +33,9 @@ Run every command in the foreground. End your turn only once the report file exi
 
 ## Stop and report instead
 
-- The task needs a product decision that `docs/spec.md`, `docs/architecture/decisions-and-evidence.md`, `GLOSSARY.md` or the issue does not settle.
+- The task needs a product decision that `roadmap.md`, `PRODUCT.md`, `docs/architecture/decisions-and-evidence.md`, `GLOSSARY.md` or the issue does not settle.
 - A secret, an account or a live service the worktree cannot reach.
 - The same check fails twice for the same cause after two different fixes.
-- The task would edit `design/system/` values or the behaviour that `docs/spec.md` states.
+- The task would edit `design/system/` values, or change a behaviour that a test asserts or `GLOSSARY.md` defines and the task does not name.
 
 Name the question or blocker in the report, with the evidence, and leave the worktree as it is.

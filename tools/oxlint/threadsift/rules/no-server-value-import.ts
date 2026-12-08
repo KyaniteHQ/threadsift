@@ -59,7 +59,7 @@ export const noServerValueImportRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a value import in browser code whose chain of value imports reaches a module that imports server code: the bundler follows every value import and ships what it reaches (docs/agents/changing-code.md, Code).",
+        "Refuse a value import in browser code whose chain of value imports reaches a module that imports server code: the bundler follows every value import and ships what it reaches.",
     },
     messages: {
       reachesServer:

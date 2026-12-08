@@ -10,31 +10,24 @@ Use these exact terms in code, docs and issues.
 
 ## Where things live
 
+The docs hold only what the code, the tests, the config and `git log` cannot show: reasons, measurements, vendor behaviour, owner policy, hazards and gaps. Read the code for what the app does.
+
 | Need | Read |
 |---|---|
-| What v1 does today, one bullet per behaviour; a code change edits its bullets | `docs/spec.md` |
-| The route rules, and the reasons and measurements behind the product decisions | `docs/architecture/http-interfaces.md`, `docs/architecture/decisions-and-evidence.md` |
-| What is not fully built yet, and the file of each architecture section | `docs/architecture.md`, the index |
-| The tech stack | `docs/architecture/the-stack-at-a-glance.md` |
-| The module seams and the two install targets | `docs/architecture/one-codebase-two-install-targets.md` |
-| Where files go, and why; the tree under `src` (`src/core`, `src/features`, `src/http`), its import order and entries | `docs/architecture/repository-layout.md` |
-| The data model | `docs/architecture/data-model-outline.md` |
-| The testing approach | `docs/architecture/testing.md` |
-| Topic pages, the Index, Related Items, and the Log | `docs/wiki.md` |
-| The weekly Proposals, the Proposals page, Accept, Reject and Pins | `docs/proposals.md` |
-| Before writing, changing or deleting a test | `docs/testing.md` |
-| Before a layout shift sweep (the owner asks for each run) or a fix of a layout shift | `docs/architecture/testing.md`, Layout shift sweep |
-| Before changing a workflow, the gate, the live deploy or the live check | `docs/architecture/ci-releases-and-rollback.md` |
-| Before writing or changing code, config or scripts: official docs first, module design, no comments, state, repeated writes and deadlines, the finish checks | `docs/agents/changing-code.md`; the `implementer` agent (`.claude/agents/implementer.md`) runs it |
-| Before writing any text a user reads in the product (labels, messages, empty states) | `docs/agents/changing-code.md`, Interface text |
+| Why a choice was made, and the measurements behind it | `docs/architecture/decisions-and-evidence.md`, then the doc under `docs/architecture/` named after the area |
+| What is not built or not verified yet | `docs/architecture/open-items-and-unverified-claims.md` |
+| Before writing or changing code, config or scripts | `docs/agents/changing-code.md`; the `implementer` agent (`.claude/agents/implementer.md`) runs it |
+| Before writing any text a user reads in the product | `docs/agents/changing-code.md`, Interface text |
 | Before writing or changing a doc, the README, a commit message or a PR body | `docs/agents/changing-code.md`, Docs, commit messages and PR bodies |
+| Before reviewing a change | `docs/agents/changing-code.md`, Review |
+| Before writing, changing or deleting a test, and before a layout shift sweep (the owner asks for each run) | `docs/testing.md` |
+| Before changing a workflow, the gate, the live deploy or the live check | `docs/architecture/ci-releases-and-rollback.md` |
+| Where a new module goes, and when a port may exist | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
+| Topic pages, the Index, Related Items, the Log, the weekly Proposals and Pins | `docs/wiki.md` |
 | Before making the README screenshots again | `docs/architecture/development-environment.md`, README screenshots |
 | Before screen work: who the product is for, then the look, the components and the do's and don'ts every screen follows | `PRODUCT.md`, then `DESIGN.md` |
-| Before reviewing a change | `docs/agents/reviewing-code.md` |
 | Any colour, size, spacing, font or setting value | `design/system/tokens.css`, the one source for every value; `design/system/settings-table.ts` owns each setting's id, label, attribute and default |
 | How a screen behaves (reader bar fitting, comment folds, reading place, settings panel) | `design/prototype/`, served as its `README.md` (Viewing) shows |
-| Style blocks | `design/system/tokens.css`; `docs/design/styles.md` describes each Style and its Font |
-| Why a design choice was made | `docs/design/brand-direction.md` for the brand, `docs/design/claude-design-prompts.md` and `docs/design/reviews/round-7/` |
 
 ## Testing
 
@@ -46,7 +39,7 @@ Future work is the ordered list in [the roadmap](roadmap.md). An issue on `kyani
 
 ## Spending
 
-Workers AI bills the owner's Cloudflare account by use. A test, a smoke check, a workflow (the live check included), the gate and a comparison run never call it; in a comparison run ([Compare Providers](docs/guides/providers.md#compare-providers)) leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset, so its Workers AI row records `workers-ai-credentials-missing`. A proof run by hand on a scratch Worker Instance, outside every workflow, may call it after it reads the account's Neurons used that UTC day, and only while the day's use stays within the 10,000 Neurons that Cloudflare includes at no charge ([Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). Never save it as the Provider of the owner's own Instance.
+Workers AI bills the owner's Cloudflare account by use. A test, a smoke check, a workflow (the live check included), the gate and a comparison run never call it; in a comparison run ([Compare Providers](docs/testing.md#compare-providers)) leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset, so its Workers AI row records `workers-ai-credentials-missing`. A proof run by hand on a scratch Worker Instance, outside every workflow, may call it after it reads the account's Neurons used that UTC day, and only while the day's use stays within the 10,000 Neurons that Cloudflare includes at no charge ([Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). Never save it as the Provider of the owner's own Instance.
 
 The X API bills the owner's X developer account by use. A test, a smoke or live check, the gate and a comparison run never call it. A run by hand may call it for the `x-api:probe` task ([CI, releases and rollback](docs/architecture/ci-releases-and-rollback.md#x-api-probe)) or for a read, a post or a delete that a check needs. Before such a run starts, it states its cap, and its worst-case cost must fit what is left of the X API limit for the whole list in [the roadmap](roadmap.md) ("What waits for the owner's yes").
 

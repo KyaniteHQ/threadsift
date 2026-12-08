@@ -16,7 +16,6 @@
     "check:extension": "pnpm --filter threadsift-extension run check",
     "check:versions": "node tools/release.ts check",
     "check:faces": "node tools/check-font-faces.ts",
-    "docs:impact": "node tools/docs-impact.ts",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --format=agent",
     "lint:fix": "oxlint --fix --fix-suggestions",

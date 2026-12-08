@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 
 const REPOSITORY = join(import.meta.dirname, "..");
 
-const TOOL_FILES = ["doc-lines.ts", "doc-refs.ts", "docs-impact.ts", "check-core-layout.ts"];
+const TOOL_FILES = ["doc-lines.ts", "doc-refs.ts", "check-core-layout.ts"];
 
 const ENVIRONMENT = {
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))),
@@ -72,10 +72,6 @@ export class ToolRepository implements Disposable {
 
   write(files: Files): void {
     write(this.root, files);
-  }
-
-  move(from: string, to: string): void {
-    this.git("mv", from, to);
   }
 
   run(tool: string, ...args: readonly string[]) {

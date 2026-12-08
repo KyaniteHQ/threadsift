@@ -42,7 +42,7 @@ In the Reader, select a passage from the post text or a comment to keep it as a 
 
 ### Let the agent keep a wiki of the library
 
-As Items arrive, the agent writes an overview for each Topic page and picks up to five Related Items for each new Item. The Index lists the Topics, and the Log lists the published Digests, Topic overviews and accepted merges. Read how these parts fit together in the [library wiki guide](docs/wiki.md). Each week, the agent checks the library and may propose changes, such as merging two Tags. You choose which of those [Proposals](docs/proposals.md) to accept.
+As Items arrive, the agent writes an overview for each Topic page and picks up to five Related Items for each new Item. The Index lists the Topics, and the Log lists the published Digests, Topic overviews and accepted merges. Read how these parts fit together in the [library wiki guide](docs/wiki.md). Each week, the agent checks the library and may propose changes, such as merging two Tags. You choose which of those [Proposals](docs/wiki.md#proposals) to accept.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/topic-dark.webp">
@@ -51,7 +51,7 @@ As Items arrive, the agent writes an overview for each Topic page and picks up t
 
 ### Choose a look
 
-Settings has 3 [Styles](docs/design/styles.md) and 4 Themes: Light, Dark, Sepia and System, which follows your device. The screenshot shows the Topic page in Library and Workbench and the Reader in Broadsheet.
+Settings has 3 Styles and 4 Themes: Light, Dark, Sepia and System, which follows your device. The screenshot shows the Topic page in Library and Workbench and the Reader in Broadsheet.
 
 | Library · Light | Broadsheet · Sepia | Workbench · Dark |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ You need a GitHub account, `openssl`, and a Cloudflare account on the Workers Pa
 5. Run `openssl rand -hex 16` and paste the result into `SETUP_CODE`.
 6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the build finishes, open the Worker URL. Enter the setup code on the setup page and choose an owner password.
 
-See the guide for the [full deploy steps](docs/guides/self-hosting.md#deploy-with-the-cloudflare-button), [update setup](docs/guides/self-hosting.md#update-a-cloudflare-copy), and [expired GitHub authorization fix](docs/guides/self-hosting.md#fix-an-expired-github-authorization).
+See the guide for [notes on the deploy button](docs/guides/self-hosting.md#deploy-with-the-cloudflare-button), [update setup](docs/guides/self-hosting.md#update-a-cloudflare-copy), and [expired GitHub authorization fix](docs/guides/self-hosting.md#fix-an-expired-github-authorization).
 
 ### Try it on your machine
 
@@ -127,15 +127,14 @@ The Instance responds only on this machine, over plain HTTP. To reach it from ot
 
 ## Status
 
-The [architecture status table](docs/architecture.md) lists the parts still in development.
+The [roadmap](roadmap.md) lists the work before the first release, and [Open items and unverified claims](docs/architecture/open-items-and-unverified-claims.md) lists what is not built or not verified yet.
 
 ## Find your way around
 
-- [The v1 spec](docs/spec.md): what v1 does today.
-- [The architecture](docs/architecture.md): what it is built with and where each part runs.
+- [Decisions and evidence](docs/architecture/decisions-and-evidence.md): why Threadsift is built the way it is, with the measurements behind each choice.
 - [The glossary](GLOSSARY.md): the words the project uses, such as Item, Digest and Provider.
 - [The guides](docs/guides/): the guides for running and setting up an Instance.
-- [The design folder](design/) and [the design docs](docs/design/): the prototype, the design system, the design prompts and the Style list.
+- [The design folder](design/) and [the design system](DESIGN.md): the prototype, the tokens, and the look and components every screen follows.
 
 ## License
 
