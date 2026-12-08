@@ -17,6 +17,7 @@ export function Masthead({
   const shell = useShell();
   const { look, screen, place, path } = shell;
   const bar = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const compact = useCompactMasthead(bar, look.narrow);
   const panels = useMastheadPanels(inert ? null : screen);
 
@@ -25,8 +26,8 @@ export function Masthead({
       <div ref={bar} className="mh-row" data-compact={compact || undefined}>
         <MastheadBrand home={place === "library"} />
         <PrimaryNav place={place} path={path} className="mh-nav" />
-        <div className="mh-end">
-          <LookPanel look={look} panel={panels.look} />
+        <div ref={end} className="mh-end">
+          <LookPanel look={look} panel={panels.look} masthead={end} />
           {!demo || compact ? (
             <OwnerMenu shell={shell} compact={compact} panel={panels.menu} />
           ) : null}

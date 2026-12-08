@@ -35,8 +35,10 @@
    inline style on .it-share and .rd-share), --dot-room (the room a row's kept strip
    keeps above and below its line for the read mark's hit area, set on
    .it-strip), --fade-to (the colour a sideways-scrolling box fades into,
-   set on its wrapper) and --pop-room (the height a Highlight popover may
-   take, set on .hl-pop by script) and, on a List pane's resize handle (.split),
+   set on its wrapper), --pop-room (the height a Highlight popover may
+   take, set on .hl-pop by script), --pop-end (how far in from the masthead's
+   end the Look panel opened from the masthead starts, set on that panel by
+   script; until then it has its default) and, on a List pane's resize handle (.split),
    --split-back and --split-ahead (how far its hit area reaches back over the pane
    before the divider and ahead over the pane after it), --split-x (where the divider
    sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
@@ -105,7 +107,7 @@
 
 :root {
   --t-label: max(var(--t-floor-ui), 0.75rem); --t-meta: max(var(--t-floor-ui), 0.8125rem); --t-code: max(var(--t-floor-ui), 0.875rem); --t-h2: max(1.25rem, calc(var(--t-floor) / var(--post-h-cap))); --post-h-cap: 0.95; --rd-title-min: 1.12; --t-read-base: 1.0625rem; --t-floor: 16px; --t-floor-ui: 12px;
-  --lh-display: 1.15; --lh-title: 1.25; --lh-label: 1.4; --lh-ui: 1.45; --lh-text: 1.5; --lh-read: 1.6; --lh-code: 1.5;
+  --lh-display: 1.15; --lh-title: 1.25; --lh-label: 1.4; --lh-ui: 1.45; --lh-text: 1.5; --lh-read: 1.6; --lh-code: 1.5; --lh-tile: 1.5rem;
   --ls-label: 0.06em;                 /* uppercase labels */
   --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 750; --brand-ls: -0.045em; --brand-rule: 0.12em; --brand-width: calc(115.75em / 24);
   --look-mark-w: 600; --look-mark-ls: -0.015em;
@@ -117,7 +119,9 @@
   --avatar: 40px;
   --strip-share: 0.65;
   --pop-w: 25rem;
+  --pop-end: 0px;
   --sample-h: 12rem;
+  --hw-plain: 1px;
   --menu-w: 17rem;
   --dlg-w: 26rem;                     /* a confirmation dialog, such as Delete */
   --sel-w: 8rem;
@@ -158,11 +162,11 @@
 /* plain: library */
 :root, .app, [data-style] {
   --nh: 180; --nc: 0.005;
-  --r1: 2px; --r2: 2px; --r3: 2px; --r4: 2px; --hw: 1px;
+  --r1: 2px; --r2: 2px; --r3: 2px; --r4: 2px; --hw: var(--hw-plain);
   --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
   --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
-  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface); --seg-pull: 0px;
+  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface); --seg-pull: calc(var(--hw-plain) - var(--hw));
   --seg-on: var(--acc); --seg-on-fg: var(--on-acc); --seg-on-press: var(--acc); --seg-on-ring: inset 0 0 0 1px var(--on-acc);
   --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
 }
@@ -368,7 +372,7 @@
 
 /* Styles -------------------------------------------------------------- */
 [data-style="broadsheet"] {
-  --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px; --seg-pull: -1px;
+  --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px;
   --shadow: none; --shadow-lg: none;
 }
 [data-style="workbench"] { --nc: 0; }

@@ -1,7 +1,8 @@
-import { type RefObject, useId } from "react";
+import { type RefObject, useId, useLayoutEffect } from "react";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
-import { PANEL_CLASS } from "./panel-dom.ts";
+import { NOTHING } from "../../src/core/contract/nothing.ts";
+import { PANEL_CLASS, type PanelRefs } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
 import { SettingsRows } from "./SettingsRows.tsx";
 import { LOOK_MARK, LOOK_SETTINGS_LABEL, RESET_LABEL, RESET_NOTE } from "./text.ts";
@@ -55,12 +56,40 @@ function Footer({ noteId, reset }: Readonly<{ noteId: string; reset: () => void 
   );
 }
 
-export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: PanelState }>) {
+function useHeldPlace(
+  held: boolean,
+  { opener, panel }: PanelRefs,
+  masthead: RefObject<HTMLDivElement | null> | undefined,
+) {
+  useLayoutEffect(() => {
+    const dialog = panel.current;
+    const button = opener.current;
+    const box = masthead?.current;
+
+    if (!held || dialog === null || button === null || !box) return NOTHING;
+
+    const end = box.getBoundingClientRect().right - button.getBoundingClientRect().right;
+
+    dialog.style.setProperty("--pop-end", `${String(end)}px`);
+
+    return () => {
+      dialog.style.removeProperty("--pop-end");
+    };
+  }, [held, opener, panel, masthead]);
+}
+
+export function LookPanel({
+  look,
+  panel: state,
+  masthead,
+}: Readonly<{ look: Look; panel: PanelState; masthead?: RefObject<HTMLDivElement | null> }>) {
   const { settings, themeNote, fontPick, narrow: modal, pick: choose, reset } = look;
   const idBase = useId();
   const panelId = `${idBase}-panel`;
   const titleId = `${idBase}-title`;
   const { open, toggle, closeToOpener, opener, panel } = usePanel(modal, state);
+
+  useHeldPlace(open && !modal, { opener, panel }, masthead);
 
   return (
     <div className="pop-anchor">
@@ -69,7 +98,7 @@ export function LookPanel({ look, panel: state }: Readonly<{ look: Look; panel: 
         <dialog
           ref={panel}
           id={panelId}
-          className={PANEL_CLASS}
+          className={masthead ? `${PANEL_CLASS} st-held` : PANEL_CLASS}
           aria-labelledby={titleId}
           data-font={DEFAULTS.font}
         >

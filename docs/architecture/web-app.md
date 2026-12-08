@@ -84,9 +84,44 @@ The Look panel and the Instance menu are each a `<dialog>` inside the app root a
 
 - Choice groups. Each single-choice group is a `radiogroup` of native radio inputs, each inside a `<label>` drawn as a segment, swatch or Style tile. The browser then gives each group one Tab stop and arrow-key choice, and the label shows the focus ring through `:has(:focus-visible)`.
 - Form. From 760px the panel is a non-modal popover (`show()`). Under 760px it is a modal sheet (`showModal()`), because the browser then makes the rest of the page inert and puts the panel in the top layer above `::backdrop`.
-- Place. A Font or a Style changes the width of the Instance button, which moves the Look button. A masthead popover anchored to its button would move with it. The popover is therefore positioned from the masthead's end, which no setting moves, and `holdPlace` measures the distance from that end to the button once, when the popover opens. Until it closes, the popover can sit a few pixels off its button.
-- Room. The Style tiles and the sample sit above the Font select, so their height must not follow the settings. A tile's letter has the line height `--s5` at every Text size and Density. The sample is at least `--sample-h` (12rem) tall. In Chromium with a 16px root font, its content measured 136 to 192px over every Style, Font, Text size, Text width and Density in windows 320 to 1680px wide. With a 12px or a 20px root font, some settings outgrow the 12rem. The sample then grows instead of spilling over the controls (`flex: none`), and the Font select moves with it. A segmented control takes the extra width of Broadsheet's hairline out of its margin. A full-page Reader and a Sheet have no masthead whose hairline would make up for the one of the Reader bar, so their popover is placed from the outer edge of the bar.
 - Open state. The panel keeps its open state, its focused control (`data-focus-key`) and the body's scroll position when the Reader place changes (the List crossing 760px or the Grid crossing 1080px), so it stays open and shows again in the other form. `ReaderPane` holds that state (`useHeldPanelState`) above the subtree it swaps, because each Reader place mounts its own Look panel. On a Grid resize the panel restores the focused control and scroll position after the Reader dialog changes presentation. The Reader's title does not take focus while the panel holds it (`panelHoldsFocus`).
+- Place. A Font or a Style changes the width of the Instance button, which moves the Look button. A masthead popover anchored to its button would move with it. The Look panel opened from the masthead is therefore positioned from the masthead's end, which no setting moves, and `useHeldPlace` measures the distance from that end to the Aa button once, when the popover opens (`--pop-end`). The Instance menu and the Reader bar popovers keep their places in CSS. Until the held popover closes, it can sit off Aa: by up to 14px in 560 Font picks at 760 to 1100px with a 16px root font. With a larger root font, a Font can also switch the masthead between its links and its Menu button while the popover holds. Aa then ends 76px (20px root, 772px wide), 88px (24px, 865px) or 100px (28px, 960px) to one side of the popover's end, in either direction of the switch. At 28px the popover also moves 0.5px up or down with the row's height.
+- Focus in a shorter panel. The lower controls sit below the scroll area's edge in a short window, so a resize, a zoom or a change between popover and sheet can hide the focused control. `keepFocusShown` scrolls the panel body to it when the body changes size and when a new form restores focus. A position that already shows it stays. On a resize, a control that the owner had scrolled out of view stays out of view.
+- Room. The Style tiles and the sample sit above the Font select, so their height must not follow the settings. A tile's letter has the line height `--lh-tile` at every Text size and Density. The sample is at least `--sample-h` (12rem) tall, and `flex: none` lets it grow past that instead of shrinking under its text. A segmented control takes the extra width of Broadsheet's hairline out of its margin (`--seg-pull`). A full-page Reader and a Sheet have no masthead whose hairline would make up for the one of the Reader bar, so their popover is placed from the outer edge of the bar.
+
+The 12rem room is sized for a 16px root font. In windows 320, 360, 430, 600, 759, 800 and 1680px wide, over every Style, Font, Text size, Text width and Density, the sample's own content measured 136 to 192px in Chromium and WebKit, so the Font select holds still. In Firefox the tallest setting passes the room by 0.08px at 320 and 360px. A shorter sample leaves up to 56px empty under its text.
+
+At other root fonts some settings outgrow the room, and the select moves with them. Chromium measured these largest moves over the same settings:
+
+| Root font | Window width | The select moves by up to | Without the room |
+| --- | --- | --- | --- |
+| 12px | 320px | 15px | 24px |
+| 12px | 360 to 759px | 0px | 6px |
+| 12px | 800 and 1680px | 15px | 24px |
+| 20px | 320px | 59px | 127px |
+| 20px | 360px | 29px | 115px |
+| 20px | 430 to 1680px | 0px | 46 to 76px |
+
+More room would cost more space at the default: 20px needs about 15rem, which leaves about 100px empty under a short sample at 16px.
+
+To measure the content's range again, open the Look panel, pick each Font once so that its faces load, and run this in the browser console. Reload afterwards.
+
+```js
+const app = document.querySelector(".app");
+const sample = document.querySelector(".st-sample");
+const heights = [];
+sample.style.minBlockSize = "auto";
+for (const style of ["library", "broadsheet", "workbench"])
+  for (const font of ["library", "broadsheet", "workbench", "atkinson"])
+    for (const size of ["small", "medium", "large"])
+      for (const width of ["narrow", "medium", "wide"])
+        for (const density of ["compact", "comfortable"]) {
+          Object.assign(app.dataset, { style, font, size, width, density });
+          sample.dataset.font = font;
+          heights.push(sample.getBoundingClientRect().height);
+        }
+[Math.min(...heights), Math.max(...heights)];
+```
 
 ### Fonts
 

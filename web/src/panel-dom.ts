@@ -1,5 +1,7 @@
 import type { RefObject } from "react";
 
+import { revealInPane } from "./reveal.ts";
+
 export type PanelRefs = Readonly<{
   opener: RefObject<HTMLButtonElement | null>;
   panel: RefObject<HTMLDialogElement | null>;
@@ -11,6 +13,51 @@ export const PANEL_SELECTOR = `dialog.${PANEL_CLASS}`;
 
 export function panelHoldsFocus(): boolean {
   return document.activeElement?.closest(PANEL_SELECTOR) instanceof Element;
+}
+
+const SUBPIXEL = 0.5;
+
+function clippedFocus(body: HTMLElement): HTMLElement | null {
+  const focused = document.activeElement;
+
+  if (!(focused instanceof HTMLElement) || !body.contains(focused)) return null;
+
+  const control = focused.closest("label") ?? focused;
+  const room = body.getBoundingClientRect();
+  const box = control.getBoundingClientRect();
+  const clipped = box.top < room.top - SUBPIXEL || box.bottom > room.bottom + SUBPIXEL;
+
+  return clipped ? control : null;
+}
+
+export function keepFocusShown(body: HTMLElement, signal: AbortSignal): void {
+  let shown = true;
+
+  const reveal = (): void => {
+    const control = clippedFocus(body);
+
+    if (control !== null) revealInPane(control);
+  };
+
+  const note = (): void => {
+    shown = clippedFocus(body) === null;
+  };
+
+  const resizes = new ResizeObserver(() => {
+    if (shown) reveal();
+
+    note();
+  });
+
+  reveal();
+  body.addEventListener("scroll", note, { signal });
+  body.addEventListener("focusin", note, { signal });
+
+  signal.addEventListener("abort", () => {
+    resizes.disconnect();
+  });
+
+  resizes.observe(body);
 }
 
 function isOutside(refs: PanelRefs, target: EventTarget | null): boolean {
