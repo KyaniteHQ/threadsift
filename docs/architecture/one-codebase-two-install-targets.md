@@ -53,7 +53,9 @@ The Fontsource packages are development dependencies, because Vite copies the fo
 
 ### The data volume
 
-The image uses the npm package of Claude Code, which installs the same native binary, because Anthropic's native installer would need its own folders in the volume ([setup](https://code.claude.com/docs/en/setup)).
+One volume at `/data` holds the database, the files, and each CLI's install folder and login. The `node` user owns the volume, so an operator installs a CLI without root. `/app/.data` is a link to `/data`, so an empty `DATA_DIR` still lands in the volume.
+
+Operators install Claude Code with its npm package, which installs the same native binary, because Anthropic's native installer would need its own folders in the volume ([setup](https://code.claude.com/docs/en/setup)).
 
 ### AI CLIs
 

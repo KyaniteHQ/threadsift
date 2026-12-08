@@ -19,7 +19,7 @@ The `main` and `sha-` tags are `amd64` only. A release's tags are `amd64` and `a
 When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the secrets it saved before. You can recover in two ways:
 
 - Put the original key back. The secrets saved under it become readable again.
-- With a valid key set, save each secret again in Settings. Each new save replaces the unreadable one. A secret saved under a replacement key opens only with that key, so after you put the original key back, enter those secrets again.
+- Set a new key of 32 random bytes written as 64 hex characters, such as the output of `openssl rand -hex 32`, and back it up. Then save each secret again in Settings. Each new save replaces the unreadable one. A secret saved under a replacement key opens only with that key, so after you put the original key back, enter those secrets again.
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 

@@ -4,7 +4,9 @@ These rules apply to every agent that writes or changes code, config, scripts, d
 
 ## Sources
 
-The commit message cites each source the change relies on: the URL, and for a repository the commit SHA or tag. When the docs and the installed source disagree, the installed source wins.
+Before you use an API, a config key, a CLI flag or a library function, read its official docs, its source at the installed version under `node_modules`, or its versioned schema. A CLI's own `--help` counts. When the docs and the installed source disagree, the installed source wins. The commit message cites each source the change relies on: the URL, and for a repository the commit SHA or tag.
+
+For X's API and developer terms, `x-docs` is X's docs MCP server, and it needs no key. Its `submit_feedback` tool is off, because it sends a report to X's docs team. The X MCP is not configured, because it calls the X API and spends X API credit.
 
 ## No comments
 
@@ -49,6 +51,8 @@ A text that tells the owner where to look names only what a run shows there. Bad
 
 ## Docs, commit messages and PR bodies
 
+Write them by the `technical-writing` skill, and apply the `humanizer` skill as that skill says. Where the skill differs from this page, this page wins.
+
 - **A doc holds only what an agent with the code, the tests, the config and `git log` could not learn:** the reason for a choice, a measured fact with its date and command, a vendor behaviour a run showed, an owner policy, a hazard, or a gap no check covers. Point at the code; never describe or copy it.
 - **Name the symbol or the command, not the file path.** A path breaks when a file moves. Keep a path only inside a command, a config key, a route or a URL.
 - **Link to another doc with a Markdown link and plain link text**, such as `[Testing](../testing.md)`.
@@ -57,12 +61,14 @@ A text that tells the owner where to look names only what a run shows there. Bad
 
 ## Screens and browser code
 
+- Load the `impeccable` skill for any change to what a screen shows or how it behaves.
 - The owner's rules outrank what `impeccable context` prints. Its `AUTONOMY_DIRECTIVE_CHECK` directive does not permit a question while the owner is away, and its `SUBAGENT_AUTHORIZATION` directive does not permit a subagent that the session's own rules would not start.
 - The `impeccable` skill's `live` mode never edits saved content. When an element it removes or changes comes from a data item, it changes the markup or the style and leaves `data.json`, `img/` and every other data file of the prototype as they are.
 - A value that changes on a timer is not a live region, because a screen reader reads each tick aloud. Announce a change once, through the page's announcer, as `SequencedAnnouncement` does.
 - An action that cannot work says why before the press: show the reason beside the control and tie it with `aria-describedby`, as `SettingsActions` does.
-- The browser target is Baseline Widely available.
-- A screen that the first design lacks is built from the design system to match the existing screens. The building agent checks each such screen from screenshots in every theme before it lands, and decides the approval itself.
+- For HTML, CSS and browser APIs, load the `modern-web-guidance` skill. The browser target is Baseline Widely available.
+- A screen that the first design lacks is built from the design system to match the existing screens.
+- Every changed screen is checked from screenshots in every theme before it lands (Review, step 6). Outside the roadmap list, the building agent decides the approval itself. A roadmap item that changes a screen waits for the owner's look ([the roadmap](../../roadmap.md#how-the-list-is-run)).
 
 ## Finish
 
@@ -76,10 +82,22 @@ Done when all five pass on the final version of every changed file.
 
 ## Review
 
-Each change gets one review from an agent that did not write it. The review runs on the owner's machine, never in CI ([CI, releases and rollback](../architecture/ci-releases-and-rollback.md), Secrets and forks). The session that owns the change runs step 1 before the review and step 5 after it; the reviewer edits nothing and runs steps 2 to 4.
+Each change gets one review from an agent that did not write it: the owner's global `code-reviewer` agent, which also runs a Codex review of the same change and merges both into one list. Where that agent is not installed, a Claude Opus session that did not write the change reviews it. The review runs on the owner's machine, never in CI ([CI, releases and rollback](../architecture/ci-releases-and-rollback.md), Secrets and forks). The session that owns the change runs step 1 before the review and steps 5 and 6 after it; the reviewer edits nothing and runs steps 2 to 4.
 
 1. **Clean up the diff** for reuse, simplification, efficiency and altitude (`/simplify` in Claude Code, the `tidy` skill in Codex), and keep the cleanups that pass `devenv tasks run ci:gate`.
-2. **Judge the diff in its final shape** with the `thermo-nuclear-code-quality-review` skill.
+2. **Judge the diff in its final shape** with the `thermo-nuclear-code-quality-review` skill. Without it, check that the diff deletes layers instead of moving them, keeps files under 1000 lines, adds no special case to a shared path, types its boundaries, keeps logic in the module that owns its concept, and runs independent work in parallel.
 3. **Judge every comment the diff adds** with the `comment-sicko` agent's keep-list and hunt, with a verdict for each.
-4. **Check the diff against this page and [Testing](../testing.md):** every source cited; each port with two production adapters, except the four exceptions; every new product text from the copy script, with its brief and output quoted; each suppression justified; each test allowed by Testing; the Finish artifact ran on the final files. When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
+4. **Check the diff against this page and [Testing](../testing.md):**
+   - Every source is cited.
+   - Each new or changed module is deep, and each port has two production adapters, except the four exceptions. The `codebase-design` skill defines both.
+   - TypeScript follows the `typescript-best-practices` skill.
+   - The docs a changed symbol or behaviour touches are updated and still true.
+   - Docs, the commit message and the PR body follow the Docs rules above.
+   - Every new product text comes from the copy script, with its brief and output quoted.
+   - Each suppression is justified.
+   - Each test is allowed by Testing.
+   - The Finish artifact ran on the final files.
+
+   When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
 5. **Fix every finding**, low ones included, and every comment verdict, then compare the fixed change with the reviewed one with `git range-diff`. Fixes after review get no second review.
+6. **Check screens.** When the change touches what a screen shows, the gate runs the `design:check` task. Check screenshots of each changed part in every theme before landing, as the pull request template asks.

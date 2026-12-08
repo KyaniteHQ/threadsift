@@ -72,6 +72,8 @@ A Grok Bot Digest skips the catalog guard at its first answer, because every req
 
 The container runs 4 jobs at once, and two fills side by side would double the request rate of the owner's Reddit account. The account step of a Reddit fetch is therefore a queue in the database, and one fill runs at a time, oldest job first. A waiting job checks for its turn about once every 5 minutes and does not poll.
 
+Closing or deleting the job of a fill that is running does not free the turn. The turn stays held until `busy_until` runs out, at most the fill deadline plus the claim margin after the fill took it.
+
 ## The weekly claims
 
 The Topic check has a claim row and a batch of its own, apart from the Tag check. The job insert decides with `changes() > 0` right after its own claim, and a second insert after the Tag claim would read the first insert's count.

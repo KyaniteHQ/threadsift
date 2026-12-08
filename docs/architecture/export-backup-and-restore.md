@@ -12,7 +12,8 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 
 - `database_identity` gets a new value when a Restore finishes, so the web app drops the browser entries it kept for the ids of the earlier library.
 - A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the migration that renamed the thread tables still holds `t1_` ids.
-- A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
+- A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
+- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
 - The Export reads the tables in slices, so a `proposals` row and its subject row can land in the zip apart. Restore drops a subject row with no parent, and its finishing slice deletes each `proposals` row left with no subject (`proposalsWithoutSubject`).
 
 ## Export

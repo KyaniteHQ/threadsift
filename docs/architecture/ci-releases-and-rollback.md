@@ -17,6 +17,8 @@ The hosted runs on 2026-11-21 measured these wall times, in seconds. The core te
 | [44934357522](https://github.com/KyaniteHQ/threadsift/actions/runs/44934357522) | 139 | 61.4 | 159 | 100 |
 | [44934665337](https://github.com/KyaniteHQ/threadsift/actions/runs/44934665337) | 167 | 91.4 | 198 | 109 |
 
+On 2026-11-21, Playwright reported 1.1 minutes in each of two local runs of `devenv tasks run smoke:container`. Both runs used the same 5 s job-loop poll.
+
 ## Setup action and caches
 
 - Corepack. The devenv shell uses the unmodified `pkgs.corepack`, because `cache.nixos.org` holds it, so cold runners skip its build and install checks.
@@ -31,7 +33,7 @@ The hosted runs on 2026-11-21 measured these wall times, in seconds. The core te
 
 ## Nix input downloads
 
-A cold runner downloads each locked GitHub input as a tarball from `api.github.com`, and these downloads can meet HTTP 429. The setup action caches `~/.cache/nix`, so a warm runner makes none.
+A cold runner downloads each locked GitHub input as a tarball from `api.github.com`, and these downloads can meet HTTP 429. The setup action caches `~/.cache/nix`, Nix's tarball and fetcher caches (about 108 MB compressed), so a warm runner makes none.
 
 - The 429 is not the hourly quota. The workflow token's `GET /rate_limit` read a `limit` of 5000 with 54 used (2026-11-08), and [another author](https://www.d12frosted.io/posts/2026-06-29-chasing-a-github-429) got the same 429 with 0 of 5000 used. The cause is probably GitHub's anti-abuse limit on the addresses that runners share. This is an inference, because GitHub shows no counter for it.
 - A cache made by a pull request run is visible only to that pull request's merge-ref runs, and a run on any branch restores the default branch's caches ([GitHub dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)).
@@ -47,7 +49,7 @@ A cold runner downloads each locked GitHub input as a tarball from `api.github.c
 - Renovate is the one update bot. Dependabot's own version and security pull requests stay off in the repository settings, because both bots would open a pull request for the same bump.
 - When Renovate bumps pnpm, `updateArtifacts` of its npm manager rewrites the `+sha512.<hex>` hash in `packageManager` from the registry's integrity for the new version. The container build checks that hash.
 - Renovate's security pull requests skip the 3-day wait. A fix younger than 3 days still fails pnpm's install, so that pull request also adds the package to `minimumReleaseAgeExclude` in the pnpm workspace settings. The entry does nothing once its version is 3 days old, so the next pull request that touches the package removes it.
-- Renovate's `nix` manager reads only `flake.nix` and `flake.lock`, and Renovate has no devenv manager, so `devenv.lock` moves by hand:
+- Renovate's `nix` manager reads only `flake.nix` and `flake.lock`, and Renovate has no devenv manager, so `devenv.lock` moves by hand. The `devenv` CLI that the CI workflows install comes from the `nixpkgs` input that `devenv.lock` pins, so the CLI version moves with the lock too:
   1. Run `devenv update`.
   2. Set `@playwright/test` to the version of the new `playwright-driver`.
   3. Run the gate and both smoke targets (`devenv tasks run ci:gate`, `devenv tasks run smoke:worker`, `devenv tasks run smoke:container`).
@@ -81,11 +83,11 @@ Setup for a repository that uses this workflow:
 
 ### A migration that copies a table
 
-The migration that renamed the thread tables copies `reddit_comments` into `thread_comments` and drops the old table at its end, so the database holds two copies of every comment until the file commits. A rename in place (`ALTER TABLE ... RENAME TO`) would avoid the copy, but it keeps the old CHECK constraint names, such as `reddit_threads_source_check`, so the schema would differ from a database built fresh from the migrations ([SQLite ALTER TABLE](https://www.sqlite.org/lang_altertable.html)).
+A migration that copies a table, such as the thread-table migration that copies `reddit_comments` into `thread_comments`, drops the old table at its end, so the database holds two copies of every row until the file commits. A rename in place (`ALTER TABLE ... RENAME TO`) would avoid the copy, but it keeps the old CHECK constraint names, such as `reddit_threads_source_check`, so the schema would differ from a database built fresh from the migrations ([SQLite ALTER TABLE](https://www.sqlite.org/lang_altertable.html)).
 
 - Room. A migration that copies a table needs free room of about the size of that table with its indexes. In a local run with 500,000 comments, those took 224 MB, 1.3 times the bytes that `sum(length(body))` counts, and the database file grew from 224 MB to 445 MB on `node:sqlite` and on local D1. A D1 database holds at most 10 GB on Workers Paid and 500 MB on Free ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)), so the size that `wrangler d1 info threadsift-live` reports plus the size of the copied table must stay below the plan's limit. A container needs the same free room on the volume of its database.
 - Time. D1 gives a query 30 seconds, and its docs say that a query that changes hundreds of thousands of rows will exceed its limits ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). Local D1 applied the file to the same 500,000 comments in about 6 s, against about 2 s for a run with nothing to apply.
-- Ids that collide. The thread-table migration removes `t1_` from each comment id, and the unique index `thread_comments_id` refuses two comments of one Item and generation that end with the same id, such as `t1_ab` and `ab`. The app never writes both forms, so only a hand-built Restore can hold them. A collision stops the migration and leaves the database as it was: the deploy stops before `wrangler deploy`, and the container exits at every start until the rows are fixed with the previous image running. Before a database that has not applied the migration updates, list the colliding ids:
+- Ids that collide. On a database that has not applied it, the thread-table migration removes `t1_` from each comment id, and the unique index `thread_comments_id` refuses two comments of one Item and generation that end with the same id, such as `t1_ab` and `ab`. The app never writes both forms, so only a hand-built Restore can hold them. A collision stops the migration and leaves the database as it was: the deploy stops before `wrangler deploy`, and the container exits at every start until the rows are fixed with the previous image running. Before a database that has not applied the migration updates, list the colliding ids:
 
   ```sh
   pnpm exec wrangler d1 execute DB --env live --remote --command "select item_id, generation, group_concat(id) as ids from reddit_comments group by item_id, generation, case when id glob '[tT]1_[A-Za-z0-9]*' and substr(id, 4) not glob '*[^A-Za-z0-9]*' and length(id) <= 32 then substr(id, 4) else id end having count(*) > 1"
@@ -103,7 +105,7 @@ The migration that renamed the thread tables copies `reddit_comments` into `thre
 
 ### The reason of a failed Digest
 
-- **Why `digest_failed` stays.** Migration 0024 adds `items.digest_failure` and keeps `digest_failed`, which no release reads. A first version of the migration dropped the column. A probe of the previous release on a database with that version applied answered 500 for the Item list, the Reader read and the Item status with no job open, because that release selects the column on every read. The same probe with the column kept answered 200 for the three routes.
+- **Why `digest_failed` stays.** Migration 0024 adds `items.digest_failure` and keeps `digest_failed`, which the current build does not read, because the release before 0024 selects that column on every read. A probe of that release on a database without the column answered 500 for the Item list, the Reader read and the Item status with no job open. With the column kept, the probe answered 200 for the three routes.
 - **Pending: drop `digest_failed`.** A later migration drops `items.digest_failed` and removes `digest_failed` from `leftOut` of `BACKUP_TABLES.items`. Write it in a release after every Worker and every Export that names the column is gone: the lowest build that still reads it is the one that shipped before migration 0024.
 - **Rollback.** The rollback file sets `digest_failed` on every Item from its reason, because the new build never writes `digest_failed`, so an Item flagged before 0024 whose Digest later succeeded still holds 1.
 
@@ -115,9 +117,9 @@ The migration that renamed the thread tables copies `reddit_comments` into `thre
 
 ## Live check
 
-- The Worker run saves no Provider: each Paste carries a caller-sent Digest, and `wrangler dev --local` runs no `ai` binding call. So it does not prove the HTTP and Workers AI executors, the scheduled handler, the `topic_overview` task, Try again or Related Items on the Worker. The container run proves the Worker's AI tasks.
+- The Worker run saves no Provider: each Paste carries a caller-sent Digest, and `wrangler dev --local` runs no `ai` binding call. So it does not prove the HTTP and Workers AI executors, the scheduled handler, the `topic_overview` task, Try again or Related Items on the Worker. The container run proves the shared AI task code and the Claude Code executor, not the Worker's executors.
 - The container run installs the Claude Code CLI with `--min-release-age=3`, the same 3-day rule as pnpm and Renovate. A release that breaks the executor therefore fails the next run after it ages in.
-- The spec uses the model `claude-haiku-5-5` to keep the check's use of the owner's subscription low.
+- The live spec uses the model `claude-haiku-5-5` to keep the check's use of the owner's subscription low.
 - `CLAUDE_CODE_OAUTH_TOKEN` comes from `claude setup-token` on the owner's Claude subscription. Locally it comes from the owner's secret store. In CI it is a secret of the `post-merge` environment. The check for an empty token is part of `live:image` and not a separate task ordered with `before`, because devenv would run such a task in every run that builds the image, `smoke:container` included ([devenv tasks](https://devenv.sh/tasks/)).
 - A plan at its usage limit answers the CLI with HTTP 429. The executor maps it to `provider-busy`, so Verify fails with that refusal and the Digest wait is never reached.
 
@@ -223,5 +225,5 @@ The migration that added `source` to the thread tables is one such migration. Th
 To undo the schema of a migration that has a rollback file, stop every writer first. On a container, run the file in one transaction with `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`; on D1, run `wrangler d1 execute DB --remote --file <rollback file>`. A schema undo by hand must also delete the migration's row from `d1_migrations`, or the next update does not apply the migration again. [Dry run of a migration](#dry-run-of-a-migration) checks a rollback file.
 
 - Across the migration that added `jobs.topic_id`, an older build may open a second overview job for an Item that already has one, because the open-job index no longer covers that kind.
-- Across migration 0022, an older build leaves a stale `article_words` when it replaces an Article's text, and fails the column's CHECK when it changes an Article to Other. Drop the column, or set it to null, before such a build runs.
+- Across migration 0022, an older build leaves a stale `article_words` when it replaces an Article's text, and fails the column's CHECK when it changes an Article to Other. Drop the column, or set it to null, before such a build runs. An Export taken after the column is dropped names 0021, and Restore on 0022 refuses it with `other-release`. An Export that the older build makes while 0022 stays applied lacks `article_words`, and Restore on the newer build refuses it with `missing-column`. Take a new Export once the newer build serves again.
 - Across migration 0023, first cancel the X compliance job in `x_checks.job_id` of row 1 with `DELETE /2/compliance/jobs/<id>`. X keeps a running job's slot for up to 36 hours, so the next start of a `tweets` job meets a 409. The new build adopts such a job, and an older build does not know it.

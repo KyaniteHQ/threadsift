@@ -39,7 +39,7 @@ export interface PathRef {
   readonly lines: readonly [from: number, to: number] | undefined;
 }
 
-export interface SymbolPair {
+interface SymbolPair {
   readonly symbol: string;
   readonly ref: PathRef;
 }
@@ -49,7 +49,6 @@ export interface DocLine {
   readonly number: number;
   readonly planned: boolean;
   readonly refs: readonly PathRef[];
-  readonly spans: readonly string[];
   readonly pairs: readonly SymbolPair[];
 }
 
@@ -212,7 +211,6 @@ export function docLines(doc: string, repository: Repository): DocLine[] {
           number,
           planned,
           refs: treeRefs(text, doc, repository),
-          spans: [],
           pairs: [],
         });
       } else {
@@ -226,7 +224,6 @@ export function docLines(doc: string, repository: Repository): DocLine[] {
             ...spans.flatMap((span) => parsePath(span, doc, repository) ?? []),
             ...linkRefs(text, doc),
           ],
-          spans,
           pairs: pairsOf(text, doc, repository),
         });
       }

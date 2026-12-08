@@ -30,14 +30,11 @@ Take the first answer that fits.
 3. The feature that owns the module's term in the [glossary](../../GLOSSARY.md), when one feature does. The stale-Vault-notes declaration is in `kernel`, because writers in many features declare their stale notes in it, and the features before `vault` in `order` could not import it from `vault`.
 4. `compose`, when the module joins several features and no feature owns it.
 
-Four `contract` modules are read by neither `web/`, the Extension nor `kernel`, and sit there for another reason:
+Some `contract` modules that neither `web/`, the Extension nor `kernel` reads sit there for another reason:
 
-- The Item list cursor, which `item`, `wiki` and `src/http` read. It could sit in `item` at the cost of one entry, and it stays in `contract` so the interface of `item` does not widen.
-- The shown status, which `src/http` and two other `contract` modules read. A `contract` module imports no module outside `contract`, so it must sit there.
-- The X intake contract, which `ai`, `bot`, `x` and tests read.
-- The Zod reasons helper, which `ai`, `x`, `src/http` and another `contract` module read.
-
-`ai` comes before `x` in `order`, so the last two cannot sit in `x`. The text projection module sits in `contract` because the web bundle holds it, so it needs no exception.
+- The Item list cursor could sit in `item`, and it stays in `contract` so the interface of `item` does not widen.
+- A module that another `contract` module reads, such as the shown status, sits in `contract`, because a `contract` module imports only `contract`.
+- A module that both `ai` and `x` read, such as the X intake contract, cannot sit in `x`, because `ai` comes before `x` in `order`. The text projection module sits in `contract` because the web bundle holds it, so it needs no exception.
 
 When two features need each other, one gives a declaration to `kernel` or `contract`, or they become one feature.
 

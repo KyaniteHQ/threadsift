@@ -6,7 +6,7 @@ Vault paths use Item and Topic ids, not titles, so a note keeps its path through
 
 ## Queue
 
-`STALE` declares which change makes which notes stale. The lint rule that guards it reads only imports ([Lint and format](lint-and-format.md)). A writer that changes data a note shows and never calls `STALE` is not refused.
+`STALE` declares which change makes which notes stale. The lint rule that guards it reads only imports. A writer that changes data a note shows and never calls `STALE` is not refused.
 
 The root `Log.md` links only to published month notes, so its links stay valid while a month is parked.
 

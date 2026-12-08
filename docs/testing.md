@@ -14,7 +14,7 @@ Read this page before you write, change or delete a test. It overrides broader t
 ## Commands
 
 - `devenv tasks run ci:gate` is the gate without the browser smoke. `devenv test` is not the gate, because it starts the dev `processes`.
-- `pnpm test N` runs the core tests in `N` shards. When shard `i/N` fails, run it with the same `N` to reproduce its layout; `pnpm test 1` checks that all files can share one process. On 2026-11-21 on a 16-core machine, the default run took about 30 s and `pnpm test 1` took 237 s.
+- `pnpm test N` runs the core tests in `N` shards. When shard `i/N` fails, run it with the same `N` to reproduce its layout; `pnpm test 1` checks that all files can share one process. On 2026-11-21 on a 16-core machine, the default run took about 30 s, `taskset -c 0-3 pnpm test` took 59.8 s and `pnpm test 1` took 237 s. Each shard hashes the template owner's password once, so runs that day computed 29 password hashes with 16 shards, 17 with four and 14 with one process. On 2026-11-24 on a loaded 24-core machine, the 8 Export, Restore and zip test files took 104 s run one after the other, and the longest took 27 s.
 - `devenv tasks run x-api:probe` spends X API credit; only the owner or the roadmap's orchestrator runs it, by hand ([CI, releases and rollback](architecture/ci-releases-and-rollback.md#x-api-probe)).
 
 ## Core tests
@@ -25,11 +25,24 @@ A core test reaches no host on the internet, with three exceptions:
 
 - A test that stores an X thread through an intake answer lets the `x_verify` job ask X's public oEmbed endpoint (`publish.x.com`) for the post.
 - The fetcher plug-in test looks up `www.reddit.com`.
-- The release test "passes on the files of the repository" runs `tools/bot-release.sh check` on the real clone. When the clone lacks the tag that `SKILL.md` pins, the script asks `origin` with `git ls-remote`, and a failed lookup fails the check.
+- The release test "passes on the files of the repository" runs `tools/bot-release.sh check` on the real clone. When the clone lacks the tag that `SKILL.md` pins, the script asks `origin` with `git ls-remote`. A tag that `origin` reports absent is an unpublished release, so the check passes. A failed lookup fails the check.
 
 Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refused local port. No core test reaches a working Provider. The suite passes with only the loopback interface up (`unshare -rn`) while the clone holds the tag that `SKILL.md` pins.
 
 **The machine's own host name.** Two tests use `ownRefusedHostName`, so the machine needs a name other than `localhost` or a name under `.localhost`, and every address it resolves to must be non-global or assigned to one of the machine's interfaces. A loopback entry for the name in `/etc/hosts` is enough.
+
+**Host tools.** The Grok Bot script tests need `python3`, `curl` and `flock`, and the zip listing test needs `python3`. The bot release check needs Bash, Git and `sha256sum`. The task lock tests and the bot credential test read `/proc`, so the suite needs Linux.
+
+**What a test observes, and why.** A test wraps a real function or reads a side channel only where nothing else shows the requirement:
+
+- The unread body test reads `bytesRead` of the server's socket when the 413 is ready, because the client's `finish` event fires when the bytes reach the kernel, not when the server holds them.
+- The reset throttle test counts the calls of the wrapped `equal`, because 16 parallel wrong codes answer ten 403s and six 429s whether or not the Instance compared the six it refused.
+- The bot credential test reads `/proc/<pid>/cmdline` of each child of the script, because only the argument list shows whether a token went to `curl` as an argument.
+- The task lock tests hold the real lock from a second process and read `/proc/locks` to see that both runs wait for it.
+- The X refusal race wraps the real `enqueue` to read its delay, because the Node queue wakes the loop without reading the delay, so a correct stored due time can hide a wrong delay.
+- The Highlights page paging case counts the `db.batch` calls that hold the total, because a page read from a `cursor` answers the same body whether or not it counted the library again.
+
+**The bot cleanup tests.** The script cuts by `find -mmin`, so it cannot run under the test clock. The fixtures sit 30 seconds either side of a cutoff, and with GNU find 4.11.0 the pair catches a cutoff moved one minute in either direction. The delay between aging a file and the script's own `find` must stay under 30 seconds, so a long pause on a loaded host fails the test.
 
 **Where a test calls code directly.** Use the route when the caller can supply the input and observe the result there. Call production code directly only for one of these:
 
@@ -40,8 +53,9 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 ## Browser smoke
 
-- **Deadline.** Playwright gives the scenario 360 seconds on both install targets. A local run of `devenv tasks run smoke:worker` or `smoke:container` must finish in 270 seconds or less, setup included, to leave a quarter of the deadline. On 2026-12-06 on a loaded workstation (load average 5 to 20) the Worker task took 279 and 292 seconds and the container task 245, and the scenario alone took 345 seconds at a load average near 20, so the budget holds only on a quiet host.
-- **Images.** Each checkout builds and serves its own image and port, derived from its path. Two checkouts can pick the same port (about 1 in 10,000), and the second run then fails to start. A removed worktree leaves its tagged image behind: list them with `podman images --filter reference='localhost/threadsift:smoke-*'` and remove the ones you no longer need with `podman rmi <image>`.
+- **Deadline.** Playwright gives the scenario 360 seconds on both install targets. A local run of `devenv tasks run smoke:worker` or `smoke:container` must finish in 270 seconds or less, setup included, to leave a quarter of the deadline. On 2026-12-06 on a loaded workstation (load average 5 to 20) the Worker task took 279 and 292 seconds and the container task 245, and the scenario alone took 345 seconds at a load average near 20, so the budget holds only on a quiet host. On 2026-12-05 on a quiet host the Worker task took 231 to 235 seconds in three runs and the container task 242. In CI that day the Worker task took 212 seconds and the container task 237.
+- **Scrollbars.** The smoke's Chromium hides scrollbars, so a scroller without `scrollbar-gutter: stable` takes no room, and the pane-width steps rely on that. The step that checks the Reader's title opens its own Chromium without `--hide-scrollbars`, because the room of a scrollbar is what moves the title. That step must see the Reader's scroller overflow after the detail arrives, so it cannot pass on a scroller that never scrolls.
+- **Images.** Each checkout builds and serves its own image and port, derived from its path. Two checkouts can pick the same port (about 1 in 10,000), and the second run then fails to start. The image prune of `container:build` removes only labelled images that no tag points to and no container uses, so a checkout cannot remove another checkout's image, even when two tags share an image ID. A removed worktree leaves its tagged image behind: list them with `podman images --filter reference='localhost/threadsift:smoke-*'` and remove the ones you no longer need with `podman rmi <image>`.
 
 ## Live check
 
@@ -55,7 +69,9 @@ Only the `deploy` job of the gate workflow targets `--env live`. A machine signe
 
 The sweep measures every screen and flow for layout shift. It runs only when the owner asks for it, for that request alone, and it is not part of the gate. The smoke's layout shift step is a different check and stays in the gate.
 
-- **The Instance.** `node tools/layout-shift/serve.ts <info file>` builds the app and starts the seeded Instance of the README screenshots, and runs until `SIGINT` or `SIGTERM`. With `new` as its second argument it starts an Instance with no owner, which a flow can set up only once, so that flow needs a new Instance for each run and each width.
+- **The Instance.** `node tools/layout-shift/serve.ts <info file>` builds the app and starts the seeded Instance of the README screenshots, and runs until `SIGINT` or `SIGTERM`. The seeded Instance has made-up Items, a stub Provider and an address on the loopback interface only. With `new` as its second argument it starts an Instance with no owner, which a flow can set up only once, so that flow needs a new Instance for each run and each width. That run records no video, because the setup code shows in the page.
+- **Width and info file.** A run on a new Instance measures the width that `LAYOUT_SHIFT_WIDTH` names: `phone`, the default, or `desktop`. `compare` needs `LAYOUT_SHIFT_INFO` to name a readable info file.
+- **No spending.** No press calls Workers AI or the X API: an X link is stored without a read, and the Settings presses hold no key. One press pastes a link under the reserved `.invalid` name, so the Instance asks the machine's resolver for that name.
 - **The measurement.** The measuring script, `shifts.mjs`, belongs to the `fix-layout-shift` agent skill, which this repository does not hold. Run it from the checkout, so that it finds Playwright: `LAYOUT_SHIFT_INFO=<info file> node <skill folder>/scripts/shifts.mjs run tools/layout-shift/screens.ts before 3`. `SHIFTS_ONLY`, a regular expression, picks screens by name.
 - **Reading a flow.** The browser sets [`hadRecentInput`](https://wicg.github.io/layout-instability/#dom-layoutshift-hadrecentinput) on a shift for 500 ms after an [input from a device](https://wicg.github.io/layout-instability/#sec-input-exclusion). On Slow 4G an answer arrives later, so a flow's entries include movement the press asked for, and the window covers the whole page. Judge each entry by what moved and whether the press asked for it. Playwright's `selectOption` and `fill` send no device input, so pick an option or replace a box with the sweep's own `select` and `fill` helpers.
 - **Fonts on a cold load.** In the Slow 4G sweep, fonts and Styles that are cached in the browser and match the Instance keep their geometry on a cold load. A later swap to a fallback face fails the sweep, and an explicit Look pick can still reflow the page.
@@ -75,14 +91,18 @@ The sweep measures every screen and flow for layout shift. It runs only when the
 - The deploy tool past its refusal of a secrets file, because the rest reaches a Cloudflare account.
 - A zip past 4 GiB or 65,535 entries in a real Export, a Restore of a stored image, an upload split into several parts, and a deploy that changes the table list during an Export (`list-changed`).
 - The `folder-permission` answer of the Vault folder when the tests run as root, because that test skips itself.
+- A Reddit archive fill. The tests check who may change the archive setting and read it back, and the smoke switches it, but no check runs a fill.
 - A broad check against a deployed copy. The deploy job only waits for the live Worker to answer 200.
 
 ## Compare Providers
 
-The provider comparison tool runs the same Digest task on Items of the owner's library through several Providers and records each result. It chooses no default model. Run it from a checkout with `direnv exec . node tools/provider-comparison.ts`; with no arguments it prints its usage.
+Run `direnv exec . node tools/provider-comparison.ts` from a checkout; with no arguments it prints its usage.
 
 - The owner's library data stays outside every git checkout: the Item list, the captured inputs, `providers.json`, both CLI homes and any terminal output you keep.
 - Capture reads the database with its `files` folder beside it, so copy both together.
 - Reuse one `inputs.json` for every run you want to compare, even when the library has changed since. Capture again only after the Digest-contract files change.
 - Put no secret in either JSON file or in a command argument. Inject `OPENROUTER_API_KEY` from the secret store.
+- Leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset, so the Workers AI row records `workers-ai-credentials-missing` and the run sends no billable call ([Spending](../AGENTS.md#spending)).
+- Capture needs the Instance's `THREADSIFT_SECRET_KEY` when a linked GitHub page needs the library's saved GitHub token.
+- A Grok Bot row records `bot-callback-fixed-to-live-instance`, because the bot's routine answers the live Instance. The comparison sends the bot no webhook and changes no bot settings.
 - OpenRouter rows take only model ids that end in `:free`. The free router and the CLI defaults are unsuitable, because the executors do not report which model actually answered. Keep the key's own free-only guardrail on.

@@ -103,7 +103,7 @@ Threadsift hands X links to Grok Bot, which reads the posts and replies and save
 
 The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address and restart the Instance. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
 
-In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot, X API (paid), or the grok CLI on the container. The Auto line names the reader it would use now. When neither the bot nor the grok CLI is available, Auto reads the link through the X API, which spends your X API credit.
+In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot, X API (paid), or the grok CLI on the container. The Auto line names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the grok CLI when the CLI is installed, signed in or not. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With none of them, the link stays a Link-only Item. Auto never moves on to the X API after the CLI fails.
 
 When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. The grok CLI reads threads without using that allowance. X does not publish limits for the bot's bookmark tools.
 

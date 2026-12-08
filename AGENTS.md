@@ -16,7 +16,7 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 |---|---|
 | Why a choice was made, and the measurements behind it | `docs/architecture/decisions-and-evidence.md`, then the doc under `docs/architecture/` named after the area |
 | What is not built or not verified yet | `docs/architecture/open-items-and-unverified-claims.md` |
-| Before writing or changing code, config or scripts | `docs/agents/changing-code.md`; the `implementer` agent (`.claude/agents/implementer.md`) runs it |
+| Before writing or changing code, config or scripts: official docs first, module design, no comments, state and deadlines, the finish checks and the review | `docs/agents/changing-code.md`; the `implementer` agent (`.claude/agents/implementer.md`) runs it |
 | Before writing any text a user reads in the product | `docs/agents/changing-code.md`, Interface text |
 | Before writing or changing a doc, the README, a commit message or a PR body | `docs/agents/changing-code.md`, Docs, commit messages and PR bodies |
 | Before reviewing a change | `docs/agents/changing-code.md`, Review |

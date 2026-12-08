@@ -26,6 +26,13 @@ Related Items have no backfill for stored Digests. A backfill costs one model ca
 
 A pick sees only the Items that have a Digest when its Item's Digest lands. In a library seeded in one burst, the first Items to publish see fewer candidates, and an Item's set is not complete until its own next pick.
 
+A refresh of a candidate after a pick does not re-pick, so a reason can be out of date until the source Item's next pick.
+
+### Status and cost
+
+- The Reader shows no status for a pick, only the kept set. "Not run", "failed" and "picked none" therefore look the same, and no Try again exists. A later Digest of the Item runs the pick again.
+- An Import of 100 links can add up to 100 pick calls plus retries, and the CLI Providers run 2 tasks at a time.
+
 ### The candidates
 
 - The terms are joined with `OR`, because `AND` would match almost nothing. This reason is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
@@ -57,6 +64,10 @@ A merge Accept that claimed its row and then finds the row gone answers `done` o
 
 ### Accept
 
+#### Lost Highlight
+
+Accept leaves no Pin, because a Pin keeps a regeneration from undoing a correction, and nothing regenerates a Highlight.
+
 #### Overview update
 
 A Topic whose uncovered Items have only unparsable Digests is never covered. Its row comes back in a later weekly check after each Accept, until the owner rejects it. The design accepts that repeat.
@@ -68,17 +79,17 @@ A Topic whose uncovered Items have only unparsable Digests is never covered. Its
 - An unparsable Digest never stops a merge, because one running merge blocks every other merge Accept.
 - A Topic unit also sets the `topic` of each moved Item's stored Digest to the survivor's name. A stored Digest must not name a Topic that no longer exists, because the Export and the Vault mirror carry it. The Reader shows the linked Topic's name either way.
 - A Topic unit closes only when no Item and no Log entry names the losing Topic. Digest publication keeps adding Log entries for a Topic, so a Topic with few Items can need more than one unit for its Log entries.
-- One overview run covers at most 40 Items (`ADDED_READ_LIMIT`), so the overview chain after a big merge is long. A merge that moved 600 Items needed 16 jobs and 16 model calls on Claude Code.
+- One overview run covers at most 40 Items (`ADDED_READ_LIMIT`), so the overview chain after a big merge is long. On 2026-11-12 a merge that moved 600 Items needed 16 jobs and 16 model calls on Claude Code.
 
 **Who runs the units.** The Accept route and the `merges` sweep stage call one function, because a Topic unit that opens an overview job must wake the runner.
 
-**A unit that keeps failing.** No `failed` state exists, because a merge cannot go back to `open` once its Pin committed. A unit that keeps failing therefore holds the merge lock, and `merge-busy` refuses every other merge Accept until a later run commits the unit. The page points the owner to the `merge-unit-failed` log line.
+**A unit that keeps failing.** No `failed` state exists, because a merge cannot go back to `open` once its Pin committed. A unit that keeps failing therefore holds the merge lock, and `merge-busy` refuses every other merge Accept until a later run commits the unit. A failure of the first unit hands the row back to `open`, so the owner can press Accept again. A request that ends after the claim and before the first unit commits leaves the row `accepting` at revision 0, and the `merges` stage runs the first unit on the next tick. The page points the owner to the `merge-unit-failed` log line.
 
 **Query budget.** These numbers are why a Tag unit moves up to 100 Items, a Topic unit up to 500 Items and 500 Log entries, and one request runs up to 50 units.
 
 - A unit costs 4 D1 queries: 3 reads and 1 batch, which counts as one query ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). 50 units cost about 200, under the 1,000 queries that one Workers Paid invocation may make.
-- The largest bound string is the JSON of a Tag unit's read state, at most 509,401 bytes measured. The same page allows 2,000,000 bytes.
-- Local D1 ran a Topic of 25,101 Items as 50 units in the request and the last 101 Items in one scheduled event.
+- The largest bound string is the JSON of a Tag unit's read state. Its largest observed size was 509,401 bytes on 2026-11-15. The same page allows 2,000,000 bytes.
+- On 2026-11-12, local D1 ran a Topic of 25,101 Items as 50 units in the request and the last 101 Items in one scheduled event.
 - The CPU time of a unit on a deployed D1 is not measured ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md#proposals)).
 
 ### Pins
@@ -93,9 +104,12 @@ The `topic=` filter of `GET /api/items` and the Index do not follow a Pin. A fil
 
 An `items-disagree` Pin stores the pair key in `from_key` and the reason in `from_name`. The table cannot make those columns nullable without a second rebuild of `pins`.
 
+The reason is the agent's own sentence and cites no Item text beyond what the agent wrote. This claim is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
+
 ### The weekly Tag and Topic checks
 
 - **Candidate pairs.** The two pairing rules of `candidatePairs`, a loose key (letters and numbers only, one final `s` dropped, English only) and an initialism, are our choice. Accents stay in the loose key, because `catalogKey` keeps `café` and `cafe` apart on purpose. Both rules only produce pairs for the model to judge: `c`, `c++` and `c#` meet under the loose key and are different things. No embeddings exist, so a semantic duplicate that neither rule pairs is never proposed.
+- **Paged reads.** The run reads the Tags or Topics that have an Item in pages of 1,000 by id, because D1 caps one result at 50 MB. It reads the rows of its kind from the subject table in one query, because a row is under 100 bytes and at most 20 rows are added a week, so they need about 480 years to reach 50 MB (guess).
 - **Disjoint pairs.** `disjointPairs` takes a pair only when neither Tag is in a pair already taken. The model can then return every pair it judges a match, so a sent pair it does not return is a real no and is stored as `declined`.
 
 ### The weekly Highlight check

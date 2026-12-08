@@ -62,20 +62,13 @@ export class ToolRepository implements Disposable {
     return run.stdout;
   }
 
-  commit(files: Files = {}): string {
-    write(this.root, files);
+  commit(): void {
     this.git("add", "--all");
     this.git("commit", "--quiet", "--message", "a commit");
-
-    return this.git("rev-parse", "HEAD").trim();
   }
 
-  write(files: Files): void {
-    write(this.root, files);
-  }
-
-  run(tool: string, ...args: readonly string[]) {
-    const run = spawnSync(process.execPath, [join(this.root, "tools", tool), ...args], {
+  run(tool: string) {
+    const run = spawnSync(process.execPath, [join(this.root, "tools", tool)], {
       cwd: this.root,
       encoding: "utf8",
       env: ENVIRONMENT,

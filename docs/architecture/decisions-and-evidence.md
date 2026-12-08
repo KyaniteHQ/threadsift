@@ -51,7 +51,7 @@ Measurements behind the Reddit fetch:
 
 ## AI providers
 
-The owner chose `claude-sonnet-5-5` at medium effort for Claude Code and `gpt-6.2-sol` at medium for Codex. The provider comparison tool ([Providers guide](../guides/providers.md), Compare Providers) ran Digests on 20 Items from the owner's library: 16 X posts, 2 Reddit posts, 1 GitHub repository and 1 article. Every row comes from runs on 2026-11-26 at revision `de5a779`, on one capture with snapshot hash `da7b825cd72a…`. Two runs held every Provider, with Claude Code 2.1.332. Two later runs held only the two Codex Providers, with Codex CLI 0.172.0, because the reserved Codex home was not signed in during the first two runs, whose Codex rows recorded `cli-not-signed-in`.
+The owner chose `claude-sonnet-5-5` at medium effort for Claude Code and `gpt-6.2-sol` at medium for Codex. The provider comparison tool ([Compare Providers](../testing.md#compare-providers)) ran Digests on 20 Items from the owner's library: 16 X posts, 2 Reddit posts, 1 GitHub repository and 1 article. Every row comes from runs on 2026-11-26 at revision `de5a779`, on one capture with snapshot hash `da7b825cd72a…`. Two runs held every Provider, with Claude Code 2.1.332. Two later runs held only the two Codex Providers, with Codex CLI 0.172.0, because the reserved Codex home was not signed in during the first two runs, whose Codex rows recorded `cli-not-signed-in`.
 
 The median and the longest call cover the calls that returned a Digest. The records stay outside the repository.
 
@@ -64,7 +64,7 @@ The median and the longest call cover the calls that returned a Digest. The reco
 | Codex | `gpt-6.2-sol` | Medium | 40/40 | 12.2 s | 24.7 s |
 | Codex | `gpt-6.2-sol` | CLI default (low) | 40/40 | 11.1 s | 19.8 s |
 
-Workers AI bills by use, so its row recorded `workers-ai-credentials-missing` and sent no call. In the first two runs six free OpenRouter models returned 6 Digests across 240 attempts. Of the other 234 attempts, 149 were refused as `provider-busy`, 45 as `cut-off` and 40 as `model-not-found`. Grok Bot has no model field; its row recorded `bot-callback-fixed-to-live-instance` for all 40 records and sent no call (Providers guide, Read the results). These Providers have no recommendation.
+Workers AI bills by use, so its row recorded `workers-ai-credentials-missing` and sent no call. In the first two runs six free OpenRouter models returned 6 Digests across 240 attempts. Of the other 234 attempts, 149 were refused as `provider-busy`, 45 as `cut-off` and 40 as `model-not-found`. Grok Bot has no model field; its row recorded `bot-callback-fixed-to-live-instance` for all 40 records and sent no call ([Compare Providers](../testing.md#compare-providers)). These Providers have no recommendation.
 
 - OpenRouter turns a new key on some seconds after it makes it: up to 17.2 s in 16 runs. That delay is why Connect checks the new key again until it works (`ACTIVATION_WAIT_MS`).
 - Anthropic allows "an end user… signing in to the unmodified Claude Code binary with their own Claude subscription" and forbids a third party from offering "Claude.ai login" or routing plan credentials for its users (`code.claude.com/docs/en/legal-and-compliance`). So the hosted product never offers a Claude plan login.
@@ -145,7 +145,7 @@ The wiki follows the [LLM wiki idea](https://gist.github.com/karpathy/442a6bf555
 
 D1 refuses a statement whose trigger programs nest more than 10 levels, with `triggers nested too deep: SQLITE_ERROR`. It counts the nesting when it compiles the statement, so a trigger that never fires still counts. A project that hit it reports the limit of 10 levels and the compile-time check in [QNFO/qnfo-workers issue 4678](https://github.com/QNFO/qnfo-workers/issues/4678). The [D1 limits page](https://developers.cloudflare.com/d1/platform/limits/) (read 2026-11-21) does not mention triggers, so Cloudflare does not confirm the number.
 
-`node:sqlite` has no such limit, so a test on the container does not show it. Local D1 reproduced the error on a design where every subject table cascades from `proposals` and has a trigger back to it ([The library wiki](../wiki.md#the-lifecycle)). A table that cascades from `proposals` while a trigger of its own deletes `proposals` closes a loop that the subject tables multiply. So the subject tables hold the reference to `proposals(id)` with no action, and a Proposal is removed through its subject row.
+`node:sqlite` has no such limit, so a test on the container does not show it. Local D1 reproduced the error on a design where every subject table cascades from `proposals` and has a trigger back to it ([Data model outline](data-model-outline.md#proposals-and-pins)). A table that cascades from `proposals` while a trigger of its own deletes `proposals` closes a loop that the subject tables multiply. So the subject tables hold the reference to `proposals(id)` with no action, and a Proposal is removed through its subject row.
 
 A change that adds a trigger or a cascade to a table that an Item, Tag, Topic or Highlight delete reaches must run on local D1 with those deletes before it lands.
 
@@ -343,14 +343,21 @@ Measured on 2026-11-27 on the container target, on an image built from commit `d
 | Close | Slot height | Runs | Saved at the close | Restored from the close |
 |---|---|---|---|---|
 | Mouse press on the back control | 844 px | 2 | block 25, fraction 0.898, offset 0 | 4000 |
+| Touch tap on the back control | 844 px | 2 | block 25, fraction 0.898, offset 0 | 4000 |
+| Escape | 844 px | 2 | block 25, fraction 0.898, offset 0 | 4000 |
 | `focus()` on the back control, then Enter | 844 px | 2 | block 24, fraction 0.016, offset 0 | 3578 |
+| Shift+Tab from the Reader's title to the back control (5 presses), then Enter | 844 px | 1 | block 12, fraction 0, offset 11.4 | 1890 |
+| Mouse press on the gear, Escape to close Look settings, then a mouse press on the back control | 844 px | 1 | block 24, fraction 0.016, offset 0 | 3578 |
 | Playwright `click()` on the back control | 844 px | 4 | block 24, fraction 0.016, offset 0 | 3578 |
+| Mouse press on the back control | 700 px | 1 | block 25, fraction 0.898, offset 0 | 4000 |
+| `focus()` on the back control, then Enter | 700 px | 1 | block 24, fraction 0.347, offset 0 | 3650 |
+| Playwright `click()` on the back control | 700 px | 2 | block 24, fraction 0.347, offset 0 | 3650 |
 | `focus()` then Enter, with the slot's `scroll-padding-top` set to 0 | 844 px | 1 | block 25, fraction 0.898, offset 0 | 4000 |
 | Playwright `click()`, with the slot's `scroll-padding-top` set to 0 | 844 px | 1 | block 25, fraction 0.898, offset 0 | 4000 |
 
-Each focus that reached a control of the Reader bar moved the slot up by half its height: 422 px at 844 px and 350 px at 700 px. In the runs with a Playwright `click()`, the slot's `scrollTop` was already 3578 at the click's `pointerdown`, because a Playwright pointer action sends the DevTools Protocol command `DOM.scrollIntoViewIfNeeded` for its target before its first press ([`_retryPointerAction`, Playwright v1.64.1](https://github.com/microsoft/playwright/blob/v1.64.1/packages/playwright-core/src/server/dom.ts)).
+Each focus that reached a control of the Reader bar moved the slot up by half its height: 422 px at 844 px and 350 px at 700 px. In the Shift+Tab run every press moved the slot again, from 4000 down to 1890. In the 844 px runs with a Playwright `click()`, the slot's `scrollTop` was already 3578 at the click's `pointerdown`, because a Playwright pointer action sends the DevTools Protocol command `DOM.scrollIntoViewIfNeeded` for its target before its first press ([`_retryPointerAction`, Playwright v1.64.1](https://github.com/microsoft/playwright/blob/v1.64.1/packages/playwright-core/src/server/dom.ts)).
 
-With `scroll-margin-block-end: var(--vh)` on each bar control, a focus on one moves nothing. Measured on 2026-12-02 in Chromium 156 on a local Node Instance at 390 × 844 px, with the slot's `scrollTop` set to 1336: `focus()` on the back control, the return of focus to the Look button after Escape, and 5 presses of Shift+Tab from the Reader's title each left `scrollTop` at 1336. Without the margin the same steps moved it to 914, and the Shift+Tab presses on to 0. In both builds Tab from the bar to the first link of the text still scrolled the link clear of the bar. On 2026-12-03 Chromium 156 repeated the focus checks on the page Reader at 390 × 844 px and on the List's Reader pane and the Sheet at 1440 × 900 px, from 900 px: every case left the slot at 900 px. With the Sheet's bar controls left out of the margin, focus on Close moved the slot to 475 px.
+The table was measured without a scroll margin on the bar's controls. With `scroll-margin-block-end: var(--vh)` on each bar control, a focus on one moves nothing. Measured on 2026-12-02 in Chromium 156 on a local Node Instance at 390 × 844 px, with the slot's `scrollTop` set to 1336: `focus()` on the back control, the return of focus to the Look button after Escape, and 5 presses of Shift+Tab from the Reader's title each left `scrollTop` at 1336. Without the margin the same steps moved it to 914, and the Shift+Tab presses on to 0. In both builds Tab from the bar to the first link of the text still scrolled the link clear of the bar. On 2026-12-03 Chromium 156 repeated the focus checks on the page Reader at 390 × 844 px and on the List's Reader pane and the Sheet at 1440 × 900 px, from 900 px: every case left the slot at 900 px. With the Sheet's bar controls left out of the margin, focus on Close moved the slot to 475 px.
 
 Closing the Sheet's dialog during layout-effect cleanup hid the slot before the Reader measured it. The final save read a `scrollTop` of 0 and cleared the stored place in all three Sheet cases, both with and without the bar's scroll margin. Removing the open Sheet lets the Reader save first. The browser then removes the dialog from the top layer as part of the [HTML dialog removal steps](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element).
 
