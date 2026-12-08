@@ -41,6 +41,7 @@ export function PrimaryNav({
               className="nav-link"
               to={page.path}
               aria-current={currentOf(page, place, path)}
+              data-focus-key={page.path}
               onFollow={onFollow}
             >
               {page.label}

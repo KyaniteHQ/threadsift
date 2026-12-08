@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { keepFocusShown, type PanelRefs, watchPopover, watchSheet } from "./panel-dom.ts";
+import {
+  keepFocusShown,
+  keepInWindow,
+  type PanelRefs,
+  watchPopover,
+  watchSheet,
+} from "./panel-dom.ts";
 
 const FIRST_CHOICE = '.st-body input[type="radio"]:checked';
 
@@ -118,30 +124,6 @@ function keyOf(element: Element | null): string | null {
   return element?.closest<HTMLElement>(KEYED)?.dataset["focusKey"] ?? null;
 }
 
-function followInto(dialog: HTMLElement, carry: CarryStore, signal: AbortSignal): void {
-  dialog.addEventListener(
-    "focusin",
-    () => {
-      carry.write({ ...carry.read(), focusKey: keyOf(document.activeElement) });
-    },
-    { signal },
-  );
-
-  const body = dialog.querySelector<HTMLElement>(BODY);
-
-  if (body === null) return;
-
-  body.addEventListener(
-    "scroll",
-    () => {
-      carry.write({ ...carry.read(), scrollTop: body.scrollTop });
-    },
-    { signal },
-  );
-
-  keepFocusShown(body, signal);
-}
-
 function restoreInto(dialog: HTMLElement, { focusKey, scrollTop }: Readonly<Carry>): void {
   const body = dialog.querySelector(BODY);
 
@@ -156,6 +138,45 @@ function restoreInto(dialog: HTMLElement, { focusKey, scrollTop }: Readonly<Carr
     dialog.querySelector<HTMLElement>(FIRST_CHOICE) ??
     dialog.querySelector<HTMLElement>(FIRST_CONTROL)
   )?.focus({ preventScroll: true });
+}
+
+function followFocus(dialog: HTMLElement, carry: CarryStore, signal: AbortSignal): void {
+  let holder: Element | null = null;
+
+  const note = (): void => {
+    holder = document.activeElement;
+    carry.write({ ...carry.read(), focusKey: keyOf(holder) });
+  };
+
+  const removals = new MutationObserver(() => {
+    if (holder?.isConnected === false) restoreInto(dialog, carry.read());
+  });
+
+  if (dialog.contains(document.activeElement)) note();
+
+  dialog.addEventListener("focusin", note, { signal });
+  removals.observe(dialog, { childList: true, subtree: true });
+  signal.addEventListener("abort", () => {
+    removals.disconnect();
+  });
+}
+
+function followInto(dialog: HTMLElement, carry: CarryStore, signal: AbortSignal): void {
+  followFocus(dialog, carry, signal);
+
+  const body = dialog.querySelector<HTMLElement>(BODY);
+
+  if (body === null) return;
+
+  body.addEventListener(
+    "scroll",
+    () => {
+      carry.write({ ...carry.read(), scrollTop: body.scrollTop });
+    },
+    { signal },
+  );
+
+  keepFocusShown(body, signal);
 }
 
 function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: CarryStore) {
@@ -174,6 +195,7 @@ function useShownAs(open: boolean, modal: boolean, refs: PanelRefs, carry: Carry
       dialog.showModal();
     } else {
       dialog.show();
+      keepInWindow(dialog, listeners.signal);
     }
 
     queueMicrotask(() => {

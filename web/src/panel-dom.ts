@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 
+import { pixelsOf } from "./css-length.ts";
 import { revealInPane } from "./reveal.ts";
 
 export type PanelRefs = Readonly<{
@@ -30,8 +31,16 @@ function clippedFocus(body: HTMLElement): HTMLElement | null {
   return clipped ? control : null;
 }
 
+function sizeOf({
+  clientWidth,
+  clientHeight,
+}: Readonly<Pick<HTMLElement, "clientWidth" | "clientHeight">>): string {
+  return `${String(clientWidth)} ${String(clientHeight)}`;
+}
+
 export function keepFocusShown(body: HTMLElement, signal: AbortSignal): void {
   let shown = true;
+  let size = sizeOf(body);
 
   const reveal = (): void => {
     const control = clippedFocus(body);
@@ -40,10 +49,12 @@ export function keepFocusShown(body: HTMLElement, signal: AbortSignal): void {
   };
 
   const note = (): void => {
-    shown = clippedFocus(body) === null;
+    if (sizeOf(body) === size) shown = clippedFocus(body) === null;
   };
 
   const resizes = new ResizeObserver(() => {
+    size = sizeOf(body);
+
     if (shown) reveal();
 
     note();
@@ -58,6 +69,39 @@ export function keepFocusShown(body: HTMLElement, signal: AbortSignal): void {
   });
 
   resizes.observe(body);
+}
+
+const POP_SHIFT = "--pop-shift";
+
+const POP_FIT = "--pop-fit";
+
+export function keepInWindow(panel: HTMLElement, signal: AbortSignal): void {
+  const fit = (): void => {
+    panel.style.removeProperty(POP_SHIFT);
+
+    const margin = pixelsOf(getComputedStyle(panel).getPropertyValue("--s4").trim()) ?? 0;
+    const { left, top } = panel.getBoundingClientRect();
+    const bottom = document.documentElement.clientHeight - margin;
+
+    panel.style.setProperty(POP_SHIFT, `${String(Math.max(0, margin - left))}px`);
+    panel.style.setProperty(POP_FIT, `${String(bottom - top)}px`);
+  };
+
+  const resizes = new ResizeObserver(fit);
+  const placedBy = [document.documentElement, panel.offsetParent, panel.closest(".reader-slot")];
+
+  fit();
+  window.addEventListener("resize", fit, { signal });
+
+  for (const element of placedBy) {
+    if (element !== null) resizes.observe(element);
+  }
+
+  signal.addEventListener("abort", () => {
+    resizes.disconnect();
+    panel.style.removeProperty(POP_SHIFT);
+    panel.style.removeProperty(POP_FIT);
+  });
 }
 
 function isOutside(refs: PanelRefs, target: EventTarget | null): boolean {

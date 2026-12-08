@@ -38,7 +38,10 @@
    set on its wrapper), --pop-room (the height a Highlight popover may
    take, set on .hl-pop by script), --pop-end (how far in from the masthead's
    end the Look panel opened from the masthead starts, set on that panel by
-   script; until then it has its default) and, on a List pane's resize handle (.split),
+   script; until then it has its default), --pop-shift and --pop-fit (how far
+   an open panel popover moves in from the window's left edge, and the height
+   it has down to the window's bottom edge, set on .st-pop by script) and, on a
+   List pane's resize handle (.split),
    --split-back and --split-ahead (how far its hit area reaches back over the pane
    before the divider and ahead over the pane after it), --split-x (where the divider
    sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
@@ -120,6 +123,8 @@
   --strip-share: 0.65;
   --pop-w: 25rem;
   --pop-end: 0px;
+  --pop-shift: 0px;
+  --pop-fit: 100dvh;
   --sample-h: 12rem;
   --hw-plain: 1px;
   --menu-w: 17rem;
