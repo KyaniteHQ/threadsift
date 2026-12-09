@@ -38,7 +38,7 @@ The app is one core with ports, and each install target supplies an adapter per 
 
 ## Interface text
 
-Every text a user reads in the product follows the Interface voice section of [the product brief](../../PRODUCT.md): labels, buttons, messages, empty states, errors, onboarding and site prose. Change the voice there. The session that changes a screen writes its texts by that voice, and the review checks each new or changed text against it.
+Every text a user reads in the product follows the Interface voice section of [the product brief](../../PRODUCT.md): labels, buttons, messages, empty states, errors, onboarding and site prose. Change the voice there. Whoever adds or edits such a text writes it by that voice, and the review checks each new or changed text against it.
 
 The `error` text of the HTTP API is read by agents and `curl`, never shown by the web app, so it is code and stays as written.
 
