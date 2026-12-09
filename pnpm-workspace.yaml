@@ -10,3 +10,4 @@ allowBuilds:
   workerd: true
 minimumReleaseAge: 4320
 saveExact: true
+verifyDepsBeforeRun: error

@@ -13,6 +13,13 @@ You need Nix, devenv and direnv. Run `direnv allow` once for each clone or workt
 - **The push hook** checks a clean checkout of each pushed commit, so a push needs nothing from the checkout and unstaged or untracked files never decide the result. Its steps stop at the first failure. It runs `pnpm test` only for a push to `main` that changes a file outside the docs-only skip list, because `main` requires the CI `gate` before a branch merges and the tests would only repeat it. It runs nothing for `git push --no-verify`, a delete, a ref whose new commit the remote ref already holds, and a new branch other than `main` whose commit another remote-tracking branch holds.
 - **A checkout older than these hooks** installs prek's hook shims again when its shell loads. prek then keeps these hooks as `pre-commit.legacy` and `pre-push.legacy` and runs them first, and the next shell load in a current checkout puts these hooks back.
 
+## Dependency check before a run
+
+`verifyDepsBeforeRun: error` in `pnpm-workspace.yaml` makes `pnpm run` and `pnpm exec` stop with "Run pnpm install" when `node_modules` is out of date, where pnpm's default installs first ([verifyDepsBeforeRun](https://pnpm.io/settings/build#verifydepsbeforerun)). On 2026-12-09 with pnpm 12.24.0, the default install in a checkout whose `node_modules` was a symlink to another checkout's pointed every package link of the other checkout into its own folder, and removing that checkout broke the other one in the middle of its test run.
+
+- A new worktree, and a checkout after a pull that changes `pnpm-lock.yaml` or a `package.json`, needs `pnpm install --frozen-lockfile` before its first `pnpm run` or `pnpm exec`.
+- When `node_modules` is a symlink, remove the symlink first, then install, because an install through the symlink rewrites the other checkout.
+
 ## Corepack and Node
 
 Corepack comes from the unmodified `pkgs.corepack`, whose launcher uses Node 24. `cache.nixos.org` serves the unmodified package, so a cold runner skips its build and install checks. Overriding Corepack to use Node 26 changes its derivation and loses that.

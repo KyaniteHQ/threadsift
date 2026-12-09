@@ -7,6 +7,7 @@ The workflows build, publish and check Threadsift, and one keeps a Cloudflare co
 - On `main`, a docs-only push takes the docs checks only when the push run of the previous tip succeeded. Otherwise the full gate runs, so docs cannot overtake an unfinished code deployment.
 - The core workflow runs `extension:package` before it removes the files on the docs-only skip list, because the package command archives the tracked files and the source archive must hold the README the store reviewer reads. If a job that docs mode skips fails because it needs a missing file, remove that path from the list.
 - A push that reuses a matching pull request gate trusts that run's dependency audit and container smoke results, whatever the run's age. The next full gate checks current advisories and runs container smoke with the layers available then.
+- The `check` job's limit leaves room for setup and the steps before the core tests plus the test runner's 10-minute shard deadline, so a hung shard fails with its name instead of a cancelled job.
 - The core tests share the `check` job with the build, audit and design check. Container smoke finished last among the jobs that `gate` waits for in each of three hosted runs on 2026-11-21, so a separate core test job would not shorten the gate.
 
 The hosted runs on 2026-11-21 measured these wall times, in seconds. The core test task is part of `check`.
