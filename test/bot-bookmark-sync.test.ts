@@ -1,25 +1,17 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { z } from "zod";
-
 import { imports } from "../src/core/kernel/schema.ts";
+import {
+  bookmarkSync,
+  descending,
+  descendingId,
+  pagesOf,
+  post,
+  postUrl,
+} from "./bot-bookmark-pages.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
-
-const post = (n: number) => String(3_000_000_000 + n);
-const descendingId = (n: number) => String(4_000_000_000 + n);
-const descending = (start: number, length: number) =>
-  Array.from({ length }, (_, index) => descendingId(start - index));
-
-const Cursor = z.object({ cursor: z.string(), updatedAt: z.number() });
-const Items = z.object({ items: z.array(z.object({ id: z.number(), originalUrl: z.string() })) });
-
-const pagesOf = (list: readonly string[]) =>
-  Array.from({ length: Math.ceil(list.length / 100) }, (_, n) =>
-    list.slice(n * 100, n * 100 + 100),
-  );
-const postUrl = (id: string) => `https://x.com/i/status/${id}`;
 
 describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance", () => {
   let world: ScriptWorld;
@@ -27,50 +19,8 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
     world = await ScriptWorld.start();
   });
   afterEach(() => world.close());
-  const run = async (args: readonly string[], env = world.env()) =>
-    (await world.folder.run(args, env)).word;
-  const ids = (list: readonly string[]) =>
-    world.folder.made("bookmarks", JSON.stringify({ ids: list }));
-  const marker = () => world.instance.read("GET", "/api/imports/x-bookmarks-marker", Cursor);
-  const idOf = async (url: string) =>
-    (
-      await world.instance.read("GET", `/api/items?url=${encodeURIComponent(url)}`, Items)
-    ).items.find((item) => item.originalUrl === url)?.id;
-  async function beginBookmarks(env = world.env()) {
-    const hex = (await run(["mark"])).slice("TS_".length);
-    assert.equal(await run(["bookmarks-cursor", hex], env), "ok");
-    return hex;
-  }
-
-  async function bookmarkPages(
-    pages: readonly (readonly string[])[],
-    mode = "page",
-    env = world.env(),
-  ) {
-    const hex = await beginBookmarks(env);
-    const results: string[] = [];
-    async function visit(index: number): Promise<void> {
-      const page = pages[index];
-      if (!page) return;
-      const result = await run(["bookmarks-send", await ids(page), mode, hex], env);
-      assert.match(result, /^ok /u);
-      results.push(result);
-      if (result.endsWith(" more")) await visit(index + 1);
-    }
-    await visit(0);
-    assert.equal(await run(["bookmarks-finish", hex], env), "ok");
-    return results;
-  }
-
-  async function removeItem(id: string) {
-    const item = await idOf(postUrl(id));
-    assert.notEqual(item, undefined);
-    assert.equal((await world.instance.send("DELETE", `/api/items/${String(item)}`)).status, 204);
-  }
-  async function unlimited() {
-    const token = await makeToken(world.instance, null, "bookmark import");
-    return world.env(world.address, token.value);
-  }
+  const { run, ids, marker, idOf, beginBookmarks, bookmarkPages, removeItem, unlimited } =
+    bookmarkSync(() => world);
 
   it("upgrades at the v15 stop position", async () => {
     const old = descending(5, 5);
@@ -123,37 +73,6 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
       "ok 1 0 0 more",
       "ok 1 0 0 more",
     ]);
-  });
-
-  it("limits an ordinary sync to twenty pages", async () => {
-    const env = await unlimited();
-    const pages = pagesOf(descending(3000, 2100));
-    const states = await bookmarkPages(pages, "page", env);
-    assert.deepEqual(states, [
-      ...Array.from({ length: 19 }, () => "ok 100 0 0 more"),
-      "ok 100 0 0 limit",
-    ]);
-    assert.equal(
-      (await marker()).cursor,
-      pages
-        .slice(0, 20)
-        .map((p) => p.join(","))
-        .join(";"),
-    );
-    assert.deepEqual(await bookmarkPages(pages, "page", env), ["ok 0 0 0 stop"]);
-  });
-
-  it("caps the stored window when Import all reads twenty-one pages", async () => {
-    const env = await unlimited();
-    const pages = pagesOf(descending(3000, 2100));
-    assert.equal((await bookmarkPages(pages, "all", env)).length, 21);
-    assert.equal(
-      (await marker()).cursor,
-      pages
-        .slice(0, 20)
-        .map((p) => p.join(","))
-        .join(";"),
-    );
   });
 
   it("reads beyond two re-added bookmarks ahead of 99 new ones and stops on a known last id at the post-id page boundary", async () => {
