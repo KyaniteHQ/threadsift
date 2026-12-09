@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { bookmarkSync, descending, pagesOf } from "./bot-bookmark-pages.ts";
+import { bookmarkSync, descending, pagesOf } from "./bot-bookmark-sync-harness.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 
-describe("the Threadsift bot keeps a bookmark sync within twenty pages of a real Instance", () => {
+describe("the Threadsift bot keeps a twenty-page bookmark window on a real Instance", () => {
   let world: ScriptWorld;
   beforeEach(async () => {
     world = await ScriptWorld.start();

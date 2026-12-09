@@ -9,7 +9,7 @@ import {
   pagesOf,
   post,
   postUrl,
-} from "./bot-bookmark-pages.ts";
+} from "./bot-bookmark-sync-harness.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
 
