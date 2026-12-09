@@ -12,6 +12,6 @@ Local changes:
 - A section "Point at the code, never restate it" is added at the owner's request: docs name the code instead of copying it.
 - The Reference mode's "Generate from code where possible" becomes "Point at the code instead of copying it (see below)", and the worked example's "After" text names `budget.mjs` and gives the reason and the procedure instead of narrating what the script does.
 - The `unslop` skill becomes the vendored `humanizer` skill, its "slop-pattern catalog" becomes "catalog of AI writing patterns", and the request to propose additions to `unslop` is removed.
-- UI strings go to `tools/copy/write-copy.sh`; the tab-indent rule for code snippets is removed, because docs hold no code.
+- UI strings follow the Interface voice of `PRODUCT.md`; the tab-indent rule for code snippets is removed, because docs hold no code.
 
 Update by diffing the upstream file between the commit above and a newer one, applying what fits on top of the local changes, and moving the commit forward.

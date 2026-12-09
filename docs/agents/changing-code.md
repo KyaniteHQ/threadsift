@@ -38,14 +38,9 @@ The app is one core with ports, and each install target supplies an adapter per 
 
 ## Interface text
 
-The copy script, `tools/copy/write-copy.sh`, writes every text a user reads in the product: labels, buttons, messages, empty states, errors, onboarding and site prose. Its voice is the Interface voice section of [the product brief](../../PRODUCT.md); change the voice there, never in the script.
+Every text a user reads in the product follows the Interface voice section of [the product brief](../../PRODUCT.md): labels, buttons, messages, empty states, errors, onboarding and site prose. Change the voice there. The session that changes a screen writes its texts by that voice, and the review checks each new or changed text against it.
 
-1. Write a brief to a file outside the repository: where the text shows, what it must say, the facts it may use, length and case limits, and the neighbouring texts it must match.
-2. Run `tools/copy/write-copy.sh <brief>`. It prints the text, or exits non-zero with the reason.
-3. Use the text as printed. When it is wrong, fix the brief and run the script again.
-4. Quote the brief and the printed text in the commit message and in the report, so the reviewer can check the text came from the script.
-
-The `error` text of the HTTP API is read by agents and `curl`, never shown by the web app, so it is code and stays as written. The script needs a signed-in `agy`; a contributor without it leaves the placeholder `[text needed]` for the owner.
+The `error` text of the HTTP API is read by agents and `curl`, never shown by the web app, so it is code and stays as written.
 
 A text that tells the owner where to look names only what a run shows there. Bad: a note that says the log has the reason while the line holds only an error class and a code. Good: a note that names the line and what it holds, written after a run of the failure and a read of the log.
 
@@ -93,7 +88,7 @@ Each change gets one review from an agent that did not write it: the owner's glo
    - TypeScript follows the `typescript-best-practices` skill.
    - The docs a changed symbol or behaviour touches are updated and still true.
    - Docs, the commit message and the PR body follow the Docs rules above.
-   - Every new product text comes from the copy script, with its brief and output quoted.
+   - Every new or changed product text follows the Interface voice of [the product brief](../../PRODUCT.md).
    - Each suppression is justified.
    - Each test is allowed by Testing.
    - The Finish artifact ran on the final files.
