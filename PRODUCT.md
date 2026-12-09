@@ -45,11 +45,11 @@ Karakeep, the closest open-source tool, has no comment-thread model, so it would
 ## Brand Commitments
 
 - The name is Threadsift. The masthead wordmark reads Threadsift; the Style named Library keeps its name.
-- Every text a user reads in the product follows the Interface voice below. `tools/copy/write-copy.sh` writes each one, as `docs/agents/changing-code.md` (Interface text) describes.
+- Every text a user reads in the product follows the Interface voice below, as [Changing code](docs/agents/changing-code.md#interface-text) describes.
 
 ### Interface voice
 
-These rules hold for every text a person reads in the web app, the browser extension, the Threadsift bot and the notes of the Vault mirror: labels, buttons, messages, empty states, errors and notes. The voice is plain, exact and quiet, like a catalogue note. The copy script puts this section into its prompt, so the section has to read on its own.
+These rules hold for every text a person reads in the web app, the browser extension, the Threadsift bot, the landing page, the store listings and the notes of the Vault mirror: labels, buttons, messages, empty states, errors and notes. The voice is plain, exact and quiet, like a catalogue note.
 
 1. **Use the glossary's word in ordinary sentence case, and use the same word every time.** Name each concept with its `GLOSSARY.md` word (`item`, `topic`, `tag`, `digest`, `summary`, `highlight`, `note`, `reader`, `instance`, `provider`, `paste`, `import`), lowercase in the middle of a sentence. Never use a word from a term's Avoid line, and do not surface internal-only terms (such as "context stub" or "short-link alias") when plain words explain the state directly.
    - Bad: "Search saved posts"

@@ -100,7 +100,7 @@ A doc that repeats the code goes stale the day the code changes, and the reader 
 
 - Apply the `humanizer` skill (`.agents/skills/humanizer/SKILL.md`) to every doc this skill touches. That skill owns the catalog of AI writing patterns: AI vocabulary, filler, hedging, formatting tells.
 - PR descriptions and commit messages are writing too. Every layer except Diátaxis applies to them. A PR body is a briefing that a reviewer can read in under a minute. Do not paste swarm logs, SHA lists, or metric tables. Link them.
-- Product UI strings are not documentation. `tools/copy/write-copy.sh` writes them (`docs/agents/changing-code.md`, Interface text).
+- Product UI strings are not documentation. They follow the [Interface voice](../../../PRODUCT.md#interface-voice) ([Interface text](../../../docs/agents/changing-code.md#interface-text)).
 - Write real paths. Make every count or tree claim true at the commit that lands it, and include the command that regenerates it.
 
 ## Worked example
