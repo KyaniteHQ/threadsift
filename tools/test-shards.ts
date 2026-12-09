@@ -37,6 +37,7 @@ const TMPFS_MAGIC = 0x01_02_19_94;
 const MIN_SHARED_MEMORY_BYTES = 1024 ** 3;
 const SCRATCH_PREFIX = "threadsift-shards-";
 const ABANDONED_SCRATCH_AGE_MS = 60 * 60 * 1000;
+const SHARD_DEADLINE_MS = 10 * 60 * 1000;
 
 function sharedMemoryFits(): boolean {
   if (!existsSync(SHARED_MEMORY)) return false;
@@ -102,9 +103,16 @@ function startShard(index: number, shard: string, destination: string) {
     {
       stdio: ["ignore", "pipe", "pipe"],
       signal: shutdown.signal,
+      timeout: SHARD_DEADLINE_MS,
       env: { ...process.env, TMPDIR: directory.path },
     },
   );
+}
+
+function shardStatus(exitCode: number | null, signalCode: string | null, killed: boolean): string {
+  if (killed && !shutdown.signal.aborted)
+    return `no result after ${String(SHARD_DEADLINE_MS / 60_000)} minutes`;
+  return signalCode === null ? `exit ${String(exitCode)}` : `signal ${signalCode}`;
 }
 
 async function runShard(index: number) {
@@ -134,7 +142,7 @@ async function runShard(index: number) {
     child.once("close", closed.resolve);
     await closed.promise;
     code = child.exitCode;
-    status = child.signalCode === null ? `exit ${String(code)}` : `signal ${child.signalCode}`;
+    status = shardStatus(code, child.signalCode, child.killed);
     const raw = await readFile(destination, "utf8").catch(() => "");
     if (raw) summary = SummarySchema.parse(JSON.parse(raw));
   } catch (error) {
