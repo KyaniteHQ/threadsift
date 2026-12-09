@@ -37,7 +37,8 @@ const TMPFS_MAGIC = 0x01_02_19_94;
 const MIN_SHARED_MEMORY_BYTES = 1024 ** 3;
 const SCRATCH_PREFIX = "threadsift-shards-";
 const ABANDONED_SCRATCH_AGE_MS = 60 * 60 * 1000;
-const SHARD_DEADLINE_MS = 10 * 60 * 1000;
+const filesPerShard = Math.ceil(fileCount / count);
+const SHARD_DEADLINE_MS = Math.max(10, filesPerShard) * 60 * 1000;
 
 function sharedMemoryFits(): boolean {
   if (!existsSync(SHARED_MEMORY)) return false;
@@ -75,14 +76,30 @@ await using directory = await scratchFolder();
 const junitDir = z.string().min(1).safeParse(process.env["THREADSIFT_JUNIT_DIR"]).data;
 if (junitDir !== undefined) await mkdir(junitDir, { recursive: true });
 const shutdown = new AbortController();
+let received: NodeJS.Signals | undefined;
 const stop = () => {
   shutdown.abort();
 };
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+const stopOn = (signal: NodeJS.Signals) => {
+  received ??= signal;
+  stop();
+};
+process.on("SIGINT", stopOn);
+process.on("SIGTERM", stopOn);
+
+type ShardEnd =
+  | { readonly by: "deadline" }
+  | { readonly by: "shutdown"; readonly signal: NodeJS.Signals }
+  | { readonly by: "process"; readonly code: number | null; readonly signal: string | null };
+
+function describeEnd(end: ShardEnd): string {
+  if (end.by === "deadline") return `no result after ${String(SHARD_DEADLINE_MS / 60_000)} minutes`;
+  if (end.by === "shutdown") return `stopped by ${end.signal}`;
+  return end.signal === null ? `exit ${String(end.code)}` : `signal ${end.signal}`;
+}
 
 function startShard(index: number, shard: string, destination: string) {
-  return spawn(
+  const child = spawn(
     process.execPath,
     [
       "--test",
@@ -103,16 +120,23 @@ function startShard(index: number, shard: string, destination: string) {
     {
       stdio: ["ignore", "pipe", "pipe"],
       signal: shutdown.signal,
-      timeout: SHARD_DEADLINE_MS,
       env: { ...process.env, TMPDIR: directory.path },
     },
   );
-}
-
-function shardStatus(exitCode: number | null, signalCode: string | null, killed: boolean): string {
-  if (killed && !shutdown.signal.aborted)
-    return `no result after ${String(SHARD_DEADLINE_MS / 60_000)} minutes`;
-  return signalCode === null ? `exit ${String(exitCode)}` : `signal ${signalCode}`;
+  let overdue = false;
+  const deadline = setTimeout(() => {
+    overdue = true;
+    child.kill("SIGKILL");
+  }, SHARD_DEADLINE_MS);
+  const ended = new Promise<ShardEnd>((resolve) => {
+    child.once("close", (code, signal) => {
+      clearTimeout(deadline);
+      if (overdue) resolve({ by: "deadline" });
+      else if (received === undefined) resolve({ by: "process", code, signal });
+      else resolve({ by: "shutdown", signal: received });
+    });
+  });
+  return { child, ended };
 }
 
 async function runShard(index: number) {
@@ -124,7 +148,7 @@ async function runShard(index: number) {
 
   try {
     const destination = join(directory.path, String(index));
-    const child = startShard(index, shard, destination);
+    const { child, ended } = startShard(index, shard, destination);
     const failed = (error: Readonly<Error>) => {
       output.push(`${error.message}\n`);
       stop();
@@ -138,11 +162,9 @@ async function runShard(index: number) {
         })
         .on("error", failed);
     }
-    const closed = Promise.withResolvers<void>();
-    child.once("close", closed.resolve);
-    await closed.promise;
-    code = child.exitCode;
-    status = shardStatus(code, child.signalCode, child.killed);
+    const end = await ended;
+    if (end.by === "process") code = end.code;
+    status = describeEnd(end);
     const raw = await readFile(destination, "utf8").catch(() => "");
     if (raw) summary = SummarySchema.parse(JSON.parse(raw));
   } catch (error) {
@@ -168,8 +190,8 @@ async function runShard(index: number) {
 
 const started = performance.now();
 const results = await Promise.all(Array.from({ length: count }, (_, index) => runShard(index)));
-process.off("SIGINT", stop);
-process.off("SIGTERM", stop);
+process.off("SIGINT", stopOn);
+process.off("SIGTERM", stopOn);
 for (const { failure } of results) {
   if (failure !== null) {
     process.stdout.write(failure);

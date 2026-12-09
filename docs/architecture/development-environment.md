@@ -15,7 +15,10 @@ You need Nix, devenv and direnv. Run `direnv allow` once for each clone or workt
 
 ## Dependency check before a run
 
-`verifyDepsBeforeRun: error` in `pnpm-workspace.yaml` makes `pnpm run` and `pnpm exec` stop with "Run pnpm install" when `node_modules` is out of date, where pnpm's default installs first ([verifyDepsBeforeRun](https://pnpm.io/settings/build#verifydepsbeforerun)). On 2026-12-09 with pnpm 12.24.0, `pnpm exec` in a checkout whose `node_modules` was a symlink to another checkout's moved every package link of the other checkout into its own folder, and removing that checkout left the other one with broken links in the middle of a test run, which then waited forever.
+`verifyDepsBeforeRun: error` in `pnpm-workspace.yaml` makes `pnpm run` and `pnpm exec` stop with "Run pnpm install" when `node_modules` is out of date, where pnpm's default installs first ([verifyDepsBeforeRun](https://pnpm.io/settings/build#verifydepsbeforerun)). On 2026-12-09 with pnpm 12.24.0, the default install in a checkout whose `node_modules` was a symlink to another checkout's pointed every package link of the other checkout into its own folder, and removing that checkout broke the other one in the middle of its test run.
+
+- A new worktree, and a checkout after a pull that changes `pnpm-lock.yaml` or a `package.json`, needs `pnpm install --frozen-lockfile` before its first `pnpm run` or `pnpm exec`.
+- When `node_modules` is a symlink, remove the symlink first, then install, because an install through the symlink rewrites the other checkout.
 
 ## Corepack and Node
 
