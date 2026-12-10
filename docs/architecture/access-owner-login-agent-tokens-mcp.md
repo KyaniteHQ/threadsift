@@ -16,6 +16,13 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 - The web client reads `code` in a refusal and never guesses from the status.
 - `GET /api/session` carries `Cache-Control: no-store`, so no cache gives the web app the `database` value of another database.
 
+### Keeping the owner key
+
+The 2026-12-10 setup check uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
+
+- Chromium 158.0.8127.107 shows the password manager’s key icon in the address bar after **Continue** on the setup reveal. No save prompt opens automatically.
+- Firefox 161.0.1, with `signon.rememberSignons` set to `true`, shows no save prompt or key icon after a trusted click on **Continue**. In Firefox, use **Copy** before **Continue** to keep the owner key.
+
 ## Owner login and sessions
 
 An owner key encodes 32 random bytes as unpadded base64url after `tso_`. Node and Workers use the same cryptographic random generator and compare SHA-256 digests in constant time. The prefix keeps owner keys distinct from agent tokens. [Node crypto](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback), [Workers crypto](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/), [RFC 4648 §5](https://www.rfc-editor.org/rfc/rfc4648.html#section-5).
