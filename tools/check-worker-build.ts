@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { stripVTControlCharacters } from "node:util";
 
 import { z } from "zod";
@@ -18,58 +19,117 @@ const UploadSchema = z.object({
   unit: z.enum(["B", "KiB", "MiB", "GiB"]),
 });
 
-function wrangler(args: readonly string[]): string {
+const ProfileSchema = z.object({
+  startTime: z.number(),
+  endTime: z.number(),
+  nodes: z
+    .array(
+      z.object({
+        id: z.int(),
+        callFrame: z.object({
+          functionName: z.string(),
+          scriptId: z.string(),
+          url: z.string(),
+          lineNumber: z.int(),
+          columnNumber: z.int(),
+        }),
+      }),
+    )
+    .nonempty(),
+});
+
+function wrangler(args: readonly string[]) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     encoding: "utf8",
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
   });
 
-  const output = `${result.stdout}${result.stderr}`;
+  const output = stripVTControlCharacters(`${result.stdout ?? ""}${result.stderr ?? ""}`);
+  const failure = result.error?.message ?? `exit ${result.signal ?? result.status}`;
 
-  if (result.status !== 0) {
-    process.stderr.write(output);
-    process.exit(result.status ?? 1);
+  return {
+    output,
+    failure: result.status === 0 ? null : `${output}\nwrangler ${args[0]} failed: ${failure}`,
+  };
+}
+
+function sizeCheck(): string | null {
+  const { output, failure } = wrangler([
+    "deploy",
+    "--dry-run",
+    "--outdir",
+    OUTPUT_DIR,
+    "--outfile",
+    BUNDLE,
+  ]);
+
+  if (failure !== null) return failure;
+
+  const upload = UploadSchema.safeParse(TOTAL_UPLOAD.exec(output)?.groups);
+
+  if (!upload.success) return `${output}\nwrangler printed no Total Upload line`;
+
+  const mebibytes = (upload.data.amount * BYTES_PER_UNIT[upload.data.unit]) / BYTES_PER_MIB;
+
+  process.stdout.write(
+    `Worker bundle: ${mebibytes.toFixed(2)} MiB uncompressed, limit ${LIMIT_MIB} MiB\n`,
+  );
+
+  return mebibytes > LIMIT_MIB ? "Worker bundle exceeds its size limit" : null;
+}
+
+function profileFailure(path: string): string | null {
+  try {
+    const profile = ProfileSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+
+    return profile.success ? null : `Invalid CPU profile: ${path}`;
+  } catch (error) {
+    return `Cannot read CPU profile ${path}: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+function startupCheck(): string | null {
+  const directory = mkdtempSync(`${OUTPUT_DIR}/startup-`);
+  const times: number[] = [];
+
+  for (let run = 1; run <= STARTUP_RUNS; run += 1) {
+    const profile = `${directory}/${run}.cpuprofile`;
+    const { output, failure } = wrangler([
+      "check",
+      "startup",
+      "--worker",
+      BUNDLE,
+      "--outfile",
+      profile,
+    ]);
+
+    if (failure !== null) return failure;
+
+    const milliseconds = ACTIVE_STARTUP.exec(output)?.groups?.["milliseconds"];
+
+    if (milliseconds === undefined) return `${output}\nwrangler printed no Active startup time`;
+
+    const invalid = profileFailure(profile);
+
+    if (invalid !== null) return invalid;
+
+    times.push(Number(milliseconds));
   }
 
-  return stripVTControlCharacters(output);
+  const median = times.toSorted((first, second) => first - second).at(Math.floor(times.length / 2));
+
+  if (median === undefined) return "Worker startup produced no measurements";
+
+  process.stdout.write(
+    `Worker startup: ${times.join(", ")} ms active. Median ${median} ms, limit ${STARTUP_LIMIT_MS} ms\n`,
+  );
+
+  return median > STARTUP_LIMIT_MS ? "Worker startup exceeds its time limit" : null;
 }
 
-const output = wrangler(["deploy", "--dry-run", "--outdir", OUTPUT_DIR, "--outfile", BUNDLE]);
-const upload = UploadSchema.safeParse(TOTAL_UPLOAD.exec(output)?.groups);
+const failure = sizeCheck() ?? startupCheck();
 
-if (!upload.success) {
-  process.stderr.write(`${output}\nwrangler printed no Total Upload line\n`);
-  process.exit(1);
-}
-
-const mebibytes = (upload.data.amount * BYTES_PER_UNIT[upload.data.unit]) / BYTES_PER_MIB;
-
-process.stdout.write(
-  `Worker bundle: ${mebibytes.toFixed(2)} MiB uncompressed, limit ${LIMIT_MIB} MiB\n`,
-);
-
-if (mebibytes > LIMIT_MIB) {
-  process.exit(1);
-}
-
-const times = Array.from({ length: STARTUP_RUNS }, (_, index) => {
-  const profile = `${OUTPUT_DIR}/startup-${index + 1}.cpuprofile`;
-  const result = wrangler(["check", "startup", "--worker", BUNDLE, "--outfile", profile]);
-  const milliseconds = ACTIVE_STARTUP.exec(result)?.groups?.["milliseconds"];
-
-  if (milliseconds === undefined) {
-    process.stderr.write(`${result}\nwrangler printed no Active startup time\n`);
-    process.exit(1);
-  }
-
-  return Number(milliseconds);
-});
-const median = times.toSorted((first, second) => first - second).at(Math.floor(times.length / 2));
-
-process.stdout.write(
-  `Worker startup: ${times.join(", ")} ms active. Median ${median} ms, limit ${STARTUP_LIMIT_MS} ms\n`,
-);
-
-if (median === undefined || median > STARTUP_LIMIT_MS) {
-  process.exit(1);
+if (failure !== null) {
+  process.stderr.write(`${failure}\n`);
+  process.exitCode = 1;
 }
