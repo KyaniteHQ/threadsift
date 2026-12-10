@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SETUP_CODE_STATUSES } from "./access-contract.ts";
+import { OWNER_KEY_PATTERN, SETUP_CODE_STATUSES } from "./access-contract.ts";
 import {
   DEFAULT_SCOPES,
   DailyBudgetSchema,
@@ -13,30 +13,30 @@ const LibrarySessionSchema = z.object({ database: z.string().min(1), noItems: z.
 export const SessionStateSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("setup"), code: z.enum(SETUP_CODE_STATUSES) }),
   LibrarySessionSchema.extend({ state: z.literal("demo") }),
-  z.object({ state: z.literal("signed-out") }),
+  z.object({ state: z.literal("signed-out"), needsOwnerKey: z.boolean() }),
   LibrarySessionSchema.extend({ state: z.literal("signed-in") }),
 ]);
 
 export const SetupCodeRequestSchema = z.object({ code: z.string() });
 
-export const SetupRequestSchema = z.object({ code: z.string(), password: z.string() });
+export const LoginRequestSchema = z.object({ key: z.string() });
 
-export const LoginRequestSchema = z.object({ password: z.string() });
+export const ChangeOwnerKeyRequestSchema = z.object({ currentKey: z.string() });
 
-export const ChangePasswordRequestSchema = z.object({
-  current: z.string(),
-  password: z.string(),
-});
-
-export const ResetPasswordRequestSchema = z.object({
+export const ResetOwnerKeyRequestSchema = z.object({
   code: z.string(),
-  password: z.string(),
   revokeTokens: z
     .boolean()
     .optional()
     .describe(
-      "Revoke every agent token in the same write as a successful password reset. Defaults to false.",
+      "Revoke every agent token in the same write as a successful reset. Defaults to false.",
     ),
+});
+
+export const OwnerKeyResponseSchema = z.object({ ownerKey: z.string().regex(OWNER_KEY_PATTERN) });
+
+export const ActivateOwnerKeyRequestSchema = z.object({
+  key: z.string().regex(OWNER_KEY_PATTERN),
 });
 
 export const TOKEN_NAME_MAX = 80;

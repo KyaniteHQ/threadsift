@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { OwnerKeyResponseSchema } from "../../src/core/contract/access-wire.ts";
 import { freePort } from "./loopback.ts";
 import type { Resources } from "./resources.ts";
 
@@ -111,17 +112,27 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
   };
 }
 
-async function ownerCookie(base: string, code: string, password: string): Promise<string> {
+async function ownerCookie(base: string, code: string): Promise<string> {
   const setup = await fetch(`${base}/api/setup`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
-    body: JSON.stringify({ code, password }),
+    body: JSON.stringify({ code }),
+    signal: AbortSignal.timeout(SESSION_WAIT_MS),
   });
 
-  const [first] = setup.headers.getSetCookie();
+  if (setup.status !== 200) throw new Error(`Setup answered ${String(setup.status)}.`);
 
-  if (setup.status !== 204 || first === undefined) {
-    throw new Error(`Setup answered ${String(setup.status)} with no session cookie.`);
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await setup.json());
+  const activated = await fetch(`${base}/api/owner-key/activate`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: base },
+    body: JSON.stringify({ key: ownerKey }),
+    signal: AbortSignal.timeout(SESSION_WAIT_MS),
+  });
+  const [first] = activated.headers.getSetCookie();
+
+  if (activated.status !== 204 || first === undefined) {
+    throw new Error(`Activation answered ${String(activated.status)} without a usable session.`);
   }
 
   return first.split(";")[0] ?? "";
@@ -173,7 +184,7 @@ export async function startInstance(
   held: Resources,
 ): Promise<Instance> {
   const { base, code } = await startNewInstance(root, scratch, held);
-  const cookie = await ownerCookie(base, code, randomBytes(16).toString("hex"));
+  const cookie = await ownerCookie(base, code);
 
   return { base, cookie, send: (method, path, body) => call(base, cookie, method, path, body) };
 }

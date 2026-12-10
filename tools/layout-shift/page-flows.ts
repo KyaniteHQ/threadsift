@@ -1,8 +1,6 @@
-import { randomBytes } from "node:crypto";
-
 import type { Locator, Page } from "@playwright/test";
 
-import { LOGIN } from "../../web/src/access-text.ts";
+import { LOGIN, OWNER_KEY, SETUP } from "../../web/src/access-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { type Press, type Steps, button, choose, fill, inTurn, select, wait } from "./presses.ts";
 
@@ -123,7 +121,7 @@ function modelRetryPresses(page: Page): readonly Press[] {
 export const settingsActions: Steps = (page, tools) => {
   const main = page.getByRole("main");
   const sections = page.getByRole("navigation", { name: "Settings sections" });
-  const password = page.locator("#password");
+  const keySection = page.locator("#owner-key");
   const provider = main.getByRole("combobox", { name: "Provider" });
   const jump: readonly Press[] = tools.phone
     ? [["Jump to section", () => button(page, "Jump to section").click()]]
@@ -134,18 +132,16 @@ export const settingsActions: Steps = (page, tools) => {
     ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
     ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
     ["Copy a command", () => button(main, "Copy").first().click()],
-    ["Change password with empty fields", () => button(password, "Change password").click()],
+    ["Change owner key with no current key", () => button(keySection, OWNER_KEY.change).click()],
     [
-      "new passwords that differ",
+      "change with a wrong owner key",
       async () => {
-        const field = (name: string) => password.getByLabel(name, { exact: true });
-        await fill(field("Current password"), "a-made-up-current-passphrase");
-        await fill(field("New password"), "a-made-up-passphrase-1");
-        await fill(field("Confirm password"), "a-made-up-passphrase-2");
-        await button(password, "Change password").click();
+        await fill(keySection.getByLabel(OWNER_KEY.current, { exact: true }), "wrong-owner-key");
+        await button(keySection, OWNER_KEY.change).click();
+        await keySection.getByText(OWNER_KEY.currentWrong).waitFor();
       },
     ],
-    ...confirmationPresses(password, "Sign out of every browser"),
+    ...confirmationPresses(keySection, "Sign out of every browser"),
     ...confirmationPresses(page.locator("#tokens"), "Revoke all tokens"),
     ...modelRetryPresses(page),
     ["Provider Anthropic", select(provider, { label: "Anthropic" })],
@@ -212,11 +208,11 @@ export const signInRefusals: Steps = (page, tools) => {
   const signIn = page.getByRole("button", { name: /sign in/iu });
 
   return inTurn(page, tools, [
-    ["submit with no password", () => signIn.click()],
+    ["submit with no owner key", () => signIn.click()],
     [
-      "submit a wrong password",
+      "submit a wrong owner key",
       async () => {
-        await fill(page.locator("input[type=password]").first(), "a-wrong-made-up-passphrase");
+        await fill(page.getByLabel(OWNER_KEY.title, { exact: true }), "wrong-owner-key");
         await signIn.click();
         await page.getByText(LOGIN.wrong).waitFor();
       },
@@ -229,31 +225,15 @@ function codePresses(page: Page, code: string): readonly Press[] {
   const codeBox = page.getByRole("textbox", { name: "Setup code" });
   const enter = (text: string) => async () => {
     await fill(codeBox, text);
-    await button(page, "Continue").click();
+    await button(page, SETUP.create).click();
   };
 
   return [
-    ["Continue with no code", () => button(page, "Continue").click()],
+    ["Create owner key with no code", () => button(page, SETUP.create).click()],
     ["a wrong code", enter("wrong-code")],
     wait(page, 1500),
     ["the right code", enter(code)],
     wait(page, 1500),
-  ];
-}
-
-function passwordPresses(page: Page): readonly Press[] {
-  const password = randomBytes(16).toString("hex");
-  const confirm = page.getByRole("textbox", { name: "Confirm password" });
-  const create = (confirmed: string) => async () => {
-    await fill(page.getByRole("textbox", { name: "Password", exact: true }), password);
-    await fill(confirm, confirmed);
-    await button(page, "Create password").click();
-  };
-
-  return [
-    ["passwords that differ", create(password.slice(0, -1))],
-    ["matching passwords", create(password)],
-    wait(page, 5000),
   ];
 }
 
@@ -262,7 +242,7 @@ export const setUp =
   (page, tools) =>
     inTurn(page, tools, [
       ...codePresses(page, code),
-      ...passwordPresses(page),
+      ["Continue from the owner key", () => button(page, SETUP.continue).click()],
       ["Start with an empty library", () => button(page, "Start with an empty library").click()],
       wait(page, 4000),
       ["Grid on the empty library", () => choose(page, "Layout", "Grid")],

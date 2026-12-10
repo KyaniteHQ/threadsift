@@ -17,7 +17,7 @@ import { BOT_SETUP_NAME } from "./text.ts";
 const TITLES = {
   setup: "Set up Threadsift",
   login: "Sign in to Threadsift",
-  reset: "Reset password, Threadsift",
+  reset: "Reset owner key, Threadsift",
   settings: "Settings, Threadsift",
   highlights: "Highlights, Threadsift",
   import: "Import, Threadsift",
@@ -36,7 +36,7 @@ type Named<Name extends string> = { readonly name: Name };
 export type ScreenState =
   | Named<"loading">
   | Named<"unreachable">
-  | Named<"login">
+  | { readonly name: "login"; readonly needsOwnerKey: boolean }
   | Named<"reset">
   | Named<"settings">
   | Named<"highlights">
@@ -97,7 +97,9 @@ export function screenOf(view: View, path: string): ScreenState {
     case "setup":
       return { name: "setup", problem: view.code === "set" ? null : view.code };
     case "signed-out":
-      return { name: path === RESET_PATH ? "reset" : "login" };
+      return path === RESET_PATH
+        ? { name: "reset" }
+        : { name: "login", needsOwnerKey: view.needsOwnerKey };
     case "demo":
       return isOwnerOnlyPath(path) ? { name: "library" } : signedInScreen(path);
     case "signed-in":

@@ -5,11 +5,9 @@ import {
   AiSaveResponseSchema,
   VerifyResultSchema,
 } from "../src/core/contract/ai-settings-contract.ts";
-import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { DigestSchema } from "../src/core/contract/digest-schema.ts";
 import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
-import { topicApiPath } from "../src/core/contract/topic-path.ts";
+import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import {
   digestStates,
   digestedTopic,
@@ -17,11 +15,10 @@ import {
   overviewText,
   pasteAndSettle,
   pasteStep,
+  readTopicPage,
   relatedOf,
 } from "./live-reads.ts";
-import { savedXThreadThroughIntake } from "./x-live-flow.ts";
-
-const PASSWORD = "a live check password of fifteen or more";
+import { type LiveOwner, savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 
 const SECOND_ARTICLE_LINK = "https://www.sqlite.org/wal.html";
 
@@ -31,7 +28,9 @@ const CLAUDE_MODEL = "claude-haiku-5-5";
 
 const TARGET = z.enum(["worker", "container"]).parse(process.env["THREADSIFT_TARGET"]);
 
-const SETUP_CODE = z.string().min(16).parse(process.env["SETUP_CODE"]);
+const SETUP_CODE = z.string().min(SETUP_CODE_MIN).parse(process.env["SETUP_CODE"]);
+
+let owner: LiveOwner = { kind: "uninitialized", setupCode: SETUP_CODE };
 
 const GITHUB_TOKEN = z.string().optional().parse(process.env["GITHUB_TOKEN"]);
 
@@ -70,13 +69,8 @@ const REPOSITORY = {
 };
 
 async function setUpOwner(request: APIRequestContext): Promise<void> {
-  await test.step("set up the owner", async () => {
-    const created = await request.post("/api/setup", {
-      data: { code: SETUP_CODE, password: PASSWORD },
-    });
-
-    expect(created.status()).toBe(204);
-  });
+  const key = await test.step("set up the owner", () => setUpLiveOwner(request, SETUP_CODE));
+  owner = { kind: "created", key };
 
   await test.step("save the GitHub token so the anonymous rate limit does not apply", async () => {
     if (GITHUB_TOKEN === undefined || GITHUB_TOKEN === "") return;
@@ -103,11 +97,9 @@ async function expectCallerDigest(
     digest: { summary: sent.summary, keyPoints: sent.keyPoints, tags: sent.tags },
   });
 
-  const page = await request.get(topicApiPath(catalogKey(sent.topic)));
-
-  expect(page.status(), `the Topic page of ${sent.topic}`).toBe(200);
+  const page = await readTopicPage(request, sent.topic);
   expect(
-    TopicPageSchema.parse(await page.json()).items.map((entry) => entry.id),
+    page.items.map((entry) => entry.id),
     `the Topic page of ${sent.topic} lists the Item`,
   ).toContain(id);
 }
@@ -230,5 +222,5 @@ if (TARGET === "worker") {
 test("a real public X thread saved through the Grok Bot intake is shown after X confirms its posts", async ({
   request,
 }) => {
-  await savedXThreadThroughIntake(request, { password: PASSWORD, setupCode: SETUP_CODE });
+  await savedXThreadThroughIntake(request, owner);
 });

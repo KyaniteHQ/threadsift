@@ -40,6 +40,10 @@ export function digestOf(crypto: Crypto, value: string): string {
   return hex(crypto.sha256(value));
 }
 
+export function digestMatches(crypto: Crypto, value: string, stored: string): boolean {
+  return crypto.equal(crypto.sha256(value), Uint8Array.fromHex(stored));
+}
+
 export function randomSecret(crypto: Crypto, bytes: number): string {
   return base64url(crypto.randomBytes(bytes));
 }

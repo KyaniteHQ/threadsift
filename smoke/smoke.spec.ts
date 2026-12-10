@@ -94,9 +94,9 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
 
   await test.step("every answer tells search engines not to list the Instance, and the app page carries its security headers on / and on a deep address", () =>
     expectAnswerHeaders(page));
-  await test.step("set up the owner with the setup code", () => setUp(page));
+  const key = await test.step("set up the owner with the setup code", () => setUp(page));
   await emptyScreenSteps(page, browser);
-  await test.step("sign out and sign in again", () => signOutAndIn(page));
+  await test.step("sign out and sign in again", () => signOutAndIn(page, key));
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
     pasteXLink(page));
   await test.step("save an X thread and read its Kept replies", () => readXThread(page));

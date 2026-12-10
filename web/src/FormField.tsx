@@ -149,6 +149,7 @@ interface FormFieldProps {
   field: FieldState;
   label: string;
   help?: string | undefined;
+  descriptionId?: string | undefined;
   helpReserve?: readonly string[] | undefined;
   kind: InputKind;
   children?: ReactNode;
@@ -162,6 +163,7 @@ export function FormField({
   field,
   label,
   help,
+  descriptionId,
   helpReserve,
   kind,
   children,
@@ -181,7 +183,7 @@ export function FormField({
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
   const reasonId = failed && field.describeError ? errorId : null;
-  const described = joined(helpId, statusId, reasonId, needId);
+  const described = joined(descriptionId, helpId, statusId, reasonId, needId);
 
   return (
     <div className="fld">

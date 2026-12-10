@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import { tick } from "../src/core/compose/tick.ts";
+import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import {
   ItemDetailResponseSchema,
   ItemListResponseSchema,
@@ -14,9 +15,7 @@ import { startNode } from "../src/targets/node/ports.ts";
 import { databaseOf, instanceDatabase, snapshotDatabase } from "./instance-database.ts";
 import { until } from "./library-fixtures.ts";
 
-export const SETUP_CODE = "a-setup-code-of-sixteen-or-more";
-
-export const PASSWORD = "an owner password of fifteen or more";
+export const SETUP_CODE = "s".repeat(32);
 
 type Ports = Parameters<typeof createApp>[0];
 
@@ -31,12 +30,16 @@ interface StartOptions {
 }
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
-
 const UNSENT_BOT_RELEASE_ORIGIN = "https://bot-release.invalid";
 
-let ownerTemplate: Promise<Uint8Array> | undefined;
+interface OwnerTemplate {
+  readonly snapshot: Uint8Array;
+  readonly key: string;
+}
 
-function templateDatabase(): Promise<Uint8Array> {
+let ownerTemplate: Promise<OwnerTemplate> | undefined;
+
+function templateDatabase(): Promise<OwnerTemplate> {
   ownerTemplate ??= buildOwnerTemplate().catch((cause: unknown) => {
     ownerTemplate = undefined;
     throw cause;
@@ -46,7 +49,6 @@ function templateDatabase(): Promise<Uint8Array> {
 }
 
 export const ORIGIN = "http://localhost";
-
 export const SECRET_KEY = "0".repeat(64);
 
 const SESSION_COOKIE = "__Host-threadsift_session";
@@ -120,13 +122,13 @@ export class Instance {
   }: StartOptions = {}): Promise<Instance> {
     const template = fresh ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
-    const database = cleanup.use(instanceDatabase(template));
+    const database = cleanup.use(instanceDatabase(template?.snapshot));
 
     const environment = nodeEnvironment({
       DATA_DIR: database.dataDir,
       THREADSIFT_DEMO_MODE: demo === true ? "true" : undefined,
       SETUP_CODE,
-      PASSWORD_RESET_CODE: resetCode,
+      OWNER_RESET_CODE: resetCode,
       THREADSIFT_SECRET_KEY: secretKey,
       THREADSIFT_PUBLIC_ORIGIN: publicOrigin,
       THREADSIFT_FETCHERS: fetchers,
@@ -243,7 +245,7 @@ export class Instance {
     return schema.parse(JSON.parse(answer.body));
   }
 
-  async setUp(): Promise<void> {
+  async setUp(): Promise<string> {
     if (this.needsOwnerSession) {
       const { crypto, db } = this.ports;
       if (!(await hasOwner(db))) throw new Error("The copied database has no owner");
@@ -251,10 +253,16 @@ export class Instance {
       await db.batch(sessionWrites(db, session));
       this.cookie = `${SESSION_COOKIE}=${session.id}`;
       this.needsOwnerSession = false;
-      return;
+      return (await templateDatabase()).key;
     }
 
-    await this.send("POST", "/api/setup", { code: SETUP_CODE, password: PASSWORD });
+    const { ownerKey } = await this.read("POST", "/api/setup", OwnerKeyResponseSchema, {
+      code: SETUP_CODE,
+    });
+    const activated = await this.send("POST", "/api/owner-key/activate", { key: ownerKey });
+    if (activated.status !== 204)
+      throw new Error(`Activation answered ${String(activated.status)}`);
+    return ownerKey;
   }
 
   async settledItem(id: number) {
@@ -278,15 +286,15 @@ export class Instance {
   }
 }
 
-async function buildOwnerTemplate(): Promise<Uint8Array> {
+async function buildOwnerTemplate(): Promise<OwnerTemplate> {
   await using cleanup = new AsyncDisposableStack();
   const seed = await Instance.start({ fresh: true });
   cleanup.defer(() => seed.close());
-  await seed.setUp();
+  const key = await seed.setUp();
 
   if ((await seed.send("POST", "/api/logout")).status !== 204) {
     throw new Error("Owner setup did not produce a signed-in owner");
   }
 
-  return await snapshotDatabase(seed.databaseFile);
+  return { snapshot: await snapshotDatabase(seed.databaseFile), key };
 }

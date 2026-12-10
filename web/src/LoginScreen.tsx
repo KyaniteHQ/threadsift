@@ -1,61 +1,54 @@
-import { useCallback } from "react";
+import { useId } from "react";
 
-import { FIELDS, LOGIN } from "./access-text.ts";
-import { Alert } from "./Alert.tsx";
+import { LOGIN, OWNER_KEY } from "./access-text.ts";
 import { AuthShell } from "./AuthShell.tsx";
-import { useNavigate } from "./navigate-context.ts";
-import { PasswordField, UsernameHint } from "./PasswordField.tsx";
-import { RESET_PATH, useInternalLink } from "./routing.ts";
+import { CodeText } from "./CodeText.tsx";
+import { InternalLink } from "./InternalLink.tsx";
+import { OwnerKeyField, UsernameHint } from "./OwnerKeyField.tsx";
+import { RESET_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 import { useLogin } from "./use-login.ts";
 
 export function LoginScreen({
   signedIn,
-  forgetReset,
   notice,
+  needsOwnerKey,
 }: Readonly<{
   signedIn: () => void;
-  forgetReset: () => void;
   notice: string | undefined;
+  needsOwnerKey: boolean;
 }>) {
-  const { password, lock, visibility, busy, onSubmit } = useLogin(signedIn);
-  const navigate = useNavigate();
-
-  const follow = useInternalLink(
-    useCallback(() => {
-      forgetReset();
-      navigate(RESET_PATH);
-    }, [forgetReset, navigate]),
-  );
-  useFocusOnMount(password.ref);
+  const { key, visibility, resetRequired, busy, onSubmit } = useLogin(signedIn);
+  const resetNote = useId();
+  const needsKey = needsOwnerKey || resetRequired;
+  useFocusOnMount(key.ref, !needsKey);
 
   return (
     <AuthShell>
-      <form className="stack" method="post" onSubmit={onSubmit}>
+      <div className="stack">
         <h1 className="auth-title">{LOGIN.heading}</h1>
         {notice === undefined ? null : <output>{notice}</output>}
-        <UsernameHint />
-        <PasswordField
-          field={password}
-          label={FIELDS.password}
-          name="password"
-          autoComplete="current-password"
-          required
-          shown={visibility.shown}
-          toggle={visibility.toggle}
-        />
-        <Alert text={lock.message} />
-        <SwapButton
-          label={LOGIN.signIn}
-          busyLabel={LOGIN.signingIn}
-          busy={busy}
-          blocked={lock.locked}
-        />
-        <a className="btn btn-plain btn-flush" href={RESET_PATH} onClick={follow}>
+        {needsKey ? (
+          <p id={resetNote} className="fld-help" aria-live="polite" aria-atomic="true">
+            <CodeText text={LOGIN.needsKey} />
+          </p>
+        ) : null}
+        <form className="stack" method="post" onSubmit={onSubmit}>
+          <UsernameHint />
+          <OwnerKeyField
+            field={key}
+            label={OWNER_KEY.title}
+            descriptionId={needsKey ? resetNote : undefined}
+            shown={visibility.shown}
+            toggle={visibility.toggle}
+          />
+          <SwapButton label={LOGIN.signIn} busyLabel={LOGIN.signingIn} busy={busy} />
+        </form>
+        <InternalLink className="btn btn-plain btn-flush" to={RESET_PATH}>
           {LOGIN.lost}
-        </a>
-      </form>
+        </InternalLink>
+      </div>
     </AuthShell>
   );
 }

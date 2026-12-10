@@ -3,7 +3,7 @@ import { z } from "zod";
 const SETTING_NAMES = [
   "THREADSIFT_DEMO_MODE",
   "SETUP_CODE",
-  "PASSWORD_RESET_CODE",
+  "OWNER_RESET_CODE",
   "THREADSIFT_SECRET_KEY",
   "THREADSIFT_PUBLIC_ORIGIN",
   "THREADSIFT_X_API_ORIGIN",
@@ -43,7 +43,7 @@ export function settingsOf(variables: SettingVariables): Settings {
   return {
     demoMode: FlagSchema.default("false").parse(variables.THREADSIFT_DEMO_MODE) === "true",
     setupCode: variables.SETUP_CODE,
-    resetCode: variables.PASSWORD_RESET_CODE,
+    resetCode: variables.OWNER_RESET_CODE,
     publicOrigin: variables.THREADSIFT_PUBLIC_ORIGIN,
     xApiOrigin: variables.THREADSIFT_X_API_ORIGIN,
     botReleaseOrigin: variables.THREADSIFT_BOT_RELEASE_ORIGIN,

@@ -1,20 +1,19 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
+import { OwnerKeyResponseSchema, SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import { ConnectStartResponseSchema } from "../src/core/contract/openrouter-contract.ts";
-import { Instance, PASSWORD, SETUP_CODE, SECRET_KEY } from "./instance.ts";
+import { Instance, SETUP_CODE, SECRET_KEY } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
-import { databaseNameOf } from "./session-fixtures.ts";
+import { WRONG_KEY, databaseNameOf } from "./session-fixtures.ts";
 
-const WRONG_SETUP_CODE = "a-wrong-setup-code-of-sixteen";
-
-const WRONG_PASSWORD = "not the password of the owner";
+const WRONG_SETUP_CODE = "a-wrong-setup-code";
 
 describe("the owner takes a new Instance from first run to a signed-in session with the setup code", () => {
   let instance: Instance;
   let database: string;
+  let key: string;
 
   before(async () => {
     instance = await Instance.start({ fresh: true });
@@ -40,7 +39,6 @@ describe("the owner takes a new Instance from first run to a signed-in session w
   it("refuses a wrong setup code and creates no owner", async () => {
     const refused = await instance.send("POST", "/api/setup", {
       code: WRONG_SETUP_CODE,
-      password: PASSWORD,
     });
 
     assert.equal(refused.status, 403);
@@ -48,13 +46,18 @@ describe("the owner takes a new Instance from first run to a signed-in session w
     assert.equal(await sessionState(), "setup");
   });
 
-  it("creates the owner with the right setup code and signs the owner in", async () => {
-    const created = await instance.send("POST", "/api/setup", {
-      code: SETUP_CODE,
-      password: PASSWORD,
-    });
+  it("keeps setup open until the latest owner key is activated", async () => {
+    const first = await instance.send("POST", "/api/setup", { code: SETUP_CODE });
+    assert.equal(first.status, 200);
+    const superseded = OwnerKeyResponseSchema.parse(JSON.parse(first.body)).ownerKey;
+    assert.equal(await sessionState(), "setup");
+    assert.equal((await instance.send("POST", "/api/login", { key: superseded })).status, 403);
 
-    assert.equal(created.status, 204);
+    key = (await instance.read("POST", "/api/setup", OwnerKeyResponseSchema, { code: SETUP_CODE }))
+      .ownerKey;
+    const refused = await instance.send("POST", "/api/owner-key/activate", { key: superseded });
+    assert.equal(refused.status, 409);
+    assert.equal((await instance.send("POST", "/api/owner-key/activate", { key })).status, 204);
     assert.equal(await sessionState(), "signed-in");
     assert.equal((await instance.send("GET", "/api/items")).status, 200);
 
@@ -66,7 +69,6 @@ describe("the owner takes a new Instance from first run to a signed-in session w
   it("takes no second owner once one exists", async () => {
     const second = await instance.send("POST", "/api/setup", {
       code: SETUP_CODE,
-      password: WRONG_PASSWORD,
     });
 
     assert.equal(second.status, 409);
@@ -83,16 +85,16 @@ describe("the owner takes a new Instance from first run to a signed-in session w
     assert.equal(basic.headers.get("www-authenticate"), "Bearer");
   });
 
-  it("refuses a wrong password and stays signed out", async () => {
-    const refused = await instance.send("POST", "/api/login", { password: WRONG_PASSWORD });
+  it("refuses a wrong owner key and stays signed out", async () => {
+    const refused = await instance.send("POST", "/api/login", { key: WRONG_KEY });
 
     assert.equal(refused.status, 403);
-    assert.equal(ErrorResponseSchema.parse(JSON.parse(refused.body)).code, "wrong-password");
+    assert.equal(ErrorResponseSchema.parse(JSON.parse(refused.body)).code, "wrong-owner-key");
     assert.equal(await sessionState(), "signed-out");
   });
 
-  it("signs in again with the right password, to the database of the same name", async () => {
-    assert.equal((await instance.send("POST", "/api/login", { password: PASSWORD })).status, 204);
+  it("signs in again with the right owner key, to the database of the same name", async () => {
+    assert.equal((await instance.send("POST", "/api/login", { key: ` ${key} ` })).status, 204);
     assert.equal(await databaseNameOf(instance), database);
     assert.equal((await instance.send("GET", "/api/items")).status, 200);
   });
@@ -105,7 +107,7 @@ describe("the owner takes a new Instance from first run to a signed-in session w
       [owner.headers.get("cache-control"), anyone.headers.get("cache-control")],
       ["no-store", "no-store"],
     );
-    assert.deepEqual(await anyone.json(), { state: "signed-out" });
+    assert.deepEqual(await anyone.json(), { state: "signed-out", needsOwnerKey: false });
   });
 });
 

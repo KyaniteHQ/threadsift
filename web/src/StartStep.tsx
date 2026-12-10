@@ -18,7 +18,6 @@ export function StartStep({
       <h1 id={titleId} className="auth-title">
         {SETUP.startTitle}
       </h1>
-      <p className="fld-help">{SETUP.startHelp}</p>
       <button ref={first} type="button" className="btn btn-acc" onClick={startEmpty}>
         {SETUP.startEmpty}
       </button>

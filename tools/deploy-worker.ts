@@ -5,11 +5,7 @@ import { parseArgs, stripVTControlCharacters } from "node:util";
 import { unstable_readConfig } from "wrangler";
 import { z } from "zod";
 
-import {
-  RESET_CODE_MIN,
-  SETUP_CODE_MIN,
-  checkConfiguredCode,
-} from "../src/core/contract/setup-code.ts";
+import { shortOperatorCodes } from "../src/core/contract/setup-code.ts";
 import { SECRET_KEY_PATTERN } from "../src/core/kernel/sealed-secret.ts";
 import { FlagSchema, settingVariablesOf } from "../src/targets/shared/settings.ts";
 
@@ -44,12 +40,7 @@ function unusableSecrets(secrets: Readonly<z.infer<typeof SecretsSchema>>): read
     ...(key === undefined || SECRET_KEY_PATTERN.test(key)
       ? []
       : ["THREADSIFT_SECRET_KEY must be 64 hex characters"]),
-    ...(checkConfiguredCode(set.SETUP_CODE, SETUP_CODE_MIN).status === "short"
-      ? [`SETUP_CODE must be at least ${SETUP_CODE_MIN} characters`]
-      : []),
-    ...(checkConfiguredCode(set.PASSWORD_RESET_CODE, RESET_CODE_MIN).status === "short"
-      ? [`PASSWORD_RESET_CODE must be at least ${RESET_CODE_MIN} characters`]
-      : []),
+    ...shortOperatorCodes(set),
     ...flags.flatMap((name) =>
       set[name] === undefined || FlagSchema.safeParse(set[name]).success
         ? []

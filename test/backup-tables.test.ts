@@ -31,7 +31,7 @@ const EXCLUDED_TABLES = {
   sessions: "login-data",
   agent_tokens: "login-data",
   spent_reset_codes: "login-data",
-  throttles: "login-data",
+  pending_owner_keys: "login-data",
   settings: "secret",
   github_settings: "secret",
   x_api_settings: "secret",

@@ -1,12 +1,13 @@
 import { DatabaseContext, type SignedInDatabase } from "./database-context.ts";
 import { DemoNotice } from "./DemoNotice.tsx";
 import { FieldAnnouncer } from "./FieldAnnouncer.tsx";
+import { LoginScreen } from "./LoginScreen.tsx";
 import { NavigateContext } from "./navigate-context.ts";
+import { ResetScreen } from "./ResetScreen.tsx";
 import type { Route } from "./routing.ts";
 import { type ScreenState, isSignedInScreen } from "./screens.ts";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { SignedInScreen } from "./SignedInScreen.tsx";
-import { SignedOutScreen } from "./SignedOutScreen.tsx";
 import { Unreachable } from "./Unreachable.tsx";
 import type { Look } from "./use-root.ts";
 
@@ -48,10 +49,15 @@ function ScreenContent({
     case "setup":
       return <SetupScreen problem={screen.problem} refresh={refresh} signedIn={signedIn} />;
     case "login":
-    case "reset":
       return (
-        <SignedOutScreen name={screen.name} signedIn={signedIn} notice={session.loginNotice} />
+        <LoginScreen
+          signedIn={signedIn}
+          notice={session.loginNotice}
+          needsOwnerKey={screen.needsOwnerKey}
+        />
       );
+    case "reset":
+      return <ResetScreen signedIn={signedIn} />;
     case "unreachable":
       return <Unreachable retry={refresh} />;
     case "loading":

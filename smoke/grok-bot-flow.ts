@@ -4,6 +4,7 @@ import {
   SETUP_ROUTINES,
   THREADSIFT_BOT_TEMPLATE_URL,
 } from "../src/core/contract/grok-bot-contract.ts";
+import { OWNER_KEY } from "../web/src/access-text.ts";
 import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
 import { BOT_SETUP_NAME } from "../web/src/text.ts";
@@ -67,7 +68,7 @@ export async function grokBotFlow(page: Page): Promise<void> {
   await page.locator(".pg").evaluate((scroller) => {
     scroller.scrollTo(0, 0);
   });
-  await expectCurrentSection(page, "Password");
+  await expectCurrentSection(page, OWNER_KEY.title);
   await expect(page.getByText(GROK_BOT_TEXT.stateSaved)).toBeVisible();
   await expect(button(page, GROK_BOT_TEXT.test)).not.toHaveAttribute("aria-describedby");
   await expect(keyField(page)).toHaveAttribute("placeholder", GROK_BOT_TEXT.keySavedPlaceholder);

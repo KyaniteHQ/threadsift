@@ -184,7 +184,7 @@ const loads = (item: ItemPath): readonly Screen[] => [
   },
   ...lookChoices(item),
   screen("signed-out", "/", "sign-in"),
-  screen("signed-out", "/reset", "reset password"),
+  screen("signed-out", "/reset", "reset owner key"),
 ];
 
 const flows = (item: ItemPath): readonly Screen[] => [

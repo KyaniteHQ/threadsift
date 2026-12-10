@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, sql, type SQLWrapper } from "drizzle-orm";
+import { eq, lt, sql, type SQLWrapper } from "drizzle-orm";
 
 import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
@@ -10,7 +10,7 @@ import { sessions } from "../../../core/kernel/schema.ts";
 const SESSION_BYTES = 32;
 const SESSION_DAYS = 30;
 const SESSION_MS = SESSION_DAYS * DAY_MS;
-export const SESSION_MAX_AGE_SECONDS = SESSION_MS / 1000;
+const SESSION_MAX_AGE_SECONDS = SESSION_MS / 1000;
 
 export interface StartedSession {
   readonly id: string;
@@ -21,8 +21,6 @@ interface PreparedSession extends StartedSession {
   readonly digest: string;
   readonly expiresAt: number;
 }
-
-type SessionCheck = { readonly valid: false } | { readonly valid: true; readonly renewed: boolean };
 
 export function prepareSession(crypto: Crypto): PreparedSession {
   const id = randomSecret(crypto, SESSION_BYTES);
@@ -35,11 +33,19 @@ export function prepareSession(crypto: Crypto): PreparedSession {
   };
 }
 
+function insertSession(db: Database, session: Readonly<PreparedSession>) {
+  return db.insert(sessions).values({ digest: session.digest, expiresAt: session.expiresAt });
+}
+
 export function sessionWrites(db: Database, session: Readonly<PreparedSession>) {
   return [
     db.delete(sessions).where(lt(sessions.expiresAt, Date.now())),
-    db.insert(sessions).values({ digest: session.digest, expiresAt: session.expiresAt }),
+    insertSession(db, session),
   ] as const;
+}
+
+export function replaceSessionWrites(db: Database, session: Readonly<PreparedSession>) {
+  return [endAllSessions(db), insertSession(db, session)] as const;
 }
 
 export function sessionIsLive(
@@ -47,12 +53,21 @@ export function sessionIsLive(
   id: string,
   now: number | Readonly<SQLWrapper> = Date.now(),
 ) {
-  return sql`exists (select 1 from ${sessions} where ${sessions.digest} = ${digestOf(crypto, id)} and ${sessions.expiresAt} > ${now})`;
+  return sessionDigestIsLive(digestOf(crypto, id), now);
+}
+
+export function sessionDigestIsLive(
+  digest: string,
+  now: number | Readonly<SQLWrapper> = Date.now(),
+) {
+  return sql`exists (select 1 from ${sessions} where ${sessions.digest} = ${digest} and ${sessions.expiresAt} > ${now})`;
 }
 
 export function endAllSessions(db: Database) {
   return db.delete(sessions);
 }
+
+type SessionCheck = { readonly valid: boolean };
 
 export async function checkSession(ports: Ports, id: string): Promise<SessionCheck> {
   const now = Date.now();
@@ -69,17 +84,7 @@ export async function checkSession(ports: Ports, id: string): Promise<SessionChe
     return { valid: false };
   }
 
-  if (row.expiresAt - now >= SESSION_MS - DAY_MS) {
-    return { valid: true, renewed: false };
-  }
-
-  const renewed = await ports.db
-    .update(sessions)
-    .set({ expiresAt: now + SESSION_MS })
-    .where(and(eq(sessions.digest, digest), gt(sessions.expiresAt, now)))
-    .returning({ digest: sessions.digest });
-
-  return renewed.length === 0 ? { valid: false } : { valid: true, renewed: true };
+  return { valid: true };
 }
 
 export async function endSession(ports: Ports, id: string): Promise<void> {

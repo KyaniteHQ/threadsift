@@ -1,9 +1,10 @@
-import { FIELDS, RESET, SETUP } from "./access-text.ts";
-import { Alert } from "./Alert.tsx";
+import { useId } from "react";
+
+import { OWNER_KEY, RESET } from "./access-text.ts";
 import { AuthShell } from "./AuthShell.tsx";
 import { FormField } from "./FormField.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { PasswordField, UsernameHint } from "./PasswordField.tsx";
+import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
 import { ResetInstructions } from "./ResetInstructions.tsx";
 import { LIBRARY_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
@@ -17,50 +18,44 @@ const CODE_INPUT = {
   mono: true,
 } as const;
 
-export function ResetScreen({ done }: Readonly<{ done: () => void }>) {
-  const form = useReset(done);
-  const { lock, visibility, alert, busy, onSubmit } = form;
-  const { revokeBox, code, password, confirm } = form.fields;
-  const { shown, toggle } = visibility;
+export function ResetScreen({ signedIn }: Readonly<{ signedIn: () => void }>) {
+  const { revokeBox, code, ownerKey, done, busy, onSubmit } = useReset(signedIn);
+  const titleId = useId();
 
   return (
     <AuthShell>
-      <form className="stack" method="post" onSubmit={onSubmit}>
-        <h1 className="auth-title">{RESET.heading}</h1>
-        <ResetInstructions />
-        <UsernameHint />
-        <FormField field={code} label={RESET.codeLabel} kind={CODE_INPUT} />
-        <PasswordField
-          field={password}
-          label={FIELDS.password}
-          name="password"
-          autoComplete="new-password"
-          help={SETUP.passwordHelp}
-          shown={shown}
-          toggle={toggle}
+      {ownerKey === null ? (
+        <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
+          <h1 id={titleId} className="auth-title">
+            {RESET.heading}
+          </h1>
+          <ResetInstructions />
+          <FormField field={code} label={RESET.codeLabel} kind={CODE_INPUT} />
+          <label className="tok-scope-name">
+            <input type="checkbox" ref={revokeBox} disabled={busy} />
+            {RESET.resetRevoke}
+          </label>
+          <SwapButton label={RESET.button} busyLabel={RESET.resetting} busy={busy} />
+          {busy ? (
+            <button type="button" className="btn btn-plain btn-flush" disabled>
+              {RESET.back}
+            </button>
+          ) : (
+            <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
+              {RESET.back}
+            </InternalLink>
+          )}
+        </form>
+      ) : (
+        <OwnerKeyReveal
+          value={ownerKey}
+          title={OWNER_KEY.changed}
+          heading="h1"
+          className="auth-title"
+          label={RESET.done}
+          done={done}
         />
-        <PasswordField
-          field={confirm}
-          label={FIELDS.confirmPassword}
-          name="confirm-password"
-          autoComplete="new-password"
-          shown={shown}
-        />
-        <label className="tok-scope-name">
-          <input type="checkbox" ref={revokeBox} disabled={busy} />
-          {RESET.resetRevoke}
-        </label>
-        <Alert text={lock.message ?? alert} />
-        <SwapButton
-          label={RESET.button}
-          busyLabel={RESET.resetting}
-          busy={busy}
-          blocked={lock.locked}
-        />
-        <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
-          {RESET.back}
-        </InternalLink>
-      </form>
+      )}
     </AuthShell>
   );
 }

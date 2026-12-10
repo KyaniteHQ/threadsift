@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import {
   type AppTarget,
@@ -85,12 +86,19 @@ const SessionCookieSchema = z.string().regex(/^[^=;\s]+=[^;\s]+$/u);
 async function ownerCookie(origin: string, setupCode: string): Promise<string> {
   const setup = await answered(`${origin}/api/setup`, "", {
     method: "POST",
-    body: JSON.stringify({ code: setupCode, password: freshSecret() }),
+    body: JSON.stringify({ code: setupCode }),
   });
-  const cookie = SessionCookieSchema.safeParse(setup.headers.getSetCookie()[0]?.split(";")[0]);
+  if (setup.status !== 200) throw new Error(`the owner setup answered ${String(setup.status)}`);
 
-  if (setup.status !== 204 || !cookie.success)
-    throw new Error(`the owner setup answered ${String(setup.status)}`);
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await setup.json());
+  const activated = await answered(`${origin}/api/owner-key/activate`, "", {
+    method: "POST",
+    body: JSON.stringify({ key: ownerKey }),
+  });
+  const cookie = SessionCookieSchema.safeParse(activated.headers.getSetCookie()[0]?.split(";")[0]);
+
+  if (activated.status !== 204 || !cookie.success)
+    throw new Error(`the owner key activation answered ${String(activated.status)}`);
   return cookie.data;
 }
 

@@ -23,28 +23,14 @@ When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the secrets
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 
-## Clear a password or setup lock
+## Reset a lost owner key
 
-Clear only the row for the action you need. Use `setup` for first-run setup, `reset` for a password reset, or `login` for sign-in and the signed-in owner's password change.
+If an upgrade asks for an owner key at sign-in, use the same reset steps. The upgrade keeps your library and the owner account.
 
-For a container, open the data volume's existing database with SQLite on the host. Set `db` to the mounted database's path (inside the image it is `/data/threadsift.db`). This example clears the sign-in lock and prints the kind it cleared.
-
-```sh
-sqlite3 -ifexists "$db" "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
-```
-
-For Cloudflare, run Wrangler with the Instance's configuration and its D1 binding. Use `--remote` for the deployed Instance or `--local` for a local development database.
-
-```sh
-pnpm exec wrangler d1 execute DB --remote --command "DELETE FROM throttles WHERE kind = 'login' RETURNING kind;"
-```
-
-## Reset a lost password
-
-1. Make a code of at least 32 characters, for example with `openssl rand -base64 24`.
-2. Set it as `PASSWORD_RESET_CODE`. For a container, add `PASSWORD_RESET_CODE=<code>` to `~/threadsift.env` and recreate the container. On Cloudflare, run `npx wrangler secret put PASSWORD_RESET_CODE --name <your Worker>` and enter the code at the prompt.
-3. Choose **Reset password** on the sign-in screen, and enter the code with a new password. The reset signs out every browser and clears the sign-in lock. Agent tokens keep working unless you check **Also revoke every agent token**.
-4. The code works once, so remove it. For a container, delete the line and recreate the container. On Cloudflare, run `npx wrangler secret delete PASSWORD_RESET_CODE --name <your Worker>`.
+1. Generate a code of at least 32 characters with `openssl rand -base64 24`.
+2. For a container, add `OWNER_RESET_CODE=<code>` to `~/threadsift.env` and recreate the container. On Cloudflare, run `npx wrangler secret put OWNER_RESET_CODE --name <your Worker>` and enter the code at the prompt.
+3. Choose **Reset owner key** on the sign-in screen and enter the code. Save the key, then choose **Open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
+4. Remove the spent code. For a container, delete the line and recreate the container. On Cloudflare, run `npx wrangler secret delete OWNER_RESET_CODE --name <your Worker>`.
 
 ## Reach it from other devices
 
@@ -56,7 +42,7 @@ A variable that Threadsift reads and that is set to the empty string counts as u
 
 ## Let another person through Cloudflare Access
 
-Follow these steps after you set the owner password, when a Cloudflare Access application guards your host and an Allow policy on that application lists email addresses. Cloudflare Access decides who reaches the app. The app keeps one owner, so a person you add reaches the sign-in screen, and only the owner password opens the library from there. Anyone who reaches the sign-in screen can lock sign-in for up to an hour by entering wrong passwords. [Clear a password or setup lock](#clear-a-password-or-setup-lock) says how to clear the lock.
+Follow these steps after you set up the owner, when a Cloudflare Access application guards your host and an Allow policy on that application lists email addresses. Cloudflare Access decides who reaches the app. A person you add reaches the sign-in screen. Opening the library still requires the owner key.
 
 The commands call the Cloudflare API with your account's [Global API key](https://developers.cloudflare.com/fundamentals/api/get-started/keys/), which can change everything in the account, and they need `curl` and `jq`. Run every command in one shell, from one folder.
 
@@ -204,7 +190,13 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm run deploy --secrets-file "$HOME/threadsift-secrets.json"
    ```
 
-6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file and choose an owner password. Back up the file, so the Instance can still read its saved keys after a redeploy.
+6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file, save the owner key and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
+
+## Update to owner-key sign-in
+
+Rename `PASSWORD_RESET_CODE` to `OWNER_RESET_CODE` if you have it configured. When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and the Cloudflare deploy command refuses it.
+
+The previous owner password can no longer sign in. [Reset the owner key](#reset-a-lost-owner-key) to get a new key. Sessions expire 30 days after sign-in.
 
 ## Update a Cloudflare copy
 

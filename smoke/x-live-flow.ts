@@ -6,6 +6,7 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 
+import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { itemDetail, savedItem } from "./saved-item.ts";
 
 const RELAY = "https://webhook.site";
@@ -99,17 +100,30 @@ async function shownThread(): Promise<string> {
   });
 }
 
-async function signedIn(
+export async function setUpLiveOwner(
   request: APIRequestContext,
-  { password, setupCode }: Readonly<{ password: string; setupCode: string }>,
-): Promise<void> {
-  const login = await request.post("/api/login", { data: { password } });
+  setupCode: string,
+): Promise<string> {
+  const created = await request.post("/api/setup", { data: { code: setupCode } });
+  expect(created.status(), "the owner of the live check").toBe(200);
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await created.json());
+  const activated = await request.post("/api/owner-key/activate", { data: { key: ownerKey } });
+  expect(activated.status(), "the owner key of the live check").toBe(204);
+  return ownerKey;
+}
 
-  if (login.status() === 204) return;
+export type LiveOwner =
+  | { readonly kind: "uninitialized"; readonly setupCode: string }
+  | { readonly kind: "created"; readonly key: string };
 
-  const created = await request.post("/api/setup", { data: { code: setupCode, password } });
+async function signedIn(request: APIRequestContext, owner: LiveOwner): Promise<void> {
+  if (owner.kind === "uninitialized") {
+    await setUpLiveOwner(request, owner.setupCode);
+    return;
+  }
 
-  expect(created.status(), "the owner of the live check").toBe(204);
+  const login = await request.post("/api/login", { data: { key: owner.key } });
+  expect(login.status(), "the owner of the live check").toBe(204);
 }
 
 async function savedThroughIntake(request: APIRequestContext): Promise<void> {
@@ -161,7 +175,7 @@ async function savedThroughIntake(request: APIRequestContext): Promise<void> {
 
 export function savedXThreadThroughIntake(
   request: APIRequestContext,
-  owner: Readonly<{ password: string; setupCode: string }>,
+  owner: LiveOwner,
 ): Promise<void> {
   return test.step("save a real public X thread through the Grok Bot intake", async () => {
     await signedIn(request, owner);

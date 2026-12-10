@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
-import { SETTINGS } from "../web/src/access-text.ts";
+import { OWNER_KEY, SETTINGS } from "../web/src/access-text.ts";
 import { pixelsOf } from "../web/src/css-length.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
@@ -179,7 +179,7 @@ async function jumpTo(page: Page, name: string): Promise<void> {
 }
 
 async function expectJumpsMarkTheirSection(page: Page): Promise<void> {
-  await expectCurrentSection(page, "Password");
+  await expectCurrentSection(page, OWNER_KEY.title);
   await jumpTo(page, "GitHub token");
   await jumpTo(page, "Backup");
   await jumpTo(page, "AI");
@@ -231,7 +231,7 @@ export async function railFlow(page: Page): Promise<void> {
   const obsidian = railLink(page, "Obsidian");
 
   await expect(links).toHaveCount(SECTION_COUNT);
-  await expectCurrentSection(page, "Password");
+  await expectCurrentSection(page, OWNER_KEY.title);
   await expect(jumpOf(page)).toBeHidden();
 
   const railWidth = await page.evaluate(() => ({
@@ -246,7 +246,7 @@ export async function railFlow(page: Page): Promise<void> {
   await obsidian.click();
   await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeFocused();
   await expectCurrentSection(page, "Obsidian");
-  await expect(railLink(page, "Password")).not.toHaveAttribute("aria-current", "location");
+  await expect(railLink(page, OWNER_KEY.title)).not.toHaveAttribute("aria-current", "location");
   await atPhoneWidth(page, async () => {
     await jumpMenuOnAPhone(page);
     await jumpMenuClosesWhenTheWindowGrows(page);

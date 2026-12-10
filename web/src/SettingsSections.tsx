@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { BACKUP_SECTION } from "./BackupSection.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
 import { OBSIDIAN_SECTION, ObsidianSection } from "./ObsidianSection.tsx";
-import { PASSWORD_LINK, PasswordSection } from "./PasswordSection.tsx";
+import { OWNER_KEY_LINK, OwnerKeySection } from "./OwnerKeySection.tsx";
 import { PROVIDER_LINKS, ProviderSections } from "./ProviderSections.tsx";
 import { REDDIT_SECTIONS, RedditSections } from "./RedditSection.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
@@ -11,7 +11,7 @@ import type { SectionLink, SettingsPart } from "./settings-part.ts";
 import { TOKENS_LINK, TokensSection } from "./TokensSection.tsx";
 
 const SETTINGS_PARTS: readonly SettingsPart[] = [
-  { links: [PASSWORD_LINK], draw: () => <PasswordSection /> },
+  { links: [OWNER_KEY_LINK], draw: () => <OwnerKeySection /> },
   { links: PROVIDER_LINKS, draw: (loaded) => <ProviderSections loaded={loaded} /> },
   { links: REDDIT_SECTIONS, draw: (loaded) => <RedditSections loaded={loaded} /> },
   { links: [TOKENS_LINK], draw: ({ tokens }) => <TokensSection initial={tokens} /> },

@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { Instance, type Json, PASSWORD } from "./instance.ts";
+import { Instance, type Json } from "./instance.ts";
 import {
   type AgentToken,
   type Agents,
@@ -15,15 +15,12 @@ import {
 } from "./mcp-client.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
 
-const WRONG_PASSWORD = "not the password of the owner";
-
-const LOGIN_ATTEMPTS_BEFORE_LOCK = 10;
-
 const MALFORMED = ["", "Bearer", "Basic dXNlcjpwYXNz", "Bearer two words"];
 
 describe("/mcp admits only a valid agent token sent in the Authorization header, and checks it on every request", () => {
   let instance: Instance;
   let token: AgentToken;
+  let ownerKey: string;
 
   const status = async (headers: Readonly<Record<string, string>>, url?: string) =>
     (await mcpRequest(instance, url === undefined ? { headers } : { headers, url })).status;
@@ -31,8 +28,8 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
   const cookie = () => ({ cookie: instance.ownerCookie });
 
   before(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
+    instance = await Instance.start({ fresh: true });
+    ownerKey = await instance.setUp();
     token = await createAgentToken(instance, "mcp access");
   });
 
@@ -67,11 +64,14 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
     );
   });
 
-  it("answers 401 to an unknown token, even with the owner's cookie", async () => {
+  it("answers 401 to an unknown token or the owner key, even with the owner's cookie", async () => {
     const unknown = { authorization: "Bearer tsa_unknownunknownunknownunknownunknown" };
 
     assert.equal(await status(unknown), 401);
     assert.equal(await status({ ...unknown, ...cookie() }), 401);
+    const ownerBearer = { authorization: `Bearer ${ownerKey}` };
+    assert.equal(await status(ownerBearer), 401);
+    assert.equal(await status({ ...ownerBearer, ...cookie() }), 401);
   });
 
   it("takes no credential from the query string or from a cookie", async () => {
@@ -117,17 +117,6 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
     );
 
     assert.equal(await status({ ...bearer(revocable), ...cookie() }), 401);
-    assert.equal(await status(bearer(token)), 200);
-  });
-
-  it("keeps serving agent tokens while the login is locked", async () => {
-    await Promise.all(
-      Array.from({ length: LOGIN_ATTEMPTS_BEFORE_LOCK }, () =>
-        instance.send("POST", "/api/login", { password: WRONG_PASSWORD }),
-      ),
-    );
-
-    assert.equal((await instance.send("POST", "/api/login", { password: PASSWORD })).status, 429);
     assert.equal(await status(bearer(token)), 200);
   });
 });

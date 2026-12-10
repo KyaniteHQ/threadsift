@@ -1,7 +1,4 @@
-import { groupedNumber } from "../../src/core/contract/format.ts";
-import { PASSWORD_MAX, PASSWORD_MIN } from "../../src/core/contract/passwords.ts";
 import { RESET_CODE_MIN, SETUP_CODE_MIN } from "../../src/core/contract/setup-code.ts";
-import { plural } from "./plural.ts";
 
 export const SETUP = {
   codeTitle: "Step 1 of 3: enter the setup code",
@@ -9,91 +6,77 @@ export const SETUP = {
     'In a container, find it in the SETUP_CODE variable or the "Setup code:" log line.',
   codeWhereWorker: "On Cloudflare, find it in the Worker’s SETUP_CODE secret.",
   codeLabel: "Setup code",
-  continue: "Continue",
-  checking: "Checking…",
+  create: "Create owner key",
+  creating: "Creating…",
   codeWrong: "That setup code is wrong.",
   missingTitle: "No setup code set",
   missingHelp: "Run this command to add the Worker secret, then reload this page.",
   missingCommand: "wrangler secret put SETUP_CODE",
   shortTitle: "Setup code is too short",
   shortHelp: `The setup code must be at least ${SETUP_CODE_MIN} characters. Set a longer one, then reload this page.`,
-  passwordTitle: "Step 2 of 3: choose a password",
-  passwordHelp: `Use at least ${PASSWORD_MIN} characters. Any character is allowed.`,
-  passwordTooShort: `This password is under ${PASSWORD_MIN} characters.`,
-  passwordTooLong: `This password is over ${groupedNumber(PASSWORD_MAX)} characters.`,
-  passwordMismatch: "The two passwords don’t match.",
-  create: "Create password",
-  creating: "Creating…",
+  keyTitle: "Step 2 of 3: save your owner key",
+  continue: "Continue",
   startTitle: "Step 3 of 3: choose how to start",
-  startHelp: "Your password is set.",
   startEmpty: "Start with an empty library",
   startRestore: "Restore from an export",
   startRestoreHelp:
     "Opens Backup in Settings to choose an export zip. Restore works only on an empty library.",
-  backToCode: "Use a different setup code",
-  failed: "Couldn’t finish this step. Try again.",
-} as const;
-
-export const FIELDS = {
-  password: "Password",
-  confirmPassword: "Confirm password",
-  showPassword: "Show password",
+  failed: "Couldn’t create your owner key. Try again.",
 } as const;
 
 export const LOGIN = {
   heading: "Sign in",
   signIn: "Sign in",
   signingIn: "Signing in…",
-  wrong: "That password is wrong.",
-  unreachable: "Couldn’t reach Threadsift. Try again.",
-  lost: "Reset password",
+  wrong: "That owner key is wrong.",
+  changed: "The owner key changed. Sign in with the new key.",
+  needsKey: "This Instance needs an owner key. Set OWNER_RESET_CODE to get one.",
+  failed: "Couldn’t sign in. Try again.",
+  lost: "Reset owner key",
   signOutAllExpired:
     "This browser’s session had already ended, so other browsers may still be signed in. Sign in and press Sign out of every browser again.",
-  resetDone: "Your password has been reset. Sign in with the new one.",
 } as const;
 
-export const PASSWORD = {
-  title: "Password",
-  note: "Changing your password signs out other browsers, not this one. Agent tokens keep working. Sign out of every browser signs out this one too.",
-  current: "Current password",
-  new: "New password",
-  change: "Change password",
+export const OWNER_KEY = {
+  title: "Owner key",
+  note: "Changing your owner key signs out other browsers. Agent tokens keep working.",
+  show: "Show owner key",
+  current: "Current owner key",
+  change: "Change owner key",
   changing: "Changing…",
-  changed: "Password changed",
-  currentWrong: "That password is wrong.",
-  failed: "Couldn’t change your password. Try again.",
+  changed: "New owner key",
+  currentWrong: "That owner key is wrong.",
+  failed: "Couldn’t create a new owner key. Try again.",
+  resetAfterSignOut: "Sign out to open the reset page.",
+  save: "Save this key to sign in again. It’s shown only once.",
+  activate: "Activate key",
+  activating: "Activating…",
+  activationFailed: "Couldn’t confirm activation. Try again.",
+  activationChanged: "This key can’t be activated. Reload the page to start again.",
+  copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 
 export const RESET = {
-  heading: "Reset password",
-  intro: "Set a one-time code in this instance’s configuration, then enter it with a new password.",
-  container: `For a container, set PASSWORD_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then restart the container.`,
+  heading: "Reset owner key",
+  intro:
+    "Set a one-time code in this Instance’s configuration, then enter it to get a new owner key.",
+  container: `For a container, set OWNER_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then restart the container.`,
   worker: `On Cloudflare, run this command and enter a code of at least ${RESET_CODE_MIN} characters.`,
   generate: "Run this command to generate a random code.",
-  remove: "After the reset, remove PASSWORD_RESET_CODE from this instance’s configuration.",
-  workerCommand: "wrangler secret put PASSWORD_RESET_CODE",
+  remove: "After the reset, remove OWNER_RESET_CODE from this Instance’s configuration.",
+  workerCommand: "wrangler secret put OWNER_RESET_CODE",
   generateCommand: "openssl rand -base64 24",
   codeLabel: "Reset code",
-  button: "Reset password",
+  button: "Reset owner key",
   resetRevoke: "Also revoke every agent token",
   resetting: "Resetting…",
   back: "Back to sign in",
+  done: "Open library",
   codeWrong: "That reset code is wrong.",
-  missing: "This instance has no reset code. Set PASSWORD_RESET_CODE first.",
-  short: `This instance’s reset code is shorter than ${RESET_CODE_MIN} characters. Set a longer one.`,
-  used: "That reset code was already used. Set a new one in this instance’s configuration.",
-  failed: "Couldn’t reset your password. Try again.",
-} as const;
-
-export const WAIT = {
-  message: "Too many wrong tries. Try again in {wait}.",
-  second: "1 second",
-  seconds: "{count} seconds",
-  minute: "1 minute",
-  minutes: "{count} minutes",
-  hour: "1 hour",
-  hours: "{count} hours",
-  over: "You can try again now.",
+  missing: "This Instance has no reset code. Set OWNER_RESET_CODE first.",
+  short: `This Instance’s reset code is shorter than ${RESET_CODE_MIN} characters. Set a longer one.`,
+  used: "That reset code was already used. Set a new one in this Instance’s configuration.",
+  failed: "Couldn’t confirm the reset. If the code was used, set a new one and try again.",
 } as const;
 
 export const SETTINGS = {
@@ -101,7 +84,7 @@ export const SETTINGS = {
   instanceSettings: "Instance settings",
   tokensTitle: "Agent tokens",
   tokensIntro:
-    "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your password, within the scopes you pick.",
+    "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your owner key, within the scopes you pick.",
   tokenName: "Token name",
   tokenNameRequired: "Enter a token name.",
   scopesLabel: "Scopes",
@@ -178,19 +161,3 @@ export const SETTINGS = {
   signOutFailed:
     "Couldn’t confirm whether you’re signed out. Reload the page to check, or try again.",
 } as const;
-
-export function waitLabel(seconds: number): string {
-  if (seconds < 60) {
-    return plural(seconds, WAIT.second, WAIT.seconds);
-  }
-
-  if (seconds < 3600) {
-    const minutes = Math.ceil(seconds / 60);
-
-    return plural(minutes, WAIT.minute, WAIT.minutes);
-  }
-
-  const hours = Math.ceil(seconds / 3600);
-
-  return plural(hours, WAIT.hour, WAIT.hours);
-}

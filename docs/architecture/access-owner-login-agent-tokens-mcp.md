@@ -16,28 +16,35 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 - The web client reads `code` in a refusal and never guesses from the status.
 - `GET /api/session` carries `Cache-Control: no-store`, so no cache gives the web app the `database` value of another database.
 
+### Keeping the owner key
+
+The 2026-12-10 setup check uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
+
+- Chromium 158.0.8127.107 opens its **Save password?** prompt automatically after **Continue** on the setup reveal. The prompt fills in the username `Threadsift` and the owner key.
+- Firefox 161.0.1, with `signon.rememberSignons` set to `true`, shows no save prompt or key icon after a trusted click on **Continue**. In Firefox, use **Copy** before **Continue** to keep the owner key.
+
 ## Owner login and sessions
 
-- The password minimum is 15 characters, because NIST SP 800-63B-4 sets 15 as the minimum for a password alone.
-- The scrypt cost is one of OWASP's Password Storage settings. Node's default `maxmem` of 32 MiB rejects it (`ERR_CRYPTO_INVALID_SCRYPT_PARAMS`), so the app raises `maxmem`. OWASP's default N=2^17 needs 128 MiB, the whole memory of one Worker, so the app does not use it.
-- The stored hash carries its cost parameters, so a later cost change still verifies old hashes.
+An owner key encodes 32 random bytes as unpadded base64url after `tso_`. Node and Workers use the same cryptographic random generator and compare SHA-256 digests in constant time. The prefix keeps owner keys distinct from agent tokens. [Node crypto](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback), [Workers crypto](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/), [RFC 4648 §5](https://www.rfc-editor.org/rfc/rfc4648.html#section-5).
 
-Chromium keeps the `Secure` `__Host-` cookie over `http://127.0.0.1`, so the local suite runs the real cookie.
+Threadsift departs from two requirements of NIST SP 800-63B-4:
 
-## Throttle
+- **§3.2.2.** Failed attempts have no limit. Anyone who can reach a public Instance could otherwise lock out its owner. Each key is generated at random. Generate the operator codes at random too, since the Instance can check their length only. [Rate limiting](https://pages.nist.gov/800-63-4/sp800-63b.html#throttle).
+- **§3.1.1.2.** NIST treats a verifier-assigned credential as a password and calls for a salted, costly verifier. A 256-bit random key makes exhaustive guessing infeasible. Plain SHA-256 avoids the memory and CPU cost of a slow verifier on every anonymous request. [The Worker scrypt measurement](decisions-and-evidence.md#cpu-cost-of-a-slow-sign-in-verifier) records the cost. [Password verifiers](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver), [OWASP session token storage](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
 
-A wrong setup code, password, current password or reset code answers 403, never 401. RFC 9110 15.5.2 requires a `WWW-Authenticate` challenge in every 401, and a secret sent in the JSON body has no scheme to challenge with.
+Sessions expire 30 days after sign-in, following NIST's AAL1 recommendation for the overall reauthentication timeout. The Instance fixes the expiry at sign-in and never renews it. Chromium keeps the `Secure` `__Host-` cookie over `http://127.0.0.1`, so the local suite runs the real cookie. [NIST AAL1 reauthentication](https://pages.nist.gov/800-63-4/sp800-63b.html#aal1reauth).
 
-The lock is global, not per address, because behind a proxy the app has no address it can trust. [Security model](security-model.md) records what that lets a stranger do.
+A wrong key or code answers 403. RFC 9110 §15.5.2 requires a `WWW-Authenticate` challenge in every 401, and a secret sent in JSON has no scheme to challenge with. For a wrong current key, 403 also keeps the browser signed in. [RFC 9110 §15.5.2](https://www.rfc-editor.org/rfc/rfc9110.html#name-401-unauthorized).
 
-## Change and reset the password
+## Change and reset the owner key
 
-- A wrong current password answers 403, never 401, because the web client treats a 401 as signed out.
-- The reset code has no expiry. That departs on purpose from the OWASP Forgot Password Cheat Sheet's expiry advice. The code is an operator credential on the owner's own server, and its single use, its 32-character minimum and its removal after use make up for it.
-- A reset clears the `login` throttle row, because that lock protected the old password.
-- On Cloudflare, `wrangler secret put` deploys a secret at once and `wrangler secret delete` removes it. So a second `put` replaces the reset code, and a `delete` turns the reset off.
+Setup, reset and Settings issue a pending key. The browser keeps it in the reveal until the Instance confirms activation. An interrupted issuance can be repeated with the original proof. Each flow has one pending slot, keyed by the flow. Issuance replaces that slot and the Instance stores the candidate's digest. The slots are local access state and stay outside Exports. Setup and reset bind the pending key to the configured code, and Settings binds it to the session that requests the key. Activating a change clears its own slot so the operator's pending reset remains usable. Activating setup or reset clears every pending slot.
 
-The password rules follow NIST SP 800-63B-4 3.1.1.2 and 3.2.2 as selected guidance. They are not full conformance, and its section 4 on recovery was not read.
+Activation closes setup or replaces the active key and sessions. A reset spends its code at activation. A retry with the active key signs the browser in and preserves other sessions. The owner can therefore repeat activation if its response is lost.
+
+- Activating a reset replaces every session. Revoking agent tokens is optional because programs may need to keep running during recovery.
+- The reset code is an operator credential with no expiry. OWASP advises expiring reset codes. Generate this one at random, use it once, and remove it from the Instance's configuration. [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html#user-resets-password).
+- On Cloudflare, `wrangler secret put` deploys a secret at once and `wrangler secret delete` removes it. A second `put` replaces the reset code. [Wrangler secrets](https://developers.cloudflare.com/workers/wrangler/commands/workers/#secret).
 
 ## Route access
 
@@ -68,7 +75,7 @@ A task keeps its credential digest after it closes, so a late answer finds the t
 
 ## Agent tokens
 
-A token is stored as a SHA-256 hash, not scrypt, because the token is high-entropy and a fast hash is enough.
+A fast SHA-256 hash is sufficient for a randomly generated agent token.
 
 A stored scope value that does not decode fails closed: each call that needs a scope answers 403, never 500.
 
@@ -115,4 +122,4 @@ A request without `Origin` passes, because CLI clients send none.
 
 ### Tools
 
-`/mcp` has no rate limit of its own. Agent tokens take no part in the login throttle.
+`/mcp` has no rate limit of its own.

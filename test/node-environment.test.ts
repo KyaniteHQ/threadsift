@@ -14,7 +14,7 @@ const EVERY_VARIABLE = [
   "THREADSIFT_FETCHERS",
   "THREADSIFT_GROK_AUTO_UPDATE",
   "SETUP_CODE",
-  "PASSWORD_RESET_CODE",
+  "OWNER_RESET_CODE",
   "THREADSIFT_SECRET_KEY",
   "THREADSIFT_PUBLIC_ORIGIN",
   "THREADSIFT_OPENROUTER_MAX_PRICE_ZERO",
@@ -22,8 +22,14 @@ const EVERY_VARIABLE = [
 
 const allEmpty = Object.fromEntries(EVERY_VARIABLE.map((name) => [name, ""]));
 
-describe("an install target reads a variable set to the empty string as an unset one", () => {
-  it("makes the container's environment the same as when every variable is unset", () => {
+describe("the container reads operator settings at startup", () => {
+  it("treats empty settings as unset and refuses short operator codes", () => {
     assert.deepEqual(nodeEnvironment(allEmpty), nodeEnvironment({}));
+    assert.throws(() => nodeEnvironment({ SETUP_CODE: "s".repeat(31) }), {
+      message: "SETUP_CODE must be at least 32 characters",
+    });
+    assert.throws(() => nodeEnvironment({ OWNER_RESET_CODE: "r".repeat(31) }), {
+      message: "OWNER_RESET_CODE must be at least 32 characters",
+    });
   });
 });

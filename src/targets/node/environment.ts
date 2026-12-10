@@ -2,6 +2,7 @@ import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
+import { shortOperatorCodes } from "../../core/contract/setup-code.ts";
 import { FlagSchema, type SettingVariables, settingVariablesOf } from "../shared/settings.ts";
 import type { OperatorCodeOptions } from "./operator-code.ts";
 
@@ -37,11 +38,15 @@ export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeE
     THREADSIFT_GROK_AUTO_UPDATE: autoUpdate,
   } = ProcessSchema.parse(source);
 
+  const variables = settingVariablesOf(environment);
+  const [problem] = shortOperatorCodes(variables);
+  if (problem !== undefined) throw new Error(problem);
+
   return {
     port,
     host,
     dataDir,
-    variables: settingVariablesOf(environment),
+    variables,
     operator: {
       fetchers: source["THREADSIFT_FETCHERS"],
       claude: {

@@ -1,15 +1,15 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-const THROTTLE_KINDS = ["setup", "login", "reset"] as const;
+import { listed } from "./schema-checks.ts";
 
-export type ThrottleKind = (typeof THROTTLE_KINDS)[number];
+const OWNER_KEY_FLOWS = ["setup", "reset", "change"] as const;
 
 export const owner = sqliteTable(
   "owner",
   {
     id: integer("id").primaryKey(),
-    passwordHash: text("password_hash").notNull(),
+    keyDigest: text("key_digest"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [check("owner_is_one_row", sql`${table.id} = 1`)],
@@ -36,6 +36,23 @@ export const spentResetCodes = sqliteTable("spent_reset_codes", {
   spentAt: integer("spent_at").notNull(),
 });
 
+export const pendingOwnerKeys = sqliteTable(
+  "pending_owner_keys",
+  {
+    flow: text("flow", { enum: OWNER_KEY_FLOWS }).primaryKey(),
+    keyDigest: text("key_digest").notNull().unique(),
+    proofDigest: text("proof_digest").notNull(),
+    revokeTokens: integer("revoke_tokens", { mode: "boolean" }).notNull(),
+  },
+  (table) => [
+    check("pending_owner_key_flow", sql`${table.flow} in (${listed(OWNER_KEY_FLOWS)})`),
+    check(
+      "pending_owner_key_revoke",
+      sql`${table.revokeTokens} in (0, 1) and (${table.flow} = 'reset' or ${table.revokeTokens} = 0)`,
+    ),
+  ],
+);
+
 export const agentTokens = sqliteTable("agent_tokens", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -44,12 +61,6 @@ export const agentTokens = sqliteTable("agent_tokens", {
   lastUsedAt: integer("last_used_at"),
   scopes: text("scopes").notNull(),
   dailyBudget: integer("daily_budget"),
-});
-
-export const throttles = sqliteTable("throttles", {
-  kind: text("kind", { enum: THROTTLE_KINDS }).primaryKey(),
-  failures: integer("failures").notNull(),
-  lockedUntil: integer("locked_until").notNull(),
 });
 
 export const instanceLook = sqliteTable("instance_look", {

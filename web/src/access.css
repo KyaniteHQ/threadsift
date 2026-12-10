@@ -42,6 +42,10 @@
   position: static;
   min-block-size: 2lh;
 }
+.auth form > .reveal-row ~ .fld-err:empty {
+  position: absolute;
+  min-block-size: 0;
+}
 .auth-title {
   margin: 0;
   font-family: var(--f-display);

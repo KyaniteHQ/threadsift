@@ -7,7 +7,7 @@ export function Unreachable({ retry }: Readonly<{ retry: () => void }>) {
   return (
     <AuthShell>
       <div className="stack">
-        <AssertiveNote>{LOGIN.unreachable}</AssertiveNote>
+        <AssertiveNote>{LOGIN.failed}</AssertiveNote>
         <button type="button" className="btn btn-acc" onClick={retry}>
           {RETRY_LABEL}
         </button>
