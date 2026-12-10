@@ -3,6 +3,10 @@ import { base64url, fromBase64url } from "../contract/encoding.ts";
 export const SECRET_KEY_PATTERN = /^[\da-f]{64}$/iu;
 const IV_BYTES = 12;
 
+export const LEGACY_SEAL_TAG = "v1";
+
+const BOUND_SEAL_TAG = "v2";
+
 export const SEALED_AS = {
   providerKey: "provider-key",
   grokBotKey: "grok-bot-key",
@@ -27,13 +31,11 @@ function sealingKey(configured: string | undefined): Promise<CryptoKey | null> {
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-type Version = { readonly tag: "v1" } | { readonly tag: "v2"; readonly purpose: SealedAs };
-
 function boundTo(purpose: SealedAs): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(`threadsift/sealed/${purpose}`);
 }
 
-function partsOf(value: string, version: "v1" | "v2") {
+function partsOf(value: string, version: typeof LEGACY_SEAL_TAG | typeof BOUND_SEAL_TAG) {
   const [tag, iv, encrypted, extra] = value.split(".");
 
   if (tag !== version || iv === undefined || encrypted === undefined || extra !== undefined) {
@@ -51,16 +53,16 @@ export async function sealedSecrets(configured: string | undefined) {
 
   if (key === null) return null;
 
-  const decrypted = async (value: string, version: Version): Promise<string | null> => {
+  const decrypted = async (value: string, purpose: SealedAs | null): Promise<string | null> => {
     try {
-      const parts = partsOf(value, version.tag);
+      const parts = partsOf(value, purpose === null ? LEGACY_SEAL_TAG : BOUND_SEAL_TAG);
 
       if (parts === null) return null;
 
       const algorithm =
-        version.tag === "v1"
+        purpose === null
           ? { name: "AES-GCM", iv: parts.iv }
-          : { name: "AES-GCM", iv: parts.iv, additionalData: boundTo(version.purpose) };
+          : { name: "AES-GCM", iv: parts.iv, additionalData: boundTo(purpose) };
 
       return new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, parts.encrypted));
     } catch {
@@ -77,15 +79,14 @@ export async function sealedSecrets(configured: string | undefined) {
       new TextEncoder().encode(value),
     );
 
-    return `v2.${base64url(iv)}.${base64url(new Uint8Array(encrypted))}`;
+    return `${BOUND_SEAL_TAG}.${base64url(iv)}.${base64url(new Uint8Array(encrypted))}`;
   };
 
   return {
     seal,
-    open: (value: string, purpose: SealedAs): Promise<string | null> =>
-      decrypted(value, { tag: "v2", purpose }),
+    open: (value: string, purpose: SealedAs): Promise<string | null> => decrypted(value, purpose),
     resealed: async (value: string, purpose: SealedAs): Promise<string | null> => {
-      const plain = await decrypted(value, { tag: "v1" });
+      const plain = await decrypted(value, null);
 
       return plain === null ? null : seal(plain, purpose);
     },
