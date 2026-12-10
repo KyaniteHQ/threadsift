@@ -33,12 +33,37 @@ function postedAtOf(published: string): number | null {
   return parsed.success ? parsed.data : null;
 }
 
-function titleIn(document: Document): string {
-  const element = [...document.querySelectorAll("title")].find(
-    (each) => each.closest("svg") === null,
-  );
+function nextOutside(element: Element): Element | null {
+  for (
+    let climbing: Element | null = element;
+    climbing !== null;
+    climbing = climbing.parentElement
+  ) {
+    if (climbing.nextElementSibling !== null) return climbing.nextElementSibling;
+  }
 
-  return collapsed(element?.textContent ?? "");
+  return null;
+}
+
+function firstTitle(document: Document): Element | null {
+  let element = document.firstElementChild;
+
+  while (element !== null) {
+    const name = element.localName.toLowerCase();
+
+    if (name === "title") return element;
+
+    element =
+      name !== "svg" && element.firstElementChild !== null
+        ? element.firstElementChild
+        : nextOutside(element);
+  }
+
+  return null;
+}
+
+function titleIn(document: Document): string {
+  return collapsed(firstTitle(document)?.textContent ?? "");
 }
 
 export function readTitle(html: string): string {
