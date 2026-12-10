@@ -4,7 +4,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 
 import { X_INTAKE_INSTRUCTIONS } from "../src/core/contract/x-intake-contract.ts";
-import { type ReadWorld, readOf, readTask, readWorld } from "./ai-task-read-http.ts";
+import { readOf, readTask, readWorld } from "./ai-task-read-http.ts";
+import type { ReadWorld } from "./ai-task-read-http.ts";
 import { pastDeadline, picksFor, retireTasks } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { taskAfterStart } from "./bot-task-lifecycle.ts";
@@ -79,7 +80,7 @@ describe("the task read answers what the bot has to do to the task's own credent
     const task = await taskAfterStart(world.instance, world.library.source);
     const other = await sentIntake(world.instance);
 
-    const attempts: readonly (readonly [number | string, string | null])[] = [
+    const attempts: ReadonlyArray<readonly [number | string, string | null]> = [
       [task.id, null],
       [task.id, "tst_wrong"],
       [task.id, other.token],

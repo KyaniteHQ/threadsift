@@ -1,7 +1,5 @@
-import {
-  EXPORT_KEEP_MS,
-  type ShownExportFailure,
-} from "../../src/core/contract/export-contract.ts";
+import { EXPORT_KEEP_MS } from "../../src/core/contract/export-contract.ts";
+import type { ShownExportFailure } from "../../src/core/contract/export-contract.ts";
 import { MAX_ATTEMPTS } from "../../src/core/contract/job-contract.ts";
 import { HOUR_MS } from "../../src/core/contract/time-units.ts";
 import { plural } from "./plural.ts";

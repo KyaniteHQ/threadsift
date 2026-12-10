@@ -1,4 +1,5 @@
-import { type SQL, and, eq, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { catalogKey, renamedTags } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
@@ -16,7 +17,7 @@ interface Resolution {
 }
 
 interface PinnedDigest {
-  readonly tags: readonly string[];
+  readonly tags: ReadonlyArray<string>;
   readonly topic: string;
   readonly renamed: boolean;
   readonly current: SQL;
@@ -49,7 +50,7 @@ function pinToken(id: number, target: number): string {
   return `${String(id)}:${String(target)}`;
 }
 
-function resolutionHolds(resolutions: readonly Readonly<Resolution>[]): SQL {
+function resolutionHolds(resolutions: ReadonlyArray<Readonly<Resolution>>): SQL {
   const wanted = JSON.stringify(resolutions);
 
   return sql`not exists (select 1 from json_each(${wanted}) as wanted where coalesce((select ${pins.id} || ':' || ${acrossKinds((spec) => spec.pin.column)} from ${pins} where ${pins.kind} = json_extract(wanted.value, '$.kind') and ${pins.fromKey} = json_extract(wanted.value, '$.key')), '') <> json_extract(wanted.value, '$.pin'))`;
@@ -63,7 +64,7 @@ function resolutionOf(
   return { kind, key, pin: row === undefined ? "" : pinToken(row.id, row.target) };
 }
 
-function pinsFor(db: Database, tagKeys: readonly string[], topicKey: string) {
+function pinsFor(db: Database, tagKeys: ReadonlyArray<string>, topicKey: string) {
   return db
     .select({
       kind: pins.kind,

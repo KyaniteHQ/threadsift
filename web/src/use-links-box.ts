@@ -1,7 +1,9 @@
-import { type ChangeEvent, type CompositionEventHandler, useCallback } from "react";
+import { useCallback } from "react";
+import type { ChangeEvent, CompositionEventHandler } from "react";
 
 import { splitLines } from "../../src/core/contract/format.ts";
-import { type ImportInput, boxOf } from "./use-import-input.ts";
+import { boxOf } from "./use-import-input.ts";
+import type { ImportInput } from "./use-import-input.ts";
 
 const RESTORED_WHOLE: ReadonlySet<string> = new Set([
   "insertFromPaste",

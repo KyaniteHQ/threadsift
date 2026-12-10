@@ -2,14 +2,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 
 import { z } from "zod";
 
-import {
-  ROOT,
-  ReleaseError,
-  TAG_PREFIX,
-  parseVersion,
-  tagOf,
-  type Version,
-} from "./release-versions.ts";
+import { ROOT, ReleaseError, TAG_PREFIX, parseVersion, tagOf } from "./release-versions.ts";
+import type { Version } from "./release-versions.ts";
 
 const MIGRATION_FILES = ":(glob)migrations/*.sql";
 const TAG_REF = /^refs\/tags\/([^^]+)(\^\{\})?$/u;
@@ -26,7 +20,11 @@ interface CallOptions {
   readonly raw?: boolean;
 }
 
-export function call(command: string, args: readonly string[], options: CallOptions = {}): string {
+export function call(
+  command: string,
+  args: ReadonlyArray<string>,
+  options: CallOptions = {},
+): string {
   try {
     const output = execFileSync(command, args, {
       cwd: ROOT,
@@ -46,11 +44,11 @@ export function call(command: string, args: readonly string[], options: CallOpti
   }
 }
 
-export function git(...args: readonly string[]): string {
+export function git(...args: ReadonlyArray<string>): string {
   return call("git", args);
 }
 
-export function remoteTags(): readonly ReleaseTag[] {
+export function remoteTags(): ReadonlyArray<ReleaseTag> {
   const commits = new Map<string, string>();
   for (const line of git("ls-remote", "--tags", "origin", `refs/tags/${TAG_PREFIX}*`).split("\n")) {
     const [commit, ref] = line.split("\t");
@@ -93,7 +91,7 @@ export function fetchTag(tag: ReleaseTag): void {
   );
 }
 
-export function migrationChanges(since: ReleaseTag, base: string): readonly string[] {
+export function migrationChanges(since: ReleaseTag, base: string): ReadonlyArray<string> {
   if (!hasCommit(since.commit)) {
     throw new ReleaseError(
       `the commit of ${tagOf(since.version)} is not in this clone; run git fetch --tags origin, then run the command again`,

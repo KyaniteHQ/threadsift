@@ -26,8 +26,8 @@ function styled(element: Element, property: string): number {
   return lengthOf(getComputedStyle(element).getPropertyValue(property));
 }
 
-function clippersOf(anchor: Element): readonly Element[] {
-  const clippers: Element[] = [];
+function clippersOf(anchor: Element): ReadonlyArray<Element> {
+  const clippers: Array<Element> = [];
 
   for (
     let each = anchor.parentElement;

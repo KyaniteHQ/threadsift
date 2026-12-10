@@ -14,9 +14,9 @@ const STRANDED = 45;
 
 const ItemId = z.object({ item_id: z.number() });
 
-async function strandedItems(instance: Instance, count: number): Promise<readonly number[]> {
+async function strandedItems(instance: Instance, count: number): Promise<ReadonlyArray<number>> {
   const tools = toolsOf(instance);
-  const ids: number[] = [];
+  const ids: Array<number> = [];
 
   await inOrder(
     Array.from({ length: count }, (_, index) => `stranded${String(index)}`),
@@ -30,7 +30,7 @@ async function strandedItems(instance: Instance, count: number): Promise<readonl
   return ids;
 }
 
-function digestJobItems(instance: Instance): readonly number[] {
+function digestJobItems(instance: Instance): ReadonlyArray<number> {
   return instance.database
     .rows(ItemId, "select item_id from jobs where kind = 'digest' order by item_id")
     .map(({ item_id: id }) => id);

@@ -141,7 +141,7 @@ function startShard(index: number, shard: string, destination: string) {
 
 async function runShard(index: number) {
   const shard = `${String(index + 1)}/${String(count)}`;
-  const output: string[] = [];
+  const output: Array<string> = [];
   let summary: Summary | undefined;
   let status: string;
   let code: number | null = null;

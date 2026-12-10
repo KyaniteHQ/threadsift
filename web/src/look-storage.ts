@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from "../../design/system/settings.ts";
-import { knownLook, LookRecord, type LookValues } from "../../src/core/contract/look-contract.ts";
+import { knownLook, LookRecord } from "../../src/core/contract/look-contract.ts";
+import type { LookValues } from "../../src/core/contract/look-contract.ts";
 import { changeStorage } from "./storage-change.ts";
 
 export function cachedValues(text: string | null) {

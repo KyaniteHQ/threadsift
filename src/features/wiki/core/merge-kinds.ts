@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { AI_REASON_MAX } from "../../../core/contract/ai-contract.ts";
 import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";

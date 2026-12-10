@@ -6,7 +6,8 @@ import { z } from "zod";
 import { utf8Length } from "../src/core/contract/encoding.ts";
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
-import { Instance, type Json, SECRET_KEY } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import {
@@ -227,7 +228,7 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
   it("saves a post whose end does not fit with a line that says so, cut at a whole character before any link, and leaves its follow-up out", async () => {
     const texts = await Promise.all(
       CUT_CASES.map(({ text }, index) => {
-        const id = String(1000000000000000101n + BigInt(index));
+        const id = String(1_000_000_000_000_000_101n + BigInt(index));
 
         return postTextOf(
           id,

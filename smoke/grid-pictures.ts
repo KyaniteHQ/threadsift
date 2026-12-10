@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { Settings } from "../design/system/settings-table.ts";
 import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
@@ -91,7 +92,11 @@ export async function checkCardPictures(
   await expect(screen).toHaveCSS("object-position", "0% 0%");
 }
 
-export async function checkLoadingPicture(page: Page, id: number, load: () => Promise<string[]>) {
+export async function checkLoadingPicture(
+  page: Page,
+  id: number,
+  load: () => Promise<Array<string>>,
+) {
   const held = heldGet();
   const url = (address: URL) => isImageRouteOf(address.pathname, id);
   await page.route(url, held.hold);
@@ -128,7 +133,7 @@ export async function checkLoadingPicture(page: Page, id: number, load: () => Pr
 
 export async function expectPictureRequests(
   page: Page,
-  pictures: readonly string[],
+  pictures: ReadonlyArray<string>,
   images: Settings["images"],
   illustrated: number,
 ) {

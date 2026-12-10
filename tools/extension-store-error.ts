@@ -9,9 +9,9 @@ export interface StoreErrorField {
   readonly value: string;
 }
 
-type Fields = readonly StoreErrorField[];
+type Fields = ReadonlyArray<StoreErrorField>;
 
-function fields(name: string, values: readonly (string | undefined)[]): Fields {
+function fields(name: string, values: ReadonlyArray<string | undefined>): Fields {
   return values.flatMap((value) => (value === undefined || value === "" ? [] : [{ name, value }]));
 }
 

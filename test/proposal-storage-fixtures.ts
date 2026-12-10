@@ -14,7 +14,7 @@ export const COLUMNS = {
   "highlight-lost": ["highlight_id"],
   "overview-gap": ["topic_id"],
   "items-disagree": ["from_item_id", "into_item_id", "from_digest", "into_digest"],
-} as const satisfies Readonly<Record<ProposalKind, readonly string[]>>;
+} as const satisfies Readonly<Record<ProposalKind, ReadonlyArray<string>>>;
 
 const INSERTS = {
   tags: "insert into tags (key, name) values (?, ?), (?, ?) returning id",
@@ -39,8 +39,8 @@ export async function openStorage() {
   const insertPin = (
     kind: PinKind,
     key: string,
-    columns: readonly string[],
-    values: readonly number[],
+    columns: ReadonlyArray<string>,
+    values: ReadonlyArray<number>,
   ) => {
     const names = ["kind", "from_key", "from_name", "created_at", ...columns];
     return database
@@ -107,9 +107,9 @@ export async function subjectStorage() {
     "highlight-lost": () => [highlight()],
     "overview-gap": () => [parents("topics")[0]],
     "items-disagree": () => [...parents("items"), 1, 2],
-  } as const satisfies Readonly<Record<ProposalKind, () => readonly number[]>>;
+  } as const satisfies Readonly<Record<ProposalKind, () => ReadonlyArray<number>>>;
 
-  const subjectsOf = (kind: ProposalKind): readonly number[] => SUBJECTS[kind]();
+  const subjectsOf = (kind: ProposalKind): ReadonlyArray<number> => SUBJECTS[kind]();
 
   const head = (kind: ProposalKind): number =>
     Number(
@@ -123,7 +123,7 @@ export async function subjectStorage() {
   const attach = (
     kind: ProposalKind,
     id: number,
-    subjects: readonly number[],
+    subjects: ReadonlyArray<number>,
     rowKind: ProposalKind = kind,
   ): void => {
     database
@@ -133,7 +133,7 @@ export async function subjectStorage() {
       .run(id, rowKind, ...subjects);
   };
 
-  const proposed = (kind: ProposalKind, subjects: readonly number[]): number => {
+  const proposed = (kind: ProposalKind, subjects: ReadonlyArray<number>): number => {
     const id = head(kind);
 
     attach(kind, id, subjects);

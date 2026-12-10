@@ -1,4 +1,5 @@
-import { type RefObject, useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
+import type { RefObject } from "react";
 
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
@@ -6,7 +7,6 @@ import { useDatabase } from "./database-context.ts";
 import { useArrivals } from "./place-arrival.ts";
 import type { ProgressSender } from "./progress-sender.ts";
 import {
-  type PlaceOwner,
   anchorAt,
   keepPlace,
   placeOf,
@@ -14,6 +14,7 @@ import {
   scrollToAnchor,
   watchNavigation,
 } from "./reading-place.ts";
+import type { PlaceOwner } from "./reading-place.ts";
 import type { DetailState } from "./use-item-detail.ts";
 import { useLatest } from "./use-latest.ts";
 

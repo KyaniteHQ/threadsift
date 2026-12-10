@@ -1,16 +1,14 @@
 import type { ZodType } from "zod";
 
 import {
-  type XApiLimitsWrite,
   XApiLimitsConflictSchema,
   XApiSaveResponseSchema,
   XApiSettingsViewSchema,
   XApiVerifyResultSchema,
 } from "../../src/core/contract/x-api-contract.ts";
-import {
-  type XReaderChoice,
-  XSettingsViewSchema,
-} from "../../src/core/contract/x-settings-contract.ts";
+import type { XApiLimitsWrite } from "../../src/core/contract/x-api-contract.ts";
+import { XSettingsViewSchema } from "../../src/core/contract/x-settings-contract.ts";
+import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
 import { callOk, parsedBody, del, parsedFrom, post, put } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
 import {

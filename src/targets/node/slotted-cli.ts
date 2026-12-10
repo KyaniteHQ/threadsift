@@ -1,19 +1,21 @@
 import { z } from "zod";
 
-import {
-  type AiExecution,
-  type AiTaskRequest,
-  type CliAiConnection,
-  type CliSelection,
-  type ResolvedCliConnection,
-  refusedAi,
+import { refusedAi } from "../../core/contract/ai-contract.ts";
+import type {
+  AiExecution,
+  AiTaskRequest,
+  CliAiConnection,
+  CliSelection,
+  ResolvedCliConnection,
 } from "../../core/contract/ai-contract.ts";
 import type { CliProvider } from "../../core/contract/provider-families.ts";
 import type { CliRunner, RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
-import { type ProcessEnd, type UnfinishedEnd, answerWithin } from "./cli-process.ts";
+import { answerWithin } from "./cli-process.ts";
+import type { ProcessEnd, UnfinishedEnd } from "./cli-process.ts";
 import type { ExitedEnd, SignIn } from "./cli-sign-in.ts";
-import { type Slots, inSlot } from "./slots.ts";
+import { inSlot } from "./slots.ts";
+import type { Slots } from "./slots.ts";
 
 export const STDOUT_CAP = 1024 * 1024;
 
@@ -67,7 +69,7 @@ export abstract class SlottedCli implements CliRunner {
 
   protected abstract modelChoice(
     model: string,
-  ): { readonly slug: string; readonly levels: readonly string[] } | undefined;
+  ): { readonly slug: string; readonly levels: ReadonlyArray<string> } | undefined;
 
   resolve(config: Readonly<CliAiConnection>): CliSelection {
     const base = { kind: config.kind, provider: config.provider } as const;
@@ -97,8 +99,9 @@ export abstract class SlottedCli implements CliRunner {
   private select(config: Readonly<ResolvedCliConnection>): CliSelection {
     const choice = this.modelChoice(config.model);
     if (choice === undefined) return refusedAi("model-not-found", 404);
-    if (config.effort !== undefined && !choice.levels.includes(config.effort))
+    if (config.effort !== undefined && !choice.levels.includes(config.effort)) {
       return { ...refusedAi("invalid-effort"), levels: choice.levels };
+    }
     return { ...config, model: choice.slug };
   }
 

@@ -1,20 +1,21 @@
 import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { type FileHandle, lstat, mkdir, open, readdir, rename, rm } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, rename, rm } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { join, sep } from "node:path";
 
 import {
   FileRefused,
-  type StoreKey,
-  type StoreRoot,
   TEMPORARY_BYTES,
   isOwnerId,
   parseStoredKey,
   storePrefixText,
   temporaryPrefix,
 } from "../../core/contract/file-keys.ts";
+import type { StoreKey, StoreRoot } from "../../core/contract/file-keys.ts";
 import { bestEffort, errnoCodeOf } from "../../core/kernel/failure-log.ts";
-import { type FilePage, type FileStore, checkedFileStore } from "../../core/kernel/file-store.ts";
+import { checkedFileStore } from "../../core/kernel/file-store.ts";
+import type { FilePage, FileStore } from "../../core/kernel/file-store.ts";
 
 const CHUNK_BYTES = 65_536;
 
@@ -46,7 +47,7 @@ async function refuseOtherKind(path: string, wanted: Kind): Promise<void> {
   await presentAs(path, wanted);
 }
 
-async function allPresent(folders: readonly string[]): Promise<boolean> {
+async function allPresent(folders: ReadonlyArray<string>): Promise<boolean> {
   const [first, ...rest] = folders;
 
   if (first === undefined) return true;
@@ -54,7 +55,7 @@ async function allPresent(folders: readonly string[]): Promise<boolean> {
   return (await presentAs(first, "directory")) && allPresent(rest);
 }
 
-async function ensureAll(folders: readonly string[]): Promise<void> {
+async function ensureAll(folders: ReadonlyArray<string>): Promise<void> {
   const [first, ...rest] = folders;
 
   if (first === undefined) return;
@@ -83,7 +84,7 @@ class FileFolder {
     this.root = root;
   }
 
-  path(...parts: readonly string[]): string {
+  path(...parts: ReadonlyArray<string>): string {
     const path = join(this.root, ...parts);
 
     if (!path.startsWith(this.root + sep)) {
@@ -93,7 +94,7 @@ class FileFolder {
     return path;
   }
 
-  folders(root: StoreRoot, ownerId: string | null): string[] {
+  folders(root: StoreRoot, ownerId: string | null): Array<string> {
     const kind = this.path(root);
 
     return ownerId === null ? [this.root, kind] : [this.root, kind, this.path(root, ownerId)];
@@ -114,7 +115,7 @@ class FileFolder {
     return { leaf, present };
   }
 
-  private async keysIn(root: StoreRoot, ownerId: string): Promise<string[]> {
+  private async keysIn(root: StoreRoot, ownerId: string): Promise<Array<string>> {
     try {
       return (await readdir(this.path(root, ownerId), { withFileTypes: true }))
         .filter((entry) => entry.isFile())
@@ -128,7 +129,7 @@ class FileFolder {
     }
   }
 
-  private async ownerIds(root: StoreRoot, ownerId: string | null): Promise<string[]> {
+  private async ownerIds(root: StoreRoot, ownerId: string | null): Promise<Array<string>> {
     if (ownerId !== null) return [ownerId];
 
     return (await readdir(this.path(root), { withFileTypes: true }))
@@ -139,10 +140,10 @@ class FileFolder {
 
   private async keysFrom(
     root: StoreRoot,
-    [first, ...rest]: readonly string[],
+    [first, ...rest]: ReadonlyArray<string>,
     cursor: string | null,
     limit: number,
-  ): Promise<string[]> {
+  ): Promise<Array<string>> {
     if (first === undefined || limit < 1) return [];
 
     const found = (await this.keysIn(root, first)).filter((key) => cursor === null || key > cursor);
@@ -155,7 +156,7 @@ class FileFolder {
     { root, ownerId }: Readonly<{ root: StoreRoot; ownerId: string | null }>,
     cursor: string | null,
     limit: number,
-  ): Promise<string[]> {
+  ): Promise<Array<string>> {
     if (!(await this.hasFolders(root, ownerId))) return [];
 
     const ownerIds = (await this.ownerIds(root, ownerId)).filter(

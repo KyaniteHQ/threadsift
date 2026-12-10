@@ -1,4 +1,5 @@
-import { eq, lt, sql, type SQLWrapper } from "drizzle-orm";
+import { eq, lt, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";

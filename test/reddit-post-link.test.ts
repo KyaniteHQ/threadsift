@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { Instance, type Json, SECRET_KEY } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { TARGET, redditAddressOf, readerOf, threadOf } from "./reader-thread-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 
@@ -25,12 +26,9 @@ describe("the Reader links the address a Reddit link post points at", () => {
     return saved;
   };
 
-  const LINKS: readonly (readonly [
-    string,
-    string,
-    (id: string) => Readonly<Record<string, Json>>,
-    string | null,
-  ])[] = [
+  const LINKS: ReadonlyArray<
+    readonly [string, string, (id: string) => Readonly<Record<string, Json>>, string | null]
+  > = [
     ["link1", "the target of a link post", () => ({}), TARGET],
     [
       "link2",

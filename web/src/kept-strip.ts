@@ -7,11 +7,11 @@ import { countLabel } from "./reader-text.ts";
 import { SAVED_COMMENT, SOURCE_LABELS } from "./text.ts";
 
 export interface ReaderStrip {
-  readonly parts: readonly string[];
+  readonly parts: ReadonlyArray<string>;
   readonly author: string;
 }
 
-function commentNote(item: Readonly<Item>): readonly string[] {
+function commentNote(item: Readonly<Item>): ReadonlyArray<string> {
   if (item.kind === "reddit-comment") return [SAVED_COMMENT];
 
   const counts = item.commentCount;
@@ -19,7 +19,7 @@ function commentNote(item: Readonly<Item>): readonly string[] {
   return counts === null ? [] : [countLabel(counts, "row")];
 }
 
-function sourceLabel(item: Readonly<Item>): readonly string[] {
+function sourceLabel(item: Readonly<Item>): ReadonlyArray<string> {
   return item.source !== "reddit" || item.community === null ? [SOURCE_LABELS[item.source]] : [];
 }
 
@@ -52,11 +52,12 @@ function repositoryStrip(
 
 function strip(item: Readonly<Item>, reader: boolean, language: string | null): ReaderStrip {
   if (item.kind === "github-repo") return repositoryStrip(item, language, reader);
-  if (reader && item.source === "x" && item.author !== null)
+  if (reader && item.source === "x" && item.author !== null) {
     return {
       parts: [...sourceLabel(item), ...commentNote(item)],
       author: handleOf(item.source, item.author),
     };
+  }
 
   return {
     parts: [...sourceLabel(item), whereOf(item), ...commentNote(item)],

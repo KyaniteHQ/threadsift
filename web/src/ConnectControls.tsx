@@ -36,11 +36,13 @@ function holdsOpenRouterKey({ settings }: Readonly<AiView>): boolean {
 export function ConnectNotice({ view, notice }: Readonly<{ view: AiView; notice: Notice | null }>) {
   if (notice === null) return null;
 
-  if (notice === "connected" && holdsOpenRouterKey(view))
+  if (notice === "connected" && holdsOpenRouterKey(view)) {
     return <output>{AI_TEXT.connected}</output>;
+  }
 
-  if (notice === "activation-pending" && holdsOpenRouterKey(view))
+  if (notice === "activation-pending" && holdsOpenRouterKey(view)) {
     return <output>{AI_TEXT.connectActivationPending}</output>;
+  }
 
   return (
     <Alert

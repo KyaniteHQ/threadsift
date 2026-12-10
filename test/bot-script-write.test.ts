@@ -58,7 +58,7 @@ const aged = (folder: string, name: string, seconds: number, text = "x") => {
 describe("the script makes a fresh delimiter and stores the text of a heredoc unchanged in ~/threadsift/tmp", () => {
   let world: ScriptWorld;
 
-  const run = async (args: readonly string[], input = "") =>
+  const run = async (args: ReadonlyArray<string>, input = "") =>
     (await world.folder.run(args, world.env(), input)).word;
 
   const stored = (name: string) => join(world.folder.path, "tmp", name);

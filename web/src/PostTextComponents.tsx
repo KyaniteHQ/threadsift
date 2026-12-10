@@ -1,4 +1,5 @@
-import { type ReactNode, use } from "react";
+import { use } from "react";
+import type { ReactNode } from "react";
 import type { Components } from "react-markdown";
 
 import {
@@ -6,12 +7,15 @@ import {
   FOOTNOTE_LABEL_ID,
   TASK_BOX,
 } from "../../src/core/contract/projection-markers.ts";
-import { type HastNode, TEXT } from "../../src/core/contract/text-projection.ts";
-import { type CodePart, CodeBlock } from "./CodeBlock.tsx";
+import { TEXT } from "../../src/core/contract/text-projection.ts";
+import type { HastNode } from "../../src/core/contract/text-projection.ts";
+import { CodeBlock } from "./CodeBlock.tsx";
+import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
 import type { HeadingTag } from "./post-headings.ts";
 import { tableName } from "./reader-text.ts";
-import { FootnoteScope, type Generated, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
+import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
+import type { Generated } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
 import { QuoteParagraph, QuoteBlock, useXQuotes } from "./XQuote.tsx";
 
@@ -78,7 +82,7 @@ function highlightsOf(node: Readonly<HastNode>): string {
   return TEXT.parse(node.properties?.dataHighlights);
 }
 
-function codePartsOf(node: Readonly<HastNode> | undefined): readonly CodePart[] {
+function codePartsOf(node: Readonly<HastNode> | undefined): ReadonlyArray<CodePart> {
   const children = node?.children?.find((child) => child.tagName === "code")?.children ?? [];
   let offset = 0;
 

@@ -43,8 +43,8 @@ export function rowFits(node: Readonly<ThreadNode>): boolean {
   return utf8Length(rowJson(node)) <= MAX_ROW_BYTES;
 }
 
-export function jsonArrays(elements: readonly string[]): readonly string[] {
-  const arrays: string[][] = [];
+export function jsonArrays(elements: ReadonlyArray<string>): ReadonlyArray<string> {
+  const arrays: Array<Array<string>> = [];
   let bytes = 0;
 
   for (const element of elements) {

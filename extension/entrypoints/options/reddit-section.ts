@@ -1,8 +1,6 @@
 import { deferWhileWorking, newestRequest } from "../../lib/newest-request.ts";
 import { button, element, replaceControls, say } from "../../lib/page-look.ts";
 import {
-  type RedditAction,
-  type RedditView,
   connectRedditFromPage,
   disconnectRedditFromPage,
   loadReddit,
@@ -11,6 +9,7 @@ import {
   redditStatusText,
   redditTone,
 } from "../../lib/reddit-setting.ts";
+import type { RedditAction, RedditView } from "../../lib/reddit-setting.ts";
 import { TEXT } from "../../lib/text.ts";
 
 const heading = element("h2", { tabindex: "-1" }, TEXT.redditTitle);

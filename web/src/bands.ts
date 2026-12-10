@@ -1,10 +1,11 @@
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import type { RefObject } from "react";
 
 import { pixelsOf } from "./css-length.ts";
 
 const BANDS = ["phone", "narrow", "medium", "wide"] as const;
 
-function readBreakpoints(): number[] | null {
+function readBreakpoints(): Array<number> | null {
   const style = getComputedStyle(document.documentElement);
 
   const widths = BANDS.map((band) => pixelsOf(style.getPropertyValue(`--bp-${band}`).trim()) ?? 0);
@@ -12,7 +13,7 @@ function readBreakpoints(): number[] | null {
   return widths.every((width) => width > 0) ? widths : null;
 }
 
-function bandsOf(width: number, limits: readonly number[] | null): string[] {
+function bandsOf(width: number, limits: ReadonlyArray<number> | null): Array<string> {
   const under = limits === null ? [] : BANDS.filter((_band, index) => width < (limits[index] ?? 0));
 
   return [...under, "full"];
@@ -22,7 +23,7 @@ export function narrowAt(width: number): boolean {
   return bandsOf(width, readBreakpoints()).includes("narrow");
 }
 
-export function useBands(root: RefObject<HTMLElement | null>): string[] {
+export function useBands(root: RefObject<HTMLElement | null>): Array<string> {
   const [bands, setBands] = useState(["full"]);
   useLayoutEffect(() => {
     const element = root.current;

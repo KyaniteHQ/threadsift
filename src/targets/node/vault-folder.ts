@@ -1,12 +1,8 @@
 import { fsyncSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
 
 import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
-import {
-  VaultFileConflict,
-  type VaultChange,
-  type VaultFolder,
-  type VaultWrite,
-} from "../../core/kernel/vault-target.ts";
+import { VaultFileConflict } from "../../core/kernel/vault-target.ts";
+import type { VaultChange, VaultFolder, VaultWrite } from "../../core/kernel/vault-target.ts";
 import { VaultFailure, vaultFailure } from "../../features/vault/core/vault-failure.ts";
 import {
   ITEMS_FOLDER,
@@ -18,7 +14,6 @@ import {
 } from "../../features/vault/core/vault-paths.ts";
 import {
   INVALID_DIRECTORY,
-  type VaultDirectory,
   assertVaultDirectory,
   assertVaultWritable,
   inMirrorFolder,
@@ -26,6 +21,7 @@ import {
   inVaultFolder,
   isVaultSegment,
 } from "./vault-directory.ts";
+import type { VaultDirectory } from "./vault-directory.ts";
 import {
   MANAGED_FOLDERS,
   RECOVERED_DIRECTORY,
@@ -51,8 +47,9 @@ function mirrorPath(path: string) {
     split === null ||
     pendingName(split.name) !== split.name ||
     [...split.parts, split.name].some((part) => !isVaultSegment(part) || part === WRITTEN)
-  )
+  ) {
     throw vaultFailure("folder-path");
+  }
   return split;
 }
 
@@ -79,7 +76,7 @@ function removeEmptyDirectory(parent: VaultDirectory, name: string): boolean {
   return true;
 }
 
-async function pruneItem(root: VaultDirectory, parts: readonly string[]): Promise<void> {
+async function pruneItem(root: VaultDirectory, parts: ReadonlyArray<string>): Promise<void> {
   const [items, id] = parts;
   if (items !== ITEMS_FOLDER || id === undefined || parts.length !== 2) return;
   await inVaultDirectory(root, mirrorFolder([items]), false, (parent) => {
@@ -117,10 +114,11 @@ async function recoverStage(root: VaultDirectory, stage: VaultDirectory): Promis
     ).then(
       (done) => done ?? settleStaging({ stage, target, receipts: undefined, name }, undefined),
     );
-  if (!((await inMirrorFolder(root, parts, trySettle)) ?? (await trySettle())))
+  if (!((await inMirrorFolder(root, parts, trySettle)) ?? (await trySettle()))) {
     await inVaultDirectory(root, RECOVERED_DIRECTORY, true, (recovered) =>
       settleStaging({ stage, target: undefined, receipts: undefined, name }, recovered),
     );
+  }
   await pruneItem(root, parts);
   clearStaging(stage);
 }

@@ -7,7 +7,8 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { BACKUP_TABLES, type BackupTable } from "../src/core/kernel/backup-tables.ts";
+import type { BackupTable } from "../src/core/kernel/backup-table-types.ts";
+import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
 import { openMigrated } from "./instance-database.ts";
 
 type ExclusionReason =
@@ -65,20 +66,20 @@ const EXCLUDED_TABLES = {
 
 const NamesSchema = z.array(z.object({ name: z.string() }));
 
-const twice = (names: readonly string[]): string[] =>
+const twice = (names: ReadonlyArray<string>): Array<string> =>
   names.filter((name, index) => names.indexOf(name) !== index);
 
 const absentFrom = (
-  names: readonly string[],
-  others: readonly string[],
+  names: ReadonlyArray<string>,
+  others: ReadonlyArray<string>,
   say: (name: string) => string,
-): string[] => names.flatMap((name) => (others.includes(name) ? [] : [say(name)]));
+): Array<string> => names.flatMap((name) => (others.includes(name) ? [] : [say(name)]));
 
 function columnProblems(
   table: string,
-  held: readonly string[],
+  held: ReadonlyArray<string>,
   { columns, leftOut }: BackupTable,
-): string[] {
+): Array<string> {
   const listed = columns.concat(leftOut);
 
   return [
@@ -100,7 +101,7 @@ describe("a database migrated from scratch has no table and no column of an incl
   const cleanup = new DisposableStack();
   let database: DatabaseSync;
 
-  const namesOf = (sql: string): string[] =>
+  const namesOf = (sql: string): Array<string> =>
     NamesSchema.parse(database.prepare(sql).all()).map((row) => row.name);
 
   before(() => {

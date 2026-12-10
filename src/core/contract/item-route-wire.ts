@@ -3,7 +3,8 @@ import { z } from "zod";
 import { FilterCountsSchema } from "./filter-counts-contract.ts";
 import { READ_STATES } from "./item-contract.ts";
 import { ItemDetailSchema } from "./item-detail-wire.ts";
-import { type ListItem, ListItemSchema, ItemSchema } from "./item-wire.ts";
+import { ListItemSchema, ItemSchema } from "./item-wire.ts";
+import type { ListItem } from "./item-wire.ts";
 
 export const SavedItemResponseSchema = z.object({
   item: ItemSchema,
@@ -28,7 +29,7 @@ export const ItemReadResponseSchema = ItemPageResponseSchema.extend({
 });
 
 export type ItemPage = Readonly<Omit<z.infer<typeof ItemPageResponseSchema>, "items">> & {
-  readonly items: readonly ListItem[];
+  readonly items: ReadonlyArray<ListItem>;
 };
 
 export type ItemList = ItemPage & Readonly<Pick<z.infer<typeof ItemListResponseSchema>, "counts">>;

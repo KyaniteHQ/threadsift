@@ -63,7 +63,7 @@ describe("Accept on a Tag with more Items than one unit holds", () => {
   });
 
   it("rewrites each stored Digest once, in its old place", () => {
-    assert.equal(tagsOfDigest(instance, 100001), JSON.stringify(["bigger", "other"]));
+    assert.equal(tagsOfDigest(instance, 100_001), JSON.stringify(["bigger", "other"]));
     assert.equal(
       instance.database.count(
         "select count(*) as n from digests where json_valid(digest) and json_extract(digest, '$.tags') like '%big\"%'",
@@ -92,7 +92,7 @@ describe("the sweep finishes a merge that a request left open", () => {
         id: 7,
         reason: "Same.",
         state: "accepting",
-        run: { cursor: 100100, moved: 100, unitRevision: 1 },
+        run: { cursor: 100_100, moved: 100, unitRevision: 1 },
       },
     );
     instance.database.exec(

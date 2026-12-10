@@ -1,12 +1,10 @@
 import {
-  type Network,
   NO_COMPRESSION,
   REQUEST_HEADERS,
-  type RequestHeaders,
-  type WireResponse,
   networkResponseOf,
   withCallerHeaders,
 } from "./network.ts";
+import type { Network, RequestHeaders, WireResponse } from "./network.ts";
 import { assertPublicHost } from "./public-host.ts";
 
 type Method = "GET" | "POST";

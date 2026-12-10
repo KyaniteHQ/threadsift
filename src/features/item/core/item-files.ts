@@ -28,9 +28,9 @@ type NotedItem = Readonly<
 
 interface PlannedRead {
   readonly item: NotedItem;
-  readonly keptNodes: () => readonly CommentNode[];
+  readonly keptNodes: () => ReadonlyArray<CommentNode>;
   readonly postTextKey: string | null;
-  readonly storedFiles: readonly Readonly<{ key: string | null; size: number | null }>[];
+  readonly storedFiles: ReadonlyArray<Readonly<{ key: string | null; size: number | null }>>;
 }
 
 export interface StoredFile {
@@ -41,7 +41,7 @@ export interface StoredFile {
 export interface ItemFilePlan {
   readonly note: ItemNoteInput;
   readonly postText: Readonly<{ key: string; text: string }> | null;
-  readonly stored: readonly StoredFile[];
+  readonly stored: ReadonlyArray<StoredFile>;
 }
 
 type PlannedItemFiles =
@@ -54,8 +54,8 @@ function ownedBy(itemId: number, key: string): boolean {
 
 function noteInputOf(
   item: PlannedRead["item"],
-  comments: readonly CommentNode[],
-  stored: readonly StoredFile[],
+  comments: ReadonlyArray<CommentNode>,
+  stored: ReadonlyArray<StoredFile>,
 ): ItemNoteInput {
   return {
     id: item.id,

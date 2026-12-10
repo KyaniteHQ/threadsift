@@ -6,13 +6,8 @@ import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
 import { publishSupplied } from "../../item/core/item-publish.ts";
 import { guardedItemWrite, itemInsert } from "../../item/core/item-rows.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import {
-  type ThreadPolicy,
-  type Refusal,
-  type Requirement,
-  type ThreadPlace,
-  requirementOf,
-} from "./thread-requirements.ts";
+import { requirementOf } from "./thread-requirements.ts";
+import type { ThreadPolicy, Refusal, Requirement, ThreadPlace } from "./thread-requirements.ts";
 
 type Published = { readonly kind: "published"; readonly created: boolean } | Refusal;
 

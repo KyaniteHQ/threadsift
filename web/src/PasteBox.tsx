@@ -8,7 +8,8 @@ import { PasteCard } from "./PasteCard.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { ADD_LABEL, INPUT_ERRORS, PASTE_LABEL, PASTE_PLACEHOLDER, SAVING_LABEL } from "./text.ts";
 import { useEscape } from "./use-form.ts";
-import { type PasteOptions, usePaste } from "./use-paste.ts";
+import { usePaste } from "./use-paste.ts";
+import type { PasteOptions } from "./use-paste.ts";
 
 function PasteForm({
   paste: { field, value, saving, change, submit },
@@ -61,8 +62,9 @@ export function PasteBox(props: PasteOptions) {
       face.actions !== "none" &&
       !saving &&
       document.activeElement?.parentElement === host
-    )
+    ) {
       host.querySelector("button")?.focus();
+    }
   }, [face, host, saving]);
 
   const card =

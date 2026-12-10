@@ -1,11 +1,8 @@
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 
 import type { FieldOf } from "../../../core/contract/log-actions.ts";
-import {
-  type LogEntry,
-  type LogPage,
-  LogEntrySchema,
-} from "../../../core/contract/log-contract.ts";
+import { LogEntrySchema } from "../../../core/contract/log-contract.ts";
+import type { LogEntry, LogPage } from "../../../core/contract/log-contract.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { logEntries, logStart, topics } from "../../../core/kernel/schema.ts";
@@ -18,11 +15,12 @@ type FieldType<Field extends FieldOf<LogEntry>> = LogEntry extends infer Entry
     : never
   : never;
 
-type Stored<Value> = Value extends readonly unknown[]
-  ? Value | null
-  : Value extends object
-    ? { readonly [Key in keyof Value]: Value[Key] | null }
-    : Value | null;
+type Stored<Value> =
+  Value extends ReadonlyArray<unknown>
+    ? Value | null
+    : Value extends object
+      ? { readonly [Key in keyof Value]: Value[Key] | null }
+      : Value | null;
 
 function entryOf(row: Row) {
   return LogEntrySchema.parse({

@@ -15,15 +15,13 @@ import { removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import {
-  type ReadEntry,
-  type ReadExtent,
-  type ZipDirectory,
-  type ZipEntry,
-  type ZipSource,
-  entriesBytes,
-  entryKey,
-  extentWith,
+import { entriesBytes, entryKey, extentWith } from "../../export/core/zip-read.ts";
+import type {
+  ReadEntry,
+  ReadExtent,
+  ZipDirectory,
+  ZipEntry,
+  ZipSource,
 } from "../../export/core/zip-read.ts";
 import { NAMED_FILES } from "./named-files.ts";
 import { restorableFileOf } from "./restore-file-keys.ts";
@@ -42,7 +40,7 @@ interface Named {
 }
 
 interface Batch {
-  readonly stored: readonly ZipEntry[];
+  readonly stored: ReadonlyArray<ZipEntry>;
   readonly missing: number;
   readonly last: Named;
 }
@@ -71,10 +69,10 @@ function restorable(
 
 function windowOf(
   directory: Readonly<ZipDirectory>,
-  rows: readonly Readonly<Named>[],
+  rows: ReadonlyArray<Readonly<Named>>,
 ): Batch | null {
   const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
-  const stored: ZipEntry[] = [];
+  const stored: Array<ZipEntry> = [];
   let missing = 0;
   let last: Named | null = null;
   let extent: ReadExtent | null = null;
@@ -102,7 +100,7 @@ function windowOf(
 function putEach(
   store: FileStore,
   directory: Readonly<ZipDirectory>,
-  read: readonly Readonly<ReadEntry>[],
+  read: ReadonlyArray<Readonly<ReadEntry>>,
   deadline: number,
 ): Promise<void> {
   return read.reduce(

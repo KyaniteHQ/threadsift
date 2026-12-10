@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { RESTORE_STATES } from "../contract/restore-contract.ts";
 import { listed } from "./schema-checks.ts";
@@ -15,22 +16,22 @@ type Columns = Readonly<Record<"state" | "phase" | "failure" | "restored", Reado
 
 export const NOTHING_WRITTEN = "{}";
 
-const RUNNING_OR_RESUMABLE: readonly Standing[] = [
+const RUNNING_OR_RESUMABLE: ReadonlyArray<Standing> = [
   { state: "running" },
   { state: "failed", gaveUp: true },
 ];
 
-export const HOLDING: readonly Standing[] = [
+export const HOLDING: ReadonlyArray<Standing> = [
   ...RUNNING_OR_RESUMABLE,
   { state: "failed", wrote: true },
 ];
 
-export const OPEN_RUNS: readonly Standing[] = [{ state: "uploading" }, ...RUNNING_OR_RESUMABLE];
+export const OPEN_RUNS: ReadonlyArray<Standing> = [{ state: "uploading" }, ...RUNNING_OR_RESUMABLE];
 
 function conditionsOf(
   columns: Columns,
   { state, gaveUp, undoing, pastCheck, wrote }: Standing,
-): readonly SQL[] {
+): ReadonlyArray<SQL> {
   return [
     sql`${columns.state} = ${listed([state])}`,
     ...(gaveUp === true ? [sql`${columns.failure} = 'gave-up'`] : []),
@@ -50,15 +51,15 @@ function conditionsOf(
   ];
 }
 
-function allOf(conditions: readonly SQL[]): SQL {
+function allOf(conditions: ReadonlyArray<SQL>): SQL {
   return sql.join([...conditions], sql` and `);
 }
 
-function groupOf(conditions: readonly SQL[]): SQL {
+function groupOf(conditions: ReadonlyArray<SQL>): SQL {
   return conditions.length > 1 ? sql`(${allOf(conditions)})` : allOf(conditions);
 }
 
-export function standingSql(columns: Columns, standings: readonly Standing[]): SQL {
+export function standingSql(columns: Columns, standings: ReadonlyArray<Standing>): SQL {
   const [only, ...others] = standings;
 
   if (only !== undefined && others.length === 0) {

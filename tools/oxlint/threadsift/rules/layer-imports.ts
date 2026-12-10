@@ -21,7 +21,7 @@ function check(context: Context, node: ESTree.Node, specifier: string): void {
   if (violation !== null) context.report({ node, ...violation });
 }
 
-function stringsIn(node: ESTree.Node | null | undefined): string[] {
+function stringsIn(node: ESTree.Node | null | undefined): Array<string> {
   if (node === null || node === undefined) return [];
 
   if (node.type === "Literal") {
@@ -47,8 +47,9 @@ function stringsIn(node: ESTree.Node | null | undefined): string[] {
 }
 
 function reachesCore(importer: string, fragment: string): boolean {
-  if (!fragment.startsWith("."))
+  if (!fragment.startsWith(".")) {
     return fragment.includes("src/core") || fragment.includes("src/features");
+  }
 
   const target = resolveSpecifier(importer, fragment);
 
@@ -58,8 +59,9 @@ function reachesCore(importer: string, fragment: string): boolean {
 function reachesServer(importer: string, fragment: string): boolean {
   if (!isBrowserSide(importer)) return false;
 
-  if (!fragment.startsWith("."))
+  if (!fragment.startsWith(".")) {
     return SERVER_ROOTS.some((root) => fragment.includes(root.slice(0, -1)));
+  }
 
   const target = resolveSpecifier(importer, fragment);
 
@@ -134,8 +136,9 @@ export const layerImportsRule = defineRule({
       Program(node) {
         const importer = repositoryPath(context.filename);
 
-        if (isMisplaced(importer))
+        if (isMisplaced(importer)) {
           context.report({ node, messageId: "unplaced", data: { importer } });
+        }
       },
       ImportDeclaration(node) {
         check(context, node, node.source.value);

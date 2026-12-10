@@ -1,11 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 
-import {
-  type Resume,
-  importNameOf,
-  parseImportList,
-  resumeOf,
-} from "../../src/core/contract/import-list.ts";
+import { importNameOf, parseImportList, resumeOf } from "../../src/core/contract/import-list.ts";
+import type { Resume } from "../../src/core/contract/import-list.ts";
 import { readImportState } from "./import-api.ts";
 import { skippedNotices } from "./import-skipped.ts";
 import type { LinksBox } from "./use-import-input.ts";
@@ -15,12 +11,12 @@ export type Check =
   | { readonly status: "ready"; readonly name: string; readonly resume: Resume };
 
 interface Answer {
-  readonly links: readonly string[];
+  readonly links: ReadonlyArray<string>;
   readonly attempt: number;
   readonly check: Check;
 }
 
-async function checkOf(links: readonly string[], signal: AbortSignal): Promise<Check> {
+async function checkOf(links: ReadonlyArray<string>, signal: AbortSignal): Promise<Check> {
   const name = await importNameOf(links);
 
   try {

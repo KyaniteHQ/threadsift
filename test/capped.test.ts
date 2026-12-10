@@ -5,7 +5,7 @@ import { readPrefix } from "../src/core/kernel/capped.ts";
 
 const encoder = new TextEncoder();
 
-function chunksOf(...texts: readonly string[]): AsyncIterable<Uint8Array> {
+function chunksOf(...texts: ReadonlyArray<string>): AsyncIterable<Uint8Array> {
   return {
     [Symbol.asyncIterator]: () => {
       const chunks = texts.map((text) => encoder.encode(text)).values();

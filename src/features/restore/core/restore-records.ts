@@ -1,7 +1,7 @@
-import { type SQL, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import {
-  type Cursor,
   CursorSchema,
   RESTORE_BIND_BYTES,
   RESTORE_LINE_BYTES,
@@ -10,10 +10,14 @@ import {
   entering,
   missingTopicTally,
 } from "../../../core/contract/restore-contract.ts";
+import type { Cursor } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
-import { type ZipEntry, type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import { type Lines, rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
+import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
+import type { ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
+import { rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
+import type { Lines } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
 import { insertRows, knownTable, rowRuns } from "./restore-rows.ts";
@@ -32,7 +36,7 @@ interface RecordFile {
   readonly entry: ZipEntry;
 }
 
-function recordFiles({ directory, manifest }: Readonly<Release>): readonly RecordFile[] {
+function recordFiles({ directory, manifest }: Readonly<Release>): ReadonlyArray<RecordFile> {
   const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
 
   return RESTORE_ORDER.flatMap((table) => {
@@ -96,8 +100,9 @@ async function windowLines(
 
   if (found.lines.length > 0 || final) return found;
 
-  if (length >= RESTORE_LINE_BYTES)
+  if (length >= RESTORE_LINE_BYTES) {
     throw new Error("A record line is longer than the format allows");
+  }
 
   return windowLines(source, { entry, offset }, Math.min(length * 2, entry.size - offset));
 }
@@ -130,7 +135,7 @@ export async function tablesUnit(
   };
   const writes = runs.flatMap((part) => {
     const inserted = sql`changes()`;
-    const counts: [string, SQL][] = [[spec.name, inserted]];
+    const counts: Array<[string, SQL]> = [[spec.name, inserted]];
     if (part.missingTopic) counts.push([missingTopicTally(spec.name), inserted]);
     return [
       insertRows(db, spec, part.records),

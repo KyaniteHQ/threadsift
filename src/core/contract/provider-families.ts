@@ -167,8 +167,8 @@ type FamilyOf<Of extends Kind> = Extract<(typeof FAMILIES)[number], { readonly k
 export type ProviderOf<Of extends Kind> = FamilyOf<Of>["id"];
 
 export function familiesOf<const Of extends Kind>(
-  ...kinds: readonly Of[]
-): readonly FamilyOf<Of>[] {
+  ...kinds: ReadonlyArray<Of>
+): ReadonlyArray<FamilyOf<Of>> {
   return FAMILIES.filter((family): family is FamilyOf<Of> =>
     kinds.some((kind) => kind === family.kind),
   );

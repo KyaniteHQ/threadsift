@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { codePointCount } from "../src/core/contract/code-points.ts";
 import { selectorAt } from "../src/core/contract/highlight-anchor.ts";

@@ -1,4 +1,5 @@
-import { type Locator, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { PANE_WIDTHS_KEY } from "../web/src/pane-widths.ts";
 import { RESIZE_LIST_LABEL, RESIZE_RAIL_LABEL } from "../web/src/text.ts";

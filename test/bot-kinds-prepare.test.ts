@@ -17,11 +17,11 @@ type Pasted = Omit<Parameters<typeof paste>[2], "url" | "content">;
 
 interface XApiCase {
   readonly kind: OwnedJobKind;
-  readonly items: readonly Pasted[];
-  readonly sent: readonly string[];
+  readonly items: ReadonlyArray<Pasted>;
+  readonly sent: ReadonlyArray<string>;
 }
 
-const X_API_CASES: readonly XApiCase[] = [
+const X_API_CASES: ReadonlyArray<XApiCase> = [
   {
     kind: "digest",
     items: [{ title: "X", noDigest: true }],
@@ -80,8 +80,8 @@ function sentText(instance: Instance, jobId: number): string {
     .join("");
 }
 
-async function xItems(instance: Instance, pasted: readonly Pasted[]): Promise<number[]> {
-  const ids: number[] = [];
+async function xItems(instance: Instance, pasted: ReadonlyArray<Pasted>): Promise<Array<number>> {
+  const ids: Array<number> = [];
 
   for (const [at, fields] of pasted.entries()) {
     const id = `19000000000000003${String(at).padStart(2, "0")}`;

@@ -22,7 +22,7 @@ const reply = (id: string, parentId: string, text = "a reply"): XReply => ({
   images: [],
 });
 
-const thread = (replies: readonly XReply[], reported: number | null = replies.length) =>
+const thread = (replies: ReadonlyArray<XReply>, reported: number | null = replies.length) =>
   ({
     post: {
       id: ROOT,

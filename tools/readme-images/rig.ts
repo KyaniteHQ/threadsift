@@ -1,4 +1,5 @@
-import { type BrowserContext, chromium } from "@playwright/test";
+import { chromium } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
 
 import { withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { RUN_AT } from "./clock.ts";

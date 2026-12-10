@@ -8,10 +8,10 @@ const layoutOf = (
     entries,
     testEntries = {},
   }: Readonly<{
-    entries: Record<string, readonly string[]>;
-    testEntries?: Record<string, readonly string[]>;
+    entries: Record<string, ReadonlyArray<string>>;
+    testEntries?: Record<string, ReadonlyArray<string>>;
   }>,
-  extra: readonly string[] = [],
+  extra: ReadonlyArray<string> = [],
 ) => {
   const unlisted = Object.fromEntries(["alpha", "beta", ...extra].map((name) => [name, []]));
 

@@ -4,7 +4,8 @@ import type { Entry } from "../../src/core/contract/highlights-page-contract.ts"
 import { NOT_FOUND } from "../../src/core/contract/reader-text.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { type Place, placePath } from "./place.ts";
+import { placePath } from "./place.ts";
+import type { Place } from "./place.ts";
 import { QuoteText } from "./QuoteText.tsx";
 import { ageLabel } from "./saved-label.ts";
 import { SavedTime } from "./SavedTime.tsx";

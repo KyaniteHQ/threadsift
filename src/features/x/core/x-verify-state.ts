@@ -1,26 +1,24 @@
-import {
-  type Judged,
-  judgementOn,
-  photosRejectedOn,
-  rejectedJudged,
-} from "../../../core/contract/x-verdict.ts";
+import { judgementOn, photosRejectedOn, rejectedJudged } from "../../../core/contract/x-verdict.ts";
+import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
-import { type JoinedPost, joinedPost, leadingQuotes } from "./x-joined-post.ts";
-import { MAX_LINKS, type StoredPost, linkCount } from "./x-oembed.ts";
+import { joinedPost, leadingQuotes } from "./x-joined-post.ts";
+import type { JoinedPost } from "./x-joined-post.ts";
+import { MAX_LINKS, linkCount } from "./x-oembed.ts";
+import type { StoredPost } from "./x-oembed.ts";
 import { hasPossibleParent } from "./x-reply-order.ts";
 
 const SLICE_REQUESTS = 40;
 
 export type Progress =
-  | { readonly kind: "asking"; readonly pending: readonly StoredPost[] }
+  | { readonly kind: "asking"; readonly pending: ReadonlyArray<StoredPost> }
   | { readonly kind: "refused" }
   | {
       readonly kind: "ready";
       readonly thread: XThreadValue;
       readonly dropped: number;
       readonly followUps: number;
-      readonly followUpIds: readonly string[];
+      readonly followUpIds: ReadonlyArray<string>;
       readonly quotes: JoinedPost["quotes"];
       readonly unverifiedTails: number;
       readonly photoless: number;
@@ -29,7 +27,7 @@ export type Progress =
 function postsOf(
   { post, replies }: Readonly<XThreadValue>,
   judgedSoFar: Judged,
-): readonly StoredPost[] {
+): ReadonlyArray<StoredPost> {
   const chain = [post, ...leadingQuotes(post.quoted, judgedSoFar)].map(
     ({ id, author, text, images }, index): StoredPost => ({
       id,
@@ -61,12 +59,12 @@ function costOf({ text, role }: Readonly<StoredPost>): number {
 export function sliceOf(
   thread: Readonly<XThreadValue>,
   judgedSoFar: Judged,
-): readonly StoredPost[] {
+): ReadonlyArray<StoredPost> {
   const pending = postsOf(thread, judgedSoFar).filter(
     ({ id }) => judgementOn(judgedSoFar, id) === undefined,
   );
 
-  const chosen: StoredPost[] = [];
+  const chosen: Array<StoredPost> = [];
   let planned = 0;
 
   for (const post of pending) {

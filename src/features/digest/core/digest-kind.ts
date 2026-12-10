@@ -28,8 +28,9 @@ export const digestKind = defineBasedAiKind({
   prepare: async (ports, job) => {
     const [item] = await digestInput(ports.db, job.itemId);
 
-    if (item === undefined)
+    if (item === undefined) {
       return settled({ writes: keptNotUpdated(ports.db, job.itemId, "text-empty") });
+    }
 
     const prepared = await preparedDigest(ports, job, item);
 

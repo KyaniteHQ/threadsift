@@ -4,17 +4,17 @@ import type { z } from "zod";
 import {
   REDDIT_SESSION_COOKIE,
   RedditAccountSaveResponseSchema,
-  type RedditSessionInputSchema,
 } from "../../src/core/contract/reddit-account-contract.ts";
+import type { RedditSessionInputSchema } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
 import { exclusive, reconcileAccess } from "./access.ts";
 import {
-  type Config,
   holdsInstanceAccess,
   holdsRedditConnect,
   instanceAnswer,
   instanceRequest,
 } from "./config.ts";
+import type { Config } from "./config.ts";
 import { loadConfig } from "./credentials.ts";
 import { logFailure } from "./log.ts";
 import { oneAtATime } from "./one-at-a-time.ts";

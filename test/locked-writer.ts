@@ -27,7 +27,7 @@ interface LockedWriter {
 
 export async function lockedWriter(
   instance: Instance,
-  statements: readonly string[],
+  statements: ReadonlyArray<string>,
   holdMs = HOLD_MS,
 ): Promise<LockedWriter> {
   const child = spawn(

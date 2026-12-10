@@ -1,4 +1,5 @@
-import { type ComponentType, lazy, use, useEffect } from "react";
+import { lazy, use, useEffect } from "react";
+import type { ComponentType } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
@@ -49,10 +50,12 @@ const readerChunk = once(() => import("./Reader.tsx").then((m) => m.Reader));
 
 export type ReaderComponent = Awaited<ReturnType<typeof readerChunk>>;
 
-const CHUNKS: readonly Readonly<{
-  names: (path: string) => boolean;
-  load: () => Promise<object>;
-}>[] = [
+const CHUNKS: ReadonlyArray<
+  Readonly<{
+    names: (path: string) => boolean;
+    load: () => Promise<object>;
+  }>
+> = [
   { names: (path) => path === SETTINGS_PATH, load: settingsPage },
   { names: (path) => path === IMPORT_PATH, load: importPage },
   { names: (path) => path === BOT_SETUP_PATH, load: botSetupPage },
@@ -90,8 +93,9 @@ export function preloadEntry(path: string, settings: Readonly<Settings>, width: 
   if (
     path === LIBRARY_PATH &&
     readerPlaceOf({ settings, narrow: narrowAt(width), gridAsPage: false }) === "pane"
-  )
+  ) {
     preloadReader();
+  }
 }
 
 export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {

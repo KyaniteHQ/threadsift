@@ -1,22 +1,10 @@
-import {
-  type RefObject,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { watchPopover, watchSheet } from "./panel-dismissal.ts";
-import {
-  type Carry,
-  type CarryStore,
-  type PanelForm,
-  type PanelRefs,
-  showPanel,
-} from "./panel-dom.ts";
+import { showPanel } from "./panel-dom.ts";
+import type { Carry, CarryStore, PanelForm, PanelRefs } from "./panel-dom.ts";
 import type { Squeeze } from "./panel-place.ts";
 
 type View = Readonly<{ open: boolean; refocusOpener: boolean }>;

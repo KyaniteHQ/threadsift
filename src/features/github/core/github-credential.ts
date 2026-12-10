@@ -1,4 +1,5 @@
-import { type SQL, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { githubSettings } from "../../../core/kernel/github-tables.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";

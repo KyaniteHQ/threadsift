@@ -1,11 +1,13 @@
-import { type RefObject, memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { useDemoMode } from "./database-context.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
-import { type Attention, ItemRow } from "./ItemRow.tsx";
+import { ItemRow } from "./ItemRow.tsx";
+import type { Attention } from "./ItemRow.tsx";
 import type { More } from "./list-paging.ts";
 import type { ListState } from "./list-state.ts";
 import { LoadMore } from "./LoadMore.tsx";
@@ -147,7 +149,7 @@ function ItemList({
   rows,
   shared,
 }: Readonly<{
-  items: readonly ListItem[];
+  items: ReadonlyArray<ListItem>;
   loadedAt: number;
   loadingMore: boolean;
   rows: RefObject<HTMLOListElement | null>;

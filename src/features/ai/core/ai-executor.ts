@@ -5,7 +5,6 @@ import { createXai } from "@ai-sdk/xai";
 import {
   generateText,
   Output,
-  type FinishReason,
   APICallError,
   InvalidArgumentError,
   NoObjectGeneratedError,
@@ -13,14 +12,10 @@ import {
   JSONParseError,
   TypeValidationError,
 } from "ai";
+import type { FinishReason } from "ai";
 
-import {
-  type AiExecution,
-  type HttpAiConnection,
-  apiRefusal,
-  refusedAi,
-  rejectsKeyWith400,
-} from "../../../core/contract/ai-contract.ts";
+import { apiRefusal, refusedAi, rejectsKeyWith400 } from "../../../core/contract/ai-contract.ts";
+import type { AiExecution, HttpAiConnection } from "../../../core/contract/ai-contract.ts";
 import { AiRedirected } from "../../../core/contract/ai-url.ts";
 import type { RunnerTask } from "../../../core/kernel/ai-runtime.ts";
 import { aiTransport } from "./ai-transport.ts";
@@ -126,8 +121,9 @@ const EFFORT_PARAMETER = /(?:output_config\.|reasoning\.|reasoning_)effort|["'`]
 function refusesEffort(cause: unknown, effort: string | undefined): boolean {
   if (effort === undefined) return false;
 
-  if (InvalidArgumentError.isInstance(cause))
+  if (InvalidArgumentError.isInstance(cause)) {
     return "argument" in cause && cause.argument === "providerOptions";
+  }
 
   return (
     APICallError.isInstance(cause) &&
@@ -140,29 +136,35 @@ function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiC
   if (
     cause instanceof AiRedirected ||
     (APICallError.isInstance(cause) && cause.cause instanceof AiRedirected)
-  )
+  ) {
     return refusedAi("redirected");
+  }
 
   if (
     APICallError.isInstance(cause) &&
     rejectsKeyWith400(provider, cause.statusCode, cause.message)
-  )
+  ) {
     return refusedAi("wrong-key", cause.statusCode);
+  }
 
-  if (refusesEffort(cause, effort))
+  if (refusesEffort(cause, effort)) {
     return refusedAi("invalid-effort", APICallError.isInstance(cause) ? cause.statusCode : null);
+  }
 
-  if (APICallError.isInstance(cause) && cause.statusCode !== undefined && cause.statusCode >= 400)
+  if (APICallError.isInstance(cause) && cause.statusCode !== undefined && cause.statusCode >= 400) {
     return apiRefusal(cause.statusCode);
+  }
 
-  if (NoObjectGeneratedError.isInstance(cause))
+  if (NoObjectGeneratedError.isInstance(cause)) {
     return unusableFinish(cause.finishReason) ?? refusedAi("no-json");
+  }
 
   if (NoOutputGeneratedError.isInstance(cause)) return refusedAi("no-json");
   const parseError = APICallError.isInstance(cause) ? cause.cause : cause;
 
-  if (JSONParseError.isInstance(parseError) || TypeValidationError.isInstance(parseError))
+  if (JSONParseError.isInstance(parseError) || TypeValidationError.isInstance(parseError)) {
     return refusedAi("no-json", APICallError.isInstance(cause) ? (cause.statusCode ?? null) : null);
+  }
 
   return APICallError.isInstance(cause) ? apiRefusal(cause.statusCode) : refusedAi("unreachable");
 }

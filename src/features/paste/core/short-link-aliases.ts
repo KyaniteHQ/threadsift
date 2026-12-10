@@ -1,19 +1,10 @@
-import {
-  type SQLWrapper,
-  and,
-  eq,
-  exists,
-  isNotNull,
-  isNull,
-  ne,
-  not,
-  notExists,
-  sql,
-} from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, ne, not, notExists, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
-import { type Link, parseLink } from "../../../core/contract/links.ts";
+import { parseLink } from "../../../core/contract/links.ts";
+import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";

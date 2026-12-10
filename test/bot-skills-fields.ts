@@ -28,8 +28,9 @@ function propertyNames(node: JsonValue, found: Set<string> = new Set()): Set<str
 
   for (const [key, child] of Object.entries(record.data)) {
     if (key === "properties") {
-      for (const name of Object.keys(z.record(z.string(), JsonSchema).parse(child)))
+      for (const name of Object.keys(z.record(z.string(), JsonSchema).parse(child))) {
         found.add(name);
+      }
     }
 
     propertyNames(child, found);
@@ -38,7 +39,7 @@ function propertyNames(node: JsonValue, found: Set<string> = new Set()): Set<str
   return found;
 }
 
-function fieldsOf(schema: z.ZodType): string[] {
+function fieldsOf(schema: z.ZodType): Array<string> {
   return Array.from(
     propertyNames(z.json().parse(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }))),
   );
@@ -50,9 +51,9 @@ const WEBHOOK_BODY = {
   callbackToken: true,
 } satisfies Record<keyof WebhookBody, true>;
 
-export const WEBHOOK_FIELDS: readonly string[] = Object.keys(WEBHOOK_BODY);
+export const WEBHOOK_FIELDS: ReadonlyArray<string> = Object.keys(WEBHOOK_BODY);
 
-export function schemaFields(intakeInput: string): readonly string[] {
+export function schemaFields(intakeInput: string): ReadonlyArray<string> {
   return [
     ...[
       DigestSchema,

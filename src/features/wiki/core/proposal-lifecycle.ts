@@ -1,14 +1,5 @@
-import {
-  type SQL,
-  type SQLWrapper,
-  type Subquery,
-  and,
-  eq,
-  getTableColumns,
-  inArray,
-  isNull,
-  sql,
-} from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper, Subquery } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
@@ -25,7 +16,7 @@ const MOVES = {
 } as const satisfies Readonly<
   Record<
     string,
-    { readonly from: ProposalState | readonly ProposalState[]; readonly to?: ProposalState }
+    { readonly from: ProposalState | ReadonlyArray<ProposalState>; readonly to?: ProposalState }
   >
 >;
 
@@ -104,7 +95,7 @@ export function unitFailed(db: Database, id: number, revision: number) {
 export function removedOpen<Kind extends ProposalKind>(
   db: Database,
   kind: Kind,
-  ...conditions: readonly Readonly<SQLWrapper>[]
+  ...conditions: ReadonlyArray<Readonly<SQLWrapper>>
 ) {
   const table = SUBJECT_TABLE[kind];
 
@@ -233,6 +224,6 @@ export function insertedProposals<Kind extends ProposalKind>(
   createdAt: number,
   proposed: Readonly<Proposed<Kind>>,
   only?: SQL,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [insertedHeads(db, kind, createdAt, proposed, only), insertedSubjects(db, kind, proposed)];
 }

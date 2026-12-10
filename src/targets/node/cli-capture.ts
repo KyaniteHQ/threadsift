@@ -1,5 +1,5 @@
 export class Capture {
-  private readonly chunks: Uint8Array[] = [];
+  private readonly chunks: Array<Uint8Array> = [];
   private readonly cap: number;
   private readonly keep: boolean;
   private bytes = 0;

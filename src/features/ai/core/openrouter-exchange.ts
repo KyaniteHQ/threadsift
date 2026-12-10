@@ -12,7 +12,7 @@ import { aiTransport } from "./ai-transport.ts";
 const EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/keys";
 const KEY_URL = "https://openrouter.ai/api/v1/key";
 const ACTIVATION_WAIT_MS = 45_000;
-const ACTIVATION_POLL_MS = 1_000;
+const ACTIVATION_POLL_MS = 1000;
 const ANSWER_CAP_BYTES = 16 * 1024;
 const REFUSING_STATUSES: ReadonlySet<number> = new Set([400, 403]);
 

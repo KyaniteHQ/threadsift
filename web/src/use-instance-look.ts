@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { STORAGE_KEY } from "../../design/system/settings.ts";
-import { knownLook, type LookValues, sharedKeys } from "../../src/core/contract/look-contract.ts";
+import { knownLook, sharedKeys } from "../../src/core/contract/look-contract.ts";
+import type { LookValues } from "../../src/core/contract/look-contract.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
 import {
@@ -72,7 +73,7 @@ function synchronize(
       ? await initializeLook(seed, startup)
       : knownLook(stored);
     const current = cachedValues(readCache());
-    if (!startup.aborted)
+    if (!startup.aborted) {
       adopt(
         Object.fromEntries(
           sharedKeys
@@ -82,6 +83,7 @@ function synchronize(
             .map((key) => [key, values[key]]),
         ),
       );
+    }
   }
   let queue = load()
     .catch(() => {})

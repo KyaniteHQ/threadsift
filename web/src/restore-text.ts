@@ -165,8 +165,9 @@ export function failureLabel(
     holdsLibrary: boolean;
   }>,
 ): string {
-  if (failure !== "gave-up")
+  if (failure !== "gave-up") {
     return holdsLibrary ? heldRefusalLabel(failure) : REFUSAL_TEXT[failure];
+  }
 
   if (cancelFailed) return CANCEL_STOPPED;
 
@@ -199,10 +200,11 @@ export function soFarLabel(records: number): string {
 }
 
 export function doneLabel(items: number, records: number): string {
-  if (records === 1)
+  if (records === 1) {
     return items === 1
       ? DONE_ONE_RECORD
       : filled(DONE_MANY_ONE_RECORD, { count: groupedNumber(items) });
+  }
 
   return plural(items, DONE_ONE, DONE_MANY, { records: groupedNumber(records) });
 }
@@ -237,8 +239,9 @@ const TOPIC_NOTICE = {
 export function missingTopicLabel(
   topicRows: Readonly<Extract<RestoreStatus, { state: "done" }>["topicRows"]>,
 ): string | null {
-  if (topicRows.kind === "combined")
+  if (topicRows.kind === "combined") {
     return plural(topicRows.count, TOPIC_NOTICE.totalOne, TOPIC_NOTICE.totalMany);
+  }
   const { items, logEntries } = topicRows;
   if (items === 0 && logEntries === 0) return null;
   const itemForm = items === 1 ? "One" : "Many";

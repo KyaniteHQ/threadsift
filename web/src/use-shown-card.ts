@@ -26,7 +26,7 @@ function prefilledBy(arrival: Readonly<ShareArrival> | null): Prefilled {
   };
 }
 
-function sharedCard(arrival: SavedArrival | null, items: readonly Item[]): Shown | null {
+function sharedCard(arrival: SavedArrival | null, items: ReadonlyArray<Item>): Shown | null {
   const item = arrival === null ? undefined : items.find((each) => each.id === arrival.id);
 
   return arrival === null || item === undefined
@@ -41,7 +41,10 @@ function sharedCard(arrival: SavedArrival | null, items: readonly Item[]): Shown
       };
 }
 
-export function useShownCard({ arrival, release }: Readonly<ShareHandoff>, items: readonly Item[]) {
+export function useShownCard(
+  { arrival, release }: Readonly<ShareHandoff>,
+  items: ReadonlyArray<Item>,
+) {
   const [prefilled] = useState(() => prefilledBy(arrival));
   const [saved, setSaved] = useState(() => (arrival?.kind === "saved" ? arrival : null));
   const [own, setOwn] = useState(prefilled.shown);

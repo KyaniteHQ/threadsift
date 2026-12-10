@@ -16,7 +16,7 @@ export function tagId(instance: Instance, name: string): number {
   return row.id;
 }
 
-export function tagNames(instance: Instance): readonly string[] {
+export function tagNames(instance: Instance): ReadonlyArray<string> {
   return instance.database
     .rows(NameSchema, "select name from tags order by id")
     .map(({ name }) => name);
@@ -37,7 +37,7 @@ export function propose(
 
 export function seedVolume(
   instance: Instance,
-  { tags, items, from }: Readonly<{ tags: readonly string[]; items: number; from: number }>,
+  { tags, items, from }: Readonly<{ tags: ReadonlyArray<string>; items: number; from: number }>,
 ): void {
   const names = JSON.stringify(tags);
 
@@ -80,7 +80,7 @@ export const tagsOfDigest = (instance: Instance, itemId: number): string =>
     itemId,
   )[0]?.tags ?? "";
 
-export const mergeLines = async (instance: Instance): Promise<readonly string[]> =>
+export const mergeLines = async (instance: Instance): Promise<ReadonlyArray<string>> =>
   (await instance.read("GET", "/api/log", LogPageSchema)).entries.flatMap((entry) =>
     entry.action === "merge"
       ? [`${entry.from} into ${entry.into} | ${String(entry.items)} Items`]

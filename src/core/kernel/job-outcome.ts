@@ -1,12 +1,12 @@
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import {
-  type JobKind,
-  type OwnedJobKind,
-  type UnownedJobKind,
-  type WaitReason,
-  isUnownedJobKind,
+import { isUnownedJobKind } from "../contract/job-contract.ts";
+import type {
+  JobKind,
+  OwnedJobKind,
+  UnownedJobKind,
+  WaitReason,
 } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import type { Ports } from "./ports.ts";
@@ -28,7 +28,7 @@ export type JobPorts = Pick<
   | "config"
 >;
 
-export type JobWrites = readonly BatchItem<"sqlite">[];
+export type JobWrites = ReadonlyArray<BatchItem<"sqlite">>;
 
 type Claim<Kind extends JobKind, Owner extends number | null> = Omit<JobRow, "kind" | "itemId"> & {
   readonly kind: Kind;
@@ -84,12 +84,12 @@ export function claimedRow(row: Readonly<ClaimedColumns>): ClaimedRow {
 
 export interface JobCurrency {
   readonly current: () => Promise<boolean>;
-  readonly discard: (cause: "stale" | "lease-lost" | "error") => readonly BatchItem<"sqlite">[];
+  readonly discard: (cause: "stale" | "lease-lost" | "error") => ReadonlyArray<BatchItem<"sqlite">>;
 }
 
 export interface JobFiles {
-  readonly written: readonly string[];
-  readonly superseded: readonly string[];
+  readonly written: ReadonlyArray<string>;
+  readonly superseded: ReadonlyArray<string>;
 }
 
 export const NO_FILES: JobFiles = { written: [], superseded: [] };

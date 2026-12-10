@@ -1,9 +1,9 @@
 import { rejectsKeyWith400 } from "../../../core/contract/ai-contract.ts";
-import {
-  MODEL_LIST_PAGES,
-  type ModelList,
-  type ModelOption,
-  type ModelUnlistedReason,
+import { MODEL_LIST_PAGES } from "../../../core/contract/ai-settings-contract.ts";
+import type {
+  ModelList,
+  ModelOption,
+  ModelUnlistedReason,
 } from "../../../core/contract/ai-settings-contract.ts";
 import { AiRedirected } from "../../../core/contract/ai-url.ts";
 import type { HttpProvider } from "../../../core/contract/provider-families.ts";
@@ -11,7 +11,8 @@ import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { errorClassOf, report } from "../../../core/kernel/failure-log.ts";
 import { aiTransport } from "./ai-transport.ts";
-import { LISTINGS, type Page } from "./provider-model-pages.ts";
+import { LISTINGS } from "./provider-model-pages.ts";
+import type { Page } from "./provider-model-pages.ts";
 
 const MODEL_LIST_BYTES = 4 * 1024 * 1024;
 
@@ -59,8 +60,9 @@ async function fetchPage(
         : await readCapped(response.body, MODEL_LIST_BYTES);
     const text = new TextDecoder().decode(bytes);
 
-    if (response.status !== 200)
+    if (response.status !== 200) {
       return unlisted(statusReason(provider, response.status, text, key !== undefined));
+    }
 
     return (cut ? null : listing.read(text)) ?? unlisted("no-list");
   } catch (error) {
@@ -76,7 +78,7 @@ async function collected(
   fetching: Readonly<Fetch>,
   after: string | null,
   pagesLeft: number,
-): Promise<readonly ModelOption[] | Unlisted> {
+): Promise<ReadonlyArray<ModelOption> | Unlisted> {
   const page = await fetchPage(fetching, after);
 
   if ("kind" in page) return page;
@@ -88,6 +90,8 @@ async function collected(
   return "kind" in rest ? rest : [...page.models, ...rest];
 }
 
-export function fetchModels(fetching: Readonly<Fetch>): Promise<readonly ModelOption[] | Unlisted> {
+export function fetchModels(
+  fetching: Readonly<Fetch>,
+): Promise<ReadonlyArray<ModelOption> | Unlisted> {
   return collected(fetching, null, MODEL_LIST_PAGES);
 }

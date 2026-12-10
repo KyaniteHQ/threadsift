@@ -22,6 +22,6 @@ export interface SettingsLoad {
   readonly obsidian: Loaded<VaultView>;
   readonly reddit: Loaded<RedditSettings>;
   readonly redditAccount: Loaded<RedditAccountView>;
-  readonly tokens: Loaded<readonly Token[]>;
+  readonly tokens: Loaded<ReadonlyArray<Token>>;
   readonly x: Loaded<XSectionView>;
 }

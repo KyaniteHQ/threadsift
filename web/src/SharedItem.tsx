@@ -1,4 +1,5 @@
-import { type ReactNode, ViewTransition, createContext, use } from "react";
+import { ViewTransition, createContext, use } from "react";
+import type { ReactNode } from "react";
 
 import { SCREEN_TRANSITION } from "./routing.ts";
 

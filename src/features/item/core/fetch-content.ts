@@ -11,7 +11,8 @@ import { placePostText } from "../../thread/core/post-text-files.ts";
 import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { digestHoldsThread } from "../../thread/core/thread-read.ts";
-import { type FetchedContent, publishFetched } from "./item-publish.ts";
+import { publishFetched } from "./item-publish.ts";
+import type { FetchedContent } from "./item-publish.ts";
 import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
 
 type Fresh = Readonly<{

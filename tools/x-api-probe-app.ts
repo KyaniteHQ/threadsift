@@ -8,14 +8,8 @@ import { z } from "zod";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import {
-  type AppTarget,
-  type Running,
-  freePort,
-  installedSignalHandlers,
-  liveStops,
-  running,
-} from "./x-api-probe-process.ts";
+import { freePort, installedSignalHandlers, liveStops, running } from "./x-api-probe-process.ts";
+import type { AppTarget, Running } from "./x-api-probe-process.ts";
 
 export type { AppTarget };
 
@@ -27,7 +21,7 @@ export type App = {
   readonly target: AppTarget;
   readonly origin: string;
   readonly call: (method: string, path: string, body?: AppBody) => Promise<AppCall>;
-  readonly logLines: () => readonly string[];
+  readonly logLines: () => ReadonlyArray<string>;
   readonly stop: () => Promise<void>;
 };
 
@@ -69,10 +63,11 @@ async function waitedForStart(
   while (Date.now() < deadline) {
     const how = ended();
 
-    if (how !== null)
+    if (how !== null) {
       throw new Error(
         `the app ended (${how}) before it answered: ${lines().slice(-5).join(" | ")}`,
       );
+    }
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
     if (listening() && (await answersSession(origin)) && ended() === null) return;
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
@@ -97,8 +92,9 @@ async function ownerCookie(origin: string, setupCode: string): Promise<string> {
   });
   const cookie = SessionCookieSchema.safeParse(activated.headers.getSetCookie()[0]?.split(";")[0]);
 
-  if (activated.status !== 204 || !cookie.success)
+  if (activated.status !== 204 || !cookie.success) {
     throw new Error(`the owner key activation answered ${String(activated.status)}`);
+  }
   return cookie.data;
 }
 

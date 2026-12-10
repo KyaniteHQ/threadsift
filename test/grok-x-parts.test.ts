@@ -37,7 +37,7 @@ const found = (value: ReturnType<typeof thread>) => envelope({ structuredOutput:
 
 describe("the grok CLI answer is read into a fetched thread or a named refusal", () => {
   it("takes the thread of a done answer", () => {
-    const outcome = outcomeOf(exited(found(thread([reply(1000000000000000011n, POST_ID)]))));
+    const outcome = outcomeOf(exited(found(thread([reply(1_000_000_000_000_000_011n, POST_ID)]))));
     assert.equal(outcome.kind, "fetched");
     assert.equal(outcome.kind === "fetched" && outcome.fetch.kind, "thread");
   });
@@ -158,7 +158,7 @@ describe("the grok CLI answer is read into a fetched thread or a named refusal",
   });
 
   it("maps an abort to timeout, a byte cap to unreadable and a missing binary to unreadable", () => {
-    const ends: readonly ProcessEnd[] = [
+    const ends: ReadonlyArray<ProcessEnd> = [
       { kind: "aborted" },
       { kind: "over-cap" },
       { kind: "spawn-failed" },

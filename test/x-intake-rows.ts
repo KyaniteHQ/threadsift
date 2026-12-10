@@ -13,7 +13,7 @@ const ALL_TABLES = [
 
 export const PUBLISHED_TABLES = ["items", "thread_comments", "digests", "x_verifications"] as const;
 
-export function stored(instance: Instance, tables: readonly string[] = ALL_TABLES): string {
+export function stored(instance: Instance, tables: ReadonlyArray<string> = ALL_TABLES): string {
   return JSON.stringify(
     tables.map((table) =>
       instance.database.rows(z.looseObject({}), `select * from ${table} order by 1`),
@@ -85,7 +85,7 @@ const LoggedSchema = z.looseObject({
   issues: z.string(),
 });
 
-export function refusalsIn(lines: readonly string[]) {
+export function refusalsIn(lines: ReadonlyArray<string>) {
   return lines.flatMap((line) =>
     line.includes("grok-bot-answer-refused") ? [LoggedSchema.parse(JSON.parse(line))] : [],
   );

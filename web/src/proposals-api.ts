@@ -2,16 +2,19 @@ import { z } from "zod";
 
 import {
   ACCEPT_REFUSALS,
-  type Acceptance,
   AcceptedSchema,
-  type ProposalState,
-  type ProposalPage,
   ProposalPageSchema,
   ProposalStateSchema,
 } from "../../src/core/contract/proposal-contract.ts";
+import type {
+  Acceptance,
+  ProposalState,
+  ProposalPage,
+} from "../../src/core/contract/proposal-contract.ts";
 import type { RESTORING_CODE } from "../../src/core/contract/restore-contract.ts";
 import { call, parsedFrom, parsedOrGone, post, withCursor } from "./calls.ts";
-import { type Restoring, isRestoring, unlessRestoring } from "./unavailable.ts";
+import { isRestoring, unlessRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 export type Busy = Extract<Acceptance, "merge-busy" | "no-provider">;

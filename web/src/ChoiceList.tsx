@@ -1,12 +1,5 @@
-import {
-  type ChangeEvent,
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect } from "react";
+import type { ChangeEvent, ReactNode, RefObject } from "react";
 
 import { AssertiveNote } from "./Alert.tsx";
 import { joined } from "./FormField.tsx";
@@ -22,7 +15,7 @@ export interface Choice {
 interface ChoiceListProps {
   readonly name: string;
   readonly label: string;
-  readonly choices: readonly Choice[];
+  readonly choices: ReadonlyArray<Choice>;
   readonly value: string;
   readonly change: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly disabled: boolean;
@@ -39,10 +32,11 @@ function useShowChecked(list: RefObject<HTMLDivElement | null>) {
     const container = list.current;
     const row = container?.querySelector("input:checked")?.closest("label");
 
-    if (container && row)
+    if (container && row) {
       container.scrollTo({
         top: Math.max(0, row.offsetTop + row.offsetHeight - container.clientHeight),
       });
+    }
   }, [list]);
 }
 
@@ -108,7 +102,7 @@ function ChoiceRows({
   labelledBy,
 }: Readonly<{
   name: string;
-  choices: readonly Choice[];
+  choices: ReadonlyArray<Choice>;
   value: string;
   disabled: boolean;
   change: (event: ChangeEvent<HTMLInputElement>) => void;

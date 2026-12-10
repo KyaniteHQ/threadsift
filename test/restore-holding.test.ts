@@ -45,7 +45,7 @@ describe("a Restore that failed and still holds the library refuses a second upl
 
 describe("a Restore that failed with other-release holds the library once it tallied a record, until the owner cancels it", () => {
   let instance: Instance;
-  const link = { url: xLink(3600000020) };
+  const link = { url: xLink(3_600_000_020) };
 
   beforeEach(async () => {
     instance = await Instance.start();

@@ -80,7 +80,7 @@ const COPY = `{
 }
 `;
 
-function listed(body: string, heading: RegExp): readonly string[] {
+function listed(body: string, heading: RegExp): ReadonlyArray<string> {
   const lines = body.split("\n");
   const start = lines.findIndex((line) => heading.test(line));
 
@@ -102,7 +102,7 @@ describe("the update tool writes a copy's resource ids into the release's Worker
     return join(folder, name);
   };
 
-  const run = (args: readonly string[]) =>
+  const run = (args: ReadonlyArray<string>) =>
     spawnSync(process.execPath, [TOOL, ...args], { cwd: folder, encoding: "utf8", env: {} });
 
   const update = (copy: string, release: string, body = "The release body.\n") => {

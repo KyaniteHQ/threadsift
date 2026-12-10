@@ -1,4 +1,5 @@
-import { type ComponentProps, Fragment, type ReactElement, createElement, lazy } from "react";
+import { Fragment, createElement, lazy } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { HighlightAction } from "./HighlightAction.tsx";
 import { useSpans } from "./highlights-context.ts";

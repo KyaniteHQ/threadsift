@@ -3,11 +3,11 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import {
-  type AnchoredOutcome,
-  type JobFiles,
-  NO_FILES,
-  type SettledOutcome,
+import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
+import type {
+  AnchoredOutcome,
+  JobFiles,
+  SettledOutcome,
 } from "../../../core/kernel/job-outcome.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
 import type { MediaRowValue } from "../../media/core/article-images.ts";
@@ -15,7 +15,8 @@ import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { ownerOf, ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
-import { type ItemAt, anchoredSequence, settledSequence } from "./publish-sequence.ts";
+import { anchoredSequence, settledSequence } from "./publish-sequence.ts";
+import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { fetchedThread, settle } from "./settle.ts";
 
@@ -23,7 +24,7 @@ export interface FetchedContent {
   readonly concluded: Concluded;
   readonly title: string | null;
   readonly columns: Readonly<{ postText: string | null; postTextKey: string | null }> | null;
-  readonly images: readonly MediaRowValue[];
+  readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
   readonly suppliedDigest: string | null;
   readonly unchangedAt: number | null;
@@ -40,8 +41,8 @@ function fetchedRows(
   itemId: number,
   concluded: Readonly<Concluded>,
   archived: ReturnType<typeof archivedOf>,
-  images: readonly MediaRowValue[],
-): readonly BatchItem<"sqlite">[] {
+  images: ReadonlyArray<MediaRowValue>,
+): ReadonlyArray<BatchItem<"sqlite">> {
   const repository = fetchedRepository(concluded);
 
   return [

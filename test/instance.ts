@@ -7,12 +7,11 @@ import {
   ItemListResponseSchema,
   ItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
-import { hasOwner } from "../src/features/access/core/owner.ts";
-import { prepareSession, sessionWrites } from "../src/features/access/core/sessions.ts";
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
 import { databaseOf, instanceDatabase, snapshotDatabase } from "./instance-database.ts";
+import { ownerSessionCookie, sessionPair } from "./instance-session.ts";
 import { until } from "./library-fixtures.ts";
 
 export const SETUP_CODE = "s".repeat(32);
@@ -51,31 +50,17 @@ function templateDatabase(): Promise<OwnerTemplate> {
 export const ORIGIN = "http://localhost";
 export const SECRET_KEY = "0".repeat(64);
 
-const SESSION_COOKIE = "__Host-threadsift_session";
-
 export type Json =
   | string
   | number
   | boolean
   | null
-  | readonly Json[]
+  | ReadonlyArray<Json>
   | { readonly [key: string]: Json };
 
 export interface Answer {
   readonly status: number;
   readonly body: string;
-}
-
-function sessionPair(response: Readonly<Response>): string | null | undefined {
-  const header = response.headers
-    .getSetCookie()
-    .find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
-
-  if (header === undefined) return undefined;
-
-  const [pair = ""] = header.split(";");
-
-  return pair === `${SESSION_COOKIE}=` ? null : pair;
 }
 
 function requestOf(method: string, headers: Headers, body: Json): RequestInit {
@@ -247,11 +232,7 @@ export class Instance {
 
   async setUp(): Promise<string> {
     if (this.needsOwnerSession) {
-      const { crypto, db } = this.ports;
-      if (!(await hasOwner(db))) throw new Error("The copied database has no owner");
-      const session = prepareSession(crypto);
-      await db.batch(sessionWrites(db, session));
-      this.cookie = `${SESSION_COOKIE}=${session.id}`;
+      this.cookie = await ownerSessionCookie(this.ports);
       this.needsOwnerSession = false;
       return (await templateDatabase()).key;
     }
@@ -260,8 +241,9 @@ export class Instance {
       code: SETUP_CODE,
     });
     const activated = await this.send("POST", "/api/owner-key/activate", { key: ownerKey });
-    if (activated.status !== 204)
+    if (activated.status !== 204) {
       throw new Error(`Activation answered ${String(activated.status)}`);
+    }
     return ownerKey;
   }
 

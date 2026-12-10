@@ -2,14 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { Instance } from "./instance.ts";
-import {
-  type AgentToken,
-  MCP_URL,
-  bearer,
-  createAgentToken,
-  mcpHeaders,
-  mcpRequest,
-} from "./mcp-client.ts";
+import { MCP_URL, bearer, createAgentToken, mcpHeaders, mcpRequest } from "./mcp-client.ts";
+import type { AgentToken } from "./mcp-client.ts";
 
 const BODY_LIMIT = 64 * 1024;
 

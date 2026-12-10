@@ -1,23 +1,17 @@
 import {
-  type CheckCursor,
   RESTORE_CHECK_BYTES,
   RESTORE_LINE_BYTES,
 } from "../../../core/contract/restore-contract.ts";
+import type { CheckCursor } from "../../../core/contract/restore-contract.ts";
 import { crc32 } from "../../export/core/crc32.ts";
-import { type Manifest, recordTableOf } from "../../export/core/export-format.ts";
-import {
-  type ZipDirectory,
-  type ZipEntry,
-  type ZipRegion,
-  type ZipSource,
-  bytesAt,
-  checkedCrc,
-  entrySpan,
-  spanIn,
-} from "../../export/core/zip-read.ts";
+import { recordTableOf } from "../../export/core/export-format.ts";
+import type { Manifest } from "../../export/core/export-format.ts";
+import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../export/core/zip-read.ts";
+import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../export/core/zip-read.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
-import { type TableSpec, lineVerdict, tableSpec } from "./restore-registry.ts";
+import { lineVerdict, tableSpec } from "./restore-registry.ts";
+import type { TableSpec } from "./restore-registry.ts";
 
 export interface Env {
   readonly source: Readonly<ZipSource>;

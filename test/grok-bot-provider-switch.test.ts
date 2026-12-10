@@ -3,7 +3,6 @@ import { after, before, describe, it } from "node:test";
 
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
 import {
-  type BotLibrary,
   answerOf,
   botInstance,
   openJob,
@@ -13,6 +12,7 @@ import {
   selectGrokBot,
   pickedFor,
 } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { startedTask } from "./bot-task-lifecycle.ts";
 import { insertedTask, jobRow, taskRow, taskRows } from "./bot-task-rows.ts";

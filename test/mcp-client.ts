@@ -21,7 +21,7 @@ export interface Agents {
 export async function createAgentToken(
   instance: Instance,
   name: string,
-  scopes?: readonly string[],
+  scopes?: ReadonlyArray<string>,
 ): Promise<AgentToken> {
   const { token, value } = await instance.read(
     "POST",

@@ -7,7 +7,8 @@ import { screenOf, titleOf } from "./screens.ts";
 import { ShareContext, useShareHandoff } from "./share-handoff.ts";
 import { useArrival } from "./use-arrival.ts";
 import { PageNameContext, useDocumentTitle } from "./use-document-title.ts";
-import { type Look, useRoot } from "./use-root.ts";
+import { useRoot } from "./use-root.ts";
+import type { Look } from "./use-root.ts";
 import { useSessionView } from "./use-session-view.ts";
 
 export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {

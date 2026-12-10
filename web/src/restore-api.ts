@@ -1,9 +1,9 @@
 import {
-  type RestoreErrorCode,
   RestoreErrorSchema,
   RestoreStatusSchema,
   StartedRestoreSchema,
 } from "../../src/core/contract/restore-contract.ts";
+import type { RestoreErrorCode } from "../../src/core/contract/restore-contract.ts";
 import {
   NO_DEADLINE,
   call,

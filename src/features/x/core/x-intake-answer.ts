@@ -1,13 +1,14 @@
 import { parseStoredDigest } from "../../../core/contract/digest-schema.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
-import { X_INTAKE_TASK, type IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
-import { type AiTaskRow, acceptsAnswer } from "../../../core/kernel/ai-task-state.ts";
+import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
+import type { IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
+import { acceptsAnswer } from "../../../core/kernel/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import { logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueItemJobs, enqueueQuietly } from "../../../core/kernel/job-rows.ts";
 import {
-  type IntakeTask,
   intakeItem,
   intakeLive,
   refusedAnswer,
@@ -15,6 +16,7 @@ import {
   storedIntake,
   unavailableIntake,
 } from "./x-intake-writes.ts";
+import type { IntakeTask } from "./x-intake-writes.ts";
 import { readFetchedThread } from "./x-replies-ranked.ts";
 import { readXBotThreadValue } from "./x-thread.ts";
 

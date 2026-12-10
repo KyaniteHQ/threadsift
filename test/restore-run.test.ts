@@ -6,23 +6,17 @@ import { RESTORE_CHECK_BYTES, restoreAnswerSchema } from "../src/core/contract/r
 import {
   EXPORT_LIBRARY,
   NOTE_BODY,
-  type SavedLibrary,
   exportedZip,
   firstLongText,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
-import {
-  type Entries,
-  dataStartOf,
-  directoryOf,
-  entriesOf,
-  manifestOf,
-  recordLines,
-} from "./zip-fixtures.ts";
+import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 const AnswerSchema = restoreAnswerSchema("finished", "not-resumable");
 

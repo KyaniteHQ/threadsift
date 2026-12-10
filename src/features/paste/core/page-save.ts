@@ -1,16 +1,14 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import {
-  pageRefusal,
-  PAGE_BYTES,
-  type SuppliedPage,
-  pageBytes,
-} from "../../../core/contract/supplied-page.ts";
+import { pageRefusal, PAGE_BYTES, pageBytes } from "../../../core/contract/supplied-page.ts";
+import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { Invalid, Refused, ThreadKept, TooLarge } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
+import { tokenIdOf } from "../../access/core/caller.ts";
+import type { Caller } from "../../access/core/caller.ts";
 import { refusedHost } from "../../item/core/admission.ts";
-import { type Saved, savePaged } from "./item-save.ts";
+import { savePaged } from "./item-save.ts";
+import type { Saved } from "./item-save.ts";
 import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
 
 export type PageSaveResult =

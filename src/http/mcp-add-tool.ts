@@ -1,8 +1,5 @@
-import {
-  type McpServer,
-  type ScopeChallengeHandler,
-  requireScopes,
-} from "@modelcontextprotocol/server";
+import { requireScopes } from "@modelcontextprotocol/server";
+import type { McpServer, ScopeChallengeHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { pasteScopes } from "../core/contract/agent-token-contract.ts";

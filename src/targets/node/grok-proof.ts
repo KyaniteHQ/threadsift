@@ -1,8 +1,11 @@
 import type { XCliBar } from "../../core/contract/x-settings-contract.ts";
-import { type Refused, SURFACE_UNCONFIRMED, refusalOf } from "./grok-answer.ts";
-import { type BinaryIdentity, sameFileIdentity } from "./grok-folders.ts";
+import { SURFACE_UNCONFIRMED, refusalOf } from "./grok-answer.ts";
+import type { Refused } from "./grok-answer.ts";
+import { sameFileIdentity } from "./grok-folders.ts";
+import type { BinaryIdentity } from "./grok-folders.ts";
 import type { RunRecord } from "./grok-process.ts";
-import { type ToolsVerdict, toolsVerdict } from "./grok-surface.ts";
+import { toolsVerdict } from "./grok-surface.ts";
+import type { ToolsVerdict } from "./grok-surface.ts";
 
 export type Proof =
   | { readonly kind: "unproven" }

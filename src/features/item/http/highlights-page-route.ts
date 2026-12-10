@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { HighlightsReadResponseSchema } from "../../../core/contract/highlights-page-wire.ts";

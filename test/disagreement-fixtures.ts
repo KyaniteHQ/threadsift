@@ -27,7 +27,7 @@ export function seedTopics(instance: Instance, names: Readonly<Record<number, st
   }
 }
 
-export function seedDigested(instance: Instance, seeds: readonly Readonly<Seeded>[]): void {
+export function seedDigested(instance: Instance, seeds: ReadonlyArray<Readonly<Seeded>>): void {
   instance.database.script(
     seeds
       .map(({ id, topic, token = id, savedAt = id, title = `Title ${String(id)}`, summary }) => {
@@ -151,8 +151,8 @@ export interface Pasted {
 
 export function pasteItems(
   instance: Instance,
-  specs: readonly Readonly<Pasted>[],
-): Promise<readonly number[]> {
+  specs: ReadonlyArray<Readonly<Pasted>>,
+): Promise<ReadonlyArray<number>> {
   return pasteInOrder(
     instance,
     specs.map((spec, at) => [
@@ -203,5 +203,5 @@ export const taskState = (instance: Instance, id: number): string | undefined =>
     id,
   )[0]?.state;
 
-export const membersText = (instance: Instance, itemIds: readonly number[]): string =>
+export const membersText = (instance: Instance, itemIds: ReadonlyArray<number>): string =>
   itemIds.map((id) => `${String(id)}:${String(tokenOf(instance, id))}`).join(",");

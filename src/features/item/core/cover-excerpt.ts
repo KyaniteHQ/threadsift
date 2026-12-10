@@ -13,7 +13,7 @@ interface CoverNode {
   readonly type: string;
   readonly value?: string;
   readonly alt?: string | null | undefined;
-  readonly children?: readonly CoverNode[];
+  readonly children?: ReadonlyArray<CoverNode>;
 }
 
 function inline(node: Readonly<CoverNode>): string {
@@ -69,7 +69,7 @@ export function firstHighlightLine(quote: string): string {
 export function coverExcerpt(source: string | null, article: boolean): string | null {
   if (source === null || source === "") return null;
   const window = sourceWindow(source);
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   let length = 0;
   for (const block of blocks(markdown.parse(window), article)) {
     lines.push(block);

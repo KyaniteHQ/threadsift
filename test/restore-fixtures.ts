@@ -7,10 +7,10 @@ import { z } from "zod";
 
 import {
   RestoreStatusSchema,
-  type RestoreStatus,
   StartedRestoreSchema,
   entering,
 } from "../src/core/contract/restore-contract.ts";
+import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
@@ -82,13 +82,13 @@ type Settled = Exclude<RestoreStatus["state"], "uploading" | "running" | "cancel
 type SettledStatus<State extends Settled> = Extract<RestoreStatus, { state: State }>;
 
 const isSettled =
-  <State extends Settled>(states: readonly State[]) =>
+  <State extends Settled>(states: ReadonlyArray<State>) =>
   (status: RestoreStatus): status is SettledStatus<State> =>
     states.some((settled) => settled === status.state);
 
 export function settledRestore<State extends Settled>(
   instance: Instance,
-  states: readonly State[],
+  states: ReadonlyArray<State>,
 ) {
   return until(
     `the Restore is ${states.join(" or ")}`,

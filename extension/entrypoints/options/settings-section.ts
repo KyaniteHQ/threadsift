@@ -1,13 +1,7 @@
 import { instanceOrigin } from "../../lib/config.ts";
 import { element, say } from "../../lib/page-look.ts";
-import {
-  type Failure,
-  type Refusal,
-  type SettingsState,
-  loadSettings,
-  saveSettings,
-  tokenRefusal,
-} from "../../lib/settings.ts";
+import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts";
+import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";
 import type { AddressCheck, ConfigView } from "../../lib/state.ts";
 import { TEXT } from "../../lib/text.ts";
 import { refreshReddit, withdrawReddit } from "./reddit-section.ts";

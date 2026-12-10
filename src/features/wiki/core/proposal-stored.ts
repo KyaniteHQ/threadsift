@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { MergeKind, ProposalState } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -17,7 +18,7 @@ interface StoredRow {
   readonly state: Extract<ProposalState, "open" | "declined">;
 }
 
-function rowsOf(sent: Sent, merges: ProposalsResult["merges"]): readonly StoredRow[] {
+function rowsOf(sent: Sent, merges: ProposalsResult["merges"]): ReadonlyArray<StoredRow> {
   const merged = new Set(merges.map(({ from, into }) => pairKey(from, into)));
 
   return [

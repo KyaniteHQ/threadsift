@@ -34,7 +34,7 @@ export const reply = (
   ...fields,
 });
 
-export const thread = (replies: readonly Reply[], post: Record<string, string> = {}) => ({
+export const thread = (replies: ReadonlyArray<Reply>, post: Record<string, string> = {}) => ({
   post: {
     id: POST_ID,
     author: "someone",
@@ -49,25 +49,25 @@ export const thread = (replies: readonly Reply[], post: Record<string, string> =
 export const authored = (postId = POST_ID): ReturnType<typeof thread> =>
   thread(
     [
-      reply(1000000000000000011n, postId, { postedAt: "2026-03-04T10:05:00Z", likes: 12 }),
-      reply(1000000000000000012n, 1000000000000000011n, {
+      reply(1_000_000_000_000_000_011n, postId, { postedAt: "2026-03-04T10:05:00Z", likes: 12 }),
+      reply(1_000_000_000_000_000_012n, 1_000_000_000_000_000_011n, {
         author: "Someone",
         text: SECOND_FACT,
         postedAt: "2026-03-04T10:10:00Z",
         likes: null,
       }),
-      reply(1000000000000000013n, postId, {
+      reply(1_000_000_000_000_000_013n, postId, {
         author: "carol",
         text: "lol",
         postedAt: "2026-03-04T10:01:00Z",
       }),
-      reply(1000000000000000014n, postId, {
+      reply(1_000_000_000_000_000_014n, postId, {
         author: "AutoModerator",
         text: "Remember the rules of the community.",
         postedAt: "2026-03-04T10:02:00Z",
       }),
-      reply(1000000000000000015n, postId, { author: "dave", text: "", postedAt: null }),
-      reply(1000000000000000016n, 1000000000000000012n, {
+      reply(1_000_000_000_000_000_015n, postId, { author: "dave", text: "", postedAt: null }),
+      reply(1_000_000_000_000_000_016n, 1_000_000_000_000_000_012n, {
         author: "erin",
         postedAt: null,
         likes: 0,

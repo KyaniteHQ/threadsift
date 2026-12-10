@@ -3,13 +3,14 @@ import {
   keyOptional,
   PROVIDERS,
   isCliProvider,
-  type Provider,
 } from "../../src/core/contract/provider-families.ts";
+import type { Provider } from "../../src/core/contract/provider-families.ts";
 import { FIELD_KINDS, kindFor } from "./ai-field-kinds.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
 import { AiProviderPicker, CliChoicePicker } from "./AiProviderFields.tsx";
-import { type FieldStatus, FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
+import { FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
+import type { FieldStatus } from "./FormField.tsx";
 import { effortShown } from "./model-levels.ts";
 import { ModelRegion } from "./ModelRegion.tsx";
 import type { SavedKey, useAiForm } from "./use-ai-form.ts";
@@ -29,15 +30,17 @@ function keyHelp(provider: Provider, savedKey: SavedKey): string | undefined {
 
   if (savedKey === "unreadable") return status;
 
-  if (keyOptional(provider))
+  if (keyOptional(provider)) {
     return joined(savedKey === "changed" ? undefined : status, AI_TEXT.optionalKeyHelp);
+  }
 
   return savedKey === "applies" ? joined(status, AI_TEXT.keyHelp) : status;
 }
 
-function keyReserve(provider: Provider, atSavedAddress: SavedKey): readonly string[] {
-  if (!keyOptional(provider) || (atSavedAddress !== "applies" && atSavedAddress !== "unreadable"))
+function keyReserve(provider: Provider, atSavedAddress: SavedKey): ReadonlyArray<string> {
+  if (!keyOptional(provider) || (atSavedAddress !== "applies" && atSavedAddress !== "unreadable")) {
     return [];
+  }
 
   return [atSavedAddress, "changed" as const].flatMap((state) => keyHelp(provider, state) ?? []);
 }
@@ -60,8 +63,9 @@ function helpFor(
   fields: Fields,
   { publicOnly, savedKey }: Readonly<{ publicOnly: boolean; savedKey: SavedKey }>,
 ) {
-  if (name === "effort")
+  if (name === "effort") {
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
+  }
 
   if (name === "key") return keyHelp(fields.provider, savedKey);
 
@@ -89,7 +93,7 @@ function AiField({
   marked: boolean;
   disabled: boolean;
   help: string | undefined;
-  helpReserve: readonly string[] | undefined;
+  helpReserve: ReadonlyArray<string> | undefined;
 }>) {
   const picker = { fields, kind, marked, disabled, help };
 

@@ -111,7 +111,7 @@ const KEEBS = reddit({
   ],
 });
 
-export const REDDIT_ITEMS: readonly SeedItem[] = [
+export const REDDIT_ITEMS: ReadonlyArray<SeedItem> = [
   {
     key: "four-bay",
     url: "https://www.reddit.com/r/homeserverlog_notebook/comments/q1/moved_my_media_server/",

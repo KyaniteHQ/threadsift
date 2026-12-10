@@ -7,7 +7,8 @@ import { BatchInvalidSchema, BatchResponseSchema } from "../src/core/contract/ba
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
 import { lateCallKeepsCursor, lateCallWithoutUpdatedAtSavesNothing } from "./batch-fixtures.ts";
 import { calls } from "./fetchers/batch.mts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
 
@@ -17,7 +18,7 @@ const placed = (result: z.infer<typeof BatchResponseSchema>["results"][number]):
   "item" in result ? result.item.normalizedUrl : result.url;
 
 const links = (total: number) =>
-  Array.from({ length: total }, (_, index) => ({ url: xLink(3100000000 + index) }));
+  Array.from({ length: total }, (_, index) => ({ url: xLink(3_100_000_000 + index) }));
 
 describe("a routine saves many links in one call and keeps a cursor on the Instance", () => {
   let instance: Instance;
@@ -55,7 +56,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     const sent = [
       "https://first.test/settled",
       "http://localhost/private",
-      xLink(3000000002),
+      xLink(3_000_000_002),
     ] as const;
 
     const body = {
@@ -119,7 +120,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
     assert.equal(saved.state?.cursor, "3000000002");
 
-    await batch({ links: [{ url: xLink(3000000003) }] });
+    await batch({ links: [{ url: xLink(3_000_000_003) }] });
 
     assert.deepEqual(await importOf("x-bookmarks"), saved);
     assert.equal((await importOf("never-called")).status, 404);
@@ -127,11 +128,11 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
   it("keeps a second cursor under another name independent, and moves a cursor on the next call", async () => {
     await batch({
-      links: [{ url: xLink(3000000004) }],
+      links: [{ url: xLink(3_000_000_004) }],
       import: { name: "reddit.saved_2", cursor: "t3_abc" },
     });
     await batch({
-      links: [{ url: xLink(3000000005) }],
+      links: [{ url: xLink(3_000_000_005) }],
       import: { name: "x-bookmarks", cursor: "3000000005" },
     });
 
@@ -170,14 +171,14 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
     const bad = [
       { url: "not a link" },
-      { url: xLink(3000000006), content: ["{}"] },
-      { url: xLink(3000000006), fill: true },
+      { url: xLink(3_000_000_006), content: ["{}"] },
+      { url: xLink(3_000_000_006), fill: true },
     ];
 
     const answers = await Promise.all(
       bad.map((entry) =>
         batch({
-          links: [{ url: xLink(3000000007) }, entry],
+          links: [{ url: xLink(3_000_000_007) }, entry],
           import: { name: "x-bookmarks", cursor: "late" },
         }),
       ),
@@ -224,7 +225,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
   it("saves 100 links in one call", async () => {
     const answer = await batch({
-      links: Array.from({ length: 100 }, (_, index) => ({ url: xLink(3200000000 + index) })),
+      links: Array.from({ length: 100 }, (_, index) => ({ url: xLink(3_200_000_000 + index) })),
     });
 
     assert.equal(answer.status, 200);
@@ -268,7 +269,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
       method: "POST",
       headers: { authorization: `Bearer ${agent}`, "content-type": "application/json" },
       body: JSON.stringify({
-        links: [{ url: xLink(3300000001) }],
+        links: [{ url: xLink(3_300_000_001) }],
         import: { name: "agent-routine", cursor: "7" },
       }),
     });
@@ -285,7 +286,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     const anonymous = await instance.fetch("/api/items/batch", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ links: [{ url: xLink(3300000002) }] }),
+      body: JSON.stringify({ links: [{ url: xLink(3_300_000_002) }] }),
     });
 
     assert.equal(anonymous.status, 401);

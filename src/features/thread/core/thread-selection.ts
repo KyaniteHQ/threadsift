@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { CommentId } from "../../../core/contract/comment-id.ts";
@@ -16,7 +17,7 @@ export function keptCommentIds(): SQL<string> {
   return sql<string>`(select coalesce(json_group_array(id), '[]') from (select ${threadComments.id} as id from ${threadComments} join ${digests} on ${digests.itemId} = ${threadComments.itemId} and ${digests.generation} = ${threadComments.generation} where ${threadComments.itemId} = ${items.id} and ${threadComments.kept} = 1 order by ${threadComments.position}))`;
 }
 
-function selected(kept: readonly string[]): SQL {
+function selected(kept: ReadonlyArray<string>): SQL {
   return sql`${threadComments.eligible} = 1 and ${among(threadComments.id, kept)}`;
 }
 
@@ -42,7 +43,7 @@ async function bodiesWhere(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
   condition: Readonly<SQLWrapper>,
-): Promise<readonly string[]> {
+): Promise<ReadonlyArray<string>> {
   const rows = await commentsWhere(db, snapshot, condition);
 
   return rows.flatMap(({ body }) => (body === null ? [] : [body]));
@@ -51,16 +52,16 @@ async function bodiesWhere(
 export function selectedBodies(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
-  kept: readonly string[],
-): Promise<readonly string[]> {
+  kept: ReadonlyArray<string>,
+): Promise<ReadonlyArray<string>> {
   return bodiesWhere(db, snapshot, selected(kept));
 }
 
 export async function eligibleAmong(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
-  ids: readonly string[],
-): Promise<readonly string[]> {
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<string>> {
   if (ids.length === 0) return [];
 
   const rows = await commentsWhere(db, snapshot, selected(ids));
@@ -71,22 +72,22 @@ export async function eligibleAmong(
 export function keptBodies(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
-): Promise<readonly string[]> {
+): Promise<ReadonlyArray<string>> {
   return bodiesWhere(db, snapshot, eq(threadComments.kept, true));
 }
 
 export function highlightedComments(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
 ) {
   return ids.length === 0 ? Promise.resolve([]) : commentsWhere(db, snapshot, selected(ids));
 }
 
 export function submittedAmong(
-  ids: readonly string[],
-  submitted: readonly string[],
-): readonly string[] {
+  ids: ReadonlyArray<string>,
+  submitted: ReadonlyArray<string>,
+): ReadonlyArray<string> {
   const allowed = new Set(submitted);
 
   return [...new Set(ids)].filter((id) => allowed.has(id) && CommentId.safeParse(id).success);
@@ -95,7 +96,7 @@ export function submittedAmong(
 export async function commentCandidates(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
-): Promise<readonly CommentCandidate[]> {
+): Promise<ReadonlyArray<CommentCandidate>> {
   const rows = await db
     .select({ id: threadComments.id, parentId: threadComments.parentId, body: threadComments.body })
     .from(threadComments)
@@ -115,8 +116,8 @@ export async function commentCandidates(
 export function selectionWrites(
   db: Database,
   published: Readonly<{ itemId: number; generation: number }>,
-  kept: readonly string[],
-): readonly BatchItem<"sqlite">[] {
+  kept: ReadonlyArray<string>,
+): ReadonlyArray<BatchItem<"sqlite">> {
   const { itemId, generation } = published;
 
   return [

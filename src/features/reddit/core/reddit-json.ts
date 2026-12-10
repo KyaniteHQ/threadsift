@@ -1,24 +1,20 @@
-import { type RedditRef, redditRefOf } from "../../../core/contract/links.ts";
+import { redditRefOf } from "../../../core/contract/links.ts";
+import type { RedditRef } from "../../../core/contract/links.ts";
 import {
-  type Walked,
   checkedIds,
   firstParentOf,
   graftAll,
   readAnswer,
   walk,
 } from "../../../core/contract/reddit-tree.ts";
+import type { Walked } from "../../../core/contract/reddit-tree.ts";
 import type { WirePost } from "../../../core/contract/reddit-wire.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import { checkedMetadata, checkedText, refuse } from "../../../core/contract/thread-refusal.ts";
 import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { isRemovedBody } from "../../thread/core/comment-filter.ts";
-import {
-  type NodeEntry,
-  type ParsedThread,
-  type ThreadParse,
-  parsing,
-  threadNodesOf,
-} from "../../thread/core/thread-parse.ts";
+import { parsing, threadNodesOf } from "../../thread/core/thread-parse.ts";
+import type { NodeEntry, ParsedThread, ThreadParse } from "../../thread/core/thread-parse.ts";
 import type { ThreadNode } from "../../thread/core/thread-rows.ts";
 import { chooseCandidateLink, shownLinkOf } from "./candidate-link.ts";
 
@@ -45,10 +41,10 @@ function entryOf(
 }
 
 function nodesOf(
-  entries: readonly Walked[],
+  entries: ReadonlyArray<Walked>,
   base: number,
   rootId: string | null,
-): readonly ThreadNode[] {
+): ReadonlyArray<ThreadNode> {
   return threadNodesOf(
     entries.map((entry) => entryOf(entry, { base, rootId })),
     (id) => id,
@@ -63,7 +59,7 @@ function postLinkOf(post: Readonly<WirePost>): string | null {
   return link === null || redditRefOf(link)?.postId === post.id.toLowerCase() ? null : link;
 }
 
-function ofPost(post: Readonly<WirePost>, walked: readonly Walked[]): ParsedThread {
+function ofPost(post: Readonly<WirePost>, walked: ReadonlyArray<Walked>): ParsedThread {
   const postText = isRemovedBody(post.selftext) ? null : post.selftext;
 
   return {
@@ -81,7 +77,7 @@ function ofPost(post: Readonly<WirePost>, walked: readonly Walked[]): ParsedThre
 
 function ofComment(
   post: Readonly<WirePost>,
-  walked: readonly Walked[],
+  walked: ReadonlyArray<Walked>,
   requested: string,
 ): ParsedThread {
   const at = walked.findIndex((entry) => entry.comment?.id === requested);
@@ -128,7 +124,7 @@ export function checkedPost(post: Readonly<WirePost>): void {
 
 export function threadOf(
   post: Readonly<WirePost>,
-  walked: readonly Walked[],
+  walked: ReadonlyArray<Walked>,
   ref: Readonly<RedditRef>,
 ): ParsedThread {
   return ref.commentId === undefined

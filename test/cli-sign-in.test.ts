@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type ExitedEnd, signInFrom } from "../src/targets/node/cli-sign-in.ts";
+import { signInFrom } from "../src/targets/node/cli-sign-in.ts";
+import type { ExitedEnd } from "../src/targets/node/cli-sign-in.ts";
 import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
 import { signInOf } from "../src/targets/node/grok-sign-in.ts";
 

@@ -3,15 +3,12 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { markDigest, unusableInput } from "../../../core/kernel/digest-marker.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import {
-  type ClaimedJob,
-  type JobOutcome,
-  type JobPorts,
-  settled,
-} from "../../../core/kernel/job-outcome.ts";
+import { settled } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { readCatalog } from "../../wiki/core/catalog.ts";
 import { hoppedPage } from "./digest-hop.ts";
-import { type DigestInput, generationCurrent } from "./digest-input.ts";
+import { generationCurrent } from "./digest-input.ts";
+import type { DigestInput } from "./digest-input.ts";
 import { modelInput } from "./digest-model-input.ts";
 import { readDigestText } from "./digest-post-text.ts";
 import type { DigestPrompt } from "./digest-prompt.ts";

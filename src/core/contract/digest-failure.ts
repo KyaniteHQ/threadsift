@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type AiRefusal, AiRefusalSchema } from "./ai-contract.ts";
+import { AiRefusalSchema } from "./ai-contract.ts";
+import type { AiRefusal } from "./ai-contract.ts";
 
 export const DIGEST_FAILURES = [
   "key-refused",

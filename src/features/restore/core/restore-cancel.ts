@@ -1,4 +1,5 @@
-import { type SQL, and, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { entering } from "../../../core/contract/restore-contract.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
@@ -12,7 +13,8 @@ import {
   UNDOING_RESTORE,
   cancelling,
 } from "../../../core/kernel/restore-hold.ts";
-import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
+import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { removeParts } from "./restore-parts.ts";
 import { isNewestRestore, restoreById } from "./restore-state.ts";
 import { openingRestoreJob } from "./restore-unit.ts";

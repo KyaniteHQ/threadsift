@@ -1,4 +1,5 @@
-import { type ChangeEvent, type KeyboardEvent, useCallback, useId, useMemo } from "react";
+import { useCallback, useId, useMemo } from "react";
+import type { ChangeEvent, KeyboardEvent } from "react";
 
 import type { ModelOption } from "../../src/core/contract/ai-settings-contract.ts";
 import { AI_TEXT, modelMatchCount } from "./ai-text.ts";
@@ -10,7 +11,7 @@ export const MODEL_ROWS_SHOWN = 100;
 
 const WORD_GAP = /\s+/u;
 
-function wordsOf(query: string): readonly string[] {
+function wordsOf(query: string): ReadonlyArray<string> {
   return query
     .toLowerCase()
     .split(WORD_GAP)
@@ -18,9 +19,9 @@ function wordsOf(query: string): readonly string[] {
 }
 
 export function useModelMatches(
-  options: readonly ModelOption[],
+  options: ReadonlyArray<ModelOption>,
   query: string,
-): readonly ModelOption[] {
+): ReadonlyArray<ModelOption> {
   const searchable = useMemo(
     () =>
       options.map((option) => ({
@@ -48,8 +49,9 @@ function keepFormOnEnter(event: KeyboardEvent<HTMLInputElement>): void {
 function countText(matches: number, shown: number): string {
   if (matches === 0) return AI_TEXT.modelsNoMatch;
 
-  if (matches > shown)
+  if (matches > shown) {
     return filled(AI_TEXT.modelsCapped, { shown: String(shown), count: String(matches) });
+  }
 
   return modelMatchCount(matches);
 }

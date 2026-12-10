@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type SentTopic, disagreementTask } from "../src/features/wiki/core/disagreement-task.ts";
+import { disagreementTask } from "../src/features/wiki/core/disagreement-task.ts";
+import type { SentTopic } from "../src/features/wiki/core/disagreement-task.ts";
 
 const topic = (id: number, items: number, summaryLength: number, first = id * 100): SentTopic => ({
   id,
@@ -20,7 +21,7 @@ const pair = (a: number, b: number, reason = "They give opposite advice.") => ({
 describe("the result schema of the disagreement task", () => {
   const sent = [topic(1, 3, 10), topic(2, 2, 10)];
 
-  const parse = (disagreements: readonly ReturnType<typeof pair>[]) =>
+  const parse = (disagreements: ReadonlyArray<ReturnType<typeof pair>>) =>
     disagreementTask(sent).schema.safeParse({ disagreements });
 
   it("accepts zero pairs, a pair of two sent Items of one Topic and a pair written either way round", () => {

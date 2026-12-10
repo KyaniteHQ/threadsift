@@ -24,7 +24,7 @@ export async function makeToken(
   instance: Instance,
   dailyBudget: number | null,
   name = "budget agent",
-  scopes: readonly string[] = ["read", "add"],
+  scopes: ReadonlyArray<string> = ["read", "add"],
 ): Promise<BudgetToken> {
   const { token, value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
     name,
@@ -51,7 +51,7 @@ export const addLink = (
   extra: Readonly<Record<string, Json>> = {},
 ) => instance.sendWithToken(token.value, "POST", "/api/items", { url: xLink(number), ...extra });
 
-export const addBatch = (instance: Instance, token: BudgetToken, numbers: readonly number[]) =>
+export const addBatch = (instance: Instance, token: BudgetToken, numbers: ReadonlyArray<number>) =>
   instance.sendWithToken(token.value, "POST", "/api/items/batch", {
     links: numbers.map((number) => ({ url: xLink(number) })),
   });
@@ -71,7 +71,7 @@ export function secondsUntilMidnight(now: number): number {
 export function itemsSavedByDay(
   instance: Instance,
   tokenId: number,
-): readonly (readonly [string, number])[] {
+): ReadonlyArray<readonly [string, number]> {
   return instance.database
     .rows(
       z.object({ day: z.string(), saved: z.number() }),

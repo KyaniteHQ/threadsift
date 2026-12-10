@@ -3,13 +3,14 @@ import { VAULT_DEADLINE_MS, VAULT_NOTE_LIMIT } from "../../../core/contract/vaul
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
-import { dueVaultNotes, type PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
-import { VaultFileConflict, type VaultTarget } from "../../../core/kernel/vault-target.ts";
+import { dueVaultNotes } from "../../../core/kernel/vault-queue.ts";
+import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
+import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
+import type { VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { VaultFailure, vaultFailure } from "./vault-failure.ts";
 import { vaultFiles } from "./vault-files.ts";
 import { vaultGithub } from "./vault-github.ts";
 import {
-  type VaultLease,
   acknowledgeVault,
   seedVaultInventory,
   currentVaultNotes,
@@ -18,6 +19,7 @@ import {
   claimVaultLease,
   finishVaultLease,
 } from "./vault-state.ts";
+import type { VaultLease } from "./vault-state.ts";
 
 const TOPIC_NOTE_LIMIT = 4;
 const SHARED_NOTE_LIMIT = 4;
@@ -33,7 +35,7 @@ interface Drain {
 
 async function publish(
   { ports, target, signal, lease }: Drain,
-  pending: readonly PendingVaultNote[],
+  pending: ReadonlyArray<PendingVaultNote>,
 ) {
   const batch = await vaultFiles({ ports, target, signal, pending });
   if (batch.pending.length === 0) return;
@@ -47,7 +49,10 @@ async function publish(
   await acknowledgeVault(ports.db, lease, batch);
 }
 
-async function publishCurrent(input: Drain, pending: readonly PendingVaultNote[]): Promise<void> {
+async function publishCurrent(
+  input: Drain,
+  pending: ReadonlyArray<PendingVaultNote>,
+): Promise<void> {
   try {
     await publish(input, pending);
   } catch (error) {
@@ -64,12 +69,16 @@ async function publishCurrent(input: Drain, pending: readonly PendingVaultNote[]
       kind: pending[0]?.kind ?? "none",
       remaining: remaining.length,
     });
-    if (remaining.length > 0 && remaining.length < pending.length)
+    if (remaining.length > 0 && remaining.length < pending.length) {
       await publishCurrent(input, remaining);
+    }
   }
 }
 
-async function publishShared(input: Drain, pending: readonly PendingVaultNote[]): Promise<void> {
+async function publishShared(
+  input: Drain,
+  pending: ReadonlyArray<PendingVaultNote>,
+): Promise<void> {
   const [note, ...remaining] = pending;
   if (note === undefined) return;
   await publishCurrent(input, [note]);
@@ -97,10 +106,12 @@ async function drain(
   signal: AbortSignal,
 ): Promise<void> {
   const target = await targetFor(ports, lease, signal);
-  if (lease.target.mode === "folder")
+  if (lease.target.mode === "folder") {
     await target.write({ files: [], current: () => currentVaultLease(ports.db, lease) });
-  if (lease.scanPending || lease.wikiPending)
+  }
+  if (lease.scanPending || lease.wikiPending) {
     await seedVaultInventory(ports.db, lease, await target.subjects());
+  }
   const input = { ports, lease, target, signal };
   const items = await dueVaultNotes(
     ports.db,
@@ -139,8 +150,9 @@ async function rebuildingDrain(
   try {
     await drain(ports, lease, signal);
   } catch (error) {
-    if (!(error instanceof VaultFailure) || error.reason !== "branch-moved" || attempt >= 2)
+    if (!(error instanceof VaultFailure) || error.reason !== "branch-moved" || attempt >= 2) {
       throw error;
+    }
     await pause(REBUILD_WAIT_MS);
     await rebuildingDrain(ports, lease, signal, attempt + 1);
   }

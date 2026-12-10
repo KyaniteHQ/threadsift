@@ -1,11 +1,11 @@
-import { type ReactNode, useCallback, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
-  type GrokBotAddress,
-  type GrokBotView,
   SETUP_ROUTINES,
   THREADSIFT_BOT_TEMPLATE_URL,
 } from "../../src/core/contract/grok-bot-contract.ts";
+import type { GrokBotAddress, GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import { Alert } from "./Alert.tsx";
 import { BOT_SETUP_TEXT, ROUTINE_NOTES } from "./bot-setup-text.ts";
 import type { BotSetupLoad } from "./BotSetupPage.tsx";

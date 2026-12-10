@@ -1,4 +1,5 @@
-import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { LookValuesSchema } from "../src/core/contract/look-contract.ts";

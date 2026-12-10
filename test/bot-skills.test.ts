@@ -6,7 +6,6 @@ import { after, before, describe, it } from "node:test";
 import { ScriptFolder } from "./bot-script-run.ts";
 import { assertExamplesAccepted } from "./bot-skills-examples.ts";
 import {
-  type Command,
   DOC_PATHS,
   LOCAL_COMMANDS,
   ROUTINE_PATHS,
@@ -27,7 +26,9 @@ import {
   wordArmsOf,
   wordOf,
 } from "./bot-skills-reader.ts";
-import { type OpenApi, OpenApiSchema, SCRIPT_CALL } from "./bot-skills-vocabulary.ts";
+import type { Command } from "./bot-skills-reader.ts";
+import { OpenApiSchema, SCRIPT_CALL } from "./bot-skills-vocabulary.ts";
+import type { OpenApi } from "./bot-skills-vocabulary.ts";
 import { Instance } from "./instance.ts";
 
 const DESCRIPTION_MAX = 1024;
@@ -44,7 +45,10 @@ const FILE_NAME = /^[a-z]+-<hex[12]?>\.(?:json|txt)$/u;
 
 const SCRIPT_PATH = /^~\/threadsift\/(?:tmp|tasks\/<taskId>)\/[A-Za-z0-9<>._-]+$/u;
 
-function argumentsOf(span: string, commandNames: ReadonlySet<string>): readonly string[] | null {
+function argumentsOf(
+  span: string,
+  commandNames: ReadonlySet<string>,
+): ReadonlyArray<string> | null {
   const [first = "", ...rest] = span.split(" ");
   const [name = "", ...args] = CALLS.has(first) ? rest : [first, ...rest];
 

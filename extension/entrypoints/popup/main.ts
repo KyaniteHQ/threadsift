@@ -5,7 +5,6 @@ import { newestRequest } from "../../lib/newest-request.ts";
 import { applyLook, button, element, replaceControls, say } from "../../lib/page-look.ts";
 import { SAVE_PORT } from "../../lib/ports.ts";
 import {
-  type RedditView,
   loadReddit,
   reconnectFromPopup,
   redditActions,
@@ -13,8 +12,10 @@ import {
   redditStatusText,
   redditTone,
 } from "../../lib/reddit-setting.ts";
+import type { RedditView } from "../../lib/reddit-setting.ts";
 import { SAVE_STATE_FACTS, leavesRedditUnknown, opensItem } from "../../lib/save-state-facts.ts";
-import { type SaveState, SaveStateSchema, ask } from "../../lib/state.ts";
+import { SaveStateSchema, ask } from "../../lib/state.ts";
+import type { SaveState } from "../../lib/state.ts";
 import { TEXT } from "../../lib/text.ts";
 
 const SAVE_DEADLINE_MS = 240_000;
@@ -44,7 +45,7 @@ function openItem(itemUrl: string): HTMLAnchorElement {
   );
 }
 
-function actions(state: Readonly<SaveState>): HTMLElement[] {
+function actions(state: Readonly<SaveState>): Array<HTMLElement> {
   if (opensItem(state)) return [openItem(state.itemUrl)];
 
   const { action } = SAVE_STATE_FACTS[state.kind];

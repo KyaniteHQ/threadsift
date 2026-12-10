@@ -7,7 +7,8 @@ import type { JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome
 import { loggedRelated } from "../../../core/kernel/log-writes.ts";
 import { items, relatedItems } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { type Version, versionsHold } from "./related-input.ts";
+import { versionsHold } from "./related-input.ts";
+import type { Version } from "./related-input.ts";
 import type { RelatedResult } from "./related-task.ts";
 
 function replacedSet(db: Database, sourceId: number, picks: RelatedResult["picks"]): JobWrites {

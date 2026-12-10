@@ -1,13 +1,12 @@
 import {
-  type GrokBotInput,
   GrokBotAddressSchema,
   GrokBotInUseSchema,
   GrokBotSaveResponseSchema,
-  type GrokBotTaskResult,
   GrokBotTaskTestSchema,
   GrokBotTestSchema,
   GrokBotViewSchema,
 } from "../../src/core/contract/grok-bot-contract.ts";
+import type { GrokBotInput, GrokBotTaskResult } from "../../src/core/contract/grok-bot-contract.ts";
 import { callOk, del, parsedBody, parsedFrom, post, resultFrom } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
 import { isRestoring, callUnlessRestoring } from "./unavailable.ts";

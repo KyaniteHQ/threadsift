@@ -13,13 +13,13 @@ const CANDIDATES_MAX = 20;
 export function relatedTerms({
   title,
   tags,
-}: Readonly<{ title: string; tags: readonly string[] }>): readonly string[] {
+}: Readonly<{ title: string; tags: ReadonlyArray<string> }>): ReadonlyArray<string> {
   const words = [...searchTerms(title), ...tags.flatMap((tag) => searchTerms(tag))];
 
   return [...new Set(words)].slice(0, TERMS_MAX);
 }
 
-function scoredParts(sourceId: number, terms: readonly string[]) {
+function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
   const query = terms.map((term) => `"${term}"`).join(" OR ");
 
   const kinds = sql.join(
@@ -33,8 +33,8 @@ function scoredParts(sourceId: number, terms: readonly string[]) {
 export async function candidateIds(
   db: Database,
   sourceId: number,
-  terms: readonly string[],
-): Promise<readonly number[]> {
+  terms: ReadonlyArray<string>,
+): Promise<ReadonlyArray<number>> {
   if (terms.length === 0) return [];
 
   const rows = await db

@@ -18,7 +18,7 @@ function isRedditLink(link: string): boolean {
   }
 }
 
-export function redditLinkCount(links: readonly string[]): number {
+export function redditLinkCount(links: ReadonlyArray<string>): number {
   return links.filter((link) => isRedditLink(link)).length;
 }
 

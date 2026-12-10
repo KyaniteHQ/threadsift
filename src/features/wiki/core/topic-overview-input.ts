@@ -1,11 +1,8 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
-import {
-  ADDED_READ_LIMIT,
-  type BuiltFrom,
-  citedIds,
-} from "../../../core/contract/topic-overview-contract.ts";
+import { ADDED_READ_LIMIT, citedIds } from "../../../core/contract/topic-overview-contract.ts";
+import type { BuiltFrom } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
@@ -25,7 +22,7 @@ interface AddedItem {
   readonly digest: number;
   readonly title: string;
   readonly summary: string;
-  readonly keyPoints: readonly string[];
+  readonly keyPoints: ReadonlyArray<string>;
 }
 
 export interface OverviewRead {
@@ -35,29 +32,29 @@ export interface OverviewRead {
     readonly revision: number;
     readonly builtFrom: BuiltFrom;
   } | null;
-  readonly added: readonly AddedItem[];
+  readonly added: ReadonlyArray<AddedItem>;
   readonly unreadable: number;
-  readonly removed: readonly number[];
+  readonly removed: ReadonlyArray<number>;
   readonly removedTotal: number;
 }
 
 export interface OverviewPrompt {
   readonly input: string;
   readonly current: string | null;
-  readonly included: readonly AddedItem[];
-  readonly citable: readonly number[];
+  readonly included: ReadonlyArray<AddedItem>;
+  readonly citable: ReadonlyArray<number>;
   readonly mustChange: boolean;
 }
 
 export interface OverviewBasis {
   readonly page: { readonly revision: number; readonly builtFrom: BuiltFrom } | null;
-  readonly removed: readonly number[];
+  readonly removed: ReadonlyArray<number>;
   readonly removedTotal: number;
 }
 
 export interface OverviewSent {
   readonly current: string | null;
-  readonly included: readonly Readonly<Pick<AddedItem, "id" | "digest">>[];
+  readonly included: ReadonlyArray<Readonly<Pick<AddedItem, "id" | "digest">>>;
 }
 
 interface AddedRow {
@@ -103,14 +100,14 @@ function addedRows(db: Database, topicId: number) {
 }
 
 interface AddedRead {
-  readonly readable: readonly AddedItem[];
+  readonly readable: ReadonlyArray<AddedItem>;
   readonly unreadable: number;
 }
 
 async function addedFrom(
   db: Database,
   topicId: number,
-  first: readonly AddedRow[],
+  first: ReadonlyArray<AddedRow>,
 ): Promise<AddedRead> {
   const readable = first.flatMap((row) => addedItem(row));
 
@@ -130,8 +127,8 @@ async function addedFrom(
 async function withCitedRemoved(
   db: Database,
   topicId: number,
-  { read, overview }: Readonly<{ read: readonly number[]; overview: string | null }>,
-): Promise<readonly number[]> {
+  { read, overview }: Readonly<{ read: ReadonlyArray<number>; overview: string | null }>,
+): Promise<ReadonlyArray<number>> {
   const cited = overview === null ? [] : citedIds(overview);
 
   if (cited.length === 0) return read;
@@ -185,7 +182,7 @@ export async function readOverview(db: Database, topicId: number): Promise<Overv
 function promptJson(
   { name }: Readonly<Pick<OverviewRead, "name">>,
   current: string | null,
-  added: readonly AddedItem[],
+  added: ReadonlyArray<AddedItem>,
 ): string {
   return JSON.stringify({
     topic: name,
@@ -202,7 +199,7 @@ function fitted(
     item,
   }: Readonly<{
     current: string | null;
-    included: readonly AddedItem[];
+    included: ReadonlyArray<AddedItem>;
     item: AddedItem;
   }>,
 ): AddedItem | null {
@@ -218,7 +215,7 @@ function fitted(
 }
 
 export function overviewPrompt(read: Readonly<OverviewRead>): OverviewPrompt {
-  const included: AddedItem[] = [];
+  const included: Array<AddedItem> = [];
 
   const gone = new Set(read.removed);
 

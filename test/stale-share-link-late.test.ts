@@ -71,12 +71,13 @@ describe("a Paste of a stale alias writes nothing that another Paste or a Restor
       const snapshot = await aliasOf(instance, short);
 
       if (through === "second") await sharedItemMoved();
-      else
+      else {
         await repasted(
           instance,
           short,
           resolvedTo(through === "spelled" ? `${post}?utm_source=share` : post),
         );
+      }
 
       const total = await instance.itemTotal();
       const movedAlias = aliasesAt(instance, short);

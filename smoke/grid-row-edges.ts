@@ -108,7 +108,7 @@ export async function measureRowEdges(
   const firstRow = rows.values().next().value ?? [];
   assert.equal(firstRow.length, fixture.columns);
   let previousBottom: number | undefined;
-  const gaps: number[] = [];
+  const gaps: Array<number> = [];
   for (const row of rows.values()) {
     const rowBottom = Math.max(...row.map((card) => card.cellBottom));
     if (previousBottom !== undefined) assert.equal(row[0]?.top, previousBottom + fixture.gutter);

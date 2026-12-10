@@ -7,18 +7,10 @@ import { AI_DEADLINE_MS } from "../src/core/contract/ai-contract.ts";
 import { errorClassOf, withCleanup } from "../src/core/kernel/failure-log.ts";
 import { DIGEST_TASK } from "../src/features/digest/core/digest-task.ts";
 import { submittedAmong } from "../src/features/thread/core/thread-selection.ts";
-import {
-  type ComparisonItem,
-  type Snapshot,
-  SnapshotSchema,
-  capture,
-} from "./provider-comparison-input.ts";
-import {
-  type PreparedProvider,
-  type ProviderSpec,
-  ProvidersSchema,
-  prepareProvider,
-} from "./provider-comparison-providers.ts";
+import { SnapshotSchema, capture } from "./provider-comparison-input.ts";
+import type { ComparisonItem, Snapshot } from "./provider-comparison-input.ts";
+import { ProvidersSchema, prepareProvider } from "./provider-comparison-providers.ts";
+import type { PreparedProvider, ProviderSpec } from "./provider-comparison-providers.ts";
 import { compatibleSource } from "./provider-comparison-source.ts";
 
 class ComparisonError extends Error {}
@@ -50,8 +42,9 @@ async function outsideRepository(folder: string): Promise<string> {
   const canonical = existsSync(folder) ? await fs.realpath(folder) : resolve(folder);
 
   for (;;) {
-    if (existsSync(join(parent, ".git")))
+    if (existsSync(join(parent, ".git"))) {
       throw new ComparisonError("Output must be outside every git checkout");
+    }
     const next = dirname(parent);
 
     if (next === parent) return canonical;
@@ -74,8 +67,9 @@ async function checkedProvider(
     try {
       await outsideRepository(home);
     } catch (error) {
-      if (error instanceof ComparisonError)
+      if (error instanceof ComparisonError) {
         return { kind: "unavailable", reason: "cli-home-inside-checkout" };
+      }
       throw error;
     }
   }
@@ -195,8 +189,9 @@ async function run(snapshotPath: string, providersPath: string, outputRoot: stri
   const source = compatibleSource(snapshot);
 
   if ("error" in source) throw new ComparisonError(source.error);
-  if (new Set(providers.map(({ id }) => id)).size !== providers.length)
+  if (new Set(providers.map(({ id }) => id)).size !== providers.length) {
     throw new ComparisonError("Duplicate Provider ids");
+  }
 
   const folder = await fs.mkdtemp(join(root, "comparison-"));
   const startedAt = new Date().toISOString();
@@ -238,10 +233,11 @@ async function run(snapshotPath: string, providersPath: string, outputRoot: stri
 async function main(): Promise<void> {
   const [command, first, second, third, ...rest] = process.argv.slice(2);
 
-  if (first === undefined || second === undefined || third === undefined || rest.length > 0)
+  if (first === undefined || second === undefined || third === undefined || rest.length > 0) {
     throw new ComparisonError(
       "Usage: node tools/provider-comparison.ts capture <database> <items.json> <output-root> | run <inputs.json> <providers.json> <output-root>",
     );
+  }
 
   if (command === "capture") {
     const root = await outsideRepository(third);

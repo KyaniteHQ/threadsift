@@ -8,8 +8,6 @@ import { reportedEnd } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import {
-  type CheckRow,
-  type Fence,
   claimedRun,
   checkRow,
   endedRun,
@@ -18,6 +16,7 @@ import {
   progressedRun,
   recordedRun,
 } from "./x-check-state.ts";
+import type { CheckRow, Fence } from "./x-check-state.ts";
 
 const MANUAL_BUDGET_MS = 20_000;
 
@@ -31,7 +30,7 @@ interface Looking {
   readonly deadline: number;
 }
 
-function afterCursor(ids: readonly string[], cursor: string | null): readonly string[] {
+function afterCursor(ids: ReadonlyArray<string>, cursor: string | null): ReadonlyArray<string> {
   if (cursor === null) return ids;
 
   return ids.filter(
@@ -50,7 +49,10 @@ async function endedManual(
   reportedEnd(ended);
 }
 
-async function lookedThrough(looking: Readonly<Looking>, rest: readonly string[]): Promise<void> {
+async function lookedThrough(
+  looking: Readonly<Looking>,
+  rest: ReadonlyArray<string>,
+): Promise<void> {
   const { ports, fence } = looking;
 
   if (rest.length === 0) return endedManual(looking, { kind: "done" });

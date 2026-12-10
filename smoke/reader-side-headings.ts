@@ -1,4 +1,5 @@
-import { type Page, chromium, expect } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { SECTION_TITLES, SUMMARY_LABEL } from "../src/core/contract/reader-text.ts";
 import { HINT_PANE, HINT_PANE_CONTENTS } from "../web/src/reader-text.ts";
@@ -69,7 +70,7 @@ async function titleKeepsItsPlaceWith(page: Page, { from, id, title }: OpenedIte
 
   try {
     const places = await page.evaluateHandle((text: string) => {
-      const seen: number[] = [];
+      const seen: Array<number> = [];
       const watch = (): void => {
         const heading = [...document.querySelectorAll(".rd-title")].find(
           (each) => each.textContent === text,

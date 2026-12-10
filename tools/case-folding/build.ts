@@ -11,23 +11,23 @@ const output = resolve(import.meta.dirname, "../../src/core/contract/case-foldin
 
 interface Mapping {
   readonly from: number;
-  readonly to: readonly number[];
+  readonly to: ReadonlyArray<number>;
 }
 
 type Run = readonly [first: number, last: number, step: number, delta: number];
 
-function hexList(field: string): number[] {
+function hexList(field: string): Array<number> {
   return field.split(" ").map((hex) => Number.parseInt(hex, 16));
 }
 
 interface Mappings {
-  readonly common: readonly Mapping[];
-  readonly full: readonly Mapping[];
+  readonly common: ReadonlyArray<Mapping>;
+  readonly full: ReadonlyArray<Mapping>;
 }
 
 function mappingsOf(text: string): Mappings {
-  const common: Mapping[] = [];
-  const full: Mapping[] = [];
+  const common: Array<Mapping> = [];
+  const full: Array<Mapping> = [];
 
   for (const line of text.split("\n")) {
     const [from = "", status = "", to = ""] = line.split("#")[0]?.split(";") ?? [];
@@ -64,8 +64,8 @@ function continues(run: Readonly<Growing>, from: number, delta: number): boolean
   return run.delta === delta && gap > 0 && gap <= 2 && (run.first === run.last || gap === run.step);
 }
 
-function runsOf(common: readonly Mapping[]): Run[] {
-  const runs: Growing[] = [];
+function runsOf(common: ReadonlyArray<Mapping>): Array<Run> {
+  const runs: Array<Growing> = [];
 
   for (const mapping of common) {
     const delta = singleDelta(mapping);
@@ -82,11 +82,11 @@ function runsOf(common: readonly Mapping[]): Run[] {
   return runs.map(({ first, last, step, delta }) => [first, last, step, delta]);
 }
 
-function rows(lines: readonly string[]): string {
+function rows(lines: ReadonlyArray<string>): string {
   return lines.map((line) => `  [${line}],\n`).join("");
 }
 
-function moduleText(runs: readonly Run[], full: readonly Mapping[]): string {
+function moduleText(runs: ReadonlyArray<Run>, full: ReadonlyArray<Mapping>): string {
   const runRows = rows(runs.map((run) => run.join(", ")));
   const expansionRows = rows(full.map(({ from, to }) => `${from}, [${to.join(", ")}]`));
 

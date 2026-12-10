@@ -1,4 +1,5 @@
-import { type ChangeEvent, useCallback, useRef } from "react";
+import { useCallback, useRef } from "react";
+import type { ChangeEvent } from "react";
 
 export function useFilePicker(
   choose: (file: Readonly<File>) => void | Promise<void>,

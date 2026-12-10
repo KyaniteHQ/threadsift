@@ -7,7 +7,8 @@ import { z } from "zod";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import type { Database } from "../src/core/kernel/database.ts";
-import { type AliasedItem, aliasedItem } from "../src/core/kernel/link-naming.ts";
+import { aliasedItem } from "../src/core/kernel/link-naming.ts";
+import type { AliasedItem } from "../src/core/kernel/link-naming.ts";
 import { restoreGuard } from "../src/core/kernel/restore-hold.ts";
 import type { ShortLinkResolution } from "../src/features/fetch/core/fetch-link.ts";
 import type { Existing } from "../src/features/item/core/item-rows.ts";
@@ -27,9 +28,9 @@ const AliasSchema = z.object({
 
 const JobSchema = z.object({ address: z.string(), state: z.string() });
 
-export const EXISTING: readonly Existing[] = ["refresh", "keep"];
+export const EXISTING: ReadonlyArray<Existing> = ["refresh", "keep"];
 
-export const withEachExisting = <Case extends object>(cases: readonly Case[]) =>
+export const withEachExisting = <Case extends object>(cases: ReadonlyArray<Case>) =>
   cases.flatMap((row) => EXISTING.map((existing) => Object.assign({}, row, { existing })));
 
 export const FAILED: ShortLinkResolution = { kind: "failed", fetched: { status: "unresolved" } };

@@ -1,4 +1,5 @@
-import { expect, type Browser, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, CDPSession, Locator, Page } from "@playwright/test";
 
 import { SETTINGS } from "../design/system/settings-table.ts";
 import { DEFAULTS } from "../design/system/settings.ts";
@@ -40,7 +41,7 @@ export async function checkPostReadingOptions(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-async function drawnFaces(session: CDPSession, selector: string): Promise<string[]> {
+async function drawnFaces(session: CDPSession, selector: string): Promise<Array<string>> {
   const { root } = await session.send("DOM.getDocument");
   const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
   const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
@@ -49,7 +50,7 @@ async function drawnFaces(session: CDPSession, selector: string): Promise<string
 }
 
 export async function styleChoices(page: Page, browser: Browser): Promise<void> {
-  const errors: Error[] = [];
+  const errors: Array<Error> = [];
   page.on("pageerror", (error) => errors.push(error));
   expect(
     (

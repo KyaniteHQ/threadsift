@@ -1,7 +1,7 @@
 import type { Fetcher } from "../../src/core/kernel/fetcher.ts";
 import first from "./first.mts";
 
-export const calls: string[] = [];
+export const calls: Array<string> = [];
 
 export default {
   matches: first.matches,

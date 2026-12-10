@@ -40,7 +40,7 @@ const SHOWN_EXPORT_FAILURES = [
   "gave-up",
   "list-changed",
   "x-post-removed",
-] as const satisfies readonly ExportFailure[];
+] as const satisfies ReadonlyArray<ExportFailure>;
 
 export type ShownExportFailure = (typeof SHOWN_EXPORT_FAILURES)[number];
 

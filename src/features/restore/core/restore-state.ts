@@ -8,14 +8,15 @@ import {
   MISSING_TOPIC_LINKS,
   missingTopicTally,
   RESTORED_FILES,
-  type RestoreStatus,
   CopyPhaseSchema,
   RESTORE_PARTS_KEEP_MS,
   RESTORE_SETTLE_MS,
 } from "../../../core/contract/restore-contract.ts";
+import type { RestoreStatus } from "../../../core/contract/restore-contract.ts";
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { type Database, rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
+import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -26,7 +27,8 @@ import {
   holding,
   undoFailed,
 } from "../../../core/kernel/restore-hold.ts";
-import { type RestoreRow, restoreRuns, scheduledRuns } from "../../../core/kernel/schema.ts";
+import { restoreRuns, scheduledRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { SWEEP_TASK } from "../../../core/kernel/sweep-claim.ts";
 
 const PART_NAME = /\/part-(?<part>[1-9][0-9]{0,9})$/u;
@@ -55,7 +57,7 @@ export function restoreById(db: Database, id: number): Promise<RestoreRow | null
 async function receivedParts(
   files: Pick<FileStore, "list">,
   id: number,
-): Promise<readonly number[]> {
+): Promise<ReadonlyArray<number>> {
   const keys = await listedKeys(files, restoreFilesPrefix(id));
 
   return keys.flatMap((key) => {
@@ -195,8 +197,9 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
     }
 
     case "done": {
-      if (run.finishedAt === null)
+      if (run.finishedAt === null) {
         throw new Error(`Restore ${String(id)} is done with no end time`);
+      }
 
       return { state: "done", libraryEmpty, id, finishedAt: run.finishedAt, ...countsOf(run) };
     }

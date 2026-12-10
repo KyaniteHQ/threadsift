@@ -1,14 +1,16 @@
 import { z } from "zod";
 
-import { AI_REASON_MAX, type AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
+import { AI_REASON_MAX } from "../../../core/contract/ai-contract.ts";
+import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
 import { plainText } from "../../../core/contract/plain-text.ts";
-import { type MergeKind, WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { MERGE } from "./merge-kinds.ts";
 import { MERGE_PAIRS_PER_RUN, pairKey } from "./proposal-candidates.ts";
 import type { SentPair } from "./proposal-sent.ts";
 
 export interface ProposalsResult {
-  readonly merges: readonly Readonly<{ from: number; into: number; reason: string }>[];
+  readonly merges: ReadonlyArray<Readonly<{ from: number; into: number; reason: string }>>;
 }
 
 const MergeSchema = z
@@ -21,7 +23,7 @@ const MergeSchema = z
 
 function mergesAreSentPairs(
   merges: ProposalsResult["merges"],
-  sent: readonly Readonly<SentPair>[],
+  sent: ReadonlyArray<Readonly<SentPair>>,
 ): boolean {
   const allowed = new Set(sent.map(({ low, high }) => pairKey(low.id, high.id)));
   const named = merges.flatMap(({ from, into }) => [from, into]);
@@ -34,7 +36,7 @@ function mergesAreSentPairs(
 
 export function proposalsTask(
   kind: MergeKind,
-  sent: readonly Readonly<SentPair>[],
+  sent: ReadonlyArray<Readonly<SentPair>>,
 ): AiTaskDefinition<ProposalsResult> {
   return {
     kind: WEEKLY_TASK[kind],

@@ -1,8 +1,8 @@
 import { catalogKey } from "../../src/core/contract/catalog-key.ts";
 
-const SURROGATES_FIRST = 0xd800;
-const SURROGATES_LAST = 0xdfff;
-const LAST_CODE_POINT = 0x10_ffff;
+const SURROGATES_FIRST = 0xd8_00;
+const SURROGATES_LAST = 0xdf_ff;
+const LAST_CODE_POINT = 0x10_ff_ff;
 
 const MATTERS = [
   "i",
@@ -49,7 +49,7 @@ function* samples(): Generator<string> {
   }
 }
 
-const failures: string[] = [];
+const failures: Array<string> = [];
 let checked = 0;
 
 for (const name of samples()) {

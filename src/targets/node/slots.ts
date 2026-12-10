@@ -4,7 +4,7 @@ type Release = () => void;
 
 export class Slots {
   private free: number;
-  private readonly waiting: (() => void)[] = [];
+  private readonly waiting: Array<() => void> = [];
 
   constructor(width: number) {
     this.free = width;
@@ -61,7 +61,7 @@ export class Slots {
   }
 }
 
-const holdsOfSlot = new AsyncLocalStorage<Promise<void>[]>();
+const holdsOfSlot = new AsyncLocalStorage<Array<Promise<void>>>();
 
 export function holdSlotUntil(hold: Readonly<Promise<void>>): void {
   holdsOfSlot.getStore()?.push(hold);
@@ -76,7 +76,7 @@ export async function inSlot<Result>(
 
   if (release === null) return null;
 
-  const holds: Promise<void>[] = [];
+  const holds: Array<Promise<void>> = [];
 
   try {
     return await holdsOfSlot.run(holds, work);

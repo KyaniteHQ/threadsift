@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";

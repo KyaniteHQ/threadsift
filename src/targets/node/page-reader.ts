@@ -3,12 +3,12 @@ import { Worker } from "node:worker_threads";
 import type { ArticleReading } from "../../core/kernel/article.ts";
 import { bestEffort } from "../../core/kernel/failure-log.ts";
 import { PageReadTimeout } from "../../core/kernel/page-read-timeout.ts";
-import {
-  type PageReader,
-  type PageRequest,
-  type PageSource,
-  type RequestsAnswering,
-  pageReaderOver,
+import { pageReaderOver } from "../../core/kernel/page-reader.ts";
+import type {
+  PageReader,
+  PageRequest,
+  PageSource,
+  RequestsAnswering,
 } from "../../core/kernel/page-reader.ts";
 import { PageUnreadable } from "../../core/kernel/page-unreadable.ts";
 import { CAPACITY } from "./capacity.ts";

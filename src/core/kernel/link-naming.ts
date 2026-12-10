@@ -1,7 +1,9 @@
-import { type SQL, asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { type Link, needsResolving, parseLink } from "../contract/links.ts";
+import { needsResolving, parseLink } from "../contract/links.ts";
+import type { Link } from "../contract/links.ts";
 import { storedAddressPaths } from "../contract/share-addresses.ts";
 import type { Database } from "./database.ts";
 import { itemAliases, items } from "./schema.ts";
@@ -20,14 +22,18 @@ const held = alias(items, "held");
 
 export function storedAddresses(
   db: Database,
-  links: readonly Link[],
+  links: ReadonlyArray<Link>,
 ): Promise<Map<string, string>> {
   const keys = links.map(({ normalizedUrl }) => normalizedUrl);
   const paths = [...new Set(links.flatMap((link) => storedAddressPaths(link)))];
   return matchingAddresses(db, keys, paths);
 }
 
-async function matchingAddresses(db: Database, keys: readonly string[], paths: readonly string[]) {
+async function matchingAddresses(
+  db: Database,
+  keys: ReadonlyArray<string>,
+  paths: ReadonlyArray<string>,
+) {
   const wanted = new Set(keys);
   const exact = among(items.normalizedUrl, keys);
   const candidates = sql`select ${held.normalizedUrl} from json_each(${JSON.stringify(paths)}) as path

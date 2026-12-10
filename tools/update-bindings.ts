@@ -9,9 +9,8 @@ import {
   modify,
   parseTree,
   visit,
-  type Edit,
-  type ParseError,
 } from "jsonc-parser";
+import type { Edit, ParseError } from "jsonc-parser";
 
 const kinds = {
   d1_databases: ["database_id", "database_name", "preview_database_id", "jurisdiction"],
@@ -125,11 +124,12 @@ const configKeys = new Set([
 
 function readConfig(filename: string) {
   const text = readFileSync(filename, "utf8");
-  const errors: ParseError[] = [];
+  const errors: Array<ParseError> = [];
   const tree = parseTree(text, errors, { allowTrailingComma: true });
-  if (errors.length > 0 || tree?.type !== "object")
+  if (errors.length > 0 || tree?.type !== "object") {
     throw new Error(`Invalid Wrangler configuration in ${filename}`);
-  const keys: Set<string>[] = [];
+  }
+  const keys: Array<Set<string>> = [];
   visit(
     text,
     {
@@ -149,32 +149,38 @@ function readConfig(filename: string) {
   );
 
   const root = tree;
-  function at(path: readonly (string | number)[]) {
+  function at(path: ReadonlyArray<string | number>) {
     return findNodeAtLocation(root, [...path]);
   }
-  function stringAt(path: readonly (string | number)[]) {
+  function stringAt(path: ReadonlyArray<string | number>) {
     const node = at(path);
-    if (node !== undefined && node.type !== "string")
+    if (node !== undefined && node.type !== "string") {
       throw new Error(`Expected a string at ${path.join(".")}`);
+    }
     return node === undefined ? undefined : String(node.value);
   }
-  function properties(path: readonly (string | number)[]) {
+  function properties(path: ReadonlyArray<string | number>) {
     return (at(path)?.children ?? []).map((prop) => String(prop.children?.[0]?.value));
   }
   return { text, at, stringAt, properties };
 }
 
-function* scopeBindings(config: Readonly<ReturnType<typeof readConfig>>, scope: readonly string[]) {
+function* scopeBindings(
+  config: Readonly<ReturnType<typeof readConfig>>,
+  scope: ReadonlyArray<string>,
+) {
   const { at, stringAt, properties } = config;
   for (const key of properties(scope)) {
     if (!configKeys.has(key)) throw new Error(`Unsupported Wrangler configuration key: ${key}`);
   }
-  if ((at([...scope, "unsafe", "bindings"])?.children?.length ?? 0) > 0)
+  if ((at([...scope, "unsafe", "bindings"])?.children?.length ?? 0) > 0) {
     throw new Error("Unsupported Wrangler binding kind: unsafe.bindings");
+  }
   for (const group of ["queues", "durable_objects", "logfwdr"]) {
     for (const key of properties([...scope, group])) {
-      if (!Object.hasOwn(kinds, `${group}.${key}`))
+      if (!Object.hasOwn(kinds, `${group}.${key}`)) {
         throw new Error(`Unsupported Wrangler binding kind: ${group}.${key}`);
+      }
     }
   }
   const producers = new Map<string, string>();
@@ -228,11 +234,12 @@ if (
   releasePath === undefined ||
   bodyPath === undefined ||
   process.argv.length !== 5
-)
+) {
   throw new Error("Expected copy config, release config and pull request body paths");
+}
 const copy = readConfig(copyPath);
 const release = readConfig(releasePath);
-const edits: Edit[] = [];
+const edits: Array<Edit> = [];
 const added = new Set<string>();
 const configure = new Set<string>();
 
@@ -245,34 +252,39 @@ for (const [key, binding] of bindings(release)) {
   }
   const original = copy.at(match.path);
   const target = release.at(binding.path);
-  if (original === undefined || target === undefined)
+  if (original === undefined || target === undefined) {
     throw new Error(`Missing binding node: ${binding.label}`);
+  }
   const fragment = release.text.slice(target.offset, target.offset + target.length);
   let content = fragment;
   for (const field of binding.fields) {
     const value = copy.stringAt([...match.path, field]);
-    if (value !== release.stringAt([...binding.path, field]))
+    if (value !== release.stringAt([...binding.path, field])) {
       content = applyEdits(content, modify(content, [field], value, {}));
+    }
   }
   if (content === fragment) continue;
   const updated = parseTree(content, [], { allowTrailingComma: true });
   if (updated === undefined) throw new Error(`Invalid updated binding: ${binding.label}`);
-  if (isDeepStrictEqual(getNodeValue(original), getNodeValue(updated)))
+  if (isDeepStrictEqual(getNodeValue(original), getNodeValue(updated))) {
     content = copy.text.slice(original.offset, original.offset + original.length);
+  }
   edits.push({ offset: target.offset, length: target.length, content });
 }
 let text = applyEdits(release.text, edits);
 const name = copy.stringAt(["name"]);
-if (name !== undefined && name !== release.stringAt(["name"]))
+if (name !== undefined && name !== release.stringAt(["name"])) {
   text = applyEdits(text, modify(text, ["name"], name, {}));
+}
 writeFileSync(releasePath, text);
 for (const [heading, names] of [
   ["Provision these new bindings before merging", added],
   ["Review these new bindings before merging", configure],
 ] as const) {
-  if (names.size > 0)
+  if (names.size > 0) {
     appendFileSync(
       bodyPath,
       `\n${heading}:\n\n` + [...names].map((label) => `- \`${label}\`\n`).join(""),
     );
+  }
 }

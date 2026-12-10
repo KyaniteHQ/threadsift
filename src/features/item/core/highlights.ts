@@ -1,4 +1,5 @@
-import { type SQL, and, asc, eq, exists, sql } from "drizzle-orm";
+import { and, asc, eq, exists, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { selectorHolds } from "../../../core/contract/highlight-anchor.ts";
 import type {
@@ -10,8 +11,10 @@ import type {
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { type HighlightRow, highlights, items, searchParts } from "../../../core/kernel/schema.ts";
+import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
+import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
+import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
 import { readableBody } from "../../thread/core/thread-read.ts";
@@ -59,7 +62,7 @@ export function highlightRows(db: Database, itemId: number) {
 }
 
 export function highlightsViewOf(
-  rows: readonly HighlightRow[],
+  rows: ReadonlyArray<HighlightRow>,
   revisions: Revisions,
 ): HighlightsView {
   return { revisions, items: rows.map((row) => highlightOf(row, revisions)) };

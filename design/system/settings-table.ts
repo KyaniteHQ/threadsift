@@ -39,7 +39,7 @@ interface Setting {
   readonly onPage?: boolean;
   readonly look: boolean;
   readonly default: string;
-  readonly options: readonly [Option, ...Option[]];
+  readonly options: readonly [Option, ...Array<Option>];
 }
 
 function setting<const Row extends Setting>(

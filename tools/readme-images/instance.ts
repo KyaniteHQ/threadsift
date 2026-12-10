@@ -25,7 +25,7 @@ export type Json =
   | number
   | boolean
   | null
-  | readonly Json[]
+  | ReadonlyArray<Json>
   | { readonly [key: string]: Json | undefined };
 
 export interface Instance {

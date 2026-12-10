@@ -4,7 +4,8 @@ import { DAY_MS } from "../../src/core/contract/time-units.ts";
 import type { XApiSettingsView } from "../../src/core/contract/x-api-contract.ts";
 import type { XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
 import type { Loaded } from "./settings-load-types.ts";
-import { readSpend, readReader, type XSectionView } from "./x-api.ts";
+import { readSpend, readReader } from "./x-api.ts";
+import type { XSectionView } from "./x-api.ts";
 
 function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) => Promise<Value>) {
   const [value, setValue] = useState(initial);

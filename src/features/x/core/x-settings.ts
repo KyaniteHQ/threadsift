@@ -1,15 +1,18 @@
 import { eq } from "drizzle-orm";
 
-import { X_READER_API, type XApiTokenState } from "../../../core/contract/x-api-contract.ts";
+import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
+import type { XApiTokenState } from "../../../core/contract/x-api-contract.ts";
 import {
-  type AutoReason,
   X_READER_BOT,
   X_READER_CHOICES,
-  type XReaderChoice,
   STATE_NOT_INSTALLED,
   STATE_WORKER,
-  type XBotState,
-  type XSettingsView,
+} from "../../../core/contract/x-settings-contract.ts";
+import type {
+  AutoReason,
+  XReaderChoice,
+  XBotState,
+  XSettingsView,
 } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xSettings } from "../../../core/kernel/schema.ts";
@@ -45,7 +48,7 @@ export function autoReaderOf({ bot, cli, api }: Readonly<XReaders>): AutoReader 
 function offeredReaders({
   xFetcher,
   ai,
-}: Readonly<Pick<Ports, "xFetcher" | "ai">>): readonly XReaderChoice[] {
+}: Readonly<Pick<Ports, "xFetcher" | "ai">>): ReadonlyArray<XReaderChoice> {
   return xFetcher === null && ai.publicOnly
     ? X_READER_CHOICES.filter((choice) => choice !== "grok-cli")
     : X_READER_CHOICES;

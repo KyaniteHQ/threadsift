@@ -5,14 +5,10 @@ import { deleteExport, fetchExportStatus, startExport } from "./export-api.ts";
 import { EXPORT_TEXT } from "./export-text.ts";
 import { usePolling } from "./use-polling.ts";
 import type { RestoreRead } from "./use-restore.ts";
-import {
-  type Outcome,
-  type Task,
-  outcomeOf,
-  useAction,
-  useActionFlow,
-} from "./use-settings-action.ts";
-import { type Ticket, useTicket } from "./use-ticket.ts";
+import { outcomeOf, useAction, useActionFlow } from "./use-settings-action.ts";
+import type { Outcome, Task } from "./use-settings-action.ts";
+import { useTicket } from "./use-ticket.ts";
+import type { Ticket } from "./use-ticket.ts";
 
 type Action = "start" | "stop" | "remove";
 

@@ -12,7 +12,8 @@ import {
   spentOn,
   utcDayOf,
 } from "../src/features/x/core/x-api-spend.ts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import {
   AUTHOR,
   AUTHOR_ID,

@@ -2,7 +2,8 @@ import { eq, sql } from "drizzle-orm";
 
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import { completedAiTask, failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
-import { type AiTaskRow, acceptsAnswer } from "../../../core/kernel/ai-task-state.ts";
+import { acceptsAnswer } from "../../../core/kernel/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import type { JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";

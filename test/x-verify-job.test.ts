@@ -183,7 +183,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       ["queued"],
     );
 
-    const pasted = thread([reply(1000000000000000041n, PASTED)], { id: PASTED });
+    const pasted = thread([reply(1_000_000_000_000_000_041n, PASTED)], { id: PASTED });
 
     await saved({ url: xAddressOf(PASTED), content: JSON.stringify(pasted) });
     await instance.settledItem(itemId);

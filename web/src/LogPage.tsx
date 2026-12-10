@@ -1,5 +1,6 @@
 import type { LogEntry, LogPage as LogContent } from "../../src/core/contract/log-contract.ts";
-import { type FrameProps, type Listing, ListPage } from "./ListPage.tsx";
+import { ListPage } from "./ListPage.tsx";
+import type { FrameProps, Listing } from "./ListPage.tsx";
 import { daysOf, localDate } from "./log-date.ts";
 import { LOG_COLUMNS, LOG_PAGE, logEmptyLine, logSince } from "./log-text.ts";
 import { LogRow } from "./LogRow.tsx";

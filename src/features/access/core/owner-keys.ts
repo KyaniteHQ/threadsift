@@ -1,4 +1,5 @@
-import { eq, sql, type SQLWrapper } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { OWNER_KEY_BYTES, OWNER_KEY_PREFIX } from "../../../core/contract/access-contract.ts";
 import { digestMatches, digestOf, randomSecret } from "../../../core/contract/encoding.ts";
@@ -12,16 +13,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { answeringRefusal, guardedBatch, insertGuard } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { owner, pendingOwnerKeys, spentResetCodes } from "../../../core/kernel/schema.ts";
-import { type Refused, refused } from "./access-refusal.ts";
-import {
-  type SetupRefusal,
-  type SignedIn,
-  checkSetupCode,
-  keyDigestIs,
-  login,
-  ownerKeyState,
-  verifyOwnerKey,
-} from "./owner.ts";
+import { refused } from "./access-refusal.ts";
+import type { Refused } from "./access-refusal.ts";
+import { checkSetupCode, keyDigestIs, login, ownerKeyState, verifyOwnerKey } from "./owner.ts";
+import type { SetupRefusal, SignedIn } from "./owner.ts";
 import {
   prepareSession,
   replaceSessionWrites,

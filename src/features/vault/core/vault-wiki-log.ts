@@ -10,7 +10,7 @@ import { logMonthName, logMonthRange } from "../../../core/kernel/vault-log-mont
 import { readLogEntries } from "../../wiki/core/log-page.ts";
 import { WIKI_PAGE_ROWS, linesOf, wikiLink } from "./vault-markdown.ts";
 
-function entryParts(entry: Readonly<LogEntry>): readonly (string | number)[] {
+function entryParts(entry: Readonly<LogEntry>): ReadonlyArray<string | number> {
   return [
     LOG[entry.action].word,
     ...("item" in entry ? [entry.item.title] : []),
@@ -23,7 +23,9 @@ function entryParts(entry: Readonly<LogEntry>): readonly (string | number)[] {
   ];
 }
 
-export async function* logLines(months: () => Promise<readonly number[]>): AsyncGenerator<string> {
+export async function* logLines(
+  months: () => Promise<ReadonlyArray<number>>,
+): AsyncGenerator<string> {
   yield `# ${VAULT_TEXT.logHeading}\n\n`;
   for (const subjectId of (await months()).toSorted((first, second) => second - first)) {
     yield `- ${wikiLink({ kind: "log-month", subjectId }, logMonthName(subjectId))}\n`;

@@ -6,7 +6,8 @@ import {
   SECTION_TITLES,
   SUMMARY_LABEL,
 } from "../../src/core/contract/reader-text.ts";
-import { HEADING_LEVELS, type HeadingLevel, type PostHeading } from "./post-headings.ts";
+import { HEADING_LEVELS } from "./post-headings.ts";
+import type { HeadingLevel, PostHeading } from "./post-headings.ts";
 import {
   ALL_REMOVED,
   NONE_KEPT,
@@ -23,7 +24,7 @@ export interface SectionIds {
 }
 
 export interface ContentsView {
-  readonly entries: readonly ContentsEntry[];
+  readonly entries: ReadonlyArray<ContentsEntry>;
   readonly shown: boolean;
   readonly listsComments: boolean;
 }
@@ -90,7 +91,7 @@ function sectionEntry(
   return { kind: "section", section, title, count };
 }
 
-function commentsEntry(detail: Readonly<ItemDetail>): readonly ContentsEntry[] {
+function commentsEntry(detail: Readonly<ItemDetail>): ReadonlyArray<ContentsEntry> {
   const section = commentsSectionOf(detail.comments.view);
 
   if (section === null) return [];
@@ -100,7 +101,7 @@ function commentsEntry(detail: Readonly<ItemDetail>): readonly ContentsEntry[] {
   return [sectionEntry("comments", COMMENTS_TITLE, count)];
 }
 
-function shownLevels(headings: readonly PostHeading[]): readonly HeadingLevel[] {
+function shownLevels(headings: ReadonlyArray<PostHeading>): ReadonlyArray<HeadingLevel> {
   const present = HEADING_LEVELS.filter((level) => headings.some((each) => each.level === level));
   const sizes = present.map((level) => headings.filter((each) => each.level === level).length);
 
@@ -110,10 +111,10 @@ function shownLevels(headings: readonly PostHeading[]): readonly HeadingLevel[] 
   );
 }
 
-function headingEntries(headings: readonly PostHeading[]): readonly ContentsEntry[] {
+function headingEntries(headings: ReadonlyArray<PostHeading>): ReadonlyArray<ContentsEntry> {
   const levels = shownLevels(headings);
 
-  return headings.flatMap(({ index, level, title }): readonly ContentsEntry[] => {
+  return headings.flatMap(({ index, level, title }): ReadonlyArray<ContentsEntry> => {
     const rank = levels.indexOf(level);
 
     return rank < 0 ? [] : [{ kind: "heading", index, depth: rank + 1, title }];
@@ -123,7 +124,7 @@ function headingEntries(headings: readonly PostHeading[]): readonly ContentsEntr
 export function contentsOf(
   item: Readonly<Item>,
   detail: Readonly<ItemDetail>,
-  headings: readonly PostHeading[],
+  headings: ReadonlyArray<PostHeading>,
 ): ContentsView {
   const entries = [
     detail.digest === null ? [] : [sectionEntry("summary", SUMMARY_LABEL)],

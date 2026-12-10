@@ -1,11 +1,8 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import {
   COMPLIANCE_ACTIVE_STATUSES,
-  type ComplianceCall,
-  type ComplianceJob,
   ComplianceJobAnswerSchema,
   ComplianceJobListSchema,
-  type ComplianceResult,
   cancelJobCall,
   complianceResultsOf,
   createJobCall,
@@ -14,6 +11,11 @@ import {
   ownPathOf,
   readJobCall,
   uploadCall,
+} from "../../../core/contract/x-compliance-contract.ts";
+import type {
+  ComplianceCall,
+  ComplianceJob,
+  ComplianceResult,
 } from "../../../core/contract/x-compliance-contract.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
@@ -112,7 +114,7 @@ export async function activeOwnJob(wire: Readonly<Wire>, name: string): Promise<
 
   if (parsed === null) return { kind: "failed", reason: "api-answer-refused" };
 
-  const active: readonly string[] = COMPLIANCE_ACTIVE_STATUSES;
+  const active: ReadonlyArray<string> = COMPLIANCE_ACTIVE_STATUSES;
   const own = (parsed.data ?? []).filter((job) => job.name === name && active.includes(job.status));
 
   return { kind: "ours", job: own.length === 1 ? (own[0] ?? null) : null };
@@ -123,7 +125,7 @@ export type Uploaded = null | { readonly kind: "expired" } | Failed;
 export async function uploadedIds(
   wire: Readonly<Wire>,
   uploadPath: string,
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
 ): Promise<Uploaded> {
   const sent = await answered(wire, uploadCall(uploadPath, ids));
 
@@ -154,7 +156,7 @@ export async function readJob(wire: Readonly<Wire>, id: string): Promise<Read> {
 }
 
 export type Downloaded =
-  | { readonly kind: "results"; readonly results: readonly ComplianceResult[] }
+  | { readonly kind: "results"; readonly results: ReadonlyArray<ComplianceResult> }
   | { readonly kind: "expired" }
   | { readonly kind: "unreadable" }
   | Failed;
@@ -167,8 +169,9 @@ export async function downloadedResults(
 
   if (sent.kind === "refused-token") return { kind: "expired" };
 
-  if (sent.kind !== "ok")
+  if (sent.kind !== "ok") {
     return sent.kind === "failed" ? sent : { kind: "failed", reason: "download-failed" };
+  }
 
   const { results, unreadable } = complianceResultsOf(sent.text);
 

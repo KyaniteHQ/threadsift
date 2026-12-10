@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { More } from "./list-paging.ts";
-import { type PagedPage, readThrough } from "./read-through.ts";
-import { type Ticket, useTicket } from "./use-ticket.ts";
+import { readThrough } from "./read-through.ts";
+import type { PagedPage } from "./read-through.ts";
+import { useTicket } from "./use-ticket.ts";
+import type { Ticket } from "./use-ticket.ts";
 
 export type PagedReady<Page extends PagedPage> = Page & {
   readonly status: "ready";

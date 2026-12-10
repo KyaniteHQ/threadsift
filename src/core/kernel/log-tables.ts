@@ -22,7 +22,7 @@ export const logEntries = sqliteTable(
     title: text("title"),
     path: text("path"),
     topic: text("topic"),
-    tags: text("tags", { mode: "json" }).$type<readonly string[]>(),
+    tags: text("tags", { mode: "json" }).$type<ReadonlyArray<string>>(),
     added: integer("added"),
     removed: integer("removed"),
     picks: integer("picks"),

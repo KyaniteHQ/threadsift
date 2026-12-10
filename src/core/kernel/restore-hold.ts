@@ -1,4 +1,5 @@
-import { type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { RestoreFailure } from "../contract/restore-contract.ts";
@@ -11,31 +12,33 @@ import {
   refusedWith,
   unlessRefused,
 } from "./guards.ts";
-import { HOLDING, NOTHING_WRITTEN, type Standing, standingSql } from "./restore-standing.ts";
-import { type RestoreRow, restoreRuns } from "./schema.ts";
+import { HOLDING, NOTHING_WRITTEN, standingSql } from "./restore-standing.ts";
+import type { Standing } from "./restore-standing.ts";
+import { restoreRuns } from "./schema.ts";
+import type { RestoreRow } from "./schema.ts";
 import { STALE } from "./vault-stale.ts";
 
 type Condition = Readonly<Pick<RestoreRow, "state" | "phase" | "failure" | "restored">>;
 
-const RESUMABLE: readonly Standing[] = [{ state: "failed", gaveUp: true, undoing: false }];
+const RESUMABLE: ReadonlyArray<Standing> = [{ state: "failed", gaveUp: true, undoing: false }];
 
-const UNDOABLE: readonly Standing[] = [
+const UNDOABLE: ReadonlyArray<Standing> = [
   { state: "failed", pastCheck: true },
   { state: "running", undoing: false, pastCheck: true },
 ];
 
-const UNWRITTEN: readonly Standing[] = [
+const UNWRITTEN: ReadonlyArray<Standing> = [
   { state: "failed", undoing: false, wrote: false },
   { state: "running", undoing: false, wrote: false },
 ];
 
-const UNDOING: readonly Standing[] = [{ state: "running", undoing: true }];
+const UNDOING: ReadonlyArray<Standing> = [{ state: "running", undoing: true }];
 
-const UNDO_FAILED: readonly Standing[] = [{ state: "failed", undoing: true }];
+const UNDO_FAILED: ReadonlyArray<Standing> = [{ state: "failed", undoing: true }];
 
-const NEEDING_PARTS: readonly Standing[] = [{ state: "running" }, ...RESUMABLE];
+const NEEDING_PARTS: ReadonlyArray<Standing> = [{ state: "running" }, ...RESUMABLE];
 
-function inStanding(run: Readonly<Condition>, standings: readonly Standing[]): boolean {
+function inStanding(run: Readonly<Condition>, standings: ReadonlyArray<Standing>): boolean {
   return standings.some(
     ({ state, gaveUp, undoing, pastCheck, wrote }) =>
       run.state === state &&
@@ -104,7 +107,7 @@ export type Closed = { readonly kind: "restoring" };
 
 const CLOSED: Closed = { kind: "restoring" };
 
-export function heldBatch<Writes extends readonly BatchItem<"sqlite">[]>(
+export function heldBatch<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
   db: Database,
   writes: Writes,
   condition?: Readonly<SQLWrapper>,

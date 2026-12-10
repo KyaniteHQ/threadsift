@@ -1,14 +1,14 @@
 const SEPARATOR = " ";
 
-export function idsAttribute(ids: readonly number[]): string {
+export function idsAttribute(ids: ReadonlyArray<number>): string {
   return ids.join(SEPARATOR);
 }
 
-export function highlightIds(attribute: string): number[] {
+export function highlightIds(attribute: string): Array<number> {
   return attribute.split(SEPARATOR).map(Number);
 }
 
-export function markIds(mark: HTMLElement): number[] {
+export function markIds(mark: HTMLElement): Array<number> {
   return highlightIds(mark.dataset["highlights"] ?? "");
 }
 

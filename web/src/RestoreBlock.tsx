@@ -76,10 +76,11 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
     case "uploading":
       return <p className="ai-meta">{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
-      if (view.fileWait !== null)
+      if (view.fileWait !== null) {
         return (
           <FileWait entered={initialWait !== view.id} key={view.id} text={runningLabel(view)} />
         );
+      }
 
       return (
         <p className="ai-meta">

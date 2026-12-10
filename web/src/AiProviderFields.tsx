@@ -1,4 +1,5 @@
-import { type ChangeEvent, type ReactNode, useCallback, useId } from "react";
+import { useCallback, useId } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import { PROVIDERS, CliChoiceSchema } from "../../src/core/contract/provider-families.ts";
 import { AI_TEXT } from "./ai-text.ts";

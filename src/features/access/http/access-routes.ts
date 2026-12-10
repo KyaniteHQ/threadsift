@@ -10,13 +10,8 @@ import {
   sendSession,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
-import {
-  type IssuedKey,
-  activateOwnerKey,
-  changeOwnerKey,
-  resetOwnerKey,
-  setUpOwner,
-} from "../core/owner-keys.ts";
+import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../core/owner-keys.ts";
+import type { IssuedKey } from "../core/owner-keys.ts";
 import { anonymousState, checkSetupCode, librarySession, login } from "../core/owner.ts";
 import { endAllSessions, endSession } from "../core/sessions.ts";
 import {

@@ -1,4 +1,5 @@
-import { type MouseEvent, useCallback, useId, useRef } from "react";
+import { useCallback, useId, useRef } from "react";
+import type { MouseEvent } from "react";
 
 import { SETTINGS } from "./access-text.ts";
 import { elementById } from "./element-by-id.ts";

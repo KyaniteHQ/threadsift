@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { type Rig, SCALE } from "./rig.ts";
+import { SCALE } from "./rig.ts";
+import type { Rig } from "./rig.ts";
 import type { Theme } from "./views.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -16,7 +17,7 @@ function cssWidth(raw: string): number {
   return readFileSync(raw).readUInt32BE(PNG_WIDTH_AT) / SCALE;
 }
 
-function pageOf(raws: readonly string[], theme: Theme): string {
+function pageOf(raws: ReadonlyArray<string>, theme: Theme): string {
   const tokens = pathToFileURL(join(ROOT, "design", "system", "tokens.css")).href;
   const style = pathToFileURL(join(import.meta.dirname, "frame.css")).href;
   const windows = raws
@@ -43,7 +44,7 @@ export function requireMagick(): void {
 
 export async function frame(
   rig: Readonly<Rig>,
-  raws: readonly string[],
+  raws: ReadonlyArray<string>,
   theme: Theme,
   out: string,
 ): Promise<void> {

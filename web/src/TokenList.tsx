@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import type { Token } from "../../src/core/contract/access-wire.ts";
 import { changeBudget, revokeToken } from "./access-api.ts";
@@ -6,17 +7,18 @@ import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { filled } from "./filled.ts";
 import { BUDGET_START, reduceBudget, rowBudget } from "./token-budget.ts";
-import { type RevokeFlow, START, askedId, reduceRevoke } from "./token-revoke.ts";
+import { START, askedId, reduceRevoke } from "./token-revoke.ts";
+import type { RevokeFlow } from "./token-revoke.ts";
 import { TokenRow } from "./TokenRow.tsx";
 import { useFlow } from "./use-flow.ts";
 
-function neighbourOf(tokens: readonly Token[], id: number): number | null {
+function neighbourOf(tokens: ReadonlyArray<Token>, id: number): number | null {
   const index = tokens.findIndex((token) => token.id === id);
 
   return (tokens[index + 1] ?? tokens[index - 1])?.id ?? null;
 }
 
-function revokeFailure(tokens: readonly Token[], flow: Readonly<RevokeFlow>): string | null {
+function revokeFailure(tokens: ReadonlyArray<Token>, flow: Readonly<RevokeFlow>): string | null {
   if (flow.kind !== "failed") return null;
 
   const token = tokens.find(({ id }) => id === flow.id);
@@ -25,7 +27,7 @@ function revokeFailure(tokens: readonly Token[], flow: Readonly<RevokeFlow>): st
 }
 
 function useRevoke(
-  tokens: readonly Token[],
+  tokens: ReadonlyArray<Token>,
   removed: (id: number) => void,
   nameField: RefObject<HTMLInputElement | null>,
 ) {
@@ -127,7 +129,7 @@ export function TokenList({
   reread,
   nameField,
 }: Readonly<{
-  tokens: readonly Token[];
+  tokens: ReadonlyArray<Token>;
   removed: (id: number) => void;
   changed: (token: Token) => void;
   reread: () => void;

@@ -1,20 +1,17 @@
 import { lookup } from "node:dns";
-import { type IncomingMessage, type RequestOptions, request as httpRequest } from "node:http";
+import { request as httpRequest } from "node:http";
+import type { IncomingMessage, RequestOptions } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { networkInterfaces } from "node:os";
-import { type Readable, type Transform, pipeline } from "node:stream";
+import { pipeline } from "node:stream";
+import type { Readable, Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
-import { type Exchange, networkOver } from "../../core/kernel/network-transport.ts";
-import {
-  type Network,
-  NetworkFailure,
-  REQUEST_HEADERS,
-  type RequestHeaders,
-  type WireResponse,
-  withCallerHeaders,
-} from "../../core/kernel/network.ts";
+import { networkOver } from "../../core/kernel/network-transport.ts";
+import type { Exchange } from "../../core/kernel/network-transport.ts";
+import { NetworkFailure, REQUEST_HEADERS, withCallerHeaders } from "../../core/kernel/network.ts";
+import type { Network, RequestHeaders, WireResponse } from "../../core/kernel/network.ts";
 import { assertPublicHost, publicAddressesOf } from "../../core/kernel/public-host.ts";
 
 const ACCEPT_ENCODING = "gzip, deflate, br";
@@ -32,7 +29,7 @@ const DECODERS: ReadonlyMap<string, () => Transform> = new Map([
 
 type AddressLookup = NonNullable<RequestOptions["lookup"]>;
 
-export function ownAddresses(): readonly string[] {
+export function ownAddresses(): ReadonlyArray<string> {
   return Object.values(networkInterfaces()).flatMap(
     (entries) => entries?.map(({ address }) => address) ?? [],
   );
@@ -46,7 +43,7 @@ const globalAddressesOnly: AddressLookup = (hostname, options, callback) => {
       return;
     }
 
-    let own: readonly string[];
+    let own: ReadonlyArray<string>;
     try {
       own = ownAddresses();
     } catch {
@@ -73,7 +70,7 @@ const globalAddressesOnly: AddressLookup = (hostname, options, callback) => {
   });
 };
 
-function firstHeader(value: string | readonly string[] | undefined): string | null {
+function firstHeader(value: string | ReadonlyArray<string> | undefined): string | null {
   return [value].flat()[0] ?? null;
 }
 

@@ -76,7 +76,7 @@ describe("an agent token's day is the UTC day, and a refusal says how long until
         }),
       );
 
-    const waits: number[] = [];
+    const waits: Array<number> = [];
 
     for (let ahead = 1; ahead <= LAST_REQUEST_STEPS; ahead += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- Each request runs on its own clock, one after the other.

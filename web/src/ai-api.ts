@@ -5,18 +5,21 @@ import {
   AiSaveResponseSchema,
   ModelListSchema,
   VerifyResultSchema,
-  type AiSettingsInput,
-  type ModelList,
-  type ModelListRequest,
+} from "../../src/core/contract/ai-settings-contract.ts";
+import type {
+  AiSettingsInput,
+  ModelList,
+  ModelListRequest,
 } from "../../src/core/contract/ai-settings-contract.ts";
 import { GrokBotUnreadySchema } from "../../src/core/contract/grok-bot-contract.ts";
 import {
   CONNECT_START_PATH,
   ConnectStartResponseSchema,
-  type ConnectStartInput,
 } from "../../src/core/contract/openrouter-contract.ts";
+import type { ConnectStartInput } from "../../src/core/contract/openrouter-contract.ts";
 import { call, parsedBody, parsedFrom, post, put } from "./calls.ts";
-import { RESTORING, type Restoring, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import {
   AI_SAVE_DEADLINE_MS,
   AI_VERIFY_DEADLINE_MS,
@@ -84,11 +87,12 @@ export async function startConnect(input: Readonly<ConnectStartInput>): Promise<
     json: input,
   });
 
-  if (response.status === 201)
+  if (response.status === 201) {
     return {
       kind: "started",
       authorizationUrl: (await parsedBody(response, ConnectStartResponseSchema)).authorizationUrl,
     };
+  }
 
   if (response.status === 409) return { kind: "stale" };
 

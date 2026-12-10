@@ -1,4 +1,5 @@
-import { type Browser, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import { IMPORT } from "../web/src/import-text.ts";
 import { INDEX_PAGE } from "../web/src/index-text.ts";

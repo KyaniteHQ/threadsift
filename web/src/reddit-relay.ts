@@ -1,11 +1,10 @@
 import {
-  type Posted,
   RELAY_PRESENCE_MS,
   RELAY_RESULT_MS,
-  type RedditConnectState,
   relayRequest,
   replyTo,
 } from "../../src/core/contract/reddit-relay-contract.ts";
+import type { Posted, RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
 
 export function askExtension(): Promise<RedditConnectState | null> {
   const id = crypto.randomUUID();

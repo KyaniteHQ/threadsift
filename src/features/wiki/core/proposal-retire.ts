@@ -11,7 +11,7 @@ import {
   proposals,
 } from "../../../core/kernel/schema.ts";
 
-export function retiredAbout(db: Database, itemId: number): readonly BatchItem<"sqlite">[] {
+export function retiredAbout(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
   const topic = sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
 
   return [

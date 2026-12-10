@@ -31,9 +31,9 @@ export const SKIP_REASONS = ["noLink", "tooLong"] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
 export interface ImportList {
-  readonly links: readonly string[];
-  readonly rows: readonly (readonly LineRange[])[];
-  readonly skipped: Readonly<Record<SkipReason, readonly SkippedEntry[]>>;
+  readonly links: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<ReadonlyArray<LineRange>>;
+  readonly skipped: Readonly<Record<SkipReason, ReadonlyArray<SkippedEntry>>>;
 }
 
 type BatchRequest = z.input<typeof BatchRequestSchema>;
@@ -71,7 +71,7 @@ interface Entry {
 
 interface CsvRecord {
   readonly lines: LineRange;
-  readonly cells: readonly string[];
+  readonly cells: ReadonlyArray<string>;
 }
 
 const encoder = new TextEncoder();
@@ -81,7 +81,7 @@ function bytesOf(value: Readonly<ImportRequest> | Readonly<{ url: string }>): nu
 }
 
 function importRequest(
-  links: readonly string[],
+  links: ReadonlyArray<string>,
   name: string,
   cursor: number,
   previous: SavedCursor | null,
@@ -113,7 +113,7 @@ function fitsAlone(link: string): boolean {
 }
 
 function* csvRecords(text: string): Generator<CsvRecord> {
-  let cells: string[] = [];
+  let cells: Array<string> = [];
   let position = 0;
   let line = 1;
   let startLine = 1;
@@ -170,7 +170,7 @@ function* lineEntries(text: string): Generator<Entry> {
   }
 }
 
-function isFilled(cells: readonly string[]): boolean {
+function isFilled(cells: ReadonlyArray<string>): boolean {
   return cells.some((cell) => cell.trim() !== "");
 }
 
@@ -213,9 +213,9 @@ function verdictOf(address: URL | null): Verdict {
 }
 
 export function parseImportList(text: string): ImportList {
-  const rows = new Map<string, LineRange[]>();
+  const rows = new Map<string, Array<LineRange>>();
 
-  const skipped: Record<SkipReason, SkippedEntry[]> = { noLink: [], tooLong: [] };
+  const skipped: Record<SkipReason, Array<SkippedEntry>> = { noLink: [], tooLong: [] };
 
   for (const entry of entriesOf(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text)) {
     const verdict = verdictOf(entry.address);
@@ -236,7 +236,7 @@ export function parseImportList(text: string): ImportList {
   return { links: [...rows.keys()], rows: [...rows.values()], skipped };
 }
 
-export async function importNameOf(links: readonly string[]): Promise<string> {
+export async function importNameOf(links: ReadonlyArray<string>): Promise<string> {
   const bytes = encoder.encode(links.join("\n"));
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 
@@ -256,7 +256,7 @@ export function resumeOf(cursor: string | null, total: number): Resume {
 }
 
 export function nextBatch(
-  links: readonly string[],
+  links: ReadonlyArray<string>,
   from: number,
   name: string,
   previous: SavedCursor | null,

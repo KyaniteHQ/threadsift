@@ -3,7 +3,8 @@ import { after, before, describe, it } from "node:test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
-import { Instance, type Json, SECRET_KEY } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { commentCount } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
@@ -43,7 +44,7 @@ interface Refusal {
 
 const body = (content: Json): Json => ({ url: LINK, content });
 
-const REFUSALS: readonly Refusal[] = [
+const REFUSALS: ReadonlyArray<Refusal> = [
   {
     name: "a page",
     body: { url: LINK, page: { markdown: "A page of text.", title: "A page" } },
@@ -202,7 +203,7 @@ describe("an X post sent with a Paste is refused with its own reason, and nothin
 
     const itemId = itemIdOf(SHORTENED);
     const stored = commentCount(instance, itemId);
-    const shorter = thread([reply(1000000000000000041n, SHORTENED)], { id: SHORTENED });
+    const shorter = thread([reply(1_000_000_000_000_000_041n, SHORTENED)], { id: SHORTENED });
 
     assert.ok(stored > shorter.replies.length);
     assert.match(

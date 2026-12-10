@@ -22,7 +22,7 @@ export const gapRows = (instance: Instance) =>
     "select id, topic_id, state, reason from proposals join overview_gap_proposals on proposal_id = id order by id",
   );
 
-export const gapTopics = (instance: Instance): readonly string[] =>
+export const gapTopics = (instance: Instance): ReadonlyArray<string> =>
   instance.database
     .rows(
       z.object({ name: z.string() }),
@@ -39,7 +39,7 @@ export function proposeGap(instance: Instance, topic: string, state = "open"): n
   );
 }
 
-export function pasteInto(instance: Instance, topic: string, slugs: readonly string[]) {
+export function pasteInto(instance: Instance, topic: string, slugs: ReadonlyArray<string>) {
   return pasteInOrder(
     instance,
     slugs.map((slug) => [slug, { title: slug, topic }] as const),
@@ -48,9 +48,9 @@ export function pasteInto(instance: Instance, topic: string, slugs: readonly str
 
 export async function pasteTopics(
   instance: Instance,
-  topics: Readonly<Record<string, readonly string[]>>,
-): Promise<Readonly<Record<string, readonly number[]>>> {
-  const made: Record<string, readonly number[]> = {};
+  topics: Readonly<Record<string, ReadonlyArray<string>>>,
+): Promise<Readonly<Record<string, ReadonlyArray<number>>>> {
+  const made: Record<string, ReadonlyArray<number>> = {};
 
   await inOrder(Object.entries(topics), async ([topic, slugs]) => {
     made[topic] = await pasteInto(instance, topic, slugs);
@@ -61,7 +61,7 @@ export async function pasteTopics(
 
 export function addTopics(
   instance: Instance,
-  topics: readonly Readonly<{ id: number; name: string; items: number; from: number }>[],
+  topics: ReadonlyArray<Readonly<{ id: number; name: string; items: number; from: number }>>,
 ): void {
   topics.forEach(({ id, name, items, from }) => {
     instance.database.exec("insert into topics (id, name, key) values (?, ?, ?)", id, name, name);
@@ -76,7 +76,11 @@ export function storePage(
     builtFrom,
     overview = "An overview.",
     failure = null,
-  }: Readonly<{ builtFrom: "all" | readonly number[]; failure?: string | null; overview?: string }>,
+  }: Readonly<{
+    builtFrom: "all" | ReadonlyArray<number>;
+    failure?: string | null;
+    overview?: string;
+  }>,
 ): void {
   const only = builtFrom === "all" ? "" : `and digests.item_id in (${builtFrom.join(", ")})`;
 
@@ -145,11 +149,11 @@ export const failureOf = (instance: Instance, topic: string): string | null | un
     topic,
   )[0]?.failure;
 
-export function gapsOf(page: Readonly<ProposalPage>): readonly OverviewGapProposal[] {
+export function gapsOf(page: Readonly<ProposalPage>): ReadonlyArray<OverviewGapProposal> {
   return page.proposals.filter((row) => row.kind === "overview-gap");
 }
 
-export function sole(gaps: readonly OverviewGapProposal[]): OverviewGapProposal {
+export function sole(gaps: ReadonlyArray<OverviewGapProposal>): OverviewGapProposal {
   const [first, ...rest] = gaps;
 
   assert.ok(first !== undefined && rest.length === 0, "one overview-gap row is listed");

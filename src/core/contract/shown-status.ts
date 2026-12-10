@@ -1,13 +1,11 @@
 import { z } from "zod";
 
-import { DigestFailureSchema, type DigestFailure } from "./digest-failure.ts";
-import {
-  type DigestOutcome,
-  FAILURE_REASONS,
-  type FailureReason,
-  type ItemStatus,
-} from "./item-contract.ts";
-import { type XReadNote, XFetchRetryNoteSchema, isXFetchRetryNote } from "./x-read-note.ts";
+import { DigestFailureSchema } from "./digest-failure.ts";
+import type { DigestFailure } from "./digest-failure.ts";
+import { FAILURE_REASONS } from "./item-contract.ts";
+import type { DigestOutcome, FailureReason, ItemStatus } from "./item-contract.ts";
+import { XFetchRetryNoteSchema, isXFetchRetryNote } from "./x-read-note.ts";
+import type { XReadNote } from "./x-read-note.ts";
 
 const NO_DIGEST_ACTIVITY = { digestOutcome: z.literal("none"), digestFailure: z.null() };
 
@@ -100,7 +98,7 @@ export function shownStatus({
   if (status === "processing") return { status, reason: null, retry: null, ...digest };
 
   if (digest.digestOutcome !== "failed") {
-    if (isXFetchRetryNote(xNote) && (!digestSource || xNote === "bot-timed-out"))
+    if (isXFetchRetryNote(xNote) && (!digestSource || xNote === "bot-timed-out")) {
       return {
         status,
         reason: null,
@@ -109,6 +107,7 @@ export function shownStatus({
         digestOutcome: "none",
         digestFailure: null,
       };
+    }
     return { status, reason: null, retry: null, digestOutcome: "none", digestFailure: null };
   }
 

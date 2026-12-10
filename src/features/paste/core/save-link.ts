@@ -4,16 +4,12 @@ import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { aliasedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Refused } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
+import { tokenIdOf } from "../../access/core/caller.ts";
+import type { Caller } from "../../access/core/caller.ts";
 import { resolveShortLink } from "../../fetch/core/fetch-link.ts";
 import { refusedHost } from "../../item/core/admission.ts";
-import {
-  type Existing,
-  type Saved,
-  type ShortLinkPaste,
-  saveLinked,
-  saveResolution,
-} from "./item-save.ts";
+import { saveLinked, saveResolution } from "./item-save.ts";
+import type { Existing, Saved, ShortLinkPaste } from "./item-save.ts";
 
 export type SaveResult = Saved | Refused;
 

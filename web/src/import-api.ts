@@ -1,12 +1,11 @@
 import { BatchInvalidSchema, BatchResponseSchema } from "../../src/core/contract/batch-wire.ts";
-import {
-  type BatchImportState,
-  BatchImportStateSchema,
-} from "../../src/core/contract/import-contract.ts";
+import { BatchImportStateSchema } from "../../src/core/contract/import-contract.ts";
+import type { BatchImportState } from "../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "./calls.ts";
 import type { BatchRefusal, Fault } from "./import-run.ts";
-import { RESTORING, type Restoring, isRestoring, unlessRestoring } from "./unavailable.ts";
+import { RESTORING, isRestoring, unlessRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import { IMPORT_BATCH_DEADLINE_MS } from "./write-deadlines.ts";
 
 export interface Counts {
@@ -31,7 +30,7 @@ export function readImportState(
   return parsedOrNull("GET", `/api/imports/${name}`, BatchImportStateSchema, 404, { signal });
 }
 
-function countsOf(outcomes: readonly (keyof Counts)[]): Counts {
+function countsOf(outcomes: ReadonlyArray<keyof Counts>): Counts {
   const tally = { added: 0, known: 0, refused: 0 };
 
   for (const outcome of outcomes) {

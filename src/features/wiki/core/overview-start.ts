@@ -1,11 +1,13 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { refusedByGuard } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { digests, items } from "../../../core/kernel/schema.ts";
 import { hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
 import { openingOverview } from "./topic-departure.ts";
@@ -46,7 +48,7 @@ export async function startOverview(
   {
     when = sql`1`,
     after = [],
-  }: Readonly<{ when?: Readonly<SQLWrapper>; after?: readonly BatchItem<"sqlite">[] }> = {},
+  }: Readonly<{ when?: Readonly<SQLWrapper>; after?: ReadonlyArray<BatchItem<"sqlite">> }> = {},
 ): Promise<OverviewStart> {
   const { db } = ports;
 

@@ -1,7 +1,9 @@
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
-import { type ThreadRefusal, refuse, refusing } from "../../../core/contract/thread-refusal.ts";
+import { refuse, refusing } from "../../../core/contract/thread-refusal.ts";
+import type { ThreadRefusal } from "../../../core/contract/thread-refusal.ts";
 import { isPlainCodeDrop } from "./comment-filter.ts";
-import { type ThreadNode, moreNode, rowFits } from "./thread-rows.ts";
+import { moreNode, rowFits } from "./thread-rows.ts";
+import type { ThreadNode } from "./thread-rows.ts";
 
 export interface ParsedThread {
   readonly title: string;
@@ -12,7 +14,7 @@ export interface ParsedThread {
   readonly reported: number | null;
   readonly linkedUrl: string | null;
   readonly postLink: string | null;
-  readonly nodes: readonly ThreadNode[];
+  readonly nodes: ReadonlyArray<ThreadNode>;
 }
 
 export type ThreadParse =
@@ -78,8 +80,8 @@ function nodeOf(
 }
 
 export function threadNodesOf(
-  entries: readonly NodeEntry[],
+  entries: ReadonlyArray<NodeEntry>,
   named: (id: string) => string,
-): readonly ThreadNode[] {
+): ReadonlyArray<ThreadNode> {
   return entries.map((entry, position) => nodeOf(entry, position, named));
 }

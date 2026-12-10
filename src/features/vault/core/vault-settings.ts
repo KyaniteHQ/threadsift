@@ -1,16 +1,17 @@
 import { eq, isNotNull, sql } from "drizzle-orm";
 
-import {
-  VAULT_DEADLINE_MS,
-  type VaultInput,
-  type VaultRefusal,
-  type VaultView,
-  type VaultVerifyInput,
+import { VAULT_DEADLINE_MS } from "../../../core/contract/vault-contract.ts";
+import type {
+  VaultInput,
+  VaultRefusal,
+  VaultView,
+  VaultVerifyInput,
 } from "../../../core/contract/vault-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { SEALED_AS, type Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import {
   mirrorFiles,
@@ -46,7 +47,7 @@ export async function readVaultSettings({
   const target = await readTarget(db);
   const secretReady = secrets !== null;
   const folderAvailable = vaultFolder !== null;
-  if (target?.mode === "folder" && folderAvailable)
+  if (target?.mode === "folder" && folderAvailable) {
     return {
       mode: "folder",
       folderAvailable: true,
@@ -54,6 +55,7 @@ export async function readVaultSettings({
       conflicts: await folderConflicts(db),
       secretReady,
     };
+  }
 
   const github = target?.mode === "github" ? target : null;
   const opened =
@@ -148,8 +150,9 @@ async function savedToken(
     saved?.mode !== "github" ||
     saved.repository !== input.repository ||
     saved.branch !== input.branch
-  )
+  ) {
     return null;
+  }
   return (await secrets.open(saved.sealedToken, SEALED_AS.vaultToken)) ?? "unreadable";
 }
 

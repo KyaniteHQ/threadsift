@@ -4,7 +4,6 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { dueIds, claimNextDue } from "../src/core/compose/jobs.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import {
-  type BotLibrary,
   answerOf,
   picksFor,
   relatedLibrary,
@@ -13,6 +12,7 @@ import {
   unblock,
   pickedFor,
 } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { applied, sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { insertedTask, jobRow, taskRow } from "./bot-task-rows.ts";
@@ -89,7 +89,7 @@ describe("the sweep fails an unclaimed task and leaves an answer and an owned ta
 
   const state = (id: number) => taskRow(instance, id).state;
 
-  const sweptAfterDeadline = (ids: readonly number[], ageMs: number) =>
+  const sweptAfterDeadline = (ids: ReadonlyArray<number>, ageMs: number) =>
     sweptWith(instance, (now) => {
       instance.database.exec(
         `update ai_tasks set deadline = ? where id in (${ids.map(() => "?").join(", ")})`,

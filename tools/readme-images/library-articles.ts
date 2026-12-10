@@ -1,6 +1,6 @@
 import type { SeedHighlight, SeedItem } from "./seed-types.ts";
 
-export const ARTICLE_ITEMS: readonly SeedItem[] = [
+export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   {
     key: "backups",
     accent: "teal",
@@ -141,7 +141,7 @@ export const ARTICLE_ITEMS: readonly SeedItem[] = [
   },
 ];
 
-export const HIGHLIGHTS: readonly SeedHighlight[] = [
+export const HIGHLIGHTS: ReadonlyArray<SeedHighlight> = [
   { key: "stabilizers", exact: "Most rattle comes from a wire that is only half seated." },
   { key: "backups", exact: "In eight months it found two things" },
 ];

@@ -55,8 +55,8 @@ function byItemsThenId(first: Readonly<Candidate>, second: Readonly<Candidate>):
   return second.items - first.items || first.id - second.id;
 }
 
-function byLooseKey(tags: readonly Readonly<Candidate>[]) {
-  const groups = new Map<string, Candidate[]>();
+function byLooseKey(tags: ReadonlyArray<Readonly<Candidate>>) {
+  const groups = new Map<string, Array<Candidate>>();
 
   for (const tag of tags.toSorted(byItemsThenId)) {
     const loose = looseKey(tag.key);
@@ -72,7 +72,7 @@ function byLooseKey(tags: readonly Readonly<Candidate>[]) {
   return groups;
 }
 
-function* sameKeyPairs(groups: Readonly<ReadonlyMap<string, readonly Readonly<Candidate>[]>>) {
+function* sameKeyPairs(groups: Readonly<ReadonlyMap<string, ReadonlyArray<Readonly<Candidate>>>>) {
   for (const group of groups.values()) {
     for (const [index, first] of group.entries()) {
       for (const second of group.slice(index + 1)) yield orderedPair(first, second);
@@ -81,8 +81,8 @@ function* sameKeyPairs(groups: Readonly<ReadonlyMap<string, readonly Readonly<Ca
 }
 
 function* initialismPairs(
-  tags: readonly Readonly<Candidate>[],
-  groups: Readonly<ReadonlyMap<string, readonly Readonly<Candidate>[]>>,
+  tags: ReadonlyArray<Readonly<Candidate>>,
+  groups: Readonly<ReadonlyMap<string, ReadonlyArray<Readonly<Candidate>>>>,
 ) {
   for (const tag of tags) {
     const letters = initialism(tag.key);
@@ -100,9 +100,9 @@ function byWeightThenIds(first: Readonly<CandidatePair>, second: Readonly<Candid
 }
 
 export function candidatePairs(
-  tags: readonly Readonly<Candidate>[],
+  tags: ReadonlyArray<Readonly<Candidate>>,
   known: Readonly<ReadonlySet<string>>,
-): readonly CandidatePair[] {
+): ReadonlyArray<CandidatePair> {
   const used = tags.filter(({ items }) => items > 0);
   const groups = byLooseKey(used);
   const found = new Map<string, CandidatePair>();
@@ -116,9 +116,11 @@ export function candidatePairs(
   return [...found.values()].toSorted(byWeightThenIds);
 }
 
-export function disjointPairs(pairs: readonly Readonly<CandidatePair>[]): readonly CandidatePair[] {
+export function disjointPairs(
+  pairs: ReadonlyArray<Readonly<CandidatePair>>,
+): ReadonlyArray<CandidatePair> {
   const taken = new Set<number>();
-  const chosen: CandidatePair[] = [];
+  const chosen: Array<CandidatePair> = [];
 
   for (const pair of pairs) {
     if (chosen.length < MERGE_PAIRS_PER_RUN && !taken.has(pair.low) && !taken.has(pair.high)) {

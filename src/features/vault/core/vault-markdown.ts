@@ -1,9 +1,6 @@
 import { collapsed } from "../../../core/contract/format.ts";
-import {
-  citationId,
-  overviewTokens,
-  type Overview,
-} from "../../../core/contract/topic-overview-contract.ts";
+import { citationId, overviewTokens } from "../../../core/contract/topic-overview-contract.ts";
+import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
 import { joinNoteParts, plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
@@ -27,7 +24,7 @@ interface ItemLinks {
   readonly topicId: number | null;
   readonly item: Readonly<{
     digestTopic: string | null;
-    related: readonly Readonly<{ id: number; title: string | null; reason: string }>[];
+    related: ReadonlyArray<Readonly<{ id: number; title: string | null; reason: string }>>;
   }>;
 }
 
@@ -72,7 +69,7 @@ export function topicWikiHeader(
 export const WIKI_PAGE_ROWS = 500;
 
 export async function* linesOf<Row, Cursor>(
-  read: (cursor: Cursor | null) => PromiseLike<readonly Row[]>,
+  read: (cursor: Cursor | null) => PromiseLike<ReadonlyArray<Row>>,
   line: (row: Row) => string,
   after: (row: Row) => Cursor,
   heading?: string,

@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, and, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
@@ -7,24 +8,20 @@ import {
   IMAGE_STEM,
   ITEM_FILES_ROOT,
   POST_TEXT_STEM,
-  type StoreRoot,
   isOwnerId,
   storePrefixText,
 } from "../contract/file-keys.ts";
-import {
-  ITEM_JOB_KINDS,
-  type JobKind,
-  type JobState,
-  type UnownedJobKind,
-  type WaitReason,
-} from "../contract/job-contract.ts";
+import type { StoreRoot } from "../contract/file-keys.ts";
+import { ITEM_JOB_KINDS } from "../contract/job-contract.ts";
+import type { JobKind, JobState, UnownedJobKind, WaitReason } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { logFailure } from "./failure-log.ts";
 import { guardedWrites, unlessRefused } from "./guards.ts";
 import type { JobPorts } from "./job-outcome.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { literal } from "./schema-checks.ts";
-import { type JobRow, type exportRuns, items, jobs, type restoreRuns } from "./schema.ts";
+import { items, jobs } from "./schema.ts";
+import type { JobRow, exportRuns, restoreRuns } from "./schema.ts";
 
 interface AttemptColumns {
   readonly itemId: SQLWrapper;
@@ -56,7 +53,7 @@ export function hasOpenJob(kind?: JobKind, itemId: Readonly<SQLWrapper> = sql`${
 }
 
 export function openJobsOfKinds(
-  kinds: readonly JobKind[],
+  kinds: ReadonlyArray<JobKind>,
   itemId: Readonly<SQLWrapper> = sql`${items.id}`,
 ) {
   return sql`(select 1 from ${jobs} as open_jobs where ${openJobs.itemId} = ${itemId} and ${jobOpen(openJobs.state)} and ${openJobs.kind} in (${sql.join(
@@ -70,7 +67,7 @@ export function holding(job: Readonly<Pick<JobRow, "id" | "attempts" | "attemptG
 }
 
 export type OpeningWrite = BatchItem<"sqlite"> & {
-  readonly _: { readonly result: readonly Readonly<{ id: number }>[] };
+  readonly _: { readonly result: ReadonlyArray<Readonly<{ id: number }>> };
 };
 
 const OpenedSchema = z.array(z.object({ id: z.number().int() }));
@@ -83,11 +80,11 @@ export function guardedOpenings(
     opening: openings,
     after = [],
   }: Readonly<{
-    before: readonly BatchItem<"sqlite">[];
-    opening: readonly OpeningWrite[];
-    after?: readonly BatchItem<"sqlite">[];
+    before: ReadonlyArray<BatchItem<"sqlite">>;
+    opening: ReadonlyArray<OpeningWrite>;
+    after?: ReadonlyArray<BatchItem<"sqlite">>;
   }>,
-): Promise<readonly Readonly<{ id: number }>[] | null> {
+): Promise<ReadonlyArray<Readonly<{ id: number }>> | null> {
   return unlessRefused(async () => {
     const [, ...results] = await db.batch(
       guardedWrites(db, condition, [...before, ...openings, ...after]),
@@ -97,7 +94,7 @@ export function guardedOpenings(
   });
 }
 
-export function openedRows(results: readonly unknown[], first: number, count: number) {
+export function openedRows(results: ReadonlyArray<unknown>, first: number, count: number) {
   return results.slice(first, first + count).flatMap((opened) => OpenedSchema.parse(opened));
 }
 
@@ -235,7 +232,7 @@ export function openingUnowned(
 
 export async function enqueueQuietly(
   ports: Pick<JobPorts, "jobs">,
-  jobIds: readonly number[],
+  jobIds: ReadonlyArray<number>,
   delayMs: number,
 ): Promise<void> {
   if (jobIds.length === 0) return;
@@ -249,7 +246,7 @@ export async function enqueueQuietly(
 
 export function enqueueRows(
   ports: Readonly<Pick<JobPorts, "jobs">>,
-  rows: readonly Readonly<{ id: number }>[],
+  rows: ReadonlyArray<Readonly<{ id: number }>>,
 ): Promise<void> {
   return enqueueQuietly(
     ports,

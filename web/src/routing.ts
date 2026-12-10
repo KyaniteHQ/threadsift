@@ -1,5 +1,4 @@
 import {
-  type MouseEvent,
   addTransitionType,
   startTransition,
   useCallback,
@@ -8,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { MouseEvent } from "react";
 import { z } from "zod";
 
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";

@@ -1,16 +1,12 @@
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { useDemoMode } from "./database-context.ts";
-import {
-  type HighlightsApi,
-  type Failure,
-  HighlightsContext,
-  PanelContext,
-  useSpanIndex,
-} from "./highlights-context.ts";
+import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
+import type { HighlightsApi, Failure } from "./highlights-context.ts";
 import { dropHighlight, keepHighlight } from "./keeping-api.ts";
 import {
   KEEP_FAILED,

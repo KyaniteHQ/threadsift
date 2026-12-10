@@ -1,8 +1,10 @@
-import { type RefObject, useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { Alert } from "./Alert.tsx";
-import { CLOSED, type DeleteEvent, type DeleteFlow, reduceDelete } from "./delete-flow.ts";
+import { CLOSED, reduceDelete } from "./delete-flow.ts";
+import type { DeleteEvent, DeleteFlow } from "./delete-flow.ts";
 import { Icon } from "./Icon.tsx";
 import {
   CANCEL_LABEL,

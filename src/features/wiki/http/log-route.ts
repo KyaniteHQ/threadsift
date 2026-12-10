@@ -1,8 +1,10 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "zod";
 
 import { byteSize } from "../../../core/contract/format.ts";
-import { LOG_ACTIONS, type LogAction } from "../../../core/contract/log-actions.ts";
+import { LOG_ACTIONS } from "../../../core/contract/log-actions.ts";
+import type { LogAction } from "../../../core/contract/log-actions.ts";
 import { LogPageSchema } from "../../../core/contract/log-contract.ts";
 import { PAGE_SIZE, parseNumberCursor } from "../../../core/contract/paging.ts";
 import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";

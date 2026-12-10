@@ -1,29 +1,17 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
-import {
-  type ThreadRefusal,
-  checkedMetadata,
-  checkedText,
-  refuse,
-} from "../../../core/contract/thread-refusal.ts";
-import {
-  type XReply,
-  type XThreadValue,
-  XBotThreadSchema,
-  XThreadSchema,
-} from "../../../core/contract/x-wire.ts";
+import { checkedMetadata, checkedText, refuse } from "../../../core/contract/thread-refusal.ts";
+import type { ThreadRefusal } from "../../../core/contract/thread-refusal.ts";
+import { XBotThreadSchema, XThreadSchema } from "../../../core/contract/x-wire.ts";
+import type { XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
 import { fieldNamesOf, issueCodesOf } from "../../../core/contract/zod-reasons.ts";
 import type { StoredParse } from "../../thread/core/stored-thread.ts";
-import {
-  type NodeEntry,
-  type ParsedThread,
-  type ThreadParse,
-  parsing,
-  threadNodesOf,
-} from "../../thread/core/thread-parse.ts";
+import { parsing, threadNodesOf } from "../../thread/core/thread-parse.ts";
+import type { NodeEntry, ParsedThread, ThreadParse } from "../../thread/core/thread-parse.ts";
 import { authorSources } from "./x-author-sources.ts";
-import { type JoinedPost, joinedPost, postTitle } from "./x-joined-post.ts";
+import { joinedPost, postTitle } from "./x-joined-post.ts";
+import type { JoinedPost } from "./x-joined-post.ts";
 import { order } from "./x-reply-order.ts";
 
 const NOT_READABLE = "the content is not readable JSON";
@@ -34,7 +22,7 @@ interface Placed {
   readonly depth: number;
 }
 
-function checkedReplies(postId: string, replies: readonly XReply[]): void {
+function checkedReplies(postId: string, replies: ReadonlyArray<XReply>): void {
   const ids = new Set<string>([postId]);
 
   for (const { id, parentId, author, text } of replies) {
@@ -52,7 +40,7 @@ function checkedReplies(postId: string, replies: readonly XReply[]): void {
   }
 }
 
-function checkedQuoted({ id, quoted }: XThreadValue["post"], replies: readonly XReply[]) {
+function checkedQuoted({ id, quoted }: XThreadValue["post"], replies: ReadonlyArray<XReply>) {
   const ids = new Set<string>([id, ...replies.map((reply) => reply.id)]);
   let above = BigInt(id);
 
@@ -80,8 +68,10 @@ function replyBefore(first: Readonly<XReply>, second: Readonly<XReply>): number 
   return order(timeOf(first), timeOf(second)) || order(BigInt(first.id), BigInt(second.id));
 }
 
-function childrenByParent(replies: readonly XReply[]): ReadonlyMap<string, readonly XReply[]> {
-  const children = new Map<string, XReply[]>();
+function childrenByParent(
+  replies: ReadonlyArray<XReply>,
+): ReadonlyMap<string, ReadonlyArray<XReply>> {
+  const children = new Map<string, Array<XReply>>();
 
   for (const reply of replies.toSorted(replyBefore)) {
     const siblings = children.get(reply.parentId) ?? [];
@@ -94,16 +84,16 @@ function childrenByParent(replies: readonly XReply[]): ReadonlyMap<string, reado
 }
 
 function placed(
-  children: readonly XReply[] | undefined,
+  children: ReadonlyArray<XReply> | undefined,
   parentId: string | null,
   depth: number,
-): Placed[] {
+): Array<Placed> {
   return (children ?? []).map((reply) => ({ reply, parentId, depth })).toReversed();
 }
 
-function walk(postId: string, replies: readonly XReply[]): readonly Placed[] {
+function walk(postId: string, replies: ReadonlyArray<XReply>): ReadonlyArray<Placed> {
   const children = childrenByParent(replies);
-  const walked: Placed[] = [];
+  const walked: Array<Placed> = [];
   const known = new Set([postId, ...replies.map(({ id }) => id)]);
   const stack = [...children]
     .filter(([parent]) => !known.has(parent))
@@ -142,7 +132,10 @@ function entryOf({ reply, parentId, depth }: Readonly<Placed>): NodeEntry {
   };
 }
 
-function entriesOf(walked: readonly Placed[], reported: number | null): readonly NodeEntry[] {
+function entriesOf(
+  walked: ReadonlyArray<Placed>,
+  reported: number | null,
+): ReadonlyArray<NodeEntry> {
   const entries = walked.map((step) => entryOf(step));
   const missing = reported === null ? entries.length > 0 : reported > entries.length;
 

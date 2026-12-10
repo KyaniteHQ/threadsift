@@ -141,7 +141,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
   const conflictLines = async () =>
     (await lines(instance)).filter((line) => line.startsWith("vault-file-conflict"));
 
-  const absent = (paths: readonly string[]) => paths.filter((path) => !existsSync(at(path)));
+  const absent = (paths: ReadonlyArray<string>) => paths.filter((path) => !existsSync(at(path)));
 
   const connectedToFolder = async () => {
     mkdirSync(at(`Threadsift/items/${String(conflicted)}`), { recursive: true });

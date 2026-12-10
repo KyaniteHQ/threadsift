@@ -77,7 +77,7 @@ export function Sidebar({
   hasRows: boolean;
   save: (target: SaveTarget) => Promise<SaveOutcome>;
   focusOnMount: boolean;
-  items: readonly Item[];
+  items: ReadonlyArray<Item>;
   queue: PasteQueue;
   open: (id: number) => void;
 }>) {

@@ -26,8 +26,9 @@ export async function libraryReader(dataDir: string) {
 
       const storedText = await postTextOf(files, itemId, item);
 
-      if (item.postTextKey !== null && storedText === null)
+      if (item.postTextKey !== null && storedText === null) {
         return { kind: "unavailable", reason: "post-text-unreadable" } as const;
+      }
       const text =
         item.postTextKey === null || storedText === null ? storedText : cutDigestInput(storedText);
       const hop =
@@ -36,8 +37,9 @@ export async function libraryReader(dataDir: string) {
           : (await readLinkedPage({ db, pages, secrets, network: nodeNetwork }, item.linkedUrl))
               .page;
 
-      if (hop === null && !item.hasContent)
+      if (hop === null && !item.hasContent) {
         return { kind: "unavailable", reason: "no-digest-content" } as const;
+      }
       const prompt = await modelInput(db, item, text, await readCatalog(db), hop);
 
       return prompt.kind === "ready"

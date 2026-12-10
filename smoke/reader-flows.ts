@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { ReadStateRequestSchema } from "../src/core/contract/item-route-wire.ts";
 import { OP_LABEL, READER_STALE, RELATED } from "../web/src/reader-text.ts";
@@ -145,7 +146,7 @@ export async function retryStaleReader(page: Page): Promise<void> {
   await expect(reader).toContainText(FIRST_COPY);
 
   const detail = (url: URL) => url.pathname === `/api/items/${String(id)}`;
-  const reads: string[] = [];
+  const reads: Array<string> = [];
 
   page.on("request", (request) => {
     if (request.method() === "GET" && detail(new URL(request.url()))) reads.push(request.url());
@@ -202,7 +203,7 @@ export async function markReadTwice(page: Page): Promise<void> {
 
   await page.route(listReads, holdListRead);
 
-  const sent: string[] = [];
+  const sent: Array<string> = [];
   const answered = () =>
     page.waitForResponse(
       (response) =>

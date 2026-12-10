@@ -1,4 +1,5 @@
-import { type LookupAddress, lookup } from "node:dns";
+import { lookup } from "node:dns";
+import type { LookupAddress } from "node:dns";
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -6,12 +7,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 
 import { errorClassOf, report } from "../../core/kernel/failure-log.ts";
-import { type Fetcher, type LoadedFetcher, isFetcher } from "../../core/kernel/fetcher.ts";
+import { isFetcher } from "../../core/kernel/fetcher.ts";
+import type { Fetcher, LoadedFetcher } from "../../core/kernel/fetcher.ts";
 import { NetworkFailure } from "../../core/kernel/network.ts";
 import { assertPublicHost, publicAddressesOf } from "../../core/kernel/public-host.ts";
 import { ownAddresses } from "./network.ts";
 
-function lookedUp(hostname: string, signal: AbortSignal): Promise<readonly LookupAddress[] | null> {
+function lookedUp(
+  hostname: string,
+  signal: AbortSignal,
+): Promise<ReadonlyArray<LookupAddress> | null> {
   return new Promise((resolve) => {
     const abandon = () => {
       resolve(null);
@@ -27,8 +32,8 @@ function lookedUp(hostname: string, signal: AbortSignal): Promise<readonly Looku
 }
 
 async function assertHostIsPublic(url: string, signal: AbortSignal): Promise<void> {
-  let own: readonly string[] | undefined;
-  const interfaces = (): readonly string[] => (own ??= ownAddresses());
+  let own: ReadonlyArray<string> | undefined;
+  const interfaces = (): ReadonlyArray<string> => (own ??= ownAddresses());
   assertPublicHost(url, interfaces);
 
   const hostname = new URL(url).hostname.replaceAll(/^\[|\]$/gu, "");
@@ -135,7 +140,9 @@ async function importedFetcher({ module, path }: Readonly<Entry>): Promise<Loade
   };
 }
 
-async function importedInOrder(entries: readonly Entry[]): Promise<readonly LoadedFetcher[]> {
+async function importedInOrder(
+  entries: ReadonlyArray<Entry>,
+): Promise<ReadonlyArray<LoadedFetcher>> {
   const [first, ...rest] = entries;
 
   if (first === undefined) return [];
@@ -143,7 +150,7 @@ async function importedInOrder(entries: readonly Entry[]): Promise<readonly Load
   return [await importedFetcher(first), ...(await importedInOrder(rest))];
 }
 
-function withoutRepeats(entries: readonly Entry[]): readonly Entry[] {
+function withoutRepeats(entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> {
   const seen = new Set<string>();
 
   for (const { module, path } of entries) {
@@ -155,7 +162,7 @@ function withoutRepeats(entries: readonly Entry[]): readonly Entry[] {
   return entries;
 }
 
-async function resolved(modules: readonly string[]): Promise<readonly Entry[]> {
+async function resolved(modules: ReadonlyArray<string>): Promise<ReadonlyArray<Entry>> {
   const entries = await Promise.all(
     modules.map(async (module) => {
       const specified = await atStage(module, "specifier", () => pathOf(module));
@@ -167,7 +174,9 @@ async function resolved(modules: readonly string[]): Promise<readonly Entry[]> {
   return withoutRepeats(entries);
 }
 
-export async function loadFetchers(list: string | undefined): Promise<readonly LoadedFetcher[]> {
+export async function loadFetchers(
+  list: string | undefined,
+): Promise<ReadonlyArray<LoadedFetcher>> {
   if (list === undefined || list.trim() === "") return [];
 
   const entries = await resolved(list.split(",").map((module) => module.trim()));

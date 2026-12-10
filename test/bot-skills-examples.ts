@@ -8,7 +8,8 @@ import {
   parseXThreadValue,
   readXBotThreadValue,
 } from "../src/features/x/core/x-thread.ts";
-import { type JsonValue, JsonSchema } from "./bot-skills-fields.ts";
+import { JsonSchema } from "./bot-skills-fields.ts";
+import type { JsonValue } from "./bot-skills-fields.ts";
 import { SKILL_PATH, botFile, fencesOf } from "./bot-skills-reader.ts";
 
 const EXAMPLE_POST_ID = "1000000000000000001";

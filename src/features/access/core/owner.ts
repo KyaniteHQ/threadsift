@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
-import { OWNER_KEY_PATTERN, type SetupCodeStatus } from "../../../core/contract/access-contract.ts";
+import { OWNER_KEY_PATTERN } from "../../../core/contract/access-contract.ts";
+import type { SetupCodeStatus } from "../../../core/contract/access-contract.ts";
 import { digestMatches } from "../../../core/contract/encoding.ts";
 import {
   SETUP_CODE_MIN,
@@ -16,8 +17,10 @@ import {
   items,
   owner,
 } from "../../../core/kernel/schema.ts";
-import { type Refused, refused } from "./access-refusal.ts";
-import { type StartedSession, prepareSession, sessionWrites } from "./sessions.ts";
+import { refused } from "./access-refusal.ts";
+import type { Refused } from "./access-refusal.ts";
+import { prepareSession, sessionWrites } from "./sessions.ts";
+import type { StartedSession } from "./sessions.ts";
 
 export type SetupRefusal = Refused<
   "owner-exists" | "setup-missing" | "setup-short" | "wrong-setup-code"

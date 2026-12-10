@@ -16,7 +16,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 describe("the script opens, answers and reports a task and prints one word for each answer of a real Instance", () => {
   let world: ScriptWorld;
 
-  const run = async (args: readonly string[], env = world.env()) =>
+  const run = async (args: ReadonlyArray<string>, env = world.env()) =>
     (await world.folder.run(args, env)).word;
 
   before(async () => {
@@ -165,7 +165,7 @@ describe("the script opens, answers and reports a task and prints one word for e
 
     const bytes = Buffer.from(retitled);
 
-    const escape = bytes.indexOf(Buffer.from('\\"')) + 1;
+    const escape = bytes.indexOf(Buffer.from(String.raw`\"`)) + 1;
     const multibyte = bytes.indexOf(Buffer.from("ğ")) + 1;
     const [first = 0, second = 0] = [escape, multibyte].toSorted((left, right) => left - right);
 

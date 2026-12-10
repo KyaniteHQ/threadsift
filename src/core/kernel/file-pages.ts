@@ -9,7 +9,7 @@ async function* pagesOf(
   files: Listing,
   prefix: string,
   cursor: string | null = null,
-): AsyncGenerator<readonly string[]> {
+): AsyncGenerator<ReadonlyArray<string>> {
   const page = await files.list(prefix, cursor, FILE_LIST_LIMIT);
 
   yield page.keys;
@@ -17,8 +17,8 @@ async function* pagesOf(
   if (page.cursor !== null) yield* pagesOf(files, prefix, page.cursor);
 }
 
-export async function listedKeys(files: Listing, prefix: string): Promise<readonly string[]> {
-  const pages: (readonly string[])[] = [];
+export async function listedKeys(files: Listing, prefix: string): Promise<ReadonlyArray<string>> {
+  const pages: Array<ReadonlyArray<string>> = [];
 
   for await (const keys of pagesOf(files, prefix)) pages.push(keys);
 
@@ -28,7 +28,7 @@ export async function listedKeys(files: Listing, prefix: string): Promise<readon
 export async function deleteMatching(
   files: Removal,
   prefix: string,
-  matching: (keys: readonly string[]) => Promise<readonly string[]>,
+  matching: (keys: ReadonlyArray<string>) => Promise<ReadonlyArray<string>>,
   cursor: string | null = null,
 ): Promise<number> {
   const page = await files.list(prefix, cursor, FILE_LIST_LIMIT);

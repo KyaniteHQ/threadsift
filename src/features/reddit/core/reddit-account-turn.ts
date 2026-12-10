@@ -3,7 +3,8 @@ import { holding } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { holdsNoThread } from "../../thread/core/thread-store.ts";
 import type { HeldAccount } from "./reddit-account-fetch.ts";
-import { type TurnRun, resumeAt, takeTurn } from "./reddit-account-queue.ts";
+import { resumeAt, takeTurn } from "./reddit-account-queue.ts";
+import type { TurnRun } from "./reddit-account-queue.ts";
 import { accountRow } from "./reddit-account-states.ts";
 import { openedSession } from "./reddit-account.ts";
 

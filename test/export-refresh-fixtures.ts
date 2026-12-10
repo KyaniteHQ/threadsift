@@ -8,7 +8,8 @@ import {
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { type Entries, entriesOf } from "./zip-fixtures.ts";
+import { entriesOf } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 export const MIB = 1024 * 1024;
 
@@ -19,7 +20,7 @@ interface StagedImage {
 
 export interface StagedImages {
   readonly itemId: number;
-  readonly images: readonly StagedImage[];
+  readonly images: ReadonlyArray<StagedImage>;
 }
 
 export function imagesOf(itemId: number, job: number, count: number, size: number): StagedImages {
@@ -85,7 +86,7 @@ export async function exportChangedOnRead(
   return entriesOf(await downloadedZip(instance, id));
 }
 
-export function notesOf(entries: Entries, itemId: number): readonly string[] {
+export function notesOf(entries: Entries, itemId: number): ReadonlyArray<string> {
   const note = new RegExp(`/items/${String(itemId)}/note-[^/]+\\.md$`, "u");
 
   return [...entries.keys()].filter((name) => note.test(name));

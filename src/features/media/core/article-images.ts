@@ -1,5 +1,6 @@
 import { webUrlOf } from "../../../core/contract/addresses.ts";
-import { type EmbedLink, embedLinkOf } from "../../../core/contract/article-embed-links.ts";
+import { embedLinkOf } from "../../../core/contract/article-embed-links.ts";
+import type { EmbedLink } from "../../../core/contract/article-embed-links.ts";
 import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf } from "../../../core/contract/encoding.ts";
 import { fileRouteOf, imageKey } from "../../../core/contract/file-keys.ts";
@@ -8,16 +9,12 @@ import { ITEM_IMAGES_MAX, fits } from "../../../core/contract/image-rules.ts";
 import { imageSize } from "../../../core/contract/image-size.ts";
 import { IMAGE_EXTENSIONS } from "../../../core/contract/image-type.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import {
-  type Edit,
-  type MarkdownImage,
-  altText,
-  inlineImage,
-  rewriteImages,
-} from "../../../core/kernel/markdown-images.ts";
+import { altText, inlineImage, rewriteImages } from "../../../core/kernel/markdown-images.ts";
+import type { Edit, MarkdownImage } from "../../../core/kernel/markdown-images.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { MediaRow } from "../../../core/kernel/schema.ts";
-import { type Downloaded, decoded, downloaded } from "./image-download.ts";
+import { decoded, downloaded } from "./image-download.ts";
+import type { Downloaded } from "./image-download.ts";
 
 const MAX_VIDEOS = 20;
 const IMAGE_WIDTH = 2;
@@ -38,8 +35,8 @@ const NO_DETAILS = {
 
 interface MediaPlan {
   readonly postText: string;
-  readonly rows: readonly MediaRowValue[];
-  readonly written: readonly string[];
+  readonly rows: ReadonlyArray<MediaRowValue>;
+  readonly written: ReadonlyArray<string>;
 }
 
 export interface ImageRules {
@@ -49,9 +46,9 @@ export interface ImageRules {
 
 interface ArticleMedia {
   readonly postText: string;
-  readonly videos: readonly string[];
-  readonly priorityImages?: readonly string[];
-  readonly images: readonly MarkdownImage[];
+  readonly videos: ReadonlyArray<string>;
+  readonly priorityImages?: ReadonlyArray<string>;
+  readonly images: ReadonlyArray<MarkdownImage>;
   readonly url: string;
   readonly rules: ImageRules;
 }
@@ -174,7 +171,7 @@ async function stored(
 }
 
 async function storeAll(
-  candidates: readonly Candidate[],
+  candidates: ReadonlyArray<Candidate>,
   store: (candidate: Readonly<Candidate>) => Promise<MediaRowValue | null>,
 ): Promise<ReadonlyMap<string, MediaRowValue | null>> {
   const outcomes = new Map<string, MediaRowValue | null>();
@@ -195,9 +192,9 @@ async function storeAll(
   return outcomes;
 }
 
-function candidatesOf(classified: readonly Classified[]): readonly Candidate[] {
+function candidatesOf(classified: ReadonlyArray<Classified>): ReadonlyArray<Candidate> {
   const seen = new Set<string>();
-  const candidates: Candidate[] = [];
+  const candidates: Array<Candidate> = [];
 
   for (const entry of classified) {
     if (
@@ -242,7 +239,7 @@ function linkedRow(sourceUrl: string, position: number): MediaRowValue {
   return { ...NO_DETAILS, kind: "video", sourceUrl, position, outcome: "linked" };
 }
 
-function videoRows(urls: readonly string[]): readonly MediaRowValue[] {
+function videoRows(urls: ReadonlyArray<string>): ReadonlyArray<MediaRowValue> {
   return [...new Set(urls)]
     .filter((url) => fits(url))
     .slice(0, MAX_VIDEOS)
@@ -271,8 +268,8 @@ export async function prepareMedia(
     return key === null ? null : fileRouteOf(key);
   };
 
-  const edits: Edit[] = [];
-  const embedded: string[] = [];
+  const edits: Array<Edit> = [];
+  const embedded: Array<string> = [];
 
   images.forEach((image, at) => {
     const entry = classified[at];

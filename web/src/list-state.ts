@@ -5,22 +5,24 @@ import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
 import type { Item, ListItem } from "../../src/core/contract/item-wire.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
-import { type Filters, isEmptyResult, isFiltered, queryOf } from "./filters.ts";
+import { isEmptyResult, isFiltered, queryOf } from "./filters.ts";
+import type { Filters } from "./filters.ts";
 import { countedWith } from "./list-counts.ts";
-import { type More, newer } from "./list-paging.ts";
+import { newer } from "./list-paging.ts";
+import type { More } from "./list-paging.ts";
 import type { Ticket } from "./use-ticket.ts";
 
 export type ListState =
-  | { readonly status: "loading"; readonly known: readonly ListItem[] }
+  | { readonly status: "loading"; readonly known: ReadonlyArray<ListItem> }
   | {
       readonly status: "failed";
-      readonly known: readonly ListItem[];
+      readonly known: ReadonlyArray<ListItem>;
       readonly counts: FilterCounts | null;
     }
   | {
       readonly status: "ready";
-      readonly known: readonly ListItem[];
-      readonly items: readonly ListItem[];
+      readonly known: ReadonlyArray<ListItem>;
+      readonly items: ReadonlyArray<ListItem>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly filters: Filters;
@@ -49,15 +51,15 @@ export function hasRows(list: Readonly<ListState>): boolean {
   return list.status !== "ready" || !isEmptyResult(list.items.length, list.next);
 }
 
-function replaced(items: readonly ListItem[], item: Readonly<ListItem>): ListItem[] {
+function replaced(items: ReadonlyArray<ListItem>, item: Readonly<ListItem>): Array<ListItem> {
   return items.map((current) => (current.id === item.id ? item : current));
 }
 
-function upserted(items: readonly ListItem[], item: Readonly<ListItem>): ListItem[] {
+function upserted(items: ReadonlyArray<ListItem>, item: Readonly<ListItem>): Array<ListItem> {
   return items.some((current) => current.id === item.id) ? replaced(items, item) : [item, ...items];
 }
 
-function placed(list: Readonly<Ready>, item: Readonly<ListItem>): ListItem[] {
+function placed(list: Readonly<Ready>, item: Readonly<ListItem>): Array<ListItem> {
   const { items } = list;
 
   if (items.some((current) => current.id === item.id)) return replaced(items, item);
@@ -153,7 +155,7 @@ export function withReadingProgress(
 
   if (current === undefined || current.readingProgress === readingProgress) return list;
 
-  const patched = (items: readonly ListItem[]): ListItem[] =>
+  const patched = (items: ReadonlyArray<ListItem>): Array<ListItem> =>
     items.map((item) => (item.id === id ? { ...item, readingProgress } : item));
 
   return list.status === "ready"

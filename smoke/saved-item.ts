@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 
-import { type APIRequestContext, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import type { ZodType } from "zod";
 
 import {

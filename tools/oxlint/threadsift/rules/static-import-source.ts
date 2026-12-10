@@ -15,8 +15,9 @@ export const staticImportSourceRule = defineRule({
   createOnce(context) {
     return {
       ImportExpression(node) {
-        if (node.source.type !== "Literal")
+        if (node.source.type !== "Literal") {
           context.report({ node: node.source, messageId: "computed" });
+        }
       },
     };
   },

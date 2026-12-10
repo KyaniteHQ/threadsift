@@ -48,7 +48,7 @@ describe("every id in a path and every number in an Item or Highlight cursor rea
     return DocumentSchema.parse(JSON.parse((await instance.send("GET", "/api/openapi.json")).body));
   }
 
-  async function idCalls(): Promise<readonly IdCall[]> {
+  async function idCalls(): Promise<ReadonlyArray<IdCall>> {
     const { paths } = await document();
 
     return Object.entries(paths)

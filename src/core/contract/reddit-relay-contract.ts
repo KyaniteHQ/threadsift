@@ -24,9 +24,9 @@ export const RELAY_PRESENCE_MS = 3000;
 
 export const INSTANCE_CALL_DEADLINE_MS = 25_000;
 
-export const REDDIT_DEADLINE_MS = INSTANCE_CALL_DEADLINE_MS + 5_000;
+export const REDDIT_DEADLINE_MS = INSTANCE_CALL_DEADLINE_MS + 5000;
 
-export const RELAY_RESULT_MS = REDDIT_DEADLINE_MS + 5_000;
+export const RELAY_RESULT_MS = REDDIT_DEADLINE_MS + 5000;
 
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -47,7 +47,7 @@ export type RelayReply =
   | { readonly kind: "working" }
   | { readonly kind: "state"; readonly state: RedditConnectState };
 
-function exactly(data: Readonly<Candidate>, names: readonly (keyof Candidate)[]) {
+function exactly(data: Readonly<Candidate>, names: ReadonlyArray<keyof Candidate>) {
   const copy: Candidate = { ...data };
   const own = Object.keys(copy);
 

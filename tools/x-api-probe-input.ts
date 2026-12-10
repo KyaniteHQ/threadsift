@@ -2,17 +2,17 @@ import { z } from "zod";
 
 import { groupedNumber } from "../src/core/contract/format.ts";
 import { HeaderSecretSchema, SECRET_INPUT_MAX } from "../src/core/contract/secret-input.ts";
-import { CEILING, type Caps, MICROS_PER_USD, usd } from "./x-api-probe-cost.ts";
+import { CEILING, MICROS_PER_USD, usd } from "./x-api-probe-cost.ts";
+import type { Caps } from "./x-api-probe-cost.ts";
 import {
   FIELD_NAMES,
   POST_ID_COUNT,
   PROBES,
-  type PlannedRequest,
-  type ProbeInput,
   Refusal,
   planOf,
   runFilesOf,
 } from "./x-api-probe-plan.ts";
+import type { PlannedRequest, ProbeInput } from "./x-api-probe-plan.ts";
 import { runFolderOf } from "./x-api-probe-runs-dir.ts";
 
 export type Mode =
@@ -22,7 +22,7 @@ export type Mode =
 export type Config = {
   readonly input: ProbeInput;
   readonly caps: Caps;
-  readonly plan: readonly PlannedRequest[];
+  readonly plan: ReadonlyArray<PlannedRequest>;
   readonly mode: Mode;
 };
 
@@ -39,17 +39,19 @@ function required(name: string, hint: string): string {
   return value;
 }
 
-function postIds(probe: ProbeInput["probe"]): readonly string[] {
+function postIds(probe: ProbeInput["probe"]): ReadonlyArray<string> {
   const ids = required("X_API_POST_IDS", "give the post ids the probe reads, comma-separated")
     .split(",")
     .map((id) => id.trim());
 
-  if (ids.length !== POST_ID_COUNT[probe] || ids.some((id) => !/^\d{1,19}$/u.test(id)))
+  if (ids.length !== POST_ID_COUNT[probe] || ids.some((id) => !/^\d{1,19}$/u.test(id))) {
     throw new Refusal(
       `X_API_POST_IDS must hold ${POST_ID_COUNT[probe]} numeric post ids for ${probe}`,
     );
-  if (new Set(ids).size !== ids.length)
+  }
+  if (new Set(ids).size !== ids.length) {
     throw new Refusal(`X_API_POST_IDS must hold ${POST_ID_COUNT[probe]} different post ids`);
+  }
   return ids;
 }
 
@@ -57,12 +59,14 @@ function probeInputOf(): ProbeInput {
   const name = required("X_API_PROBE", `name one probe, ${PROBES.join(", ")}`);
   const probe = z.enum(PROBES).safeParse(name);
 
-  if (!probe.success)
+  if (!probe.success) {
     throw new Refusal(`X_API_PROBE is not a probe; the probes are ${PROBES.join(", ")}`);
+  }
   const known = probe.data;
 
-  if (known === "S6")
+  if (known === "S6") {
     throw new Refusal("probe S6 is not defined yet; this task runs S1 to S5 and S7");
+  }
   const ids = postIds(known);
   const [first = "", second = "", third = ""] = ids;
 
@@ -100,20 +104,24 @@ function capsOf(): Caps {
   );
   const usdMatch = /^(?<whole>\d{1,3})(?:\.(?<fraction>\d{1,6}))?$/u.exec(usdText);
 
-  if (usdMatch?.groups?.["whole"] === undefined)
+  if (usdMatch?.groups?.["whole"] === undefined) {
     throw new Refusal("X_API_CAP_USD must be a number of US dollars, such as 0.20");
-  if (!/^\d{1,4}$/u.test(postsText))
+  }
+  if (!/^\d{1,4}$/u.test(postsText)) {
     throw new Refusal("X_API_CAP_POSTS must be a whole number of posts, such as 20");
+  }
   const fraction = (usdMatch.groups["fraction"] ?? "").padEnd(6, "0");
   const caps = {
     usdMicros: Number(usdMatch.groups["whole"]) * MICROS_PER_USD + Number(fraction),
     posts: Number(postsText),
   };
 
-  if (caps.usdMicros > CEILING.usdMicros)
+  if (caps.usdMicros > CEILING.usdMicros) {
     throw new Refusal(`X_API_CAP_USD is above the ceiling of ${usd(CEILING.usdMicros)} USD a run`);
-  if (caps.posts > CEILING.posts)
+  }
+  if (caps.posts > CEILING.posts) {
     throw new Refusal(`X_API_CAP_POSTS is above the ceiling of ${CEILING.posts} posts a run`);
+  }
   return caps;
 }
 
@@ -126,7 +134,7 @@ function runFolderName(input: ProbeInput): string {
   return `${stamp}-${input.probe}`;
 }
 
-function modeOf(input: ProbeInput, plan: readonly PlannedRequest[]): Mode {
+function modeOf(input: ProbeInput, plan: ReadonlyArray<PlannedRequest>): Mode {
   const dry = variable("X_API_DRY_RUN");
 
   if (dry === "1") return { kind: "dry" };
@@ -136,10 +144,11 @@ function modeOf(input: ProbeInput, plan: readonly PlannedRequest[]): Mode {
     "set it from the owner's secret store in this shell's environment only",
   );
 
-  if (!HeaderSecretSchema.safeParse(token).success)
+  if (!HeaderSecretSchema.safeParse(token).success) {
     throw new Refusal(
       `X_API_BEARER_TOKEN must be 1 to ${groupedNumber(SECRET_INPUT_MAX)} printable ASCII characters with no space`,
     );
+  }
   const runsDir = required(
     "X_API_RUNS_DIR",
     "give an absolute folder that git ignores or that sits outside every git work tree, such as the runs folder in the owner's private folder",

@@ -7,8 +7,10 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { loadAiConfig } from "../../ai/core/ai-load.ts";
 import { fetchLink } from "../../fetch/core/fetch-link.ts";
 import type { Fetched } from "../../media/core/details.ts";
-import { type DigestInput, staleOutcome } from "./digest-input.ts";
-import { type LinkedPage, cutDigestInput } from "./digest-prompt.ts";
+import { staleOutcome } from "./digest-input.ts";
+import type { DigestInput } from "./digest-input.ts";
+import { cutDigestInput } from "./digest-prompt.ts";
+import type { LinkedPage } from "./digest-prompt.ts";
 
 type HopPage = LinkedPage | null;
 

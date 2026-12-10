@@ -1,13 +1,20 @@
 import { z } from "zod";
 
-import { type AiExecution, refusedAi } from "../../core/contract/ai-contract.ts";
+import { refusedAi } from "../../core/contract/ai-contract.ts";
+import type { AiExecution } from "../../core/contract/ai-contract.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { logFailure } from "../../core/kernel/failure-log.ts";
 
-type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | ReadonlyArray<Json>
+  | { readonly [key: string]: Json };
 
 interface BindingRequest {
-  readonly messages: readonly Readonly<{ role: "system" | "user"; content: string }>[];
+  readonly messages: ReadonlyArray<Readonly<{ role: "system" | "user"; content: string }>>;
   readonly stream: false;
   readonly max_tokens: number;
   readonly response_format: Readonly<{ type: "json_schema"; json_schema: Json }>;
@@ -24,7 +31,7 @@ export interface AiBinding {
 const INCOMPLETE_JSON = Symbol("incomplete-json");
 
 function unfinishedJson(text: string): boolean {
-  const closers: string[] = [];
+  const closers: Array<string> = [];
   let quoted = false;
   let escaped = false;
   if (!/^\s*[[{"]/u.test(text)) return false;
@@ -77,8 +84,9 @@ function refusalOf(cause: unknown) {
   const code = UPSTREAM_CODE.exec(message)?.groups?.["code"] ?? "";
   const refusal = REFUSALS.get(code);
 
-  if (refusal === undefined)
+  if (refusal === undefined) {
     logFailure("ai-binding-unmapped", { code: code === "" ? "none" : code }, cause);
+  }
 
   return refusedAi(refusal ?? "unreachable");
 }

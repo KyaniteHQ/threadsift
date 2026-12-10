@@ -2,15 +2,11 @@ import { isRefusedHost, webUrlOf } from "../contract/addresses.ts";
 import { decoderFor, isHtmlType } from "../contract/body-text.ts";
 import type { FetchFailure, GuardFailure } from "../contract/fetch-results.ts";
 import { HOP_DEADLINE_MS } from "../contract/request-waits.ts";
-import { type Capped, readCapped } from "./capped.ts";
+import { readCapped } from "./capped.ts";
+import type { Capped } from "./capped.ts";
 import { report } from "./failure-log.ts";
-import {
-  type Network,
-  NetworkFailure,
-  type NetworkFailureReason,
-  type NetworkResponse,
-  type RequestHeaders,
-} from "./network.ts";
+import { NetworkFailure } from "./network.ts";
+import type { Network, NetworkFailureReason, NetworkResponse, RequestHeaders } from "./network.ts";
 
 const MAX_REDIRECTS = 20;
 const DEADLINE_REASON = "deadline";

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type XApiReads, factsOf, threadOf } from "../src/features/x/core/x-api-map.ts";
+import { factsOf, threadOf } from "../src/features/x/core/x-api-map.ts";
+import type { XApiReads } from "../src/features/x/core/x-api-map.ts";
 import { rootState } from "../src/features/x/core/x-api-posts.ts";
 import type { Json } from "./instance.ts";
 import {

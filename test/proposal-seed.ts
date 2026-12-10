@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import { PROPOSAL_KINDS, type ProposalKind } from "../src/core/contract/proposal-contract.ts";
+import { PROPOSAL_KINDS } from "../src/core/contract/proposal-contract.ts";
+import type { ProposalKind } from "../src/core/contract/proposal-contract.ts";
 import { SUBJECT_TABLE } from "../src/core/kernel/schema.ts";
 import type { Instance } from "./instance.ts";
 

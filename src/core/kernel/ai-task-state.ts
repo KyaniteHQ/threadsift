@@ -1,15 +1,5 @@
-import {
-  type SQL,
-  type SQLWrapper,
-  and,
-  eq,
-  isNotNull,
-  isNull,
-  lt,
-  ne,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { DAY_MS } from "../contract/time-units.ts";
 import { aiTasks } from "./schema.ts";

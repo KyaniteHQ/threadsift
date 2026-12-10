@@ -50,7 +50,7 @@ export class ToolRepository implements Disposable {
     this.scratch = stack.move();
   }
 
-  private git(...args: readonly string[]): string {
+  private git(...args: ReadonlyArray<string>): string {
     const run = spawnSync("git", [...IDENTITY, ...args], {
       cwd: this.root,
       encoding: "utf8",

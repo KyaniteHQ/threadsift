@@ -3,11 +3,15 @@ import type { XApiLimits } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { Fetched } from "../../media/core/details.ts";
-import { type XApiReads, factsOf } from "./x-api-map.ts";
+import { factsOf } from "./x-api-map.ts";
+import type { XApiReads } from "./x-api-map.ts";
 import { nextRequest } from "./x-api-plan.ts";
-import { type ReadPorts, type Run, type Tally, leftFor, sent, spentBy } from "./x-api-send.ts";
-import { type Step, appliedStep, unaffordable } from "./x-api-steps.ts";
-import { ANSWER_REFUSED, type ApiRead, storedOf } from "./x-api-stored.ts";
+import { leftFor, sent, spentBy } from "./x-api-send.ts";
+import type { ReadPorts, Run, Tally } from "./x-api-send.ts";
+import { appliedStep, unaffordable } from "./x-api-steps.ts";
+import type { Step } from "./x-api-steps.ts";
+import { ANSWER_REFUSED, storedOf } from "./x-api-stored.ts";
+import type { ApiRead } from "./x-api-stored.ts";
 
 export type { ApiRead } from "./x-api-stored.ts";
 

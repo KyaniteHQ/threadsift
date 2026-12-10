@@ -1,4 +1,5 @@
-import { type FocusEvent, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
+import type { FocusEvent } from "react";
 
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";

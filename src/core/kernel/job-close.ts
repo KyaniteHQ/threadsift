@@ -1,13 +1,16 @@
-import { type SQLWrapper, and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { INTAKE_JOB_KINDS, type UnownedJobKind } from "../contract/job-contract.ts";
+import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
+import type { UnownedJobKind } from "../contract/job-contract.ts";
 import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
 import type { Database } from "./database.ts";
 import type { JobCurrency } from "./job-outcome.ts";
 import { unownedAddress } from "./job-rows.ts";
 import { jobOpen } from "./job-tables.ts";
-import { type JobRow, aiTasks, jobs, xVerifications } from "./schema.ts";
+import { aiTasks, jobs, xVerifications } from "./schema.ts";
+import type { JobRow } from "./schema.ts";
 
 const CLOSED_JOB = {
   state: "done",
@@ -23,7 +26,7 @@ export function closeJob(
   db: Database,
   job: Readonly<Pick<JobRow, "id">>,
   attempts: number,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db
       .update(jobs)

@@ -8,7 +8,7 @@ interface HtmlBlock {
   readonly closer: (line: string) => string;
 }
 
-const HTML_BLOCKS: readonly HtmlBlock[] = [
+const HTML_BLOCKS: ReadonlyArray<HtmlBlock> = [
   {
     start: /^ {0,3}<(?:script|pre|style|textarea)(?:[\s>]|$)/iu,
     end: /<\/(?:script|pre|style|textarea)>/iu,

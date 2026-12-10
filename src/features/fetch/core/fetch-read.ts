@@ -7,13 +7,8 @@ import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { fetchedWithThread } from "../../reddit/core/reddit-fetch.ts";
 import { holdsNoThread } from "../../thread/core/thread-store.ts";
-import {
-  type XRead,
-  type XRoute,
-  fetchedByReader,
-  noted,
-  xRouteOf,
-} from "../../x/core/x-reader.ts";
+import { fetchedByReader, noted, xRouteOf } from "../../x/core/x-reader.ts";
+import type { XRead, XRoute } from "../../x/core/x-reader.ts";
 import { fetchedOfRoute, linkRouteOf, suppliedDetails } from "./fetch-link.ts";
 import { pluginPage } from "./plugin-fetch.ts";
 

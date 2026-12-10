@@ -1,7 +1,8 @@
 import { groupedNumber } from "../../src/core/contract/format.ts";
 import type { HighlightsList } from "../../src/core/contract/highlights-page-wire.ts";
 import { filled } from "./filled.ts";
-import { type Filters, isFiltered, isSearching } from "./filters.ts";
+import { isFiltered, isSearching } from "./filters.ts";
+import type { Filters } from "./filters.ts";
 import { matchedCount } from "./list-counts.ts";
 import { plural } from "./plural.ts";
 

@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { WeeklyTask } from "../../../core/contract/proposal-contract.ts";
 import { WEEK_MS } from "../../../core/contract/time-units.ts";

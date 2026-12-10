@@ -1,11 +1,8 @@
 import type { Database } from "../../../core/kernel/database.ts";
-import { type ClaimedJob, type JobOutcome, settled } from "../../../core/kernel/job-outcome.ts";
-import {
-  type OverviewPrompt,
-  type OverviewRead,
-  overviewPrompt,
-  readOverview,
-} from "./topic-overview-input.ts";
+import { settled } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedJob, JobOutcome } from "../../../core/kernel/job-outcome.ts";
+import { overviewPrompt, readOverview } from "./topic-overview-input.ts";
+import type { OverviewPrompt, OverviewRead } from "./topic-overview-input.ts";
 import { idleOutcome, keptOutcome } from "./topic-overview-write.ts";
 
 type OverviewPrepared =

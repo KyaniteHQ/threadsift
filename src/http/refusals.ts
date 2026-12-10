@@ -21,7 +21,7 @@ export function restoring(c: Context) {
   return c.json(RESTORING_REFUSAL, 503);
 }
 
-export function notAllowed(c: Context, methods: readonly string[]) {
+export function notAllowed(c: Context, methods: ReadonlyArray<string>) {
   return c.json({ error: METHOD_NOT_ALLOWED }, 405, { Allow: methods.join(", ") });
 }
 

@@ -1,8 +1,10 @@
-import { type Filters, chosenCount, isSearching } from "./filters.ts";
+import { chosenCount, isSearching } from "./filters.ts";
+import type { Filters } from "./filters.ts";
 import { answeredFilters, hasRows, readFor } from "./list-state.ts";
 import { ListBody } from "./ListBody.tsx";
 import { ListTools } from "./ListTools.tsx";
-import { type ListPanes, PaneSplitOf } from "./PaneSplit.tsx";
+import { PaneSplitOf } from "./PaneSplit.tsx";
+import type { ListPanes } from "./PaneSplit.tsx";
 import { HINT_LIST } from "./reader-text.ts";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { Sidebar } from "./Sidebar.tsx";

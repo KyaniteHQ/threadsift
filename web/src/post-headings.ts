@@ -12,9 +12,9 @@ export interface PostHeading {
   readonly title: string;
 }
 
-export const HEADING_LEVELS: readonly HeadingLevel[] = Object.values(HEADING_TAGS);
+export const HEADING_LEVELS: ReadonlyArray<HeadingLevel> = Object.values(HEADING_TAGS);
 
-export const NO_HEADINGS: readonly PostHeading[] = [];
+export const NO_HEADINGS: ReadonlyArray<PostHeading> = [];
 
 const LEVEL_OF: ReadonlyMap<string, HeadingLevel> = new Map(Object.entries(HEADING_TAGS));
 
@@ -64,7 +64,7 @@ function tagEnd(text: string, open: number): number {
 }
 
 export function headingLabel(text: string): string {
-  const kept: string[] = [];
+  const kept: Array<string> = [];
   let from = 0;
   let open = text.indexOf("<");
 
@@ -87,11 +87,11 @@ export function headingLabel(text: string): string {
   return kept.join("").replaceAll(SPACES, " ").trim();
 }
 
-export function postHeadingElements(post: Element | null): readonly HTMLElement[] {
+export function postHeadingElements(post: Element | null): ReadonlyArray<HTMLElement> {
   return post === null ? [] : [...post.querySelectorAll<HTMLElement>(DRAWN)];
 }
 
-export function postHeadingsIn(post: Element): readonly PostHeading[] {
+export function postHeadingsIn(post: Element): ReadonlyArray<PostHeading> {
   return postHeadingElements(post).flatMap((heading, index) => {
     const level = LEVEL_OF.get(heading.localName);
     const title = headingLabel(heading.textContent);

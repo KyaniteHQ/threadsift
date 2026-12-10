@@ -6,14 +6,11 @@ import { digestStillOwed, unreadableDigestOf } from "../../../core/kernel/digest
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { digests, items } from "../../../core/kernel/schema.ts";
-import {
-  LISTED_COLUMNS,
-  type ListedItemRow,
-  getListedItem,
-  selectItems,
-} from "../../item/core/item-selection.ts";
+import { LISTED_COLUMNS, getListedItem, selectItems } from "../../item/core/item-selection.ts";
+import type { ListedItemRow } from "../../item/core/item-selection.ts";
 
 type DigestRetry = { readonly kind: "answered"; readonly item: ListedItemRow } | Closed | undefined;
 

@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
@@ -18,7 +19,7 @@ interface Sequence {
   readonly press: number;
   readonly surface: HTMLElement | null;
   readonly serial: number;
-  readonly pending: readonly Message[];
+  readonly pending: ReadonlyArray<Message>;
   readonly spoken: Message | null;
 }
 
@@ -81,8 +82,9 @@ export function SequencedAnnouncement({
     pending: [],
     spoken: null,
   }));
-  if (sequence.text !== text || sequence.press !== press || sequence.surface !== surface)
+  if (sequence.text !== text || sequence.press !== press || sequence.surface !== surface) {
     setSequence(advance(sequence, text, press, phase, failed, delay, surface));
+  }
 
   const nextId = sequence.pending[0]?.id;
   const repeats = sequence.spoken !== null && sequence.pending[0]?.text === sequence.spoken.text;

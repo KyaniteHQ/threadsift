@@ -40,7 +40,7 @@ function moreImportant(first: Readonly<XCliReply>, second: Readonly<XCliReply>):
   );
 }
 
-function likesShareCount(ranked: readonly Readonly<XCliReply>[]): number {
+function likesShareCount(ranked: ReadonlyArray<Readonly<XCliReply>>): number {
   const total = ranked.reduce((sum, reply) => sum + likesOf(reply), 0);
   let held = 0;
 
@@ -54,7 +54,7 @@ function likesShareCount(ranked: readonly Readonly<XCliReply>[]): number {
 }
 
 function withAncestors(
-  topIds: readonly string[],
+  topIds: ReadonlyArray<string>,
   byId: Readonly<ReadonlyMap<string, Readonly<XCliReply>>>,
 ): Set<string> {
   const kept = new Set<string>();
@@ -89,7 +89,7 @@ function plainReply({
 function rankedThread(
   thread: Readonly<XCliThreadValue>,
   held: number,
-  keptComments: readonly string[],
+  keptComments: ReadonlyArray<string>,
 ): XThreadValue {
   const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
   const parts = authorPartsOf(thread).map(({ id }) => id);
@@ -140,7 +140,7 @@ export async function readFetchedThread(
   itemId: number,
   statusId: string,
   thread: Readonly<XCliThreadValue>,
-  keptComments: readonly string[],
+  keptComments: ReadonlyArray<string>,
 ): Promise<ReturnType<typeof storedXThread>> {
   const parsed = parseXThreadValue(thread, statusId);
 

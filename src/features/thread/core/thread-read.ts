@@ -1,11 +1,10 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 
-import {
-  type CommentRow,
-  type CommentsView,
-  NO_COMMENTS,
-  type ThreadReport,
-  commentsViewOf,
+import { NO_COMMENTS, commentsViewOf } from "../../../core/contract/comment-view.ts";
+import type {
+  CommentRow,
+  CommentsView,
+  ThreadReport,
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
@@ -89,15 +88,17 @@ export function threadReads(db: Database, itemId: number) {
 }
 
 export function commentsOf(
-  rows: readonly CommentRow[],
-  report: readonly Readonly<{
-    reported: number | null;
-    archivedAt: number | null;
-    generation: number;
-    published: boolean;
-    eligible: boolean;
-    provider: boolean;
-  }>[],
+  rows: ReadonlyArray<CommentRow>,
+  report: ReadonlyArray<
+    Readonly<{
+      reported: number | null;
+      archivedAt: number | null;
+      generation: number;
+      published: boolean;
+      eligible: boolean;
+      provider: boolean;
+    }>
+  >,
   postRevision: number,
   digest: Omit<ThreadReport["digest"], "provider" | "eligible">,
 ): CommentsView {

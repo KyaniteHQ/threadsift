@@ -1,4 +1,5 @@
-import { type Locator, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
 import { OWNER_KEY, SETTINGS } from "../web/src/access-text.ts";
@@ -14,7 +15,7 @@ const SHORT_WINDOW = { width: 844, height: 390 };
 
 const SHORT_PHONE = { width: 700, height: 330 };
 
-const COMMANDS: readonly string[] = [
+const COMMANDS: ReadonlyArray<string> = [
   X_TEXT.installCommand,
   X_TEXT.restartCommand,
   X_TEXT.signInCommand,

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 import { Announcement } from "./Announcement.tsx";
-import { Sheet, type SheetNav } from "./Sheet.tsx";
+import { Sheet } from "./Sheet.tsx";
+import type { SheetNav } from "./Sheet.tsx";
 import type { Announcement as AnnouncementState } from "./use-announcement.ts";
 import type { Look } from "./use-root.ts";
 

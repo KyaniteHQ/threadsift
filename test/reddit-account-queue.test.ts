@@ -5,11 +5,11 @@ import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import type { ClaimedRow, Closing } from "../src/core/kernel/job-outcome.ts";
 import { redditClosing, takeTurn } from "../src/features/reddit/core/reddit-account-queue.ts";
 import {
-  type AccountSession,
   clearRefusals,
   countRefusal,
   recordWindow,
 } from "../src/features/reddit/core/reddit-account-states.ts";
+import type { AccountSession } from "../src/features/reddit/core/reddit-account-states.ts";
 import type { Instance } from "./instance.ts";
 import {
   LATER,

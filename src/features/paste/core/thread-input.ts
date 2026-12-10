@@ -1,6 +1,7 @@
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import { parseRedditThread } from "../../reddit/core/reddit-json.ts";
-import { type StoredParse, readElsewhere } from "../../thread/core/stored-thread.ts";
+import { readElsewhere } from "../../thread/core/stored-thread.ts";
+import type { StoredParse } from "../../thread/core/stored-thread.ts";
 import { parseXThread } from "../../x/core/x-thread.ts";
 import type { ThreadSource } from "./thread-source.ts";
 

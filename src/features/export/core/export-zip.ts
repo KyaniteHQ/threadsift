@@ -1,15 +1,12 @@
 import { tallyOf } from "../../../core/contract/export-contract.ts";
-import {
-  type ExportPiece,
-  exportPieceKey,
-  exportTailKey,
-} from "../../../core/contract/file-keys.ts";
+import { exportPieceKey, exportTailKey } from "../../../core/contract/file-keys.ts";
+import type { ExportPiece } from "../../../core/contract/file-keys.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import { dosTimeOf, endOfArchive, packFiles } from "./zip.ts";
 
 export interface PackedSlice {
-  readonly objects: readonly Readonly<{ key: string; bytes: Uint8Array }>[];
+  readonly objects: ReadonlyArray<Readonly<{ key: string; bytes: Uint8Array }>>;
   readonly entries: number;
   readonly dataBytes: number;
   readonly dirBytes: number;
@@ -51,7 +48,7 @@ export function zipSize(
 }
 
 interface StoredZip {
-  readonly keys: readonly string[];
+  readonly keys: ReadonlyArray<string>;
   readonly size: number;
 }
 

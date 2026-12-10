@@ -2,7 +2,11 @@ export function FieldHelp({
   id,
   help,
   reserve,
-}: Readonly<{ id: string; help: string | undefined; reserve?: readonly string[] | undefined }>) {
+}: Readonly<{
+  id: string;
+  help: string | undefined;
+  reserve?: ReadonlyArray<string> | undefined;
+}>) {
   if (help === undefined) return null;
 
   const shown = (

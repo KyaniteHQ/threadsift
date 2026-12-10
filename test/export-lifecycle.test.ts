@@ -4,12 +4,12 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import {
-  type SavedLibrary,
   downloadedManifest,
   firstLongText,
   readyExport,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { bytesOfKey, exportKeys, postTextKey, strayExportObject } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";

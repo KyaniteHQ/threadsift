@@ -1,14 +1,14 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import {
   JOB_KINDS,
   JOB_STATES,
-  type JobKind,
-  type JobState,
   UNOWNED_JOB_KINDS,
   WAIT_REASONS,
 } from "../contract/job-contract.ts";
+import type { JobKind, JobState } from "../contract/job-contract.ts";
 import { topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
 import { listed, literal } from "./schema-checks.ts";

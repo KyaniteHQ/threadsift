@@ -1,9 +1,7 @@
 import { useCallback, useMemo } from "react";
 
-import {
-  type RedditAccountView,
-  redditSessionOf,
-} from "../../src/core/contract/reddit-account-contract.ts";
+import { redditSessionOf } from "../../src/core/contract/reddit-account-contract.ts";
+import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
 import {
   fetchRedditAccount,
@@ -13,18 +11,10 @@ import {
 } from "./reddit-account-api.ts";
 import { REDDIT_ACCOUNT_TEXT, RESULT_TEXT, relayText } from "./reddit-account-text.ts";
 import { askExtension } from "./reddit-relay.ts";
-import { type FieldState, useField } from "./use-form.ts";
-import {
-  type ActionButton,
-  type Outcome,
-  type RunAction,
-  type Task,
-  outcomeOf,
-  useAction,
-  useActionButtons,
-  useActionFlow,
-  type Unavailable,
-} from "./use-settings-action.ts";
+import { useField } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
+import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
+import type { ActionButton, Outcome, RunAction, Task, Unavailable } from "./use-settings-action.ts";
 
 export const REDDIT_ACCOUNT_STATE_ID = "reddit-account-state";
 
@@ -183,7 +173,7 @@ function useExtensionButton(
   const labels = state === "none" ? EXTENSION_FIRST : EXTENSION_AGAIN;
   const offered = RECONNECTABLE.has(state);
 
-  const extension = useMemo<readonly ActionButton<Action>[]>(
+  const extension = useMemo<ReadonlyArray<ActionButton<Action>>>(
     () =>
       offered
         ? [

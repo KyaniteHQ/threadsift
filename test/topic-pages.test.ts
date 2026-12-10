@@ -5,7 +5,8 @@ import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts"
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 
 function digestFor(topic: string, title: string, summary: string): Json {
   return { title, topic, tags: ["notes"], summary, keyPoints: [`${title} in one line`] };
@@ -35,7 +36,7 @@ type Row = readonly [string, string, string, string];
 
 async function saveInOrder(
   instance: Instance,
-  rows: readonly Row[],
+  rows: ReadonlyArray<Row>,
 ): Promise<Record<string, number>> {
   const [first, ...rest] = rows;
 
@@ -62,7 +63,7 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     instance = await Instance.start();
     await instance.setUp();
 
-    const digests: readonly Row[] = [
+    const digests: ReadonlyArray<Row> = [
       [
         ISTANBUL_ONE,
         "İstanbul",

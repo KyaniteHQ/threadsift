@@ -19,8 +19,8 @@ export interface PostFields {
   readonly quotes?: string | undefined;
   readonly replyCount?: number;
   readonly likes?: number;
-  readonly mediaKeys?: readonly string[];
-  readonly urls?: readonly Json[];
+  readonly mediaKeys?: ReadonlyArray<string>;
+  readonly urls?: ReadonlyArray<Json>;
 }
 
 export function post({
@@ -78,14 +78,14 @@ export function photo(key: string, url: string): Json {
 
 export function lookup(
   data: Json,
-  includes: Readonly<{ users?: Json[]; tweets?: Json[]; media?: Json[] }> = {},
+  includes: Readonly<{ users?: Array<Json>; tweets?: Array<Json>; media?: Array<Json> }> = {},
 ): Json {
   return { data, includes: { users: [user(AUTHOR_ID, AUTHOR)], ...includes } };
 }
 
 export function searchPage(
-  data: readonly Json[],
-  users: readonly Json[] = [],
+  data: ReadonlyArray<Json>,
+  users: ReadonlyArray<Json> = [],
   nextToken: string | null = null,
 ): Json {
   const paging = Object.entries({ next_token: nextToken }).filter(([, value]) => value !== null);
@@ -129,8 +129,10 @@ export function reads(
     quotes = [],
     searches = [],
   }: Readonly<{
-    quotes?: readonly Json[];
-    searches?: readonly Readonly<{ step: "author" | "replies"; minLikes?: number; page: Json }>[];
+    quotes?: ReadonlyArray<Json>;
+    searches?: ReadonlyArray<
+      Readonly<{ step: "author" | "replies"; minLikes?: number; page: Json }>
+    >;
   }> = {},
 ): XApiReads {
   return {

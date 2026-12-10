@@ -4,17 +4,16 @@ import { join } from "node:path";
 
 import { errnoCodeOf, report } from "../../core/kernel/failure-log.ts";
 import { within } from "./cli-process.ts";
-import { type Refused, refusalOf } from "./grok-answer.ts";
+import { refusalOf } from "./grok-answer.ts";
+import type { Refused } from "./grok-answer.ts";
 import { runChecked } from "./grok-checked-run.ts";
-import { type RunFolders, inRunFolders } from "./grok-folders.ts";
+import { inRunFolders } from "./grok-folders.ts";
+import type { RunFolders } from "./grok-folders.ts";
 import type { GrokCli } from "./grok-process.ts";
-import {
-  type EndedRun,
-  type PreflightResult,
-  exitedCleanly,
-  preflightResultOf,
-} from "./grok-proof.ts";
-import { PREFLIGHT_PROMPT, type ProbeTargets, probePrompt, toolsVerdict } from "./grok-surface.ts";
+import { exitedCleanly, preflightResultOf } from "./grok-proof.ts";
+import type { EndedRun, PreflightResult } from "./grok-proof.ts";
+import { PREFLIGHT_PROMPT, probePrompt, toolsVerdict } from "./grok-surface.ts";
+import type { ProbeTargets } from "./grok-surface.ts";
 
 const TEST_RUN_MS = 60_000;
 const PROBE_RUN_MS = 120_000;

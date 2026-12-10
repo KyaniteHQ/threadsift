@@ -29,7 +29,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
   let world: ScriptWorld;
 
   const run = async (
-    args: readonly string[],
+    args: ReadonlyArray<string>,
     env: Readonly<Record<string, string>> = world.env(),
   ) => (await world.folder.run(args, env)).word;
 
@@ -37,7 +37,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
   const link = (name: string, text: string) => world.folder.tmpFile(name, text, "txt");
 
-  const ids = (list: readonly string[]) =>
+  const ids = (list: ReadonlyArray<string>) =>
     world.folder.made("bookmarks", JSON.stringify({ ids: list }));
 
   const read = async <Schema extends z.ZodType>(
@@ -111,7 +111,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
       "https://good.example?x=",
       "https://good.example#a",
       "https://user@evil.example",
-      "https://good.example\\@evil",
+      String.raw`https://good.example\@evil`,
       "http://good.example:80",
     ];
 

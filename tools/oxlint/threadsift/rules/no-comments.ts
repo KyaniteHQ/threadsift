@@ -72,8 +72,9 @@ export const noCommentsRule = defineRule({
         for (const comment of context.sourceCode.getAllComments()) {
           const textBefore = text.slice(0, comment.range[0]);
 
-          if (!isKept(comment.type, comment.value, textBefore))
+          if (!isKept(comment.type, comment.value, textBefore)) {
             context.report({ node: comment, messageId: "comment" });
+          }
         }
       },
     };

@@ -7,8 +7,10 @@ import { relatedLibrary, retireTasks, saveBot } from "./bot-task-fixtures.ts";
 import { taskAfterStart } from "./bot-task-lifecycle.ts";
 import { fetcherFile } from "./fetcher-record.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { type Listening, listening } from "./loopback-server.ts";
-import { type IntakeTask, sentIntake } from "./x-intake-fixtures.ts";
+import { listening } from "./loopback-server.ts";
+import type { Listening } from "./loopback-server.ts";
+import { sentIntake } from "./x-intake-fixtures.ts";
+import type { IntakeTask } from "./x-intake-fixtures.ts";
 
 export const MINUTE = 60;
 export const HOUR = 60 * MINUTE;
@@ -100,7 +102,7 @@ export class ScriptWorld {
     retireTasks(this.instance);
   }
 
-  async tokenWith(name: string, scopes: readonly string[]): Promise<string> {
+  async tokenWith(name: string, scopes: ReadonlyArray<string>): Promise<string> {
     const { value } = await this.instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name,
       scopes,

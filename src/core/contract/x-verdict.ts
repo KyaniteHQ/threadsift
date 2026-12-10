@@ -66,7 +66,7 @@ export function photosRejectedOn(judged: Judged, id: string): boolean {
   return readingOn(judged, { kind: "photos", id })?.judgement === "rejected";
 }
 
-export function rejectedPostIds(judged: Judged): readonly string[] {
+export function rejectedPostIds(judged: Judged): ReadonlyArray<string> {
   return Object.entries(judged).flatMap(([key, stored]) => {
     const subject = subjectOf(key);
 
@@ -78,7 +78,7 @@ function entry(subject: Readonly<Subject>, stored: StoredVerdict) {
   return [keyOf(subject), stored] as const;
 }
 
-export function rejectedJudged(ids: readonly string[]): Judged {
+export function rejectedJudged(ids: ReadonlyArray<string>): Judged {
   return Object.fromEntries(ids.map((id) => entry({ kind: "post", id }, "rejected")));
 }
 
@@ -98,7 +98,7 @@ export function judgedBy({
   id: string;
   judgement: Judgement;
   recipientsOmitted: boolean;
-  rejects: readonly string[];
+  rejects: ReadonlyArray<string>;
   photoless: boolean;
 }>): Judged {
   return Object.fromEntries([
@@ -108,7 +108,7 @@ export function judgedBy({
   ]);
 }
 
-export function mergedJudged(results: readonly Judged[]): Judged {
+export function mergedJudged(results: ReadonlyArray<Judged>): Judged {
   const merged = new Map<string, StoredVerdict>();
 
   for (const result of results) {

@@ -4,7 +4,7 @@ const COMMENT_FULLNAME_PREFIX = "t1_";
 
 const SENT_PREFIX_PATTERN = "[tT]1_";
 
-const BARE_ID_PATTERN = "[A-Za-z\\d]+";
+const BARE_ID_PATTERN = String.raw`[A-Za-z\d]+`;
 
 export const COMMENT_ID_MAX = 29;
 

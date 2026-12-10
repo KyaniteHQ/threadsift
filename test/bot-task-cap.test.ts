@@ -7,7 +7,6 @@ import type { JobKind } from "../src/core/contract/job-contract.ts";
 import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import {
-  type BotLibrary,
   GROK_BOT_IN_FLIGHT,
   bulkJobs,
   openJob,
@@ -16,6 +15,7 @@ import {
   saveBot,
   selectGrokBot,
 } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { step } from "./bot-task-lifecycle.ts";
 import { jobRow, taskRows } from "./bot-task-rows.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -26,7 +26,7 @@ describe("one cap bounds outstanding Grok Bot tasks, however the starts overlap"
   let instance: Instance;
   let library: BotLibrary;
 
-  const startAll = (jobs: readonly ClaimedJob[], kind: JobKind = "related_pick") =>
+  const startAll = (jobs: ReadonlyArray<ClaimedJob>, kind: JobKind = "related_pick") =>
     Promise.all(jobs.map((job) => startBotTask(instance.core, ownerOf(job), { ...START, kind })));
 
   const kindsOf = async (count: number, kind: JobKind) =>

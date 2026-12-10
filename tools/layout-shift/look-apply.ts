@@ -5,7 +5,7 @@ import type { Tools } from "./presses.ts";
 function watchApply(page: Page, attribute: string, value: string) {
   return page.locator(".app").evaluateHandle(
     (node, target) => {
-      const entries: { at: number; score: number }[] = [];
+      const entries: Array<{ at: number; score: number }> = [];
       let applied: number | null = null;
       let painted: number | null = null;
       const shifts = new PerformanceObserver((batch) => {

@@ -55,7 +55,7 @@ type Piece =
   | { readonly kind: "text"; readonly value: string }
   | { readonly kind: "other" };
 
-function manifestEntries(manifest: Readonly<ManifestPermissions>): readonly string[] {
+function manifestEntries(manifest: Readonly<ManifestPermissions>): ReadonlyArray<string> {
   const data = manifest.browser_specific_settings?.gecko?.data_collection_permissions;
   const named = [
     ...manifest.permissions,
@@ -75,7 +75,7 @@ function manifestEntries(manifest: Readonly<ManifestPermissions>): readonly stri
   ];
 }
 
-function piecesOf(listing: string): readonly Piece[] {
+function piecesOf(listing: string): ReadonlyArray<Piece> {
   return PROCESSOR.parse(listing).children.map((block): Piece => {
     if (block.type === "heading") {
       const text = block.children
@@ -96,7 +96,11 @@ function piecesOf(listing: string): readonly Piece[] {
   });
 }
 
-function reasonsIn(pieces: readonly Piece[], part: string, section: string): Map<string, string> {
+function reasonsIn(
+  pieces: ReadonlyArray<Piece>,
+  part: string,
+  section: string,
+): Map<string, string> {
   const reasons = new Map<string, string>();
   let place: readonly [string | null, string | null] = [null, null];
   let waiting: string | null = null;

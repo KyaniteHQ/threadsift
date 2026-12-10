@@ -14,7 +14,7 @@ import { importedSpecifiersOf } from "./oxlint/threadsift/shared/value-imports.t
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 
 const repository = readRepository();
-const failures: string[] = [];
+const failures: Array<string> = [];
 const features = layout.order.filter((folder) => !OPEN_FOLDERS.includes(folder));
 const outsideSrc = new Map<string, Set<string>>();
 const outsideTests = new Map<string, Set<string>>();
@@ -34,8 +34,8 @@ for (const path of repository.files) {
   if (place !== null) places.set(path, place);
 }
 
-function pathsOfSide(sideKinds: readonly Place["kind"][]): Map<string, string[]> {
-  const byName = new Map<string, string[]>();
+function pathsOfSide(sideKinds: ReadonlyArray<Place["kind"]>): Map<string, Array<string>> {
+  const byName = new Map<string, Array<string>>();
 
   for (const [path, place] of places) {
     if (sideKinds.includes(place.kind)) {

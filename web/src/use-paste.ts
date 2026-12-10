@@ -1,22 +1,14 @@
-import {
-  type ChangeEvent,
-  type Dispatch,
-  type SetStateAction,
-  type SubmitEvent,
-  useCallback,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { SaveTarget } from "./api.ts";
-import { type Shown, faceOf } from "./paste-card.ts";
+import { faceOf } from "./paste-card.ts";
+import type { Shown } from "./paste-card.ts";
 import { ShareContext } from "./share-handoff.ts";
 import type { NoticeKey } from "./text.ts";
-import { type CardOrigin, useCardRetry, useOpenShown } from "./use-card-actions.ts";
+import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
+import type { CardOrigin } from "./use-card-actions.ts";
 import { useFocusOnMount, useGuard } from "./use-form.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
@@ -139,7 +131,7 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
 
 function useCloseWhenGone(
   shown: Readonly<Shown> | null,
-  items: readonly Item[],
+  items: ReadonlyArray<Item>,
   close: () => void,
 ): void {
   const gone = shown?.kind === "item" && !items.some((each) => each.id === shown.itemId);
@@ -158,7 +150,7 @@ function useCloseCard({
   release,
 }: Readonly<{
   shown: Readonly<Shown> | null;
-  items: readonly Item[];
+  items: ReadonlyArray<Item>;
   setShown: (shown: Shown | null) => void;
   focusField: () => void;
   host: HTMLElement;
@@ -184,7 +176,7 @@ function useCloseCard({
 export type PasteOptions = Readonly<{
   save: Save;
   focusOnMount: boolean;
-  items: readonly Item[];
+  items: ReadonlyArray<Item>;
   queue: PasteQueue;
   open: (id: number) => void;
 }>;

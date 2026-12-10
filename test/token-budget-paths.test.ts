@@ -6,7 +6,8 @@ import { parseLink } from "../src/core/contract/links.ts";
 import { saveUnresolved } from "../src/features/paste/core/item-save.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { callBoth, connectBoth, type Agents } from "./mcp-client.ts";
+import { callBoth, connectBoth } from "./mcp-client.ts";
+import type { Agents } from "./mcp-client.ts";
 import {
   addBatch,
   addLink,

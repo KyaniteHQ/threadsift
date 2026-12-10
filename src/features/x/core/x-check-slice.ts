@@ -1,7 +1,9 @@
 import { DAY_MS, HOUR_MS } from "../../../core/contract/time-units.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
-import { EVERY_ID, type IdScope, snowflakeBefore } from "./x-check-ids.ts";
-import { CLAIM_STALE_MS, type CheckRow } from "./x-check-state.ts";
+import { EVERY_ID, snowflakeBefore } from "./x-check-ids.ts";
+import type { IdScope } from "./x-check-ids.ts";
+import { CLAIM_STALE_MS } from "./x-check-state.ts";
+import type { CheckRow } from "./x-check-state.ts";
 
 const RETRY_AFTER_FAILURE_MS = HOUR_MS;
 

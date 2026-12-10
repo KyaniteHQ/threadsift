@@ -1,4 +1,5 @@
-import { type Browser, type Locator, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
@@ -41,7 +42,7 @@ const LOGGED = {
 const save = (
   page: Page,
   link: string,
-  digest: Readonly<{ title: string; topic: string; tags: readonly string[] }>,
+  digest: Readonly<{ title: string; topic: string; tags: ReadonlyArray<string> }>,
 ): Promise<number> =>
   savedItem(page.request, {
     url: link,
@@ -53,7 +54,7 @@ const rows = (page: Page) => page.locator("tr.lg-row");
 
 async function expectCells(
   row: Locator,
-  cells: Readonly<{ change: string; subject: string; details: readonly string[] }>,
+  cells: Readonly<{ change: string; subject: string; details: ReadonlyArray<string> }>,
 ): Promise<void> {
   await expect(row.locator(".lg-time")).toHaveText(TIME);
   await expect(row.locator(".lg-change")).toHaveText(cells.change);

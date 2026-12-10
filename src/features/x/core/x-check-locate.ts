@@ -11,7 +11,7 @@ export interface Reply {
   readonly kept: boolean;
 }
 
-function chunksOf(values: readonly string[]): readonly string[] {
+function chunksOf(values: ReadonlyArray<string>): ReadonlyArray<string> {
   return jsonArrays(values.map((value) => JSON.stringify(value)));
 }
 
@@ -21,8 +21,8 @@ function listed(json: string) {
 
 export async function rootItemsOf(
   db: Database,
-  ids: readonly string[],
-): Promise<readonly number[]> {
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<number>> {
   const found = await Promise.all(
     chunksOf(ids.map((id) => `${X_ROOT_PREFIX}${id}`)).map((json) =>
       db
@@ -41,7 +41,10 @@ export async function rootItemsOf(
   return found.flat().map(({ itemId }) => itemId);
 }
 
-export async function repliesOf(db: Database, ids: readonly string[]): Promise<readonly Reply[]> {
+export async function repliesOf(
+  db: Database,
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<Reply>> {
   const found = await Promise.all(
     chunksOf(ids).map((json) =>
       db
@@ -62,8 +65,8 @@ export async function repliesOf(db: Database, ids: readonly string[]): Promise<r
 
 export async function quotingItemsOf(
   db: Database,
-  ids: readonly string[],
-): Promise<readonly number[]> {
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<number>> {
   const found = await Promise.all(
     chunksOf(ids).map((json) =>
       db
@@ -80,8 +83,8 @@ export async function quotingItemsOf(
 
 export async function followingItemsOf(
   db: Database,
-  ids: readonly string[],
-): Promise<readonly number[]> {
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<number>> {
   const found = await Promise.all(
     chunksOf(ids).map((json) =>
       db

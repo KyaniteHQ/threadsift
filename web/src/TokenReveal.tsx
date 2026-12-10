@@ -11,7 +11,7 @@ export function TokenReveal({
   value,
   scopes,
   done,
-}: Readonly<{ name: string; value: string; scopes: readonly Scope[]; done: () => void }>) {
+}: Readonly<{ name: string; value: string; scopes: ReadonlyArray<Scope>; done: () => void }>) {
   const titleId = useId();
   const noteId = useId();
 

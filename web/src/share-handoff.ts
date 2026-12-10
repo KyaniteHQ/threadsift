@@ -9,7 +9,8 @@ import {
 } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { type ShareArrival, arrivalOf } from "../../src/core/contract/share-address.ts";
+import { arrivalOf } from "../../src/core/contract/share-address.ts";
+import type { ShareArrival } from "../../src/core/contract/share-address.ts";
 
 export interface ShareHandoff {
   readonly arrival: ShareArrival | null;

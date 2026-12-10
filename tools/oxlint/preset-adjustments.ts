@@ -39,12 +39,8 @@ export const PRESET_RULES: DummyRuleMap = {
   "typescript/await-thenable": "error",
   "typescript/return-await": "error",
   "typescript/switch-exhaustiveness-check": "error",
-  "eslint/curly": "off",
-  "typescript/array-type": "off",
-  "import/consistent-type-specifier-style": "off",
-  "unicorn/numeric-separators-style": "off",
-  "unicorn/catch-error-name": "off",
-  "unicorn/prefer-string-raw": "off",
+  "eslint/curly": ["error", "multi-line"],
+  "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
 };
 
 const PRESET_RESTORES: DummyRuleMap = Object.fromEntries(
@@ -62,7 +58,7 @@ const LOG_OUTPUT_FILES = [
   "tools/**",
 ];
 
-export const PRESET_OVERRIDES: OxlintOverride[] = [
+export const PRESET_OVERRIDES: Array<OxlintOverride> = [
   { files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"], rules: PRESET_RESTORES },
   { files: LOG_OUTPUT_FILES, rules: { "eslint/no-console": "off" } },
   {

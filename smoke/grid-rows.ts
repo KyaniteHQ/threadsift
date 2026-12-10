@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 
-import { expect, type Page, type Request, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
 import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
@@ -94,8 +95,8 @@ async function measureGrid(page: Page, thread: number) {
   await expect.poll(async () => (await itemStatus(page.request, illustrated)).image).not.toBeNull();
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   await page.setViewportSize({ width: 1680, height: 900 });
-  const measurements: string[] = ["style,images,density,width,columns,rows,maxBottomGapPx"];
-  const loads: (CardSettings & { pictures: string[] })[] = [];
+  const measurements: Array<string> = ["style,images,density,width,columns,rows,maxBottomGapPx"];
+  const loads: Array<CardSettings & { pictures: Array<string> }> = [];
   const record = (request: Request) => {
     const { pathname } = new URL(request.url());
     if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
@@ -108,7 +109,7 @@ async function measureGrid(page: Page, thread: number) {
       data: { style, font: style, images, density },
     });
     expect(saved.status()).toBe(204);
-    const pictures: string[] = [];
+    const pictures: Array<string> = [];
     await page.evaluate(
       ([key, value]) => {
         localStorage.setItem(key, value);
@@ -164,8 +165,9 @@ async function measureGrid(page: Page, thread: number) {
           const { width, bands } = viewport;
           await page.setViewportSize({ width, height: 900 });
           await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
-          if (width === 360 && style === "library" && images === "off")
+          if (width === 360 && style === "library" && images === "off") {
             await checkReadingTime(page, reading);
+          }
           await checkListedDigest(page, images === "off");
           const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,

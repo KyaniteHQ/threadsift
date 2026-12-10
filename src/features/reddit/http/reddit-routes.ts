@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { RedditSettingsSchema } from "../../../core/contract/reddit-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";

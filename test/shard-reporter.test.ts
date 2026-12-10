@@ -50,7 +50,7 @@ describe("the shard reporter writes one summary of a shard, with each failed tes
   let folder = "";
   let scratch: ReturnType<typeof mkdtempDisposableSync>;
 
-  const run = (...files: readonly string[]) => {
+  const run = (...files: ReadonlyArray<string>) => {
     const answer = spawnSync(
       process.execPath,
       [

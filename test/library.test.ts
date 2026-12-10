@@ -9,7 +9,8 @@ import {
 } from "../src/core/contract/item-route-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { selectorIn } from "./highlight-selector.ts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { redditAddressOf, comment, threadOf } from "./reader-thread-fixtures.ts";
 
 interface Supplied {

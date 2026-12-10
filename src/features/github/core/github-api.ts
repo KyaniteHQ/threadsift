@@ -2,17 +2,15 @@ import { ERROR_BODY_BYTES } from "../../../core/contract/limits.ts";
 import { isRedditOrXLink } from "../../../core/contract/links.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import {
-  type FetchPolicy,
-  type GuardOutcome,
-  guardedFetch,
-} from "../../../core/kernel/fetch-guard.ts";
+import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
+import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
 import type { NetworkResponse, RequestHeaders } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { GITHUB_API_HEADERS, GITHUB_API_ORIGIN } from "./github-api-wire.ts";
 import { cooldownUntil, startCooldown } from "./github-cooldown.ts";
 import type { GithubAuth } from "./github-credential.ts";
-import { type RateLimit, isLimitStatus, limitedUntil, rateLimitOf } from "./github-rate-limit.ts";
+import { isLimitStatus, limitedUntil, rateLimitOf } from "./github-rate-limit.ts";
+import type { RateLimit } from "./github-rate-limit.ts";
 
 const UNAUTHORIZED = 401;
 

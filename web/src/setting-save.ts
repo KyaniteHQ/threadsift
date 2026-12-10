@@ -1,6 +1,7 @@
 import type { ZodType } from "zod";
 
-import { type JsonBody, parsedFrom, put } from "./calls.ts";
+import { parsedFrom, put } from "./calls.ts";
+import type { JsonBody } from "./calls.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 export function savedSetting<Parsed>(

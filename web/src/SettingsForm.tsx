@@ -1,4 +1,5 @@
-import { type ReactNode, type SubmitEvent, useCallback, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
+import type { ReactNode, SubmitEvent } from "react";
 
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { SwapButton } from "./SwapButton.tsx";
@@ -44,7 +45,7 @@ export function SettingsActions<Action extends string>({
   buttons,
 }: Readonly<{
   running: Action | null;
-  buttons: readonly ActionButton<Action>[];
+  buttons: ReadonlyArray<ActionButton<Action>>;
 }>) {
   const baseId = useId();
   const reasons = [...new Set(buttons.flatMap(({ hint }) => (hint === undefined ? [] : [hint])))];

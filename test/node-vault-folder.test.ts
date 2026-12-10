@@ -13,7 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { type VaultChange, VaultFileConflict } from "../src/core/kernel/vault-target.ts";
+import { VaultFileConflict } from "../src/core/kernel/vault-target.ts";
+import type { VaultChange } from "../src/core/kernel/vault-target.ts";
 import { vaultFolder } from "../src/targets/node/vault-folder.ts";
 import { heldFolderLease } from "./vault-lease-fixtures.ts";
 
@@ -40,7 +41,7 @@ describe("Folder mode writes a mounted vault folder and owns only the files it w
 
   const target = (signal = new AbortController().signal) => vaultFolder(vault, signal);
 
-  const write = (files: readonly VaultChange[]) =>
+  const write = (files: ReadonlyArray<VaultChange>) =>
     target().write({ files, current: lease.current });
 
   const inVault = (path: string) => join(vault, path);

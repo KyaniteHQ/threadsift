@@ -2,7 +2,8 @@ import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
 import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { scanMarkdown } from "../../../core/kernel/markdown-images.ts";
-import { type ImageRules, type MediaRowValue, prepareMedia } from "./article-images.ts";
+import { prepareMedia } from "./article-images.ts";
+import type { ImageRules, MediaRowValue } from "./article-images.ts";
 import type { Concluded, Content } from "./details.ts";
 
 const X_ORIGIN = "https://x.com/";
@@ -16,16 +17,16 @@ const X_PHOTO_RULES: ImageRules = {
 
 interface StoredMedia {
   readonly fetched: Concluded;
-  readonly rows: readonly MediaRowValue[];
-  readonly written: readonly string[];
+  readonly rows: ReadonlyArray<MediaRowValue>;
+  readonly written: ReadonlyArray<string>;
 }
 
 type Found = Extract<Concluded, { status: "ok" }>;
 
 interface PostTextPlan {
   readonly postText: string;
-  readonly rows: readonly MediaRowValue[];
-  readonly written: readonly string[];
+  readonly rows: ReadonlyArray<MediaRowValue>;
+  readonly written: ReadonlyArray<string>;
 }
 
 const nothing = (fetched: Concluded): StoredMedia => ({ fetched, rows: [], written: [] });

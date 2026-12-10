@@ -2,13 +2,8 @@ import type { PluggableList } from "unified";
 
 import { unitIndexAt } from "../../src/core/contract/code-points.ts";
 import { isImageRouteOf } from "../../src/core/contract/file-keys.ts";
-import {
-  type HastNode,
-  TEXT,
-  imageText,
-  type Piece,
-  projectTree,
-} from "../../src/core/contract/text-projection.ts";
+import { TEXT, imageText, projectTree } from "../../src/core/contract/text-projection.ts";
+import type { HastNode, Piece } from "../../src/core/contract/text-projection.ts";
 import type { XAttribution } from "../../src/core/contract/x-attribution.ts";
 import { idsAttribute } from "./highlight-ids.ts";
 import { rehypeDirection } from "./post-direction.ts";
@@ -25,7 +20,7 @@ interface Cut {
   readonly id: number;
 }
 
-type CutsOf = (node: Readonly<HastNode>) => readonly Cut[] | undefined;
+type CutsOf = (node: Readonly<HastNode>) => ReadonlyArray<Cut> | undefined;
 
 function textOf(node: Readonly<HastNode>): string {
   return node.tagName === "img" ? imageText(node) : (node.value ?? "");
@@ -46,10 +41,10 @@ function cutOf(piece: Readonly<Piece>, span: Readonly<MarkSpan>): Cut | null {
 }
 
 function cutsByNode(
-  pieces: readonly Piece[],
-  spans: readonly MarkSpan[],
-): ReadonlyMap<HastNode, readonly Cut[]> {
-  const cuts = new Map<HastNode, Cut[]>();
+  pieces: ReadonlyArray<Piece>,
+  spans: ReadonlyArray<MarkSpan>,
+): ReadonlyMap<HastNode, ReadonlyArray<Cut>> {
+  const cuts = new Map<HastNode, Array<Cut>>();
 
   for (const piece of pieces) {
     for (const span of spans) {
@@ -66,7 +61,7 @@ function cutsByNode(
   return cuts;
 }
 
-function marked(ids: readonly number[], children: readonly HastNode[]): HastNode {
+function marked(ids: ReadonlyArray<number>, children: ReadonlyArray<HastNode>): HastNode {
   return {
     type: "element",
     tagName: "mark",
@@ -75,7 +70,7 @@ function marked(ids: readonly number[], children: readonly HastNode[]): HastNode
   };
 }
 
-function textSlices(node: Readonly<HastNode>, cuts: readonly Cut[]): HastNode[] {
+function textSlices(node: Readonly<HastNode>, cuts: ReadonlyArray<Cut>): Array<HastNode> {
   const type = node.type === "element" ? "text" : node.type;
   const value = textOf(node);
   const bounds = [0, value.length, ...cuts.flatMap(({ from, to }) => [from, to])];
@@ -99,7 +94,7 @@ function isStoredPicture(node: Readonly<HastNode> | undefined, itemId: number | 
 }
 
 function isGapBetweenPictures(
-  siblings: readonly HastNode[],
+  siblings: ReadonlyArray<HastNode>,
   at: number,
   itemId: number | null,
 ): boolean {
@@ -113,9 +108,9 @@ function isGapBetweenPictures(
 
 function slicesOf(
   node: Readonly<HastNode>,
-  cuts: readonly Cut[],
+  cuts: ReadonlyArray<Cut>,
   itemId: number | null,
-): HastNode[] {
+): Array<HastNode> {
   if (node.type === "element") {
     if (isStoredPicture(node, itemId)) {
       return [
@@ -142,7 +137,7 @@ function slicesOf(
   return textSlices(node, cuts);
 }
 
-function rewrite(node: Readonly<HastNode>, cutsOf: CutsOf, itemId: number | null): HastNode[] {
+function rewrite(node: Readonly<HastNode>, cutsOf: CutsOf, itemId: number | null): Array<HastNode> {
   const found = cutsOf(node);
 
   if (found !== undefined) return slicesOf(node, found, itemId);
@@ -160,7 +155,7 @@ function rewrite(node: Readonly<HastNode>, cutsOf: CutsOf, itemId: number | null
 }
 
 interface MarkOptions {
-  readonly spans: readonly MarkSpan[];
+  readonly spans: ReadonlyArray<MarkSpan>;
   readonly itemId: number | null;
 }
 
@@ -173,7 +168,7 @@ function rehypeMarks({ spans, itemId }: Readonly<MarkOptions>) {
 }
 
 export function markPlugins(
-  spans: readonly MarkSpan[],
+  spans: ReadonlyArray<MarkSpan>,
   itemId: number | null,
   profiles?: XAttribution | null,
 ): PluggableList {

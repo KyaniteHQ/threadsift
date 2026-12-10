@@ -1,4 +1,5 @@
-import { type ReactNode, useLayoutEffect, useRef, useState, useMemo } from "react";
+import { useLayoutEffect, useRef, useState, useMemo } from "react";
+import type { ReactNode } from "react";
 import { z } from "zod";
 
 import { AI_TEXT } from "./ai-text.ts";
@@ -65,8 +66,9 @@ function remember(
   modelNode: HTMLElement,
   effortNode: HTMLElement | null,
 ) {
-  if ((modelNode.querySelector<HTMLInputElement>('input[type="search"]')?.value ?? "") !== "")
+  if ((modelNode.querySelector<HTMLInputElement>('input[type="search"]')?.value ?? "") !== "") {
     return;
+  }
   const layout: Layout = {
     width,
     modelHeight: modelNode.getBoundingClientRect().height,
@@ -84,8 +86,9 @@ function remember(
   if (
     layouts.size <= MAX_MODEL_LAYOUT_TARGETS &&
     JSON.stringify(layouts.get(target)) === JSON.stringify(layout)
-  )
+  ) {
     return;
+  }
   layouts.delete(target);
   layouts.set(target, layout);
   for (const id of layouts.keys()) {

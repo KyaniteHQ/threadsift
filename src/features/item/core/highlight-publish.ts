@@ -1,22 +1,25 @@
-import { type SQL, type SQLWrapper, asc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { asc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { type Anchor, anchorIn } from "../../../core/contract/highlight-anchor.ts";
+import { anchorIn } from "../../../core/contract/highlight-anchor.ts";
+import type { Anchor } from "../../../core/contract/highlight-anchor.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { AnchoredOutcome, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { type HighlightRow, highlights, items } from "../../../core/kernel/schema.ts";
+import { highlights, items } from "../../../core/kernel/schema.ts";
+import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { digestCoversThread } from "../../thread/core/thread-store.ts";
 
 export interface AnchorSnapshot {
   readonly itemId: number | null;
   readonly threaded: boolean;
-  readonly highlights: readonly Readonly<HighlightRow>[];
+  readonly highlights: ReadonlyArray<Readonly<HighlightRow>>;
 }
 
 interface DisplayedAfter {
   readonly post?: string | null | undefined;
-  readonly comments?: readonly Readonly<{ id: string; body: string | null }>[] | undefined;
+  readonly comments?: ReadonlyArray<Readonly<{ id: string; body: string | null }>> | undefined;
 }
 
 export interface Publication {
@@ -68,7 +71,10 @@ export function anchorReads(db: Database, owner: Readonly<SQLWrapper>) {
 }
 
 export function snapshotOf([[item], held]: Readonly<
-  [readonly Readonly<{ itemId: number; threaded: boolean }>[], readonly Readonly<HighlightRow>[]]
+  [
+    ReadonlyArray<Readonly<{ itemId: number; threaded: boolean }>>,
+    ReadonlyArray<Readonly<HighlightRow>>,
+  ]
 >): AnchorSnapshot {
   return item === undefined
     ? { itemId: null, threaded: false, highlights: [] }
@@ -79,7 +85,7 @@ async function anchorSnapshot(db: Database, owner: Readonly<SQLWrapper>): Promis
   return snapshotOf(await db.batch(anchorReads(db, owner)));
 }
 
-export function commentIdsOf(snapshot: Readonly<AnchorSnapshot>): string[] {
+export function commentIdsOf(snapshot: Readonly<AnchorSnapshot>): Array<string> {
   return [...new Set(snapshot.highlights.flatMap(({ commentId }) => commentId ?? []))];
 }
 

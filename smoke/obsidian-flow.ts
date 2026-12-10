@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";

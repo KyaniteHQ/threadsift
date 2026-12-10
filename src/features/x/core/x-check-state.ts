@@ -5,10 +5,12 @@ import {
   X_API_BATCH_ID_MICROS,
   X_API_POST_MICROS,
   X_API_USAGE_READ_MICROS,
-  type XCheckFailure,
-  type XCheckRunView,
-  type XCheckSlice,
-  type XCheckView,
+} from "../../../core/contract/x-api-contract.ts";
+import type {
+  XCheckFailure,
+  XCheckRunView,
+  XCheckSlice,
+  XCheckView,
 } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";

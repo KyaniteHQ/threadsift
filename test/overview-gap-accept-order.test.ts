@@ -23,7 +23,7 @@ import { removeProposals } from "./proposal-seed.ts";
 
 describe("Accept of an overview-gap row chooses the run's owner from the Topic as it is when the call is made", () => {
   let instance: Instance;
-  let made: Readonly<Record<string, readonly number[]>>;
+  let made: Readonly<Record<string, ReadonlyArray<number>>>;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });

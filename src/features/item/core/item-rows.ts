@@ -1,4 +1,5 @@
-import { type SQLWrapper, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
@@ -12,8 +13,10 @@ import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { dailyBudgetGuard } from "../../access/core/agent-token-budget.ts";
-import { type ListedItemRow, itemRead, itemWhere } from "./item-selection.ts";
-import { type Settled, reopenedFetch } from "./settle.ts";
+import { itemRead, itemWhere } from "./item-selection.ts";
+import type { ListedItemRow } from "./item-selection.ts";
+import { reopenedFetch } from "./settle.ts";
+import type { Settled } from "./settle.ts";
 
 export type Existing = "refresh" | "keep";
 
@@ -72,13 +75,13 @@ export function itemInsert(
   ] as const;
 }
 
-type InsertResults<Rest extends readonly unknown[]> = readonly [
+type InsertResults<Rest extends ReadonlyArray<unknown>> = readonly [
   budget: unknown,
-  inserted: readonly Readonly<{ id: number }>[],
+  inserted: ReadonlyArray<Readonly<{ id: number }>>,
   ...rest: Rest,
 ];
 
-export function insertResults<Rest extends readonly unknown[]>([
+export function insertResults<Rest extends ReadonlyArray<unknown>>([
   ,
   inserted,
   ...rest
@@ -90,7 +93,7 @@ export async function guardedItemWrite(
   db: Database,
   condition: Readonly<SQLWrapper> | undefined,
   insert: readonly [BatchItem<"sqlite">, BatchItem<"sqlite">],
-  rest: readonly BatchItem<"sqlite">[],
+  rest: ReadonlyArray<BatchItem<"sqlite">>,
 ) {
   const written = await heldBatch(db, [...insert, ...rest] as const, condition);
 
@@ -128,9 +131,9 @@ export function queuedRows(
   };
 }
 
-type Statements = readonly BatchItem<"sqlite">[];
+type Statements = ReadonlyArray<BatchItem<"sqlite">>;
 
-type AsBatchItems<Tuple extends readonly unknown[]> = {
+type AsBatchItems<Tuple extends ReadonlyArray<unknown>> = {
   readonly [Index in keyof Tuple]: BatchItem<"sqlite">;
 };
 
@@ -144,9 +147,9 @@ export interface Around {
 
 type QueuedResults = readonly [
   reopened: unknown,
-  opened: readonly Readonly<{ id: number }>[],
-  read: readonly Readonly<ListedItemRow>[],
-  ...rest: unknown[],
+  opened: ReadonlyArray<Readonly<{ id: number }>>,
+  read: ReadonlyArray<Readonly<ListedItemRow>>,
+  ...rest: Array<unknown>,
 ];
 
 async function writtenFrom(

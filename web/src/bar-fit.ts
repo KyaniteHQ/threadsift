@@ -38,7 +38,7 @@ interface BarStep {
   readonly gaps: "normal" | "tight";
 }
 
-export type BarSteps = readonly [BarStep, ...BarStep[]];
+export type BarSteps = readonly [BarStep, ...Array<BarStep>];
 
 function setHidden(bar: HTMLElement, selector: string, hidden: boolean): void {
   const part = bar.querySelector<HTMLElement>(selector);

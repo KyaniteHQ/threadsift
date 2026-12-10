@@ -28,7 +28,7 @@ export async function vaultTree(request: Request, branch: string) {
   };
   async function at(
     sha: string,
-    parts: readonly string[],
+    parts: ReadonlyArray<string>,
   ): Promise<z.infer<typeof TreeSchema>["tree"]> {
     const tree = await read(sha);
     if (tree.truncated) throw vaultFailure("invalid-response");
@@ -37,7 +37,7 @@ export async function vaultTree(request: Request, branch: string) {
     const entry = tree.tree.find(({ path, type }) => path === next && type === "tree");
     return entry === undefined ? [] : at(entry.sha, rest);
   }
-  return { parent, root, at: (parts: readonly string[]) => at(root, parts) };
+  return { parent, root, at: (parts: ReadonlyArray<string>) => at(root, parts) };
 }
 
 export type VaultTree = Readonly<Awaited<ReturnType<typeof vaultTree>>>;

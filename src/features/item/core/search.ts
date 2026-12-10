@@ -1,14 +1,5 @@
-import {
-  type SQL,
-  type SQLWrapper,
-  and,
-  eq,
-  inArray,
-  isNotNull,
-  ne,
-  notExists,
-  sql,
-} from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, notExists, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -47,12 +38,12 @@ function hardCut(text: string): number {
   return startsPair(text, CHUNK_UNITS - 1) ? CHUNK_UNITS - 1 : CHUNK_UNITS;
 }
 
-function chunkPostText(text: string): readonly string[] {
+function chunkPostText(text: string): ReadonlyArray<string> {
   if (utf8Length(text) <= CHUNK_TRIGGER_BYTES) {
     return text.trim() === "" ? [] : [text];
   }
 
-  const chunks: string[] = [];
+  const chunks: Array<string> = [];
   let rest = text;
 
   while (rest.length > CHUNK_UNITS) {
@@ -66,17 +57,17 @@ function chunkPostText(text: string): readonly string[] {
   return chunks.filter((chunk) => chunk.trim() !== "");
 }
 
-function termQueries(terms: readonly string[]): readonly string[] {
+function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
   return terms.map((term) => (codePointCount(term) === 1 ? `"${term}"` : `"${term}"*`));
 }
 
-export function matching(terms: readonly string[]): SQL {
+export function matching(terms: ReadonlyArray<string>): SQL {
   const wanted = JSON.stringify(termQueries(terms));
 
   return sql`${items.id} in (select ${searchParts.itemId} from json_each(${wanted}) as wanted join search_index on search_index match wanted.value join ${searchParts} on ${searchParts.id} = search_index.rowid group by ${searchParts.itemId} having count(distinct wanted.key) = ${terms.length})`;
 }
 
-export function partMatching(terms: readonly string[]): SQL {
+export function partMatching(terms: ReadonlyArray<string>): SQL {
   const query = termQueries(terms).join(" ");
 
   return sql`${searchParts.id} in (select rowid from search_index where search_index match ${query})`;
@@ -89,7 +80,11 @@ function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
     .where(sql`${scope}`);
 }
 
-function replacing(db: Database, scope: Readonly<SQLWrapper>, kinds: readonly SearchPartKind[]) {
+function replacing(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  kinds: ReadonlyArray<SearchPartKind>,
+) {
   const owners = ownersIn(db, scope);
 
   return db
@@ -133,7 +128,7 @@ export function fetchedPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
   postText: string | null | undefined,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   const title = [replacing(db, scope, PART_GROUPS.title), titlePart(db, scope)];
 
   if (postText === undefined) return title;
@@ -188,8 +183,8 @@ function commentPartInsert(db: Database, scope: Readonly<SQLWrapper>, json: stri
 export function commentPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  bodies: readonly string[],
-): readonly BatchItem<"sqlite">[] {
+  bodies: ReadonlyArray<string>,
+): ReadonlyArray<BatchItem<"sqlite">> {
   const parts = bodies.flatMap((body) => chunkPostText(body)).map((part) => JSON.stringify(part));
 
   return [
@@ -201,14 +196,14 @@ export function commentPartWrites(
 export function tagPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [replacing(db, scope, PART_GROUPS.tags), tagsPart(db, scope)];
 }
 
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     replacing(db, scope, PART_GROUPS.digest),
     digestFieldPart(db, scope, "digest-title"),
@@ -271,7 +266,7 @@ export function repositoryText() {
 export function repositoryPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     replacing(db, scope, PART_GROUPS.repository),
     db.insert(searchParts).select(

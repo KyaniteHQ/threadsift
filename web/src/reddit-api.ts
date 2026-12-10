@@ -1,9 +1,8 @@
-import {
-  RedditSettingsSchema,
-  type RedditSettings,
-} from "../../src/core/contract/reddit-contract.ts";
+import { RedditSettingsSchema } from "../../src/core/contract/reddit-contract.ts";
+import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
 import { parsedBody, parsedFrom, put } from "./calls.ts";
-import { RESTORING, type Restoring, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 const ENDPOINT = "/api/settings/reddit";

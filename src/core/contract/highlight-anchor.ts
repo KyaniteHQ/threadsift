@@ -29,7 +29,7 @@ function contextAfter(text: string, from: number): string {
   return Array.from(window).slice(0, CONTEXT_CODE_POINTS).join("");
 }
 
-function commonRun(stored: readonly string[], seen: readonly string[]): number {
+function commonRun(stored: ReadonlyArray<string>, seen: ReadonlyArray<string>): number {
   let shared = 0;
 
   while (shared < stored.length && stored[shared] === seen[shared]) shared += 1;
@@ -48,10 +48,10 @@ function sharedPrefix(stored: string, text: string, from: number): number {
   return commonRun(Array.from(stored), Array.from(contextAfter(text, from)));
 }
 
-function occurrences(text: string, exact: string): number[] {
+function occurrences(text: string, exact: string): Array<number> {
   if (exact === "") return [];
 
-  const starts: number[] = [];
+  const starts: Array<number> = [];
 
   for (let at = text.indexOf(exact); at !== -1; at = text.indexOf(exact, at + 1)) starts.push(at);
 

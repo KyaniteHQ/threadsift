@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from "react";
 
 import type { Proposal } from "../../src/core/contract/proposal-contract.ts";
 import { stateAfterWaiting } from "./proposal-check.ts";
-import { type Answer, type Busy, type Failure, sendAccept, sendReject } from "./proposals-api.ts";
+import { sendAccept, sendReject } from "./proposals-api.ts";
+import type { Answer, Busy, Failure } from "./proposals-api.ts";
 import { PROPOSAL_WORDS, acceptedAnnouncement, rejectedAnnouncement } from "./proposals-text.ts";
 import type { Restoring } from "./unavailable.ts";
 
@@ -20,8 +21,9 @@ type Result = { readonly row: RowState; readonly text: string | null };
 async function check(proposal: Readonly<Proposal>, action: Failure): Promise<Result> {
   const state = await stateAfterWaiting(proposal.id);
 
-  if (state === null || state === "open")
+  if (state === null || state === "open") {
     return { row: { kind: "failed", failure: action }, text: null };
+  }
 
   if (state === "accepting") return { row: IDLE, text: null };
 

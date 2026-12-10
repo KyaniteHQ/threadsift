@@ -14,7 +14,8 @@ import {
 import { removalWrites } from "../../item/core/highlights.ts";
 import type { ProposalKindSpec } from "./proposal-kind.ts";
 import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";
-import { type PlainRows, plainCheck } from "./weekly-check.ts";
+import { plainCheck } from "./weekly-check.ts";
+import type { PlainRows } from "./weekly-check.ts";
 
 type LostHighlightAcceptance = "done" | "unknown" | "not-open" | "not-current";
 

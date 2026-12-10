@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
-import { type Restoring, isRestoring } from "./unavailable.ts";
+import { isRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import { outcomeOf, useActionFlow } from "./use-settings-action.ts";
 
 export function useSaveOnPick<Value, View extends object>({

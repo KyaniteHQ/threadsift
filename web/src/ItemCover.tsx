@@ -7,8 +7,9 @@ import { tagHue } from "./tag-hue.ts";
 function afterTitle(value: string | null, title: string | null): string {
   const text = value?.trim() ?? "";
 
-  if (title === null || title === "" || !text.toLowerCase().startsWith(title.toLowerCase()))
+  if (title === null || title === "" || !text.toLowerCase().startsWith(title.toLowerCase())) {
     return text;
+  }
 
   const rest = text.slice(title.length);
   if (rest === "" || /^\s*\n/u.test(rest)) return rest.trimStart();

@@ -65,7 +65,7 @@ export function compare(left: Version, right: Version): number {
   return order.find((step) => step !== 0) ?? 0;
 }
 
-export function newest(versions: readonly Version[]): Version | undefined {
+export function newest(versions: ReadonlyArray<Version>): Version | undefined {
   return versions.toSorted(compare).at(-1);
 }
 
@@ -129,13 +129,13 @@ const IMAGE: VersionFile = {
 };
 
 export const APP = packageFile("package.json");
-export const VERSION_FILES: readonly VersionFile[] = [
+export const VERSION_FILES: ReadonlyArray<VersionFile> = [
   APP,
   IMAGE,
   packageFile("extension/package.json"),
 ];
 
-export function versionDifferences(read: (path: string) => string): readonly string[] {
+export function versionDifferences(read: (path: string) => string): ReadonlyArray<string> {
   const app = APP.read(read(APP.path));
   return VERSION_FILES.flatMap((file) => {
     const version = file.read(read(file.path));

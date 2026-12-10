@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { deleteItem } from "../../../core/compose/delete-item.ts";
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";

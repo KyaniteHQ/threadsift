@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { type TestContext, afterEach, before, beforeEach, describe, it } from "node:test";
+import { afterEach, before, beforeEach, describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { RESTORE_SETTLE_MS } from "../src/core/contract/restore-contract.ts";
 import { Instance } from "./instance.ts";

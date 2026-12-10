@@ -1,11 +1,14 @@
-import { type ChangeEvent, type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { ChangeEvent, RefObject } from "react";
 
 import type { ModelOption, UnsetModel } from "../../src/core/contract/ai-settings-contract.ts";
 import { isCliProvider } from "../../src/core/contract/provider-families.ts";
 import { AI_TEXT, redirectText } from "./ai-text.ts";
-import { type Choice, ChoiceList } from "./ChoiceList.tsx";
+import { ChoiceList } from "./ChoiceList.tsx";
+import type { Choice } from "./ChoiceList.tsx";
 import { filled } from "./filled.ts";
-import { type FieldStatus, FormField, joined } from "./FormField.tsx";
+import { FormField, joined } from "./FormField.tsx";
+import type { FieldStatus } from "./FormField.tsx";
 import { effortToSend, effortsFor, levelsShown, typedModel } from "./model-levels.ts";
 import {
   MODEL_FILTER_OVER,
@@ -13,7 +16,8 @@ import {
   ModelFilter,
   useModelMatches,
 } from "./ModelFilter.tsx";
-import { ANOTHER_MODEL, type useAiFields } from "./use-ai-fields.ts";
+import { ANOTHER_MODEL } from "./use-ai-fields.ts";
+import type { useAiFields } from "./use-ai-fields.ts";
 import { EFFORT_CONTROLS, MODEL_CONTROLS, useFocusAcrossSwap } from "./use-focus-across-swap.ts";
 import type { ListView } from "./use-model-list.ts";
 
@@ -68,7 +72,7 @@ function choiceOf({ id, label }: Readonly<ModelOption>): Choice {
 
 function unsetChoice(
   unset: Readonly<UnsetModel> | undefined,
-  options: readonly ModelOption[],
+  options: ReadonlyArray<ModelOption>,
 ): Choice {
   const id = unset?.id;
 
@@ -80,10 +84,10 @@ function unsetChoice(
 }
 
 function withChosen(
-  shown: readonly ModelOption[],
-  options: readonly ModelOption[],
+  shown: ReadonlyArray<ModelOption>,
+  options: ReadonlyArray<ModelOption>,
   chosen: string,
-): readonly ModelOption[] {
+): ReadonlyArray<ModelOption> {
   if (shown.some(({ id }) => id === chosen)) return shown;
 
   const kept = options.find(({ id }) => id === chosen);
@@ -218,7 +222,7 @@ export function ModelPicker(props: PickerProps) {
     retry();
   }, [fields.model.ref, retry]);
 
-  if (listed === null)
+  if (listed === null) {
     return (
       <FormField
         field={fields.model}
@@ -230,11 +234,12 @@ export function ModelPicker(props: PickerProps) {
         status={statusOf(view, fields.provider, tryAgain)}
       />
     );
+  }
 
   return <ListedModels {...props} listed={listed} typed={typed} list={list} />;
 }
 
-function effortChoices(levels: readonly string[]): readonly Choice[] {
+function effortChoices(levels: ReadonlyArray<string>): ReadonlyArray<Choice> {
   return [
     { value: "", name: AI_TEXT.defaultEffort },
     ...levels.map((level) => ({ value: level, name: level })),
@@ -250,7 +255,7 @@ export function EffortPicker({ fields, kind, marked, disabled, help }: PickerPro
     input: fields.effort.ref,
   });
 
-  if (levels === undefined)
+  if (levels === undefined) {
     return (
       <FormField
         field={fields.effort}
@@ -260,6 +265,7 @@ export function EffortPicker({ fields, kind, marked, disabled, help }: PickerPro
         help={help}
       />
     );
+  }
 
   return (
     <ChoiceList

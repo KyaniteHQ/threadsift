@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { BarMode, BarSteps } from "./bar-fit.ts";

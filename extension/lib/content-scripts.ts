@@ -8,14 +8,14 @@ import { oneAtATime } from "./one-at-a-time.ts";
 interface Script {
   readonly id: string;
   readonly js: string;
-  readonly wanted: () => Promise<readonly string[] | null>;
+  readonly wanted: () => Promise<ReadonlyArray<string> | null>;
 }
 
-async function fillMatches(): Promise<readonly string[] | null> {
+async function fillMatches(): Promise<ReadonlyArray<string> | null> {
   return (await fillActive()) ? REDDIT_HOSTS : null;
 }
 
-async function relayMatches(): Promise<readonly string[] | null> {
+async function relayMatches(): Promise<ReadonlyArray<string> | null> {
   const config = await loadConfig();
 
   if (config === null) return null;
@@ -23,7 +23,7 @@ async function relayMatches(): Promise<readonly string[] | null> {
   return (await holdsInstanceAccess(config.origin)) ? [hostPattern(config.origin)] : null;
 }
 
-const SCRIPTS: readonly Script[] = [
+const SCRIPTS: ReadonlyArray<Script> = [
   { id: "fill", js: "fill.js", wanted: fillMatches },
   { id: "relay", js: "relay.js", wanted: relayMatches },
 ];

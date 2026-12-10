@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
-import { type ZipDirectory, entryKey } from "../../export/core/zip-read.ts";
+import { entryKey } from "../../export/core/zip-read.ts";
+import type { ZipDirectory } from "../../export/core/zip-read.ts";
 import { isRestorableFile, restorableFileOf } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
@@ -9,12 +10,13 @@ const FileBackedItem = z.object({ id: z.number().int(), post_text_key: z.string(
 
 export function postTextRows(
   directory: Readonly<ZipDirectory>,
-  rows: readonly Row[],
-): readonly Row[] {
+  rows: ReadonlyArray<Row>,
+): ReadonlyArray<Row> {
   if (!rows.some((row) => row["post_text_key"] !== null)) return rows;
   const exact = new Set<unknown>(directory.entries.map((entry) => entryKey(directory, entry)));
-  if (rows.every((row) => row["post_text_key"] === null || exact.has(row["post_text_key"])))
+  if (rows.every((row) => row["post_text_key"] === null || exact.has(row["post_text_key"]))) {
     return rows;
+  }
   const keys = new Map<string, string | null>();
   for (const entry of directory.entries) {
     const key = entryKey(directory, entry);

@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-  BUDGET_START,
-  type BudgetFlow,
-  parseBudget,
-  reduceBudget,
-  rowBudget,
-} from "../web/src/token-budget.ts";
+import { BUDGET_START, parseBudget, reduceBudget, rowBudget } from "../web/src/token-budget.ts";
+import type { BudgetFlow } from "../web/src/token-budget.ts";
 
 const saving = (id: number, request: number): BudgetFlow => ({ kind: "saving", id, request });
 

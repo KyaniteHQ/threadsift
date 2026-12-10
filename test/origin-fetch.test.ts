@@ -4,7 +4,8 @@ import { after, before, describe, it } from "node:test";
 import { Hono } from "hono";
 
 import { originFetch } from "../src/core/kernel/origin-fetch.ts";
-import { type Listening, listening } from "./loopback-server.ts";
+import { listening } from "./loopback-server.ts";
+import type { Listening } from "./loopback-server.ts";
 
 const PAGE_TEXT = "error code: 1016";
 
@@ -30,7 +31,7 @@ const PAGE_CHUNKS = {
 const CHUNK_GAP_MS = 30;
 
 function chunkedBody(
-  chunks: readonly string[],
+  chunks: ReadonlyArray<string>,
   whenSent: (controller: ReadableStreamDefaultController<Uint8Array>) => void,
 ): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({

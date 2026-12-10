@@ -97,8 +97,9 @@ async function captureItem(
       .get(selector, selector, selector),
   );
 
-  if (!found.success)
+  if (!found.success) {
     return { kind: "unavailable", selector, itemId: null, reason: "item-not-found" };
+  }
   const { id: itemId, generation } = found.data;
   const task = StoredTask.safeParse(
     sqlite
@@ -129,7 +130,7 @@ async function captureItem(
 async function readItems(
   sqlite: DatabaseSync,
   reader: Readonly<Awaited<ReturnType<typeof libraryReader>>>,
-  selectors: readonly z.infer<typeof Selector>[],
+  selectors: ReadonlyArray<z.infer<typeof Selector>>,
 ) {
   sqlite.exec("BEGIN");
   const request = proxyTo(sqlite);

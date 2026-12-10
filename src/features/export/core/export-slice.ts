@@ -5,22 +5,16 @@ import {
   EXPORT_SLICE_BYTES,
   EXPORT_SLICE_ITEMS,
   ITEM_FILES_STREAM,
-  type ExportTally,
-  type PartialItem,
   resumableTally,
 } from "../../../core/contract/export-contract.ts";
+import type { ExportTally, PartialItem } from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import { exportRootName, manifestFile, recordPath } from "./export-format.ts";
 import { takeItems } from "./export-items.ts";
-import {
-  type RecordRow,
-  STREAMS,
-  STREAM_LIST,
-  openItemCount,
-  tablePage,
-} from "./export-records.ts";
+import { STREAMS, STREAM_LIST, openItemCount, tablePage } from "./export-records.ts";
+import type { RecordRow } from "./export-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
@@ -29,7 +23,7 @@ const FIRST_PAGE_ROWS = 20;
 
 interface Taken {
   readonly table: string;
-  readonly lines: readonly Uint8Array[];
+  readonly lines: ReadonlyArray<Uint8Array>;
 }
 
 interface Progress {
@@ -38,15 +32,15 @@ interface Progress {
   readonly bytes: number;
   readonly openItems: number;
   readonly perRow: number;
-  readonly taken: readonly Taken[];
-  readonly finished: readonly string[];
-  readonly itemFiles: readonly ZipFile[];
+  readonly taken: ReadonlyArray<Taken>;
+  readonly finished: ReadonlyArray<string>;
+  readonly itemFiles: ReadonlyArray<ZipFile>;
   readonly itemCount: number;
   readonly partial: PartialItem | null;
   readonly full: boolean;
 }
 
-function takenFrom(table: string, rows: readonly RecordRow[]): Taken {
+function takenFrom(table: string, rows: ReadonlyArray<RecordRow>): Taken {
   return { table, lines: rows.map((row) => TEXT.encode(`${JSON.stringify(row)}\n`)) };
 }
 
@@ -54,9 +48,9 @@ function sizeOf({ lines }: Readonly<Taken>): number {
   return lines.reduce((sum, line) => sum + line.length, 0);
 }
 
-function entriesOf(lines: readonly Uint8Array[]): readonly Uint8Array[] {
-  const entries: Uint8Array[] = [];
-  let current: Uint8Array[] = [];
+function entriesOf(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<Uint8Array> {
+  const entries: Array<Uint8Array> = [];
+  let current: Array<Uint8Array> = [];
   let bytes = 0;
 
   for (const line of lines) {
@@ -80,7 +74,7 @@ function recordFiles(
 ) {
   const tables = [...new Set([...taken.map(({ table }) => table), ...finished])];
   const counted = { ...tally.tables };
-  const files: ZipFile[] = [];
+  const files: Array<ZipFile> = [];
 
   for (const table of tables) {
     const lines = taken.filter((one) => one.table === table).flatMap((one) => one.lines);
@@ -218,7 +212,7 @@ function startOf({
 }
 
 export interface BuiltSlice {
-  readonly files: readonly ZipFile[];
+  readonly files: ReadonlyArray<ZipFile>;
   readonly stream: string;
   readonly cursor: number;
   readonly tally: ExportTally;

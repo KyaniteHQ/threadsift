@@ -1,13 +1,5 @@
-import {
-  type Dispatch,
-  type SetStateAction,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
 import type { HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";

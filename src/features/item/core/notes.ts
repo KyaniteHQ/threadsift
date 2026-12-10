@@ -1,12 +1,11 @@
-import { type SQL, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
-import {
-  type NoteView,
-  type SaveNoteRequest,
-  storedNoteBody,
-} from "../../../core/contract/note-contract.ts";
+import { storedNoteBody } from "../../../core/contract/note-contract.ts";
+import type { NoteView, SaveNoteRequest } from "../../../core/contract/note-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { items, notes } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { notePartWrites } from "./search.ts";

@@ -1,7 +1,9 @@
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../media/core/details.ts";
-import { type XApiAnswer, concludedOfRefusal } from "./x-api-answer.ts";
-import { type XApiReads, threadOf } from "./x-api-map.ts";
+import { concludedOfRefusal } from "./x-api-answer.ts";
+import type { XApiAnswer } from "./x-api-answer.ts";
+import { threadOf } from "./x-api-map.ts";
+import type { XApiReads } from "./x-api-map.ts";
 import type { XApiRequest } from "./x-api-plan.ts";
 import { parsedLookup, parsedPage, rootState } from "./x-api-posts.ts";
 import { nextUtcDayAt } from "./x-api-spend.ts";

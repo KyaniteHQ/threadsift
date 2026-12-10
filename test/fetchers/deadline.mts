@@ -1,9 +1,9 @@
 import type { Fetcher } from "../../src/core/kernel/fetcher.ts";
 import { hostOf, words } from "./words.mts";
 
-export const calls: string[] = [];
+export const calls: Array<string> = [];
 
-export const asked: string[] = [];
+export const asked: Array<string> = [];
 
 export const activity = new EventTarget();
 

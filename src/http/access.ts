@@ -13,10 +13,12 @@ import {
   RESULT_BODY_BYTES,
 } from "../core/contract/limits.ts";
 import type { Ports } from "../core/kernel/ports.ts";
-import { type CallbackEnv, type Ctx, type OriginCheck, type Plan, admit } from "./access-steps.ts";
+import { admit } from "./access-steps.ts";
+import type { CallbackEnv, Ctx, OriginCheck, Plan } from "./access-steps.ts";
 import { READ_METHODS } from "./policy-check.ts";
 import { answerFailure } from "./refusals.ts";
-import { type CacheKind, applyCache } from "./response-headers.ts";
+import { applyCache } from "./response-headers.ts";
+import type { CacheKind } from "./response-headers.ts";
 import { callbackTask } from "./task-credential.ts";
 import { unroutedPlan } from "./unrouted.ts";
 
@@ -172,8 +174,9 @@ function demoRefusal(c: Ctx): Response {
 }
 
 async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Response | undefined> {
-  if (plan.demo !== "read" || !READ_METHODS.has(c.req.method) || c.req.method === "HEAD")
+  if (plan.demo !== "read" || !READ_METHODS.has(c.req.method) || c.req.method === "HEAD") {
     return demoRefusal(c);
+  }
   await next();
   return undefined;
 }
@@ -227,7 +230,7 @@ export function access(who: Who, limits: Limits = {}) {
 
 function routeCacheAt(
   app: OpenAPIHono,
-  methods: readonly string[],
+  methods: ReadonlyArray<string>,
   path: string,
 ): CacheKind | null {
   for (const method of methods) {
@@ -242,7 +245,7 @@ function routeCacheAt(
 }
 
 export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
-  let methods: readonly string[] | undefined;
+  let methods: ReadonlyArray<string> | undefined;
 
   const middleware = gated<BlankEnv>("unrouted", DEFAULT_CAP, (c) =>
     unroutedPlan(c.req.path, (path) => {

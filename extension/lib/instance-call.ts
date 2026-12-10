@@ -1,8 +1,10 @@
-import { type Browser, browser } from "wxt/browser";
+import { browser } from "wxt/browser";
+import type { Browser } from "wxt/browser";
 import { z } from "zod";
 
 import { logFailure } from "./log.ts";
-import { type CallFailure, ERROR_EVENT_WAIT_MS, type NamedFailure } from "./state.ts";
+import { ERROR_EVENT_WAIT_MS } from "./state.ts";
+import type { CallFailure, NamedFailure } from "./state.ts";
 
 type ErrorTable = ReadonlyArray<readonly [RegExp, NamedFailure]>;
 
@@ -138,8 +140,8 @@ export async function callInstance(call: Readonly<Call>): Promise<CallOutcome> {
     });
 
     return { kind: "answered", response };
-  } catch (thrown) {
-    const timedOut = thrown instanceof DOMException && thrown.name === "TimeoutError";
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
     const failure = timedOut ? "timed-out" : failureOf(await watch.reported());
 
     logFailure(event, new Error(`the call ended without an answer: ${failure}`));

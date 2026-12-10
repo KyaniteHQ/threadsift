@@ -1,16 +1,19 @@
-import { type SQL, type SQLWrapper, and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { openingUnowned } from "../../../core/kernel/job-rows.ts";
-import { type Ending, mirrorAfter } from "../../../core/kernel/restore-hold.ts";
-import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
+import { mirrorAfter } from "../../../core/kernel/restore-hold.ts";
+import type { Ending } from "../../../core/kernel/restore-hold.ts";
+import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { restoreById } from "./restore-state.ts";
 
 export function tallied(
   column: "restored" | "dropped",
-  pairs: readonly (readonly [string, SQL | number])[],
+  pairs: ReadonlyArray<readonly [string, SQL | number]>,
 ): SQL {
   const held = restoreRuns[column];
   const values = pairs.map(([name, delta]) => {
@@ -20,7 +23,7 @@ export function tallied(
   return sql`json_set(${held}, ${sql.join(values, sql`, `)})`;
 }
 
-function partKeysOf(run: Readonly<Pick<RestoreRow, "id" | "parts">>): readonly string[] {
+function partKeysOf(run: Readonly<Pick<RestoreRow, "id" | "parts">>): ReadonlyArray<string> {
   return Array.from({ length: run.parts }, (_, at) => restorePartKey(run.id, at + 1));
 }
 
@@ -99,7 +102,7 @@ export function snapshotted(
   ports: Readonly<{ db: Database }>,
   run: Readonly<RestoreRow>,
   outcome: SettledOutcome,
-  holds: readonly Readonly<SQLWrapper>[],
+  holds: ReadonlyArray<Readonly<SQLWrapper>>,
   redo: (current: Readonly<RestoreRow>) => Promise<SettledOutcome>,
 ): SettledOutcome {
   const { db } = ports;

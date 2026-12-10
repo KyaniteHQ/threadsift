@@ -10,7 +10,7 @@ export interface Shot {
   readonly height: number;
   readonly layout: "list" | "grid";
   readonly style: Settings["style"];
-  readonly themes: readonly Theme[];
+  readonly themes: ReadonlyArray<Theme>;
   readonly jumpToComments: boolean;
 }
 
@@ -24,7 +24,7 @@ const PAGE_OF_THE_STYLES = { width: 520, height: 740 } as const;
 
 const itemPath = (key: string) => (ids: Ids) => `/items/${String(ids[key])}`;
 
-export const SHOTS: readonly Shot[] = [
+export const SHOTS: ReadonlyArray<Shot> = [
   {
     name: "library",
     path: itemPath("four-bay"),
@@ -88,7 +88,7 @@ function styleShot(
   };
 }
 
-export const STYLE_SHOTS: readonly Shot[] = [
+export const STYLE_SHOTS: ReadonlyArray<Shot> = [
   styleShot("library", "light"),
   styleShot("broadsheet", "sepia", itemPath("four-bay")),
   styleShot("workbench", "dark"),

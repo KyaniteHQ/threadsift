@@ -6,7 +6,8 @@ import {
 import { saveUnresolved } from "../src/features/paste/core/item-save.ts";
 import { linkVolume, propose, seedVolume } from "./accept-fixtures.ts";
 import { proposeDisagreement } from "./disagreement-fixtures.ts";
-import { type Answer, Instance, SECRET_KEY } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Answer } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import { holdLibrary, releaseLibrary } from "./restore-fixtures.ts";
@@ -33,7 +34,7 @@ export interface OwnerLibrary {
   readonly instance: Instance;
   readonly one: number;
   readonly two: number;
-  readonly proposals: readonly number[];
+  readonly proposals: ReadonlyArray<number>;
 }
 
 export async function ownerLibrary(): Promise<OwnerLibrary> {
@@ -66,7 +67,7 @@ export async function ownerDoors({
   one,
   two,
   proposals,
-}: Readonly<OwnerLibrary>): Promise<readonly Door[]> {
+}: Readonly<OwnerLibrary>): Promise<ReadonlyArray<Door>> {
   const reader = await instance.detail(one);
   const text = reader.postText ?? "";
   const item = (path: string) => `/api/items/${String(one)}${path}`;
@@ -128,7 +129,7 @@ export function stagedMerge(instance: Instance): void {
       id: 70,
       reason: "Same.",
       state: "accepting",
-      run: { cursor: 100100, moved: 100, unitRevision: 1 },
+      run: { cursor: 100_100, moved: 100, unitRevision: 1 },
     },
   );
   instance.database.exec(
@@ -172,16 +173,16 @@ export async function heldThenReleased<Seen>(
 }
 
 export interface DoorRun {
-  readonly answers: readonly (readonly [door: string, answer: Answer, success: number])[];
-  readonly records: readonly number[];
+  readonly answers: ReadonlyArray<readonly [door: string, answer: Answer, success: number]>;
+  readonly records: ReadonlyArray<number>;
 }
 
-export function recordsOf(instance: Instance): readonly number[] {
+export function recordsOf(instance: Instance): ReadonlyArray<number> {
   return RECORDS.map(([table, where]) => instance.database.rowCount(table, where));
 }
 
 export async function throughDoors(library: Readonly<OwnerLibrary>): Promise<DoorRun> {
-  const answers: [string, Answer, number][] = [];
+  const answers: Array<[string, Answer, number]> = [];
 
   for (const [door, send, success] of await ownerDoors(library)) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- Each door answers on its own, in the order listed.

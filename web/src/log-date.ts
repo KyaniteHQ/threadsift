@@ -15,9 +15,9 @@ export function localTime(at: number): string {
 }
 
 export function daysOf<Row extends Readonly<{ at: number }>>(
-  rows: readonly Row[],
-): readonly (readonly [string, readonly Row[]])[] {
-  const days = new Map<string, Row[]>();
+  rows: ReadonlyArray<Row>,
+): ReadonlyArray<readonly [string, ReadonlyArray<Row>]> {
+  const days = new Map<string, Array<Row>>();
 
   for (const row of rows) {
     const date = localDate(row.at);

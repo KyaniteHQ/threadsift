@@ -17,15 +17,17 @@ export async function restoredAttribution(
     !rows.some(({ profiles }) =>
       Object.values(profiles ?? {}).some((profile) => profile.picture !== null),
     )
-  )
+  ) {
     return [];
+  }
   const present = new Set(
     (await listedKeys(files, itemFilesPrefix(itemId))).map((key) => fileRouteOf(key)),
   );
   return rows.flatMap(({ generation, profiles }) => {
     const entries = Object.entries(profiles ?? {});
-    if (!entries.some(([, profile]) => profile.picture !== null && !present.has(profile.picture)))
+    if (!entries.some(([, profile]) => profile.picture !== null && !present.has(profile.picture))) {
       return [];
+    }
     const clean = Object.fromEntries(
       entries.map(([handle, profile]) => [
         handle,

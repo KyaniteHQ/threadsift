@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { inputsHold } from "./topic-coverage.ts";
-import { type OverviewContext, ContextSchema, overviewAtBot } from "./topic-overview-context.ts";
+import { ContextSchema, overviewAtBot } from "./topic-overview-context.ts";
+import type { OverviewContext } from "./topic-overview-context.ts";
 import { preparedOverview } from "./topic-overview-prepare.ts";
 import { overviewRefused } from "./topic-overview-run.ts";
 import {

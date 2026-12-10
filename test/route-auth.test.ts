@@ -17,7 +17,7 @@ const OPEN_CALLS: ReadonlySet<string> = new Set([
   "POST /api/ai-tasks/{id}/intake",
 ]);
 
-const CALLBACK_NEIGHBOURS: readonly (readonly [string, string])[] = [
+const CALLBACK_NEIGHBOURS: ReadonlyArray<readonly [string, string]> = [
   ["GET", "/api/ai-tasks/1/result"],
   ["POST", "/api/ai-tasks/1/result/more"],
   ["POST", "/api/ai-tasks/1"],

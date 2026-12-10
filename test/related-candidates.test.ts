@@ -21,7 +21,7 @@ const FIRST_TASK_ID_FLOOR = 1_000_000;
 
 describe("the related pick sends the best-ranked candidates", () => {
   let instance: Instance;
-  let equal: number[];
+  let equal: Array<number>;
   let strong: number;
   let source: number;
 

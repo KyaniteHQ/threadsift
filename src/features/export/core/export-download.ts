@@ -15,7 +15,7 @@ async function opened(
 
 export function zipStream(
   files: Pick<FileStore, "get">,
-  keys: readonly string[],
+  keys: ReadonlyArray<string>,
 ): ReadableStream<Uint8Array> {
   let next = 0;
   let cancelled = false;

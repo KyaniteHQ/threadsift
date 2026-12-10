@@ -1,19 +1,21 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
-import { X_READER_API, type XApiTokenState } from "../../../core/contract/x-api-contract.ts";
+import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
+import type { XApiTokenState } from "../../../core/contract/x-api-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import {
-  X_READER_BOT,
-  type XReaderChoice,
-  type XBotState,
-} from "../../../core/contract/x-settings-contract.ts";
+import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
+import type { XReaderChoice, XBotState } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { XFetcher } from "../../../core/kernel/x-fetcher-port.ts";
 import type { Fetched } from "../../media/core/details.ts";
-import { type ApiRead, fetchedByXApi } from "./x-api-read.ts";
-import { type XApiSaved, loadXApi, tokenStateOf } from "./x-api-token.ts";
-import { type ToVerify, fetchedByX } from "./x-fetcher.ts";
+import { fetchedByXApi } from "./x-api-read.ts";
+import type { ApiRead } from "./x-api-read.ts";
+import { loadXApi, tokenStateOf } from "./x-api-token.ts";
+import type { XApiSaved } from "./x-api-token.ts";
+import { fetchedByX } from "./x-fetcher.ts";
+import type { ToVerify } from "./x-fetcher.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
-import { type XReaders, autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
+import { autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
+import type { XReaders } from "./x-settings.ts";
 
 type ReaderPorts = Pick<Ports, "db" | "secrets" | "xFetcher" | "ai">;
 

@@ -29,7 +29,7 @@ export const comment = (
   },
 });
 
-function childrenOf(top: string): readonly Json[] {
+function childrenOf(top: string): ReadonlyArray<Json> {
   return [
     comment("c1", top, "first", `${FACT} First.`),
     comment(
@@ -45,7 +45,7 @@ function childrenOf(top: string): readonly Json[] {
   ];
 }
 
-export const listing = (children: readonly Json[]): Json => ({
+export const listing = (children: ReadonlyArray<Json>): Json => ({
   kind: "Listing",
   data: { children: [...children] },
 });
@@ -69,7 +69,7 @@ export const postListing = (id: string, post: Readonly<Record<string, Json>>): J
 export function threadOf(
   id: string,
   post: Readonly<Record<string, Json>> = {},
-  children: readonly Json[] = childrenOf(`t3_${id}`),
+  children: ReadonlyArray<Json> = childrenOf(`t3_${id}`),
 ): string {
   return JSON.stringify([
     postListing(id, { num_comments: 6, is_self: false, url: TARGET, ...post }),

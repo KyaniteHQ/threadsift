@@ -31,7 +31,7 @@ const NOT_FOR_TOKENS = "Agent tokens cannot use this route";
 
 const cross = csrf();
 
-export const CSRF_SAFE_METHODS: readonly string[] = ["get", "head", "options"];
+export const CSRF_SAFE_METHODS: ReadonlyArray<string> = ["get", "head", "options"];
 
 export const CSRF_FORM_TYPES = [
   "application/x-www-form-urlencoded",

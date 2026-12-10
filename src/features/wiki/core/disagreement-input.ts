@@ -1,15 +1,5 @@
-import {
-  type SQL,
-  type SQLWrapper,
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  lte,
-  sql,
-} from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Database } from "../../../core/kernel/database.ts";
@@ -17,15 +7,16 @@ import { digestField } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import { digests, items, topicChecks, topics } from "../../../core/kernel/schema.ts";
 import {
-  type DisagreementFill,
   EMPTY_FILL,
   disagreementInput,
   extendFill,
   hasNoRoomForAnother,
   sentOf,
 } from "./disagreement-fill.ts";
+import type { DisagreementFill } from "./disagreement-fill.ts";
 import { decidedPairs } from "./disagreement-pins.ts";
-import { DISAGREEMENT_ITEMS, type SentItem, type SentTopic } from "./disagreement-task.ts";
+import { DISAGREEMENT_ITEMS } from "./disagreement-task.ts";
+import type { SentItem, SentTopic } from "./disagreement-task.ts";
 import { digestedCount } from "./topic-coverage.ts";
 
 const TOPICS_PAGE = 20;
@@ -65,7 +56,7 @@ function topicsAfter(db: Database, place: Readonly<Place> | null) {
     .limit(TOPICS_PAGE);
 }
 
-function newestItemsOf(db: Database, topicIds: readonly number[]) {
+function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
   const compared = db
     .select({
       topicId: sql<number>`${items.topicId}`.as("topic_id"),
@@ -103,7 +94,7 @@ type ReadRow = Awaited<ReturnType<typeof newestItemsOf>>[number];
 
 const ReadableSchema = z.object({ title: z.string(), summary: z.string() });
 
-function readableItem(row: Readonly<ReadRow>): readonly SentItem[] {
+function readableItem(row: Readonly<ReadRow>): ReadonlyArray<SentItem> {
   const readable = ReadableSchema.safeParse(row);
 
   if (readable.success) return [{ id: row.itemId, digest: row.digest, ...readable.data }];
@@ -113,7 +104,7 @@ function readableItem(row: Readonly<ReadRow>): readonly SentItem[] {
   return [];
 }
 
-function candidateOf(rows: readonly Readonly<ReadRow>[]): SentTopic | null {
+function candidateOf(rows: ReadonlyArray<Readonly<ReadRow>>): SentTopic | null {
   const [first] = rows;
 
   if (first?.members === null || first === undefined) return null;
@@ -128,7 +119,7 @@ function candidateOf(rows: readonly Readonly<ReadRow>[]): SentTopic | null {
 async function withPage(
   db: Database,
   fill: DisagreementFill,
-  page: readonly Readonly<Place>[],
+  page: ReadonlyArray<Readonly<Place>>,
 ): Promise<DisagreementFill> {
   const rows = await newestItemsOf(
     db,

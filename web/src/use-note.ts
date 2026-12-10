@@ -1,16 +1,12 @@
-import { type Dispatch, type RefObject, useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { useDatabase } from "./database-context.ts";
 import { putNote } from "./keeping-api.ts";
 import { draftOf, keepDraft } from "./note-draft.ts";
-import {
-  type NoteAction,
-  type NoteState,
-  noteFlags,
-  noteReducer,
-  noteStart,
-} from "./note-state.ts";
+import { noteFlags, noteReducer, noteStart } from "./note-state.ts";
+import type { NoteAction, NoteState } from "./note-state.ts";
 
 function useSend(
   itemId: number,

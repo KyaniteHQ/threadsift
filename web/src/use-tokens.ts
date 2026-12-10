@@ -5,9 +5,9 @@ import { fetchTokens, revokeAllTokens } from "./access-api.ts";
 import type { Loaded } from "./settings-load-types.ts";
 import { useField } from "./use-form.ts";
 
-const NO_TOKENS: readonly Token[] = [];
+const NO_TOKENS: ReadonlyArray<Token> = [];
 
-function useTokens(initial: Loaded<readonly Token[]>) {
+function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
   const [tokens, setTokens] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
   const failed = initial.kind === "failed";
 
@@ -31,8 +31,8 @@ function useTokens(initial: Loaded<readonly Token[]>) {
 }
 
 function useBulkRevocation(
-  tokens: readonly Token[],
-  setTokens: (tokens: readonly Token[]) => void,
+  tokens: ReadonlyArray<Token>,
+  setTokens: (tokens: ReadonlyArray<Token>) => void,
 ) {
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
   const created = useCallback(() => {
@@ -72,7 +72,7 @@ interface Revealed {
   readonly scopes: Token["scopes"];
 }
 
-export function useTokenSection(initial: Loaded<readonly Token[]>) {
+export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   const [creating, setCreating] = useState(false);
   const name = useField();
   const [revealed, setRevealed] = useState<Revealed | null>(null);

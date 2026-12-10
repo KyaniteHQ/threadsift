@@ -4,10 +4,12 @@ import {
   BOT_TOKEN_NAME,
   botTokenScopes,
   releaseNumber,
-  type BotInstallAnswer,
-  type BotInstallReport,
-  type BotState,
-  type BotUpdateView,
+} from "../../../core/contract/bot-install-contract.ts";
+import type {
+  BotInstallAnswer,
+  BotInstallReport,
+  BotState,
+  BotUpdateView,
 } from "../../../core/contract/bot-install-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { AUTO_INSTALL_DEFAULT, agentTokens, threadsiftBot } from "../../../core/kernel/schema.ts";

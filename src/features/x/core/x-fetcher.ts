@@ -1,6 +1,8 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
-import { X_POST_ABSENT, type XReadNote } from "../../../core/contract/x-read-note.ts";
-import { StatusIdSchema, type XThreadValue } from "../../../core/contract/x-wire.ts";
+import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
+import type { XReadNote } from "../../../core/contract/x-read-note.ts";
+import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
+import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { isLastAttempt, retryDelayMs } from "../../../core/kernel/job-retry.ts";
 import type { Network } from "../../../core/kernel/network.ts";

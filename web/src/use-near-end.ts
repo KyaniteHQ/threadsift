@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 
@@ -6,7 +7,7 @@ const ROWS_BEFORE_END = 10;
 
 export function useNearEnd(
   list: RefObject<HTMLElement | null>,
-  items: readonly Item[],
+  items: ReadonlyArray<Item>,
   active: boolean,
   reached: () => void,
 ): void {

@@ -21,10 +21,10 @@ const SELECTION_ATTRIBUTES = [
 
 interface ShownImage {
   readonly selected: string;
-  readonly candidates: readonly string[];
+  readonly candidates: ReadonlyArray<string>;
 }
 
-function urlsOf(value: string | null): readonly string[] {
+function urlsOf(value: string | null): ReadonlyArray<string> {
   return (value ?? "")
     .trim()
     .split(/\s+/u)
@@ -32,7 +32,7 @@ function urlsOf(value: string | null): readonly string[] {
     .filter((token) => token !== "" && !DESCRIPTOR.test(token));
 }
 
-function candidatesOf(image: Element, base: string): readonly string[] {
+function candidatesOf(image: Element, base: string): ReadonlyArray<string> {
   const sources = [...(image.closest("picture")?.querySelectorAll("source") ?? [])];
 
   const raw = [image, ...sources].flatMap((element) =>
@@ -44,7 +44,7 @@ function candidatesOf(image: Element, base: string): readonly string[] {
   return raw.flatMap((value) => URL.parse(value, base)?.href ?? []);
 }
 
-function shownImages(live: Document): readonly ShownImage[] {
+function shownImages(live: Document): ReadonlyArray<ShownImage> {
   return [...live.images].flatMap((image) =>
     /^https?:/u.test(image.currentSrc)
       ? [{ selected: image.currentSrc, candidates: candidatesOf(image, live.baseURI) }]
@@ -62,7 +62,11 @@ function showSelected(image: Element, selected: string): void {
   }
 }
 
-function showSelectedImages(content: Document, shown: readonly ShownImage[], base: string): void {
+function showSelectedImages(
+  content: Document,
+  shown: ReadonlyArray<ShownImage>,
+  base: string,
+): void {
   for (const image of content.querySelectorAll("img")) {
     const own = candidatesOf(image, base);
 

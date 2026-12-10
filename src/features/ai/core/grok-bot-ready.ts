@@ -1,13 +1,7 @@
-import {
-  type GrokBotUnreadyReason,
-  allowedGrokBotUrl,
-} from "../../../core/contract/grok-bot-contract.ts";
-import {
-  type GrokBotPorts,
-  type OpenedGrokBot,
-  type SavedGrokBot,
-  loadGrokBot,
-} from "./grok-bot-settings.ts";
+import { allowedGrokBotUrl } from "../../../core/contract/grok-bot-contract.ts";
+import type { GrokBotUnreadyReason } from "../../../core/contract/grok-bot-contract.ts";
+import { loadGrokBot } from "./grok-bot-settings.ts";
+import type { GrokBotPorts, OpenedGrokBot, SavedGrokBot } from "./grok-bot-settings.ts";
 
 type GrokBotConnection =
   | { readonly kind: "ready"; readonly row: SavedGrokBot; readonly key: string }

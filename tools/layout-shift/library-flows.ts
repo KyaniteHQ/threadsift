@@ -3,13 +3,17 @@ import { z } from "zod";
 
 import { sequence } from "../readme-images/sequence.ts";
 import { measureLookApply } from "./look-apply.ts";
-import { type Press, type Steps, button, choose, fill, inTurn, select, wait } from "./presses.ts";
+import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
+import type { Press, Steps } from "./presses.ts";
 
 const ItemsSchema = z.object({ items: z.array(z.looseObject({ id: z.number() })) });
 
 const ROWS = "article.it a.it-open";
 
-async function added(page: Page, marks: readonly string[]): Promise<readonly { id: number }[]> {
+async function added(
+  page: Page,
+  marks: ReadonlyArray<string>,
+): Promise<ReadonlyArray<{ id: number }>> {
   const answer: unknown = await page.evaluate(async () => {
     const response = await fetch("/api/items");
     const body: unknown = await response.json();
@@ -22,7 +26,7 @@ async function added(page: Page, marks: readonly string[]): Promise<readonly { i
   );
 }
 
-async function removeItems(page: Page, marks: readonly string[]): Promise<void> {
+async function removeItems(page: Page, marks: ReadonlyArray<string>): Promise<void> {
   await sequence(await added(page, marks), async ({ id }) => {
     await page.evaluate(
       async (path) => {
@@ -41,7 +45,7 @@ export const openAndClose =
   (variant: string): Steps =>
   async (page, tools) => {
     const rows = page.locator(ROWS);
-    const second: readonly Press[] =
+    const second: ReadonlyArray<Press> =
       variant === "list" && !tools.phone
         ? [["open the 6th Item", () => rows.nth(5).click()]]
         : [
@@ -61,7 +65,7 @@ export const openAndClose =
   };
 
 export const filterAndSearch: Steps = async (page, tools) => {
-  const filters: readonly Press[] = tools.phone
+  const filters: ReadonlyArray<Press> = tools.phone
     ? [["Filters", () => button(page, "Filters").click()]]
     : [];
   const chip = (group: string, name: RegExp) => () =>
@@ -73,7 +77,7 @@ export const filterAndSearch: Steps = async (page, tools) => {
   await inTurn(page, tools, filters);
 
   const asChips = (await page.getByRole("group", { name: "Topic" }).count()) > 0;
-  const narrow: readonly Press[] = asChips
+  const narrow: ReadonlyArray<Press> = asChips
     ? [
         ["Topic Home servers", chip("Topic", /^Home servers/u)],
         ["open the Tag group", () => button(page, "Tag").click()],
@@ -82,7 +86,7 @@ export const filterAndSearch: Steps = async (page, tools) => {
         ["Topic, 2nd option", select(topic, { index: 2 })],
         ["Tag, 2nd option", select(tag, { index: 2 })],
       ];
-  const widen: readonly Press[] = asChips
+  const widen: ReadonlyArray<Press> = asChips
     ? [["Topic off", chip("Topic", /^Home servers/u)]]
     : [
         ["Topic off", select(topic, { index: 0 })],
@@ -113,7 +117,7 @@ export const paste =
       await fill(page.getByRole("textbox", { name: "Link to add" }), text);
       await button(page, "Add").click();
     };
-    const overSheet: readonly Press[] =
+    const overSheet: ReadonlyArray<Press> =
       variant === "grid" && !tools.phone
         ? [
             ["open an Item while the Paste card shows", () => page.locator(ROWS).nth(3).click()],

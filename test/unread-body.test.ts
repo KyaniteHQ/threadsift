@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import {
-  Agent,
-  type ClientRequest,
-  type IncomingHttpHeaders,
-  type IncomingMessage,
-  request,
-} from "node:http";
+import { Agent, request } from "node:http";
+import type { ClientRequest, IncomingHttpHeaders, IncomingMessage } from "node:http";
 import type { Socket } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -15,7 +10,8 @@ import type { HttpBindings } from "@hono/node-server";
 import { Hono } from "hono";
 
 import { answerAfterBody } from "../src/targets/node/unread-body.ts";
-import { type Listening, listening } from "./loopback-server.ts";
+import { listening } from "./loopback-server.ts";
+import type { Listening } from "./loopback-server.ts";
 
 const DISCARD_LIMIT_BYTES = 64 * 1024 * 1024;
 

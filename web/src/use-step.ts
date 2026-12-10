@@ -4,7 +4,8 @@ import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
 import type { ListState } from "./list-state.ts";
 import { focusNeighbourCard } from "./reveal.ts";
-import { type Route, currentPath } from "./routing.ts";
+import { currentPath } from "./routing.ts";
+import type { Route } from "./routing.ts";
 
 export function neighbour(list: Readonly<ListState>, openId: number | null, direction: 1 | -1) {
   if (list.status !== "ready") return null;

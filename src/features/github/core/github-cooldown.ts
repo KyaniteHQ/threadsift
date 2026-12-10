@@ -1,4 +1,5 @@
-import { type SQL, and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { GITHUB_WAIT } from "../../../core/contract/job-contract.ts";
@@ -8,7 +9,8 @@ import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { waitingFor, wakeWaitingFetches, wokenJob } from "../../../core/kernel/job-waiting.ts";
 import type { JobRow } from "../../../core/kernel/schema.ts";
-import { type GithubAuth, CredentialChanged, credentialCurrent } from "./github-credential.ts";
+import { CredentialChanged, credentialCurrent } from "./github-credential.ts";
+import type { GithubAuth } from "./github-credential.ts";
 import { MAX_COOLDOWN_MS } from "./github-rate-limit.ts";
 
 const COOLDOWN_ROW = 1;

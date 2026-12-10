@@ -5,12 +5,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { threads } from "../../../core/kernel/schema.ts";
 import { commentCandidates } from "../../thread/core/thread-selection.ts";
 import type { DigestInput } from "./digest-input.ts";
-import {
-  type CatalogNames,
-  type DigestPrompt,
-  type LinkedPage,
-  digestPrompt,
-} from "./digest-prompt.ts";
+import { digestPrompt } from "./digest-prompt.ts";
+import type { CatalogNames, DigestPrompt, LinkedPage } from "./digest-prompt.ts";
 
 async function joinedFollowUps(db: Database, itemId: number): Promise<number> {
   const [newest] = await db

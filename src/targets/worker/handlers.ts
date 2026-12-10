@@ -9,7 +9,8 @@ import { failedRequest } from "../../http/refusals.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingVariablesOf, settingsOf } from "../shared/settings.ts";
 import { refusedHost, serveDocument, unindexed } from "./own-answers.ts";
-import { type Env, workerAdapters } from "./ports.ts";
+import { workerAdapters } from "./ports.ts";
+import type { Env } from "./ports.ts";
 
 interface JobMessage {
   readonly body: unknown;
@@ -17,7 +18,7 @@ interface JobMessage {
 }
 
 export interface JobBatch {
-  readonly messages: readonly JobMessage[];
+  readonly messages: ReadonlyArray<JobMessage>;
 }
 
 export interface ScheduledController {

@@ -44,7 +44,7 @@ interface Case {
   readonly expected: string | null;
 }
 
-const CASES: readonly Case[] = [
+const CASES: ReadonlyArray<Case> = [
   {
     alt: "png",
     address: dataUrl("image/png", PNG),
@@ -112,7 +112,7 @@ describe("an Article's inline images are stored when the declared type and the b
   let instance: Instance;
   let itemId: number;
   let otherId: number;
-  let stored: readonly z.infer<typeof MediaRowSchema>[];
+  let stored: ReadonlyArray<z.infer<typeof MediaRowSchema>>;
 
   const storedPng = () => {
     const png = stored.find(({ content_type: type }) => type === "image/png");

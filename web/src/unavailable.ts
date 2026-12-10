@@ -1,5 +1,6 @@
 import { UnavailableResponseSchema } from "../../src/core/contract/error-wire.ts";
-import { type Method, type OkCall, callOk, parsedBody, unexpected } from "./calls.ts";
+import { callOk, parsedBody, unexpected } from "./calls.ts";
+import type { Method, OkCall } from "./calls.ts";
 
 export const RESTORING = { kind: "restoring" } as const;
 

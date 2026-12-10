@@ -1,13 +1,12 @@
-import { type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
-import {
-  type AiConnection,
-  type ModelAi,
-  type AiRefused,
-  type AiTaskDefinition,
-  AI_DEADLINE_MS,
-  modelOf,
-  refusedAi,
+import { AI_DEADLINE_MS, modelOf, refusedAi } from "../../../core/contract/ai-contract.ts";
+import type {
+  AiConnection,
+  ModelAi,
+  AiRefused,
+  AiTaskDefinition,
 } from "../../../core/contract/ai-contract.ts";
 import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
@@ -157,8 +156,9 @@ export async function runAiTask<Result>(
   const config = executionConfig(ports, ai.config);
 
   if (config?.kind === "refused") return refusedAsLoaded(ports, { ...config, taskId: null }, owner);
-  if (config?.kind === "http" && !allowsUrl(ports.ai, config.baseUrl))
+  if (config?.kind === "http" && !allowsUrl(ports.ai, config.baseUrl)) {
     return refusedAsLoaded(ports, { ...refusedAi("refused"), taskId: null }, owner);
+  }
   const text = definition.prepareInput(input.text);
 
   const origin = config === null ? unavailableOriginOf(ai.config) : originOf(config);

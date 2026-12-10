@@ -2,18 +2,16 @@ import { z } from "zod";
 
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
 import { GITHUB_WAIT } from "../../../core/contract/job-contract.ts";
-import { type RepositoryRef, repositoryRef } from "../../../core/contract/repository-ref.ts";
+import { repositoryRef } from "../../../core/contract/repository-ref.ts";
+import type { RepositoryRef } from "../../../core/contract/repository-ref.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
-import {
-  type FetchPolicy,
-  type GuardOutcome,
-  type Page,
-  loggedFailureOf,
-} from "../../../core/kernel/fetch-guard.ts";
+import { loggedFailureOf } from "../../../core/kernel/fetch-guard.ts";
+import type { FetchPolicy, GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "../../media/core/details.ts";
-import { type GithubRun, type Waiting, apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
+import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
+import type { GithubRun, Waiting } from "./github-api.ts";
 import { withCurrentCredential } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
 

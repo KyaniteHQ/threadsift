@@ -1,15 +1,14 @@
 import { ITEM_REQUEST_BYTES } from "./limits.ts";
 import { pause } from "./pause.ts";
 import {
-  type FillAnswer,
   NEW_WINDOW,
   OK,
   RATE_LIMITED,
-  type RequestWindow,
   afterRequest,
   mayAsk,
   spacingWaitMs,
 } from "./reddit-http.ts";
+import type { FillAnswer, RequestWindow } from "./reddit-http.ts";
 import { hiddenRepliesOf } from "./reddit-tree.ts";
 import { REQUEST_DEADLINE_MS } from "./request-waits.ts";
 import type { ThreadAnswers } from "./thread-answers.ts";
@@ -22,7 +21,7 @@ export interface FillStart {
   readonly addressFor: (commentId: string) => string;
   readonly postId: string;
   readonly first: Readonly<FillAnswer>;
-  readonly hidden: readonly string[];
+  readonly hidden: ReadonlyArray<string>;
 }
 
 export interface FillLimits {
@@ -42,7 +41,10 @@ export function permalinkPath(postId: string, commentId: string): string {
   return `/comments/${postId}/_/${commentId}.json?${THREAD_QUERY}`;
 }
 
-export function hiddenIn(first: Readonly<FillAnswer>, postId: string): readonly string[] | null {
+export function hiddenIn(
+  first: Readonly<FillAnswer>,
+  postId: string,
+): ReadonlyArray<string> | null {
   return first.status === OK ? hiddenRepliesOf(first.text, postId) : null;
 }
 
@@ -90,7 +92,7 @@ export async function fillAnswers(
   { addressFor, postId, first, hidden }: Readonly<FillStart>,
   { deadlineMs, signal, mayContinue }: Readonly<FillLimits>,
 ): Promise<Filled> {
-  const answers: [string, ...string[]] = [first.text];
+  const answers: [string, ...Array<string>] = [first.text];
   const queue = [...hidden];
   const asked = new Set<string>();
   const giveUpAt = Date.now() + deadlineMs;

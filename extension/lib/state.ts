@@ -14,7 +14,7 @@ export type NamedFailure = (typeof NAMED_FAILURES)[number];
 
 export type CallFailure = NamedFailure | "unknown";
 
-export const ERROR_EVENT_WAIT_MS = 1_000;
+export const ERROR_EVENT_WAIT_MS = 1000;
 
 export const SaveStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("saving") }),

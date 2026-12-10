@@ -1,7 +1,9 @@
-import { type RefObject, useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
+import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import { type BarSteps, fitBar } from "./bar-fit.ts";
+import { fitBar } from "./bar-fit.ts";
+import type { BarSteps } from "./bar-fit.ts";
 
 function watchBar(bar: HTMLElement, refit: (observed: boolean) => void): () => void {
   const observer = new ResizeObserver(() => {

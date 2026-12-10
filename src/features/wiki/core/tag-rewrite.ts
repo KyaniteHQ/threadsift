@@ -1,17 +1,17 @@
-import { type SQL, type SQLWrapper, and, asc, eq, gt, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, notExists, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { catalogKey, renamedTags } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
-  type DigestRead,
-  type StoredDigest,
   readStoredDigest,
   allStoredDigests,
   storedTags,
   unchangedDigests,
 } from "../../../core/kernel/digest-stored.ts";
+import type { DigestRead, StoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { digests, items, itemTags } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
@@ -22,10 +22,10 @@ import type { Side } from "./merge-unit.ts";
 export const REWRITE_UNIT_ITEMS = 100;
 
 interface RewriteUnit {
-  readonly itemIds: readonly number[];
+  readonly itemIds: ReadonlyArray<number>;
   readonly last: number;
   readonly moving: SQL;
-  readonly writes: readonly BatchItem<"sqlite">[];
+  readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
 }
 
 function tagMoves(
@@ -55,7 +55,7 @@ function tagMoves(
   ];
 }
 
-function digestsUnchanged(reads: readonly DigestRead[]) {
+function digestsUnchanged(reads: ReadonlyArray<DigestRead>) {
   const unchanged = unchangedDigests(reads);
 
   return (column: Readonly<SQLWrapper>) => sql`${column} in (${unchanged})`;
@@ -64,7 +64,7 @@ function digestsUnchanged(reads: readonly DigestRead[]) {
 function mergedTags(
   { tags }: Readonly<Digest>,
   { from, into }: Readonly<{ from: Side; into: Side }>,
-): readonly string[] | null {
+): ReadonlyArray<string> | null {
   if (!tags.some((name) => catalogKey(name) === from.key)) return null;
 
   return renamedTags(tags, (key) => (key === from.key ? into.name : undefined));
@@ -75,7 +75,7 @@ function readsStoredTags({ tags }: Readonly<StoredDigest>, digest: Readonly<Dige
 }
 
 function readableDigests(
-  stored: readonly Readonly<StoredDigest>[],
+  stored: ReadonlyArray<Readonly<StoredDigest>>,
   merge: Readonly<{ from: Side; into: Side }>,
 ) {
   return stored.flatMap((row) => {

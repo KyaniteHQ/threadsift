@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type AiExecution, apiRefusal, refusedAi } from "../../core/contract/ai-contract.ts";
+import { apiRefusal, refusedAi } from "../../core/contract/ai-contract.ts";
+import type { AiExecution } from "../../core/contract/ai-contract.ts";
 import { splitLines } from "../../core/contract/format.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import type { ExitedEnd, SignIn } from "./cli-sign-in.ts";
@@ -59,7 +60,7 @@ const EventSchema = z
   })
   .readonly();
 
-type Events = readonly z.infer<typeof EventSchema>[];
+type Events = ReadonlyArray<z.infer<typeof EventSchema>>;
 
 const TOOLLESS = {
   tool_mode: null,
@@ -70,12 +71,12 @@ const TOOLLESS = {
 
 export interface ToollessCatalog {
   readonly bytes: string;
-  readonly models: readonly {
+  readonly models: ReadonlyArray<{
     readonly visible: boolean;
     readonly slug: string;
     readonly label: string | undefined;
-    readonly levels: readonly string[];
-  }[];
+    readonly levels: ReadonlyArray<string>;
+  }>;
 }
 
 export function toollessCatalog(stdout: string): ToollessCatalog | null {
@@ -175,11 +176,11 @@ const BASE_TEXT = [
 ];
 
 interface Surface {
-  readonly extraTools: readonly string[];
+  readonly extraTools: ReadonlyArray<string>;
   readonly foreignTexts: number;
 }
 
-function toolNames({ tools }: Readonly<z.infer<typeof PromptItemSchema>>): string[] {
+function toolNames({ tools }: Readonly<z.infer<typeof PromptItemSchema>>): Array<string> {
   return (tools ?? []).flatMap((entry) =>
     entry.tools === undefined
       ? [`${entry.type}.${entry.name ?? ""}`]

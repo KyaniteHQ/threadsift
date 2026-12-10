@@ -6,7 +6,7 @@ import { chromium } from "@playwright/test";
 const root = resolve(import.meta.dirname, "..");
 const SOURCE_FILE = "design/system/icon.svg";
 const MASKABLE_SIZE = 512;
-const OUTPUTS: readonly { file: string; size: number }[] = [
+const OUTPUTS: ReadonlyArray<{ file: string; size: number }> = [
   { file: "web/public/icon-32.png", size: 32 },
   { file: "web/public/icon-192.png", size: 192 },
   { file: "web/public/icon-512.png", size: 512 },

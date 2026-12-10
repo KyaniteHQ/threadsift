@@ -1,19 +1,17 @@
-import {
-  type AiRefused,
-  type CliAiConnection,
-  refusedAi,
-} from "../../../core/contract/ai-contract.ts";
+import { refusedAi } from "../../../core/contract/ai-contract.ts";
+import type { AiRefused, CliAiConnection } from "../../../core/contract/ai-contract.ts";
 import type { AiSettingsInput } from "../../../core/contract/ai-settings-contract.ts";
 import {
   keyOptional,
   PROVIDERS,
-  type ProviderOf,
   hasKind,
   withoutTrailingSlashes,
 } from "../../../core/contract/provider-families.ts";
+import type { ProviderOf } from "../../../core/contract/provider-families.ts";
 import type { settings } from "../../../core/kernel/ai-settings-tables.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
-import { SEALED_AS, type Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { sealedKeyFor } from "./ai-load.ts";
 import { allowsUrl, recommendationsOf, resolveCli, signedIn } from "./ai-run.ts";
 import type { Stored } from "./provider-row.ts";
@@ -32,8 +30,9 @@ async function nextCliSettings(
     choice === "recommended" &&
     recommendationsOf(ports.ai)[provider] === undefined &&
     !(saved?.provider === provider && saved.preference.choice === "recommended")
-  )
+  ) {
     return { kind: "recommendation-unavailable" } as const;
+  }
 
   const selection = resolveCli(ports.ai, config);
   if (selection.kind === "refused") return selection;
@@ -56,8 +55,9 @@ async function nextSealedKey(
 ): Promise<{ sealedKey: string } | AiRefused> {
   const { sealed, baseUrl } = scope;
 
-  if (keyOptional(input.provider) && input.key === undefined && sealed === null)
+  if (keyOptional(input.provider) && input.key === undefined && sealed === null) {
     return { sealedKey: "" };
+  }
 
   if (sealer === null) return refusedAi("secret-missing");
 
@@ -77,8 +77,9 @@ export async function nextSettings(
   { sealer, saved }: Readonly<{ sealer: Sealer | null; saved: Stored | undefined }>,
   input: Readonly<ModelSettingsInput>,
 ): Promise<SettingsRow | SettingsRefusal> {
-  if (hasKind("binding", input))
+  if (hasKind("binding", input)) {
     return { ...input, effort: null, cliChoice: "custom", baseUrl: null, sealedKey: null } as const;
+  }
 
   if (hasKind("cli", input)) return nextCliSettings(ports, { ...input, kind: "cli" }, saved);
 

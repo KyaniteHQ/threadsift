@@ -1,4 +1,5 @@
-import { type SQLWrapper, and, eq, gt, lte, sql } from "drizzle-orm";
+import { and, eq, gt, lte, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
@@ -6,20 +7,19 @@ import { loggedVaultFile } from "../../../core/kernel/log-writes.ts";
 import { HOLDS_LIBRARY } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import {
-  type PendingVaultNote,
-  parkedUntil,
-  queueVaultNotes,
-} from "../../../core/kernel/vault-queue.ts";
+import { parkedUntil, queueVaultNotes } from "../../../core/kernel/vault-queue.ts";
+import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import {
   mirrorFiles,
   mirrorNotes,
   vaultSettings,
   vaultDestination,
-  type VaultDestination,
-  type VaultKind,
-  type VaultSubject,
+} from "../../../core/kernel/vault-tables.ts";
+import type {
+  VaultDestination,
+  VaultKind,
+  VaultSubject,
 } from "../../../core/kernel/vault-tables.ts";
 import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
 import { backoffUntil } from "../../github/core/github-rate-limit.ts";
@@ -104,8 +104,8 @@ export async function parkVaultConflict(
 export async function currentVaultNotes(
   db: Database,
   lease: Readonly<VaultLease>,
-  pending: readonly PendingVaultNote[],
-): Promise<readonly PendingVaultNote[]> {
+  pending: ReadonlyArray<PendingVaultNote>,
+): Promise<ReadonlyArray<PendingVaultNote>> {
   const rows = await db
     .select({ sequence: mirrorNotes.sequence })
     .from(mirrorNotes)
@@ -125,7 +125,7 @@ export async function currentVaultNotes(
 export async function seedVaultInventory(
   db: Database,
   lease: Readonly<VaultLease>,
-  subjects: readonly VaultSubject[],
+  subjects: ReadonlyArray<VaultSubject>,
 ): Promise<void> {
   await guardedBatch(db, activeVault(lease), [
     ...(lease.wikiPending ? STALE.library(db) : []),
@@ -145,7 +145,7 @@ export async function seedVaultInventory(
 function fileWrites(
   db: Database,
   sameSettings: Readonly<SQLWrapper>,
-  files: readonly VaultProgress[],
+  files: ReadonlyArray<VaultProgress>,
 ) {
   return files.map((file) =>
     file.sha === null

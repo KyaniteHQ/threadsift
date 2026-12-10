@@ -1,11 +1,5 @@
-import {
-  type ChangeEvent,
-  type ReactNode,
-  type SyntheticEvent,
-  useCallback,
-  useId,
-  useState,
-} from "react";
+import { useCallback, useId, useState } from "react";
+import type { ChangeEvent, ReactNode, SyntheticEvent } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
 import { FieldHelp } from "./FieldHelp.tsx";
@@ -25,7 +19,7 @@ interface InputKind {
   readonly placeholder?: string | undefined;
 }
 
-export function joined(...parts: readonly (string | null | undefined)[]): string | undefined {
+export function joined(...parts: ReadonlyArray<string | null | undefined>): string | undefined {
   const present = parts.filter((part) => part !== null && part !== undefined);
 
   return present.length === 0 ? undefined : present.join(" ");
@@ -150,7 +144,7 @@ interface FormFieldProps {
   label: string;
   help?: string | undefined;
   descriptionId?: string | undefined;
-  helpReserve?: readonly string[] | undefined;
+  helpReserve?: ReadonlyArray<string> | undefined;
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
@@ -227,7 +221,7 @@ function FieldFeedback({
   );
 }
 
-export function isMixed(kinds: readonly InputKind[]): boolean {
+export function isMixed(kinds: ReadonlyArray<InputKind>): boolean {
   const required = kinds.filter((kind) => kind.required === true).length;
 
   return required > 0 && required < kinds.length;

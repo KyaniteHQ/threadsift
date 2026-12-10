@@ -1,18 +1,16 @@
-import { type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { OwnedJobKind } from "../../../core/contract/job-contract.ts";
-import { type ProposalKind, WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows, opening } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import {
-  type Proposed,
-  insertedProposals,
-  removedOpen,
-  whereSubject,
-} from "./proposal-lifecycle.ts";
+import { insertedProposals, removedOpen, whereSubject } from "./proposal-lifecycle.ts";
+import type { Proposed } from "./proposal-lifecycle.ts";
 import { NEWEST_DIGESTED_ITEM, claimedAt, claimingWeek } from "./scheduled-claim.ts";
 
 const PLAIN_CHECK = "plain-check";
@@ -61,7 +59,7 @@ export function plainCheck<Kind extends PlainKind>(
 
 export function modelCheck<Kind extends ModelKind>(
   kind: Kind,
-  after: (db: Database, now: number) => readonly BatchItem<"sqlite">[] = () => [],
+  after: (db: Database, now: number) => ReadonlyArray<BatchItem<"sqlite">> = () => [],
 ): WeeklyCheck<Kind> {
   const task = WEEKLY_TASK[kind];
 

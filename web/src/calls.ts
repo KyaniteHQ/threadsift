@@ -49,7 +49,7 @@ interface Call {
 }
 
 export interface OkCall extends Call {
-  readonly tolerates?: readonly number[];
+  readonly tolerates?: ReadonlyArray<number>;
 }
 
 export const READ_DEADLINE_MS = 20_000;

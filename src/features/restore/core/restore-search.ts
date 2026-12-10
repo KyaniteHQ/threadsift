@@ -1,4 +1,5 @@
-import { type SQL, asc, eq, gt, sql } from "drizzle-orm";
+import { asc, eq, gt, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import {
@@ -9,14 +10,8 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import {
-  type RestoreRow,
-  digests,
-  githubRepos,
-  itemTags,
-  items,
-  tags,
-} from "../../../core/kernel/schema.ts";
+import { digests, githubRepos, itemTags, items, tags } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { rebuiltPartWrites } from "../../item/core/search-parts.ts";
 import { repositoryText } from "../../item/core/search.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
@@ -94,7 +89,7 @@ export async function searchUnit(
     return steppedUnit(db, run, entering("highlights"));
   }
 
-  const writes: JobWrites[number][] = [];
+  const writes: Array<JobWrites[number]> = [];
   const holds = [];
   let last = after;
   let held = 0;

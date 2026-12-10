@@ -1,16 +1,17 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
-import { type Anchor, LINK, squashed } from "./x-paragraph.ts";
+import { LINK, squashed } from "./x-paragraph.ts";
+import type { Anchor } from "./x-paragraph.ts";
 
 interface LinkedPost {
   readonly id: string;
   readonly whole: string;
-  readonly links: readonly Anchor[];
+  readonly links: ReadonlyArray<Anchor>;
   readonly cut: unknown;
 }
 
 interface QuoteLink {
   readonly target: string;
-  readonly links: readonly Anchor[];
+  readonly links: ReadonlyArray<Anchor>;
   readonly whole: string;
 }
 
@@ -42,7 +43,7 @@ export function rejectedQuotes(
   next: string | null,
   quoted: string | null,
   showsNoQuote: boolean,
-): readonly string[] {
+): ReadonlyArray<string> {
   if (quoted !== null) return quoted === next ? [] : [quoted, ...(next === null ? [] : [next])];
 
   return showsNoQuote && next !== null ? [next] : [];

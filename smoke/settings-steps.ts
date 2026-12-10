@@ -1,4 +1,5 @@
-import { type Page, test } from "@playwright/test";
+import { test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { backupFlow } from "./backup-flow.ts";
 import { grokBotFlow } from "./grok-bot-flow.ts";

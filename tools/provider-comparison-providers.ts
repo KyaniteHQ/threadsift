@@ -4,7 +4,8 @@ import type { AiConnection } from "../src/core/contract/ai-contract.ts";
 import { AI_MODEL_MAX, PROVIDERS, isCliProvider } from "../src/core/contract/provider-families.ts";
 import type { AiRuntime, CliRunner } from "../src/core/kernel/ai-runtime.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import { type AiRunner, runAi } from "../src/features/ai/core/ai-run.ts";
+import { runAi } from "../src/features/ai/core/ai-run.ts";
+import type { AiRunner } from "../src/features/ai/core/ai-run.ts";
 import { claudeCode } from "../src/targets/node/claude-code.ts";
 import { findBinary } from "../src/targets/node/cli-process.ts";
 import { codexCli } from "../src/targets/node/codex-cli.ts";
@@ -118,8 +119,9 @@ function workersAi(spec: Readonly<ProviderSpec>): PreparedProvider {
   const account = process.env["CLOUDFLARE_ACCOUNT_ID"];
   const token = process.env["CLOUDFLARE_WORKERS_AI_TOKEN"];
 
-  if (account === undefined || account === "" || token === undefined || token === "")
+  if (account === undefined || account === "" || token === undefined || token === "") {
     return { kind: "unavailable", reason: "workers-ai-credentials-missing" };
+  }
   const runner = bindingRunner({
     run: async (model, inputs, { signal }) => {
       const response = await fetch(
@@ -155,14 +157,17 @@ function workersAi(spec: Readonly<ProviderSpec>): PreparedProvider {
 }
 
 function openRouter(spec: Readonly<ProviderSpec>): PreparedProvider {
-  if (spec.model === "openrouter/free")
+  if (spec.model === "openrouter/free") {
     return { kind: "unavailable", reason: "openrouter-router-not-comparable" };
-  if (!spec.model.endsWith(":free"))
+  }
+  if (!spec.model.endsWith(":free")) {
     return { kind: "unavailable", reason: "openrouter-model-must-be-free" };
+  }
   const key = process.env["OPENROUTER_API_KEY"];
 
-  if (key === undefined || key === "")
+  if (key === undefined || key === "") {
     return { kind: "unavailable", reason: "openrouter-key-missing" };
+  }
 
   return ready({
     kind: "http",
@@ -183,8 +188,9 @@ export async function prepareProvider(
   if (
     isCliProvider(spec.provider) &&
     (await findBinary(path, spec.provider === "codex" ? "codex" : "claude")) === null
-  )
+  ) {
     return { kind: "unavailable", reason: "cli-missing" };
+  }
 
   switch (spec.provider) {
     case "claude-code":

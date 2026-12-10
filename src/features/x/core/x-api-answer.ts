@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { X_API_PROBLEMS, type XApiRefusal } from "../../../core/contract/x-api-contract.ts";
+import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
+import type { XApiRefusal } from "../../../core/contract/x-api-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Concluded } from "../../media/core/details.ts";

@@ -7,7 +7,7 @@ import { DIGEST_PENDING } from "./reader-text.ts";
 import { Tags } from "./Tags.tsx";
 import { TopicLink } from "./TopicLink.tsx";
 
-const NO_TAGS: readonly string[] = [];
+const NO_TAGS: ReadonlyArray<string> = [];
 
 export function ReaderFiled({
   topic,

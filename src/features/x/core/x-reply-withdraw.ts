@@ -8,14 +8,14 @@ import { commentPartWrites } from "../../item/core/search.ts";
 
 export type Withdrawn = "withdrawn" | "held";
 
-function listedIds(ids: readonly string[]) {
+function listedIds(ids: ReadonlyArray<string>) {
   return sql`(select value from json_each(${JSON.stringify(ids)}))`;
 }
 
 export async function droppedReplies(
   db: Database,
   itemId: number,
-  replyIds: readonly string[],
+  replyIds: ReadonlyArray<string>,
 ): Promise<Withdrawn> {
   const remaining = await db
     .select({ body: threadComments.body })

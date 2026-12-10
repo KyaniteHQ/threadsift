@@ -1,5 +1,6 @@
 import type { Judged } from "../src/core/contract/x-verdict.ts";
-import { type XThreadValue, XThreadSchema } from "../src/core/contract/x-wire.ts";
+import { XThreadSchema } from "../src/core/contract/x-wire.ts";
+import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import { enqueueItemJobs } from "../src/core/kernel/job-rows.ts";
 import { startingJudged } from "../src/features/x/core/x-verify-state.ts";
 import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
@@ -12,7 +13,7 @@ import { authored, reply, thread } from "./x-thread-fixtures.ts";
 export const valueOf = (statusId: string): XThreadValue => XThreadSchema.parse(authored(statusId));
 
 export const withOneReply = (statusId: string): XThreadValue =>
-  XThreadSchema.parse(thread([reply(1000000000000000031n, statusId)], { id: statusId }));
+  XThreadSchema.parse(thread([reply(1_000_000_000_000_000_031n, statusId)], { id: statusId }));
 
 export const allJudged = (value: XThreadValue, verdicts: Judged = {}): Judged => ({
   ...Object.fromEntries([value.post, ...value.replies].map(({ id }) => [id, "verified"] as const)),

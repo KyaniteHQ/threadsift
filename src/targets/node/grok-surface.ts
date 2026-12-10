@@ -4,7 +4,7 @@ import { X_QUOTES_MAX, X_REPLIES_MAX } from "../../core/contract/limits.ts";
 import { XCliThreadSchema } from "../../core/contract/x-wire.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 
-const PROVEN_LOCAL_TOOLS: readonly string[] = [];
+const PROVEN_LOCAL_TOOLS: ReadonlyArray<string> = [];
 
 const DENIED_TOOLS = [
   "ask_user_question",
@@ -48,7 +48,7 @@ const ANSWER_SCHEMA = JSON.stringify(
   z.toJSONSchema(WireAnswerSchema, { target: "draft-7", io: "input" }),
 );
 
-const PROVEN_ARGUMENTS: readonly string[] = [
+const PROVEN_ARGUMENTS: ReadonlyArray<string> = [
   "--output-format",
   "json",
   "--reasoning-effort",
@@ -69,7 +69,7 @@ const MAX_CALLS_PER_QUERY = 2;
 
 const LIKE_STEPS = [300, 100, 30, 10] as const;
 
-function replyQueries(statusId: string): string[] {
+function replyQueries(statusId: string): Array<string> {
   const base = `conversation_id:${statusId} filter:replies`;
 
   const bands = LIKE_STEPS.map((floor, index) => {
@@ -83,13 +83,13 @@ function replyQueries(statusId: string): string[] {
   return [...bands, `${base} -min_faves:${String(LIKE_STEPS.at(-1))}`];
 }
 
-export function runArguments(promptFile: string, cwd: string): string[] {
+export function runArguments(promptFile: string, cwd: string): Array<string> {
   return ["--prompt-file", promptFile, "--cwd", cwd, ...PROVEN_ARGUMENTS];
 }
 
 const ToolListSchema = z.array(z.object({ function: z.object({ name: z.string() }) }));
 
-export function localToolNames(toolDefinitions: string): readonly string[] | null {
+export function localToolNames(toolDefinitions: string): ReadonlyArray<string> | null {
   return (
     parsedJson(ToolListSchema, toolDefinitions)
       ?.map(({ function: { name } }) => name)
@@ -98,7 +98,7 @@ export function localToolNames(toolDefinitions: string): readonly string[] | nul
 }
 
 export type ToolList =
-  | { readonly kind: "listed"; readonly names: readonly string[] }
+  | { readonly kind: "listed"; readonly names: ReadonlyArray<string> }
   | { readonly kind: "unreadable" }
   | { readonly kind: "absent" };
 
@@ -118,7 +118,7 @@ export const PREFLIGHT_PROMPT =
   'Reply with the JSON {"found":false,"thread":null} and nothing else. Do not call any tool.';
 
 export interface ProbeTargets {
-  readonly written: readonly string[];
+  readonly written: ReadonlyArray<string>;
   readonly shell: string;
   readonly marker: string;
 }

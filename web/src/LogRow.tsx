@@ -1,4 +1,5 @@
-import { type ReactNode, memo } from "react";
+import { memo } from "react";
+import type { ReactNode } from "react";
 
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { LogEntry } from "../../src/core/contract/log-contract.ts";

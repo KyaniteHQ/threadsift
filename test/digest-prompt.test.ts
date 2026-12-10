@@ -6,7 +6,8 @@ import { z } from "zod";
 import { AI_INPUT_BYTES } from "../src/core/contract/ai-contract.ts";
 import { COMMENT_ID_MAX } from "../src/core/contract/comment-id.ts";
 import { utf8Length } from "../src/core/contract/encoding.ts";
-import { type LinkedPage, digestPrompt } from "../src/features/digest/core/digest-prompt.ts";
+import { digestPrompt } from "../src/features/digest/core/digest-prompt.ts";
+import type { LinkedPage } from "../src/features/digest/core/digest-prompt.ts";
 import type { CommentCandidate } from "../src/features/thread/core/thread-selection.ts";
 
 const NO_CATALOG = { topics: [], tags: [] };
@@ -30,7 +31,7 @@ const RecordSchema = z.object({
 
 function readyInput(
   item: Parameters<typeof digestPrompt>[0],
-  comments: readonly CommentCandidate[],
+  comments: ReadonlyArray<CommentCandidate>,
   catalog: Parameters<typeof digestPrompt>[2],
   page: LinkedPage | null,
 ) {

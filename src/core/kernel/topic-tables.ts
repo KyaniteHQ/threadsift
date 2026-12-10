@@ -1,6 +1,7 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { type BuiltFrom, OVERVIEW_FAILURES } from "../contract/topic-overview-contract.ts";
+import { OVERVIEW_FAILURES } from "../contract/topic-overview-contract.ts";
+import type { BuiltFrom } from "../contract/topic-overview-contract.ts";
 import { topics } from "./catalog-tables.ts";
 
 export const topicPages = sqliteTable("topic_pages", {

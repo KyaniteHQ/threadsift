@@ -36,9 +36,9 @@ const NEWEST_FIRST = [
   "log",
 ];
 
-const LIBRARY: readonly SeedItem[] = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICLE_ITEMS];
+const LIBRARY: ReadonlyArray<SeedItem> = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICLE_ITEMS];
 
-export const ITEMS: readonly SeedItem[] = NEWEST_FIRST.toReversed().flatMap((key) =>
+export const ITEMS: ReadonlyArray<SeedItem> = NEWEST_FIRST.toReversed().flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),
 );
 

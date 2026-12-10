@@ -74,7 +74,7 @@ const OpenRouterListSchema = z.object({
 });
 
 export interface Page {
-  readonly models: readonly ModelOption[];
+  readonly models: ReadonlyArray<ModelOption>;
   readonly after: string | null;
 }
 
@@ -85,13 +85,13 @@ interface Listing {
   readonly read: (text: string) => Page | null;
 }
 
-function option(id: string, label?: string, efforts?: readonly string[]): ModelOption {
+function option(id: string, label?: string, efforts?: ReadonlyArray<string>): ModelOption {
   const named = label === undefined || label === "" ? { id } : { id, label };
 
   return efforts === undefined || efforts.length === 0 ? named : { ...named, efforts };
 }
 
-function onePage(models: readonly ModelOption[]): Page {
+function onePage(models: ReadonlyArray<ModelOption>): Page {
   return { models, after: null };
 }
 
@@ -101,18 +101,20 @@ function bearer(key: string) {
 
 function anthropicEfforts(
   effort: Readonly<z.infer<typeof AnthropicEffortSchema>> | null | undefined,
-): readonly string[] {
+): ReadonlyArray<string> {
   return effort?.supported === true
     ? ANTHROPIC_EFFORTS.filter((level) => effort[level]?.supported === true)
     : [];
 }
 
 interface OpenRouterReasoning {
-  readonly supported_efforts?: readonly (string | null)[] | null | undefined;
+  readonly supported_efforts?: ReadonlyArray<string | null> | null | undefined;
   readonly mandatory?: boolean | undefined;
 }
 
-function openRouterEfforts(reasoning: OpenRouterReasoning | null | undefined): readonly string[] {
+function openRouterEfforts(
+  reasoning: OpenRouterReasoning | null | undefined,
+): ReadonlyArray<string> {
   const reported = reasoning?.supported_efforts ?? [];
 
   return reported

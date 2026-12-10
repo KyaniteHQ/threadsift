@@ -1,24 +1,22 @@
-import { type SQL, and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
-import {
-  type ReadState,
-  type Source,
-  READ_STATES,
-  SOURCES,
-} from "../../../core/contract/item-contract.ts";
+import { READ_STATES, SOURCES } from "../../../core/contract/item-contract.ts";
+import type { ReadState, Source } from "../../../core/contract/item-contract.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { type Naming, namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
+import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
+import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { matching } from "./search.ts";
 
 export interface ItemFilters {
-  readonly terms: readonly string[];
+  readonly terms: ReadonlyArray<string>;
   readonly source: Source | undefined;
   readonly read: ReadState | undefined;
   readonly topic: string | undefined;
@@ -206,36 +204,39 @@ interface IdName {
 }
 
 type CountResults = readonly [
-  readonly Totals[],
-  readonly KeyCount<Source>[],
-  readonly KeyCount<ReadState>[],
-  readonly IdName[],
-  readonly IdCount[],
-  readonly IdName[],
-  readonly IdCount[],
+  ReadonlyArray<Totals>,
+  ReadonlyArray<KeyCount<Source>>,
+  ReadonlyArray<KeyCount<ReadState>>,
+  ReadonlyArray<IdName>,
+  ReadonlyArray<IdCount>,
+  ReadonlyArray<IdName>,
+  ReadonlyArray<IdCount>,
 ];
 
-function named(rows: readonly IdName[], counted: readonly IdCount[]): readonly CountedName[] {
+function named(
+  rows: ReadonlyArray<IdName>,
+  counted: ReadonlyArray<IdCount>,
+): ReadonlyArray<CountedName> {
   const byId = new Map(counted.map((row) => [row.id, row.count]));
 
   return rows.map(({ id, key, name }) => ({ key, name, count: byId.get(id) ?? 0 }));
 }
 
 function tally<Key extends string>(
-  keys: readonly Key[],
-  rows: readonly KeyCount<Key>[],
-): readonly KeyCount<Key>[] {
+  keys: ReadonlyArray<Key>,
+  rows: ReadonlyArray<KeyCount<Key>>,
+): ReadonlyArray<KeyCount<Key>> {
   const byKey = new Map(rows.map((row) => [row.key, row.count]));
 
   return keys.map((key) => ({ key, count: byKey.get(key) ?? 0 }));
 }
 
 type FacetResults = readonly [
-  readonly KeyCount<Source>[],
-  readonly IdName[],
-  readonly IdCount[],
-  readonly IdName[],
-  readonly IdCount[],
+  ReadonlyArray<KeyCount<Source>>,
+  ReadonlyArray<IdName>,
+  ReadonlyArray<IdCount>,
+  ReadonlyArray<IdName>,
+  ReadonlyArray<IdCount>,
 ];
 
 export function facetCounts([sources, topicList, topicCounted, tagList, tagCounted]: FacetResults) {

@@ -1,7 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { check, integer, sqliteTable } from "drizzle-orm/sqlite-core";
 
-import { type Database, selectById } from "./database.ts";
+import { selectById } from "./database.ts";
+import type { Database } from "./database.ts";
 
 export const aiSettingsRevision = sqliteTable(
   "ai_settings_revision",

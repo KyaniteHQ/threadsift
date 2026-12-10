@@ -1,11 +1,5 @@
-import {
-  type Browser,
-  type BrowserContext,
-  type CDPSession,
-  type Locator,
-  type Page,
-  expect,
-} from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, BrowserContext, CDPSession, Locator, Page } from "@playwright/test";
 
 import { EMPTY_LIST, NOTICES } from "../web/src/text.ts";
 import { watchContext } from "./document-checks.ts";
@@ -37,13 +31,13 @@ const LIMIT = 0.001;
 interface LayoutShift extends PerformanceEntry {
   readonly value: number;
   readonly hadRecentInput: boolean;
-  readonly sources: readonly { readonly node: Node | null }[];
+  readonly sources: ReadonlyArray<{ readonly node: Node | null }>;
 }
 
-type ShiftsOn = (page: Page, screen: string, arrived: Locator) => Promise<string[]>;
+type ShiftsOn = (page: Page, screen: string, arrived: Locator) => Promise<Array<string>>;
 
 async function watchShifts(context: BrowserContext): Promise<ShiftsOn> {
-  const shifts: string[] = [];
+  const shifts: Array<string> = [];
 
   await context.addInitScript(
     (report: (value: number, moved: string) => void) => {

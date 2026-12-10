@@ -16,7 +16,7 @@ export type Steps = (page: Page, tools: Tools) => Promise<void>;
 export type Press = readonly [label: string, act: () => Promise<void>];
 
 export interface SessionState {
-  readonly cookies: readonly {
+  readonly cookies: ReadonlyArray<{
     readonly name: string;
     readonly value: string;
     readonly domain: string;
@@ -25,11 +25,11 @@ export interface SessionState {
     readonly httpOnly: boolean;
     readonly secure: boolean;
     readonly sameSite: "Lax";
-  }[];
-  readonly origins: readonly {
+  }>;
+  readonly origins: ReadonlyArray<{
     readonly origin: string;
-    readonly localStorage: readonly { readonly name: string; readonly value: string }[];
-  }[];
+    readonly localStorage: ReadonlyArray<{ readonly name: string; readonly value: string }>;
+  }>;
 }
 
 export interface Screen {
@@ -40,8 +40,12 @@ export interface Screen {
   readonly steps: Steps | undefined;
 }
 
-export async function inTurn(page: Page, tools: Tools, presses: readonly Press[]): Promise<void> {
-  const failed: string[] = [];
+export async function inTurn(
+  page: Page,
+  tools: Tools,
+  presses: ReadonlyArray<Press>,
+): Promise<void> {
+  const failed: Array<string> = [];
 
   page.setDefaultTimeout(PRESS_TIMEOUT_MS);
   await sequence(presses, async ([label, act]) => {

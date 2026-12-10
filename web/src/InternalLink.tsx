@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback } from "react";
+import { useCallback } from "react";
+import type { ReactNode } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { useNavigate } from "./navigate-context.ts";

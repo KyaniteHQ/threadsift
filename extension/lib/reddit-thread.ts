@@ -13,7 +13,8 @@ import {
 } from "../../src/core/contract/thread-fill.ts";
 import { logFailure } from "./log.ts";
 import { resultInTab } from "./tab-result.ts";
-import { type ThreadBody, fitThreadBody } from "./thread-body.ts";
+import { fitThreadBody } from "./thread-body.ts";
+import type { ThreadBody } from "./thread-body.ts";
 
 const THREAD_READ_DEADLINE_MS = 150_000;
 

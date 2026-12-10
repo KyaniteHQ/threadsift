@@ -58,7 +58,7 @@ export function isVaultSegment(part: string): boolean {
 
 export async function inVaultDirectory<Result>(
   root: VaultDirectory,
-  parts: readonly string[],
+  parts: ReadonlyArray<string>,
   create: boolean,
   run: (directory: VaultDirectory) => Result | Promise<Result>,
 ): Promise<Result | undefined> {
@@ -99,7 +99,7 @@ export const INVALID_DIRECTORY: ReadonlySet<string> = new Set(["ELOOP", "ENOTDIR
 
 export async function inMirrorFolder<Result>(
   root: VaultDirectory,
-  parts: readonly string[],
+  parts: ReadonlyArray<string>,
   run: (directory: VaultDirectory) => Result | Promise<Result>,
 ): Promise<Result | undefined> {
   try {
@@ -115,7 +115,7 @@ export function assertVaultDirectory(directory: VaultDirectory): void {
 }
 
 export function assertVaultDirectories(
-  ...directories: readonly (Readonly<VaultDirectory> | undefined)[]
+  ...directories: ReadonlyArray<Readonly<VaultDirectory> | undefined>
 ): void {
   for (const directory of directories) {
     if (directory !== undefined) assertVaultDirectory(directory);

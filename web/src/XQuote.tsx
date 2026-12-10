@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, use } from "react";
+import { createContext, use } from "react";
+import type { ReactNode } from "react";
 import { z } from "zod";
 
 import type { HastNode } from "../../src/core/contract/text-projection.ts";
@@ -39,8 +40,9 @@ export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) 
     header?.children?.find((child) => child.type === "element") !== node ||
     node?.children?.length !== 1 ||
     anchor?.tagName !== "a"
-  )
+  ) {
     return <p dir={dir}>{children}</p>;
+  }
   const link = z.string().safeParse(anchor.properties?.href);
   if (!link.success) return <p dir={dir}>{children}</p>;
   const href = link.data;

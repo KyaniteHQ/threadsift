@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
@@ -50,7 +51,7 @@ export async function pinnedCatalog(db: Database, digest: Readonly<Digest>) {
 
 const CATALOG_VERSION = sql<number>`(select version from ${catalogVersion} where id = 1)`;
 
-function versionOf(rows: readonly Readonly<{ version: number }>[]): number {
+function versionOf(rows: ReadonlyArray<Readonly<{ version: number }>>): number {
   const [row] = rows;
 
   if (row === undefined) throw new UninitializedDatabase("catalog_version");

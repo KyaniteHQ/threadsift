@@ -1,15 +1,16 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
-  type StoredDigest,
   allStoredDigests,
   readStoredDigest,
   unchangedDigests,
 } from "../../../core/kernel/digest-stored.ts";
+import type { StoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import { candidateIds, relatedTerms } from "./related-candidates.ts";
 
@@ -19,7 +20,7 @@ export interface PickItem {
   readonly title: string;
   readonly topic: string;
   readonly summary: string;
-  readonly tags: readonly string[];
+  readonly tags: ReadonlyArray<string>;
   readonly storedTags: string | null;
   readonly storedTopic: string;
 }
@@ -37,7 +38,7 @@ export type Version = z.output<typeof VersionSchema>;
 
 interface Versions {
   readonly source: Version;
-  readonly sent: readonly Version[];
+  readonly sent: ReadonlyArray<Version>;
 }
 
 export function versionOf(item: Readonly<PickItem>): Version {
@@ -69,13 +70,13 @@ export type PickRead =
   | {
       readonly kind: "read";
       readonly source: PickItem;
-      readonly candidates: readonly PickItem[];
+      readonly candidates: ReadonlyArray<PickItem>;
     };
 
 type PickPrompt =
   | { readonly kind: "empty" }
   | { readonly kind: "refused"; readonly reason: "source-over-cap" | "none-fit" }
-  | { readonly kind: "ask"; readonly input: string; readonly sent: readonly PickItem[] };
+  | { readonly kind: "ask"; readonly input: string; readonly sent: ReadonlyArray<PickItem> };
 
 function pickItem(row: Readonly<StoredDigest>, digest: Readonly<Digest>): PickItem {
   const { title, topic, summary, tags } = digest;
@@ -137,7 +138,7 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
   };
 }
 
-function promptJson(source: PickItem, candidates: readonly PickItem[]): string {
+function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): string {
   return JSON.stringify({
     source: {
       id: source.id,
@@ -160,7 +161,7 @@ export function pickPrompt({
     return { kind: "refused", reason: "source-over-cap" };
   }
 
-  const sent: PickItem[] = [];
+  const sent: Array<PickItem> = [];
 
   for (const candidate of candidates) {
     if (fitsAiInput(promptJson(source, [...sent, candidate]))) sent.push(candidate);

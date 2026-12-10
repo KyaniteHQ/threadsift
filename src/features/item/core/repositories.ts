@@ -19,7 +19,7 @@ export function repositoryWrites(
   db: Database,
   itemId: number,
   repository: Readonly<Repository>,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db
       .insert(githubRepos)

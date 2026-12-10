@@ -1,9 +1,6 @@
 import { fits } from "../../../core/contract/image-rules.ts";
-import {
-  type ImageType,
-  declaredImageType,
-  sniffImageType,
-} from "../../../core/contract/image-type.ts";
+import { declaredImageType, sniffImageType } from "../../../core/contract/image-type.ts";
+import type { ImageType } from "../../../core/contract/image-type.ts";
 import { IMAGE_MAX_BYTES } from "../../../core/contract/limits.ts";
 import { guardedFetchBytes } from "../../../core/kernel/fetch-guard.ts";
 import type { MediaFailure } from "../../../core/kernel/media-tables.ts";

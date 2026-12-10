@@ -1,20 +1,14 @@
 import { useCallback } from "react";
 
-import {
-  type GithubSettingsView,
-  GithubTokenInputSchema,
-} from "../../src/core/contract/github-contract.ts";
+import { GithubTokenInputSchema } from "../../src/core/contract/github-contract.ts";
+import type { GithubSettingsView } from "../../src/core/contract/github-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { removeGithubToken, saveGithubToken, verifyGithubToken } from "./github-api.ts";
 import { GITHUB_TEXT, TOKEN_STATES, refusalText, verifiedText } from "./github-text.ts";
-import { type FieldState, useField } from "./use-form.ts";
-import {
-  type Task,
-  outcomeOf,
-  useAction,
-  useActionButtons,
-  useActionFlow,
-} from "./use-settings-action.ts";
+import { useField } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
+import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
+import type { Task } from "./use-settings-action.ts";
 
 export const GITHUB_STATE_ID = "github-state";
 

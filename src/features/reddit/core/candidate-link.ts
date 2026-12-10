@@ -23,7 +23,7 @@ function isHopTarget(address: string): boolean {
   );
 }
 
-function firstTarget(addresses: readonly (string | null)[]): string | null {
+function firstTarget(addresses: ReadonlyArray<string | null>): string | null {
   for (const address of addresses) {
     const url = address === null ? null : webUrlOf(address);
 

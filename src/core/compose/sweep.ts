@@ -14,7 +14,7 @@ const SWEEP_LIMIT = 100;
 
 type Stage = readonly [name: string, run: () => Promise<void>];
 
-function stagesOf(ports: JobPorts, now: number): readonly Stage[] {
+function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
   return [
     [
       "enqueue",

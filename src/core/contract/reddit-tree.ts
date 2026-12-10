@@ -1,6 +1,7 @@
 import { COMMENT_ID_MAX, CommentId, commentFullname, idOfCommentFullname } from "./comment-id.ts";
 import { parseJsonText } from "./json-text.ts";
-import { type WireChild, type WireComment, type WirePost, ThreadJson } from "./reddit-wire.ts";
+import { ThreadJson } from "./reddit-wire.ts";
+import type { WireChild, WireComment, WirePost } from "./reddit-wire.ts";
 import type { ThreadAnswers } from "./thread-answers.ts";
 import { checkedMetadata, checkedText, refuse, refusing } from "./thread-refusal.ts";
 
@@ -8,7 +9,7 @@ const NOT_READABLE = "the content is not readable Reddit JSON";
 
 export interface Walked {
   readonly comment: WireComment | null;
-  readonly children: readonly string[];
+  readonly children: ReadonlyArray<string>;
   readonly parentId: string | null;
   readonly depth: number;
 }
@@ -29,10 +30,10 @@ function parentIdOf(fullname: string, postId: string): string | null {
 }
 
 function pendingOf(
-  children: readonly WireChild[],
+  children: ReadonlyArray<WireChild>,
   parent: Readonly<{ fullname: string; id: string | null }>,
   depth: number,
-): Pending[] {
+): Array<Pending> {
   return children.map((child) => {
     if (child.data.parent_id !== parent.fullname) {
       refuse(`a parent_id does not match the tree under ${parent.fullname}`);
@@ -42,8 +43,8 @@ function pendingOf(
   });
 }
 
-function walkPending(roots: readonly Pending[]): readonly Walked[] {
-  const walked: Walked[] = [];
+function walkPending(roots: ReadonlyArray<Pending>): ReadonlyArray<Walked> {
+  const walked: Array<Walked> = [];
   const stack = roots.toReversed();
 
   for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
@@ -77,19 +78,22 @@ function walkPending(roots: readonly Pending[]): readonly Walked[] {
 }
 
 export function walk(
-  children: readonly WireChild[],
+  children: ReadonlyArray<WireChild>,
   root: string,
   postId: string,
-): readonly Walked[] {
+): ReadonlyArray<Walked> {
   if (children.length === 0) return [];
 
   return walkPending(pendingOf(children, { fullname: root, id: parentIdOf(root, postId) }, 0));
 }
 
-export function walkArchive(children: readonly WireChild[], postId: string): readonly Walked[] {
+export function walkArchive(
+  children: ReadonlyArray<WireChild>,
+  postId: string,
+): ReadonlyArray<Walked> {
   const root = { fullname: `t3_${postId.toLowerCase()}`, id: null };
-  const branches: Pending[][] = [];
-  const missing = new Map<string, Pending[]>();
+  const branches: Array<Array<Pending>> = [];
+  const missing = new Map<string, Array<Pending>>();
 
   for (const child of children) {
     if (child.kind === "more" || child.data.parent_id === root.fullname) {
@@ -130,7 +134,7 @@ interface Spot {
   readonly continued: boolean;
 }
 
-function spotFor(into: readonly Walked[], root: Readonly<WireComment>): Spot {
+function spotFor(into: ReadonlyArray<Walked>, root: Readonly<WireComment>): Spot {
   const listed = into.findIndex((entry) => entry.children.includes(root.id));
 
   if (listed !== -1) return { at: listed, continued: false };
@@ -146,9 +150,9 @@ function spotFor(into: readonly Walked[], root: Readonly<WireComment>): Spot {
 
 function graft(
   ids: Readonly<Set<string>>,
-  into: readonly Walked[],
-  answer: readonly Walked[],
-): readonly Walked[] {
+  into: ReadonlyArray<Walked>,
+  answer: ReadonlyArray<Walked>,
+): ReadonlyArray<Walked> {
   const [first] = answer;
 
   if (first === undefined) return into;
@@ -186,18 +190,18 @@ function graft(
 
 export function graftAll(
   ids: Readonly<Set<string>>,
-  first: readonly Walked[],
-  later: readonly string[],
+  first: ReadonlyArray<Walked>,
+  later: ReadonlyArray<string>,
   postId: string,
-): readonly Walked[] {
-  return later.reduce<readonly Walked[]>((into, text) => {
+): ReadonlyArray<Walked> {
+  return later.reduce<ReadonlyArray<Walked>>((into, text) => {
     const answer = readAnswer(text, postId).children;
 
     return graft(ids, into, walk(answer, firstParentOf(answer), postId));
   }, first);
 }
 
-export function checkedIds(ids: Readonly<Set<string>>, walked: readonly Walked[]): void {
+export function checkedIds(ids: Readonly<Set<string>>, walked: ReadonlyArray<Walked>): void {
   for (const { comment } of walked) {
     if (comment === null) continue;
 
@@ -211,12 +215,12 @@ export function checkedIds(ids: Readonly<Set<string>>, walked: readonly Walked[]
 
 interface Answer {
   readonly post: WirePost;
-  readonly children: readonly WireChild[];
+  readonly children: ReadonlyArray<WireChild>;
 }
 
 export function redditAnswerOf(
   post: WirePost,
-  children: readonly WireChild[],
+  children: ReadonlyArray<WireChild>,
   postId: string,
 ): Answer {
   if (post.id.toLowerCase() !== postId.toLowerCase()) {
@@ -241,11 +245,11 @@ export function readAnswer(content: string, postId: string): Answer {
   return redditAnswerOf(post, comments.data.children, postId);
 }
 
-export function firstParentOf(children: readonly WireChild[]): string {
+export function firstParentOf(children: ReadonlyArray<WireChild>): string {
   return children[0]?.data.parent_id ?? "";
 }
 
-function hiddenIdsOf(walked: readonly Walked[]): readonly string[] {
+function hiddenIdsOf(walked: ReadonlyArray<Walked>): ReadonlyArray<string> {
   return walked.flatMap(({ comment, children, parentId }) => {
     if (comment !== null) return [];
 
@@ -253,7 +257,7 @@ function hiddenIdsOf(walked: readonly Walked[]): readonly string[] {
   });
 }
 
-export function hiddenRepliesOf(content: string, postId: string): readonly string[] | null {
+export function hiddenRepliesOf(content: string, postId: string): ReadonlyArray<string> | null {
   const read = refusing(() => {
     const { children } = readAnswer(content, postId);
 

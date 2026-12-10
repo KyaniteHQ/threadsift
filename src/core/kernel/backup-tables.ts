@@ -1,23 +1,7 @@
-import { PROPOSAL_REWRITES, type Rewrite } from "./restore-rewrites.ts";
+import type { BackupTable } from "./backup-table-types.ts";
+import { PROPOSAL_REWRITES } from "./restore-rewrites.ts";
 
-type BackupScope =
-  | "per-item"
-  | "whole-table"
-  | { readonly carriedBy: string; readonly column: string };
-
-export type Singleton = "keep" | "reset";
-
-export interface BackupTable {
-  readonly scope: BackupScope;
-  readonly columns: readonly string[];
-  readonly leftOut: readonly string[];
-  readonly singleton?: Singleton;
-  readonly mustBeEmpty?: true;
-  readonly rewrites?: Readonly<Record<string, Rewrite>>;
-  readonly rebuiltInto?: readonly string[];
-}
-
-function subjectOfProposal(...columns: readonly string[]): BackupTable {
+function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
 }
 

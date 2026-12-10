@@ -4,13 +4,8 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  PUBLIC_KEY_FILE,
-  type Release,
-  committedPublicKey,
-  crxFile,
-  storeFile,
-} from "./extension-files.ts";
+import { PUBLIC_KEY_FILE, committedPublicKey, crxFile, storeFile } from "./extension-files.ts";
+import type { Release } from "./extension-files.ts";
 import { ReleaseError } from "./release-versions.ts";
 
 const OPENSSL_DEADLINE_MS = 30_000;
@@ -20,9 +15,9 @@ interface Entry {
   readonly payload: Uint8Array;
 }
 
-function parseMessage(bytes: Uint8Array): readonly Entry[] {
+function parseMessage(bytes: Uint8Array): ReadonlyArray<Entry> {
   const wire = Buffer.from(bytes);
-  const entries: Entry[] = [];
+  const entries: Array<Entry> = [];
   let at = 0;
   const number = (): number => {
     let value = 0;
@@ -45,7 +40,7 @@ function parseMessage(bytes: Uint8Array): readonly Entry[] {
   return entries;
 }
 
-function single(message: readonly Entry[], id: number, what: string): Uint8Array {
+function single(message: ReadonlyArray<Entry>, id: number, what: string): Uint8Array {
   const found = message.filter((entry) => entry.id === id);
   const [first] = found;
   if (first === undefined || found.length !== 1) {
@@ -54,7 +49,7 @@ function single(message: readonly Entry[], id: number, what: string): Uint8Array
   return first.payload;
 }
 
-function openssl(args: readonly string[], input?: Uint8Array): Buffer {
+function openssl(args: ReadonlyArray<string>, input?: Uint8Array): Buffer {
   const run = spawnSync("openssl", args, {
     input,
     timeout: OPENSSL_DEADLINE_MS,

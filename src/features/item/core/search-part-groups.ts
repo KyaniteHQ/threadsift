@@ -1,11 +1,11 @@
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 
-type KindsWithoutGroup<Groups extends Readonly<Record<string, readonly SearchPartKind[]>>> =
+type KindsWithoutGroup<Groups extends Readonly<Record<string, ReadonlyArray<SearchPartKind>>>> =
   Exclude<SearchPartKind, Groups[keyof Groups][number]>;
 
-function everyKindGrouped<const Groups extends Readonly<Record<string, readonly SearchPartKind[]>>>(
-  groups: Groups & ([KindsWithoutGroup<Groups>] extends [never] ? unknown : never),
-): Groups {
+function everyKindGrouped<
+  const Groups extends Readonly<Record<string, ReadonlyArray<SearchPartKind>>>,
+>(groups: Groups & ([KindsWithoutGroup<Groups>] extends [never] ? unknown : never)): Groups {
   return groups;
 }
 

@@ -4,13 +4,8 @@ import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { MERGE } from "./merge-kinds.ts";
-import {
-  type Candidate,
-  type CandidatePair,
-  candidatePairs,
-  disjointPairs,
-  pairKey,
-} from "./proposal-candidates.ts";
+import { candidatePairs, disjointPairs, pairKey } from "./proposal-candidates.ts";
+import type { Candidate, CandidatePair } from "./proposal-candidates.ts";
 import type { SentPair, SentSubject } from "./proposal-sent.ts";
 
 const SUBJECT_PAGE = 1000;
@@ -18,9 +13,9 @@ const SUBJECT_PAGE = 1000;
 type NamedCandidate = Candidate & { readonly name: string };
 
 async function allPages(
-  readPage: (after: number) => Promise<readonly NamedCandidate[]>,
+  readPage: (after: number) => Promise<ReadonlyArray<NamedCandidate>>,
   after = 0,
-): Promise<readonly NamedCandidate[]> {
+): Promise<ReadonlyArray<NamedCandidate>> {
   const page = await readPage(after);
   const last = page.at(-1);
 
@@ -29,7 +24,7 @@ async function allPages(
   return [...page, ...(await allPages(readPage, last.id))];
 }
 
-function usedSubjects(db: Database, kind: MergeKind): Promise<readonly NamedCandidate[]> {
+function usedSubjects(db: Database, kind: MergeKind): Promise<ReadonlyArray<NamedCandidate>> {
   const { table, itemLink } = MERGE[kind];
 
   return allPages((after) =>
@@ -52,12 +47,12 @@ async function knownPairs(db: Database, kind: MergeKind): Promise<ReadonlySet<st
   return new Set(rows.map(({ from, into }) => pairKey(from, into)));
 }
 
-function proposalsJson(pairs: readonly Readonly<SentPair>[]): string {
+function proposalsJson(pairs: ReadonlyArray<Readonly<SentPair>>): string {
   return JSON.stringify({ pairs: pairs.map(({ low, high }) => [low, high]) });
 }
 
-export function proposalsInput(pairs: readonly Readonly<SentPair>[]) {
-  const sent: Readonly<SentPair>[] = [];
+export function proposalsInput(pairs: ReadonlyArray<Readonly<SentPair>>) {
+  const sent: Array<Readonly<SentPair>> = [];
 
   for (const pair of pairs) {
     if (fitsAiInput(proposalsJson([...sent, pair]))) sent.push(pair);
@@ -79,7 +74,7 @@ function sentPair(
 export async function readProposalPairs(
   db: Database,
   kind: MergeKind,
-): Promise<readonly SentPair[]> {
+): Promise<ReadonlyArray<SentPair>> {
   const [all, known] = await Promise.all([usedSubjects(db, kind), knownPairs(db, kind)]);
   const chosen = disjointPairs(candidatePairs(all, known));
   const ids = chosen.flatMap(({ low, high }) => [low, high]);

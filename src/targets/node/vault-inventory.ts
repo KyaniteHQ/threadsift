@@ -3,17 +3,10 @@ import { constants, fstatSync, openSync, readFileSync, readdirSync } from "node:
 import { VAULT_FILE_BYTES } from "../../core/contract/vault-contract.ts";
 import type { VaultSubject } from "../../core/kernel/vault-tables.ts";
 import { gitBlobSha } from "../../core/kernel/vault-target.ts";
-import {
-  type VaultEntries,
-  type VaultEntry,
-  vaultFileName,
-} from "../../features/vault/core/vault-paths.ts";
-import {
-  type VaultDirectory,
-  closeVaultFd,
-  inMirrorFolder,
-  inVaultDirectory,
-} from "./vault-directory.ts";
+import { vaultFileName } from "../../features/vault/core/vault-paths.ts";
+import type { VaultEntries, VaultEntry } from "../../features/vault/core/vault-paths.ts";
+import { closeVaultFd, inMirrorFolder, inVaultDirectory } from "./vault-directory.ts";
+import type { VaultDirectory } from "./vault-directory.ts";
 import { receiptFolder } from "./vault-folders.ts";
 import { pendingName, writtenAt } from "./vault-staging.ts";
 
@@ -45,7 +38,7 @@ function fileSha(path: string): Promise<string> {
   return bytes === null ? Promise.resolve("") : gitBlobSha(bytes);
 }
 
-async function shaEach(candidates: readonly Candidate[]): Promise<readonly VaultEntry[]> {
+async function shaEach(candidates: ReadonlyArray<Candidate>): Promise<ReadonlyArray<VaultEntry>> {
   const shas = new Map<string, string>();
   await candidates.reduce(async (previous, { path, hashed }) => {
     await previous;
@@ -66,8 +59,9 @@ function filesIn(
     if (
       !entry.isFile() ||
       (inventory.subject !== undefined && !vaultFileName(inventory.subject, path))
-    )
+    ) {
       continue;
+    }
     const receipt = `${receipts.path}/${entry.name}`;
     const published =
       destination !== undefined && writtenAt(`${destination.path}/${path}`, receipt);

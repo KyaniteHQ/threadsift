@@ -56,7 +56,7 @@ export interface PlanFacts {
   } | null;
   readonly quoteToExpand: string | null;
   readonly quoteLookups: number;
-  readonly searches: readonly SearchDone[];
+  readonly searches: ReadonlyArray<SearchDone>;
   readonly replies: number;
 }
 
@@ -155,11 +155,12 @@ function smallConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
   const last = pages.at(-1);
   const query = `conversation_id:${root.conversationId}`;
 
-  if (last === undefined)
+  if (last === undefined) {
     return search(
       { step: "replies", query, minLikes: null, token: null, startTime: root.postedAt },
       left,
     );
+  }
 
   if (last.nextToken === null || pages.length >= SMALL_PAGES_MAX) return DONE;
 

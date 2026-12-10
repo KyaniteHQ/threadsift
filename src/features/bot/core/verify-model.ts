@@ -1,9 +1,5 @@
-import {
-  BASE_OUTPUT_TOKENS,
-  type ModelAi,
-  VERIFY_INPUT,
-  refusedAi,
-} from "../../../core/contract/ai-contract.ts";
+import { BASE_OUTPUT_TOKENS, VERIFY_INPUT, refusedAi } from "../../../core/contract/ai-contract.ts";
+import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { completedAiTask } from "../../../core/kernel/ai-task-rows.ts";
 import { aiTasks } from "../../../core/kernel/ai-task-tables.ts";
@@ -37,13 +33,14 @@ export async function verifyAi(ports: AiPorts, ai: ModelAi, attempt: AbortSignal
     attempt,
   );
 
-  if (result.kind !== "done")
+  if (result.kind !== "done") {
     return {
       kind: result.kind,
       reason: result.reason,
       status: result.status,
       levels: result.levels,
     };
+  }
 
   const digest = { ...result.result, keptComments: [] };
 

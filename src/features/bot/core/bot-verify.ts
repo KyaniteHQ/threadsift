@@ -1,15 +1,12 @@
 import { VERIFY_DEADLINE_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Closed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { loadAiConfig } from "../../ai/core/ai-load.ts";
 import { VERIFY_START, sendVerificationDigest } from "./bot-verify-task.ts";
-import {
-  type BotVerdict,
-  type Verified,
-  asVerified,
-  awaitVerifiedDigest,
-} from "./bot-verify-wait.ts";
+import { asVerified, awaitVerifiedDigest } from "./bot-verify-wait.ts";
+import type { BotVerdict, Verified } from "./bot-verify-wait.ts";
 import { verifyAi } from "./verify-model.ts";
 
 type VerifyPorts = Pick<Ports, "db" | "ai" | "secrets" | "network" | "crypto">;

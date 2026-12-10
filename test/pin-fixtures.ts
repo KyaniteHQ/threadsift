@@ -9,8 +9,8 @@ export const dump = (instance: Instance, query: string): string =>
 
 export const item = (
   id: number,
-  tags: readonly number[],
-  digestTags: readonly string[],
+  tags: ReadonlyArray<number>,
+  digestTags: ReadonlyArray<string>,
   { topic = "Reading", topicId = null }: Readonly<{ topic?: string; topicId?: number | null }> = {},
 ): string => `
   insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)

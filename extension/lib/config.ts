@@ -1,8 +1,10 @@
-import { type Browser, browser } from "wxt/browser";
+import { browser } from "wxt/browser";
+import type { Browser } from "wxt/browser";
 import type { z } from "zod";
 
 import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-contract.ts";
-import { type CallOutcome, callInstance } from "./instance-call.ts";
+import { callInstance } from "./instance-call.ts";
+import type { CallOutcome } from "./instance-call.ts";
 import { logFailure } from "./log.ts";
 import { LOOPBACK_HOSTS } from "./loopback-hosts.ts";
 

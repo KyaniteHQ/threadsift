@@ -1,9 +1,12 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import { settledReservation } from "./x-check-charge.ts";
-import { type CheckPorts, wireOf } from "./x-check-ports.ts";
-import { type CheckRow, type Fence, type Outcome, endedRun } from "./x-check-state.ts";
-import { type Opened, cancelledJob, uploadedIds } from "./x-check-wire.ts";
+import { wireOf } from "./x-check-ports.ts";
+import type { CheckPorts } from "./x-check-ports.ts";
+import { endedRun } from "./x-check-state.ts";
+import type { CheckRow, Fence, Outcome } from "./x-check-state.ts";
+import { cancelledJob, uploadedIds } from "./x-check-wire.ts";
+import type { Opened } from "./x-check-wire.ts";
 
 export interface Batch {
   readonly ports: Readonly<CheckPorts>;
@@ -61,7 +64,7 @@ export async function failedBatchJob(
 export async function uploadedBatch(
   batch: Readonly<Batch>,
   opened: Readonly<Opened>,
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
 ): Promise<void> {
   const { ports, token } = batch;
 

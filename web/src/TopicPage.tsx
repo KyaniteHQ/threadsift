@@ -8,7 +8,8 @@ import { TopicItemsSection } from "./TopicItemsSection.tsx";
 import { TopicMissing } from "./TopicMissing.tsx";
 import { TopicOverview } from "./TopicOverview.tsx";
 import { usePageName } from "./use-document-title.ts";
-import { type TopicState, useTopicPage } from "./use-topic-page.ts";
+import { useTopicPage } from "./use-topic-page.ts";
+import type { TopicState } from "./use-topic-page.ts";
 
 function Loading() {
   return <Skeleton label={TOPIC_PAGE.loading} row="rl-row" title="rl-title" />;

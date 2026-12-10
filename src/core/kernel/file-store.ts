@@ -1,28 +1,27 @@
 import {
-  type StoreKey,
-  type StorePrefix,
   requireFileKey,
   requireFilePrefix,
   requireListLimit,
   requireStoredKey,
 } from "../contract/file-keys.ts";
+import type { StoreKey, StorePrefix } from "../contract/file-keys.ts";
 
 export interface FilePage {
-  readonly keys: readonly string[];
+  readonly keys: ReadonlyArray<string>;
   readonly cursor: string | null;
 }
 
 export interface FileStore {
   readonly put: (key: string, bytes: Uint8Array) => Promise<void>;
   readonly get: (key: string) => Promise<ReadableStream<Uint8Array> | null>;
-  readonly delete: (keys: readonly string[]) => Promise<void>;
+  readonly delete: (keys: ReadonlyArray<string>) => Promise<void>;
   readonly list: (prefix: string, cursor: string | null, limit: number) => Promise<FilePage>;
 }
 
 interface FileBackend {
   readonly put: (key: Readonly<StoreKey>, bytes: Uint8Array) => Promise<void>;
   readonly get: (key: Readonly<StoreKey>) => Promise<ReadableStream<Uint8Array> | null>;
-  readonly delete: (keys: readonly Readonly<StoreKey>[]) => Promise<void>;
+  readonly delete: (keys: ReadonlyArray<Readonly<StoreKey>>) => Promise<void>;
   readonly list: (
     prefix: Readonly<StorePrefix>,
     cursor: string | null,

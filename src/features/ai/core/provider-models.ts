@@ -5,11 +5,11 @@ import type {
 } from "../../../core/contract/ai-settings-contract.ts";
 import {
   AI_MODEL_MAX,
-  type HttpProvider,
   PROVIDERS,
   hasKind,
   withoutTrailingSlashes,
 } from "../../../core/contract/provider-families.ts";
+import type { HttpProvider } from "../../../core/contract/provider-families.ts";
 import type { SettingsPorts } from "../../../core/kernel/ports.ts";
 import { loadSavedKey } from "./ai-load.ts";
 import { allowsUrl, providersOf, runnerFor } from "./ai-run.ts";
@@ -31,7 +31,7 @@ const NOT_OFFERED = { kind: "not-offered" } as const;
 
 const BY_LABEL = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-function listedFromProvider(models: readonly ModelOption[]): ModelList {
+function listedFromProvider(models: ReadonlyArray<ModelOption>): ModelList {
   const unique = [...new Map(models.map((model) => [model.id, model])).values()].filter(
     ({ id }) => id !== "" && id.trim() === id && id.length <= AI_MODEL_MAX,
   );
@@ -69,8 +69,9 @@ async function listedOverHttp(
 }
 
 function listedLocally(ports: SettingsPorts, input: Readonly<ModelListRequest>): ModelListAnswer {
-  if (hasKind("binding", input))
+  if (hasKind("binding", input)) {
     return { kind: "listed", source: "fixed", models: WORKERS_AI_MODELS };
+  }
 
   if (!hasKind("cli", input)) return NOT_OFFERED;
 

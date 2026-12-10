@@ -104,9 +104,9 @@ export function toolsOf(instance: Instance) {
 }
 
 export async function warningsDuring<Value>(
-  run: (seen: readonly string[]) => Promise<Value>,
-): Promise<{ readonly warnings: readonly string[]; readonly value: Value }> {
-  const warnings: string[] = [];
+  run: (seen: ReadonlyArray<string>) => Promise<Value>,
+): Promise<{ readonly warnings: ReadonlyArray<string>; readonly value: Value }> {
+  const warnings: Array<string> = [];
   const warn = console.warn;
 
   console.warn = (line: string) => {
@@ -120,7 +120,7 @@ export async function warningsDuring<Value>(
   }
 }
 
-export const hopLines = (warnings: readonly string[]) =>
+export const hopLines = (warnings: ReadonlyArray<string>) =>
   warnings.filter((line) => line.includes('"digest-hop"'));
 
 export function seedGithubCooldown(instance: Instance): void {
@@ -130,5 +130,5 @@ export function seedGithubCooldown(instance: Instance): void {
   );
 }
 
-export const hopResults = (warnings: readonly string[]) =>
+export const hopResults = (warnings: ReadonlyArray<string>) =>
   hopLines(warnings).map((line) => z.object({ result: z.string() }).parse(JSON.parse(line)).result);

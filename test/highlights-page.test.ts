@@ -116,7 +116,7 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
   });
 
   it("filters by Source, Topic and Tag, alone and together", async () => {
-    const cases: readonly (readonly [string, readonly string[]])[] = [
+    const cases: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       [
         "?source=reddit",
         [`note:${String(thread)}:gamma pickles`, `highlight:${String(nothing)}:Nothing to see`],
@@ -161,7 +161,7 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
   });
 
   it("matches a search only against the entry's own quote or Note text, with every word in the same entry", async () => {
-    const cases: readonly (readonly [string, readonly string[]])[] = [
+    const cases: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       ["?q=chickpeas", [`note:${String(alpha)}:alpha chickpeas`]],
       ["?q=recipe", []],
       ["?q=shared", []],

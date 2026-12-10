@@ -1,4 +1,5 @@
-import { type Browser, browser } from "wxt/browser";
+import { browser } from "wxt/browser";
+import type { Browser } from "wxt/browser";
 
 import { logFailure } from "./log.ts";
 import { newestRequest } from "./newest-request.ts";

@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
@@ -32,7 +33,7 @@ const CellSchema = z.union([z.string(), z.number(), z.null()]);
 
 const PageRowSchema = z.record(z.string(), CellSchema);
 
-export const STREAMS: readonly string[] = [
+export const STREAMS: ReadonlyArray<string> = [
   ...FIRST_TABLES,
   ...Object.keys(BACKUP_TABLES).filter(
     (name) =>
@@ -42,7 +43,7 @@ export const STREAMS: readonly string[] = [
   ITEM_FILES_STREAM,
 ];
 
-function columnsOf(table: string): readonly string[] {
+function columnsOf(table: string): ReadonlyArray<string> {
   return backupTable(table).columns;
 }
 
@@ -55,7 +56,7 @@ export const STREAM_LIST = recordStreams
   .map((name) => (name === ITEM_FILES_STREAM ? name : `${name}(${columnsOf(name).join(" ")})`))
   .join(",");
 
-function fieldsOf(table: string, columns: readonly string[]) {
+function fieldsOf(table: string, columns: ReadonlyArray<string>) {
   return Object.fromEntries(
     columns.map((name) => [
       name,
@@ -64,14 +65,14 @@ function fieldsOf(table: string, columns: readonly string[]) {
   );
 }
 
-function identifiers(names: readonly string[]): SQL {
+function identifiers(names: ReadonlyArray<string>): SQL {
   return sql.join(
     names.map((name) => sql.identifier(name)),
     sql`, `,
   );
 }
 
-function sizeOf(columns: readonly string[]): SQL {
+function sizeOf(columns: ReadonlyArray<string>): SQL {
   return sql.join(
     columns.map((column) => sql`coalesce(length(cast(${sql.identifier(column)} as blob)), 0)`),
     sql` + `,
@@ -79,14 +80,16 @@ function sizeOf(columns: readonly string[]): SQL {
 }
 
 interface TablePage {
-  readonly rows: readonly RecordRow[];
-  readonly carried: { readonly table: string; readonly rows: readonly RecordRow[] } | null;
+  readonly rows: ReadonlyArray<RecordRow>;
+  readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
   readonly first: number;
   readonly last: number;
   readonly done: boolean;
 }
 
-function carriedRows(records: readonly { readonly parent?: unknown }[]): readonly RecordRow[] {
+function carriedRows(
+  records: ReadonlyArray<{ readonly parent?: unknown }>,
+): ReadonlyArray<RecordRow> {
   const parents = new Map<number, RecordRow>();
   for (const record of records) {
     const row = PageRowSchema.parse(record.parent);

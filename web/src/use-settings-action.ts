@@ -162,7 +162,7 @@ export function useActionButtons<Check extends string>({
   const hint = showReason ? (checkReason ?? undefined) : undefined;
   const checkReasonId = checkReason === null ? undefined : explainedBy;
 
-  return useMemo<readonly ActionButton<"save" | "remove" | Check>[]>(
+  return useMemo<ReadonlyArray<ActionButton<"save" | "remove" | Check>>>(
     () => [
       {
         action: "save",

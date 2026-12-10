@@ -57,7 +57,7 @@ export function heldWrite(t: TestContext, instance: Instance, holds: (key: strin
   const reached = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const landed = Promise.withResolvers<void>();
-  const started: string[] = [];
+  const started: Array<string> = [];
   let held = false;
 
   t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {

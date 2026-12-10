@@ -5,7 +5,8 @@ import {
   CreatedTokenResponseSchema,
   TokenListResponseSchema,
 } from "../src/core/contract/access-wire.ts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { addLink, budgetOf, makeToken } from "./token-budget-fixtures.ts";
 
 describe("the owner sets each agent token's daily budget when making it and afterwards", () => {

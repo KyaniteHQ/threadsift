@@ -2,40 +2,38 @@ import { and, eq } from "drizzle-orm";
 
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
-import { type PendingVaultNote, parkVaultNote } from "../../../core/kernel/vault-queue.ts";
-import { mirrorFiles, type VaultSubject } from "../../../core/kernel/vault-tables.ts";
-import {
-  type VaultFile,
-  type VaultChange,
-  type VaultProgress,
-  gitBlobSha,
-  vaultFileSize,
-} from "../../../core/kernel/vault-target.ts";
+import { parkVaultNote } from "../../../core/kernel/vault-queue.ts";
+import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
+import { mirrorFiles } from "../../../core/kernel/vault-tables.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
+import { gitBlobSha, vaultFileSize } from "../../../core/kernel/vault-target.ts";
+import type { VaultFile, VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
 import { vaultContent } from "./vault-content.ts";
 import { vaultNotePath } from "./vault-paths.ts";
-import { type Reader, subjectFiles } from "./vault-subject-files.ts";
+import { subjectFiles } from "./vault-subject-files.ts";
+import type { Reader } from "./vault-subject-files.ts";
 
 interface Prepared {
-  readonly changes: readonly VaultChange[];
-  readonly progress: readonly VaultProgress[];
+  readonly changes: ReadonlyArray<VaultChange>;
+  readonly progress: ReadonlyArray<VaultProgress>;
   readonly bytes: number;
   readonly complete: boolean;
 }
 
 export interface VaultBatch {
-  readonly pending: readonly PendingVaultNote[];
-  readonly complete: readonly PendingVaultNote[];
-  readonly files: readonly VaultChange[];
-  readonly progress: readonly VaultProgress[];
-  readonly oversized: readonly string[];
+  readonly pending: ReadonlyArray<PendingVaultNote>;
+  readonly complete: ReadonlyArray<PendingVaultNote>;
+  readonly files: ReadonlyArray<VaultChange>;
+  readonly progress: ReadonlyArray<VaultProgress>;
+  readonly oversized: ReadonlyArray<string>;
   readonly logMonthsChanged: boolean;
 }
 
 const EMPTY: Prepared = { changes: [], progress: [], bytes: 0, complete: true };
 
 function groupsOf(
-  files: readonly VaultFile[],
-  previous: readonly Readonly<{ path: string }>[],
+  files: ReadonlyArray<VaultFile>,
+  previous: ReadonlyArray<Readonly<{ path: string }>>,
   subject: VaultSubject,
 ) {
   const paths = new Set(files.map(({ path }) => path));
@@ -56,7 +54,7 @@ function groupsOf(
 interface FileReader extends Reader {
   readonly note: PendingVaultNote;
   readonly remote: Readonly<ReadonlyMap<string, string>>;
-  readonly saved: readonly Readonly<typeof mirrorFiles.$inferSelect>[];
+  readonly saved: ReadonlyArray<Readonly<typeof mirrorFiles.$inferSelect>>;
 }
 
 function alreadyWritten(reader: FileReader, file: VaultFile): boolean {
@@ -76,11 +74,12 @@ async function prepareFile(reader: FileReader, file: VaultFile) {
     noteKind: reader.note.kind,
     sequence: reader.note.sequence,
   };
-  if (file.kind === "delete")
+  if (file.kind === "delete") {
     return {
       progress: { ...progress, sha: null },
       change: held === null ? null : { ...progress, kind: "delete" as const, sha: null },
     };
+  }
   const bytes = await vaultContent({ ports: reader.ports, file, signal: reader.signal });
   const sha = await gitBlobSha(bytes);
   return {
@@ -91,7 +90,7 @@ async function prepareFile(reader: FileReader, file: VaultFile) {
 
 async function prepareGroup(
   reader: FileReader,
-  files: readonly VaultFile[],
+  files: ReadonlyArray<VaultFile>,
   budget: number,
   taken: Prepared = EMPTY,
 ): Promise<Prepared> {
@@ -138,26 +137,27 @@ async function prepareSubject(
 
 async function prepareGroups(
   reader: FileReader,
-  groups: readonly (readonly VaultFile[])[],
+  groups: ReadonlyArray<ReadonlyArray<VaultFile>>,
   budget: number,
-  progress: readonly VaultProgress[],
+  progress: ReadonlyArray<VaultProgress>,
 ): Promise<Prepared> {
   const [group, ...rest] = groups;
   if (group === undefined) return { ...EMPTY, progress };
   const prepared = await prepareGroup(reader, group, budget);
   const observed = [...progress, ...prepared.progress];
-  if (!prepared.complete || prepared.changes.length > 0)
+  if (!prepared.complete || prepared.changes.length > 0) {
     return {
       ...prepared,
       progress: observed,
       complete: prepared.complete && rest.every((later) => later.length === 0),
     };
+  }
   return prepareGroups(reader, rest, budget, observed);
 }
 
 async function take(
   reader: Reader,
-  pending: readonly PendingVaultNote[],
+  pending: ReadonlyArray<PendingVaultNote>,
   taken: VaultBatch,
   bytes: number,
 ): Promise<VaultBatch> {
@@ -183,7 +183,7 @@ async function take(
 }
 
 export function vaultFiles(
-  input: Readonly<Reader & { pending: readonly PendingVaultNote[] }>,
+  input: Readonly<Reader & { pending: ReadonlyArray<PendingVaultNote> }>,
 ): Promise<VaultBatch> {
   return take(
     input,

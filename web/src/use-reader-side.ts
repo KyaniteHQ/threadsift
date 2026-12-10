@@ -1,4 +1,5 @@
-import { type RefObject, useCallback } from "react";
+import { useCallback } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
@@ -10,7 +11,8 @@ import type { Shortcut } from "./reader-shortcuts.ts";
 import type { Route } from "./routing.ts";
 import { useAutoOpen } from "./use-auto-open.ts";
 import { useLibraryKeys } from "./use-library-keys.ts";
-import { type ReaderState, useReaderControls } from "./use-reader-controls.ts";
+import { useReaderControls } from "./use-reader-controls.ts";
+import type { ReaderState } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
 
 function jumpTo(root: RefObject<HTMLDivElement | null>, shortcut: Shortcut): boolean {

@@ -14,8 +14,8 @@ import {
 export function rebuiltPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  { postText, comments }: Readonly<{ postText: string | null; comments: readonly string[] }>,
-): readonly BatchItem<"sqlite">[] {
+  { postText, comments }: Readonly<{ postText: string | null; comments: ReadonlyArray<string> }>,
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...fetchedPartWrites(db, scope, postText),
     ...digestPartWrites(db, scope),

@@ -3,13 +3,14 @@ import {
   RESTORE_MANIFEST_BYTES,
 } from "../../../core/contract/restore-contract.ts";
 import {
-  type Manifest,
   ManifestSchema,
   manifestName,
   recordPath,
   recordTableOf,
 } from "../../export/core/export-format.ts";
-import { type ZipDirectory, type ZipSource, entryBytes } from "../../export/core/zip-read.ts";
+import type { Manifest } from "../../export/core/export-format.ts";
+import { entryBytes } from "../../export/core/zip-read.ts";
+import type { ZipDirectory, ZipSource } from "../../export/core/zip-read.ts";
 import { parsedJsonBytes } from "./restore-lines.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
@@ -17,8 +18,9 @@ import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
 function manifestOf(bytes: Uint8Array): Manifest {
   const manifest = parsedJsonBytes(ManifestSchema, bytes);
 
-  if (manifest === null)
+  if (manifest === null) {
     throw new RestoreRefused("format", "The manifest is not in the export format");
+  }
 
   return manifest;
 }
@@ -31,8 +33,9 @@ export async function readManifest(
 
   if (entry === undefined) throw new RestoreRefused("no-manifest", "The zip has no manifest");
 
-  if (entry.size > RESTORE_MANIFEST_BYTES)
+  if (entry.size > RESTORE_MANIFEST_BYTES) {
     throw new RestoreRefused("format", "The manifest is too large");
+  }
 
   return manifestOf(await entryBytes(source, entry));
 }

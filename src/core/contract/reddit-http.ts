@@ -81,7 +81,7 @@ export function mayAsk({ sent, left }: Readonly<RequestWindow>): boolean {
   return sent < REDDIT_WINDOW_REQUESTS && (left === null || left >= 1);
 }
 
-export function windowFits(remaining: string | null, hidden: readonly string[]): boolean {
+export function windowFits(remaining: string | null, hidden: ReadonlyArray<string>): boolean {
   const left = leftOf(remaining);
 
   return left === null || Math.min(hidden.length, REDDIT_WINDOW_REQUESTS - 1) <= left;

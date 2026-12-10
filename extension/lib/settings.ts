@@ -6,15 +6,12 @@ import { logFailure } from "./log.ts";
 import { CONFIG_PORT, SETTINGS_PORT } from "./ports.ts";
 import {
   ANSWER_DEADLINE_MS,
-  type AddressCheck,
-  type ChangeAnswer,
   ChangeAnswerSchema,
-  type ConfigView,
   ConfigViewSchema,
   ERROR_EVENT_WAIT_MS,
-  type SettingsRequest,
   ask,
 } from "./state.ts";
+import type { AddressCheck, ChangeAnswer, ConfigView, SettingsRequest } from "./state.ts";
 
 const SAVE_DEADLINE_MS = ANSWER_DEADLINE_MS + INSTANCE_CALL_DEADLINE_MS + ERROR_EVENT_WAIT_MS;
 

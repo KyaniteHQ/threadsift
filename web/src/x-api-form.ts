@@ -1,10 +1,12 @@
 import { useCallback } from "react";
 
 import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
-import { useActionFlow, runningAction, type RunAction } from "./use-settings-action.ts";
+import { useActionFlow, runningAction } from "./use-settings-action.ts";
+import type { RunAction } from "./use-settings-action.ts";
 import type { useXSettings } from "./use-x-settings.ts";
 import { X_API_TEXT as copy } from "./x-api-text.ts";
-import { saveXReader, type XSectionView } from "./x-api.ts";
+import { saveXReader } from "./x-api.ts";
+import type { XSectionView } from "./x-api.ts";
 import { X_TEXT } from "./x-text.ts";
 
 export type XAction = "reader" | "save" | "remove" | "verify" | "limits" | "check";

@@ -1,4 +1,5 @@
-import { type ChangeEvent, useCallback, useId } from "react";
+import { useCallback, useId } from "react";
+import type { ChangeEvent } from "react";
 
 import type { CountedName } from "../../src/core/contract/filter-counts-contract.ts";
 import { filled } from "./filled.ts";
@@ -83,7 +84,7 @@ export function Segments<Key extends string>({
   pick,
 }: Readonly<{
   name: string;
-  segments: readonly Segment<Key>[];
+  segments: ReadonlyArray<Segment<Key>>;
   chosen: Key | null;
   kind: SegmentsKind;
   pick: (key: Key | null) => void;
@@ -123,9 +124,9 @@ export function Segments<Key extends string>({
 }
 
 export function withAll<Key extends string>(
-  segments: readonly Segment<Key>[],
+  segments: ReadonlyArray<Segment<Key>>,
   allName: Readonly<{ one: string; many: string }>,
-): readonly Segment<Key>[] {
+): ReadonlyArray<Segment<Key>> {
   const sum = segments.reduce((all, segment) => all + segment.count, 0);
 
   return [
@@ -135,10 +136,10 @@ export function withAll<Key extends string>(
 }
 
 function visibleRows(
-  rows: readonly CountedName[],
+  rows: ReadonlyArray<CountedName>,
   chosen: string | null,
   searching: boolean,
-): readonly CountedName[] {
+): ReadonlyArray<CountedName> {
   return searching ? rows.filter((row) => row.count > 0 || row.key === chosen) : rows;
 }
 
@@ -165,7 +166,7 @@ function Rows({
   heading,
 }: Readonly<{
   facet: "topic" | "tag";
-  rows: readonly CountedName[];
+  rows: ReadonlyArray<CountedName>;
   chosen: string | null;
   searching: boolean;
   pick: (key: string | null) => void;
@@ -210,7 +211,7 @@ export function RowGroup({
   pick,
 }: Readonly<{
   facet: "topic" | "tag";
-  rows: readonly CountedName[];
+  rows: ReadonlyArray<CountedName>;
   chosen: string | null;
   searching: boolean;
   startsOpen: boolean;
@@ -258,7 +259,7 @@ export function NamedSelect({
   pick,
 }: Readonly<{
   facet: "topic" | "tag";
-  rows: readonly CountedName[];
+  rows: ReadonlyArray<CountedName>;
   chosen: string | null;
   searching: boolean;
   pick: (key: string | null) => void;

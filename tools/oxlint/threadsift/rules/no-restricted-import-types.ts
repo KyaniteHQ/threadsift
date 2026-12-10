@@ -6,7 +6,7 @@ const OptionsSchema = z.object({
 });
 
 interface Found {
-  patterns: readonly { readonly regex: RegExp; readonly message: string }[];
+  patterns: ReadonlyArray<{ readonly regex: RegExp; readonly message: string }>;
 }
 
 export const noRestrictedImportTypesRule = defineRule({

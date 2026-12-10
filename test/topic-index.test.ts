@@ -7,7 +7,8 @@ import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicIndexSchema } from "../src/core/contract/topic-index-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { storePage } from "./overview-gap-fixtures.ts";
 
 const SENTENCE =

@@ -1,13 +1,16 @@
-import { type RefObject, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { useDatabase, useDatabaseRecheck } from "./database-context.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
-import { type Progress, type StatusRead, uploadZip } from "./restore-upload.ts";
+import { uploadZip } from "./restore-upload.ts";
+import type { Progress, StatusRead } from "./restore-upload.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
-import { type RunAction, outcomeOf, runningAction, useActionFlow } from "./use-settings-action.ts";
+import { outcomeOf, runningAction, useActionFlow } from "./use-settings-action.ts";
+import type { RunAction } from "./use-settings-action.ts";
 import { useTicket } from "./use-ticket.ts";
 
 const SUPERSEDED: StatusRead = { kind: "superseded" };

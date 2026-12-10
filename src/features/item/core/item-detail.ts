@@ -15,7 +15,7 @@ type DetailResults = Awaited<ReturnType<typeof detailReads>>;
 function readerDigest(
   id: number,
   stored: string | undefined,
-  tagRows: readonly Readonly<{ name: string }>[],
+  tagRows: ReadonlyArray<Readonly<{ name: string }>>,
 ): ReaderDigest | null {
   if (stored === undefined) return null;
 
@@ -32,7 +32,7 @@ function readerDigest(
   return { summary, keyPoints, tags: tagRows.map((tag) => tag.name) };
 }
 
-export async function readDetail<Extra extends readonly unknown[]>(
+export async function readDetail<Extra extends ReadonlyArray<unknown>>(
   { db, files }: Readonly<Pick<Ports, "db" | "files">>,
   id: number,
   read: (db: Database, id: number) => Promise<readonly [...DetailResults, ...Extra]>,

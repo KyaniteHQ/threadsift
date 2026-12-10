@@ -1,23 +1,13 @@
-import {
-  type SQL,
-  type SQLWrapper,
-  and,
-  asc,
-  eq,
-  lte,
-  ne,
-  notExists,
-  notInArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { VaultNoteFailure } from "../contract/vault-note-failure.ts";
 import type { Database } from "./database.ts";
 import { report } from "./failure-log.ts";
 import { hasOpenJob } from "./job-rows.ts";
-import { mirrorNotes, vaultSettings, type VaultKind } from "./vault-tables.ts";
+import { mirrorNotes, vaultSettings } from "./vault-tables.ts";
+import type { VaultKind } from "./vault-tables.ts";
 
 export type PendingVaultNote = Readonly<typeof mirrorNotes.$inferSelect>;
 

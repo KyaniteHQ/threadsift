@@ -23,7 +23,7 @@ type TaskRunner<Kind extends AiTaskRequest<never>["config"]["kind"]> = <Result>(
 export interface CliRunner {
   readonly provider: CliProvider;
   readonly recommendation: CliRecommendation | undefined;
-  readonly models: readonly ModelOption[];
+  readonly models: ReadonlyArray<ModelOption>;
   readonly listSource: "cli" | "fixed";
   readonly unset: UnsetModel;
   readonly run: TaskRunner<"cli">;
@@ -37,5 +37,5 @@ export interface AiRuntime {
   readonly zeroOpenRouterPrice: boolean;
   readonly request: typeof fetch;
   readonly binding: TaskRunner<"binding"> | null;
-  readonly cli: readonly CliRunner[];
+  readonly cli: ReadonlyArray<CliRunner>;
 }

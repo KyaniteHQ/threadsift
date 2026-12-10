@@ -4,12 +4,8 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 import type { Judgement } from "../src/core/contract/x-verdict.ts";
-import {
-  type Resolved,
-  type StoredPost,
-  checked,
-  oembedAnswerOf,
-} from "../src/features/x/core/x-oembed.ts";
+import { checked, oembedAnswerOf } from "../src/features/x/core/x-oembed.ts";
+import type { Resolved, StoredPost } from "../src/features/x/core/x-oembed.ts";
 
 const AnswerSchema = z.looseObject({ url: z.string(), author_url: z.string(), html: z.string() });
 

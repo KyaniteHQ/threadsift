@@ -7,7 +7,8 @@ import { GROK_BOT_SECTION } from "./GrokBotSection.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
 import { SectionList } from "./SectionList.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
-import { type SectionEntry, linksOf } from "./settings-part.ts";
+import { linksOf } from "./settings-part.ts";
+import type { SectionEntry } from "./settings-part.ts";
 import { useXSettings } from "./use-x-settings.ts";
 import { X_SECTION, XSection } from "./XSection.tsx";
 
@@ -17,7 +18,7 @@ interface ProviderState extends XState {
   readonly loaded: SettingsLoad;
 }
 
-const PROVIDERS: readonly SectionEntry<ProviderState>[] = [
+const PROVIDERS: ReadonlyArray<SectionEntry<ProviderState>> = [
   { link: AI_SECTION, draw: ({ loaded }) => <LoadedSection {...AI_SECTION} initial={loaded.ai} /> },
   {
     link: X_SECTION,

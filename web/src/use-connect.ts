@@ -1,8 +1,10 @@
 import { useCallback } from "react";
 
-import { type AiView, startConnect } from "./ai-api.ts";
+import { startConnect } from "./ai-api.ts";
+import type { AiView } from "./ai-api.ts";
 import { AI_TEXT } from "./ai-text.ts";
-import { type AiPhase, LEAVING, type Outcome } from "./use-ai-phase.ts";
+import { LEAVING } from "./use-ai-phase.ts";
+import type { AiPhase, Outcome } from "./use-ai-phase.ts";
 import type { FieldState } from "./use-form.ts";
 
 const FAILURE_TEXT = {

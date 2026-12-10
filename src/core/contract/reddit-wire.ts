@@ -30,10 +30,10 @@ const MoreChild = z.object({
 export type WireComment = Readonly<Omit<z.output<typeof CommentData>, "replies">>;
 
 export type WireChild =
-  | { readonly kind: "t1"; readonly data: WireComment; readonly replies: readonly WireChild[] }
+  | { readonly kind: "t1"; readonly data: WireComment; readonly replies: ReadonlyArray<WireChild> }
   | {
       readonly kind: "more";
-      readonly data: { readonly parent_id: string; readonly children: readonly string[] };
+      readonly data: { readonly parent_id: string; readonly children: ReadonlyArray<string> };
     };
 
 export function commentChildren(comment: z.ZodType<z.output<typeof CommentData>>) {
@@ -43,7 +43,7 @@ export function commentChildren(comment: z.ZodType<z.output<typeof CommentData>>
   ]);
 
   return RawChildren.transform((children, context) => {
-    const roots: WireChild[] = [];
+    const roots: Array<WireChild> = [];
     const pending = [{ children, into: roots }];
 
     for (let listing = pending.pop(); listing !== undefined; listing = pending.pop()) {
@@ -61,11 +61,12 @@ export function commentChildren(comment: z.ZodType<z.output<typeof CommentData>>
         }
 
         const { replies, ...data } = parsed.data.data;
-        const into: WireChild[] = [];
+        const into: Array<WireChild> = [];
 
         listing.into.push({ kind: "t1", data, replies: into });
-        if (replies !== undefined && replies !== "")
+        if (replies !== undefined && replies !== "") {
           pending.push({ children: replies.data.children, into });
+        }
       }
     }
 

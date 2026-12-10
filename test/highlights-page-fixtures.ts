@@ -33,7 +33,7 @@ export const keepAt = (instance: Instance, instant: number, itemId: number, pass
     () => keepPassage(instance, itemId, passage),
   );
 
-export const keepEach = (instance: Instance, itemId: number, passages: readonly string[]) =>
+export const keepEach = (instance: Instance, itemId: number, passages: ReadonlyArray<string>) =>
   inOrder(passages, async (passage) => {
     await keepPassage(instance, itemId, passage);
   });
@@ -47,8 +47,9 @@ export const pageAfter = (instance: Instance, cursor: string) =>
 export const entryLines = (page: Awaited<ReturnType<typeof pageOf>>) =>
   page.entries.map(({ kind, id, text }) => `${kind}:${String(id)}:${text}`);
 
-export const countsOf = (counted: readonly { readonly key: string; readonly count: number }[]) =>
-  Object.fromEntries(counted.map(({ key, count }) => [key, count]));
+export const countsOf = (
+  counted: ReadonlyArray<{ readonly key: string; readonly count: number }>,
+) => Object.fromEntries(counted.map(({ key, count }) => [key, count]));
 
 export async function countingBatches<Result>(
   instance: Instance,

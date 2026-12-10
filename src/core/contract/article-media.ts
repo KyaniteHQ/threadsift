@@ -1,5 +1,6 @@
 import { webUrlOf } from "./addresses.ts";
-import { type EmbedLink, embedLinkOf } from "./article-embed-links.ts";
+import { embedLinkOf } from "./article-embed-links.ts";
+import type { EmbedLink } from "./article-embed-links.ts";
 
 export function baseOf(document: Document, url: string): string {
   const declared = document.querySelector("base[href]")?.getAttribute("href");
@@ -12,7 +13,7 @@ function webUrl(source: string | null, base: string): string | null {
   return source === null || source === "" ? null : (webUrlOf(source, base)?.href ?? null);
 }
 
-function urlsOf(element: Element, base: string): readonly string[] {
+function urlsOf(element: Element, base: string): ReadonlyArray<string> {
   const sources = [element, ...element.querySelectorAll("source[src]")];
   const urls = new Set<string>();
 
@@ -25,7 +26,7 @@ function urlsOf(element: Element, base: string): readonly string[] {
   return [...urls];
 }
 
-function linksOf(element: Element, base: string): readonly EmbedLink[] {
+function linksOf(element: Element, base: string): ReadonlyArray<EmbedLink> {
   const tag = element.tagName.toLowerCase();
 
   return urlsOf(element, base).map(
@@ -44,8 +45,8 @@ function paragraphOf(document: Document, url: string): Element {
   return paragraph;
 }
 
-export function replaceMedia(document: Document, base: string): readonly EmbedLink[] {
-  const linked: EmbedLink[] = [];
+export function replaceMedia(document: Document, base: string): ReadonlyArray<EmbedLink> {
+  const linked: Array<EmbedLink> = [];
 
   for (const element of document.querySelectorAll("video, audio, iframe")) {
     const links = linksOf(element, base);
@@ -58,9 +59,9 @@ export function replaceMedia(document: Document, base: string): readonly EmbedLi
 }
 
 export function retainedVideos(
-  linked: readonly EmbedLink[],
-  linkedAddresses: readonly string[],
-): readonly string[] {
+  linked: ReadonlyArray<EmbedLink>,
+  linkedAddresses: ReadonlyArray<string>,
+): ReadonlyArray<string> {
   const videos = new Set(linked.flatMap(({ url, video }) => (video ? [url] : [])));
   const retained = new Set(linkedAddresses.map((address) => URL.parse(address)?.href ?? ""));
 

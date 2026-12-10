@@ -3,10 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
 import {
-  type ComplianceCall,
-  type ComplianceJob,
   ComplianceJobAnswerSchema,
-  type ComplianceResult,
   cancelJobCall,
   complianceJobName,
   complianceResultsOf,
@@ -16,13 +13,22 @@ import {
   readJobCall,
   uploadCall,
 } from "../src/core/contract/x-compliance-contract.ts";
+import type {
+  ComplianceCall,
+  ComplianceJob,
+  ComplianceResult,
+} from "../src/core/contract/x-compliance-contract.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { parsedJson } from "../src/core/kernel/parsed-json.ts";
 import { NO_COUNTS } from "./x-api-probe-cost.ts";
-import { type PlannedRequest, recordNameOf } from "./x-api-probe-plan.ts";
-import { type Sent, printSent } from "./x-api-probe-report.ts";
-import { API_ORIGIN, type Answer, type Outgoing, sentWith } from "./x-api-probe-send.ts";
-import { type Run, writeRecord } from "./x-api-probe-step.ts";
+import { recordNameOf } from "./x-api-probe-plan.ts";
+import type { PlannedRequest } from "./x-api-probe-plan.ts";
+import { printSent } from "./x-api-probe-report.ts";
+import type { Sent } from "./x-api-probe-report.ts";
+import { API_ORIGIN, sentWith } from "./x-api-probe-send.ts";
+import type { Answer, Outgoing } from "./x-api-probe-send.ts";
+import { writeRecord } from "./x-api-probe-step.ts";
+import type { Run } from "./x-api-probe-step.ts";
 
 const POLL_MS = 20_000;
 const DEADLINE_MS = 45 * 60_000;
@@ -47,8 +53,8 @@ type JobRead = {
   readonly finished: boolean;
   readonly created: boolean;
   readonly why: string;
-  readonly calls: readonly Call[];
-  readonly results: readonly Kept[];
+  readonly calls: ReadonlyArray<Call>;
+  readonly results: ReadonlyArray<Kept>;
 };
 
 class Unfinished extends Error {}
@@ -90,14 +96,14 @@ function problemNameOf(text: string): string {
 type Answered = Extract<Answer, { kind: "answer" }>;
 
 interface Wire {
-  readonly calls: readonly Call[];
+  readonly calls: ReadonlyArray<Call>;
   readonly waitedMs: () => number;
   readonly send: (label: string, call: Readonly<ComplianceCall>) => Promise<Answered>;
 }
 
 function wireOf(token: string): Wire {
   const started = Date.now();
-  const calls: Call[] = [];
+  const calls: Array<Call> = [];
 
   return {
     calls,
@@ -126,8 +132,9 @@ function wireOf(token: string): Wire {
           : (parsedJson(ComplianceJobAnswerSchema, answer.text)?.data.status ?? null),
         problem: refused ? problemNameOf(answer.text) : null,
       });
-      if (answer.status === ACTIVE_JOB_CONFLICT && label === "create")
+      if (answer.status === ACTIVE_JOB_CONFLICT && label === "create") {
         throw new Unfinished(ACTIVE_JOB_MESSAGE);
+      }
       return answer;
     },
   };
@@ -140,8 +147,9 @@ async function polledUntilEnd(wire: Wire, id: string) {
     const job = jobOf("poll", answer.status, answer.text);
 
     if (job.status === "complete") return job;
-    if (job.status !== "created" && job.status !== "in_progress")
+    if (job.status !== "created" && job.status !== "in_progress") {
       throw new Unfinished(`the job ended ${job.status}`);
+    }
     if (wire.waitedMs() > DEADLINE_MS) throw new Unfinished("the job was not complete in 45 min");
     // oxlint-disable-next-line eslint/no-await-in-loop -- The job is polled every 20 s until X ends it or the deadline passes.
     await sleep(POLL_MS);
@@ -155,9 +163,9 @@ function keptOf(result: Readonly<ComplianceResult>): Kept {
 async function resultsOf(
   wire: Wire,
   id: string,
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
   uploadPath: string,
-): Promise<readonly Kept[]> {
+): Promise<ReadonlyArray<Kept>> {
   const upload = await wire.send("upload", uploadCall(uploadPath, ids));
 
   if (upload.status !== 200) throw new Unfinished(`the upload answered ${upload.status}`);
@@ -167,12 +175,13 @@ async function resultsOf(
   if (download.status !== 200) throw new Unfinished(`the download answered ${download.status}`);
   const { results, unreadable } = complianceResultsOf(download.text);
 
-  if (unreadable > 0)
+  if (unreadable > 0) {
     throw new Unfinished(`the download held ${unreadable} lines that are not results`);
+  }
   return results.map((result) => keptOf(result));
 }
 
-async function jobRead(token: string, ids: readonly string[]): Promise<JobRead> {
+async function jobRead(token: string, ids: ReadonlyArray<string>): Promise<JobRead> {
   const wire = wireOf(token);
   let created = false;
 

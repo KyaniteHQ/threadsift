@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { BlankEnv } from "hono/types";
 
 import type { Scope } from "../../../core/contract/agent-token-contract.ts";
@@ -13,7 +14,8 @@ import {
   RedditVerifySchema,
 } from "../../../core/contract/reddit-account-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Gate, access } from "../../../http/access.ts";
+import { access } from "../../../http/access.ts";
+import type { Gate } from "../../../http/access.ts";
 import { accessNote, accessRefusals, jsonBody, jsonRequest } from "../../../http/openapi.ts";
 import {
   connectRedditAccount,

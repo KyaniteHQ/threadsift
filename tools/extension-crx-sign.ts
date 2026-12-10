@@ -1,13 +1,8 @@
 import { createHash, createPrivateKey, createPublicKey, createSign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import {
-  type Release,
-  committedPublicKey,
-  crxFile,
-  extensionRelease,
-  storeFile,
-} from "./extension-files.ts";
+import { committedPublicKey, crxFile, extensionRelease, storeFile } from "./extension-files.ts";
+import type { Release } from "./extension-files.ts";
 import { ReleaseError, TAG_PREFIX, parseVersion } from "./release-versions.ts";
 
 const MAGIC = Buffer.from("Cr24");
@@ -30,7 +25,7 @@ interface Signer {
 }
 
 function varint(value: number): Buffer {
-  const digits: number[] = [];
+  const digits: Array<number> = [];
   let rest = value;
   while (rest >= 0x80) {
     digits.push((rest % 0x80) + 0x80);

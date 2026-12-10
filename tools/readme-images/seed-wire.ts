@@ -5,7 +5,7 @@ const POSTED = Math.floor(REDDIT_POSTED_AT / 1000);
 
 const POSTED_AT = new Date(X_POSTED_AT).toISOString().slice(0, 19) + "Z";
 
-function wire(comments: readonly Comment[], parent: string): readonly object[] {
+function wire(comments: ReadonlyArray<Comment>, parent: string): ReadonlyArray<object> {
   return comments.map((comment) => ({
     kind: "t1",
     data: {

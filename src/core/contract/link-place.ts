@@ -1,10 +1,5 @@
-import {
-  type Link,
-  REDDIT_PATH_PREFIXES,
-  parseLink,
-  segmentsOf,
-  withoutGitSuffix,
-} from "./links.ts";
+import { REDDIT_PATH_PREFIXES, parseLink, segmentsOf, withoutGitSuffix } from "./links.ts";
+import type { Link } from "./links.ts";
 
 interface LinkPlace extends Link {
   readonly originalUrl: string;

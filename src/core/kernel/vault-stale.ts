@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "./database.ts";
@@ -7,7 +8,8 @@ import { itemTitle } from "./item-title.ts";
 import { digests, items, logEntries, pins, relatedItems, topics } from "./schema.ts";
 import { logMonthAt, logMonthColumn } from "./vault-log-month.ts";
 import { queueVaultNotes } from "./vault-queue.ts";
-import { type VaultKind, vaultSettings } from "./vault-tables.ts";
+import { vaultSettings } from "./vault-tables.ts";
+import type { VaultKind } from "./vault-tables.ts";
 
 type When = Readonly<SQLWrapper>;
 
@@ -53,9 +55,9 @@ function linkingItemNotes(db: Database, targets: When) {
   );
 }
 
-type EveryKind<Kinds extends readonly VaultKind[]> = [Exclude<VaultKind, Kinds[number]>] extends [
-  never,
-]
+type EveryKind<Kinds extends ReadonlyArray<VaultKind>> = [
+  Exclude<VaultKind, Kinds[number]>,
+] extends [never]
   ? Kinds
   : never;
 

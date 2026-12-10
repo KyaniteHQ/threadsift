@@ -1,7 +1,9 @@
 import { pause } from "../../../core/contract/pause.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Metered, meteredGet } from "./x-api-metered.ts";
-import { type Resources, type XApiRequest, isSearch, microsOf } from "./x-api-plan.ts";
+import { meteredGet } from "./x-api-metered.ts";
+import type { Metered } from "./x-api-metered.ts";
+import { isSearch, microsOf } from "./x-api-plan.ts";
+import type { Resources, XApiRequest } from "./x-api-plan.ts";
 import { itemSpentOn, spentOn, utcDayOf } from "./x-api-spend.ts";
 
 const SEARCH_SPACING_MS = 1000;

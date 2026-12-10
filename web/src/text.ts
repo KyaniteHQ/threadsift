@@ -5,7 +5,8 @@ import type { WaitReason } from "../../src/core/contract/job-contract.ts";
 import type { XReadNote } from "../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
-import { type XNoticeKey, X_NOTICES } from "./x-text.ts";
+import { X_NOTICES } from "./x-text.ts";
+import type { XNoticeKey } from "./x-text.ts";
 
 export const PASTE_LABEL = "Link to add";
 export const PASTE_PLACEHOLDER = "Paste a link";

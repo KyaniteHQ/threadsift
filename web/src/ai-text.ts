@@ -1,9 +1,6 @@
 import { GROK_BOT_FIRST, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot-contract.ts";
-import {
-  PROVIDERS,
-  type Provider,
-  type CliProvider,
-} from "../../src/core/contract/provider-families.ts";
+import { PROVIDERS } from "../../src/core/contract/provider-families.ts";
+import type { Provider, CliProvider } from "../../src/core/contract/provider-families.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";

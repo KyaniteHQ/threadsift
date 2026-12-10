@@ -29,7 +29,7 @@ describe("the release tool keeps SHA256SUMS and the hash pinned in SKILL.md true
       env: outsideAnyRepository,
     });
 
-  const git = (...args: readonly string[]) =>
+  const git = (...args: ReadonlyArray<string>) =>
     spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], {
       cwd: copy,
       encoding: "utf8",

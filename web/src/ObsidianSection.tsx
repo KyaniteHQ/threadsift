@@ -1,5 +1,6 @@
 import type { VaultView } from "../../src/core/contract/vault-contract.ts";
-import { LoadedSection, type SectionSpec } from "./LoadedSection.tsx";
+import { LoadedSection } from "./LoadedSection.tsx";
+import type { SectionSpec } from "./LoadedSection.tsx";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { ObsidianForm } from "./ObsidianForm.tsx";
 import { OBSIDIAN_ID } from "./routing.ts";

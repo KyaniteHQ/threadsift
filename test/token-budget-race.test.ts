@@ -3,7 +3,8 @@ import { after, before, describe, it } from "node:test";
 
 import { BatchBudgetRefusalSchema } from "../src/core/contract/batch-wire.ts";
 import { refusedWith } from "../src/core/kernel/guards.ts";
-import { Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import {
   addLink,
   beforeItemInsertBatch,
@@ -111,7 +112,7 @@ describe("requests of one agent token at the same moment add no more Items than 
     };
   };
 
-  const doors: readonly (readonly [string, Json, number])[] = [
+  const doors: ReadonlyArray<readonly [string, Json, number]> = [
     ["the page of an article", { url: "https://example.com/budget-page", page: PAGE }, 30],
     [
       "the page of a Reddit post",

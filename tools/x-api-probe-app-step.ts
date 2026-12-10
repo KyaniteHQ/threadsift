@@ -8,14 +8,21 @@ import {
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import type { Item } from "../src/core/contract/item-wire.ts";
-import { XApiSettingsViewSchema, type XApiSpend } from "../src/core/contract/x-api-contract.ts";
-import { type AutoReason, XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
+import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
+import type { XApiSpend } from "../src/core/contract/x-api-contract.ts";
+import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
+import type { AutoReason } from "../src/core/contract/x-settings-contract.ts";
 import { parsedJson } from "../src/core/kernel/parsed-json.ts";
-import { type App, type AppCall, startedApp } from "./x-api-probe-app.ts";
-import { type Counts, NO_COUNTS, PRICE_MICROS, costOf } from "./x-api-probe-cost.ts";
-import { APP_READ, type PlannedRequest, appLimitsOf, recordNameOf } from "./x-api-probe-plan.ts";
-import { type Sent, printSent } from "./x-api-probe-report.ts";
-import { type Run, writeRecord } from "./x-api-probe-step.ts";
+import { startedApp } from "./x-api-probe-app.ts";
+import type { App, AppCall } from "./x-api-probe-app.ts";
+import { NO_COUNTS, PRICE_MICROS, costOf } from "./x-api-probe-cost.ts";
+import type { Counts } from "./x-api-probe-cost.ts";
+import { APP_READ, appLimitsOf, recordNameOf } from "./x-api-probe-plan.ts";
+import type { PlannedRequest } from "./x-api-probe-plan.ts";
+import { printSent } from "./x-api-probe-report.ts";
+import type { Sent } from "./x-api-probe-report.ts";
+import { writeRecord } from "./x-api-probe-step.ts";
+import type { Run } from "./x-api-probe-step.ts";
 
 const SETTLE_MS = 300_000;
 const POLL_MS = 2000;
@@ -26,7 +33,7 @@ type AppRead = {
   readonly counts: Counts | null;
   readonly micros: number | null;
   readonly record: AppRecord | null;
-  readonly log: readonly string[];
+  readonly log: ReadonlyArray<string>;
 };
 
 type AppRecord = {
@@ -69,7 +76,7 @@ async function pastedRead(app: Readonly<App>, probe: "S4" | "S5", link: string):
   bodyOf(XApiSettingsViewSchema, limited, "the limits save");
   const x = bodyOf(XSettingsViewSchema, await app.call("GET", "/api/settings/x"), "the X settings");
 
-  if (x.auto.reader !== "x-api")
+  if (x.auto.reader !== "x-api") {
     return {
       published: false,
       why: `auto uses ${x.auto.reader ?? "no reader"}, so the link was not pasted`,
@@ -78,6 +85,7 @@ async function pastedRead(app: Readonly<App>, probe: "S4" | "S5", link: string):
       record: { autoBecause: x.auto.because, limits, item: null, today: null },
       log: [],
     };
+  }
   const pasted = bodyOf(
     SavedItemResponseSchema,
     await app.call("POST", "/api/items", { url: link }),

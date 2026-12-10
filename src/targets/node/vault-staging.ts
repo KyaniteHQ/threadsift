@@ -13,12 +13,8 @@ import {
 
 import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
 import { vaultFailure } from "../../features/vault/core/vault-failure.ts";
-import {
-  assertVaultDirectories,
-  assertVaultDirectory,
-  closeVaultFd,
-  type VaultDirectory,
-} from "./vault-directory.ts";
+import { assertVaultDirectories, assertVaultDirectory, closeVaultFd } from "./vault-directory.ts";
+import type { VaultDirectory } from "./vault-directory.ts";
 
 const PENDING = ".pending";
 const NEXT = "next";
@@ -46,8 +42,9 @@ function linkFile(source: string, destination: string): void {
   try {
     linkSync(source, destination);
   } catch (error) {
-    if (["ENOTSUP", "EXDEV", "ENOSYS", "EMLINK"].includes(errnoCodeOf(error)))
+    if (["ENOTSUP", "EXDEV", "ENOSYS", "EMLINK"].includes(errnoCodeOf(error))) {
       throw vaultFailure("folder-links");
+    }
     throw error;
   }
 }

@@ -1,4 +1,5 @@
-import { type MouseEvent, type ReactNode, useCallback, useRef } from "react";
+import { useCallback, useRef } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { EmptyState } from "./EmptyState.tsx";
 import { Skeleton } from "./ListBody.tsx";
@@ -7,7 +8,8 @@ import { PageFrame } from "./PageFrame.tsx";
 import type { Place } from "./PlaceLink.tsx";
 import type { PagedPage } from "./read-through.ts";
 import { RetryNotice } from "./RetryRegions.tsx";
-import { CHILD_ROWS, type LoadedRows, useFocusNewRows } from "./use-focus-new-rows.ts";
+import { CHILD_ROWS, useFocusNewRows } from "./use-focus-new-rows.ts";
+import type { LoadedRows } from "./use-focus-new-rows.ts";
 import type { Paged, PagedReady } from "./use-paged-read.ts";
 
 interface ListText {
@@ -27,7 +29,7 @@ export interface Listing<Page extends PagedPage, Row> {
   readonly intro?: string;
   readonly emptyLine: (ready: PagedReady<Page>) => string;
   readonly emptyLink: (ready: PagedReady<Page>) => Place | null;
-  readonly rows: (ready: PagedReady<Page>) => readonly Row[];
+  readonly rows: (ready: PagedReady<Page>) => ReadonlyArray<Row>;
 }
 
 interface Source<Page extends PagedPage> {
@@ -37,7 +39,7 @@ interface Source<Page extends PagedPage> {
 }
 
 export interface FrameProps<Row> {
-  readonly rows: readonly Row[];
+  readonly rows: ReadonlyArray<Row>;
   readonly listRef: (node: HTMLElement | null) => void;
   readonly draw: (row: Row) => ReactNode;
 }

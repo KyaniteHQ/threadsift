@@ -10,7 +10,7 @@ const YEAR_MS = 365 * 24 * 3600 * SECOND_MS;
 
 const at = (...parts: Parameters<typeof Date.UTC>) => Date.UTC(...parts) - NOW;
 
-const READINGS: readonly (readonly [string | null, number | null])[] = [
+const READINGS: ReadonlyArray<readonly [string | null, number | null]> = [
   ["0", 0],
   ["120", 120 * SECOND_MS],
   [" 7 ", 7 * SECOND_MS],

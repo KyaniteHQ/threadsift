@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useRef } from "react";
+import { useCallback, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
@@ -7,7 +8,8 @@ import type { useLibrary } from "./library.ts";
 import { countsOf } from "./list-state.ts";
 import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
-import { type ReaderSide, useReaderSide } from "./use-reader-side.ts";
+import { useReaderSide } from "./use-reader-side.ts";
+import type { ReaderSide } from "./use-reader-side.ts";
 import type { Look } from "./use-root.ts";
 import { useStaleSelection } from "./use-stale-selection.ts";
 

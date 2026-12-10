@@ -1,4 +1,5 @@
-import { type SQLWrapper, and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { listedSummary } from "../../../core/kernel/digest-stored.ts";

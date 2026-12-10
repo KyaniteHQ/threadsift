@@ -19,7 +19,10 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 
 type CleanupPorts = Pick<JobPorts, "db" | "files">;
 
-async function expiredKeys(db: Database, keys: readonly string[]): Promise<readonly string[]> {
+async function expiredKeys(
+  db: Database,
+  keys: ReadonlyArray<string>,
+): Promise<ReadonlyArray<string>> {
   const owned = keys.flatMap((key) => {
     const id = ownerIdOf(key, "exports");
 

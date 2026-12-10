@@ -1,5 +1,6 @@
 import { useDemoMode } from "./database-context.ts";
-import { type Place, PlaceLink } from "./PlaceLink.tsx";
+import { PlaceLink } from "./PlaceLink.tsx";
+import type { Place } from "./PlaceLink.tsx";
 
 export function EmptyState({
   heading = null,

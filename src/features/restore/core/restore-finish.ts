@@ -7,12 +7,12 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
-  type RestoreRow,
   databaseIdentity,
   hasSubject,
   proposals,
   restoreRuns,
 } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
 import { EMBEDDED_JOB_ID } from "./named-files.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";

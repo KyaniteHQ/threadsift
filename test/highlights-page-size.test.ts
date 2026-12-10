@@ -17,7 +17,7 @@ import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 const tokens = (length: number) =>
   Array.from({ length }, (_, at) => `token${String(at).padStart(2, "0")}`);
 
-const idsOf = (entries: readonly { readonly kind: string; readonly id: number }[]) =>
+const idsOf = (entries: ReadonlyArray<{ readonly kind: string; readonly id: number }>) =>
   entries.map(({ kind, id }) => `${kind}:${String(id)}`);
 
 describe("the Highlights page shows 50 entries at a time and pages by cursor without repeating or skipping an entry, also among entries of one date", () => {

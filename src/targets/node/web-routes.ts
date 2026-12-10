@@ -1,7 +1,8 @@
 import { join, relative, sep } from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
-import { type Context, Hono } from "hono";
+import { Hono } from "hono";
+import type { Context } from "hono";
 
 import { isDocumentPath } from "../../http/document-path.ts";
 import {

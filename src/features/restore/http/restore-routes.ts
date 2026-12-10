@@ -1,4 +1,5 @@
-import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";

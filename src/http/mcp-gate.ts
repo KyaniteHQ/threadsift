@@ -4,11 +4,8 @@ import { z } from "zod";
 
 import type { Ports } from "../core/kernel/ports.ts";
 import { presentedToken } from "../features/access/core/bearer.ts";
-import {
-  type OriginPolicy,
-  originPolicyOf,
-  unlistedPart,
-} from "../features/access/core/own-origin.ts";
+import { originPolicyOf, unlistedPart } from "../features/access/core/own-origin.ts";
+import type { OriginPolicy } from "../features/access/core/own-origin.ts";
 import { challengeOf, refusedBearer } from "./bearer.ts";
 import { senderOf } from "./sender.ts";
 

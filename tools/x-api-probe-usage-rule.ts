@@ -1,11 +1,12 @@
-import { type PlannedRequest, type ProbeName, endsRunOn } from "./x-api-probe-plan.ts";
+import { endsRunOn } from "./x-api-probe-plan.ts";
+import type { PlannedRequest, ProbeName } from "./x-api-probe-plan.ts";
 
 const USAGE_UNANSWERED =
   "does not show whether a usage read costs anything, and its balance-lag check rests on the lookups alone";
 
 export function usageFailureRuleOf(
   probe: ProbeName,
-  plan: readonly PlannedRequest[],
+  plan: ReadonlyArray<PlannedRequest>,
 ): string | undefined {
   const labels = plan.flatMap((request) => (request.role === "usage" ? [request.label] : []));
 

@@ -11,7 +11,7 @@ export function yamlScalar(value: string | null): string {
 }
 
 export function escapeInline(text: string): string {
-  return text.replaceAll(INLINE_SPECIALS, "\\$&");
+  return text.replaceAll(INLINE_SPECIALS, String.raw`\$&`);
 }
 
 const INDENT_RUN = /^(?:[\t >]|[-+*](?=[\t ])|\d{1,9}[.)](?=[\t ]))+/u;
@@ -52,8 +52,8 @@ export function spacedIndents(text: string, literal: LiteralLines): string {
     .join("");
 }
 
-export function joinNoteParts(parts: readonly string[]): string {
-  const joined: string[] = [];
+export function joinNoteParts(parts: ReadonlyArray<string>): string {
+  const joined: Array<string> = [];
   let previous = "";
   for (const part of parts) {
     if (part === "") continue;
@@ -70,10 +70,10 @@ export function plainMarkdown(text: string): string {
       escapeInline(line)
         .replaceAll(
           /%{2,}|={2,}|(?<![\p{L}\p{N}_])#(?=[\p{L}\p{N}_])|[$]{2,}|\$(?=[^\s$][^$]*?(?<=\S)\$(?!\d))/gu,
-          (marks) => marks.replaceAll(/./gu, "\\$&"),
+          (marks) => marks.replaceAll(/./gu, String.raw`\$&`),
         )
-        .replace(BLOCK_MARKER, "$1\\$2")
-        .replace(LIST_NUMBER, "$1\\$2"),
+        .replace(BLOCK_MARKER, String.raw`$1\$2`)
+        .replace(LIST_NUMBER, String.raw`$1\$2`),
     )
     .join("\n");
 }

@@ -107,8 +107,9 @@ export function Agent({
 }>) {
   const note = digestNote(item, detail.digest !== null);
 
-  if (detail.digest === null && note === DIGEST_PENDING && item.retry === null)
+  if (detail.digest === null && note === DIGEST_PENDING && item.retry === null) {
     return <DigestWait />;
+  }
 
   return (
     <>

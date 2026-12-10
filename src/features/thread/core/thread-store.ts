@@ -1,7 +1,9 @@
-import { type SQL, type SQLWrapper, and, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { REDDIT_KINDS, type ThreadSource } from "../../../core/contract/item-contract.ts";
+import { REDDIT_KINDS } from "../../../core/contract/item-contract.ts";
+import type { ThreadSource } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestCurrent } from "../../../core/kernel/digest-opening.ts";
 import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
@@ -15,7 +17,8 @@ import {
   threadComments,
   threads,
 } from "../../../core/kernel/schema.ts";
-import { attributionOf, type StoredThread } from "./stored-thread.ts";
+import { attributionOf } from "./stored-thread.ts";
+import type { StoredThread } from "./stored-thread.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
 
 export function commentReadable(): SQL<boolean> {
@@ -85,7 +88,7 @@ function headerInsert(
     >
   >,
   archivedAt: number | null,
-  images: readonly { readonly sourceUrl: string; readonly fileKey: string | null }[],
+  images: ReadonlyArray<{ readonly sourceUrl: string; readonly fileKey: string | null }>,
 ) {
   const attribution = attributionOf(authors, images);
   return db.insert(threads).select(
@@ -99,11 +102,10 @@ function headerInsert(
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
         followUps: sql<number>`${followUps ?? 0}`.as("follow_ups"),
-        followUpIds: sql<
-          readonly string[] | null
-        >`${sql.param(followUpIds === undefined || followUpIds.length === 0 ? null : followUpIds, threads.followUpIds)}`.as(
-          "follow_up_ids",
-        ),
+        followUpIds:
+          sql<ReadonlyArray<string> | null>`${sql.param(followUpIds === undefined || followUpIds.length === 0 ? null : followUpIds, threads.followUpIds)}`.as(
+            "follow_up_ids",
+          ),
         xAttribution: sql<typeof attribution>`${sql.param(attribution, threads.xAttribution)}`.as(
           "x_attribution",
         ),
@@ -143,8 +145,8 @@ export function threadWrites(
   owner: Readonly<Owner>,
   thread: Readonly<StoredThread>,
   archivedAt: number | null,
-  images: readonly { readonly sourceUrl: string; readonly fileKey: string | null }[] = [],
-): readonly BatchItem<"sqlite">[] {
+  images: ReadonlyArray<{ readonly sourceUrl: string; readonly fileKey: string | null }> = [],
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...supersededDeletes(db, owner),
     headerInsert(db, owner, thread, archivedAt, images),
@@ -166,7 +168,7 @@ export function digestReusedWrites(
   db: Database,
   owner: Readonly<Owner>,
   comparedAt: number,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and ${digestCurrent()} and not exists ${hasOpenJob("digest")} and ${digestGeneration(items.id)} = ${comparedAt} and ${comparedAt} < ${items.generation})`;
   const published = sql`${digestGeneration(owner.id)} = (${owner.generation})`;
   const kept = sql`coalesce((select earlier.kept from ${threadComments} as earlier where earlier.item_id = ${threadComments.itemId} and earlier.id = ${threadComments.id} and earlier.generation = ${digestGeneration(threadComments.itemId)}), 0)`;

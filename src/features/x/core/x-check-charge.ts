@@ -4,7 +4,8 @@ import { balanceMicrosOf } from "./x-api-credits.ts";
 import { xApiSend } from "./x-api-request.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { checkReleased, checkReserved } from "./x-check-spend.ts";
-import { type CheckRow, type Fence, batchNeedMicros, recordedRun } from "./x-check-state.ts";
+import { batchNeedMicros, recordedRun } from "./x-check-state.ts";
+import type { CheckRow, Fence } from "./x-check-state.ts";
 import type { Wire } from "./x-check-wire.ts";
 
 const OK = 200;
@@ -52,8 +53,9 @@ export async function reservedBatch(
 
   if (!(await checkReserved(db, day, micros, request.limitMicros))) return "over-limit";
 
-  if (await recordedRun(db, fence, { now: request.now, reservation: { micros, day } }))
+  if (await recordedRun(db, fence, { now: request.now, reservation: { micros, day } })) {
     return "reserved";
+  }
 
   await checkReleased(db, day, micros);
 

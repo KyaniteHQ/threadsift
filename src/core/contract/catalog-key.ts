@@ -11,9 +11,9 @@ export function catalogKey(name: string): string {
 }
 
 export function renamedTags(
-  names: readonly string[],
+  names: ReadonlyArray<string>,
   rename: (key: string) => string | undefined,
-): readonly string[] {
+): ReadonlyArray<string> {
   const kept = new Map<string, string>();
 
   for (const name of names) {

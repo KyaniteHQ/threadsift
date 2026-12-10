@@ -1,17 +1,20 @@
-import { type SQLWrapper, and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
-import {
-  EXPORT_SLICE_DEADLINE_MS,
-  type ExportFailure,
-} from "../../../core/contract/export-contract.ts";
-import { type Database, rowById } from "../../../core/kernel/database.ts";
+import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract.ts";
+import type { ExportFailure } from "../../../core/contract/export-contract.ts";
+import { rowById } from "../../../core/kernel/database.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { ClaimedExport, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { openingUnowned, unownedRun } from "../../../core/kernel/job-rows.ts";
 import { defineUnownedJob } from "../../../core/kernel/job-spec.ts";
-import { type ExportRow, exportRuns } from "../../../core/kernel/schema.ts";
-import { type BuiltSlice, buildSlice } from "./export-slice.ts";
-import { type PackedSlice, packedSlice } from "./export-zip.ts";
+import { exportRuns } from "../../../core/kernel/schema.ts";
+import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { buildSlice } from "./export-slice.ts";
+import type { BuiltSlice } from "./export-slice.ts";
+import { packedSlice } from "./export-zip.ts";
+import type { PackedSlice } from "./export-zip.ts";
 
 export function openingExportJob(db: Database, scope: Readonly<SQLWrapper>) {
   return openingUnowned(db, "export", exportRuns, scope);

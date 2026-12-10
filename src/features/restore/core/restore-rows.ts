@@ -1,4 +1,5 @@
-import { type SQL, and, getTableColumns, sql } from "drizzle-orm";
+import { and, getTableColumns, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
@@ -8,7 +9,8 @@ import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
 import { topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Row } from "./restore-lines.ts";
-import { type TableSpec, tableSpec } from "./restore-registry.ts";
+import { tableSpec } from "./restore-registry.ts";
+import type { TableSpec } from "./restore-registry.ts";
 
 const ROW = sql.raw("r");
 
@@ -71,7 +73,7 @@ function selected(spec: Readonly<TableSpec>, source: Readonly<Source>) {
   );
 }
 
-function sourceOf(rows: readonly Readonly<Row>[]): Source {
+function sourceOf(rows: ReadonlyArray<Readonly<Row>>): Source {
   const json = JSON.stringify(rows);
   const [only] = rows;
 
@@ -80,7 +82,7 @@ function sourceOf(rows: readonly Readonly<Row>[]): Source {
     : jsonSource(json);
 }
 
-export function insertRows(db: Database, spec: Readonly<TableSpec>, records: readonly Row[]) {
+export function insertRows(db: Database, spec: Readonly<TableSpec>, records: ReadonlyArray<Row>) {
   const source = sourceOf(records);
   const rows = db
     .select(selected(spec, source))
@@ -111,21 +113,21 @@ const MAX_TABLE_RUNS = 400;
 
 interface RowRun {
   readonly missingTopic: boolean;
-  readonly records: readonly Row[];
+  readonly records: ReadonlyArray<Row>;
 }
 
 export async function rowRuns(
   db: Database,
   { optionalTopic }: Readonly<TableSpec>,
-  records: readonly Row[],
-): Promise<readonly RowRun[]> {
+  records: ReadonlyArray<Row>,
+): Promise<ReadonlyArray<RowRun>> {
   if (optionalTopic === null) return [{ missingTopic: false, records }];
   const ids = records.map((row) => NULLABLE_TOPIC_ID.parse(row[optionalTopic]));
   const wanted = [...new Set(ids.filter((id) => id !== null))];
   if (wanted.length === 0) return [{ missingTopic: false, records }];
   const found = await db.select({ id: topics.id }).from(topics).where(among(topics.id, wanted));
   const present = new Set(found.map((row) => row.id));
-  const runs: { missingTopic: boolean; records: Row[] }[] = [];
+  const runs: Array<{ missingTopic: boolean; records: Array<Row> }> = [];
   for (const [index, row] of records.entries()) {
     const id = ids[index];
     const missingTopic = id !== null && id !== undefined && !present.has(id);

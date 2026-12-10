@@ -1,15 +1,16 @@
-import { useCallback, useState, type ChangeEvent } from "react";
+import { useCallback, useState } from "react";
+import type { ChangeEvent } from "react";
 
 import {
   PROVIDERS,
   ProviderSchema,
   CliChoiceSchema,
-  type CliChoice,
-  type Provider,
   isCliProvider,
 } from "../../src/core/contract/provider-families.ts";
+import type { CliChoice, Provider } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
-import { type FieldState, useField } from "./use-form.ts";
+import { useField } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
 import { listIdOf, useModelList } from "./use-model-list.ts";
 
 export const ANOTHER_MODEL = " another";

@@ -5,7 +5,8 @@ import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
 import { readPostText } from "../../thread/core/post-text.ts";
-import { type DigestInput, generationCurrent, staleOutcome } from "./digest-input.ts";
+import { generationCurrent, staleOutcome } from "./digest-input.ts";
+import type { DigestInput } from "./digest-input.ts";
 import { cutDigestInput } from "./digest-prompt.ts";
 
 class PostTextUnreadable extends Error {}
@@ -19,8 +20,9 @@ async function unreadableText(
 
   if (stale !== null) return stale;
 
-  if (!isLastAttempt(job.attempts))
+  if (!isLastAttempt(job.attempts)) {
     throw new PostTextUnreadable(`The post text file of Item ${item.id} cannot be read`);
+  }
 
   return {
     ...guardedOutcome(db, generationCurrent(item), {

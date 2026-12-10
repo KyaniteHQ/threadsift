@@ -1,10 +1,13 @@
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
-import { type Resources, microsOf } from "./x-api-plan.ts";
+import { microsOf } from "./x-api-plan.ts";
+import type { Resources } from "./x-api-plan.ts";
 import { resourcesOf } from "./x-api-posts.ts";
-import { type Delivery, type XApiCall, xApiSend } from "./x-api-request.ts";
-import { type Charge, type ItemLimit, reserved, settled, utcDayOf } from "./x-api-spend.ts";
+import { xApiSend } from "./x-api-request.ts";
+import type { Delivery, XApiCall } from "./x-api-request.ts";
+import { reserved, settled, utcDayOf } from "./x-api-spend.ts";
+import type { Charge, ItemLimit } from "./x-api-spend.ts";
 
 export interface Meter {
   readonly db: Database;
