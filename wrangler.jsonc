@@ -1,7 +1,14 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "threadsift",
-  "main": "src/targets/worker/index.ts",
+  "main": "dist/worker-modules/index.mjs",
+  "build": {
+    "command": "node tools/build-worker.ts",
+    "watch_dir": ["src", "tools/build-worker.ts"],
+  },
+  "no_bundle": true,
+  "find_additional_modules": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.mjs"] }],
   "compatibility_date": "2026-11-19",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -18,10 +25,6 @@
   },
   "triggers": { "crons": ["* * * * *"] },
   "limits": { "cpu_ms": 300000 },
-  "alias": {
-    "turndown": "turndown/lib/turndown.cjs.js",
-    "@mixmark-io/domino": "@mixmark-io/domino/lib/index.js",
-  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

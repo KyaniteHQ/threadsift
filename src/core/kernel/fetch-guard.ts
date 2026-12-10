@@ -4,7 +4,6 @@ import type { FetchFailure, GuardFailure } from "../contract/fetch-results.ts";
 import { HOP_DEADLINE_MS } from "../contract/request-waits.ts";
 import { type Capped, readCapped } from "./capped.ts";
 import { report } from "./failure-log.ts";
-import { metaRefreshTarget } from "./meta-refresh.ts";
 import {
   type Network,
   NetworkFailure,
@@ -222,7 +221,8 @@ async function follow<Answer>(
 
   const text = hop.refresh && hop.html ? decoderFor(hop.contentType).decode(hop.bytes) : null;
 
-  const refreshTo = text === null ? null : metaRefreshTarget(text, url.href);
+  const refreshTo =
+    text === null ? null : (await import("./meta-refresh.ts")).metaRefreshTarget(text, url.href);
 
   return refreshTo === null
     ? {

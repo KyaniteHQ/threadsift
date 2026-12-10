@@ -296,6 +296,12 @@ A new app builds its Hono router matcher on its first request (`buildAllMatchers
 
 The same two commands with `--candidate` set to an entry that builds the ports for each request and builds the app once for the isolate give, against `183eceb7`, a wall-time difference of 0.00 (-0.21 to 1.19), 0.22 (-0.71 to 0.75) and -0.78 ms (-0.80 to -0.25) on the three API routes (3 runs), and a CPU difference of 0.20, -2.22 and 0.72 ms (1 run). The negative values show that the build of the ports is below what these runs resolve. A queue message or a Cron run therefore pays well under 1 ms. This is inferred from the HTTP routes, because the tools send no queue message and no Cron trigger.
 
+## Worker startup
+
+Cloudflare gives a Worker one second to parse and run its global scope. Wrangler bundles dynamic imports into the entry by default, so that build still pays to parse the libraries during startup. The custom build preserves the module graph. The first event in each isolate initializes the schemas and tables when it imports the handlers. The first request or job that needs the HTTP executor, MCP server or article extractor pays to load its modules. [Worker startup limit](https://developers.cloudflare.com/workers/platform/limits/#worker-startup-time) and [Wrangler bundling](https://developers.cloudflare.com/workers/wrangler/bundling/)
+
+`pnpm run build:worker` runs in the gate's `check` job through `ci:build`. It checks the median of five `Active` readings from `wrangler check startup` against an 80 ms local budget. `Active` includes garbage collection. The median reduces the effect of a slow sample on a shared runner. Cloudflare measures startup separately during a version upload. [Wrangler startup profiler](https://developers.cloudflare.com/workers/wrangler/commands/workers/#startup)
+
 ## CPU of a login and a fetch job
 
 Measured on a throwaway pull request copy of the Worker (2026-11-07). A login with scrypt at N=2^15, r=8, p=3 and `maxmem` of 64 MiB used 198 to 211 ms of CPU and 531 to 905 ms of wall time. A fetch job on four pages used 36 to 4,457 ms of CPU. The spread within a page was as large as the spread between pages, so the figures do not isolate Defuddle's share. The largest total is 1.5 % of the Worker's `limits.cpu_ms`.

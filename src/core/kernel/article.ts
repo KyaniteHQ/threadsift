@@ -1,4 +1,3 @@
-import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 
@@ -108,6 +107,7 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
 
   const pageTitle = titleIn(document);
   const linked = replaceMedia(document, baseOf(document, url));
+  const { Defuddle } = await import("defuddle/node");
 
   const result = await Defuddle(document, url, {
     separateMarkdown: true,

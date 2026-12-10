@@ -9,7 +9,7 @@ Pages that need JavaScript or a login come in through the Extension, because the
 - A page on a video host never becomes an Article, because a page there, such as the Vimeo terms, can have thousands of words. The host check uses the final URL.
 - Defuddle gets a `fetch` option that refuses every request, because some extractors fetch extra pages with the global `fetch`, outside the guard. The guarded fetch cannot be passed instead, because the reader runs where no `Network` port exists (a worker thread on the container).
 - The Worker's HTML cap lies between the largest page that stayed under the isolate's 128 MB and the smallest that passed it ([Decisions and evidence](decisions-and-evidence.md#worker-html-cap)).
-- The `alias` in `wrangler.jsonc` points `turndown` and `@mixmark-io/domino` at their Node builds. Without it, wrangler follows turndown's `browser` field to a build that needs a global `document`, which workerd lacks, and every conversion returns the raw HTML. Wrangler resolves an alias from the project root, so both packages are direct dependencies at the versions `defuddle` resolves, and a `defuddle` update moves them with it.
+- The Worker build points `turndown` and `@mixmark-io/domino` at their Node builds. The browser build of `turndown` needs a global `document`, which workerd lacks. It returns raw HTML in that runtime. esbuild resolves aliases from the project root, so both packages are direct dependencies at the versions `defuddle` resolves.
 
 ## GitHub
 

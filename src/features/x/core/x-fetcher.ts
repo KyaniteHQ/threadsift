@@ -8,7 +8,6 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import type { UnreadableResult, XFetcher } from "../../../core/kernel/x-fetcher-port.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import { readFetchedThread } from "./x-replies-ranked.ts";
-import { shownOnX } from "./x-verify.ts";
 
 export type XRefusalCategory =
   | "signed-out"
@@ -72,6 +71,8 @@ async function absentOr(
   signal: AbortSignal,
   otherwise: () => Fetched,
 ): Promise<Fetched> {
+  const { shownOnX } = await import("./x-verify.ts");
+
   return (await shownOnX(network, statusId, signal)) === "absent" ? X_POST_ABSENT : otherwise();
 }
 

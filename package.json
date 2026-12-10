@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "build:worker": "node tools/check-worker-size.ts",
+    "build:worker": "node tools/check-worker-build.ts",
     "build:icons": "node tools/build-icons.ts",
     "build:extension": "pnpm --filter threadsift-extension run build && pnpm --filter threadsift-extension run build:firefox",
     "deploy": "node tools/deploy-worker.ts",
@@ -61,6 +61,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
     "jsonc-parser": "3.3.1",
     "lightningcss": "1.33.0",
     "oxfmt": "0.80.0",
