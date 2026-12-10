@@ -8,12 +8,12 @@ import {
   ownerOfItem,
   repliesOf,
 } from "../../thread/core/thread-store.ts";
-import { NOTE_OF_REFUSAL } from "./x-fetcher.ts";
+import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 import { verificationOf } from "./x-verify-read.ts";
 import type { Verification } from "./x-verify-read.ts";
 import { progressOf } from "./x-verify-state.ts";
 import type { Progress } from "./x-verify-state.ts";
-import { guarded, reopened, afterRefusedRoot, unreadableWrites } from "./x-verify-store.ts";
+import { guarded, reopened, unreadableWrites } from "./x-verify-store.ts";
 import type { WithdrawnNote } from "./x-verify-store.ts";
 import { publishableThread } from "./x-verify-thread.ts";
 
@@ -114,7 +114,7 @@ export function ended(
     case "refused":
       report("x-verify-refused", { reason: "root" });
 
-      return Promise.resolve({ writes: afterRefusedRoot(ports.db, job, row) });
+      return Promise.resolve(withdrawn(ports, job, row.revision, "x-unconfirmed"));
     case "gave-up":
       report("x-verify-refused", { reason: "unavailable" });
 

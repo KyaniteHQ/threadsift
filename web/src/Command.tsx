@@ -4,11 +4,9 @@ import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { useCopyText } from "./use-copy-text.ts";
 
-const TOKEN = /\s+|<[a-z][a-z-]*>|[^\s<]+|</gu;
+const TOKEN = /\s+|\S+/gu;
 
 const SPACE = /^\s/u;
-
-const PLACEHOLDER = /^<[a-z][a-z-]*>$/u;
 
 function selectContents(element: HTMLElement | null): void {
   if (element === null) return;
@@ -38,10 +36,7 @@ export function Command({ text }: Readonly<{ text: string }>) {
             SPACE.test(token) ? (
               token
             ) : (
-              <span
-                key={index}
-                className={PLACEHOLDER.test(token) ? "cmd-word cmd-ph" : "cmd-word"}
-              >
+              <span key={index} className="cmd-word">
                 {token}
               </span>
             ),

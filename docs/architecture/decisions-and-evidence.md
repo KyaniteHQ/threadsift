@@ -73,6 +73,16 @@ Workers AI bills by use, so its row recorded `workers-ai-credentials-missing` an
 
 Comparable hosted services cost $3 to $13 a month (Karakeep $4, Linkwarden $3, Readwise Reader $7.99, mymind $7.99 to $12.99, from their pricing pages). Threadsift's price is not decided. The rules that bind the hosted product are in [the roadmap](../../roadmap.md#hosted-product-after-the-first-release).
 
+## The Grok CLI X reader is removed
+
+The container read X links with the Grok CLI until 2026-12-10. The reader drove grok 1.0.x only: it read `tool_definitions.json` under the run's `GROK_HOME/sessions`, and it passed `--json-schema` and `--disallowed-tools` with 1.0 tool names. Grok Build 2.x (the unified channel, 2.0.15 on 2026-12-10) replaced that CLI. Three facts ruled out a port:
+
+- On a signed-in Grok Build 2.0.15, grok's own X search tool (`x_search`) answered "X search is not available for this account." The account had no SuperGrok or X Premium+ plan.
+- Grok Build 2.x refuses `--json-schema`: "outputSchema (--json-schema) does not apply to Cursor-managed inference".
+- The only route that read X from grok 2.x was the X API through the account's X connector (`GetDynamicTools` and `CallDynamicTool`). A Grok Build 2.x TUI session of 2026-12-10, read from its transcript and its session database, called the connector's `get_posts_by_id` and `search_posts_all` through `CallDynamicTool` and then ran Shell (`jq`, and `curl` on the post's `t.co` links). That spends X API credit outside the Instance's X API limits and counter. The X API reader already has its own limits and counter.
+
+The owner decided to remove the reader, with no port to 2.x, no fallback, no compatibility branch and no version detection. Migration 0028 narrows the `x_settings.reader` CHECK to `auto`, `grok-bot` and `x-api` and turns a saved `grok-cli` into `auto`. It drops the column `x_verifications.cli_attempts`, of which only the CLI path wrote a value, and sets the wait reason `x-reread` of jobs to none, which is what an ordinary retry stores. It also clears the seven Item notes that named the CLI (`cli-not-installed`, `cli-signed-out`, `cli-not-proven`, `cli-unconfirmed`, `cli-usage-limit`, `cli-unreachable`, `cli-failed`), because the Reader's response schema refuses a note it does not know. No Export holds the reader choice, so the migration alone converts it. Restore accepts only a zip of the same migration ([Export, backup and restore](export-backup-and-restore.md#schema-version)), so an older Export that holds the old Item notes is refused with `other-release` and needs no mapping. The fetch job's deadline is `FETCH_DEADLINE_MS` (120 s) for every reader, and its stored claim adds the job engine's margin, as for every job kind.
+
 ## X developer terms
 
 Five points of X's developer terms decide how Threadsift may store, show and digest X posts, and only X can settle them. No question went to X through a channel that rules on a use case. The owner's forum post of 2026-11-27 is not such a submission: the forum is no binding channel, and the post is still waiting for moderator approval. The answers below come from X's policy pages and from replies of X staff on X's developer forum, all read on 2026-11-27. Two pages read on 2026-12-05 are dated where they appear under Post text sent to a Provider.
@@ -165,16 +175,9 @@ The Worker caps the HTML it reads of a page (`MAX_HTML_BYTES`), because a Worker
 
 Local `wrangler dev` does not enforce the 128 MB limit, so each number is the peak resident memory of the `workerd` processes (`VmHWM`, sampled every 25 ms during one Paste in `wrangler dev` 4.156.0 on 2026-11-06) minus the same measure for a Paste of `https://example.com/` (214.9 MiB). That counts the whole process, so it overstates the isolate. A text-heavy page just under the cap may still pass 128 MB, so Worker memory stays in [Open items and unverified claims](open-items-and-unverified-claims.md).
 
-## X replies read by the Grok CLI
+## X replies kept
 
-The reply cut in [Fetchers](fetchers.md) keeps at least `X_REPLIES_MIN` and at most `X_REPLIES_KEPT_MAX` replies. Both numbers are our choice. For the DeepSeek post (`https://x.com/deepseek_ai/status/2121247896918253875`, 465 replies reported) the 80% likes rule alone kept 6 replies, so the minimum brought in the next ones down to the 20th. A fresh read returned 31 replies for that post and 53 to 67 for posts with tens of thousands of replies.
-
-Measured on 2026-11-15 with grok 1.0.77 on the container:
-
-| Run | Result |
-|---|---|
-| DeepSeek post, one at a time | 31 replies in 73, 77 and 78 s in the app; 5,700 to 6,100 output tokens; 0.30 to 0.33 USD per read |
-| 3 X posts pasted at once | 2 ran side by side; the third waited about 70 s for a slot, so the run deadline counts from the slot, and all 3 Items ended `ready` |
+The reply cut in [Fetchers](fetchers.md) aims at keeping at least `X_REPLIES_MIN` and at most `X_REPLIES_KEPT_MAX` replies, and [Replies kept](fetchers.md#replies-kept) says where the stored count overrides it. Both numbers are our choice. For the DeepSeek post (`https://x.com/deepseek_ai/status/2121247896918253875`, 465 replies reported) the 80% likes rule alone kept 6 replies, so the minimum brought in the next ones down to the 20th.
 
 ## Parse time of a page
 

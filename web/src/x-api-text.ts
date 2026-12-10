@@ -9,15 +9,12 @@ import { filled } from "./filled.ts";
 export const X_API_TEXT = {
   paidLabel: "X API (paid)",
   autoBot: "Auto uses the Grok Bot because it’s ready.",
-  autoCli: "Auto uses the grok CLI because it’s installed and no Grok Bot is ready.",
   autoApi:
     "Auto will read pasted X links through the paid X API because only its token is ready. Each item costs at most {item} per UTC day.",
   autoNone: "Auto keeps X links as link-only items because no reader is ready.",
   spend: "Paid X API limits: {item} per item and {day} per UTC day ({spent} counted today).",
   apiOnly:
     "Only the paid X API reads X links. If it can’t be used, the link stays link-only and the other readers are never tried.",
-  workerCli:
-    "Cloudflare can’t run the grok CLI, so pasted X links stay link-only. Choose another reader.",
   tokenLabel: "Bearer token",
   tokenNone: "No token saved",
   tokenSaved: "Token saved",

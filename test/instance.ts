@@ -186,22 +186,6 @@ export class Instance {
     return { status: response.status, body: await response.text() };
   }
 
-  async sendWithPublicOnlyAiAndNoXFetcher(
-    method: string,
-    path: string,
-    body: Json = null,
-  ): Promise<Answer> {
-    const worker = createApp({
-      ...this.ports,
-      ai: { ...this.ports.ai, publicOnly: true },
-      xFetcher: null,
-    });
-
-    const response = await worker.request(path, requestOf(method, this.ownerHeaders(), body));
-
-    return { status: response.status, body: await response.text() };
-  }
-
   async sendWithToken(
     token: string,
     method: string,

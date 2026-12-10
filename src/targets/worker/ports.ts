@@ -66,7 +66,6 @@ export function workerAdapters(env: Env): TargetAdapters {
       },
     },
     fetchers: [],
-    xFetcher: null,
     ai: {
       publicOnly: true,
       request: originFetch,

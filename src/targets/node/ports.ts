@@ -41,7 +41,6 @@ export async function startNode(
       pages,
       jobs: loop.queue,
       fetchers: operator?.fetchers ?? [],
-      xFetcher: operator?.xFetcher ?? null,
       ai: { publicOnly: false, request: fetch, binding: null, cli: operator?.cli ?? [] },
     },
   );

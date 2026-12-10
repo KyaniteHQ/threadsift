@@ -97,26 +97,6 @@ Not verified:
 
 ## X reader
 
-### Grok CLI as the X fetcher
-
-The Grok CLI (grok 1.0.77) read X links on the owner's container Instance (2026-11-15 to 2026-11-19), and the sign-in, signed-out and no-replies cases ran. Settings said Signed out about 18 hours after the last write of `auth.json` on 2026-11-16, and the cause is unconfirmed.
-
-Not verified:
-
-- That the trial's tool list file is the list the real run uses. It is not a documented interface, and each real run is also checked after it ends.
-- That the probe run catches every local action. It asks for three named actions and checks for those paths and the marker only, so a CLI that acts only on another prompt passes it. [Fetchers](fetchers.md#the-check-at-run-time), What the trial does not show, lists what it leaves out.
-- That a later grok release still writes `grok update`'s binary under `$GROK_HOME` ([Fetchers](fetchers.md), The update). It did from 1.0.88 to 1.0.92 on 2026-11-27. If a release writes elsewhere, the app finds no staged binary, logs `download-failed` and keeps the binary in use.
-- A refused update of a real release. The container runs of 2026-11-27 refused staged binaries only through stand-ins: a wrapper that drops `--disallowed-tools` from the real 1.0.92 (`extra-tools`), and scripts that write an asked file or print the marker without calling xAI (`probe-acted`). No real release has failed the trial.
-- The refusal texts and exit codes for a rejected login, a usage limit and a declined answer.
-- Whether a real grok renews an expired login in the copy that a fetch run holds (`GROK_AUTH_PATH` points at the copy), so that the app keeps the renewal ([Fetchers](fetchers.md#the-sign-in-file)); a stand-in CLI showed the write-back. Also whether two grok processes that renew the same login at once both keep a working login.
-- The process-group behaviour of grok on `SIGTERM`, whether a signed-in `grok -p` takes the daemon route (which names tools differently), xAI's remote settings, and whether session history syncs to code.grok.com.
-- Whether the answer is verbatim and complete outside the browser comparisons, for quote posts, media and long-form articles, and a reply count above 500 or above the 6 reply searches the prompt allows (`MAX_REPLY_CALLS`).
-- What a hostile post makes the model do with the backend `web_search` and `open_page` tools. The isolation rule allows them, because they cannot be removed without removing both X tools. `--max-turns` counts model turns, so the prompt's limit of 6 reply searches is a request and not a bound.
-- That the model answers `found: false` only for a missing post (one of three runs on a public post did, 2026-11-13, so the fetch reads again up to 2 more times), and the fetch time of a post with many replies.
-- Grok CLI as a Provider: every case that needs a Grok login, listed in [AI tasks and Providers](ai-tasks-and-providers.md) (CLI executor, Grok CLI).
-
-Not buildable: a check of the stored texts against what the X tools returned. grok 1.0.77 records the model's answer and the tool calls with their input and never the results, in every output format and log (probe of 2026-11-13). The texts are checked against X's oEmbed answer instead.
-
 ### The check against X
 
 Not verified ([Fetchers](fetchers.md), The check against X):
@@ -129,11 +109,11 @@ Not verified ([Fetchers](fetchers.md), The check against X):
 
 ### Which reader the Worker chose
 
-Not verified: which reader the deployed Worker's rule chose for the bot's X link send (the task row does not show it or why), and the Worker's refusal of `grok-cli` beyond a `wrangler dev --local` run. The repository cannot build the Worker's ports for a test, so the helper `sendWithPublicOnlyAiAndNoXFetcher` copies the two values that matter (`xFetcher: null` and `ai.publicOnly: true`) into the Node app, and a change to the Worker's ports does not fail those two tests.
+Not verified: which reader the deployed Worker's rule chose for the bot's X link send (the task row does not show it or why).
 
 ### Cause notes
 
-The container checks observed 5 of the `X_READ_NOTES` values on a real Item: `cli-signed-out`, `cli-failed`, `x-unconfirmed`, `bot-failed` and `x-post-absent`. Each other note needs a live condition that no run has met, such as a CLI usage limit, an unopened Grok Bot key or an intake task that stays unanswered.
+The container checks observed 3 of the `X_READ_NOTES` values on a real Item: `x-unconfirmed`, `bot-failed` and `x-post-absent`. Each other note needs a live condition that no run has met, such as an unopened Grok Bot key or an intake task that stays unanswered.
 
 ### Grok Bot as the X reader
 
@@ -189,7 +169,6 @@ Not verified:
 - Effort, the model lists. The shape of each model list entry is read from the documentation pages and ran only against local servers that follow them. A real list answer per Provider shows whether the parsers read it. Whether an OpenRouter model with `supported_efforts: null` takes every level stays open, and Threadsift offers none for it.
 - Effort, the refusal. The wording of each vendor's 400 for a refused level is unverified, because no real Provider refused a level. The mapping looks for the effort parameter's name in the message, and a refusal worded otherwise ends as `no-json`. Verify sends one level and never reads the model list, so a successful Verify shows no refusal wording.
 - Workers AI binding: a Reddit thread's Kept comments, Verify through the binding, JSON Mode schema failures, capacity (`3040`), the daily allocation (`3036`), `3042`, `3007` and `3008`, timeouts and cancellation, and the deployed version metadata. Which JSON-mode models other than `@cf/meta/llama-3.3-70b-instruct-fp8-fast` return the Digest schema is unknown.
-- `grok` with a real Digest prompt, lease expiry under a slow model, and Preact compat with the app's libraries.
 
 ### Claude Code executor (container, version 2.1.319)
 

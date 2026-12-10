@@ -22,7 +22,7 @@ The `threadsift/no-comments` lint rule holds the exact patterns. CSS has no lint
 
 The app is one core with ports, and each install target supplies an adapter per port ([One codebase, two install targets](../architecture/one-codebase-two-install-targets.md)).
 
-- A port exists only when two production adapters need it, such as the Node and Worker targets or two Providers. A test adapter does not count, because [Testing](../testing.md) requires the production adapters. `Crypto`, `fetchers`, `xFetcher` and `vaultFolder` are the four accepted exceptions, and One codebase, two install targets gives the reason for each.
+- A port exists only when two production adapters need it, such as the Node and Worker targets or two Providers. A test adapter does not count, because [Testing](../testing.md) requires the production adapters. `Crypto`, `fetchers` and `vaultFolder` are the three accepted exceptions, and One codebase, two install targets gives the reason for each.
 - Declare an enum list, a code or a limit once, in the contract module of the feature that owns its meaning, or in the table module of the one table that reads it when no screen, route or Extension reads the list. Tables, schemas, CHECKs, cursors and route text derive from it. `caseOf` builds a CHECK from a record, and `byteSize` writes a size.
 
 ## State, writes and failures
@@ -84,7 +84,7 @@ Each change gets one review from an agent that did not write it: the owner's glo
 3. **Judge every comment the diff adds** with the `comment-sicko` agent's keep-list and hunt, with a verdict for each.
 4. **Check the diff against this page and [Testing](../testing.md):**
    - Every source is cited.
-   - Each new or changed module is deep, and each port has two production adapters, except the four exceptions. The `codebase-design` skill defines both.
+   - Each new or changed module is deep, and each port has two production adapters, except the three exceptions. The `codebase-design` skill defines both.
    - TypeScript follows the `typescript-best-practices` skill.
    - The docs a changed symbol or behaviour touches are updated and still true.
    - Docs, the commit message and the PR body follow the Docs rules above.

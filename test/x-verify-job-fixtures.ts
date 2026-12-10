@@ -29,12 +29,10 @@ export async function storedForVerification(
   {
     judged,
     digest = null,
-    cliAttempts = null,
     waiting = false,
   }: Readonly<{
     judged: Judged;
     digest?: string | null;
-    cliAttempts?: number | null;
     waiting?: boolean;
   }>,
 ): Promise<void> {
@@ -46,7 +44,6 @@ export async function storedForVerification(
       address: xAddressOf(statusId),
       thread: value,
       digest,
-      cliAttempts,
     }),
     savedProgress(db, itemId, 0, judged, value),
   ]);

@@ -472,13 +472,6 @@
   max-inline-size: 100%;
   overflow-wrap: anywhere;
 }
-.cmd-ph {
-  padding-inline: calc(var(--hw) * 2);
-  background: var(--acc-soft);
-  outline: var(--hw) dashed var(--ctl-line);
-  outline-offset: 0;
-  font-weight: 600;
-}
 .app[data-bp~="narrow"] .cmd-box {
   grid-template-columns: minmax(0, 1fr);
 }

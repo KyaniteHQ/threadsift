@@ -1,5 +1,6 @@
 import { maxSpendBefore } from "../../src/core/contract/x-api-contract.ts";
-import type { XReaderChoice, XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
+import { X_READER_CHOICES } from "../../src/core/contract/x-settings-contract.ts";
+import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
 import { filled } from "./filled.ts";
 import { RadioChoice } from "./RadioChoice.tsx";
 import { X_API_TEXT as copy, spendText, xAmount } from "./x-api-text.ts";
@@ -12,15 +13,10 @@ const SPEND_ID = "x-reader-spend";
 
 const NOTE_ID = "x-reader-note";
 
-function shownChoices(view: Readonly<XSettingsView>): ReadonlyArray<XReaderChoice> {
-  return view.choices.includes(view.reader) ? view.choices : [...view.choices, view.reader];
-}
-
 function autoReason(view: Readonly<XSectionView>) {
   const item = xAmount(view.spend.itemLimitMicros);
   return {
     "bot-ready": copy.autoBot,
-    "cli-installed": copy.autoCli,
     "api-token-saved": filled(copy.autoApi, { item }),
     "no-reader": copy.autoNone,
   }[view.auto.because];
@@ -43,7 +39,7 @@ export function ReaderChoice({
         aria-labelledby={LABEL_ID}
         aria-describedby={NOTE_ID}
       >
-        {shownChoices(view).map((reader) => (
+        {X_READER_CHOICES.map((reader) => (
           <RadioChoice
             key={reader}
             id={`x-reader-${reader}`}
@@ -66,11 +62,7 @@ export function ReaderChoice({
       {spend.today.micros > maxSpendBefore(spend.dayLimitMicros, spend.itemLimitMicros) ? (
         <p className="fld-help">{copy.readsWait}</p>
       ) : null}
-      {view.reader === "auto" || !view.choices.includes(view.reader) ? null : (
-        <p className="fld-help">
-          {view.reader === "x-api" ? copy.apiOnly : READER_HELP[view.reader]}
-        </p>
-      )}
+      {view.reader === "auto" ? null : <p className="fld-help">{READER_HELP[view.reader]}</p>}
     </div>
   );
 }

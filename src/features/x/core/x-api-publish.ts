@@ -10,7 +10,7 @@ import {
   repliesOf,
 } from "../../thread/core/thread-store.ts";
 import type { ApiRead } from "./x-api-read.ts";
-import { NOTE_OF_REFUSAL } from "./x-fetcher.ts";
+import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 
 export async function apiPublished(
   ports: JobPorts,

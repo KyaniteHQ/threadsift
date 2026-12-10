@@ -42,7 +42,7 @@ The app listens on plain HTTP, and the README's `podman run` command publishes p
 
 Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. MCP requests through the public host and OpenRouter's **Connect** need it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. Open Settings at the public address before you press **Connect**. If the value is not one origin, the container exits at start and says why.
 
-A variable that Threadsift reads and that is set to the empty string counts as unset, so its default applies. An empty `THREADSIFT_GROK_AUTO_UPDATE` therefore turns off the `true` that the image sets.
+A variable that Threadsift reads and that is set to the empty string counts as unset, so its default applies.
 
 ## Let another person through Cloudflare Access
 

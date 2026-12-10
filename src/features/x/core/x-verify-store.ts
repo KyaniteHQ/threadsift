@@ -9,7 +9,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { closeVerifyJob } from "../../../core/kernel/job-close.ts";
 import type { JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { isLastAttempt, retryDelayMs } from "../../../core/kernel/job-retry.ts";
 import { opening } from "../../../core/kernel/job-rows.ts";
 import { items, xVerifications } from "../../../core/kernel/schema.ts";
 import { withdrawnFetch } from "../../item/core/settle.ts";
@@ -26,19 +25,16 @@ export function queuedVerification(
     address,
     thread,
     digest,
-    cliAttempts = null,
   }: Readonly<{
     itemId: number;
     address: string;
     thread: Readonly<XThreadValue>;
     digest: string | null;
-    cliAttempts?: number | null;
   }>,
 ): readonly [JobWrites[number], ...JobWrites] {
   const fresh = {
     thread: JSON.stringify(thread),
     digest,
-    cliAttempts,
     judged: startingJudged(thread),
   };
 
@@ -83,28 +79,6 @@ export function unreadableWrites(
   xNote: WithdrawnNote,
 ): JobWrites {
   return [withdrawnFetch(db, itemId, "unreadable", xNote), forgotten(db, itemId, revision)];
-}
-
-export function afterRefusedRoot(
-  db: Database,
-  { itemId, address }: Readonly<{ itemId: number; address: string }>,
-  { revision, cliAttempts }: Readonly<{ revision: number; cliAttempts: number | null }>,
-): JobWrites {
-  if (cliAttempts === null || isLastAttempt(cliAttempts)) {
-    return unreadableWrites(db, itemId, revision, "x-unconfirmed");
-  }
-
-  return [
-    forgotten(db, itemId, revision),
-    opening(db, {
-      kind: "fetch",
-      address,
-      where: eq(items.id, itemId),
-      now: Date.now() + (retryDelayMs(cliAttempts) ?? 0),
-      attempts: cliAttempts + 1,
-      waitReason: "x-reread",
-    }),
-  ];
 }
 
 export function guarded(

@@ -128,7 +128,7 @@ export default defineConfig({
           { from: "lib", name: "Document" },
           {
             from: "file",
-            name: ["Database", "Look", "InputKind", "Slots", "GrokCli", "PaneSplits"],
+            name: ["Database", "Look", "InputKind", "Slots", "PaneSplits"],
           },
           { from: "package", name: ["ZodError", "ZodObject", "ZodType"], package: "zod" },
           {

@@ -9,13 +9,12 @@ The app is one core with ports, and each install target supplies an adapter for 
 
 ## Accepted exceptions to the two-adapter rule
 
-A port exists only when two production adapters need it. Four fields of `Ports` have one adapter or none, for these reasons:
+A port exists only when two production adapters need it. Three fields of `Ports` have one adapter or none, for these reasons:
 
 | Field | Why it has fewer than two adapters |
 |---|---|
 | `crypto` | One adapter serves both targets, because the Worker runs `node:crypto` through `nodejs_compat`. The port exists because the lint bans `node:` imports in the core, the features and the HTTP layer. |
 | `fetchers` | A list, not a behaviour port. The Worker has no plug-in loader, so no second production adapter can exist. A wrapper that made the empty Worker list look like a second adapter would exist only for tests. |
-| `xFetcher` | Only the container has the grok X fetcher. The Grok Bot is a webhook and asynchronous, and shares no interface with it, so no second production adapter can exist. |
 | `vaultFolder` | The container supplies the filesystem adapter, and the Worker supplies none. Both targets build the GitHub adapter in the core through `Network`. |
 
 ## The Worker builds its ports for each request
@@ -30,10 +29,7 @@ Hono runs on Node and on Workers with the same app object, and the container tar
 
 ### Base image
 
-The image is Debian-based and not built by Nix, because the owner's AI CLIs come with their vendors' installers, which expect an ordinary Linux root. It adds two packages:
-
-- `ca-certificates`, which `node:slim` lacks. Codex reached no TLS host without it.
-- `curl`, which the grok installer needs.
+The image is Debian-based and not built by Nix, because the owner's AI CLIs come with their vendors' installers, which expect an ordinary Linux root. It adds one package, `ca-certificates`, which `node:slim` lacks. Codex reached no TLS host without it.
 
 Podman 6.1.4 asks the registry for the base image's manifest on every build, even when the local store holds the pinned digest: `podman --log-level=debug build` logs `Enforcing pull policy to "newer"`. The build then waits on Docker Hub, which refuses the request once the anonymous limit of 100 pulls an hour is spent. So the image build tasks pass `--pull=never` when the store holds every pinned `FROM` image.
 

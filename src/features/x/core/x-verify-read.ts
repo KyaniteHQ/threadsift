@@ -11,7 +11,6 @@ import { xVerifications } from "../../../core/kernel/schema.ts";
 export interface Verification {
   readonly revision: number;
   readonly thread: XThreadValue;
-  readonly cliAttempts: number | null;
   readonly digest: string | null;
   readonly judged: Judged;
 }
@@ -34,7 +33,6 @@ export async function verificationOf(db: Database, itemId: number): Promise<Stor
         kind: "readable",
         verification: {
           revision: row.revision,
-          cliAttempts: row.cliAttempts,
           digest: row.digest,
           thread,
           judged: judged.data,

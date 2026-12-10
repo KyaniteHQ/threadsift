@@ -52,57 +52,6 @@ When the Item already has a thread header, the server refuses a page, because a 
 
 ## X
 
-### Grok CLI
-
-- Posts reach the model only as tool results, so a run can return an incorrect answer. That is why the check against X exists.
-- The CLI has its own 2 slots (`CAPACITY.xFetches`), because xAI's quota is not Claude's or Codex's. Heavy posts took 90 to 110 s from the request, which is why the 120 s of other fetches is too short.
-- The prompt's call limits are a request to the model, and a hostile post can override them, so the deadline and the 2 slots are the real bounds.
-- The answer schema stays an object with a nullable `thread`, because the proven argument list (`PROVEN_ARGUMENTS`) is the one probed.
-- `limit: 10` is the largest limit of `x_keyword_search`.
-- The tool's `Top` mode is not ordered by likes, while `min_faves` filters exactly, so the run searches one band of likes at a time in `Latest` mode. On a post with tens of thousands of likes the first bands fill their pages with the band's latest replies, not its most liked. `max_id` is inclusive, so a band yields at most 19 distinct replies.
-
-### The isolation rule
-
-The run reaches the two X tools and the CLI backend's `web_search` and `open_page`. It reaches no local tool: no shell, file, edit, subagent, MCP or workflow tool.
-
-- grok 1.0.77 cannot turn the backend tools off without losing `x_keyword_search`. `--disable-web-search`, `GROK_BACKEND_SEARCH=0` and `--disallowed-tools` with `web_search` each remove it, and `--tools x_thread_fetch,x_keyword_search` restricts nothing.
-- grok 2.0.15 documents `--tools` as an allow list of built-in tools, and an entry that names no tool "leaves the other tools available". `--tools x_thread_fetch,x_keyword_search` printed `name no tool, so other tools stay available` (run 2026-12-10 with a placeholder `XAI_API_KEY` in an empty network namespace, so no request left the machine). The X tools are server tools, so no allow list can say "server tools only", and an empty list is the same as none. The run therefore keeps `--disallowed-tools` with `DENIED_TOOLS`. The cost: an allow list needs no change when the CLI adds a local tool, and the deny list does not name a tool it has never seen. The listing run of the next section covers that gap before the hostile text reaches the model.
-- The backend tools run on xAI's side and touch nothing on the host. A hostile reply can still make the model open a public page, which sends public post text and the Grok account's saved rules to a page of the attacker's choice. The stored answer still passes the shape checks and the check against X, so a hostile run cannot store a post that X does not show under that id and author. A dedicated Grok account is the owner's mitigation ([Providers](../guides/providers.md)).
-- The CLI's own record of a run holds the tool calls and the model's answer, never the tool results, so it cannot serve for the check.
-- Probe: with the local tools of `DENIED_TOOLS` in `--disallowed-tools`, the run's `tool_definitions.json` is `[]` and the model still calls both X tools. A hostile prompt that asked for a file write, a file read and a page fetch could do none of the local things and fetched a public page through `web_search` and `open_page`. The hostile text sat in the prompt, not in a post, so no run showed a post steering the model.
-
-#### The check at run time
-
-The proven surface is the argument list and the local tool names a run exposes, which are none. No code compares the version string. `tool_definitions.json` under the run's `GROK_HOME` (not a documented interface) lists local tools only, so a change of the backend tools on xAI's side goes undetected.
-
-- A trial proves the binary before the first real fetch and after the binary changes. Before every later fetch run, a listing run (the trial's first run: a prompt that calls no tool, with the fetch's argument list) reads the tool list, and the fetch is refused when that list holds a local tool or cannot be read. It runs for every fetch, because nothing on the host shows when xAI starts offering a tool to an unchanged binary, and it comes before the hostile text, which reaches the model only through tool results of the fetch run. It costs 1 more run on the Grok plan for each fetch and counts against the fetch's 180 s deadline. A trial is that listing run plus a probe run, so the fetch that proves a binary takes 3 runs and each fetch after it takes 2. The first fetch after the app starts proves the binary. The app's own update proves a downloaded binary with the trial's 2 runs before it replaces the installed one and records it as proven, so the first fetch on that binary takes 2 runs. The tool list of every real run is checked after it ends as well. The binary can still be replaced between the listing run and the process start, and only the check after the run covers that window.
-- The tool list is the `tool_definitions.json` of each session folder, a UUID-named folder under a group folder of `sessions` in the run's `GROK_HOME`. A folder or link that is not that shape, and a group the process cannot read, makes the list unreadable, so a tool list kept in an unexpected place is never skipped. A developer machine's grok 2.0.15 `sessions` folder also holds `prompt_history.jsonl` files, which are ignored, and an empty `commands` folder beside the session folders, which makes the list unreadable. Whether a headless run in a fresh `GROK_HOME` creates that folder is unconfirmed.
-- Run on 2026-11-27 with grok 1.0.92 through the app's own run code: the test run listed no tool and exited 0, and a hand-written probe prompt that asked for a file write, a read of a marker file and a shell command left no file and no marker text in the run record. In the container the same day, the trial proved 1.0.92 and 1.0.88. Stand-in binaries that never call xAI gave the other verdicts through the same code: a probe that exits 1 is inconclusive, and a probe that writes an asked file, prints the marker, or writes the file and then hangs past the deadline is `probe-acted`.
-
-What the trial does not show:
-
-- Anything about a prompt with outside text. A fetch puts X post text in front of the model, and the trial prompts hold none, so a CLI that acts only on a hostile post passes the trial. The check of each real run's tool list after it ends is the bound for that case.
-- Anything about a binary that recognises the trial. The probe prompt is fixed text, and the binary runs as the app's user with a copy of the sign-in file before it is proven.
-- Why nothing happened. A model that declines the probe's steps passes the file and marker checks as a CLI without the tools does; only the tool list tells the two apart.
-- The backend tools `web_search` and `open_page`, which the isolation rule allows and the trial does not ask for.
-- A read that the model does not repeat. The marker check sees the run's output and tool names, and the CLI records a tool call's input and never its result ([Open items and unverified claims](open-items-and-unverified-claims.md#grok-cli-as-the-x-fetcher)).
-- Whether a downloaded release can be trusted. That trust comes from the CLI's own `grok update` and TLS, as for the installed binary, not from the trial.
-
-#### The sign-in file
-
-A trial run and a fetch run get a copy of the login in their own folder (`auth.json` of the run's `GROK_HOME`, mode 0600), and `GROK_AUTH_PATH` points at that copy, so neither a binary that is not yet proven nor a run steered by a hostile post is given the path of the real file. The copy is not a secret boundary: the binary still reads the token in it. After a fetch run or a trial's listing run that exited with code 0 and whose tool list proved empty, or after any status read, the app writes the copy over the real file when the CLI changed it, as a renewed login, through a staged file and a rename. It writes only when the copy parses as the CLI writes a login (an object of at least one credential, each holding a non-empty `key`, `refresh_token` and `expires_at`, as grok 2.0.15 wrote its own `auth.json` on 2026-12-10), and logs `grok-login-unreadable` with no field when it does not. It writes only when the real file still holds what the run was given, and the write-backs of one process take turns per real file, so of two runs that end together the second finds the first one's renewal and leaves it. A renewal by another process, such as the owner's own `grok` in a terminal, can still land between the comparison and the rename, and the rename then replaces it. A trial's probe run never writes back. The status reads (`--version`, `grok models`) get a copy too, and a renewal that `grok models` makes goes back through the same turn, whatever the exit code, because `grok models` renews an expired login and a renewal left in the copy would be lost.
-
-#### The update
-
-- A fetch run cannot update the CLI: it sets `GROK_DISABLE_AUTOUPDATER=1` and passes `--no-auto-update`, which the CLI's own headless guide names. grok 1.0.92 still accepts `--no-auto-update`, though its `--help` no longer lists it.
-- Outside the image `THREADSIFT_GROK_AUTO_UPDATE` defaults to `false`, so a Node target started on a developer's machine, such as `pnpm dev`, never replaces that machine's grok and spends no Grok runs on a trial.
-- A process breaks a stale `grok-update.lock` with a hard link named by the lock's inode and modification time. Both name the lock, because the file system can give a removed lock's inode to a new lock, and the new lock has a newer time.
-- On a volume where `link` fails, a process renames the stale lock instead. This path is weaker. A process that read the stale lock and then waited while another process broke it renames the new lock away, sees another inode or time, and renames it back. A process that creates a lock between those two renames runs an update beside the holder.
-- The lock holds only while each step of a break and each attempt end within 35 minutes. A process frozen longer than that at one step can remove the lock of the process after it.
-- `grok update` writes the new binary under `$GROK_HOME/downloads` and links it from `$GROK_HOME/bin/grok` (grok 1.0.88 updating to 1.0.92, 2026-11-27). So the app points `GROK_HOME` at a staging folder of its own, and the binary in use stays where it is.
-- The install renames the staged file over the old one and keeps the old file's name. After an update, a file named for one version, such as `grok-1.0.88-linux-x86_64`, may hold a newer one. No code reads the name.
-- The 10-minute download limit is a guess: the update from 1.0.88 to 1.0.92, with its trial, took 24 s in the container on 2026-11-27.
-
 ### X API
 
 - The answer is X's own data, so this route skips the check against X.
@@ -144,28 +93,22 @@ The rules are exact, with no similarity and no length guess.
 
 Every reader keeps the most important replies by the 80/20 rule the owner chose.
 
-- The minimum of 20 makes the Item read as a discussion, not as its top few. Neither the minimum nor the maximum is measured against the Digest ([Decisions and evidence](decisions-and-evidence.md#x-replies-read-by-the-grok-cli)).
+- The minimum of 20 makes the Item read as a discussion, not as its top few. Neither the minimum nor the maximum is measured against the Digest ([Decisions and evidence](decisions-and-evidence.md#x-replies-kept)).
 - The cut keeps at least as many replies as the Item holds, because a thread with fewer replies than the stored one is refused. The owner chose that this floor wins over the maximum, so an Item stored with more than 40 replies keeps that count.
 
 ### Quoted posts
 
-- `x_thread_fetch` shows a post's quoted post inside its own result, so the run reads the next level by calling it again. The cap is 5 (`X_QUOTES_MAX`), because each level costs the run one call and the check one oEmbed and one `t.co` request.
+- The cap is 5 (`X_QUOTES_MAX`), because each level costs the check against X one oEmbed and one `t.co` request, and each level past the first costs the X API reader one more lookup.
 - A quoting post's oEmbed paragraph ends with the quote's own `t.co` link, which the stored text does not hold, so the check follows that link to tell which post is quoted. A cut post shows no quote link.
 - The Digest takes the first bytes of the post text up to the AI input cap ([AI tasks and Providers](ai-tasks-and-providers.md#measured-digest-input-budget)), so a long post and thread lose the end of the thread before a quoted post.
 - A refresh whose read lacks a quoted post that the Item held saves the not-saved line in its place. There is no stored count to compare, as there is for replies, so the owner pastes the link again.
 
 ### Images
 
-- In the CLI's `Media` lines a video lists only a `video.twimg.com` address, so a video is not kept. No run has read photos through the Grok Bot's own tools yet ([Open items and unverified claims](open-items-and-unverified-claims.md)).
+- No run has read photos through the Grok Bot's own tools yet ([Open items and unverified claims](open-items-and-unverified-claims.md)).
 - An address is kept only when it equals its parsed form, because the join writes it as a Markdown image, and such an address cannot carry Markdown into a post the check has already judged.
 - The join closes an open code fence, HTML comment, or `script`, `pre`, `style` or `textarea` block before a photo, or the block would swallow it.
 - oEmbed holds only the `pic.x.com` link of a post with media, so which photo belongs to which post is not checked.
-
-### Sign-in state
-
-- The first line of `grok models` is `You are logged in with grok.com.` when signed in and `You are not authenticated.` when signed out.
-- `grok models` renews an expired login on its own and prints the signed-out line while it does, so a first `signed-out` is read once more.
-- The two `grok models` runs share one 15 s bound (`PROBE_MS`), and the version check has its own 15 s in parallel, so both fit the 20 s page deadline (`READ_DEADLINE_MS`).
 
 ## One hop
 

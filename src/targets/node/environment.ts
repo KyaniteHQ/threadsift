@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import { shortOperatorCodes } from "../../core/contract/setup-code.ts";
-import { FlagSchema, settingVariablesOf } from "../shared/settings.ts";
+import { settingVariablesOf } from "../shared/settings.ts";
 import type { SettingVariables } from "../shared/settings.ts";
 import type { OperatorCodeOptions } from "./operator-code.ts";
 
@@ -14,7 +14,6 @@ const ProcessSchema = z.object({
   HOST: z.union([z.ipv4(), z.ipv6()]).optional(),
   DATA_DIR: z.string().default(join(REPOSITORY_ROOT, ".data")),
   PATH: z.string().default(""),
-  THREADSIFT_GROK_AUTO_UPDATE: FlagSchema.default("false"),
 });
 
 export interface NodeEnvironment {
@@ -31,13 +30,7 @@ function withoutEmpty(source: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.Proc
 
 export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeEnvironment {
   const source = withoutEmpty(environment);
-  const {
-    PORT: port,
-    HOST: host,
-    DATA_DIR: dataDir,
-    PATH: path,
-    THREADSIFT_GROK_AUTO_UPDATE: autoUpdate,
-  } = ProcessSchema.parse(source);
+  const { PORT: port, HOST: host, DATA_DIR: dataDir, PATH: path } = ProcessSchema.parse(source);
 
   const variables = settingVariablesOf(environment);
   const [problem] = shortOperatorCodes(variables);
@@ -56,7 +49,6 @@ export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeE
         token: source["CLAUDE_CODE_OAUTH_TOKEN"],
       },
       codex: { path, home: source["CODEX_HOME"], dataDir },
-      grok: { path, home: source["GROK_HOME"], dataDir, autoUpdate: autoUpdate === "true" },
     },
   };
 }

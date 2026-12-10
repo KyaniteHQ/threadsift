@@ -1,4 +1,4 @@
-import { X_FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { failedFetch } from "../../item/core/settle.ts";
@@ -20,7 +20,7 @@ async function attemptFetch(ports: JobPorts, job: Readonly<ClaimedJob>): Promise
 }
 
 const fetchHandler = defineJob("fetch", {
-  deadlineMs: X_FETCH_DEADLINE_MS,
+  deadlineMs: FETCH_DEADLINE_MS,
   attempt: attemptFetch,
   exhausted: (db, job) => [failedFetch(db, job.itemId, "gave-up", botFailureNote(job.id))],
   closing: fetchClosing,
