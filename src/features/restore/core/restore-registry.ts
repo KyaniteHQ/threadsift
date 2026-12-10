@@ -2,14 +2,14 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import { isImageRouteOf } from "../../../core/contract/file-keys.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
-import { cellOf, isRestorableFile } from "./restore-cells.ts";
+import { cellOf } from "./restore-cells.ts";
+import { isRestorableFile, isRestorableImageRoute } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
 type LeftOutColumnDefault = string | number | null;
@@ -214,7 +214,8 @@ function validFileReference(table: string, row: Readonly<Row>): boolean {
       row["source"] === "x" &&
       profiles !== null &&
       Object.values(profiles).every(
-        ({ picture }) => picture === null || isImageRouteOf(picture, Number(row["item_id"])),
+        ({ picture }) =>
+          picture === null || isRestorableImageRoute(picture, Number(row["item_id"])),
       )
     );
   }

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { ITEM_FILES_ROOT, itemFileOf } from "../../../core/contract/file-keys.ts";
+import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import {
   FilesCursorSchema,
@@ -26,6 +26,7 @@ import {
   extentWith,
 } from "../../export/core/zip-read.ts";
 import { NAMED_FILES } from "./named-files.ts";
+import { restorableFileOf } from "./restore-file-keys.ts";
 import type { Release } from "./restore-source.ts";
 import { fileWait } from "./restore-state.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
@@ -61,7 +62,7 @@ function restorable(
   { owner, key }: Readonly<Named>,
 ): ZipEntry | null {
   const entry = entries.get(`${directory.root}/${key}`);
-  const file = itemFileOf(key);
+  const file = restorableFileOf(key);
 
   if (entry === undefined || file === null || file.itemId !== String(owner)) return null;
 
