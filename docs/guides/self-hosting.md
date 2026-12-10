@@ -23,6 +23,10 @@ When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the secrets
 
 On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 
+## Use long operator codes
+
+When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and the Cloudflare deploy command refuses it.
+
 ## Reset a lost owner key
 
 If an upgrade asks for an owner key at sign-in, use the same reset steps. The upgrade keeps your library and the owner account.
@@ -191,12 +195,6 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    ```
 
 6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file, save the owner key and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
-
-## Update to owner-key sign-in
-
-Rename `PASSWORD_RESET_CODE` to `OWNER_RESET_CODE` if you have it configured. When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and the Cloudflare deploy command refuses it.
-
-The previous owner password can no longer sign in. [Reset the owner key](#reset-a-lost-owner-key) to get a new key. Sessions expire 30 days after sign-in.
 
 ## Update a Cloudflare copy
 
