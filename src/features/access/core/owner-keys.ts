@@ -197,9 +197,10 @@ async function activatePending(ports: Ports, pending: PendingOwnerKey): Promise<
   const { crypto, db } = ports;
   const session = prepareSession(crypto);
   const saved = sql`exists (select 1 from ${pendingOwnerKeys} where ${pendingOwnerKeys.keyDigest} = ${pending.keyDigest})`;
+  const retired = pending.flow === "change" ? eq(pendingOwnerKeys.flow, pending.flow) : undefined;
   const committed = await guardedBatch(db, sql`${saved} and ${proof}`, [
     ...activationWrites(db, pending, session),
-    db.delete(pendingOwnerKeys),
+    db.delete(pendingOwnerKeys).where(retired),
   ]);
 
   return committed ? { kind: "signed-in", session } : null;

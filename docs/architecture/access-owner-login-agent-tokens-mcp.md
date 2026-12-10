@@ -38,7 +38,7 @@ A wrong key or code answers 403. RFC 9110 §15.5.2 requires a `WWW-Authenticate`
 
 ## Change and reset the owner key
 
-Setup, reset and Settings issue a pending key. The browser keeps it in the reveal until the Instance confirms activation. An interrupted issuance can be repeated with the original proof. Each flow has one pending slot, keyed by the flow. Issuance replaces that slot and the Instance stores the candidate's digest. The slots are local access state and stay outside Exports. Setup and reset bind the pending key to the configured code, and Settings binds it to the session that requests the key. Activating any key clears the pending slots.
+Setup, reset and Settings issue a pending key. The browser keeps it in the reveal until the Instance confirms activation. An interrupted issuance can be repeated with the original proof. Each flow has one pending slot, keyed by the flow. Issuance replaces that slot and the Instance stores the candidate's digest. The slots are local access state and stay outside Exports. Setup and reset bind the pending key to the configured code, and Settings binds it to the session that requests the key. Activating a change clears its own slot so the operator's pending reset remains usable. Activating setup or reset clears every pending slot.
 
 Activation closes setup or replaces the active key and sessions. A reset spends its code at activation. A retry with the active key signs the browser in and preserves other sessions. The owner can therefore repeat activation if its response is lost.
 
