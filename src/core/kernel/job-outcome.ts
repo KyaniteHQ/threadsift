@@ -24,7 +24,6 @@ export type JobPorts = Pick<
   | "secrets"
   | "crypto"
   | "fetchers"
-  | "xFetcher"
   | "config"
 >;
 

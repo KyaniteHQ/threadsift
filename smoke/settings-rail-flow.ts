@@ -15,12 +15,6 @@ const SHORT_WINDOW = { width: 844, height: 390 };
 
 const SHORT_PHONE = { width: 700, height: 330 };
 
-const COMMANDS: ReadonlyArray<string> = [
-  X_TEXT.installCommand,
-  X_TEXT.restartCommand,
-  X_TEXT.signInCommand,
-];
-
 const sectionHeading = (page: Page, name: string) =>
   page.getByRole("heading", { level: 2, name, exact: true });
 
@@ -76,7 +70,7 @@ async function expectCommandsFit(page: Page): Promise<void> {
   );
 }
 
-async function expectCopy(page: Page, box: Locator, text: string): Promise<void> {
+export async function expectCopy(page: Page, box: Locator, text: string): Promise<void> {
   const { origin } = new URL(page.url());
   const output = box.locator("output");
 
@@ -90,23 +84,6 @@ async function expectCopy(page: Page, box: Locator, text: string): Promise<void>
   await copyButton(box).click();
   await expect(box.getByText(SETTINGS.commandCopyFailed, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(text);
-}
-
-async function expectCommands(page: Page): Promise<void> {
-  const boxes = page.locator(".cmd-box");
-
-  if (process.env["THREADSIFT_TARGET"] === "container") {
-    await expect(boxes).not.toHaveCount(0);
-
-    const texts = await boxes.locator("code").allInnerTexts();
-
-    for (const text of texts) expect(COMMANDS).toContain(text);
-
-    await expect(boxes.first().locator(".cmd-ph").first()).toHaveText("<container>");
-    await expectCopy(page, boxes.first(), texts[0] ?? "");
-  }
-
-  await expectCommandsFit(page);
 }
 
 async function expectJumpMenuCloses(page: Page): Promise<void> {
@@ -243,7 +220,7 @@ export async function railFlow(page: Page): Promise<void> {
   expect(railWidth.box).toBe(pixelsOf(railWidth.token));
 
   await expectScopesAndStates(page);
-  await expectCommands(page);
+  await expectCommandsFit(page);
   await obsidian.click();
   await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeFocused();
   await expectCurrentSection(page, "Obsidian");

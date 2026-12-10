@@ -6,7 +6,6 @@ import { failedFetch } from "../../item/core/settle.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import { apiPublished } from "../../x/core/x-api-publish.ts";
 import type { XRead } from "../../x/core/x-reader.ts";
-import { queuedVerification } from "../../x/core/x-verify-store.ts";
 
 function rateLimitGaveUp(db: Database, job: Readonly<ClaimedJob>): JobOutcome {
   return { writes: [failedFetch(db, job.itemId, "rate-limited", null)], failedAttempt: true };
@@ -32,15 +31,5 @@ export function outcomeOfFetched(
 
   if (fetched.status === "x-api") return apiPublished(ports, job, fetched, deadline);
 
-  if (fetched.status !== "to-verify") return settledFetch(ports, job, fetched, deadline, null);
-
-  return {
-    writes: queuedVerification(ports.db, {
-      itemId: job.itemId,
-      address: job.address,
-      thread: fetched.thread,
-      digest: null,
-      cliAttempts: job.attempts,
-    }),
-  };
+  return settledFetch(ports, job, fetched, deadline, null);
 }

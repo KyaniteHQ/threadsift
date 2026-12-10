@@ -59,7 +59,7 @@ const saveRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       XApiSaveResponseSchema,
-      "The settings after the Bearer token is saved or replaced, sealed like the other secrets, or the refusal `secret-missing` when the Instance has no usable sealing key. With a token saved and neither a ready Grok Bot nor the grok CLI, `auto` reads X links through the X API, which can spend the owner's X credit.",
+      "The settings after the Bearer token is saved or replaced, sealed like the other secrets, or the refusal `secret-missing` when the Instance has no usable sealing key. With a token saved and no ready Grok Bot, `auto` reads X links through the X API, which can spend the owner's X credit.",
     ),
   },
 });

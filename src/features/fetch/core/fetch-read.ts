@@ -1,5 +1,5 @@
 import type { LinkRoute } from "../../../core/contract/links.ts";
-import { FETCH_DEADLINE_MS, X_FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import { SuppliedPageSchema } from "../../../core/contract/supplied-page.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
@@ -97,9 +97,7 @@ export async function readJob(ports: JobPorts, job: Readonly<ClaimedJob>): Promi
 
   if (reader.kind === X_READER_BOT) return BOT_READ;
 
-  const deadline = AbortSignal.timeout(
-    reader.kind === "grok-cli" ? X_FETCH_DEADLINE_MS : FETCH_DEADLINE_MS,
-  );
+  const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
 
   return { kind: "fetched", fetched: await fetchedByLink(ports, job, reader, deadline), deadline };
 }

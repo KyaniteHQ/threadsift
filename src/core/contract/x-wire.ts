@@ -120,13 +120,6 @@ export const XThreadSchema = XBotThreadSchema.extend({
   replies: repliesArrayOf(WireReply.extend({ images: NoPhotoUrls })),
 });
 
-export const XCliThreadSchema = XBotThreadSchema.extend({
-  post: XBotThreadSchema.shape.post.extend({
-    quoted: XBotThreadSchema.shape.post.shape.quoted.unwrap(),
-  }),
-  replies: repliesArrayOf(XBotThreadSchema.shape.replies.element.extend({ replies: Count })),
-});
-
 export type XQuoted = Readonly<z.output<typeof StoredXThreadSchema>["post"]["quoted"][number]>;
 
 export type XReply = Readonly<z.output<typeof StoredXThreadSchema>["replies"][number]>;
@@ -140,9 +133,9 @@ export interface XThreadValue {
   readonly replies: ReadonlyArray<XReply>;
 }
 
-export type XCliReply = XReply & { readonly replies?: number | null };
+export type XReadReply = XReply & { readonly replies?: number | null };
 
-export interface XCliThreadValue {
+export interface XReadThread {
   readonly post: XPost;
-  readonly replies: ReadonlyArray<XCliReply>;
+  readonly replies: readonly XReadReply[];
 }

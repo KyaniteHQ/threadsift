@@ -15,7 +15,7 @@ import {
   openOwnerMenu,
   shownText,
 } from "./screen-checks.ts";
-import { expectCurrentSection } from "./settings-rail-flow.ts";
+import { expectCopy, expectCurrentSection } from "./settings-rail-flow.ts";
 
 const ADDRESS = "https://api2.cursor.sh/automations/webhook/00000000-0000-4000-8000-000000000000";
 
@@ -102,6 +102,7 @@ async function botSetupFlow(page: Page): Promise<void> {
     THREADSIFT_BOT_TEMPLATE_URL,
   );
   await expect(page.locator(".bs-routines code")).toHaveText([...SETUP_ROUTINES]);
+  await expectCopy(page, page.locator(".cmd-box").first(), THREADSIFT_BOT_TEMPLATE_URL);
   await expect(page.getByLabel(GROK_BOT_TEXT.addressLabel)).toHaveValue("");
   const send = page.getByRole("button", { name: BOT_SETUP_TEXT.sendTask, exact: true });
   await expect(send).toHaveAttribute("aria-disabled", "true");

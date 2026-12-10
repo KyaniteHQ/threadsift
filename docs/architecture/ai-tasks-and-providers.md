@@ -79,10 +79,6 @@ These vendor facts shape `listModels`. The code does not record them.
 - **Codex home.** Codex reads `AGENTS.md` and `skills/` in its home even with `--ignore-user-config` and `--ignore-rules`. A stock `codex debug prompt-input` on a fresh home creates `skills/.system`, so the app must reserve those names before Codex first runs. That is why the [Provider guide](../guides/providers.md) orders the setup as install, restart, sign in.
 - **Login policy.** OpenAI's [CI guide](https://learn.chatgpt.com/docs/auth/ci-cd-auth) allows a ChatGPT-managed `auth.json` only on trusted private infrastructure, with one file per runner, and recommends an API key for automation. The Codex row is therefore for the owner's own home server with one login per Instance, and an API Provider is the better choice for an Import.
 
-### CLI executor, Grok CLI
-
-The Grok CLI is not a Provider. The container uses it only as an X fetcher under the isolation rule in [Fetchers](fetchers.md). It has no Provider row, because no supported command (grok 1.0.77) proves that a run has no tools before the run contacts xAI. The run writes its tool list under `GROK_HOME` after it processed the prompt, no command prints the tools without starting a session, and the version has no documented sign-in check. The fetcher's preflight proves zero local tools but reads no backend setting. A Provider row would need a documented sign-in check, a signed-in proof on the owner's machine with a dedicated Grok login, a new `GROK_HOME` for each task, and the signed-out cases (row absent, signed out, a Worker refusal with 400).
-
 ## Grok Bot
 
 ### The Provider choice

@@ -197,6 +197,13 @@
       "when": 1796893218648,
       "tag": "0027_bot_token",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796922479436,
+      "tag": "0028_x_reader_grok_cli_removed",
+      "breakpoints": true
     }
   ]
 }

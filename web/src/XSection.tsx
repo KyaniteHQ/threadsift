@@ -8,7 +8,7 @@ import { X_TEXT } from "./x-text.ts";
 import { XCheckPanel } from "./XCheckPanel.tsx";
 import { XLimitForm } from "./XLimitForm.tsx";
 import { ReaderChoice } from "./XReaderChoice.tsx";
-import { CliNotes, States } from "./XReaderStates.tsx";
+import { States } from "./XReaderStates.tsx";
 import { XTokenForm } from "./XTokenForm.tsx";
 
 function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
@@ -35,7 +35,6 @@ function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
         }
       />
       <States view={view} />
-      <CliNotes view={view} />
     </>
   );
 }

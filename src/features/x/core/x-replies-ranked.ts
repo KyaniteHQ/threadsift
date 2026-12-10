@@ -5,8 +5,8 @@ import {
 } from "../../../core/contract/limits.ts";
 import { NO_TEXT, withoutPlaceholder } from "../../../core/contract/x-images.ts";
 import type {
-  XCliReply,
-  XCliThreadValue,
+  XReadReply,
+  XReadThread,
   XReply,
   XThreadValue,
 } from "../../../core/contract/x-wire.ts";
@@ -18,7 +18,7 @@ import { parseXThreadValue, storedXThread } from "./x-thread.ts";
 
 const PERCENT = 100;
 
-function hasText({ text }: Readonly<XCliReply>): boolean {
+function hasText({ text }: Readonly<XReadReply>): boolean {
   const trimmed = text.trim();
 
   return trimmed !== "" && trimmed !== NO_TEXT;
@@ -28,11 +28,11 @@ function clamped(value: number, floor: number, ceiling: number): number {
   return Math.min(Math.max(value, floor), ceiling);
 }
 
-function likesOf({ likes }: Readonly<XCliReply>): number {
+function likesOf({ likes }: Readonly<XReadReply>): number {
   return likes ?? 0;
 }
 
-function moreImportant(first: Readonly<XCliReply>, second: Readonly<XCliReply>): number {
+function moreImportant(first: Readonly<XReadReply>, second: Readonly<XReadReply>): number {
   return (
     order(likesOf(second), likesOf(first)) ||
     order(second.replies ?? 0, first.replies ?? 0) ||
@@ -40,7 +40,7 @@ function moreImportant(first: Readonly<XCliReply>, second: Readonly<XCliReply>):
   );
 }
 
-function likesShareCount(ranked: ReadonlyArray<Readonly<XCliReply>>): number {
+function likesShareCount(ranked: readonly Readonly<XReadReply>[]): number {
   const total = ranked.reduce((sum, reply) => sum + likesOf(reply), 0);
   let held = 0;
 
@@ -54,8 +54,8 @@ function likesShareCount(ranked: ReadonlyArray<Readonly<XCliReply>>): number {
 }
 
 function withAncestors(
-  topIds: ReadonlyArray<string>,
-  byId: Readonly<ReadonlyMap<string, Readonly<XCliReply>>>,
+  topIds: readonly string[],
+  byId: Readonly<ReadonlyMap<string, Readonly<XReadReply>>>,
 ): Set<string> {
   const kept = new Set<string>();
 
@@ -82,12 +82,12 @@ function plainReply({
   images,
   displayName,
   profileImageUrl,
-}: XCliReply): XReply {
+}: XReadReply): XReply {
   return { id, parentId, author, text, postedAt, likes, images, displayName, profileImageUrl };
 }
 
 function rankedThread(
-  thread: Readonly<XCliThreadValue>,
+  thread: Readonly<XReadThread>,
   held: number,
   keptComments: ReadonlyArray<string>,
 ): XThreadValue {
@@ -139,8 +139,8 @@ export async function readFetchedThread(
   db: Database,
   itemId: number,
   statusId: string,
-  thread: Readonly<XCliThreadValue>,
-  keptComments: ReadonlyArray<string>,
+  thread: Readonly<XReadThread>,
+  keptComments: readonly string[],
 ): Promise<ReturnType<typeof storedXThread>> {
   const parsed = parseXThreadValue(thread, statusId);
 

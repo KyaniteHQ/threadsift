@@ -103,52 +103,8 @@ Threadsift hands X links to Grok Bot, which reads the posts and replies and save
 
 The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
 
-In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot, X API (paid), or the grok CLI on the container. The Auto line names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the grok CLI when the CLI is installed, signed in or not. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With none of them, the link stays a Link-only Item. Auto never moves on to the X API after the CLI fails.
+In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). The Auto line names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item.
 
-When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. The grok CLI reads threads without using that allowance. X does not publish limits for the bot's bookmark tools.
+When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. X does not publish limits for the bot's bookmark tools.
 
 To use the paid reader, follow [Add an X API Bearer token](x-api-token.md) to review the developer account risk, set spend limits and save the token.
-
-## Use the grok CLI for X posts on the container
-
-With no usable Grok Bot saved, or with the grok CLI chosen under X posts, the container can fetch a pasted X post and its replies with the grok command-line tool (the grok CLI). The image ships no grok CLI, and nothing in the app installs it. Everything stays in `/data/grok` of the volume. A Cloudflare Instance has no grok CLI.
-
-1. Install the grok CLI into the volume (the image has `curl` for the installer):
-
-   ```sh
-   podman exec -it -e HOME=/data/grok -e GROK_BIN_DIR=/data/grok/bin <container> bash -c 'curl -fsSL https://x.ai/cli/install.sh | bash'
-   ```
-
-2. Restart the Instance so it finds the tool:
-
-   ```sh
-   podman restart <container>
-   ```
-
-3. Sign in on the server:
-
-   ```sh
-   podman exec -it -e HOME=/data/grok <container> grok login --device-auth
-   ```
-
-   The tool prints a link and a code. Open the link on any device, enter the code and approve. The login is saved in `/data/grok/auth.json` in the volume.
-
-4. Open Settings. The "X posts" section shows the grok CLI as signed in. Paste an X link. The Item shows the post and its replies like a Reddit thread.
-
-Installing or removing the CLI needs a restart. A signed-out CLI leaves a Link-only Item with no Try again button. Sign in, then paste the link again.
-
-### Cost and risk
-
-Every fetch is two runs on the owner's Grok plan and counts against its usage: a short run that only lists the tools the CLI offers, then the fetch itself. At most 2 fetches run at once. The first fetch after the app starts, and the first fetch on a binary that something other than the app's own update replaced, is three runs, because the check adds a probe run to the listing run. A downloaded update is checked with two runs before it replaces the binary, so the first fetch on it is two runs.
-
-A fetch run can reach xAI's web search and page-open tools, which grok 1.0.77 cannot turn off without losing the X tools. A hostile reply could make the run open a public web page, which sends public post text and the Grok account's saved rules to that page. Use a Grok account kept for this server, with no private rules saved in it. The run reaches no tool of the server. Each fetch run and each check run gets a copy of the login file in a folder of its own, so none of them holds the path of the real `/data/grok/auth.json`. The two status reads of Settings (the version and the sign-in state) use the real file. [Fetchers](../architecture/fetchers.md) holds the isolation rule.
-
-### When the app refuses the grok CLI
-
-The app checks the grok CLI before the first fetch after a start, and again whenever the installed binary changes. While the check refuses the CLI, X links stay Link-only Items and Settings shows "grok CLI: not supported" with the version. Replace the CLI, or restart the Instance, to run the check again.
-
-### How Threadsift updates the grok CLI
-
-Once a day, the app runs the CLI's own `grok update` command. It uses the new version only after it passes the same check. Settings shows a version that fails as "Skipped version" with the reason.
-
-The container image sets `THREADSIFT_GROK_AUTO_UPDATE=true`. To turn the update off, add `THREADSIFT_GROK_AUTO_UPDATE=false` to `~/threadsift.env` as one more line and recreate the container. An empty value counts as unset and turns the update off too. You then update the CLI yourself with the install command of step 1. Outside the image, for example a Node target started with `pnpm dev`, the variable defaults to `false`, so the app never replaces the grok CLI of a developer's machine.

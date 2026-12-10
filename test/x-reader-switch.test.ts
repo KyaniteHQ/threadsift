@@ -30,12 +30,12 @@ describe("a fetch with an open Grok Bot task stays on the bot whatever the reade
 
   before(async () => {
     instance = await botInstance();
-    await instance.send("PUT", "/api/settings/x", { reader: "grok-cli" });
+    await instance.send("PUT", "/api/settings/x", { reader: "x-api" });
   });
 
   after(() => instance.close());
 
-  it("keeps waiting for the bot after the owner chooses the grok CLI, and stores the bot's answer", async () => {
+  it("keeps waiting for the bot after the owner chooses the X API, and stores the bot's answer", async () => {
     const task = await sentIntake(instance);
 
     requeued(instance, task.job.id);

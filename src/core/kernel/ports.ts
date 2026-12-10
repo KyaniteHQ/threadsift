@@ -9,7 +9,6 @@ import type { Network } from "./network.ts";
 import type { PageReader } from "./page-reader.ts";
 import type { Sealer } from "./sealed-secret.ts";
 import type { VaultFolder } from "./vault-target.ts";
-import type { XFetcher } from "./x-fetcher-port.ts";
 
 export interface Ports {
   readonly db: Database;
@@ -22,8 +21,7 @@ export interface Ports {
   readonly secrets: Sealer | null;
   readonly config: InstanceConfig;
   readonly ai: AiRuntime;
-  readonly fetchers: ReadonlyArray<LoadedFetcher>;
-  readonly xFetcher: XFetcher | null;
+  readonly fetchers: readonly LoadedFetcher[];
 }
 
 export type AiPorts = Pick<Ports, "db" | "ai" | "secrets">;
