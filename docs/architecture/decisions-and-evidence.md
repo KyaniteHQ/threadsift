@@ -333,7 +333,7 @@ sha=$(git rev-parse --short=8 HEAD)
 direnv exec . pnpm exec wrangler versions upload --env live --message "startup measurement $label $sha run $i"
 ```
 
-Cloudflare reports `Worker Startup Time` in whole milliseconds. The uncompressed upload measured 8,736.85 KiB before the split and 8,124.32 KiB after. [Wrangler versions upload](https://developers.cloudflare.com/workers/wrangler/commands/workers/#versions-upload)
+Cloudflare reports `Worker Startup Time` in whole milliseconds. The uncompressed upload measured 8,736.85 KiB before the split and 8,124.30 KiB after. [Wrangler versions upload](https://developers.cloudflare.com/workers/wrangler/commands/workers/#versions-upload)
 
 `pnpm run build:worker` runs in the gate's `check` job through `ci:build`. It profiles the same dry-run bundle five times with `wrangler check startup --worker` and fails when the median `Active` reading exceeds 80 ms. Missing or invalid profiles and missing `Active` readings fail the check. Wrangler imports the entry and its eager dependencies. The handler's first invocation and its lazy imports fall outside this startup check.
 
