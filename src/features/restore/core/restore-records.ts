@@ -12,7 +12,7 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
-import { type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
+import { type ZipEntry, type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import { type Lines, rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
@@ -27,14 +27,33 @@ interface Opened {
   readonly line: number;
 }
 
-function recordFiles({ directory, manifest }: Readonly<Release>) {
-  return RESTORE_ORDER.flatMap((table) => {
-    const listed = manifest.tables[table];
+interface RecordIndex {
+  readonly files: readonly Readonly<{ table: string; name: string }>[];
+  readonly entries: ReadonlyMap<string, ZipEntry>;
+}
 
-    return listed === undefined || listed.rows === 0
-      ? []
-      : listed.files.map((file) => ({ table, name: `${directory.root}/${file}` }));
-  });
+const INDEXES = new WeakMap<Readonly<Release>, RecordIndex>();
+
+function indexOf(release: Readonly<Release>): RecordIndex {
+  const held = INDEXES.get(release);
+
+  if (held !== undefined) return held;
+
+  const { directory, manifest } = release;
+  const index = {
+    files: RESTORE_ORDER.flatMap((table) => {
+      const listed = manifest.tables[table];
+
+      return listed === undefined || listed.rows === 0
+        ? []
+        : listed.files.map((file) => ({ table, name: `${directory.root}/${file}` }));
+    }),
+    entries: new Map(directory.entries.map((entry) => [entry.name, entry])),
+  };
+
+  INDEXES.set(release, index);
+
+  return index;
 }
 
 async function opened(
@@ -49,12 +68,12 @@ async function opened(
   }
 
   const file = entry === null ? cursor.file : cursor.file + 1;
-  const { directory } = release;
-  const listed = recordFiles(release)[file];
+  const index = indexOf(release);
+  const listed = index.files[file];
 
   if (listed === undefined) return null;
 
-  const found = directory.entries.find(({ name }) => name === listed.name);
+  const found = index.entries.get(listed.name);
 
   if (found === undefined) throw new Error("A record file of the zip is missing");
 
