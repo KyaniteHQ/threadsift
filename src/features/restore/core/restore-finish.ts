@@ -1,12 +1,15 @@
 import { and, eq, not, notExists, sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
   type RestoreRow,
+  aiTasks,
   databaseIdentity,
+  digests,
   hasSubject,
   proposals,
   restoreRuns,
@@ -100,6 +103,7 @@ export function finishUnit(
     ...jobKeyWrites(db),
     ...singletonResets(db, manifest),
     ...proposalsWithoutSubject(db, run),
+    supersededTasks(db, sql`${aiTasks.id} in (select ${digests.taskId} from ${digests})`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY }),
   ];
 
