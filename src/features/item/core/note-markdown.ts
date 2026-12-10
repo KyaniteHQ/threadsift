@@ -1,11 +1,19 @@
-import { joinNoteParts } from "../../../core/kernel/markdown-escape.ts";
+import { collapsed } from "../../../core/contract/format.ts";
+import { isReadableUrl } from "../../../core/contract/reader-url.ts";
+import {
+  joinNoteParts,
+  plainMarkdown,
+  spacedIndents,
+} from "../../../core/kernel/markdown-escape.ts";
 import {
   altText,
+  destinationOf,
   imageOf,
   inlineImage,
   markdownTree,
   resourceLink,
   type MarkdownImage,
+  type MarkdownNode,
 } from "../../../core/kernel/markdown-images.ts";
 
 type BesideNote = (destination: string) => string | null | undefined;
@@ -14,19 +22,24 @@ function noteImage(image: Readonly<MarkdownImage>, beside: BesideNote): string {
   const name = beside(image.destination);
   if (name === null) return "";
   if (name !== undefined) return inlineImage(image, name);
+  if (!isReadableUrl(image.destination)) return noteSyntax(altText(image.alt));
 
   const url = image.destination
     .replaceAll("&", "&amp;")
     .replaceAll(/[<>\\\s]/gu, encodeURIComponent);
-  const label = altText(image.alt || image.destination).replaceAll(/%{2,}/gu, (marks) =>
-    "&#37;".repeat(marks.length),
-  );
-  return resourceLink(label, `<${url}>`, image.title);
+  return resourceLink(noteSyntax(altText(image.alt || image.destination)), `<${url}>`, image.title);
 }
 
-export function noteMarkdown(markdown: string, beside: BesideNote): string {
-  if (!/(?:<|!\[|\[\[|%%)/u.test(markdown)) return markdown;
+function labelText({ value, alt, children, type }: Readonly<MarkdownNode>): string {
+  if (type === "break") return " ";
 
+  return value ?? alt ?? (children ?? []).map((child) => labelText(child)).join("");
+}
+
+export function noteMarkdown(source: string, beside: BesideNote): string {
+  if (!/[<[]|%%/u.test(source)) return source;
+
+  const markdown = spacedIndents(source);
   const { nodes, definition } = markdownTree(markdown);
   const parts: string[] = [];
   let cursor = 0;
@@ -43,7 +56,12 @@ export function noteMarkdown(markdown: string, beside: BesideNote): string {
       if (image === null) continue;
       const title = image.title ?? definition(node.identifier ?? "")?.title ?? null;
       replacement = noteImage({ ...image, title }, beside);
-    } else if (node.type === "html" || node.type === "text") {
+    } else if (node.type === "link" || node.type === "linkReference") {
+      if (isReadableUrl(destinationOf(node, definition, "link") ?? "")) continue;
+      replacement = plainMarkdown(collapsed(labelText(node)));
+    } else if (node.type === "html") {
+      replacement = plainMarkdown(raw);
+    } else if (node.type === "text") {
       replacement = noteSyntax(raw.replaceAll("<", "&lt;"));
     } else if (node.type === "code" || node.type === "inlineCode") {
       replacement = raw;

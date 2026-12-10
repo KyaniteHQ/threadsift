@@ -41,6 +41,12 @@ Local figures set `EXPORT_SLICE_BYTES` and `EXPORT_ENTRY_BYTES` (Measured runs).
 
 The front matter has no `title` key, and `JSON.stringify` writes every front matter string, so a hostile title or author cannot add a key.
 
+`noteMarkdown` writes saved post text and comments as Markdown that other people's text controls, so it keeps nothing a viewer would act on:
+
+- A link keeps its destination only when `isReadableUrl` accepts it, the same filter as the Reader: `http:`, `https:`, `mailto:`, `#` and stored files. Any other link is written as its label in plain text, and an image that is not stored is written as its alt text. One click on an `obsidian://new` link overwrites or appends to another note of the vault with no prompt ([Obsidian URI](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)).
+- Raw HTML is written as escaped text, block markers included, so escaping a block cannot turn its later lines into a list or a quote.
+- A tab in the indentation of a line is written as spaces. A comment body sits under one `> ` per depth, and a tab stop moves with that prefix, so a body that is indented code alone becomes a raw HTML block under it (two of three depths in a CommonMark renderer, all three in Obsidian 1.15.1 Live Preview). Spaces give a CommonMark renderer the same structure under any prefix.
+
 ### Items that change during the export
 
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.

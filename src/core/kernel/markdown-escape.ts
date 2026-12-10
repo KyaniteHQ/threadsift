@@ -14,6 +14,23 @@ export function escapeInline(text: string): string {
   return text.replaceAll(INLINE_SPECIALS, "\\$&");
 }
 
+const INDENT_RUN = /^(?:[\t >]|[-+*](?=[\t ])|\d{1,9}[.)](?=[\t ]))+/gmu;
+
+function spaced(run: string): string {
+  let column = 0;
+  let out = "";
+  for (const char of run) {
+    const width = char === "\t" ? 4 - (column % 4) : 1;
+    out += char === "\t" ? " ".repeat(width) : char;
+    column += width;
+  }
+  return out;
+}
+
+export function spacedIndents(text: string): string {
+  return text.includes("\t") ? text.replaceAll(INDENT_RUN, spaced) : text;
+}
+
 export function joinNoteParts(parts: readonly string[]): string {
   const joined: string[] = [];
   let previous = "";
