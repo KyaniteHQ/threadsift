@@ -1,1 +1,0 @@
-ALTER TABLE `items` ADD `reading_progress` integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between 1 and 100));

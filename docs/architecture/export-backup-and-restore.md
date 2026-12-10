@@ -11,7 +11,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 ### The backup list
 
 - `database_identity` gets a new value when a Restore finishes, so the web app drops the browser entries it kept for the ids of the earlier library.
-- A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the migration that renamed the thread tables still holds `t1_` ids.
+- A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the thread tables lost the `t1_` prefix of their comment ids still holds `t1_` ids.
 - The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
 - A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.

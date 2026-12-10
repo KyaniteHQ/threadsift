@@ -1,1 +1,0 @@
-INSERT INTO `items` (`id`, `source`, `kind`, `normalized_url`, `original_url`, `saved_at`, `read_state`) VALUES (1, 'article', 'article', 'https://example.com/a', 'https://example.com/a', 1, 'unread'), (2, 'article', 'article', 'https://example.com/b', 'https://example.com/b', 2, 'read'), (3, 'article', 'article', 'https://example.com/c', 'https://example.com/c', 3, 'unread');

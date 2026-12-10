@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "55b1ece3-00ad-4b62-960f-bf79184b3230",
+  "id": "5b762a2a-3103-4e66-a5a0-220cf11b4c32",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "agent_tokens": {
@@ -47,8 +47,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "'[\"read\",\"add\",\"digest\",\"delete\"]'"
+          "autoincrement": false
         },
         "daily_budget": {
           "name": "daily_budget",
@@ -308,6 +307,35 @@
         "catalog_is_one_row": {
           "name": "catalog_is_one_row",
           "value": "\"catalog_version\".\"id\" = 1"
+        }
+      }
+    },
+    "database_identity": {
+      "name": "database_identity",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "database_identity_is_one_row": {
+          "name": "database_identity_is_one_row",
+          "value": "\"database_identity\".\"id\" = 1"
         }
       }
     },
@@ -754,9 +782,82 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "guards_hold": {
-          "name": "guards_hold",
-          "value": "\"guards\".\"ok\" = 1"
+        "guards_write": {
+          "name": "guards_write",
+          "value": "\"guards\".\"ok\" <> 0"
+        },
+        "guards_restore": {
+          "name": "guards_restore",
+          "value": "\"guards\".\"ok\" <> 2"
+        },
+        "guards_outcome": {
+          "name": "guards_outcome",
+          "value": "\"guards\".\"ok\" <> 3"
+        },
+        "guards_budget": {
+          "name": "guards_budget",
+          "value": "\"guards\".\"ok\" <> 4"
+        }
+      }
+    },
+    "highlight_lost_proposals": {
+      "name": "highlight_lost_proposals",
+      "columns": {
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "highlight_id": {
+          "name": "highlight_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "highlight_lost_proposals_highlight": {
+          "name": "highlight_lost_proposals_highlight",
+          "columns": ["highlight_id"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "highlight_lost_proposals_highlight_id_highlights_id_fk": {
+          "name": "highlight_lost_proposals_highlight_id_highlights_id_fk",
+          "tableFrom": "highlight_lost_proposals",
+          "tableTo": "highlights",
+          "columnsFrom": ["highlight_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "highlight_lost_proposals_proposal_id_kind_proposals_id_kind_fk": {
+          "name": "highlight_lost_proposals_proposal_id_kind_proposals_id_kind_fk",
+          "tableFrom": "highlight_lost_proposals",
+          "tableTo": "proposals",
+          "columnsFrom": ["proposal_id", "kind"],
+          "columnsTo": ["id", "kind"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "highlight_lost_proposals_kind": {
+          "name": "highlight_lost_proposals_kind",
+          "value": "\"highlight_lost_proposals\".\"kind\" = 'highlight-lost'"
         }
       }
     },
@@ -839,6 +940,11 @@
           "name": "highlights_item",
           "columns": ["item_id"],
           "isUnique": false
+        },
+        "highlights_created_at": {
+          "name": "highlights_created_at",
+          "columns": ["created_at"],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -888,6 +994,30 @@
         "updated_at": {
           "name": "updated_at",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "instance_look": {
+      "name": "instance_look",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -1066,6 +1196,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "article_words": {
+          "name": "article_words",
+          "type": "integer constraint items_article_words_check check (article_words is null or (kind = 'article' and typeof(article_words) = 'integer' and article_words > 0))",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "post_text": {
           "name": "post_text",
           "type": "text",
@@ -1124,6 +1261,13 @@
           "autoincrement": false,
           "default": false
         },
+        "digest_failure": {
+          "name": "digest_failure",
+          "type": "text constraint items_digest_failure_check check (digest_failure is null or digest_failure in ('key-refused', 'provider-down', 'text-refused', 'answer-unusable', 'model-unusable', 'provider-unset', 'text-unreadable', 'text-too-long', 'text-empty', 'gave-up'))",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "read_state": {
           "name": "read_state",
           "type": "text",
@@ -1131,6 +1275,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'unread'"
+        },
+        "reading_progress": {
+          "name": "reading_progress",
+          "type": "integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between 1 and 100))",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "reason": {
           "name": "reason",
@@ -1165,6 +1316,11 @@
         "items_normalized_url_unique": {
           "name": "items_normalized_url_unique",
           "columns": ["normalized_url"],
+          "isUnique": true
+        },
+        "items_id_source": {
+          "name": "items_id_source",
+          "columns": ["id", "source"],
           "isUnique": true
         },
         "items_saved_at_id": {
@@ -1208,6 +1364,106 @@
         "items_source_kind_check": {
           "name": "items_source_kind_check",
           "value": "\"items\".\"source\" is (case \"items\".\"kind\" when 'reddit-post' then 'reddit' when 'reddit-comment' then 'reddit' when 'x-post' then 'x' when 'github-repo' then 'github' when 'article' then 'article' when 'link' then 'other' end)"
+        }
+      }
+    },
+    "items_disagree_proposals": {
+      "name": "items_disagree_proposals",
+      "columns": {
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_item_id": {
+          "name": "from_item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "into_item_id": {
+          "name": "into_item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_digest": {
+          "name": "from_digest",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "into_digest": {
+          "name": "into_digest",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "items_disagree_proposals_from": {
+          "name": "items_disagree_proposals_from",
+          "columns": ["from_item_id"],
+          "isUnique": false
+        },
+        "items_disagree_proposals_into": {
+          "name": "items_disagree_proposals_into",
+          "columns": ["into_item_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "items_disagree_proposals_from_item_id_items_id_fk": {
+          "name": "items_disagree_proposals_from_item_id_items_id_fk",
+          "tableFrom": "items_disagree_proposals",
+          "tableTo": "items",
+          "columnsFrom": ["from_item_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "items_disagree_proposals_into_item_id_items_id_fk": {
+          "name": "items_disagree_proposals_into_item_id_items_id_fk",
+          "tableFrom": "items_disagree_proposals",
+          "tableTo": "items",
+          "columnsFrom": ["into_item_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "items_disagree_proposals_proposal_id_kind_proposals_id_kind_fk": {
+          "name": "items_disagree_proposals_proposal_id_kind_proposals_id_kind_fk",
+          "tableFrom": "items_disagree_proposals",
+          "tableTo": "proposals",
+          "columnsFrom": ["proposal_id", "kind"],
+          "columnsTo": ["id", "kind"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "items_disagree_proposals_kind": {
+          "name": "items_disagree_proposals_kind",
+          "value": "\"items_disagree_proposals\".\"kind\" = 'items-disagree'"
+        },
+        "items_disagree_proposals_distinct": {
+          "name": "items_disagree_proposals_distinct",
+          "value": "\"items_disagree_proposals\".\"from_item_id\" <> \"items_disagree_proposals\".\"into_item_id\""
         }
       }
     },
@@ -1306,6 +1562,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1313,7 +1576,18 @@
           "name": "jobs_one_open_per_item_kind",
           "columns": ["item_id", "kind"],
           "isUnique": true,
-          "where": "\"jobs\".\"state\" <> 'done'"
+          "where": "\"jobs\".\"state\" <> 'done' and \"jobs\".\"kind\" <> 'topic_overview'"
+        },
+        "jobs_one_open_overview_per_topic_item": {
+          "name": "jobs_one_open_overview_per_topic_item",
+          "columns": ["topic_id", "item_id"],
+          "isUnique": true,
+          "where": "\"jobs\".\"state\" <> 'done' and \"jobs\".\"kind\" = 'topic_overview'"
+        },
+        "jobs_by_item": {
+          "name": "jobs_by_item",
+          "columns": ["item_id", "kind"],
+          "isUnique": false
         },
         "jobs_state_next_attempt": {
           "name": "jobs_state_next_attempt",
@@ -1329,6 +1603,15 @@
           "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "jobs_topic_id_topics_id_fk": {
+          "name": "jobs_topic_id_topics_id_fk",
+          "tableFrom": "jobs",
+          "tableTo": "topics",
+          "columnsFrom": ["topic_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1371,6 +1654,13 @@
         },
         "title": {
           "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -1448,6 +1738,11 @@
         }
       },
       "indexes": {
+        "log_entries_at": {
+          "name": "log_entries_at",
+          "columns": ["at"],
+          "isUnique": false
+        },
         "log_entries_item": {
           "name": "log_entries_item",
           "columns": ["item_id"],
@@ -1484,7 +1779,11 @@
       "checkConstraints": {
         "log_entries_action_check": {
           "name": "log_entries_action_check",
-          "value": "\"log_entries\".\"action\" in ('ingest', 'digest', 'topic', 'overview', 'related', 'merge', 'merge-topic')"
+          "value": "\"log_entries\".\"action\" in ('ingest', 'digest', 'topic', 'overview', 'related', 'merge', 'merge-topic', 'vault-file-skipped', 'vault-file-conflict')"
+        },
+        "log_entries_vault_path": {
+          "name": "log_entries_vault_path",
+          "value": "(\"log_entries\".\"path\" is not null) = (\"log_entries\".\"action\" in ('vault-file-skipped', 'vault-file-conflict'))"
         }
       }
     },
@@ -1660,6 +1959,117 @@
         }
       }
     },
+    "mirror_files": {
+      "name": "mirror_files",
+      "columns": {
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha": {
+          "name": "sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "mirror_files_kind": {
+          "name": "mirror_files_kind",
+          "value": "\"mirror_files\".\"kind\" in ('item', 'topic', 'index', 'log', 'log-month')"
+        }
+      }
+    },
+    "mirror_notes": {
+      "name": "mirror_notes",
+      "columns": {
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "conflict_path": {
+          "name": "conflict_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "mirror_notes_subject": {
+          "name": "mirror_notes_subject",
+          "columns": ["kind", "subject_id"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "mirror_notes_kind": {
+          "name": "mirror_notes_kind",
+          "value": "\"mirror_notes\".\"kind\" in ('item', 'topic', 'index', 'log', 'log-month')"
+        },
+        "mirror_notes_retry": {
+          "name": "mirror_notes_retry",
+          "value": "\"mirror_notes\".\"retry_at\" >= 0"
+        }
+      }
+    },
     "notes": {
       "name": "notes",
       "columns": {
@@ -1699,7 +2109,13 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "notes_updated_at": {
+          "name": "notes_updated_at",
+          "columns": ["updated_at"],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {
         "notes_item_id_items_id_fk": {
           "name": "notes_item_id_items_id_fk",
@@ -1811,6 +2227,67 @@
         }
       }
     },
+    "overview_gap_proposals": {
+      "name": "overview_gap_proposals",
+      "columns": {
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "overview_gap_proposals_topic": {
+          "name": "overview_gap_proposals_topic",
+          "columns": ["topic_id"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "overview_gap_proposals_topic_id_topics_id_fk": {
+          "name": "overview_gap_proposals_topic_id_topics_id_fk",
+          "tableFrom": "overview_gap_proposals",
+          "tableTo": "topics",
+          "columnsFrom": ["topic_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "overview_gap_proposals_proposal_id_kind_proposals_id_kind_fk": {
+          "name": "overview_gap_proposals_proposal_id_kind_proposals_id_kind_fk",
+          "tableFrom": "overview_gap_proposals",
+          "tableTo": "proposals",
+          "columnsFrom": ["proposal_id", "kind"],
+          "columnsTo": ["id", "kind"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "overview_gap_proposals_kind": {
+          "name": "overview_gap_proposals_kind",
+          "value": "\"overview_gap_proposals\".\"kind\" = 'overview-gap'"
+        }
+      }
+    },
     "owner": {
       "name": "owner",
       "columns": {
@@ -1821,11 +2298,11 @@
           "notNull": true,
           "autoincrement": false
         },
-        "password_hash": {
-          "name": "password_hash",
+        "key_digest": {
+          "name": "key_digest",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {
@@ -1844,6 +2321,59 @@
         "owner_is_one_row": {
           "name": "owner_is_one_row",
           "value": "\"owner\".\"id\" = 1"
+        }
+      }
+    },
+    "pending_owner_keys": {
+      "name": "pending_owner_keys",
+      "columns": {
+        "flow": {
+          "name": "flow",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_digest": {
+          "name": "key_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "proof_digest": {
+          "name": "proof_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revoke_tokens": {
+          "name": "revoke_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "pending_owner_keys_key_digest_unique": {
+          "name": "pending_owner_keys_key_digest_unique",
+          "columns": ["key_digest"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pending_owner_key_flow": {
+          "name": "pending_owner_key_flow",
+          "value": "\"pending_owner_keys\".\"flow\" in ('setup', 'reset', 'change')"
+        },
+        "pending_owner_key_revoke": {
+          "name": "pending_owner_key_revoke",
+          "value": "\"pending_owner_keys\".\"revoke_tokens\" in (0, 1) and (\"pending_owner_keys\".\"flow\" = 'reset' or \"pending_owner_keys\".\"revoke_tokens\" = 0)"
         }
       }
     },
@@ -2023,34 +2553,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "from_tag_id": {
-          "name": "from_tag_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "into_tag_id": {
-          "name": "into_tag_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "from_topic_id": {
-          "name": "from_topic_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "into_topic_id": {
-          "name": "into_topic_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -2099,90 +2601,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "highlight_id": {
-          "name": "highlight_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "topic_id": {
-          "name": "topic_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "from_item_id": {
-          "name": "from_item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "into_item_id": {
-          "name": "into_item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "from_digest": {
-          "name": "from_digest",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "into_digest": {
-          "name": "into_digest",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
-        "proposals_highlight": {
-          "name": "proposals_highlight",
-          "columns": ["highlight_id"],
+        "proposals_id_kind": {
+          "name": "proposals_id_kind",
+          "columns": ["id", "kind"],
           "isUnique": true
-        },
-        "proposals_overview_topic": {
-          "name": "proposals_overview_topic",
-          "columns": ["topic_id"],
-          "isUnique": true
-        },
-        "proposals_from": {
-          "name": "proposals_from",
-          "columns": ["from_tag_id"],
-          "isUnique": false
-        },
-        "proposals_into": {
-          "name": "proposals_into",
-          "columns": ["into_tag_id"],
-          "isUnique": false
-        },
-        "proposals_from_topic": {
-          "name": "proposals_from_topic",
-          "columns": ["from_topic_id"],
-          "isUnique": false
-        },
-        "proposals_into_topic": {
-          "name": "proposals_into_topic",
-          "columns": ["into_topic_id"],
-          "isUnique": false
-        },
-        "proposals_from_item": {
-          "name": "proposals_from_item",
-          "columns": ["from_item_id"],
-          "isUnique": false
-        },
-        "proposals_into_item": {
-          "name": "proposals_into_item",
-          "columns": ["into_item_id"],
-          "isUnique": false
         },
         "proposals_state": {
           "name": "proposals_state",
@@ -2190,80 +2615,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "proposals_from_tag_id_tags_id_fk": {
-          "name": "proposals_from_tag_id_tags_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "tags",
-          "columnsFrom": ["from_tag_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_into_tag_id_tags_id_fk": {
-          "name": "proposals_into_tag_id_tags_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "tags",
-          "columnsFrom": ["into_tag_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_from_topic_id_topics_id_fk": {
-          "name": "proposals_from_topic_id_topics_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "topics",
-          "columnsFrom": ["from_topic_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_into_topic_id_topics_id_fk": {
-          "name": "proposals_into_topic_id_topics_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "topics",
-          "columnsFrom": ["into_topic_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_highlight_id_highlights_id_fk": {
-          "name": "proposals_highlight_id_highlights_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "highlights",
-          "columnsFrom": ["highlight_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_topic_id_topics_id_fk": {
-          "name": "proposals_topic_id_topics_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "topics",
-          "columnsFrom": ["topic_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_from_item_id_items_id_fk": {
-          "name": "proposals_from_item_id_items_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "items",
-          "columnsFrom": ["from_item_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposals_into_item_id_items_id_fk": {
-          "name": "proposals_into_item_id_items_id_fk",
-          "tableFrom": "proposals",
-          "tableTo": "items",
-          "columnsFrom": ["into_item_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
@@ -2275,21 +2627,9 @@
           "name": "proposals_state_check",
           "value": "\"proposals\".\"state\" not in ('accepting', 'declined') or \"proposals\".\"kind\" in ('tag-merge', 'topic-merge')"
         },
-        "proposals_subject_check": {
-          "name": "proposals_subject_check",
-          "value": "case \"proposals\".\"kind\" when 'tag-merge' then (\"proposals\".\"from_tag_id\" is not null and \"proposals\".\"into_tag_id\" is not null and \"proposals\".\"from_topic_id\" is null and \"proposals\".\"into_topic_id\" is null and \"proposals\".\"highlight_id\" is null and \"proposals\".\"topic_id\" is null and \"proposals\".\"from_item_id\" is null and \"proposals\".\"into_item_id\" is null and \"proposals\".\"from_digest\" is null and \"proposals\".\"into_digest\" is null) when 'topic-merge' then (\"proposals\".\"from_tag_id\" is null and \"proposals\".\"into_tag_id\" is null and \"proposals\".\"from_topic_id\" is not null and \"proposals\".\"into_topic_id\" is not null and \"proposals\".\"highlight_id\" is null and \"proposals\".\"topic_id\" is null and \"proposals\".\"from_item_id\" is null and \"proposals\".\"into_item_id\" is null and \"proposals\".\"from_digest\" is null and \"proposals\".\"into_digest\" is null) when 'highlight-lost' then (\"proposals\".\"from_tag_id\" is null and \"proposals\".\"into_tag_id\" is null and \"proposals\".\"from_topic_id\" is null and \"proposals\".\"into_topic_id\" is null and \"proposals\".\"highlight_id\" is not null and \"proposals\".\"topic_id\" is null and \"proposals\".\"from_item_id\" is null and \"proposals\".\"into_item_id\" is null and \"proposals\".\"from_digest\" is null and \"proposals\".\"into_digest\" is null) when 'overview-gap' then (\"proposals\".\"from_tag_id\" is null and \"proposals\".\"into_tag_id\" is null and \"proposals\".\"from_topic_id\" is null and \"proposals\".\"into_topic_id\" is null and \"proposals\".\"highlight_id\" is null and \"proposals\".\"topic_id\" is not null and \"proposals\".\"from_item_id\" is null and \"proposals\".\"into_item_id\" is null and \"proposals\".\"from_digest\" is null and \"proposals\".\"into_digest\" is null) when 'items-disagree' then (\"proposals\".\"from_tag_id\" is null and \"proposals\".\"into_tag_id\" is null and \"proposals\".\"from_topic_id\" is null and \"proposals\".\"into_topic_id\" is null and \"proposals\".\"highlight_id\" is null and \"proposals\".\"topic_id\" is null and \"proposals\".\"from_item_id\" is not null and \"proposals\".\"into_item_id\" is not null and \"proposals\".\"from_digest\" is not null and \"proposals\".\"into_digest\" is not null) else 1 end and (\"proposals\".\"kind\" <> 'items-disagree' or \"proposals\".\"from_item_id\" <> \"proposals\".\"into_item_id\")"
-        },
         "proposals_values_check": {
           "name": "proposals_values_check",
           "value": "\"proposals\".\"kind\" in ('tag-merge', 'topic-merge', 'highlight-lost', 'overview-gap', 'items-disagree') and \"proposals\".\"state\" in ('open', 'accepting', 'rejected', 'declined')"
-        },
-        "proposals_distinct": {
-          "name": "proposals_distinct",
-          "value": "\"proposals\".\"from_tag_id\" <> \"proposals\".\"into_tag_id\""
-        },
-        "proposals_topic_distinct": {
-          "name": "proposals_topic_distinct",
-          "value": "\"proposals\".\"from_topic_id\" <> \"proposals\".\"into_topic_id\""
         },
         "proposals_open_reason": {
           "name": "proposals_open_reason",
@@ -2434,129 +2774,6 @@
         }
       }
     },
-    "reddit_comments": {
-      "name": "reddit_comments",
-      "columns": {
-        "item_id": {
-          "name": "item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "depth": {
-          "name": "depth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "author": {
-          "name": "author",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "posted_at": {
-          "name": "posted_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "eligible": {
-          "name": "eligible",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kept": {
-          "name": "kept",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        }
-      },
-      "indexes": {
-        "reddit_comments_id": {
-          "name": "reddit_comments_id",
-          "columns": ["item_id", "generation", "id"],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "reddit_comments_item_id_items_id_fk": {
-          "name": "reddit_comments_item_id_items_id_fk",
-          "tableFrom": "reddit_comments",
-          "tableTo": "items",
-          "columnsFrom": ["item_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "reddit_comments_item_id_generation_position_pk": {
-          "columns": ["item_id", "generation", "position"],
-          "name": "reddit_comments_item_id_generation_position_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "reddit_settings": {
       "name": "reddit_settings",
       "columns": {
@@ -2585,81 +2802,6 @@
           "value": "\"reddit_settings\".\"id\" = 1"
         }
       }
-    },
-    "reddit_threads": {
-      "name": "reddit_threads",
-      "columns": {
-        "item_id": {
-          "name": "item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reported": {
-          "name": "reported",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "linked_url": {
-          "name": "linked_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "post_link": {
-          "name": "post_link",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "follow_ups": {
-          "name": "follow_ups",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "reddit_threads_item_id_items_id_fk": {
-          "name": "reddit_threads_item_id_items_id_fk",
-          "tableFrom": "reddit_threads",
-          "tableTo": "items",
-          "columnsFrom": ["item_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "reddit_threads_item_id_generation_pk": {
-          "columns": ["item_id", "generation"],
-          "name": "reddit_threads_item_id_generation_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "related_items": {
       "name": "related_items",
@@ -2796,14 +2938,6 @@
           "autoincrement": false,
           "default": "'{}'"
         },
-        "writing": {
-          "name": "writing",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "bytes": {
           "name": "bytes",
           "type": "integer",
@@ -2859,7 +2993,7 @@
           "name": "restores_one_open",
           "columns": ["1"],
           "isUnique": true,
-          "where": "\"restores\".\"state\" not in ('done', 'cancelled', 'failed')"
+          "where": "(\"restores\".\"state\" = 'uploading' or \"restores\".\"state\" = 'running' or (\"restores\".\"state\" = 'failed' and \"restores\".\"failure\" = 'gave-up'))"
         }
       },
       "foreignKeys": {},
@@ -3032,6 +3166,21 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "effort": {
+          "name": "effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cli_choice": {
+          "name": "cli_choice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'custom'"
         }
       },
       "indexes": {},
@@ -3039,6 +3188,18 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "settings_cli_choice": {
+          "name": "settings_cli_choice",
+          "value": "\"settings\".\"cli_choice\" = 'custom' or (\"settings\".\"cli_choice\" in ('recommended', 'cli-defaults') and \"settings\".\"provider\" in ('claude-code', 'codex') and \"settings\".\"model\" = '' and \"settings\".\"effort\" is null)"
+        },
+        "settings_custom_cli_overrides": {
+          "name": "settings_custom_cli_overrides",
+          "value": "\"settings\".\"cli_choice\" <> 'custom' or \"settings\".\"provider\" not in ('claude-code', 'codex') or trim(\"settings\".\"model\") <> '' or nullif(trim(\"settings\".\"effort\"), '') is not null"
+        },
+        "settings_effort_provider": {
+          "name": "settings_effort_provider",
+          "value": "\"settings\".\"effort\" is null or \"settings\".\"provider\" in ('openrouter', 'anthropic', 'xai', 'claude-code', 'codex')"
+        },
         "settings_is_one_row": {
           "name": "settings_is_one_row",
           "value": "\"settings\".\"id\" = 1"
@@ -3072,6 +3233,92 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "tag_merge_proposals": {
+      "name": "tag_merge_proposals",
+      "columns": {
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_tag_id": {
+          "name": "from_tag_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "into_tag_id": {
+          "name": "into_tag_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "tag_merge_proposals_from": {
+          "name": "tag_merge_proposals_from",
+          "columns": ["from_tag_id"],
+          "isUnique": false
+        },
+        "tag_merge_proposals_into": {
+          "name": "tag_merge_proposals_into",
+          "columns": ["into_tag_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "tag_merge_proposals_from_tag_id_tags_id_fk": {
+          "name": "tag_merge_proposals_from_tag_id_tags_id_fk",
+          "tableFrom": "tag_merge_proposals",
+          "tableTo": "tags",
+          "columnsFrom": ["from_tag_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tag_merge_proposals_into_tag_id_tags_id_fk": {
+          "name": "tag_merge_proposals_into_tag_id_tags_id_fk",
+          "tableFrom": "tag_merge_proposals",
+          "tableTo": "tags",
+          "columnsFrom": ["into_tag_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tag_merge_proposals_proposal_id_kind_proposals_id_kind_fk": {
+          "name": "tag_merge_proposals_proposal_id_kind_proposals_id_kind_fk",
+          "tableFrom": "tag_merge_proposals",
+          "tableTo": "proposals",
+          "columnsFrom": ["proposal_id", "kind"],
+          "columnsTo": ["id", "kind"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "tag_merge_proposals_kind": {
+          "name": "tag_merge_proposals_kind",
+          "value": "\"tag_merge_proposals\".\"kind\" = 'tag-merge'"
+        },
+        "tag_merge_proposals_distinct": {
+          "name": "tag_merge_proposals_distinct",
+          "value": "\"tag_merge_proposals\".\"from_tag_id\" <> \"tag_merge_proposals\".\"into_tag_id\""
+        }
+      }
     },
     "tags": {
       "name": "tags",
@@ -3110,36 +3357,328 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "throttles": {
-      "name": "throttles",
+    "thread_comments": {
+      "name": "thread_comments",
       "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "generation": {
+          "name": "generation",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "depth": {
+          "name": "depth",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "author": {
+          "name": "author",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "eligible": {
+          "name": "eligible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kept": {
+          "name": "kept",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "thread_comments_id": {
+          "name": "thread_comments_id",
+          "columns": ["item_id", "generation", "id"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "thread_comments_item_id_source_items_id_source_fk": {
+          "name": "thread_comments_item_id_source_items_id_source_fk",
+          "tableFrom": "thread_comments",
+          "tableTo": "items",
+          "columnsFrom": ["item_id", "source"],
+          "columnsTo": ["id", "source"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "thread_comments_item_id_generation_position_pk": {
+          "columns": ["item_id", "generation", "position"],
+          "name": "thread_comments_item_id_generation_position_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "thread_comments_source_check": {
+          "name": "thread_comments_source_check",
+          "value": "\"thread_comments\".\"source\" in ('reddit', 'x')"
+        }
+      }
+    },
+    "threads": {
+      "name": "threads",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "generation": {
+          "name": "generation",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reported": {
+          "name": "reported",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "linked_url": {
+          "name": "linked_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "post_link": {
+          "name": "post_link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "follow_ups": {
+          "name": "follow_ups",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "follow_up_ids": {
+          "name": "follow_up_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "x_attribution": {
+          "name": "x_attribution",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "x_api_read": {
+          "name": "x_api_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "threads_item_id_source_items_id_source_fk": {
+          "name": "threads_item_id_source_items_id_source_fk",
+          "tableFrom": "threads",
+          "tableTo": "items",
+          "columnsFrom": ["item_id", "source"],
+          "columnsTo": ["id", "source"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "threads_item_id_generation_pk": {
+          "columns": ["item_id", "generation"],
+          "name": "threads_item_id_generation_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "threads_source_check": {
+          "name": "threads_source_check",
+          "value": "\"threads\".\"source\" in ('reddit', 'x')"
+        }
+      }
+    },
+    "threadsift_bot": {
+      "name": "threadsift_bot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
           "primaryKey": true,
           "notNull": true,
           "autoincrement": false
         },
-        "failures": {
-          "name": "failures",
+        "auto_install": {
+          "name": "auto_install",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
-        "locked_until": {
-          "name": "locked_until",
+        "skill_version": {
+          "name": "skill_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refused": {
+          "name": "refused",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reported_at": {
+          "name": "reported_at",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token_id": {
+          "name": "token_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "threadsift_bot_token_id_agent_tokens_id_fk": {
+          "name": "threadsift_bot_token_id_agent_tokens_id_fk",
+          "tableFrom": "threadsift_bot",
+          "tableTo": "agent_tokens",
+          "columnsFrom": ["token_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "threadsift_bot_is_one_row": {
+          "name": "threadsift_bot_is_one_row",
+          "value": "\"threadsift_bot\".\"id\" = 1"
+        },
+        "threadsift_bot_reported": {
+          "name": "threadsift_bot_reported",
+          "value": "(\"threadsift_bot\".\"version\" is null) = (\"threadsift_bot\".\"skill_version\" is null) and (\"threadsift_bot\".\"version\" is null) = (\"threadsift_bot\".\"reported_at\" is null) and (\"threadsift_bot\".\"version\" is not null or \"threadsift_bot\".\"refused\" is null)"
+        }
+      }
     },
     "topic_checks": {
       "name": "topic_checks",
@@ -3181,6 +3720,92 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "topic_merge_proposals": {
+      "name": "topic_merge_proposals",
+      "columns": {
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_topic_id": {
+          "name": "from_topic_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "into_topic_id": {
+          "name": "into_topic_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "topic_merge_proposals_from": {
+          "name": "topic_merge_proposals_from",
+          "columns": ["from_topic_id"],
+          "isUnique": false
+        },
+        "topic_merge_proposals_into": {
+          "name": "topic_merge_proposals_into",
+          "columns": ["into_topic_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "topic_merge_proposals_from_topic_id_topics_id_fk": {
+          "name": "topic_merge_proposals_from_topic_id_topics_id_fk",
+          "tableFrom": "topic_merge_proposals",
+          "tableTo": "topics",
+          "columnsFrom": ["from_topic_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "topic_merge_proposals_into_topic_id_topics_id_fk": {
+          "name": "topic_merge_proposals_into_topic_id_topics_id_fk",
+          "tableFrom": "topic_merge_proposals",
+          "tableTo": "topics",
+          "columnsFrom": ["into_topic_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "topic_merge_proposals_proposal_id_kind_proposals_id_kind_fk": {
+          "name": "topic_merge_proposals_proposal_id_kind_proposals_id_kind_fk",
+          "tableFrom": "topic_merge_proposals",
+          "tableTo": "proposals",
+          "columnsFrom": ["proposal_id", "kind"],
+          "columnsTo": ["id", "kind"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "topic_merge_proposals_kind": {
+          "name": "topic_merge_proposals_kind",
+          "value": "\"topic_merge_proposals\".\"kind\" = 'topic-merge'"
+        },
+        "topic_merge_proposals_distinct": {
+          "name": "topic_merge_proposals_distinct",
+          "value": "\"topic_merge_proposals\".\"from_topic_id\" <> \"topic_merge_proposals\".\"into_topic_id\""
+        }
+      }
     },
     "topic_pages": {
       "name": "topic_pages",
@@ -3281,6 +3906,503 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "vault_settings": {
+      "name": "vault_settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'github'"
+        },
+        "folder": {
+          "name": "folder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "repository": {
+          "name": "repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "branch": {
+          "name": "branch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sealed_token": {
+          "name": "sealed_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "generation": {
+          "name": "generation",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "rate_failures": {
+          "name": "rate_failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "scan_pending": {
+          "name": "scan_pending",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "wiki_pending": {
+          "name": "wiki_pending",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vault_settings_one_row": {
+          "name": "vault_settings_one_row",
+          "value": "\"vault_settings\".\"id\" = 1"
+        },
+        "vault_settings_target": {
+          "name": "vault_settings_target",
+          "value": "(\"vault_settings\".\"mode\" = 'github' and \"vault_settings\".\"repository\" is not null and \"vault_settings\".\"branch\" is not null and \"vault_settings\".\"sealed_token\" is not null and \"vault_settings\".\"folder\" is null)\n        or (\"vault_settings\".\"mode\" = 'folder' and \"vault_settings\".\"folder\" is not null and substr(\"vault_settings\".\"folder\", 1, 1) = '/' and \"vault_settings\".\"repository\" is null and \"vault_settings\".\"branch\" is null and \"vault_settings\".\"sealed_token\" is null)"
+        }
+      }
+    },
+    "x_api_item_spend": {
+      "name": "x_api_item_spend",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "micros": {
+          "name": "micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "x_api_item_spend_item_id_items_id_fk": {
+          "name": "x_api_item_spend_item_id_items_id_fk",
+          "tableFrom": "x_api_item_spend",
+          "tableTo": "items",
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "x_api_item_spend_item_id_day_pk": {
+          "columns": ["item_id", "day"],
+          "name": "x_api_item_spend_item_id_day_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "x_api_item_spend_micros": {
+          "name": "x_api_item_spend_micros",
+          "value": "\"x_api_item_spend\".\"micros\" >= 0"
+        }
+      }
+    },
+    "x_api_settings": {
+      "name": "x_api_settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sealed_token": {
+          "name": "sealed_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "item_limit_micros": {
+          "name": "item_limit_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1000000
+        },
+        "day_limit_micros": {
+          "name": "day_limit_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 3000000
+        },
+        "check_limit_micros": {
+          "name": "check_limit_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 5000000
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "x_api_settings_is_one_row": {
+          "name": "x_api_settings_is_one_row",
+          "value": "\"x_api_settings\".\"id\" = 1"
+        },
+        "x_api_settings_limits": {
+          "name": "x_api_settings_limits",
+          "value": "\"x_api_settings\".\"item_limit_micros\" > 0 and \"x_api_settings\".\"day_limit_micros\" >= \"x_api_settings\".\"item_limit_micros\""
+        }
+      }
+    },
+    "x_api_spend": {
+      "name": "x_api_spend",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "micros": {
+          "name": "micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "posts": {
+          "name": "posts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "users": {
+          "name": "users",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "x_posts": {
+          "name": "x_posts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "check_micros": {
+          "name": "check_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "x_api_spend_counts": {
+          "name": "x_api_spend_counts",
+          "value": "\"x_api_spend\".\"micros\" >= 0 and \"x_api_spend\".\"posts\" >= 0 and \"x_api_spend\".\"users\" >= 0"
+        }
+      }
+    },
+    "x_checks": {
+      "name": "x_checks",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trigger": {
+          "name": "trigger",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run": {
+          "name": "run",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "job_name": {
+          "name": "job_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "touched_at": {
+          "name": "touched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "slice": {
+          "name": "slice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'all'"
+        },
+        "bound": {
+          "name": "bound",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ids": {
+          "name": "ids",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "looked": {
+          "name": "looked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "removed": {
+          "name": "removed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "refreshed": {
+          "name": "refreshed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "reserved_micros": {
+          "name": "reserved_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "reserved_day": {
+          "name": "reserved_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "balance_micros": {
+          "name": "balance_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "x_checks_id": {
+          "name": "x_checks_id",
+          "value": "\"x_checks\".\"id\" in (1, 2)"
+        },
+        "x_checks_trigger": {
+          "name": "x_checks_trigger",
+          "value": "(\"x_checks\".\"trigger\" = 'manual') = (\"x_checks\".\"id\" = 2)"
+        },
+        "x_checks_job_name": {
+          "name": "x_checks_job_name",
+          "value": "(\"x_checks\".\"trigger\" = 'schedule') = (\"x_checks\".\"job_name\" is not null)"
+        },
+        "x_checks_state": {
+          "name": "x_checks_state",
+          "value": "\"x_checks\".\"state\" in ('claimed', 'running', 'done', 'failed')"
+        },
+        "x_checks_slice": {
+          "name": "x_checks_slice",
+          "value": "\"x_checks\".\"slice\" in ('all', 'old', 'recent') and (\"x_checks\".\"slice\" = 'all') = (\"x_checks\".\"bound\" is null)"
+        },
+        "x_checks_reason": {
+          "name": "x_checks_reason",
+          "value": "\"x_checks\".\"reason\" is null or \"x_checks\".\"reason\" in ('over-limit', 'timed-out', 'job-failed', 'job-conflict', 'upload-refused', 'upload-expired', 'download-expired', 'download-failed', 'result-unreadable', 'secret-missing', 'not-configured', 'api-key-rejected', 'api-not-enrolled', 'api-ip-blocked', 'api-out-of-credits', 'api-rate-limited', 'api-refused', 'api-unreachable', 'api-answer-refused')"
+        },
+        "x_checks_claimed": {
+          "name": "x_checks_claimed",
+          "value": "\"x_checks\".\"state\" <> 'claimed' or (\"x_checks\".\"trigger\" = 'schedule' and \"x_checks\".\"job_id\" is null and \"x_checks\".\"ended_at\" is null)"
+        },
+        "x_checks_running": {
+          "name": "x_checks_running",
+          "value": "\"x_checks\".\"state\" <> 'running' or (\"x_checks\".\"ended_at\" is null and (\"x_checks\".\"trigger\" = 'manual') = (\"x_checks\".\"job_id\" is null))"
+        },
+        "x_checks_ended": {
+          "name": "x_checks_ended",
+          "value": "(\"x_checks\".\"state\" in ('done', 'failed')) = (\"x_checks\".\"ended_at\" is not null)"
+        },
+        "x_checks_failed": {
+          "name": "x_checks_failed",
+          "value": "(\"x_checks\".\"state\" = 'failed') = (\"x_checks\".\"reason\" is not null)"
+        },
+        "x_checks_manual": {
+          "name": "x_checks_manual",
+          "value": "\"x_checks\".\"trigger\" = 'schedule' or (\"x_checks\".\"job_id\" is null and \"x_checks\".\"slice\" = 'all' and \"x_checks\".\"reserved_micros\" = 0)"
+        },
+        "x_checks_counts": {
+          "name": "x_checks_counts",
+          "value": "\"x_checks\".\"ids\" >= 0 and \"x_checks\".\"looked\" >= 0 and \"x_checks\".\"removed\" >= 0 and \"x_checks\".\"refreshed\" >= 0 and \"x_checks\".\"attempts\" >= 0 and \"x_checks\".\"reserved_micros\" >= 0"
+        },
+        "x_checks_reservation": {
+          "name": "x_checks_reservation",
+          "value": "\"x_checks\".\"reserved_micros\" = 0 or \"x_checks\".\"reserved_day\" is not null"
+        }
+      }
+    },
     "x_settings": {
       "name": "x_settings",
       "columns": {
@@ -3310,7 +4432,7 @@
         },
         "x_settings_reader": {
           "name": "x_settings_reader",
-          "value": "\"x_settings\".\"reader\" in ('auto', 'grok-bot', 'grok-cli')"
+          "value": "\"x_settings\".\"reader\" in ('auto', 'grok-bot', 'x-api')"
         }
       }
     },
