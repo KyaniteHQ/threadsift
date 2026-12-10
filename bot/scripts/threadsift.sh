@@ -45,9 +45,7 @@ route_of() {
   esac
 }
 
-lacks_scope() {
-  py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != "This agent token lacks the " + sys.argv[2] + " scope")' "$response" "$1" 2> /dev/null
-}
+refused_with() { py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != sys.argv[2])' "$response" "$1" 2> /dev/null; }
 
 word_of() {
   case "$command:$1" in
@@ -57,8 +55,10 @@ word_of() {
     bookmarks-cursor:404) echo none ;;
     *:400) echo invalid ;;
     *:401) echo unauthorized ;;
-    check:403) if lacks_scope read; then echo ok; else echo forbidden; fi ;;
-    save:403) if lacks_scope delete; then echo saved-copy-kept; else echo forbidden; fi ;;
+    check:403) if refused_with "This agent token lacks the read scope"; then echo ok; else echo forbidden; fi ;;
+    topics:403|search:403|bookmarks-cursor:403) ! refused_with "This agent token lacks the read scope" || echo "this agent token lacks the read scope, which $command needs" >&2; echo forbidden ;;
+    update:403) ! refused_with "Only the agent token that Bot setup created reports the bot's install." || echo "only the agent token that Bot setup made reports the install" >&2; echo forbidden ;;
+    save:403) if refused_with "This agent token lacks the delete scope"; then echo saved-copy-kept; else echo forbidden; fi ;;
     *:403) echo forbidden ;;
     *:409) echo closed ;;
     *:413) echo too-large ;;
@@ -710,14 +710,6 @@ if wait "$!"; then status="$(< "$work/status")"; else status=000; fi
 
 word="$(word_of "$status")"
 
-if [[ "$word" == forbidden && "$credential" == agent ]]; then
-  if lacks_scope read; then
-    echo "this agent token lacks the read scope, which $command needs" >&2
-  elif [[ "$command" == update ]]; then
-    echo "only the agent token that Bot setup made reports the install" >&2
-  fi
-fi
-
 if [[ "$word" == invalid ]]; then
   if [[ -n "$folder" && -d "$folder" ]]; then stored_file "$response" "$folder/errors.txt"; else cat "$response" >&2; fi
 fi
@@ -915,15 +907,7 @@ followed() {
   esac
 }
 
-expected_of() {
-  py -c '
-import json, sys
-
-body = json.load(open(sys.argv[1]))
-expected = body["expected"]
-print(expected["tag"], expected["manifestSha256"], "on" if body["autoInstall"] else "off")
-' "$1" 2> /dev/null
-}
+expected_of() { py -c 'import json,sys; body = json.load(open(sys.argv[1])); expected = body["expected"]; print(expected["tag"], expected["manifestSha256"], "on" if body["autoInstall"] else "off")' "$1" 2> /dev/null; }
 
 if [[ "$command" == save && ( "$word" == ok || "$word" == duplicate ) ]]; then
   saved_id="$(py -c '

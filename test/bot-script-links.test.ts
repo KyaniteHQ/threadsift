@@ -74,6 +74,19 @@ describe("the script checks the connection, saves, searches and lists topics, an
     assert.equal(await run(["check"]), "ok");
     assert.equal(await run(["check"], world.env(world.address, "wrong")), "unauthorized");
     assert.equal(await run(["check"], world.env(world.address, addOnly)), "ok");
+    assert.equal(
+      await run(["search", link("query", "backup")], world.env(world.address, addOnly)),
+      "forbidden",
+    );
+
+    const { word: delimiter } = await world.folder.run(["mark"], {});
+    const refused = await world.folder.run(
+      ["topics", delimiter.slice("TS_".length)],
+      world.env(world.address, addOnly),
+    );
+
+    assert.equal(refused.word, "forbidden");
+    assert.match(refused.reasons, /lacks the read scope, which topics needs/u);
     assert.equal(await run(["check"], world.env("http://127.0.0.1:1")), "unreachable");
     assert.equal(await run(["check"], world.env(world.failingAddress)), "failed");
   });
