@@ -30,9 +30,9 @@ export function LoginScreen({
         <h1 className="auth-title">{LOGIN.heading}</h1>
         {notice === undefined ? null : <output>{notice}</output>}
         {needsKey ? (
-          <output id={resetNote} className="fld-help">
+          <p id={resetNote} className="fld-help" aria-live="polite" aria-atomic="true">
             <CodeText text={LOGIN.needsKey} />
-          </output>
+          </p>
         ) : null}
         <form className="stack" method="post" onSubmit={onSubmit}>
           <UsernameHint />

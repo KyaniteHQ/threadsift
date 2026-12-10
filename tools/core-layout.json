@@ -23,7 +23,6 @@
   ],
   "entries": {
     "access": [
-      "access-refusal.ts",
       "agent-token-budget.ts",
       "bearer.ts",
       "caller.ts",
