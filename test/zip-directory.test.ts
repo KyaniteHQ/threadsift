@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { joinedBytes } from "../src/core/contract/encoding.ts";
 import { RESTORE_DIRECTORY_LIMITS } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
 import { type ZipSource, entryBytes } from "../src/features/export/core/zip-read.ts";
@@ -104,7 +105,7 @@ describe("the zip reader lists a multibyte entry name and refuses input it canno
 });
 
 describe("the zip reader refuses a directory larger than the limit it is given", () => {
-  it("answers malformed for a directory of one entry read under a limit of 10 bytes or of 0 entries", async () => {
+  it("answers malformed for a directory of one entry read under a limit of 10 bytes or of 0 entries, and for a directory of 200 records under an end record of 1 after reading 2 chunks", async () => {
     const source = sourceOf(zipOfFiles([fileOf("root/a.txt")]));
 
     await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, bytes: 10 }), {
@@ -113,5 +114,37 @@ describe("the zip reader refuses a directory larger than the limit it is given",
     await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, entries: 0 }), {
       fault: "malformed",
     });
+
+    const packed = packFiles(
+      Array.from({ length: 200 }, (_, at) => fileOf(`root/${String(at)}`)),
+      { offset: 0, dos: ZIP_DOS },
+    );
+    const zip = joinedBytes([
+      packed.data,
+      packed.directory,
+      endOfArchive({
+        entries: 1,
+        directoryOffset: packed.data.length,
+        directorySize: packed.directory.length,
+      }),
+    ]);
+    let directoryChunks = 0;
+    const chunked: ZipSource = {
+      size: zip.length,
+      read: async function* read(offset, length) {
+        function* chunks() {
+          for (let at = offset; at < offset + length; at += 64) {
+            if (offset === packed.data.length) directoryChunks += 1;
+
+            yield zip.subarray(at, Math.min(at + 64, offset + length));
+          }
+        }
+
+        yield* await Promise.resolve(chunks());
+      },
+    };
+
+    await assert.rejects(readDirectory(chunked, RESTORE_DIRECTORY_LIMITS), { fault: "malformed" });
+    assert.equal(directoryChunks, 2);
   });
 });
