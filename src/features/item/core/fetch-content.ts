@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
+import { withoutImageAttempts } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
@@ -52,13 +53,17 @@ async function storedThread(db: Database, itemId: number) {
   return { nodes, linkedUrl: header?.linkedUrl ?? null };
 }
 
+function stableText(text: string | null): string | null {
+  return text === null ? null : withoutImageAttempts(text);
+}
+
 async function holdsFetched(ports: JobPorts, itemId: number, fresh: Fresh): Promise<boolean> {
   const [storedText, stored] = await Promise.all([
     storedPostText(ports, itemId),
     storedThread(ports.db, itemId),
   ]);
 
-  if (storedText !== fresh.postText) return false;
+  if (stableText(storedText) !== stableText(fresh.postText)) return false;
 
   const nodes = fresh.thread?.nodes ?? [];
 
