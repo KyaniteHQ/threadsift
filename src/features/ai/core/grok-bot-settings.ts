@@ -8,6 +8,7 @@ import {
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { replacedBotWrites } from "./bot-task-rows.ts";
 
 export type GrokBotPorts = Pick<Ports, "db" | "secrets">;
 
@@ -92,18 +93,24 @@ export async function saveGrokBot(
       : { kind: "key-needed" };
   }
 
+  const now = Date.now();
+
   const row = {
     id: 1,
     webhookUrl,
     sealedKey: await secrets.seal(input.key),
-    updatedAt: Date.now(),
+    updatedAt: now,
   };
+
+  const replaced =
+    opened !== null && (opened.row.webhookUrl !== webhookUrl || opened.key !== input.key);
 
   const written = await guardedBatch(ports.db, unchangedSince(ports, opened), [
     ports.db
       .insert(grokBotSettings)
       .values(row)
       .onConflictDoUpdate({ target: grokBotSettings.id, set: row }),
+    ...(replaced ? replacedBotWrites(ports.db, now) : []),
   ]);
 
   if (written) return { kind: "saved", view: await readGrokBot(ports) };
@@ -114,9 +121,18 @@ export async function saveGrokBot(
 export async function removeGrokBot(
   ports: Readonly<GrokBotPorts>,
 ): Promise<{ readonly kind: "removed"; readonly view: GrokBotView } | { readonly kind: "in-use" }> {
-  await ports.db
-    .delete(grokBotSettings)
-    .where(and(eq(grokBotSettings.id, 1), eq(grokBotSettings.useAsProvider, false)));
+  const idle = and(eq(grokBotSettings.id, 1), eq(grokBotSettings.useAsProvider, false));
+
+  await guardedBatch(
+    ports.db,
+    exists(
+      ports.db
+        .select({ one: sql`1` })
+        .from(grokBotSettings)
+        .where(idle),
+    ),
+    [ports.db.delete(grokBotSettings).where(idle), ...replacedBotWrites(ports.db, Date.now())],
+  );
 
   const [kept] = await ports.db
     .select({ id: grokBotSettings.id })

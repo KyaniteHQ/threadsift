@@ -93,6 +93,7 @@ The Grok CLI is not a Provider. The container uses it only as an X fetcher under
 ### The send and the states
 
 - **The send.** The webhook body carries no library text, no instructions and no address to call back, so a fetched page cannot send the callback credential elsewhere. Delivery is at-least-once, so a retried send after a lost answer can wake the routine twice, and the first run's callback then finds a failed task (409).
+- **A replaced bot.** A Save that changes the address or the key, and Remove, fail every running task as `abandoned` and make the jobs that wait for them due, the X link tasks and the release verification included. A task's callback credential is otherwise valid until its deadline, so the party at the old address could still read the task and answer it. A Save that changes neither leaves the tasks running.
 - **One task per call.** Sending several tasks in one webhook call is not built, because it would change the task lifecycle that every kind shares. The bot of the live Worker used about 0.77 M tokens per task (estimate: 94 M tokens over 122 tasks, chat turns included).
 - **Guards per kind.** Only model executors run the Digest's catalog check. On the bot a refusal would send the task again and cost another bot run, so a Digest that names a new spelling adds a near-duplicate, and the weekly check can suggest merging the pair.
 - **Schema dialect.** The `schema` in the payload is JSON Schema 2020-12. Which dialect the bot accepts is unverified.
