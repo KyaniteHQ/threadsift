@@ -83,7 +83,7 @@ export class GrokAccess {
 
     switch (decision) {
       case "allowed":
-        return listed ? null : this.listed(binary, signal);
+        return listed ? null : this.listTools(binary, signal);
       case "refused":
         return SURFACE_REFUSAL;
       case "preflight":
@@ -104,7 +104,7 @@ export class GrokAccess {
     this.proof = binary === null ? UNPROVEN : { kind: "proven", binary };
   }
 
-  private async listed(
+  private async listTools(
     binary: Readonly<BinaryIdentity>,
     signal: AbortSignal,
   ): Promise<Refused | null> {
