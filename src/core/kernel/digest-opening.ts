@@ -1,4 +1,5 @@
 import {
+  type SQL,
   type SQLWrapper,
   and,
   asc,
@@ -16,7 +17,7 @@ import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { Database } from "./database.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
-import { hasDigest, lacksUsableDigest } from "./digest-stored.ts";
+import { digestStillOwed, hasDigest } from "./digest-stored.ts";
 import { NOT_FAILED } from "./item-status.ts";
 import { hasOpenJob, opening } from "./job-rows.ts";
 import { wokenBotWaits } from "./job-waiting.ts";
@@ -52,6 +53,10 @@ export function owedDigest(db: Database, job: Readonly<Pick<JobRow, "itemId" | "
   });
 }
 
+export function digestCurrent(): SQL {
+  return and(not(digestStillOwed()), isNull(items.pendingDigest)) ?? sql`0`;
+}
+
 export function digestAfterFetch(
   db: Database,
   job: Readonly<{
@@ -63,9 +68,7 @@ export function digestAfterFetch(
   const configured = or(isNotNull(items.pendingDigest), providerSet()) ?? sql`0`;
   const now = Date.now();
 
-  const worthDigesting = job.unchanged
-    ? (or(lacksUsableDigest(), isNotNull(items.pendingDigest)) ?? sql`0`)
-    : sql`1`;
+  const worthDigesting = job.unchanged ? not(digestCurrent()) : sql`1`;
 
   return [
     db
@@ -82,7 +85,7 @@ export function digestAfterFetch(
       db,
       job.itemId,
       sql<DigestFailure>`case when ${hasDigestSource()} then 'provider-unset' else 'text-empty' end`,
-      or(sql`not (${configured})`, not(hasDigestSource())) ?? sql`0`,
+      or(and(sql`not (${configured})`, worthDigesting), not(hasDigestSource())) ?? sql`0`,
     ),
   ];
 }

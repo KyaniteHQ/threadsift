@@ -159,6 +159,51 @@ export function digestCoversThread(itemId: number | Readonly<SQLWrapper>): SQL {
   return sql`exists (${publishedGeneration(itemId)})`;
 }
 
+export function digestReusedWrites(
+  db: Database,
+  owner: Readonly<Owner>,
+  digestCurrent: Readonly<SQLWrapper>,
+): readonly BatchItem<"sqlite">[] {
+  const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and ${digestCurrent} and (select ${digests.generation} from ${digests} where ${digests.itemId} = ${items.id}) = ${items.generation} - 1)`;
+  const published = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${owner.id} and ${digests.generation} = (${owner.generation}))`;
+  const kept = sql`coalesce((select earlier.kept from ${threadComments} as earlier where earlier.item_id = ${threadComments.itemId} and earlier.id = ${threadComments.id} and earlier.generation = ${threadComments.generation} - 1), 0)`;
+
+  return [
+    db
+      .update(threadComments)
+      .set({ kept: sql<boolean>`${kept}` })
+      .where(
+        and(
+          eq(threadComments.itemId, owner.id),
+          sql`${threadComments.generation} = (${owner.generation})`,
+          reused,
+        ),
+      ),
+    db
+      .update(digests)
+      .set({ generation: sql<number>`(${owner.generation})` })
+      .where(and(eq(digests.itemId, owner.id), reused)),
+    db
+      .delete(threadComments)
+      .where(
+        and(
+          eq(threadComments.itemId, owner.id),
+          sql`${threadComments.generation} <> (${owner.generation})`,
+          published,
+        ),
+      ),
+    db
+      .delete(threads)
+      .where(
+        and(
+          eq(threads.itemId, owner.id),
+          sql`${threads.generation} <> (${owner.generation})`,
+          published,
+        ),
+      ),
+  ];
+}
+
 export function readGeneration(itemId: number | Readonly<SQLWrapper>) {
   const published = publishedGeneration(itemId);
   const stored = sql`select max(${threads.generation}) from ${threads} where ${threads.itemId} = ${itemId}`;

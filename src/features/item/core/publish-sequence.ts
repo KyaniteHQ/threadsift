@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestAfterFetch } from "../../../core/kernel/digest-opening.ts";
+import { digestAfterFetch, digestCurrent } from "../../../core/kernel/digest-opening.ts";
 import type {
   AnchoredOutcome,
   JobFiles,
@@ -11,7 +11,7 @@ import type {
 import { type ItemRow, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import type { Owner } from "../../thread/core/thread-store.ts";
+import { type Owner, digestReusedWrites } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
@@ -66,6 +66,7 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
       ...afterParts,
+      ...(unchanged ? digestReusedWrites(db, owner, digestCurrent()) : []),
       ...(replaces ? digestAfterFetch(db, { itemId: owner.id, address, unchanged }) : []),
       ...(fields.fetch === "ok" ? STALE.itemChanged(db, where) : []),
     ],

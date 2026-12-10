@@ -66,7 +66,7 @@ export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
 }
 
-export function lacksUsableDigest(): SQL {
+export function digestStillOwed(): SQL {
   return or(not(hasDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
 }
 
