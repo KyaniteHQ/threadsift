@@ -17,7 +17,8 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
-import { derivedWrites, topicOfItem } from "./x-derived-withdraw.ts";
+import { departingOverview } from "../../wiki/core/topic-departure.ts";
+import { derivedWrites } from "./x-derived-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -26,8 +27,6 @@ export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 export type After = "absent" | "refresh";
 
 const CONTENT_PARTS: readonly SearchPartKind[] = ["title", "post-text", "comment", "highlight"];
-
-const FIRST_OPENED = 1;
 
 function contentWrites(db: Database, itemId: number): readonly BatchItem<"sqlite">[] {
   return [
@@ -76,7 +75,10 @@ export async function withdrawnPost(
   now: number,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const row = await topicOfItem(db, itemId);
+  const [row] = await db
+    .select({ address: items.originalUrl, normalizedUrl: items.normalizedUrl })
+    .from(items)
+    .where(eq(items.id, itemId));
 
   if (row === undefined) return "withdrawn";
 
@@ -92,8 +94,10 @@ export async function withdrawnPost(
           }),
         ]
       : [];
+  const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
-    ...derivedWrites(db, itemId, row.topicId, now),
+    ...departure,
+    ...derivedWrites(db, itemId, now),
     ...contentWrites(db, itemId),
     clearedItem(db, itemId, after),
     ...refetch,
@@ -103,7 +107,7 @@ export async function withdrawnPost(
   if (results === null) return "held";
 
   await enqueueRows(ports, [
-    ...openedRows(results, FIRST_OPENED, 1),
+    ...openedRows(results, departure.length - 1, 1),
     ...openedRows(results, writes.length - 1, refetch.length === 0 ? 0 : 1),
   ]);
   await deletedFilesQuietly(ports, itemId);

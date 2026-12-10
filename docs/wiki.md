@@ -16,6 +16,8 @@
 
 When an overview job gives up and no AI task has its id, the failure marker goes to the Topic the job names. A job can give up at its claim, before any attempt.
 
+`departingOverview` clears the stored text before a Provider can replace it, so the Topic page and the next Vault mirror write cannot keep lines about an Item that left. The revision advances so an answer prepared against the old overview cannot restore it.
+
 ## Related Items
 
 A pick shows only on the Item that made it. Showing it in both directions would need a ranking and a reason policy to keep the cap of 5.

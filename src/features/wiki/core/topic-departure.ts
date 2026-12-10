@@ -31,11 +31,14 @@ export function departingOverview(db: Database, itemId: number, nextTopic: SQL) 
   const topic = topicOf(itemId);
   const leaving = sql`${topic} is not ${nextTopic}`;
   const remaining = overviewOwner(topic, sql`member.id <> ${itemId}`);
+  const pageLeft = and(eq(topicPages.topicId, topic), leaving);
 
   return [
+    db.delete(topicPages).where(and(pageLeft, sql`${remaining} is null`)),
     db
-      .delete(topicPages)
-      .where(and(eq(topicPages.topicId, topic), leaving, sql`${remaining} is null`)),
+      .update(topicPages)
+      .set({ overview: null, revision: sql`${topicPages.revision} + 1` })
+      .where(and(pageLeft, isNotNull(topicPages.overview))),
     openingOverview(
       db,
       remaining,
