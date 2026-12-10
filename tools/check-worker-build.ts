@@ -1,7 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempDisposableSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
+import { createTestHarness } from "wrangler";
 import { z } from "zod";
 
 const LIMIT_MIB = 64;
@@ -12,30 +20,17 @@ const BUNDLE = `${OUTPUT_DIR}/worker.bundle`;
 const BYTES_PER_UNIT = { B: 1, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3 };
 const BYTES_PER_MIB = 1024 ** 2;
 const TOTAL_UPLOAD = /Total Upload: (?<amount>\d+(?:\.\d+)?) (?<unit>B|KiB|MiB|GiB)/u;
-const ACTIVE_STARTUP = /\bActive: (?<milliseconds>\d+(?:\.\d+)?) ms \(including /u;
+const IMPORT_PATH = "/import";
 
 const UploadSchema = z.object({
   amount: z.coerce.number(),
   unit: z.enum(["B", "KiB", "MiB", "GiB"]),
 });
 
-const ProfileSchema = z.object({
-  startTime: z.number(),
-  endTime: z.number(),
-  nodes: z
-    .array(
-      z.object({
-        id: z.int(),
-        callFrame: z.object({
-          functionName: z.string(),
-          scriptId: z.string(),
-          url: z.string(),
-          lineNumber: z.int(),
-          columnNumber: z.int(),
-        }),
-      }),
-    )
-    .nonempty(),
+const MetadataSchema = z.object({
+  main_module: z.string(),
+  compatibility_date: z.string(),
+  compatibility_flags: z.array(z.string()).readonly(),
 });
 
 function wrangler(args: ReadonlyArray<string>) {
@@ -78,42 +73,113 @@ function sizeCheck(): string | null {
   return mebibytes > LIMIT_MIB ? "Worker bundle exceeds its size limit" : null;
 }
 
-function profileFailure(path: string): string | null {
-  try {
-    const profile = ProfileSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+async function unpackBundle(directory: string) {
+  const bytes = readFileSync(BUNDLE);
+  const boundary = bytes.subarray(2, bytes.indexOf("\n")).toString().trim();
+  const parts = await new Response(bytes, {
+    headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+  }).formData();
+  const metadata = MetadataSchema.parse(JSON.parse(z.string().parse(parts.get("metadata"))));
 
-    return profile.success ? null : `Invalid CPU profile: ${path}`;
-  } catch (error) {
-    return `Cannot read CPU profile ${path}: ${error instanceof Error ? error.message : String(error)}`;
+  await Promise.all(
+    [...parts].map(async ([name, part]) => {
+      if (!(part instanceof Blob)) return;
+
+      const path = join(directory, name);
+
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, await part.bytes());
+    }),
+  );
+
+  return metadata;
+}
+
+function runtimeCpuMs(): number {
+  const children = readdirSync("/proc/self/task").flatMap((thread) =>
+    readFileSync(`/proc/self/task/${thread}/children`, "utf8").split(" ").filter(Boolean),
+  );
+  const nanoseconds = children
+    .filter((child) => readFileSync(`/proc/${child}/comm`, "utf8") === "workerd\n")
+    .flatMap((child) =>
+      readdirSync(`/proc/${child}/task`).map((thread) =>
+        Number(readFileSync(`/proc/${child}/task/${thread}/schedstat`, "utf8").split(" ")[0]),
+      ),
+    )
+    .reduce((sum, thread) => sum + thread, 0);
+
+  return nanoseconds / 1_000_000;
+}
+
+async function importCpuMs(
+  directory: string,
+  probe: string,
+  metadata: Readonly<z.infer<typeof MetadataSchema>>,
+): Promise<number> {
+  const server = createTestHarness({
+    workers: [
+      {
+        config: {
+          name: "startup-probe",
+          main: probe,
+          base_dir: directory,
+          compatibility_date: metadata.compatibility_date,
+          compatibility_flags: [...metadata.compatibility_flags],
+          no_bundle: true,
+          send_metrics: false,
+          find_additional_modules: true,
+          rules: [{ type: "ESModule", globs: ["**/*.mjs", "**/*.js"] }],
+        },
+      },
+    ],
+  });
+  const request = async (path: string) => {
+    const response = await server.fetch(path);
+    const body = await response.text();
+
+    if (!response.ok) throw new Error(`The startup probe answered ${response.status}: ${body}`);
+  };
+
+  try {
+    await server.listen();
+    await request("/");
+
+    const before = runtimeCpuMs();
+
+    await request(IMPORT_PATH);
+
+    return runtimeCpuMs() - before;
+  } finally {
+    await server.close();
   }
 }
 
-function startupCheck(): string | null {
-  const directory = mkdtempSync(`${OUTPUT_DIR}/startup-`);
+async function startupCheck(): Promise<string | null> {
+  using folder = mkdtempDisposableSync(`${OUTPUT_DIR}/startup-`);
+  const directory = resolve(folder.path);
+  const metadata = await unpackBundle(directory);
+  const probe = join(directory, "startup-probe.mjs");
+
+  writeFileSync(
+    probe,
+    `export default {
+  async fetch(request) {
+    if (new URL(request.url).pathname === "${IMPORT_PATH}") await import("./${metadata.main_module}");
+    return new Response("ok");
+  },
+};
+`,
+  );
+
   const times: Array<number> = [];
 
   for (let run = 1; run <= STARTUP_RUNS; run += 1) {
-    const profile = `${directory}/${run}.cpuprofile`;
-    const { output, failure } = wrangler([
-      "check",
-      "startup",
-      "--worker",
-      BUNDLE,
-      "--outfile",
-      profile,
-    ]);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Runs side by side would count each other's CPU.
+    const milliseconds = await importCpuMs(directory, probe, metadata);
 
-    if (failure !== null) return failure;
+    if (milliseconds <= 0) return "Worker startup measured no CPU time in workerd";
 
-    const milliseconds = ACTIVE_STARTUP.exec(output)?.groups?.["milliseconds"];
-
-    if (milliseconds === undefined) return `${output}\nwrangler printed no Active startup time`;
-
-    const invalid = profileFailure(profile);
-
-    if (invalid !== null) return invalid;
-
-    times.push(Number(milliseconds));
+    times.push(milliseconds);
   }
 
   const median = times.toSorted((first, second) => first - second).at(Math.floor(times.length / 2));
@@ -121,13 +187,15 @@ function startupCheck(): string | null {
   if (median === undefined) return "Worker startup produced no measurements";
 
   process.stdout.write(
-    `Worker startup: ${times.join(", ")} ms active. Median ${median} ms, limit ${STARTUP_LIMIT_MS} ms\n`,
+    `Worker startup: ${times.map((time) => time.toFixed(1)).join(", ")} ms of CPU. Median ${median.toFixed(1)} ms, limit ${STARTUP_LIMIT_MS} ms\n`,
   );
 
-  return median > STARTUP_LIMIT_MS ? "Worker startup exceeds its time limit" : null;
+  return median > STARTUP_LIMIT_MS
+    ? `Worker startup exceeds its time limit. Profile it with: pnpm exec wrangler check startup --worker ${BUNDLE}`
+    : null;
 }
 
-const failure = sizeCheck() ?? startupCheck();
+const failure = sizeCheck() ?? (await startupCheck());
 
 if (failure !== null) {
   process.stderr.write(`${failure}\n`);
