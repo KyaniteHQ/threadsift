@@ -2,8 +2,9 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 import { withoutImageAttempts } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
 import { storeMedia } from "../../media/core/store-media.ts";
@@ -57,13 +58,23 @@ function stableText(text: string | null): string | null {
   return text === null ? null : withoutImageAttempts(text);
 }
 
+async function digestReadsOrIsAbsent(db: Database, itemId: number): Promise<boolean> {
+  const [stored] = await db
+    .select({ digest: digests.digest })
+    .from(digests)
+    .where(eq(digests.itemId, itemId));
+
+  return stored === undefined || isReadableDigest(readStoredDigest(stored.digest));
+}
+
 async function holdsFetched(ports: JobPorts, itemId: number, fresh: Fresh): Promise<boolean> {
-  const [storedText, stored] = await Promise.all([
+  const [storedText, stored, digestReads] = await Promise.all([
     storedPostText(ports, itemId),
     storedThread(ports.db, itemId),
+    digestReadsOrIsAbsent(ports.db, itemId),
   ]);
 
-  if (stableText(storedText) !== stableText(fresh.postText)) return false;
+  if (!digestReads || stableText(storedText) !== stableText(fresh.postText)) return false;
 
   const nodes = fresh.thread?.nodes ?? [];
 
