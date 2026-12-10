@@ -1,8 +1,8 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
-import { FieldVoiceContext } from "./field-voice-context.ts";
+import { useAnnounceWhile } from "./field-voice-context.ts";
 import { replaceResetCode, savedResetCode } from "./reset-code-memory.ts";
 import { configuredFailureText } from "./reset-messages.ts";
 import { resetWhenSaved } from "./reset-retry.ts";
@@ -88,14 +88,11 @@ function useRun(
 }
 
 export function useConfiguredReset(way: ConfigHome, issued: (ownerKey: string) => void) {
-  const announce = useContext(FieldVoiceContext)?.announce;
   const { toggle, ...source } = useSource();
   const [attempt, setAttempt] = useState<ConfiguredAttempt>(IDLE);
   const submission = useRun(way, issued, source, setAttempt);
 
-  useEffect(() => {
-    if (attempt.kind === "waiting") announce?.(RESET.secretWaiting);
-  }, [announce, attempt.kind]);
+  useAnnounceWhile(attempt.kind === "waiting", RESET.secretWaiting);
 
   const toggleOwn = useCallback(() => {
     toggle();

@@ -72,8 +72,8 @@ export function logIn(key: string): Promise<SessionAttempt> {
   return postAccess("/api/login", { key }, sessionAnswer);
 }
 
-export function activateOwnerKey(key: string): Promise<SessionAttempt> {
-  return postAccess("/api/owner-key/activate", { key }, sessionAnswer);
+export function activateOwnerKey(key: string, signal?: AbortSignal): Promise<SessionAttempt> {
+  return postAccess("/api/owner-key/activate", { key }, sessionAnswer, false, signal);
 }
 
 export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {

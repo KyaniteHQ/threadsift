@@ -42,6 +42,7 @@ export function ResetScreen({ way, signedIn }: Readonly<{ way: ResetWay; signedI
           className="auth-title"
           label={RESET.done}
           done={done}
+          patient={way === "secret"}
         />
       )}
     </AuthShell>
