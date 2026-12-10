@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
 import {

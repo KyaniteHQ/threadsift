@@ -88,7 +88,7 @@ const QUOTE_ID = "1000000000000000100";
 export const QUOTED_BLOCK = `\n\n> [@carol \u00B7 2026-03-04 08:00 UTC](https://x.com/carol/status/${QUOTE_ID})\n>\n> q`;
 
 export const CUT_CASES = [
-  { name: "ASCII", text: "a".repeat(999_999), root: "a".repeat(ROOM) },
+  { name: "ASCII characters", text: "a".repeat(999_999), root: "a".repeat(ROOM) },
   {
     name: "3-byte characters",
     text: "\u20AC".repeat(333_333),

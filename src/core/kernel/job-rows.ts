@@ -24,7 +24,7 @@ import { guardedWrites, unlessRefused } from "./guards.ts";
 import type { JobPorts } from "./job-outcome.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { literal } from "./schema-checks.ts";
-import { type JobRow, exportRuns, items, jobs, restoreRuns } from "./schema.ts";
+import { type JobRow, type exportRuns, items, jobs, type restoreRuns } from "./schema.ts";
 
 interface AttemptColumns {
   readonly itemId: SQLWrapper;

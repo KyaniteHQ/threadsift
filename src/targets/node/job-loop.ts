@@ -13,8 +13,8 @@ const LOOP_POLL_MS = 5000;
 const TICK_MS = 60_000;
 const STOP_WAIT_MS = HOP_DEADLINE_MS + 1000;
 
-function reportFailure(what: string, error: Readonly<Error>): void {
-  logFailure("job-loop-failed", { what }, error);
+function reportFailure(what: string, cause: unknown): void {
+  logFailure("job-loop-failed", { what }, cause);
 }
 
 export class JobLoop {
@@ -109,8 +109,8 @@ export class JobLoop {
     this.draining = true;
     this.track(() =>
       this.startJobs(this.ports())
-        .catch((error: Readonly<Error>) => {
-          reportFailure("The job loop could not read the next job", error);
+        .catch((cause: unknown) => {
+          reportFailure("The job loop could not read the next job", cause);
         })
         .finally(() => {
           this.draining = false;
@@ -129,8 +129,8 @@ export class JobLoop {
     const check = ports.config.demoMode ? demoTick : tick;
     this.track(() =>
       check(ports)
-        .catch((error: Readonly<Error>) => {
-          reportFailure("The minute tick failed", error);
+        .catch((cause: unknown) => {
+          reportFailure("The minute tick failed", cause);
         })
         .finally(() => {
           this.ticking = false;
@@ -146,8 +146,8 @@ export class JobLoop {
     if (job === null) return;
 
     const run = executeClaimed(ports, job)
-      .catch((error: Readonly<Error>) => {
-        reportFailure(`Job ${job.id} could not be finished`, error);
+      .catch((cause: unknown) => {
+        reportFailure(`Job ${job.id} could not be finished`, cause);
       })
       .finally(() => {
         this.runs.delete(run);

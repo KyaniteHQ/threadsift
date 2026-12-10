@@ -23,7 +23,7 @@ export function SwapButton({
 }>) {
   return (
     <button
-      type={type}
+      type={type === "button" ? "button" : "submit"}
       className={secondary ? "btn swap" : "btn btn-acc swap"}
       onClick={onClick}
       aria-disabled={busy || blocked ? true : undefined}

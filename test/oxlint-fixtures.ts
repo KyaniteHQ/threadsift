@@ -34,7 +34,12 @@ export const FIXTURES = {
   "src/core/misplaced/stray.ts": "export const stray = 1;\n",
   "web/src/to-http.ts": 'import type { App } from "../../src/http/app.ts";\nexport type { App };\n',
   "web/src/to-contract.ts":
-    'import type { Shape } from "../../src/core/contract/shape.ts";\nexport type { Shape };\n',
+    'import type { Answer } from "../../src/core/contract/answer.ts";\nexport type { Answer };\n',
+  "src/core/kernel/runtime-typeof.ts":
+    'export const isText = (value: string | number): boolean => typeof value === "string";\n',
+  "src/core/kernel/unknown-parameter.ts":
+    "export const keep = (input: unknown): string => String(input);\n",
+  "src/core/kernel/shape-name.ts": "export const rowShape = 1;\n",
   "extension/lib/alias-to-kernel.ts":
     'import { clock } from "@/../src/core/kernel/clock.ts";\nexport { clock };\n',
   "extension/lib/alias-to-contract.ts":

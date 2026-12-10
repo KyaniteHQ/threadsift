@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 import { utf8Length } from "./encoding.ts";
-import {
-  type BindingProvider,
-  type CliProvider,
+import type {
+  BindingProvider,
+  CliProvider,
   CliPreferenceSchema,
-  type HttpProvider,
+  HttpProvider,
 } from "./provider-families.ts";
 
 export const CliRecommendationSchema = z

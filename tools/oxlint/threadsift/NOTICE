@@ -1,3 +1,10 @@
+The files below are adapted from anti-slop (https://github.com/dmmulroy/anti-slop), commit 13909c9e07590f5a85d93c62712259fe14a883f7, and are used under its MIT License, quoted after the list.
+
+- rules/no-runtime-typeof.ts
+- rules/no-unknown-parameters.ts
+- rules/no-shape-in-symbol-names.ts
+- shared/function-parameters.ts
+
 MIT License
 
 Copyright (c) 2026 Dillon Mulroy

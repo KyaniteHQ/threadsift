@@ -1,4 +1,7 @@
+import cloudflare from "@cloudflare/oxlint-config";
 import { defineConfig, type DummyRuleMap } from "oxlint";
+
+import { PRESET_OVERRIDES, PRESET_RULES } from "./tools/oxlint/preset-adjustments.ts";
 
 const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", "require"].map(
   (name) => ({
@@ -60,6 +63,7 @@ const WEB_FETCH = {
 };
 
 export default defineConfig({
+  extends: [cloudflare],
   plugins: [
     "eslint",
     "typescript",
@@ -78,12 +82,13 @@ export default defineConfig({
     perf: "error",
     pedantic: "error",
   },
-  jsPlugins: [
-    { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
-    { name: "threadsift", specifier: "./tools/oxlint/threadsift/index.ts" },
-  ],
+  jsPlugins: [{ name: "threadsift", specifier: "./tools/oxlint/threadsift/index.ts" }],
   rules: {
+    ...PRESET_RULES,
     "threadsift/no-comments": "error",
+    "threadsift/no-runtime-typeof": "error",
+    "threadsift/no-shape-in-symbol-names": "error",
+    "threadsift/no-unknown-parameters": "error",
     "threadsift/layer-imports": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
@@ -179,23 +184,9 @@ export default defineConfig({
     "typescript/no-import-type-side-effects": "error",
     "import/extensions": ["error", "always", { ignorePackages: true }],
     "import/no-unassigned-import": ["error", { allow: ["**/*.css", "**/zod-jitless.ts"] }],
-
-    "anti-slop/no-array-filter-map": "error",
-    "anti-slop/no-reduce-accumulator-copy": "error",
-    "anti-slop/no-conditional-empty-object-spread": "error",
-    "anti-slop/no-known-value-widening": "error",
-    "anti-slop/no-module-mocking": "error",
-    "anti-slop/no-object-parameters": "error",
-    "anti-slop/no-reflect-apply": "error",
-    "anti-slop/no-reflect-get": "error",
-    "anti-slop/no-runtime-typeof": "error",
-    "anti-slop/no-shape-in-symbol-names": "error",
-    "anti-slop/no-unknown-parameters": "error",
-    "anti-slop/no-unknown-returns": "error",
-    "anti-slop/no-unknown-type-aliases": "error",
-    "anti-slop/no-unsafe-dictionary-type": "error",
   },
   overrides: [
+    ...PRESET_OVERRIDES,
     {
       files: ["web/src/PasteCard.tsx", "web/src/Tags.tsx"],
       rules: { "jsx-a11y/prefer-tag-over-role": "off" },
@@ -236,7 +227,7 @@ export default defineConfig({
       rules: { "import/max-dependencies": ["error", { max: 14, ignoreTypeImports: true }] },
     },
     {
-      files: ["src/http/routes.ts"],
+      files: ["src/http/routes.ts", "tools/oxlint/threadsift/index.ts"],
       rules: { "import/max-dependencies": "off" },
     },
     {
@@ -286,8 +277,8 @@ export default defineConfig({
     },
   ],
   ignorePatterns: [
+    ...cloudflare.ignorePatterns,
     "design/prototype/**",
-    "tools/oxlint/anti-slop/**",
     ".claude/**",
     ".agents/skills/impeccable/**",
   ],

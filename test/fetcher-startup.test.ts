@@ -36,7 +36,7 @@ const REFUSED = [
 const refusal = async (list: string): Promise<string> => {
   const outcome = await Instance.start({ fetchers: list }).then(
     (instance) => instance,
-    (error: Error) => error,
+    (cause: unknown) => cause,
   );
 
   if (outcome instanceof Instance) {
@@ -44,6 +44,8 @@ const refusal = async (list: string): Promise<string> => {
 
     return "the start was not refused";
   }
+
+  assert.ok(outcome instanceof Error);
 
   return outcome.message;
 };

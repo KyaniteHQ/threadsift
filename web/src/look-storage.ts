@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook, LookRecord, type LookValues } from "../../src/core/contract/look-contract.ts";
+import { changeStorage } from "./storage-change.ts";
 
 export function cachedValues(text: string | null) {
   try {
@@ -19,9 +20,9 @@ export function readCache(): string | null {
 
 export function cacheChoices(values: Readonly<Record<string, string>>) {
   if (Object.keys(values).length === 0) return;
-  try {
+  changeStorage(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cachedValues(readCache()), ...values }));
-  } catch {}
+  });
 }
 
 export function pendingLookPrefix(database: string): string {

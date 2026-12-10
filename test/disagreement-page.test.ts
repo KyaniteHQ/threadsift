@@ -60,7 +60,7 @@ describe("disagreement rows beside the other kinds", () => {
       owner.proposals.map(({ kind }) => kind),
       ["items-disagree", "topic-merge"],
     );
-    assert.deepEqual(JSON.parse(JSON.stringify(owner.proposals[0])), LISTED);
+    assert.deepEqual(structuredClone(owner.proposals[0]), LISTED);
   });
 
   it("rejects the row once, answers 409 not-open the second time, and lists it no more", async () => {
