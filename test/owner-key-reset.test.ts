@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
-import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
+import {
+  OwnerKeyResponseSchema,
+  ResetCodeWrittenResponseSchema,
+  ResetKeyResponseSchema,
+} from "../src/core/contract/access-wire.ts";
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
+import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { Instance, ORIGIN } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import { WRONG_KEY } from "./session-fixtures.ts";
 
 const RESET_CODE = "r".repeat(32);
+const MINUTE_MS = 60_000;
+const CLOSE_FAILURE = { event: "test-instance-close-failed", fields: {} };
 
 const refusalCode = (body: string) => ErrorResponseSchema.parse(JSON.parse(body)).code;
 
@@ -21,11 +29,11 @@ const reset = (instance: Instance, code: string, revokeTokens?: boolean) =>
 const withResetInstance = async (run: (instance: Instance, key: string) => Promise<void>) => {
   const instance = await Instance.start({ fresh: true, resetCode: RESET_CODE });
 
-  try {
-    await run(instance, await instance.setUp());
-  } finally {
-    await instance.close();
-  }
+  await withCleanup(
+    CLOSE_FAILURE,
+    async () => run(instance, await instance.setUp()),
+    () => instance.close(),
+  );
 };
 
 const signIn = async (instance: Instance, key: string) =>
@@ -148,15 +156,95 @@ describe("a reset requires a usable reset code", () => {
   it("answers 503 when the Instance has no reset code", async () => {
     const instance = await Instance.start({ fresh: true });
 
-    try {
-      const ownerKey = await instance.setUp();
-      const refused = await reset(instance, RESET_CODE);
+    await withCleanup(
+      CLOSE_FAILURE,
+      async () => {
+        const ownerKey = await instance.setUp();
+        const refused = await reset(instance, RESET_CODE);
 
-      assert.equal(refused.status, 503);
-      assert.equal(refusalCode(await refused.text()), "reset-missing");
-      assert.equal(await signIn(instance, ownerKey), 204);
-    } finally {
-      await instance.close();
-    }
+        assert.equal(refused.status, 503);
+        assert.equal(refusalCode(await refused.text()), "reset-missing");
+        assert.equal(await signIn(instance, ownerKey), 204);
+      },
+      () => instance.close(),
+    );
   });
+});
+
+function controlledClock(t: TestContext) {
+  let monotonic = performance.now();
+  t.mock.method(performance, "now", () => monotonic);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+
+  return (ms: number) => {
+    monotonic += ms;
+    t.mock.timers.tick(ms);
+  };
+}
+
+function logCodeWriter(t: TestContext, instance: Instance) {
+  const logged = t.mock.method(console, "log", () => {});
+
+  return async (): Promise<string> => {
+    const earlier = logged.mock.callCount();
+    const response = await instance.fetch("/api/owner-key/reset-code", {
+      method: "POST",
+      headers: { origin: ORIGIN },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(ResetCodeWrittenResponseSchema.parse(await response.json()).written, true);
+    const code = logged.mock.calls
+      .slice(earlier)
+      .map(
+        (call) =>
+          /^Owner reset code: (?<code>\S+) written /u.exec(String(call.arguments[0]))?.groups?.[
+            "code"
+          ],
+      )
+      .find((found) => found !== undefined);
+    assert.ok(code !== undefined);
+    return code;
+  };
+}
+
+it("a log code starts a reset for 15 minutes, and its key activates for 10 minutes after the reset", async (t) => {
+  const instance = await Instance.start({ fresh: true, resetCodeInLog: true });
+
+  await withCleanup(
+    CLOSE_FAILURE,
+    async () => {
+      await instance.setUp();
+      const writeCode = logCodeWriter(t, instance);
+      const moveClock = controlledClock(t);
+
+      const expiredCode = await writeCode();
+      moveClock(15 * MINUTE_MS);
+      const late = await reset(instance, expiredCode);
+      assert.equal(late.status, 403);
+      assert.equal(refusalCode(await late.text()), "wrong-reset-code");
+
+      const liveCode = await writeCode();
+      moveClock(15 * MINUTE_MS - 1000);
+      const accepted = await reset(instance, liveCode);
+      assert.equal(accepted.status, 200);
+      const answer = ResetKeyResponseSchema.parse(await accepted.json());
+      assert.ok("activateWithinMs" in answer);
+      assert.equal(answer.activateWithinMs, 600_000);
+      moveClock(10 * MINUTE_MS - 1000);
+      assert.equal((await activate(instance, answer.ownerKey)).status, 204);
+
+      const prepared = await reset(instance, await writeCode());
+      const { ownerKey: lateKey } = ResetKeyResponseSchema.parse(await prepared.json());
+      moveClock(10 * MINUTE_MS);
+      const refused = await activate(instance, lateKey);
+      assert.equal(refused.status, 409);
+      assert.equal(refusalCode(await refused.text()), "reset-expired");
+      assert.equal(await signIn(instance, answer.ownerKey), 204);
+      assert.equal(await signIn(instance, lateKey), 403);
+    },
+    async () => {
+      t.mock.reset();
+      await instance.close();
+    },
+  );
 });
