@@ -30,8 +30,8 @@
 
 - Bot setup's **Create token** makes the bot's agent token with the Add scope, and with Read only when you tick "Let the bot read the library". The reveal shows the token's scopes.
 - Try again, and a token with the `digest` scope, runs a Digest only when the Item has none, its Digest failed or its stored Digest does not read. Otherwise the route answers with the Item as it is.
-- A refresh that fetches the same text, comments and linked address as the Item holds keeps its Digest and runs no Provider. The Reader still shows the refreshed comment scores and dates.
-- With the Grok CLI Provider, each X fetch runs the CLI twice, once to list its tools and once to fetch. The first fetch on a new binary runs it 3 times.
+- A refresh that fetches the same text, comments and linked address as the Item holds keeps a Digest that reads and has not failed, and runs no Provider for it. An Item whose Digest failed or does not read still queues a Digest. The Reader still shows the refreshed comment scores and dates.
+- With the Grok CLI as the X fetcher, each X fetch runs the CLI twice, once to list its tools and once to fetch. The first fetch after the app starts, and the first fetch on a binary that the app's own update did not install, runs it 3 times, because a probe run joins the listing run. A binary that the app's update installed was checked before it replaced the old one, so its first fetch runs the CLI twice.
 - Sign in with an owner key. Setup, reset and **Change owner key** show a pending key for you to save and activate. If the reveal fails to load, you can request another key with the same code or current key. Activating a change or reset ends your other sessions.
 
 ### Fixed
