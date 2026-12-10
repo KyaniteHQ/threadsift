@@ -4,16 +4,37 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { errnoCodeOf, withCleanup } from "../../core/kernel/failure-log.ts";
+import { errnoCodeOf, report, withCleanup } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import type { RunFolders } from "./grok-folders.ts";
 
 const OWNER_ONLY = 0o600;
 
-const LoginSchema = z.record(
-  z.string(),
-  z.looseObject({ key: z.string(), refresh_token: z.string(), expires_at: z.string() }),
-);
+const LoginSchema = z
+  .record(
+    z.string(),
+    z.looseObject({
+      key: z.string().min(1),
+      refresh_token: z.string().min(1),
+      expires_at: z.string().min(1),
+    }),
+  )
+  .refine((accounts) => Object.keys(accounts).length > 0);
+
+const renewals = new Map<string, Promise<void>>();
+
+async function inTurn(authFile: string, work: () => Promise<void>): Promise<void> {
+  const turn = (renewals.get(authFile) ?? Promise.resolve()).then(work);
+  const settled = turn.catch(() => {});
+
+  renewals.set(authFile, settled);
+
+  try {
+    await turn;
+  } finally {
+    if (renewals.get(authFile) === settled) renewals.delete(authFile);
+  }
+}
 
 function givenOf({ root }: Readonly<Pick<RunFolders, "root">>): string {
   return join(root, "auth.given");
@@ -47,8 +68,19 @@ export async function keepRenewedLogin(
 
   if (now === null || given === null || now === given) return;
 
-  if (parsedJson(LoginSchema, now) === null) return;
+  if (parsedJson(LoginSchema, now) === null) {
+    report("grok-login-unreadable", {});
 
+    return;
+  }
+
+  await inTurn(authFile, () => replaceGiven(authFile, { now, given }));
+}
+
+async function replaceGiven(
+  authFile: string,
+  { now, given }: Readonly<{ now: string; given: string }>,
+): Promise<void> {
   if ((await readFile(authFile, "utf8").catch(() => null)) !== given) return;
 
   const staged = `${authFile}.${randomBytes(6).toString("hex")}.tmp`;

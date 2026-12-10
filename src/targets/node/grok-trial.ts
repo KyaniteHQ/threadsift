@@ -32,7 +32,7 @@ function judged(verdict: Parameters<typeof preflightResultOf>[0]): Trial {
   return { result: preflightResultOf(verdict), failure: null };
 }
 
-export type Listing = { readonly kind: "clean" } | EndedRun;
+type Listing = { readonly kind: "clean" } | EndedRun;
 
 const CLEAN: Listing = { kind: "clean" };
 

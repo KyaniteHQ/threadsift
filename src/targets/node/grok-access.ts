@@ -93,7 +93,7 @@ export class GrokAccess {
     }
   }
 
-  ranWith(binary: Readonly<BinaryIdentity>, next: Readonly<Proof>): void {
+  private ranWith(binary: Readonly<BinaryIdentity>, next: Readonly<Proof>): void {
     this.proof = afterRun(this.proof, binary, next);
   }
 
