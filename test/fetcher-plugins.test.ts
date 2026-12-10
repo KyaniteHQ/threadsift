@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
@@ -8,10 +9,10 @@ import {
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { FETCH_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { fetcherFile, recordOf } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
-import type { Json } from "./instance.ts";
-import { SETTLE_DEADLINE_MS } from "./library-fixtures.ts";
+import type { Json, SettleWait } from "./instance.ts";
 import { keepPassage } from "./lost-highlight-fixtures.ts";
 
 interface Supplied {
@@ -26,6 +27,8 @@ const PAGE = {
 };
 
 const SECRET_WORD = "quokkafruit";
+
+const PARSE_CPU_BUDGET_MS = 25_000;
 
 const ONE_PARAGRAPH = Array.from({ length: 89_000 }, () => "a b c d e").join("\n");
 
@@ -75,12 +78,42 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
   const paste = (url: string, supplied: Supplied = {}) =>
     instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });
 
-  const pasted = async (url: string, supplied: Supplied = {}) => {
+  const pasted = async (url: string, supplied: Supplied = {}, wait: SettleWait = {}) => {
     const { item } = await paste(url, supplied);
 
-    await instance.settledItem(item.id);
+    await instance.settledItem(item.id, wait);
 
     return instance.detail(item.id);
+  };
+
+  const pastedWithinCpuBudget = async (context: TestContext, url: string, page: Json) => {
+    const started = process.cpuUsage();
+    const spentMs = () => {
+      const { user, system } = process.cpuUsage(started);
+
+      return Math.round((user + system) / 1000);
+    };
+
+    const reader = await pasted(
+      url,
+      { page },
+      {
+        deadlineMs: FETCH_DEADLINE_MS,
+        onRead: () => {
+          const spent = spentMs();
+
+          assert.equal(
+            spent < PARSE_CPU_BUDGET_MS,
+            true,
+            `the Paste cost ${String(spent)} ms of CPU`,
+          );
+        },
+      },
+    );
+
+    context.diagnostic(`the Paste cost ${String(spentMs())} ms of CPU`);
+
+    return reader;
   };
 
   it("publishes the text a plug-in returns as an Article, found by search and shown in the Reader", async () => {
@@ -135,25 +168,24 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
     assert.equal(reader.postText === null, false);
   });
 
-  it("reads a page of 89,000 short lines in one paragraph as an Article", async () => {
-    const started = Date.now();
-    const reader = await pasted("https://first.test/one-paragraph", {
-      page: { markdown: ONE_PARAGRAPH, title: "One paragraph" },
+  it("reads a page of 89,000 short lines in one paragraph as an Article", async (context) => {
+    const reader = await pastedWithinCpuBudget(context, "https://first.test/one-paragraph", {
+      markdown: ONE_PARAGRAPH,
+      title: "One paragraph",
     });
 
-    assert.equal(Date.now() - started < SETTLE_DEADLINE_MS, true);
     assert.equal(reader.fetch, "ok");
     assert.equal(reader.kind, "article");
     assert.equal(reader.postText === ONE_PARAGRAPH, true);
   });
 
-  it("reads a page that is one paragraph of links, images, closing and stray delimiters as an Article", async () => {
-    const started = Date.now();
-    const reader = await pasted("https://first.test/one-paragraph-of-delimiters", {
-      page: { markdown: ONE_PARAGRAPH_OF_DELIMITERS, title: "One paragraph of delimiters" },
-    });
+  it("reads a page that is one paragraph of links, images, closing and stray delimiters as an Article", async (context) => {
+    const reader = await pastedWithinCpuBudget(
+      context,
+      "https://first.test/one-paragraph-of-delimiters",
+      { markdown: ONE_PARAGRAPH_OF_DELIMITERS, title: "One paragraph of delimiters" },
+    );
 
-    assert.equal(Date.now() - started < SETTLE_DEADLINE_MS, true);
     assert.equal(reader.fetch, "ok");
     assert.equal(reader.kind, "article");
     assert.equal(reader.postText === ONE_PARAGRAPH_OF_DELIMITERS, true);

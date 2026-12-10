@@ -59,6 +59,11 @@ export type Json =
   | ReadonlyArray<Json>
   | { readonly [key: string]: Json };
 
+export interface SettleWait {
+  readonly deadlineMs?: number;
+  readonly onRead?: () => void;
+}
+
 export interface Answer {
   readonly status: number;
   readonly body: string;
@@ -234,11 +239,16 @@ export class Instance {
     return ownerKey;
   }
 
-  async settledItem(id: number) {
+  async settledItem(id: number, { deadlineMs, onRead }: SettleWait = {}) {
     const { item } = await until(
       `Item ${String(id)} has finished processing`,
       () => this.read("GET", `/api/items/${String(id)}/status`, ItemResponseSchema),
-      ({ item: current }) => current.status !== "processing",
+      ({ item: current }) => {
+        onRead?.();
+
+        return current.status !== "processing";
+      },
+      deadlineMs,
     );
 
     return item;
