@@ -196,10 +196,12 @@ export function shownText(post: ApiPost, quoteShown: boolean): string {
   const links = [...(post.note_tweet?.entities?.urls ?? []), ...(post.entities?.urls ?? [])];
 
   const linked = links.reduce((text, { url, expanded_url: expanded, media_key: media }) => {
+    if (url === "") return text;
+
     const shown =
       media !== undefined || quotesThatPost(expanded, quotedId) ? "" : (expanded ?? url);
 
-    return text.replaceAll(url, shown);
+    return text.replaceAll(url, () => shown);
   }, post.note_tweet?.text ?? post.text);
 
   return decoded(linked).trimEnd();
