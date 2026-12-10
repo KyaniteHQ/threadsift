@@ -12,14 +12,14 @@ import {
   digestStates,
   digestedTopic,
   overviewText,
-  pasteAndSettle,
   pasteStep,
   readTopicPage,
   relatedOf,
 } from "./live-reads.ts";
+import { itemStatus, savedItem } from "./saved-item.ts";
 import { type LiveOwner, savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 
-const SECOND_ARTICLE_LINK = "https://www.sqlite.org/wal.html";
+const SECOND_ARTICLE_LINK = "https://www.sqlite.org/about.html";
 
 const STEP_WAIT_MS = 300_000;
 
@@ -162,7 +162,15 @@ async function waitForWikiWork(
 
   const second =
     await test.step("Paste a second article on the same subject and wait for its Digest", async () => {
-      const id = await pasteAndSettle(request, { url: SECOND_ARTICLE_LINK });
+      const id = await savedItem(request, { url: SECOND_ARTICLE_LINK });
+
+      await expect
+        .poll(async () => (await itemStatus(request, id)).fetch, {
+          message: `${SECOND_ARTICLE_LINK} is read`,
+          timeout: STEP_WAIT_MS,
+          intervals: [2000, 5000],
+        })
+        .toBe("ok");
 
       await expect
         .poll(() => digestStates(request, [id]), {

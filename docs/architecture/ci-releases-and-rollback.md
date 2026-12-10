@@ -122,7 +122,7 @@ A migration that copies a table, such as the thread-table migration that copies 
 
 ## Live check
 
-- The Worker run saves no Provider: each Paste carries a caller-sent Digest, and `wrangler dev --local` runs no `ai` binding call. So it does not prove the HTTP and Workers AI executors, the scheduled handler, the `topic_overview` task, Try again or Related Items on the Worker. The container run proves the shared AI task code and the Claude Code executor, not the Worker's executors.
+- The Worker run saves no Provider: each Paste carries a caller-sent Digest, and `wrangler dev --local` runs no `ai` binding call. So it does not prove the HTTP and Workers AI executors, the scheduled handler, the `topic_overview` task, Try again or Related Items on the Worker. The container run proves the shared AI task code and the Claude Code executor, not the Worker's executors. Neither run presses Try again.
 - The container run installs the Claude Code CLI with `--min-release-age=3`, the same 3-day rule as pnpm and Renovate. A release that breaks the executor therefore fails the next run after it ages in.
 - The live spec uses the model `claude-haiku-5-5` to keep the check's use of the owner's subscription low.
 - `CLAUDE_CODE_OAUTH_TOKEN` comes from `claude setup-token` on the owner's Claude subscription. Locally it comes from the owner's secret store. In CI it is a secret of the `post-merge` environment. The check for an empty token is part of `live:image` and not a separate task ordered with `before`, because devenv would run such a task in every run that builds the image, `smoke:container` included ([devenv tasks](https://devenv.sh/tasks/)).

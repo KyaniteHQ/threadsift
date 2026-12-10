@@ -28,7 +28,7 @@ A pick shows only on the Item that made it. Showing it in both directions would 
 
 Related Items have no backfill for stored Digests. A backfill costs one model call for each stored Digest, and that spend needs the owner's approval.
 
-A pick sees only the Items that have a Digest when its Item's Digest lands. In a library seeded in one burst, the first Items to publish see fewer candidates, and an Item's set is not complete until its own next pick.
+Publishing a Digest queues a pick. The pick sees only the Items that have a Digest when it reads its candidates. In a library seeded in one burst, the first Items to publish see fewer candidates, and an Item's set is not complete until its own next pick.
 
 A refresh of a candidate after a pick does not re-pick, so a reason can be out of date until the source Item's next pick.
 
