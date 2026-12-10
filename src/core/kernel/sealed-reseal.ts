@@ -115,10 +115,12 @@ async function resealSecrets({
   ]);
 
   await Promise.all(
-    unbound.flatMap((rows, at) => {
-      const place = PLACES[at];
+    PLACES.flatMap((place, at) => {
+      const rows = unbound[at];
 
-      return place === undefined ? [] : rows.map((row) => resealedValue(db, secrets, place, row));
+      if (rows === undefined) throw new Error("The reseal batch answered for fewer places");
+
+      return rows.map((row) => resealedValue(db, secrets, place, row));
     }),
   );
 }

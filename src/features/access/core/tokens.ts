@@ -66,15 +66,20 @@ function summaries(ports: Ports, now: number) {
 
 type CreatedToken = { readonly token: TokenSummary; readonly value: string } | null;
 
-async function storedToken(
+export async function createToken(
   ports: Ports,
   sessionId: string,
   {
     name,
     scopes,
-    dailyBudget,
-  }: Readonly<{ name: string; scopes: readonly Scope[]; dailyBudget: number | null }>,
-  alongside: (digest: string) => readonly BatchItem<"sqlite">[],
+    dailyBudget = DEFAULT_TOKEN_BUDGET,
+    alongside = () => [],
+  }: Readonly<{
+    name: string;
+    scopes: readonly Scope[];
+    dailyBudget?: number | null | undefined;
+    alongside?: (digest: string) => readonly BatchItem<"sqlite">[];
+  }>,
 ): Promise<CreatedToken> {
   const value = `${TOKEN_PREFIX}${randomSecret(ports.crypto, TOKEN_BYTES)}`;
 
@@ -105,31 +110,6 @@ async function storedToken(
   }
 
   return { token: summaryOf({ ...token, added: 0 }, Date.now()), value };
-}
-
-export function createToken(
-  ports: Ports,
-  sessionId: string,
-  name: string,
-  scopes: readonly Scope[],
-  dailyBudget: number | null = DEFAULT_TOKEN_BUDGET,
-): Promise<CreatedToken> {
-  return storedToken(ports, sessionId, { name, scopes, dailyBudget }, () => []);
-}
-
-export function createTokenAlongside(
-  ports: Ports,
-  sessionId: string,
-  name: string,
-  scopes: readonly Scope[],
-  alongside: (digest: string) => readonly BatchItem<"sqlite">[],
-): Promise<CreatedToken> {
-  return storedToken(
-    ports,
-    sessionId,
-    { name, scopes, dailyBudget: DEFAULT_TOKEN_BUDGET },
-    alongside,
-  );
 }
 
 export async function listTokens(ports: Ports): Promise<TokenSummary[]> {

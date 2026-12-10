@@ -129,7 +129,7 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(createTokenRoute, async (c) => {
     const { name, scopes, dailyBudget } = c.req.valid("json");
 
-    const result = await createToken(ports, sessionIdOf(c) ?? "", name, scopes, dailyBudget);
+    const result = await createToken(ports, sessionIdOf(c) ?? "", { name, scopes, dailyBudget });
     return result === null ? signInRequired(c) : c.json(result, 201);
   });
 
