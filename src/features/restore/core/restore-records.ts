@@ -53,7 +53,7 @@ function recordFiles({ directory, manifest }: Readonly<Release>): readonly Recor
 async function opened(
   source: Readonly<ZipSource>,
   cursor: Readonly<Cursor>,
-  files: readonly RecordFile[],
+  release: Readonly<Release>,
 ): Promise<Opened | null> {
   const { entry } = cursor;
 
@@ -61,6 +61,7 @@ async function opened(
     return { file: cursor.file, entry, offset: cursor.offset, line: cursor.line };
   }
 
+  const files = recordFiles(release);
   const from = entry === null ? cursor.file : cursor.file + 1;
   const file = files.findIndex((listed, at) => at >= from && listed.entry.size > 0);
   const listed = files[file];
@@ -108,7 +109,7 @@ export async function tablesUnit(
   release: Readonly<Release>,
 ): Promise<JobOutcome> {
   const { db } = ports;
-  const at = await opened(source, CursorSchema.parse(JSON.parse(run.cursor)), recordFiles(release));
+  const at = await opened(source, CursorSchema.parse(JSON.parse(run.cursor)), release);
 
   if (at === null) {
     return steppedUnit(db, run, entering("files"));
