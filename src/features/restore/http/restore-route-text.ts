@@ -6,8 +6,8 @@ import {
   RESTORE_REFUSALS,
   RESTORE_SETTLE_MS,
   RUN_COUNTS,
-  type RunningPhase,
 } from "../../../core/contract/restore-contract.ts";
+import type { RunningPhase } from "../../../core/contract/restore-contract.ts";
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { codeList } from "../../../http/openapi.ts";
 

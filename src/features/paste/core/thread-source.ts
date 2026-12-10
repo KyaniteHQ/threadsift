@@ -1,4 +1,5 @@
-import { type RedditRef, redditRefOf, statusIdOf } from "../../../core/contract/links.ts";
+import { redditRefOf, statusIdOf } from "../../../core/contract/links.ts";
+import type { RedditRef } from "../../../core/contract/links.ts";
 
 export type ThreadSource =
   | { readonly kind: "reddit"; readonly ref: RedditRef }

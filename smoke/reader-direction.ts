@@ -1,4 +1,5 @@
-import { type Locator, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
 async function expectTextStart(block: Locator, direction: "ltr" | "rtl"): Promise<void> {
   await expect(block).toHaveCSS("direction", direction);
@@ -37,8 +38,9 @@ function taskGap(item: Locator, direction: "ltr" | "rtl"): Promise<number> {
   return item.evaluate((element, side) => {
     const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const marker = texts.nextNode();
-    if (!(marker instanceof Text) || !marker.data.startsWith("[x]"))
+    if (!(marker instanceof Text) || !marker.data.startsWith("[x]")) {
       throw new Error("Missing checked marker");
+    }
     const range = document.createRange();
     range.setStart(marker, 0);
     range.setEnd(marker, 3);

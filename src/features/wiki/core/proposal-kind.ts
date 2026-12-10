@@ -22,7 +22,7 @@ export interface ListedRow {
 export interface ProposalKindSpec<Kind extends ProposalKind> {
   readonly stage: string;
   readonly accept: (ports: JobPorts, id: number) => Promise<Acceptance>;
-  page(db: Database, cursor: number | null): PromiseLike<readonly ListedRow[]>;
+  page(db: Database, cursor: number | null): PromiseLike<ReadonlyArray<ListedRow>>;
   pageEntry(row: ListedRow): ProposalOf<Kind>;
   readonly weekly: WeeklyCheck<Kind>;
 }

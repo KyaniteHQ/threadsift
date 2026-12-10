@@ -8,7 +8,6 @@ import {
 } from "../src/features/ai/core/bot-task-rows.ts";
 import { acceptBotAnswer } from "../src/features/bot/core/bot-answer.ts";
 import {
-  type BotLibrary,
   answerOf,
   pastDeadline,
   picksFor,
@@ -17,6 +16,7 @@ import {
   saveBot,
   pickedFor,
 } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { sendFor, settle, sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { jobRow, taskRow, taskRows } from "./bot-task-rows.ts";

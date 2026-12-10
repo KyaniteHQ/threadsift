@@ -9,7 +9,7 @@ export async function readPrefix(
   body: AsyncIterable<Uint8Array>,
   maxBytes: number,
 ): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
+  const chunks: Array<Uint8Array> = [];
   let size = 0;
 
   for await (const chunk of body) {
@@ -76,7 +76,7 @@ export async function readWithin(
   body: AsyncIterable<Uint8Array>,
   maxBytes: number,
 ): Promise<Uint8Array | null> {
-  const chunks: Uint8Array[] = [];
+  const chunks: Array<Uint8Array> = [];
   let held = 0;
 
   const fits = await intake(body, (chunk) => {

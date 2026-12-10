@@ -8,7 +8,7 @@ import { HIGHLIGHTS_PATH, INDEX_PATH, LIBRARY_PATH, LOG_PATH, PROPOSALS_PATH } f
 import type { Place } from "./shell-context.ts";
 import { LIBRARY_LINK, PAGES_NAV_LABEL } from "./text.ts";
 
-const PAGES: readonly Readonly<{ place: Place; path: string; label: string }>[] = [
+const PAGES: ReadonlyArray<Readonly<{ place: Place; path: string; label: string }>> = [
   { place: "library", path: LIBRARY_PATH, label: LIBRARY_LINK },
   { place: "index", path: INDEX_PATH, label: INDEX_PAGE.masthead },
   { place: "highlights", path: HIGHLIGHTS_PATH, label: HIGHLIGHTS_PAGE.masthead },

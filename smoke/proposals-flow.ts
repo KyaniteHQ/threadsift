@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { PROPOSALS_PAGE, proposalsEmptyLine } from "../web/src/proposals-text.ts";
 import { AI_SETTINGS_LINK } from "../web/src/text.ts";

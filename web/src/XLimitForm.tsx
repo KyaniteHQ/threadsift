@@ -1,10 +1,8 @@
-import { type ChangeEvent, useState } from "react";
+import { useState } from "react";
+import type { ChangeEvent } from "react";
 
-import {
-  MICROS_PER_USD,
-  XApiLimitsInputSchema,
-  type XApiLimits,
-} from "../../src/core/contract/x-api-contract.ts";
+import { MICROS_PER_USD, XApiLimitsInputSchema } from "../../src/core/contract/x-api-contract.ts";
+import type { XApiLimits } from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
 import { FormField } from "./FormField.tsx";
 import { SettingsForm } from "./SettingsForm.tsx";
@@ -38,7 +36,7 @@ function toMicros(value: string) {
     : Number.NaN;
 }
 
-function limitErrors(issues: readonly { readonly path: readonly PropertyKey[] }[]) {
+function limitErrors(issues: ReadonlyArray<{ readonly path: ReadonlyArray<PropertyKey> }>) {
   const has = (name: string) => issues.some((issue) => issue.path[0] === name);
 
   return {

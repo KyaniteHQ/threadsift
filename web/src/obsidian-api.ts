@@ -2,9 +2,8 @@ import {
   VaultResultSchema,
   VaultViewSchema,
   VAULT_DEADLINE_MS,
-  type VaultInput,
-  type VaultVerifyInput,
 } from "../../src/core/contract/vault-contract.ts";
+import type { VaultInput, VaultVerifyInput } from "../../src/core/contract/vault-contract.ts";
 import { del, parsedFrom, post } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";

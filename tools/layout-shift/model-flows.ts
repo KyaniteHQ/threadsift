@@ -1,10 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import {
-  AiSettingsViewSchema,
-  type AiSettingsView,
-  type ModelList,
-} from "../../src/core/contract/ai-settings-contract.ts";
+import { AiSettingsViewSchema } from "../../src/core/contract/ai-settings-contract.ts";
+import type { AiSettingsView, ModelList } from "../../src/core/contract/ai-settings-contract.ts";
 import type { Steps } from "./presses.ts";
 
 type Saved = NonNullable<AiSettingsView["settings"]>;
@@ -84,15 +81,17 @@ function checkControls(
   if (
     metrics.overflow === "auto" ||
     (visit === "remembered" && metrics.unused.some((size) => size > 0))
-  )
+  ) {
     throw new Error("Model region retained excess space or an outer scroller");
+  }
   if (
     list.kind === "listed" &&
     (metrics.effortChoices === 0 ||
       metrics.filter !== (name === "catalog") ||
       metrics.choices < list.models.length)
-  )
+  ) {
     throw new Error("Model or effort choices are missing");
+  }
 }
 
 async function sample(
@@ -127,8 +126,9 @@ async function sample(
     if (
       before.actions !== after.actions ||
       (list.kind === "unlisted" && before.model !== after.model)
-    )
+    ) {
       throw new Error("Model answer moved a control");
+    }
     checkControls(metrics, visit, name);
   } finally {
     release.resolve();

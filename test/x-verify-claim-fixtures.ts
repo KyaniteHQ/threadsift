@@ -85,7 +85,7 @@ export async function dueKindsBesideVerification(
   itemId: number,
   statusId: string,
   value: XThreadValue,
-): Promise<readonly string[]> {
+): Promise<ReadonlyArray<string>> {
   const { db } = instance.core;
 
   await storedWaiting(instance, itemId, statusId, value);

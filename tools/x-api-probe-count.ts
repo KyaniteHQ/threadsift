@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { parsedJson } from "../src/core/kernel/parsed-json.ts";
-import { type Counts, MICROS_PER_USD, NO_COUNTS } from "./x-api-probe-cost.ts";
+import { MICROS_PER_USD, NO_COUNTS } from "./x-api-probe-cost.ts";
+import type { Counts } from "./x-api-probe-cost.ts";
 import type { RequestRole } from "./x-api-probe-plan.ts";
 
 const PostIdSchema = z.string().regex(/^\d{1,19}$/u);
@@ -31,8 +32,8 @@ const AnswerSchema = z.object({
 
 export type Counted = {
   readonly counts: Counts;
-  readonly postIds: readonly string[];
-  readonly problems: readonly string[];
+  readonly postIds: ReadonlyArray<string>;
+  readonly problems: ReadonlyArray<string>;
 };
 
 export type Reading = ({ readonly kind: "counted" } & Counted) | { readonly kind: "uncountable" };
@@ -45,8 +46,9 @@ function problemOf(problem: z.infer<typeof ProblemSchema>): string {
 }
 
 export function readingOf(role: RequestRole, text: string): Reading {
-  if (role !== "lookup")
+  if (role !== "lookup") {
     return { kind: "counted", counts: { ...NO_COUNTS, usageReads: 1 }, postIds: [], problems: [] };
+  }
   const answer = parsedJson(AnswerSchema, text);
 
   if (answer === null) return { kind: "uncountable" };

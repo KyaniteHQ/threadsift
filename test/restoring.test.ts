@@ -38,7 +38,7 @@ describe("a batch refused while a Restore holds the library keeps its old cursor
   after(() => instance.close());
 
   it("answers 503 for every link, saves none and leaves the cursor where it was", async () => {
-    const link = xLink(3500000001);
+    const link = xLink(3_500_000_001);
     const name = "cursor";
 
     await instance.send("POST", "/api/items/batch", {
@@ -49,7 +49,7 @@ describe("a batch refused while a Restore holds the library keeps its old cursor
     holdLibrary(instance, "running", null);
 
     const stopped = await instance.send("POST", "/api/items/batch", {
-      links: [{ url: link }, { url: xLink(3500000002) }],
+      links: [{ url: link }, { url: xLink(3_500_000_002) }],
       import: { name, cursor: "new" },
     });
 
@@ -93,7 +93,7 @@ describe("an Item is refused through every door while a Restore holds the librar
   after(() => instance.close());
 
   it("answers 503 restoring and stores nothing through each door", async () => {
-    const known = xLink(3600000010);
+    const known = xLink(3_600_000_010);
     const page = { markdown: "A page.", title: "A page" };
 
     await instance.send("POST", "/api/items", { url: known });
@@ -104,7 +104,7 @@ describe("an Item is refused through every door while a Restore holds the librar
     const doors = [
       {
         door: "owner Paste",
-        send: () => instance.send("POST", "/api/items", { url: xLink(3600000001) }),
+        send: () => instance.send("POST", "/api/items", { url: xLink(3_600_000_001) }),
       },
       {
         door: "Paste with a page",
@@ -125,13 +125,13 @@ describe("an Item is refused through every door while a Restore holds the librar
       {
         door: "agent token Paste",
         send: () =>
-          instance.sendWithToken(agentToken, "POST", "/api/items", { url: xLink(3600000002) }),
+          instance.sendWithToken(agentToken, "POST", "/api/items", { url: xLink(3_600_000_002) }),
       },
       {
         door: "batch of new links",
         send: () =>
           instance.send("POST", "/api/items/batch", {
-            links: [{ url: xLink(3600000003) }, { url: xLink(3600000004) }],
+            links: [{ url: xLink(3_600_000_003) }, { url: xLink(3_600_000_004) }],
           }),
       },
       {
@@ -171,7 +171,7 @@ describe("an Item is refused through every door while a Restore holds the librar
   });
 
   it("refuses a Paste while a failed run that gave up holds the library and accepts it after a failure that does not", async () => {
-    const link = { url: xLink(3600000007) };
+    const link = { url: xLink(3_600_000_007) };
 
     holdLibrary(instance, "failed", "gave-up");
 

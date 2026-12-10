@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { exceedsFold } from "./fold.ts";
 import { highlightIds } from "./highlight-ids.ts";
@@ -31,11 +32,11 @@ export interface CodePart {
   readonly highlights: string | null;
 }
 
-function idsOf(parts: readonly CodePart[]): readonly number[] {
+function idsOf(parts: ReadonlyArray<CodePart>): ReadonlyArray<number> {
   return parts.flatMap(({ highlights }) => (highlights === null ? [] : highlightIds(highlights)));
 }
 
-export function CodeBlock({ parts }: Readonly<{ parts: readonly CodePart[] }>) {
+export function CodeBlock({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }>) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useOpenOnReveal(({ id }) => idsOf(parts).includes(id));
   const foldable = useFoldable(box);

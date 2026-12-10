@@ -3,8 +3,10 @@ import { useCallback, useId } from "react";
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { ReadState, Source } from "../../src/core/contract/item-contract.ts";
 import { filled } from "./filled.ts";
-import { NamedSelect, RowGroup, Segments, type SegmentsKind, withAll } from "./FilterGroups.tsx";
-import { type Choice, type Filters, chosenCount } from "./filters.ts";
+import { NamedSelect, RowGroup, Segments, withAll } from "./FilterGroups.tsx";
+import type { SegmentsKind } from "./FilterGroups.tsx";
+import { chosenCount } from "./filters.ts";
+import type { Choice, Filters } from "./filters.ts";
 import { Icon } from "./Icon.tsx";
 import {
   ALL_NAMED,
@@ -36,7 +38,7 @@ function FacetSegments<Key extends string>({
 }: Readonly<{
   facet: "source" | "read";
   kind: SegmentsKind;
-  counts: readonly { readonly key: Key; readonly count: number }[];
+  counts: ReadonlyArray<{ readonly key: Key; readonly count: number }>;
   labels: Readonly<Record<Key, string>>;
   chosen: Key | null;
   choice: (value: Key | null) => Choice;

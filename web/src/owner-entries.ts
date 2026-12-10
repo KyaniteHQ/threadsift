@@ -15,7 +15,7 @@ export interface OwnerEntry {
   readonly label: string;
 }
 
-export const OWNER_ENTRIES: readonly OwnerEntry[] = [
+export const OWNER_ENTRIES: ReadonlyArray<OwnerEntry> = [
   { path: SETTINGS_PATH, label: SETTINGS.instanceSettings },
   { path: TOKENS_SETTINGS_PATH, label: SETTINGS.tokensTitle },
   { path: BACKUP_SETTINGS_PATH, label: EXPORT_TEXT.sectionTitle },

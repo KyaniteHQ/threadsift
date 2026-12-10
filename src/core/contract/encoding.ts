@@ -12,7 +12,7 @@ export function prefixWithin(text: string, bytes: number): string {
   return text.slice(0, read);
 }
 
-export function joinedBytes(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+export function joinedBytes(parts: ReadonlyArray<Uint8Array>): Uint8Array<ArrayBuffer> {
   const joined = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   let at = 0;
 

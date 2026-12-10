@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { FACES, FONT_FACES, type FaceId } from "../design/system/font-faces.ts";
-import { type Rule, rulesOf } from "./check-font-faces-css.ts";
+import { FACES, FONT_FACES } from "../design/system/font-faces.ts";
+import type { FaceId } from "../design/system/font-faces.ts";
+import { rulesOf } from "./check-font-faces-css.ts";
+import type { Rule } from "./check-font-faces-css.ts";
 
 const STACKS = ["--f-display", "--f-ui", "--f-read", "--f-mono"] as const;
 
@@ -13,15 +15,15 @@ const FONT_FAMILY = /font-family:\s*(['"]?)([^;'"]+)\1\s*;/gu;
 
 interface Choice {
   readonly label: string;
-  readonly faces: readonly FaceId[];
-  readonly stacks: Readonly<Record<string, readonly string[]>>;
+  readonly faces: ReadonlyArray<FaceId>;
+  readonly stacks: Readonly<Record<string, ReadonlyArray<string>>>;
 }
 
 function readSource(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
-function choicesOf(rules: readonly Rule[]): Choice[] {
+function choicesOf(rules: ReadonlyArray<Rule>): Array<Choice> {
   return Object.entries(FONT_FACES).map(([id, { faces }]) => ({
     label: `Font ${id}`,
     faces,
@@ -37,7 +39,7 @@ function choicesOf(rules: readonly Rule[]): Choice[] {
   }));
 }
 
-function unmodeledStacks(css: string, rules: readonly Rule[]): string[] {
+function unmodeledStacks(css: string, rules: ReadonlyArray<Rule>): Array<string> {
   const known = new Set([
     ":root",
     "[data-font]",
@@ -57,18 +59,18 @@ function unmodeledStacks(css: string, rules: readonly Rule[]): string[] {
       ];
 }
 
-function stylesheetsOf(face: string, text: string): string[] {
+function stylesheetsOf(face: string, text: string): Array<string> {
   return [...text.matchAll(STYLESHEET)].flatMap((match) =>
     match[2] === face ? [match[1] ?? ""] : [],
   );
 }
 
 interface FaceReport {
-  readonly families: readonly string[];
-  readonly problems: readonly string[];
+  readonly families: ReadonlyArray<string>;
+  readonly problems: ReadonlyArray<string>;
 }
 
-function familiesIn(sheet: string): string[] | undefined {
+function familiesIn(sheet: string): Array<string> | undefined {
   const path = `../node_modules/${sheet}`;
 
   return existsSync(new URL(path, import.meta.url))
@@ -99,7 +101,7 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
   return { families: [...families], problems };
 }
 
-function missingStacks(choice: Choice): string[] {
+function missingStacks(choice: Choice): Array<string> {
   return STACKS.flatMap((stack) =>
     stack in choice.stacks ? [] : [`${choice.label}: no block sets ${stack}`],
   );
@@ -107,8 +109,8 @@ function missingStacks(choice: Choice): string[] {
 
 function wrongFirstFamilies(
   choice: Choice,
-  declared: Readonly<Record<string, readonly string[]>>,
-): string[] {
+  declared: Readonly<Record<string, ReadonlyArray<string>>>,
+): Array<string> {
   const provided = new Set(choice.faces.flatMap((face) => declared[face] ?? []));
   const everyFamily = new Set(Object.values(declared).flat());
 
@@ -125,8 +127,8 @@ function wrongFirstFamilies(
 
 function unusedFaces(
   choice: Choice,
-  declared: Readonly<Record<string, readonly string[]>>,
-): string[] {
+  declared: Readonly<Record<string, ReadonlyArray<string>>>,
+): Array<string> {
   const used = new Set(Object.values(choice.stacks).flat());
 
   return choice.faces.flatMap((face) =>
@@ -136,7 +138,7 @@ function unusedFaces(
   );
 }
 
-function brandProblems(tokens: string, entry: string): string[] {
+function brandProblems(tokens: string, entry: string): Array<string> {
   const found = tokens.match(BRAND_DECLARATION)?.length ?? 0;
   const onRoot = rulesOf(tokens, [BRAND_STACK]).flatMap((rule) =>
     rule.selectors.join(",") === ":root" ? rule.stacks : [],

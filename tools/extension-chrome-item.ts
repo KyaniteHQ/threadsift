@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type StoreAccess, present } from "./extension-store-access.ts";
+import { present } from "./extension-store-access.ts";
+import type { StoreAccess } from "./extension-store-access.ts";
 
 export const CHROME = "Chrome Web Store";
 
@@ -13,7 +14,7 @@ export function isHoldingState(state: string): boolean {
 
 export interface ChromeRevision {
   readonly state: string;
-  readonly versions: readonly string[];
+  readonly versions: ReadonlyArray<string>;
 }
 
 export interface ChromeItem {

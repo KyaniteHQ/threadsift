@@ -6,7 +6,8 @@ import type {
 } from "../../src/core/contract/highlights-page-wire.ts";
 import { fetchHighlights, fetchHighlightsAfter } from "./api.ts";
 import type { Filters } from "./filters.ts";
-import { type Paged, type PagedReady, type PagedReads, usePagedRead } from "./use-paged-read.ts";
+import { usePagedRead } from "./use-paged-read.ts";
+import type { Paged, PagedReady, PagedReads } from "./use-paged-read.ts";
 
 type FilteredPage = HighlightsList & { readonly query: Filters };
 

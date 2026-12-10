@@ -6,7 +6,8 @@ import { acceptOverviewGap } from "./overview-accept.ts";
 import type { ProposalKindSpec } from "./proposal-kind.ts";
 import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";
 import { digestedCount, overviewGap, uncoveredCount } from "./topic-coverage.ts";
-import { type PlainRows, plainCheck } from "./weekly-check.ts";
+import { plainCheck } from "./weekly-check.ts";
+import type { PlainRows } from "./weekly-check.ts";
 
 const OVERVIEW_GAPS_PER_WEEK = 20;
 

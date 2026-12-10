@@ -1,10 +1,6 @@
 import { BOT_TOKEN_NAME } from "../../src/core/contract/bot-install-contract.ts";
-import {
-  GROK_BOT_IN_FLIGHT,
-  type GrokBotTaskResult,
-  type SetupRoutine,
-  VERIFY_WAIT_MS,
-} from "../../src/core/contract/grok-bot-contract.ts";
+import { GROK_BOT_IN_FLIGHT, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot-contract.ts";
+import type { GrokBotTaskResult, SetupRoutine } from "../../src/core/contract/grok-bot-contract.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { filled } from "./filled.ts";

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { type JsonField, escapedJson } from "../contract/format.ts";
+import { escapedJson } from "../contract/format.ts";
+import type { JsonField } from "../contract/format.ts";
 
 const SQLITE_CONSTANTS = new Set([
   "SQLITE_BUSY",
@@ -24,7 +25,7 @@ const SQLITE_CONSTANT = /SQLITE_[A-Z_]+/gu;
 
 const DatabaseErrorSchema = z.looseObject({
   message: z.string().optional(),
-  errcode: z.int().min(1).max(0xffff).optional(),
+  errcode: z.int().min(1).max(0xff_ff).optional(),
   cause: z.unknown().optional(),
 });
 

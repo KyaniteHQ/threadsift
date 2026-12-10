@@ -1,18 +1,17 @@
 import { useCallback, useState } from "react";
 
-import { TOKEN_NAME_MAX, type Token } from "../../src/core/contract/access-wire.ts";
-import {
-  DEFAULT_SCOPES,
-  SCOPES,
-  type Scope,
-} from "../../src/core/contract/agent-token-contract.ts";
+import { TOKEN_NAME_MAX } from "../../src/core/contract/access-wire.ts";
+import type { Token } from "../../src/core/contract/access-wire.ts";
+import { DEFAULT_SCOPES, SCOPES } from "../../src/core/contract/agent-token-contract.ts";
+import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { createToken } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
 import { BudgetField, DEFAULT_BUDGET_TEXT, useBudgetField } from "./BudgetField.tsx";
 import { FormField } from "./FormField.tsx";
 import { ScopePicker } from "./ScopePicker.tsx";
 import { SwapButton } from "./SwapButton.tsx";
-import { type FieldState, useSubmit } from "./use-form.ts";
+import { useSubmit } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
 
 const NAME_INPUT = {
   name: "token-name",
@@ -23,7 +22,7 @@ const NAME_INPUT = {
 } as const;
 
 function useScopes() {
-  const [selected, setSelected] = useState<readonly Scope[]>(DEFAULT_SCOPES);
+  const [selected, setSelected] = useState<ReadonlyArray<Scope>>(DEFAULT_SCOPES);
   const [error, setError] = useState<string | null>(null);
 
   const toggle = useCallback((scope: Scope) => {

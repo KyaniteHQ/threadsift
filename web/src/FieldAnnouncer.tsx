@@ -1,13 +1,5 @@
-import {
-  type ReactNode,
-  type RefObject,
-  use,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";

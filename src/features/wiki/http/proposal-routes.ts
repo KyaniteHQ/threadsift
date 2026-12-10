@@ -1,14 +1,15 @@
-import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { PAGE_SIZE, parseNumberCursor } from "../../../core/contract/paging.ts";
 import {
-  type AcceptRefusal,
   AcceptedSchema,
   ProposalPageSchema,
   ProposalStateSchema,
   RejectedSchema,
 } from "../../../core/contract/proposal-contract.ts";
+import type { AcceptRefusal } from "../../../core/contract/proposal-contract.ts";
 import { ADDED_READ_LIMIT } from "../../../core/contract/topic-overview-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";

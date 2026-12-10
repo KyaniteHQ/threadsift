@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import {
-  type Candidate,
   candidatePairs,
   disjointPairs,
   pairKey,
 } from "../src/features/wiki/core/proposal-candidates.ts";
+import type { Candidate } from "../src/features/wiki/core/proposal-candidates.ts";
 import { proposalsInput } from "../src/features/wiki/core/proposal-input.ts";
 import type { SentPair } from "../src/features/wiki/core/proposal-sent.ts";
 import { proposalsTask } from "../src/features/wiki/core/proposal-task.ts";
@@ -16,7 +16,7 @@ function tag(id: number, name: string, items = 1): Candidate {
   return { id, key: catalogKey(name), items };
 }
 
-function pairsOf(tags: readonly Candidate[], known: readonly string[] = []) {
+function pairsOf(tags: ReadonlyArray<Candidate>, known: ReadonlyArray<string> = []) {
   return candidatePairs(tags, new Set(known)).map(
     ({ low, high }) => `${String(low)}-${String(high)}`,
   );
@@ -140,7 +140,7 @@ function merge(from: number, into: number, reason = "The same concept.") {
 describe("the result of a weekly run names only sent pairs, each subject once, at most 20 merges, each with a short plain reason", () => {
   const SENT_PAIRS = [sent(1, "a"), sent(3, "b"), sent(5, "c")];
 
-  const resultAccepts = (merges: readonly unknown[]) =>
+  const resultAccepts = (merges: ReadonlyArray<unknown>) =>
     proposalsTask("tag-merge", SENT_PAIRS).schema.safeParse({ merges }).success;
 
   it("takes a pair either way round and zero merges", () => {

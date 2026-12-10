@@ -7,12 +7,11 @@ import { within } from "./cli-process.ts";
 import type { GrokAccess } from "./grok-access.ts";
 import { inRunFolders } from "./grok-folders.ts";
 import { checkForUpdate, grokCli, updateInto } from "./grok-process.ts";
-import { type Trial, trialOf } from "./grok-trial.ts";
+import { trialOf } from "./grok-trial.ts";
+import type { Trial } from "./grok-trial.ts";
 import {
   ATTEMPT_MS,
-  type Fingerprint,
   STAGING_PREFIX,
-  type UpdateState,
   candidateIn,
   claimed,
   fingerprintOf,
@@ -22,6 +21,7 @@ import {
   writable,
   writeState,
 } from "./grok-update-files.ts";
+import type { Fingerprint, UpdateState } from "./grok-update-files.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TICK_MS = 60 * 60 * 1000;
@@ -63,7 +63,7 @@ class GrokUpdates implements Updates {
   private readonly plan: UpdatePlan;
   private readonly stateFile: string;
   private readonly shutdown = new AbortController();
-  private readonly timers: NodeJS.Timeout[] = [];
+  private readonly timers: Array<NodeJS.Timeout> = [];
   private refused: RefusedUpdate | null = null;
   private attemptedAt: number | null = null;
   private updating = false;
@@ -137,8 +137,9 @@ class GrokUpdates implements Updates {
 
         if (!this.due(state, now)) return;
 
-        if (state !== null && state.checkedAt > now)
+        if (state !== null && state.checkedAt > now) {
           report("grok-update-clock", { aheadMs: state.checkedAt - now });
+        }
 
         this.attemptedAt = now;
         await this.save(now);

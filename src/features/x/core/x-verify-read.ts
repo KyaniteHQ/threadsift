@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 
-import { type Judged, StoredJudgedSchema } from "../../../core/contract/x-verdict.ts";
-import { type XThreadValue, StoredXThreadSchema } from "../../../core/contract/x-wire.ts";
+import { StoredJudgedSchema } from "../../../core/contract/x-verdict.ts";
+import type { Judged } from "../../../core/contract/x-verdict.ts";
+import { StoredXThreadSchema } from "../../../core/contract/x-wire.ts";
+import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { xVerifications } from "../../../core/kernel/schema.ts";

@@ -1,11 +1,8 @@
 import { within } from "../../../core/contract/deadline.ts";
 import type { GrokBotResult } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
-import {
-  type Network,
-  NetworkFailure,
-  type NetworkFailureReason,
-} from "../../../core/kernel/network.ts";
+import { NetworkFailure } from "../../../core/kernel/network.ts";
+import type { Network, NetworkFailureReason } from "../../../core/kernel/network.ts";
 import type { SavedGrokBot } from "./grok-bot-settings.ts";
 
 interface GrokBotPost {

@@ -1,10 +1,7 @@
-import { PaneDrag, POINTER_EVENTS, type Start } from "./pane-drag.ts";
+import { PaneDrag, POINTER_EVENTS } from "./pane-drag.ts";
+import type { Start } from "./pane-drag.ts";
 import {
   PANE_WIDTHS_KEY,
-  type Pane,
-  type PaneBounds,
-  type Saved,
-  type Widths,
   boundsOf,
   drawnWidths,
   keyedWidth,
@@ -14,6 +11,7 @@ import {
   widthOf,
   writeSaved,
 } from "./pane-widths.ts";
+import type { Pane, PaneBounds, Saved, Widths } from "./pane-widths.ts";
 import { RailFloor, watchRailFloor } from "./rail-floor.ts";
 import { paneWidthText } from "./text.ts";
 

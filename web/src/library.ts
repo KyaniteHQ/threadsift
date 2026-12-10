@@ -1,24 +1,17 @@
-import { type RefObject, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import {
-  type SaveTarget,
-  type SaveResult,
-  putReadState,
-  putReadingProgress,
-  regenerateDigest,
-  removeItem,
-  saveLink,
-} from "./api.ts";
+import { putReadState, putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
+import type { SaveTarget, SaveResult } from "./api.ts";
 import { useDemoMode } from "./database-context.ts";
 import { useFilters } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
-import { type Reads, useReads } from "./list-reads.ts";
+import { useReads } from "./list-reads.ts";
+import type { Reads } from "./list-reads.ts";
 import {
-  type ListState,
-  type SetList,
   processingIds,
   sameItem,
   survivorOf,
@@ -28,11 +21,9 @@ import {
   withReadingProgress,
   withoutItem,
 } from "./list-state.ts";
-import {
-  NO_PROGRESS_SENDER,
-  type ProgressSender,
-  createProgressSender,
-} from "./progress-sender.ts";
+import type { ListState, SetList } from "./list-state.ts";
+import { NO_PROGRESS_SENDER, createProgressSender } from "./progress-sender.ts";
+import type { ProgressSender } from "./progress-sender.ts";
 import { useLatest } from "./use-latest.ts";
 
 export interface Writes {

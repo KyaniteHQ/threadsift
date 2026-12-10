@@ -6,22 +6,16 @@ import { z } from "zod";
 
 import {
   CHROME,
-  type ChromeItem,
   chromeUrl,
   holdsVersion,
   isHoldingState,
   readChromeItem,
 } from "./extension-chrome-item.ts";
-import { type RefusalResult, judgeUpload } from "./extension-chrome-refusal.ts";
-import {
-  type StoreAccess,
-  type StoreAnswer,
-  type StoreCall,
-  attempted,
-  chromeAuthorization,
-  refusal,
-  sent,
-} from "./extension-store-access.ts";
+import type { ChromeItem } from "./extension-chrome-item.ts";
+import { judgeUpload } from "./extension-chrome-refusal.ts";
+import type { RefusalResult } from "./extension-chrome-refusal.ts";
+import { attempted, chromeAuthorization, refusal, sent } from "./extension-store-access.ts";
+import type { StoreAccess, StoreAnswer, StoreCall } from "./extension-store-access.ts";
 import { describeAnswer } from "./extension-store-error.ts";
 import { ReleaseError, compare, parseVersion } from "./release-versions.ts";
 
@@ -118,7 +112,7 @@ function refuseDraft(item: Readonly<ChromeItem>, version: string): void {
   );
 }
 
-function isOlder(versions: readonly string[], version: string): boolean {
+function isOlder(versions: ReadonlyArray<string>, version: string): boolean {
   const wanted = parseVersion(version);
   return (
     wanted !== undefined &&

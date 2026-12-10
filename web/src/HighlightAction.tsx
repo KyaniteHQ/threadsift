@@ -1,18 +1,11 @@
-import {
-  type ReactNode,
-  type SyntheticEvent,
-  use,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { use, useCallback, useId, useLayoutEffect, useMemo, useRef } from "react";
+import type { ReactNode, RefObject, SyntheticEvent } from "react";
 
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
 import { watchFocus } from "./focus-watch.ts";
 import { markIds, markSelector } from "./highlight-ids.ts";
-import { type Panel, PanelContext, type RemovePanel, useHighlights } from "./highlights-context.ts";
+import { PanelContext, useHighlights } from "./highlights-context.ts";
+import type { Panel, RemovePanel } from "./highlights-context.ts";
 import { placePopover, placementOf } from "./place-popover.ts";
 import { QuoteText } from "./QuoteText.tsx";
 import {
@@ -67,13 +60,13 @@ function placedWhileShown(element: HTMLElement, panel: Readonly<Panel>): () => v
   };
 }
 
-function carries(mark: HTMLElement, left: readonly number[]): boolean {
+function carries(mark: HTMLElement, left: ReadonlyArray<number>): boolean {
   return markIds(mark).some((id) => left.includes(id));
 }
 
 function markAfterRemove(
   panel: Readonly<RemovePanel>,
-  left: readonly number[],
+  left: ReadonlyArray<number>,
 ): HTMLElement | null {
   if (panel.mark.isConnected && carries(panel.mark, left)) return panel.mark;
 
@@ -187,7 +180,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
 function RemoveAction({
   panel,
   rows,
-}: Readonly<{ panel: RemovePanel; rows: readonly Highlight[] }>) {
+}: Readonly<{ panel: RemovePanel; rows: ReadonlyArray<Highlight> }>) {
   const [only] = rows;
 
   if (rows.length > 1) {
@@ -205,11 +198,27 @@ function RemoveAction({
   );
 }
 
-const NO_ROWS: readonly Highlight[] = [];
+const NO_ROWS: ReadonlyArray<Highlight> = [];
+
+function usePlacedPopover(panel: Readonly<Panel>): RefObject<HTMLDivElement | null> {
+  const popover = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(
+    () => (popover.current === null ? undefined : placedWhileShown(popover.current, panel)),
+    [panel],
+  );
+
+  useLayoutEffect(() => {
+    if (panel.kind === "remove" && panel.viaKeyboard) {
+      popover.current?.querySelector("button")?.focus();
+    }
+  }, [panel]);
+
+  return popover;
+}
 
 function Popover({ panel }: Readonly<{ panel: Panel }>) {
   const { keep, dismiss, items } = useHighlights();
-  const popover = useRef<HTMLDivElement>(null);
 
   const rows = useMemo(
     () => (panel.kind === "remove" ? items.filter(({ id }) => panel.ids.includes(id)) : NO_ROWS),
@@ -222,15 +231,7 @@ function Popover({ panel }: Readonly<{ panel: Panel }>) {
     if (panel.kind === "remove" && (rows.length === 0 || !panel.mark.isConnected)) dismiss();
   }, [panel, rows, dismiss]);
 
-  useLayoutEffect(
-    () => (popover.current === null ? undefined : placedWhileShown(popover.current, panel)),
-    [panel],
-  );
-
-  useLayoutEffect(() => {
-    if (panel.kind === "remove" && panel.viaKeyboard)
-      popover.current?.querySelector("button")?.focus();
-  }, [panel]);
+  const popover = usePlacedPopover(panel);
 
   const closed = useCallback(
     (event: SyntheticEvent<HTMLDivElement>): void => {

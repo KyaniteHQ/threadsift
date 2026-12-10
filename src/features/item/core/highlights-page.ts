@@ -1,11 +1,12 @@
-import { type SQL, and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
-import {
-  type Entry,
-  type EntryKind,
-  type PageCursor,
-  formatCursor,
+import { formatCursor } from "../../../core/contract/highlights-page-contract.ts";
+import type {
+  Entry,
+  EntryKind,
+  PageCursor,
 } from "../../../core/contract/highlights-page-contract.ts";
 import type { Source } from "../../../core/contract/item-contract.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
@@ -13,17 +14,12 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { digests, highlights, items, notes, searchParts } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import {
-  type ItemFilters,
-  type ItemScope,
-  facetCounts,
-  facetQueries,
-  itemConditions,
-} from "./item-filters.ts";
+import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
+import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { partMatching } from "./search.ts";
 
 export interface HighlightsRead {
-  readonly entries: readonly Entry[];
+  readonly entries: ReadonlyArray<Entry>;
   readonly next: string | null;
   readonly counts:
     | ({ readonly total: number; readonly highlights: number; readonly notes: number } & ReturnType<
@@ -37,7 +33,7 @@ interface EntryMatches {
   readonly note: SQL | undefined;
 }
 
-async function entryMatches(db: Database, terms: readonly string[]): Promise<EntryMatches> {
+async function entryMatches(db: Database, terms: ReadonlyArray<string>): Promise<EntryMatches> {
   if (terms.length === 0) return { highlight: undefined, note: undefined };
 
   const [matches] = await db
@@ -138,7 +134,7 @@ function entryOf(row: Readonly<Row>): Entry {
     : { kind: "note", ...shared };
 }
 
-function pageOf(rows: readonly Row[]) {
+function pageOf(rows: ReadonlyArray<Row>) {
   const { items: entries, next } = pageTail(
     rows.map((row) => entryOf(row)),
     PAGE_SIZE,

@@ -1,6 +1,8 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import { type Drawn, drawn, openList, press, railHandle, stored } from "./pane-checks.ts";
+import { drawn, openList, press, railHandle, stored } from "./pane-checks.ts";
+import type { Drawn } from "./pane-checks.ts";
 
 const WIDE = { width: 2560, height: 800 };
 

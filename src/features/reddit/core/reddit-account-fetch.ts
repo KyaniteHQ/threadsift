@@ -4,13 +4,13 @@ import {
   NEW_WINDOW,
   NO_ANSWER,
   RATE_LIMITED,
-  type RedditAnswer,
   afterRequest,
   isSignedOut,
   mayAsk,
   pauseForSpacing,
   windowFits,
 } from "../../../core/contract/reddit-http.ts";
+import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import { FILL_DEADLINE_MS, REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import {
   THREAD_QUERY,
@@ -21,17 +21,18 @@ import {
 import { report, reportFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ParsedThread } from "../../thread/core/thread-parse.ts";
-import { type TurnRun, WAIT_CHECK_MS, holdsTurn } from "./reddit-account-queue.ts";
+import { WAIT_CHECK_MS, holdsTurn } from "./reddit-account-queue.ts";
+import type { TurnRun } from "./reddit-account-queue.ts";
 import {
   clearRefusals,
   countRefusal,
   expireAccount,
   limitedUntilOf,
-  type WindowRecord,
   recordWindow,
   resetAtOf,
   windowRecordOf,
 } from "./reddit-account-states.ts";
+import type { WindowRecord } from "./reddit-account-states.ts";
 import { checkSession } from "./reddit-account.ts";
 import { parseRedditThread } from "./reddit-json.ts";
 import { answerOf, redditSessionGet } from "./reddit-session.ts";
@@ -187,7 +188,7 @@ async function waitForWindow(
 async function filledThread(
   run: Readonly<Run>,
   first: Readonly<RedditAnswer>,
-  hidden: readonly string[],
+  hidden: ReadonlyArray<string>,
 ): Promise<AccountThread> {
   const { postId } = run.ref;
 

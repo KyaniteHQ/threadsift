@@ -6,7 +6,8 @@ import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
-import { type Answer, Instance, type Json, SECRET_KEY } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Answer, Json } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
@@ -43,13 +44,16 @@ const OWNER_STATUS = {
   delete: 204,
 } as const satisfies Record<Call, number>;
 
-const READ: readonly Call[] = ["list", "head", "topic"];
+const READ: ReadonlyArray<Call> = ["list", "head", "topic"];
 
-const ADD: readonly Call[] = ["paste", "batch"];
+const ADD: ReadonlyArray<Call> = ["paste", "batch"];
 
 const ALL = ["read", "add", "digest", "delete"];
 
-const TOKENS: readonly { readonly scopes?: string[]; readonly allowed: readonly Call[] }[] = [
+const TOKENS: ReadonlyArray<{
+  readonly scopes?: Array<string>;
+  readonly allowed: ReadonlyArray<Call>;
+}> = [
   { allowed: [...READ, ...ADD] },
   { scopes: ["read"], allowed: READ },
   { scopes: ["add"], allowed: ADD },

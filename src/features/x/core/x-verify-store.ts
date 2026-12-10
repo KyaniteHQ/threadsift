@@ -1,4 +1,5 @@
-import { type SQLWrapper, and, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
@@ -89,8 +90,9 @@ export function afterRefusedRoot(
   { itemId, address }: Readonly<{ itemId: number; address: string }>,
   { revision, cliAttempts }: Readonly<{ revision: number; cliAttempts: number | null }>,
 ): JobWrites {
-  if (cliAttempts === null || isLastAttempt(cliAttempts))
+  if (cliAttempts === null || isLastAttempt(cliAttempts)) {
     return unreadableWrites(db, itemId, revision, "x-unconfirmed");
+  }
 
   return [
     forgotten(db, itemId, revision),

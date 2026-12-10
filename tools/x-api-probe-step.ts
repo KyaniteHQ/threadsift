@@ -7,13 +7,10 @@ import { z } from "zod";
 import { parsedJson } from "../src/core/kernel/parsed-json.ts";
 import { balanceOf, readingOf } from "./x-api-probe-count.ts";
 import type { Config } from "./x-api-probe-input.ts";
-import {
-  BALANCE_SETTLE_MS,
-  type PlannedRequest,
-  isBalanceRead,
-  recordNameOf,
-} from "./x-api-probe-plan.ts";
-import { type Sent, printSent, redacted } from "./x-api-probe-report.ts";
+import { BALANCE_SETTLE_MS, isBalanceRead, recordNameOf } from "./x-api-probe-plan.ts";
+import type { PlannedRequest } from "./x-api-probe-plan.ts";
+import { printSent, redacted } from "./x-api-probe-report.ts";
+import type { Sent } from "./x-api-probe-report.ts";
 import { sentOnce } from "./x-api-probe-send.ts";
 
 export type Run = { readonly config: Config; readonly folder: string; readonly token: string };

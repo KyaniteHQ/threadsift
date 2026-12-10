@@ -2,9 +2,9 @@ import {
   AI_URL_MAX,
   AI_EFFORT_MAX,
   AI_MODEL_MAX,
-  type Provider,
   isCliProvider,
 } from "../../src/core/contract/provider-families.ts";
+import type { Provider } from "../../src/core/contract/provider-families.ts";
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
 
 const URL_KIND = {

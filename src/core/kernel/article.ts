@@ -76,7 +76,7 @@ interface Parts {
   readonly postText: string;
   readonly words: number;
   readonly postedAt: number | null;
-  readonly linked: readonly EmbedLink[];
+  readonly linked: ReadonlyArray<EmbedLink>;
 }
 
 function assembled({

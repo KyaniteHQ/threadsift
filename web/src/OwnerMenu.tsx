@@ -1,4 +1,5 @@
-import { type RefObject, useId } from "react";
+import { useId } from "react";
+import type { RefObject } from "react";
 
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
@@ -8,7 +9,8 @@ import { PanelHead } from "./PanelHead.tsx";
 import { PrimaryNav } from "./PrimaryNav.tsx";
 import type { Shell } from "./shell-context.ts";
 import { INSTANCE_LABEL, MENU_LABEL } from "./text.ts";
-import { type PanelState, usePanel } from "./use-panel.ts";
+import { usePanel } from "./use-panel.ts";
+import type { PanelState } from "./use-panel.ts";
 
 function OwnerButton({
   opener,

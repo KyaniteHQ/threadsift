@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent } from "react";
 
 import { DELETE_DIALOG_CLASS } from "./DeleteItem.tsx";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
-import { type Shortcut, SHORTCUTS } from "./reader-shortcuts.ts";
+import { SHORTCUTS } from "./reader-shortcuts.ts";
+import type { Shortcut } from "./reader-shortcuts.ts";
 import { onItem } from "./routing.ts";
 
 const TYPING = `input, textarea, select, ${PANEL_SELECTOR}, [popover], [contenteditable]`;

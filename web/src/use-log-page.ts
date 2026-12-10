@@ -1,4 +1,5 @@
-import { type LogPage, LogPageSchema } from "../../src/core/contract/log-contract.ts";
+import { LogPageSchema } from "../../src/core/contract/log-contract.ts";
+import type { LogPage } from "../../src/core/contract/log-contract.ts";
 import { parsedFrom, withCursor } from "./calls.ts";
 import { samePages, usePagedRead } from "./use-paged-read.ts";
 

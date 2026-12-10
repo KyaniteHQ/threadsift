@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { type TestContext, after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { restoreAnswerSchema } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";

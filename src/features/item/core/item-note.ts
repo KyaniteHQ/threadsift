@@ -49,16 +49,16 @@ export interface ItemNoteInput {
   readonly savedAt: number;
   readonly fetchedAt: number | null;
   readonly topic: string | null;
-  readonly tags: readonly string[];
+  readonly tags: ReadonlyArray<string>;
   readonly readState: ReadState;
   readonly title: string | null;
   readonly summary: string | null;
-  readonly keyPoints: readonly string[];
-  readonly highlights: readonly NoteHighlight[];
+  readonly keyPoints: ReadonlyArray<string>;
+  readonly highlights: ReadonlyArray<NoteHighlight>;
   readonly note: string | null;
   readonly postText: string | null;
-  readonly storedImages: readonly string[];
-  readonly comments: readonly CommentNode[];
+  readonly storedImages: ReadonlyArray<string>;
+  readonly comments: ReadonlyArray<CommentNode>;
 }
 
 function titleOf({ title }: Readonly<Pick<ItemNoteInput, "title">>): string {
@@ -88,19 +88,19 @@ function frontMatter(input: Readonly<ItemNoteInput>): string {
   ].join("\n");
 }
 
-function quotedLines(text: string): string[] {
+function quotedLines(text: string): Array<string> {
   return splitLines(text).map((line) => (line === "" ? ">" : `> ${line}`));
 }
 
-function highlightLines({ exact, found }: Readonly<NoteHighlight>): string[] {
+function highlightLines({ exact, found }: Readonly<NoteHighlight>): Array<string> {
   return [...quotedLines(plainMarkdown(exact)), ...(found ? [] : ["", `*${NOT_FOUND}*`])];
 }
 
-function keyPointLines(point: string): string[] {
+function keyPointLines(point: string): Array<string> {
   return splitLines(plainMarkdown(point)).map((line, at) => (at === 0 ? `- ${line}` : `  ${line}`));
 }
 
-function section(heading: string, blocks: readonly (readonly string[])[]): string[] {
+function section(heading: string, blocks: ReadonlyArray<ReadonlyArray<string>>): Array<string> {
   return blocks.length === 0
     ? []
     : [`## ${heading}`, "", ...blocks.flatMap((lines) => [...lines, ""])];
@@ -118,7 +118,7 @@ function commentLines(
   node: Readonly<CommentNode>,
   source: Source,
   render: (body: string) => string,
-): string[] {
+): Array<string> {
   const prefix = depthPrefix(node.depth);
 
   if (node.kind !== "comment") {
@@ -138,10 +138,10 @@ function commentLines(
 }
 
 function commentSection(
-  nodes: readonly CommentNode[],
+  nodes: ReadonlyArray<CommentNode>,
   source: Source,
   render: (body: string) => string,
-): string[] {
+): Array<string> {
   if (nodes.length === 0) return [];
 
   const lines = nodes.flatMap((node, at) => [
@@ -153,8 +153,8 @@ function commentSection(
 }
 
 interface ItemNoteOptions {
-  readonly links: readonly string[];
-  readonly omittedImages: readonly string[];
+  readonly links: ReadonlyArray<string>;
+  readonly omittedImages: ReadonlyArray<string>;
 }
 
 export function itemNote(

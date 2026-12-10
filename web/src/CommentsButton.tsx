@@ -1,4 +1,5 @@
-import { type MouseEvent, useCallback } from "react";
+import { useCallback } from "react";
+import type { MouseEvent } from "react";
 
 import type { CommentCount } from "../../src/core/contract/comment-view.ts";
 import { focusHeir } from "./focus-heir.ts";

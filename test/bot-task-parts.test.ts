@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type BotStep, stepOf } from "../src/core/kernel/ai-task-state.ts";
+import { stepOf } from "../src/core/kernel/ai-task-state.ts";
+import type { BotStep } from "../src/core/kernel/ai-task-state.ts";
 
 const NOW = 1_000_000;
 
@@ -16,7 +17,7 @@ const BASE = {
 } satisfies Timing;
 
 describe("the step the job takes comes from the task row and the clock", () => {
-  const table: readonly (readonly [string, Timing | null, BotStep])[] = [
+  const table: ReadonlyArray<readonly [string, Timing | null, BotStep]> = [
     ["no task", null, "start"],
     ["done", { ...BASE, state: "done" }, "start"],
     ["answered past the deadline", { ...BASE, answeredAt: 5, deadline: NOW - 1 }, "apply"],

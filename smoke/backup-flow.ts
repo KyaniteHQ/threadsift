@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { z } from "zod";
 
 import {
@@ -23,7 +24,7 @@ const section = (page: Page) => page.getByRole("region", { name: EXPORT_TEXT.sec
 const sectionButton = (page: Page, name: string) =>
   section(page).getByRole("button", { name, exact: true });
 
-async function savedItemIds(page: Page): Promise<readonly number[]> {
+async function savedItemIds(page: Page): Promise<ReadonlyArray<number>> {
   const read = await page.request.get("/api/items");
   const first = ItemListResponseSchema.parse(await read.json());
   const ids = first.items.map(({ id }) => id);
@@ -41,7 +42,7 @@ async function savedItemIds(page: Page): Promise<readonly number[]> {
 
 const RowIdSchema = z.object({ id: z.number().int() });
 
-function rowIds(bytes: Uint8Array | undefined): readonly number[] {
+function rowIds(bytes: Uint8Array | undefined): ReadonlyArray<number> {
   return new TextDecoder()
     .decode(bytes)
     .split("\n")
@@ -62,7 +63,7 @@ async function downloadedZip(page: Page): Promise<ReadonlyMap<string, Uint8Array
 
 function expectManifestNamesItems(
   zip: ReadonlyMap<string, Uint8Array>,
-  itemIds: readonly number[],
+  itemIds: ReadonlyArray<number>,
 ): void {
   const manifestName = [...zip.keys()].find((name) => name.endsWith("/threadsift.json"));
 

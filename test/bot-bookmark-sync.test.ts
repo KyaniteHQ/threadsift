@@ -77,7 +77,7 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
 
   it("reads beyond two re-added bookmarks ahead of 99 new ones and stops on a known last id at the post-id page boundary", async () => {
     const token = await makeToken(world.instance, null, "bookmark import");
-    const scan = (pages: readonly (readonly string[])[], mode = "page") =>
+    const scan = (pages: ReadonlyArray<ReadonlyArray<string>>, mode = "page") =>
       bookmarkPages(pages, mode, world.env(world.address, token.value));
     const old = descending(500, 100);
     const added = descending(900, 99);

@@ -8,7 +8,8 @@ import { Masthead } from "./Masthead.tsx";
 import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
 import { SkipButton } from "./SkipButton.tsx";
-import { type LibraryContentProps, useLibraryView } from "./use-library-view.ts";
+import { useLibraryView } from "./use-library-view.ts";
+import type { LibraryContentProps } from "./use-library-view.ts";
 
 export function Library(props: Omit<LibraryContentProps, "library">) {
   const library = useLibrary();

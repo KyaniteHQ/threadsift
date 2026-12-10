@@ -1,22 +1,12 @@
-import {
-  type SQL,
-  and,
-  asc,
-  eq,
-  getTableColumns,
-  inArray,
-  lt,
-  lte,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, lt, lte, notExists, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, JOB_KINDS, UNOWNED_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { logFailure } from "../kernel/failure-log.ts";
-import { type ClaimedRow, type JobPorts, claimedRow } from "../kernel/job-outcome.ts";
+import { claimedRow } from "../kernel/job-outcome.ts";
+import type { ClaimedRow, JobPorts } from "../kernel/job-outcome.ts";
 import { isSpent, retryDelayMs } from "../kernel/job-retry.ts";
 import { ATTEMPT_FILES, hasOpenJob } from "../kernel/job-rows.ts";
 import type { InputFact, JobSpec, Specs } from "../kernel/job-spec.ts";
@@ -25,7 +15,7 @@ import { heldOff, holdsNoRestore } from "../kernel/restore-hold.ts";
 import { jobs } from "../kernel/schema.ts";
 import { applyOutcome, exhaust, queueLater } from "./job-finish.ts";
 
-function caseOnKind(whens: readonly SQL[]): SQL {
+function caseOnKind(whens: ReadonlyArray<SQL>): SQL {
   return sql`case ${jobs.kind} ${sql.join([...whens], sql` `)} end`;
 }
 

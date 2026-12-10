@@ -1,13 +1,5 @@
-import {
-  type RefObject,
-  type SyntheticEvent,
-  memo,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import type { RefObject, SyntheticEvent } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
@@ -15,7 +7,8 @@ import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemCover } from "./ItemCover.tsx";
 import { KeptStrip, RowBars, RowDigest } from "./ItemRowLines.tsx";
-import { type RowIds, Status, linkName, rowIds } from "./ItemRowParts.tsx";
+import { Status, linkName, rowIds } from "./ItemRowParts.tsx";
+import type { RowIds } from "./ItemRowParts.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";

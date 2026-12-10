@@ -7,22 +7,16 @@ import { verifyCrx } from "./extension-crx-verify.ts";
 import {
   EXTENSION,
   ROOT,
-  type Release,
   STORE_FILES,
   crxFile,
   extensionRelease,
   storeFile,
 } from "./extension-files.ts";
-import { ACCESS_NAMES, type StoreAccess, storeAccess } from "./extension-store-access.ts";
-import {
-  CHROME,
-  type Expected,
-  type Store,
-  type StoreRead,
-  STORES,
-  readStores,
-  reportStores,
-} from "./extension-store-status.ts";
+import type { Release } from "./extension-files.ts";
+import { ACCESS_NAMES, storeAccess } from "./extension-store-access.ts";
+import type { StoreAccess } from "./extension-store-access.ts";
+import { CHROME, STORES, readStores, reportStores } from "./extension-store-status.ts";
+import type { Expected, Store, StoreRead } from "./extension-store-status.ts";
 import { git, remoteTags } from "./release-git.ts";
 import { ReleaseError, TAG_PREFIX, newest, parseVersion, tagOf } from "./release-versions.ts";
 
@@ -98,7 +92,7 @@ function checkStoreFiles(release: Readonly<Release>): void {
 function zipEntries(
   release: Readonly<Release>,
   store: Store,
-): readonly (readonly [string, string])[] {
+): ReadonlyArray<readonly [string, string]> {
   return store === "Chrome Web Store"
     ? [["CHROME_ZIP", storeFile(release, "chrome")]]
     : [
@@ -128,7 +122,7 @@ function submitEnv(
   };
 }
 
-function storesToSubmit(reads: readonly StoreRead[]): readonly Store[] {
+function storesToSubmit(reads: ReadonlyArray<StoreRead>): ReadonlyArray<Store> {
   const failed = reads.flatMap((read) =>
     read.kind === "failed" ? [`${read.store}: ${read.error}`] : [],
   );

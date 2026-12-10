@@ -1,17 +1,14 @@
-import {
-  type AiExecution,
-  type AiTaskRequest,
-  type CliAiConnection,
-  type CliRecommendation,
-  type CliSelection,
-  refusedAi,
+import { refusedAi } from "../../../core/contract/ai-contract.ts";
+import type {
+  AiExecution,
+  AiTaskRequest,
+  CliAiConnection,
+  CliRecommendation,
+  CliSelection,
 } from "../../../core/contract/ai-contract.ts";
 import { allowedAiUrl } from "../../../core/contract/ai-url.ts";
-import {
-  type CliProvider,
-  type Provider,
-  familiesOf,
-} from "../../../core/contract/provider-families.ts";
+import { familiesOf } from "../../../core/contract/provider-families.ts";
+import type { CliProvider, Provider } from "../../../core/contract/provider-families.ts";
 import type { AiRuntime, CliRunner } from "../../../core/kernel/ai-runtime.ts";
 
 export function runnerFor(
@@ -21,7 +18,7 @@ export function runnerFor(
   return cli.find((runner) => runner.provider === provider);
 }
 
-export function providersOf({ binding, cli }: Readonly<AiRuntime>): readonly Provider[] {
+export function providersOf({ binding, cli }: Readonly<AiRuntime>): ReadonlyArray<Provider> {
   return [
     ...familiesOf("http").map(({ id }) => id),
     ...(binding === null ? [] : familiesOf("binding").map(({ id }) => id)),
@@ -51,7 +48,7 @@ export function resolveCli(
   return runnerFor(ai, config.provider)?.resolve(config) ?? refusedAi("not-configured");
 }
 
-export async function signedIn({ cli }: Readonly<AiRuntime>): Promise<readonly CliProvider[]> {
+export async function signedIn({ cli }: Readonly<AiRuntime>): Promise<ReadonlyArray<CliProvider>> {
   const states = await Promise.all(
     cli.map(async (runner) => [runner, await runner.signedIn()] as const),
   );
@@ -69,10 +66,11 @@ export async function runAi<Result>(
   task: AiTaskRequest<Result>,
   signal: AbortSignal,
 ): Promise<AiExecution<Result>> {
-  if (task.config.kind === "binding")
+  if (task.config.kind === "binding") {
     return ai.binding === null
       ? refusedAi("unreachable")
       : ai.binding({ ...task, config: task.config }, signal);
+  }
 
   if (task.config.kind === "cli") {
     const runner = runnerFor(ai, task.config.provider);

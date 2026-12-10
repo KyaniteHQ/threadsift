@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-const EXCLUDED_DOCS: readonly string[] = [
+const EXCLUDED_DOCS: ReadonlyArray<string> = [
   "CHANGELOG.md",
   "bot/CHANGELOG.md",
   ".claude/skills/impeccable/",
@@ -34,7 +34,7 @@ export interface Repository {
 
 export interface PathRef {
   readonly span: string;
-  readonly paths: readonly string[];
+  readonly paths: ReadonlyArray<string>;
   readonly glob: boolean;
   readonly lines: readonly [from: number, to: number] | undefined;
 }
@@ -48,11 +48,11 @@ export interface DocLine {
   readonly doc: string;
   readonly number: number;
   readonly planned: boolean;
-  readonly refs: readonly PathRef[];
-  readonly pairs: readonly SymbolPair[];
+  readonly refs: ReadonlyArray<PathRef>;
+  readonly pairs: ReadonlyArray<SymbolPair>;
 }
 
-function runGit(args: readonly string[]): string {
+function runGit(args: ReadonlyArray<string>): string {
   const result = spawnSync("git", args, {
     cwd: ROOT,
     encoding: "utf8",
@@ -74,13 +74,13 @@ export function readText(path: string): string {
   return readFileSync(`${ROOT}${path}`, "utf8");
 }
 
-function listFiles(...options: readonly string[]): string[] {
+function listFiles(...options: ReadonlyArray<string>): Array<string> {
   return runGit(["ls-files", ...options, "-z"])
     .split("\0")
     .filter((path) => path !== "" && exists(path));
 }
 
-function baseRootNames(): string[] {
+function baseRootNames(): Array<string> {
   try {
     const base = runGit(["merge-base", "origin/main", "HEAD"]).trim();
 
@@ -107,7 +107,7 @@ export function readRepository(): Repository {
   };
 }
 
-export function docPaths(repository: Repository): string[] {
+export function docPaths(repository: Repository): Array<string> {
   return [...repository.tracked]
     .filter((path) => path.endsWith(".md"))
     .filter((path) => !EXCLUDED_DOCS.some((excluded) => path.startsWith(excluded)))
@@ -137,7 +137,7 @@ function isPath(path: string, directory: boolean, repository: Repository): boole
   return directory || FILE_EXTENSION.test(path) || repository.topLevel.has(first);
 }
 
-function candidates(path: string, doc: string, relative: boolean): string[] {
+function candidates(path: string, doc: string, relative: boolean): Array<string> {
   const own = posix.join(posix.dirname(doc), path);
 
   return relative || own === path ? [path] : [path, own];
@@ -164,7 +164,7 @@ function parsePath(span: string, doc: string, repository: Repository): PathRef |
   };
 }
 
-function linkRefs(text: string, doc: string): PathRef[] {
+function linkRefs(text: string, doc: string): Array<PathRef> {
   return [...text.replaceAll(SPAN, "").matchAll(LINK)].flatMap((match) => {
     const target = (match[1] ?? "").split(/[#?]/u)[0] ?? "";
     const path = SCHEME.test(target) ? undefined : resolved(target, doc, true)?.replace(/\/$/u, "");
@@ -175,17 +175,17 @@ function linkRefs(text: string, doc: string): PathRef[] {
   });
 }
 
-function treeRefs(text: string, doc: string, repository: Repository): PathRef[] {
+function treeRefs(text: string, doc: string, repository: Repository): Array<PathRef> {
   return (text.split(/\s{2,}/u)[0] ?? "")
     .split(/,\s*/u)
     .flatMap((token) => parsePath(token.trim(), doc, repository) ?? []);
 }
 
-function backticked(text: string): string[] {
+function backticked(text: string): Array<string> {
   return [...text.matchAll(SPAN)].flatMap((match) => match[1] ?? []);
 }
 
-function pairsOf(text: string, doc: string, repository: Repository): SymbolPair[] {
+function pairsOf(text: string, doc: string, repository: Repository): Array<SymbolPair> {
   return [...text.matchAll(PAIR)].flatMap((match) => {
     const ref = parsePath(match[2] ?? "", doc, repository);
 
@@ -193,8 +193,8 @@ function pairsOf(text: string, doc: string, repository: Repository): SymbolPair[
   });
 }
 
-export function docLines(doc: string, repository: Repository): DocLine[] {
-  const lines: DocLine[] = [];
+export function docLines(doc: string, repository: Repository): Array<DocLine> {
+  const lines: Array<DocLine> = [];
   let fenced = false;
 
   readText(doc)
@@ -232,11 +232,14 @@ export function docLines(doc: string, repository: Repository): DocLine[] {
   return lines;
 }
 
-export function symbolChain(span: string): string[] | undefined {
+export function symbolChain(span: string): Array<string> | undefined {
   return SYMBOL_SPAN.exec(span)?.groups?.["chain"]?.split(".");
 }
 
-export function matchesAny(globs: readonly string[], paths: Readonly<Iterable<string>>): boolean {
+export function matchesAny(
+  globs: ReadonlyArray<string>,
+  paths: Readonly<Iterable<string>>,
+): boolean {
   return globs.some((glob) => {
     for (const path of paths) if (posix.matchesGlob(path, glob)) return true;
 

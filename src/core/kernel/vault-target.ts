@@ -29,17 +29,17 @@ export type VaultChange = VaultProgress &
   (Readonly<{ kind: "put"; bytes: Uint8Array }> | Readonly<{ kind: "delete" }>);
 
 export interface VaultWrite {
-  readonly files: readonly VaultChange[];
+  readonly files: ReadonlyArray<VaultChange>;
   readonly current: () => Promise<boolean>;
 }
 
 export interface VaultTarget {
   readonly verify: () => Promise<void>;
-  readonly subjects: () => Promise<readonly VaultSubject[]>;
-  readonly logMonths: () => Promise<readonly number[]>;
+  readonly subjects: () => Promise<ReadonlyArray<VaultSubject>>;
+  readonly logMonths: () => Promise<ReadonlyArray<number>>;
   readonly files: (
     subject: VaultSubject,
-  ) => Promise<readonly Readonly<{ path: string; sha: string }>[]>;
+  ) => Promise<ReadonlyArray<Readonly<{ path: string; sha: string }>>>;
   readonly write: (operation: Readonly<VaultWrite>) => Promise<void>;
 }
 

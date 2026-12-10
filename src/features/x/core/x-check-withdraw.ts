@@ -26,9 +26,9 @@ export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 
 export type After = "absent" | "refresh";
 
-const CONTENT_PARTS: readonly SearchPartKind[] = ["title", "post-text", "comment", "highlight"];
+const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
 
-function contentWrites(db: Database, itemId: number): readonly BatchItem<"sqlite">[] {
+function contentWrites(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...closeItemJobs(db, sql`${itemId}`),
     db

@@ -5,21 +5,21 @@ import { PROVIDERS } from "../../core/contract/provider-families.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
-import { type SignIn, signInFrom } from "./cli-sign-in.ts";
+import { signInFrom } from "./cli-sign-in.ts";
+import type { SignIn } from "./cli-sign-in.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import {
-  type Installation,
-  type RunFolders,
   bundledCatalog,
   inRunFolders,
   spawnCodex,
   surfaceArguments,
   taskArguments,
 } from "./codex-process.ts";
-import { type ToollessCatalog, loginStatusOf, readOutcome, surfaceOf } from "./codex-protocol.ts";
+import type { Installation, RunFolders } from "./codex-process.ts";
+import { loginStatusOf, readOutcome, surfaceOf } from "./codex-protocol.ts";
+import type { ToollessCatalog } from "./codex-protocol.ts";
 import type { Slots } from "./slots.ts";
 import {
-  type Attempt,
   STDOUT_CAP,
   SlottedCli,
   endRefusal,
@@ -27,6 +27,7 @@ import {
   outputSchema,
   promptOf,
 } from "./slotted-cli.ts";
+import type { Attempt } from "./slotted-cli.ts";
 
 const BINARY = "codex";
 const SURFACE_MS = 60_000;

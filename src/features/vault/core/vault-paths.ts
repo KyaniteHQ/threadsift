@@ -21,7 +21,7 @@ export interface VaultEntry {
 }
 
 export interface VaultEntries {
-  readonly at: (parts: readonly string[]) => Promise<readonly VaultEntry[]>;
+  readonly at: (parts: ReadonlyArray<string>) => Promise<ReadonlyArray<VaultEntry>>;
 }
 
 export function vaultNotePath({ kind, subjectId }: VaultSubject): string {
@@ -54,7 +54,7 @@ export function vaultPathParts(path: string) {
   return scope === VAULT_ROOT && name !== undefined ? { parts, name } : null;
 }
 
-export async function vaultLogMonths(entries: VaultEntries): Promise<readonly number[]> {
+export async function vaultLogMonths(entries: VaultEntries): Promise<ReadonlyArray<number>> {
   const files = await entries.at([VAULT_ROOT, LOG]);
 
   return files.flatMap(({ path, type }) => {
@@ -68,7 +68,7 @@ export function isItemFolder(name: string): boolean {
   return ITEM_FOLDER.test(name) && Number.isSafeInteger(Number(name));
 }
 
-export async function vaultSubjects(entries: VaultEntries): Promise<readonly VaultSubject[]> {
+export async function vaultSubjects(entries: VaultEntries): Promise<ReadonlyArray<VaultSubject>> {
   const [items, topics, months] = await Promise.all([
     entries.at([VAULT_ROOT, ITEMS_FOLDER]),
     entries.at([VAULT_ROOT, TOPICS]),

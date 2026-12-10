@@ -2,7 +2,7 @@ import { TAGS_LABEL } from "../../src/core/contract/reader-text.ts";
 import { keyed } from "./keyed.ts";
 import { tagHue } from "./tag-hue.ts";
 
-export function Tags({ tags }: Readonly<{ tags: readonly string[] }>) {
+export function Tags({ tags }: Readonly<{ tags: ReadonlyArray<string> }>) {
   if (tags.length === 0) return null;
 
   return (

@@ -3,14 +3,15 @@ import { INLINE_TEXT_BYTES, X_QUOTES_MAX } from "../../../core/contract/limits.t
 import { xStamp } from "../../../core/contract/reader-text.ts";
 import { isImageLine, withImages } from "../../../core/contract/x-images.ts";
 import {
-  type Judged,
   judgementOn,
   photosRejectedOn,
   recipientsOmittedOn,
   rejectedPostIds,
 } from "../../../core/contract/x-verdict.ts";
+import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XPost, XQuoted, XThreadValue } from "../../../core/contract/x-wire.ts";
-import { type JoinedAuthorThread, joinedAuthorThread, partText } from "./x-author-thread.ts";
+import { joinedAuthorThread, partText } from "./x-author-thread.ts";
+import type { JoinedAuthorThread } from "./x-author-thread.ts";
 import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
 
@@ -66,7 +67,7 @@ function headerOf({ id, author, postedAt }: Readonly<XQuoted>): string {
   return `[@${author.replaceAll("_", String.raw`\_`)}${time}](https://x.com/${author}/status/${id})`;
 }
 
-function linesOf(quote: Readonly<XQuoted>, depth: number): string[] {
+function linesOf(quote: Readonly<XQuoted>, depth: number): Array<string> {
   const text = withImages(closedBlocks(quote.text.trimEnd()), quote.images);
 
   return [headerOf(quote), ...(text === "" ? [] : ["", ...text.split(LINE_BREAK)])].map((line) =>
@@ -74,7 +75,7 @@ function linesOf(quote: Readonly<XQuoted>, depth: number): string[] {
   );
 }
 
-function blockOf(chain: readonly Readonly<XQuoted>[], notSaved: boolean): string {
+function blockOf(chain: ReadonlyArray<Readonly<XQuoted>>, notSaved: boolean): string {
   const lines = chain.flatMap((quote, depth) => [
     ...(depth === 0 ? [] : [quotedLine(depth - 1, "")]),
     ...linesOf(quote, depth),
@@ -91,18 +92,18 @@ function blockOf(chain: readonly Readonly<XQuoted>[], notSaved: boolean): string
 }
 
 export function leadingQuotes(
-  quoted: readonly Readonly<XQuoted>[],
+  quoted: ReadonlyArray<Readonly<XQuoted>>,
   judged: Judged,
-): readonly Readonly<XQuoted>[] {
+): ReadonlyArray<Readonly<XQuoted>> {
   const stop = quoted.findIndex(({ id }) => judgementOn(judged, id) === "rejected");
 
   return stop === -1 ? quoted : quoted.slice(0, stop);
 }
 
 function fittingQuotes(
-  leading: readonly Readonly<XQuoted>[],
+  leading: ReadonlyArray<Readonly<XQuoted>>,
   room: number,
-): readonly Readonly<XQuoted>[] {
+): ReadonlyArray<Readonly<XQuoted>> {
   for (let count = leading.length; count > 0; count -= 1) {
     const chain = leading.slice(0, count);
 
@@ -153,10 +154,10 @@ function leadWithin(post: Readonly<XPost>, bytes: number): string {
 }
 
 export interface JoinedPost extends JoinedAuthorThread {
-  readonly quotes: readonly (Readonly<XQuoted> & { readonly line: number })[];
+  readonly quotes: ReadonlyArray<Readonly<XQuoted> & { readonly line: number }>;
 }
 
-function withoutUnshownPhotos<Post extends Readonly<{ id: string; images: readonly string[] }>>(
+function withoutUnshownPhotos<Post extends Readonly<{ id: string; images: ReadonlyArray<string> }>>(
   post: Post,
   judged: Judged,
 ): Post {

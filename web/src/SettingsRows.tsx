@@ -1,14 +1,13 @@
-import { type ChangeEvent, Fragment, useCallback, useEffect } from "react";
+import { Fragment, useCallback, useEffect } from "react";
+import type { ChangeEvent } from "react";
 
 import { FONT_FACES, loadFaces } from "../../design/system/font-faces.ts";
-import {
-  type Option,
-  SETTINGS,
-  type SettingKey,
-  type SettingRow,
-  type Settings,
-  STYLE,
-  THEME,
+import { SETTINGS, STYLE, THEME } from "../../design/system/settings-table.ts";
+import type {
+  Option,
+  SettingKey,
+  SettingRow,
+  Settings,
 } from "../../design/system/settings-table.ts";
 import { Icon } from "./Icon.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";

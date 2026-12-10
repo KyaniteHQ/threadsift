@@ -1,10 +1,13 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { parseLink } from "../../../core/contract/links.ts";
-import { type ThreadAnswers, fitsContentLimit } from "../../../core/contract/thread-answers.ts";
+import { fitsContentLimit } from "../../../core/contract/thread-answers.ts";
+import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import type { Invalid, NotWaiting, TooLarge } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Caller, tokenIdOf } from "../../access/core/caller.ts";
-import { type Saved, savedItem } from "./item-save.ts";
+import { tokenIdOf } from "../../access/core/caller.ts";
+import type { Caller } from "../../access/core/caller.ts";
+import { savedItem } from "./item-save.ts";
+import type { Saved } from "./item-save.ts";
 import { parsedThread } from "./thread-input.ts";
 import type { ThreadPolicy, NeedsDelete } from "./thread-requirements.ts";
 import { publishThread } from "./thread-save.ts";

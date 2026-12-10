@@ -1,15 +1,17 @@
-import { type Dispatch, type SetStateAction, createContext, use, useState } from "react";
+import { createContext, use, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
-import { NO_INDEX, NO_SPANS, type SpanIndex, indexSpans } from "./highlight-target.ts";
+import { NO_INDEX, NO_SPANS, indexSpans } from "./highlight-target.ts";
+import type { SpanIndex } from "./highlight-target.ts";
 import { provided } from "./provided.ts";
 import type { KeepDraft } from "./use-selection-draft.ts";
 
 export interface RemovePanel {
   readonly kind: "remove";
   readonly key: string;
-  readonly ids: readonly number[];
+  readonly ids: ReadonlyArray<number>;
   readonly mark: HTMLElement;
   readonly viaKeyboard: boolean;
 }
@@ -29,7 +31,7 @@ export interface Failure {
 }
 
 export interface HighlightsApi {
-  readonly items: readonly Highlight[];
+  readonly items: ReadonlyArray<Highlight>;
   readonly spans: SpanIndex;
   readonly failure: Failure | null;
   readonly reveal: Reveal | null;
@@ -47,7 +49,7 @@ export function useHighlights(): HighlightsApi {
   return provided(use(HighlightsContext), "useHighlights");
 }
 
-export function useSpanIndex(items: readonly Highlight[]): SpanIndex {
+export function useSpanIndex(items: ReadonlyArray<Highlight>): SpanIndex {
   const [state, setState] = useState({ items, index: indexSpans(items, NO_INDEX) });
 
   if (state.items !== items) setState({ items, index: indexSpans(items, state.index) });
@@ -55,7 +57,7 @@ export function useSpanIndex(items: readonly Highlight[]): SpanIndex {
   return state.index;
 }
 
-export function useSpans(key: string): readonly MarkSpan[] {
+export function useSpans(key: string): ReadonlyArray<MarkSpan> {
   return useHighlights().spans.get(key) ?? NO_SPANS;
 }
 

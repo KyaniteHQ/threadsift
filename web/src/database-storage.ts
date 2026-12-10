@@ -10,7 +10,7 @@ export const MODEL_LAYOUTS = "threadsift.model-layouts.";
 
 type StoragePrefix = typeof NOTE_DRAFTS | typeof RESTORE_FINGERPRINTS | typeof MODEL_LAYOUTS;
 
-const PREFIXES: readonly StoragePrefix[] = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS];
+const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS];
 
 const ENTERED = "threadsift.database";
 

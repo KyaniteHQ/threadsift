@@ -1,7 +1,9 @@
-import { type MouseEvent, type RefObject, useCallback } from "react";
+import { useCallback } from "react";
+import type { MouseEvent, RefObject } from "react";
 
 import { EmptyState } from "./EmptyState.tsx";
-import { type Filters, isEmptyResult } from "./filters.ts";
+import { isEmptyResult } from "./filters.ts";
+import type { Filters } from "./filters.ts";
 import { HighlightEntry } from "./HighlightEntry.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { ListHead, Notice, RESULTS_ID, Skeleton } from "./ListBody.tsx";
@@ -9,7 +11,8 @@ import { LoadMore } from "./LoadMore.tsx";
 import { DEMO_TEXT } from "./text.ts";
 import { CLEAR_ALL } from "./text.ts";
 import { useFocusNewEntries } from "./use-highlights-focus.ts";
-import { type PageState, type Ready, canLoadMore } from "./use-highlights-page.ts";
+import { canLoadMore } from "./use-highlights-page.ts";
+import type { PageState, Ready } from "./use-highlights-page.ts";
 
 function Loading() {
   return <Skeleton label={HIGHLIGHTS_PAGE.loading} row="hp-it" title="hp-title" />;

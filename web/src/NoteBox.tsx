@@ -1,12 +1,5 @@
-import {
-  type ChangeEvent,
-  type KeyboardEvent,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-} from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
+import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../src/core/contract/reader-text.ts";

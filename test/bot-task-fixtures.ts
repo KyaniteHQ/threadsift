@@ -6,10 +6,12 @@ import { claimNextDue } from "../src/core/compose/jobs.ts";
 import type { JobKind } from "../src/core/contract/job-contract.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
-import { type JobRow, items, jobs } from "../src/core/kernel/schema.ts";
+import { items, jobs } from "../src/core/kernel/schema.ts";
+import type { JobRow } from "../src/core/kernel/schema.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
-import { type Answer, Instance, type Json, SECRET_KEY } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Answer, Json } from "./instance.ts";
 import { paste, inOrder } from "./library-fixtures.ts";
 import { pairsOf } from "./related-fixtures.ts";
 
@@ -61,8 +63,10 @@ export async function relatedLibrary(
   return { source, candidates: [first, second] };
 }
 
-export const pickedFor = (instance: Instance, library: Readonly<BotLibrary>): readonly number[] =>
-  pairsOf(instance, library.source).map(({ related_id: id }) => id);
+export const pickedFor = (
+  instance: Instance,
+  library: Readonly<BotLibrary>,
+): ReadonlyArray<number> => pairsOf(instance, library.source).map(({ related_id: id }) => id);
 
 export function unblock(instance: Instance, itemId: number): void {
   instance.database.exec(
@@ -155,10 +159,10 @@ export async function bulkJobs(
   instance: Instance,
   jobCount: number,
   kind: JobKind = "related_pick",
-): Promise<readonly ClaimedJob[]> {
+): Promise<ReadonlyArray<ClaimedJob>> {
   const first = instance.database.count("select coalesce(max(id), 0) + 1 as n from items");
 
-  const claims: ClaimedJob[] = [];
+  const claims: Array<ClaimedJob> = [];
 
   await inOrder(
     Array.from({ length: jobCount }, (_, offset) => first + offset),

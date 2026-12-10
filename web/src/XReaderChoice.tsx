@@ -12,7 +12,7 @@ const SPEND_ID = "x-reader-spend";
 
 const NOTE_ID = "x-reader-note";
 
-function shownChoices(view: Readonly<XSettingsView>): readonly XReaderChoice[] {
+function shownChoices(view: Readonly<XSettingsView>): ReadonlyArray<XReaderChoice> {
   return view.choices.includes(view.reader) ? view.choices : [...view.choices, view.reader];
 }
 

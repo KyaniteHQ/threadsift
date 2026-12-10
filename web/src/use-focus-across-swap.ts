@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import type { RefObject } from "react";
 
 export const MODEL_CONTROLS = ["model", "modelChoice"] as const;
 
@@ -23,12 +24,13 @@ function useLastFocused() {
       target,
       relatedTarget,
     }: Readonly<{ target: unknown; relatedTarget: unknown }>) => {
-      if (relatedTarget instanceof Element)
+      if (relatedTarget instanceof Element) {
         lastFocused.current = relatedTarget.getAttribute("name");
-      else
+      } else {
         queueMicrotask(() => {
           if (target instanceof Element && target.isConnected) lastFocused.current = null;
         });
+      }
     };
 
     document.addEventListener("focusin", focused, true);
@@ -45,7 +47,7 @@ function useLastFocused() {
 
 export function useFocusAcrossSwap(
   mode: string,
-  names: readonly string[],
+  names: ReadonlyArray<string>,
   {
     list,
     input,

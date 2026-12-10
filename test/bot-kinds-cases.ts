@@ -16,10 +16,10 @@ export interface KindCase {
   readonly breaks: { readonly result: (context: string) => Json; readonly reason: RegExp };
   readonly empty: ((context: string) => Json) | null;
   readonly wrote: (instance: Instance, owner: number) => boolean;
-  readonly moves: readonly {
+  readonly moves: ReadonlyArray<{
     readonly name: string;
     readonly move: (instance: Instance, context: string) => void;
-  }[];
+  }>;
 }
 
 const DigestContext = z.object({ itemId: z.number() });
@@ -62,7 +62,7 @@ function mergesBreakingRules(context: string): Json {
   };
 }
 
-function oneTopic(instance: Instance, items: readonly [number, ...number[]]): number {
+function oneTopic(instance: Instance, items: readonly [number, ...Array<number>]): number {
   seedTopics(instance, { 1: "Alpha" });
   seedDigested(
     instance,
@@ -87,7 +87,7 @@ async function topicLibrary(instance: Instance): Promise<number> {
   return paste(instance, "d", { title: "D", topic: "Games" });
 }
 
-export const KIND_CASES: readonly KindCase[] = [
+export const KIND_CASES: ReadonlyArray<KindCase> = [
   {
     kind: "digest",
     library: (instance) =>

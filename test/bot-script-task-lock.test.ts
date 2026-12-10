@@ -18,7 +18,7 @@ const LOCK_FREE = 'exec 8> "$2"; if flock -n 8; then echo free; else echo held; 
 describe("the script runs the task commands of one task one at a time and ends every run with one word", () => {
   let world: ScriptWorld;
 
-  const run = async (args: readonly string[], env = world.env()) =>
+  const run = async (args: ReadonlyArray<string>, env = world.env()) =>
     (await world.folder.run(args, env)).word;
 
   const lockOf = (id: number) => join(world.folder.path, "tmp", `open-${String(id)}.lock`);
@@ -154,7 +154,7 @@ describe("the script runs the task commands of one task one at a time and ends e
     const server = await silent();
     const env = world.env(server.url, agent);
 
-    const childCommands = (pid: string): string[] => {
+    const childCommands = (pid: string): Array<string> => {
       const children = readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").trim();
       return children
         .split(/\s+/u)
@@ -164,7 +164,7 @@ describe("the script runs the task commands of one task one at a time and ends e
         );
     };
 
-    const exposed: string[] = [];
+    const exposed: Array<string> = [];
     const runs = [["check"], ["task-open", event]].map((args) => world.folder.launched(args, env));
     try {
       await until(() => server.open() === runs.length, "both curl requests reached the listener");
@@ -172,8 +172,9 @@ describe("the script runs the task commands of one task one at a time and ends e
         const commands = childCommands(String(running.pid()));
         assert.ok(commands.some((command) => /(?:^|\/)curl\0/u.test(command)));
         if (commands.some((command) => command.includes(agent))) exposed.push("agent token");
-        if (commands.some((command) => command.includes(task.token)))
+        if (commands.some((command) => command.includes(task.token))) {
           exposed.push("task credential");
+        }
       }
     } finally {
       for (const running of runs) running.signal("SIGTERM");

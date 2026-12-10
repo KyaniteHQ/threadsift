@@ -1,5 +1,7 @@
-import { type CliProvider, isCliProvider } from "../../src/core/contract/provider-families.ts";
-import { type AiView, fetchAiSettings } from "./ai-api.ts";
+import { isCliProvider } from "../../src/core/contract/provider-families.ts";
+import type { CliProvider } from "../../src/core/contract/provider-families.ts";
+import { fetchAiSettings } from "./ai-api.ts";
+import type { AiView } from "./ai-api.ts";
 import { useRead } from "./use-read.ts";
 
 export type ProviderNotice =

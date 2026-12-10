@@ -8,10 +8,10 @@ import { isForbidden, serverReach, sourceFileOf } from "../shared/value-imports.
 const OptionsSchema = z.object({ forbidden: z.array(z.string()).default([]) });
 
 interface Found {
-  forbidden: readonly RegExp[];
+  forbidden: ReadonlyArray<RegExp>;
 }
 
-function startOver(found: Found, options: readonly unknown[]): void {
+function startOver(found: Found, options: ReadonlyArray<unknown>): void {
   const parsed = OptionsSchema.parse(options[0] ?? {});
 
   found.forbidden = parsed.forbidden.map((pattern) => new RegExp(pattern, "u"));

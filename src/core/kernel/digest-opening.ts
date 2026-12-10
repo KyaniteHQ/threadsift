@@ -1,17 +1,5 @@
-import {
-  type SQL,
-  type SQLWrapper,
-  and,
-  asc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  not,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, not, notExists, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { Database } from "./database.ts";
@@ -23,7 +11,8 @@ import { hasOpenJob, opening } from "./job-rows.ts";
 import { wokenBotWaits } from "./job-waiting.ts";
 import { providerSet } from "./provider-saved.ts";
 import { holdsNoRestore } from "./restore-hold.ts";
-import { type JobRow, items } from "./schema.ts";
+import { items } from "./schema.ts";
+import type { JobRow } from "./schema.ts";
 
 export function eligibleDigest(scope: Readonly<SQLWrapper>) {
   return and(sql`${scope}`, hasDigestSource(), notExists(hasOpenJob("digest"))) ?? sql`0`;

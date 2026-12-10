@@ -1,11 +1,8 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import {
-  type Acceptance,
-  MERGE_KINDS,
-  type MergeKind,
-} from "../../../core/contract/proposal-contract.ts";
+import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
+import type { Acceptance, MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";

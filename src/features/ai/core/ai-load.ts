@@ -1,11 +1,8 @@
 import { eq } from "drizzle-orm";
 
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
-import {
-  GROK_BOT_PROVIDER,
-  type HttpProvider,
-  keyApplies,
-} from "../../../core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER, keyApplies } from "../../../core/contract/provider-families.ts";
+import type { HttpProvider } from "../../../core/contract/provider-families.ts";
 import { readRevision } from "../../../core/kernel/ai-settings-revision.ts";
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import type { AiPorts, SettingsPorts } from "../../../core/kernel/ports.ts";
@@ -13,7 +10,8 @@ import { UninitializedDatabase, settings } from "../../../core/kernel/schema.ts"
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
-import { type Stored, StoredSettingsSchema } from "./provider-row.ts";
+import { StoredSettingsSchema } from "./provider-row.ts";
+import type { Stored } from "./provider-row.ts";
 
 export interface Snapshot {
   readonly sealer: AiPorts["secrets"];
@@ -42,11 +40,12 @@ export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
     botSelected: bot?.useAsProvider === true,
   };
 
-  if (snapshot.botSelected)
+  if (snapshot.botSelected) {
     return botLoaded(
       snapshot,
       connectionOf(ports.secrets, await openedGrokBot(ports.secrets, bot)),
     );
+  }
 
   return modelLoaded(snapshot);
 }

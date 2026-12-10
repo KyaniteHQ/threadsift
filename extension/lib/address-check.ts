@@ -1,12 +1,13 @@
 import { CallerScopesResponseSchema } from "../../src/core/contract/access-wire.ts";
 import {
-  type NeededScopes,
   UNKNOWN_TOKEN,
   lacksScope,
   missingScope,
 } from "../../src/core/contract/agent-token-contract.ts";
+import type { NeededScopes } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema, NOT_FOUND } from "../../src/core/contract/error-wire.ts";
-import { type Config, instanceRequest } from "./config.ts";
+import { instanceRequest } from "./config.ts";
+import type { Config } from "./config.ts";
 import type { AddressCheck } from "./state.ts";
 
 const RefusalSchema = ErrorResponseSchema.pick({ error: true });
@@ -20,7 +21,7 @@ const REFUSAL_CHECKS: ReadonlyMap<number, readonly [string, AddressCheck]> = new
 ]);
 
 type Reply =
-  | { readonly kind: "scopes"; readonly scopes: readonly string[] }
+  | { readonly kind: "scopes"; readonly scopes: ReadonlyArray<string> }
   | { readonly kind: "refusal"; readonly error: string }
   | { readonly kind: "other" }
   | { readonly kind: "unread"; readonly check: AddressCheck };
@@ -46,8 +47,8 @@ function replyOf(text: string): Reply {
 async function replyFrom(response: Response): Promise<Reply> {
   try {
     return replyOf(await response.text());
-  } catch (thrown) {
-    const timedOut = thrown instanceof DOMException && thrown.name === "TimeoutError";
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
 
     return { kind: "unread", check: timedOut ? "timed-out" : "check-failed" };
   }

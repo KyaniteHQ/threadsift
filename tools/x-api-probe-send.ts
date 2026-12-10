@@ -24,7 +24,7 @@ export type Answer =
     }
   | { readonly kind: "no-answer"; readonly errorClass: string };
 
-type Headers = Readonly<Record<string, string | readonly string[] | undefined>>;
+type Headers = Readonly<Record<string, string | ReadonlyArray<string> | undefined>>;
 
 function keptHeaders(headers: Headers): Readonly<Record<string, string>> {
   return Object.fromEntries(
@@ -64,7 +64,7 @@ function answerOf({ method, url, body }: Readonly<Outgoing>, token: string): Pro
         signal: AbortSignal.timeout(REQUEST_DEADLINE_MS),
       },
       (response) => {
-        const chunks: string[] = [];
+        const chunks: Array<string> = [];
 
         response.setEncoding("utf8");
         response.on("data", (chunk: string) => {

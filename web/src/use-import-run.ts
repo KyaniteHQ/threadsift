@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { NO_COUNTS } from "./import-api.ts";
-import { type Outcome, type Position, type Progress, plannedOf, runImport } from "./import-run.ts";
+import { plannedOf, runImport } from "./import-run.ts";
+import type { Outcome, Position, Progress } from "./import-run.ts";
 import type { Check } from "./use-import-list.ts";
 
 type RunningState = {
@@ -48,7 +49,7 @@ export function useImportRun(seal: () => void) {
   );
 
   const start = useCallback(
-    (links: readonly string[], name: string, from: Position) => {
+    (links: ReadonlyArray<string>, name: string, from: Position) => {
       controller.current = new AbortController();
       const { signal } = controller.current;
 

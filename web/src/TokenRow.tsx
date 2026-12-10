@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useId, useRef } from "react";
+import { useCallback, useId, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { Token } from "../../src/core/contract/access-wire.ts";
 import { groupedNumber } from "../../src/core/contract/format.ts";

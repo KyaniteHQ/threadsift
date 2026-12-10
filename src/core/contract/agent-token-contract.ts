@@ -8,7 +8,7 @@ export type Scope = (typeof SCOPES)[number];
 
 export const ScopeListSchema = z.array(z.enum(SCOPES));
 
-export const DEFAULT_SCOPES = ["read", "add"] as const satisfies readonly Scope[];
+export const DEFAULT_SCOPES = ["read", "add"] as const satisfies ReadonlyArray<Scope>;
 
 export const DEFAULT_TOKEN_BUDGET = 200;
 
@@ -41,9 +41,12 @@ export type TokenBudget = z.infer<typeof TokenBudgetSchema>;
 
 export const DailyBudgetSchema = z.number().int().positive().nullable();
 
-export type NeededScopes = readonly [Scope, ...Scope[]];
+export type NeededScopes = readonly [Scope, ...Array<Scope>];
 
-export function missingScope(granted: readonly string[], needed: NeededScopes): Scope | undefined {
+export function missingScope(
+  granted: ReadonlyArray<string>,
+  needed: NeededScopes,
+): Scope | undefined {
   return needed.find((scope) => !granted.includes(scope));
 }
 

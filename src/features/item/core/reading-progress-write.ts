@@ -2,9 +2,11 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { ReadingProgressRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { type Closed, heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { databaseIdentity, githubRepos, items, threads } from "../../../core/kernel/schema.ts";
-import { type ListedItemRow, itemRead } from "./item-selection.ts";
+import { itemRead } from "./item-selection.ts";
+import type { ListedItemRow } from "./item-selection.ts";
 
 export type ReadingProgressWrite =
   | { readonly kind: "saved"; readonly item: ListedItemRow }

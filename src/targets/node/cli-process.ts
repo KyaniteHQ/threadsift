@@ -14,7 +14,7 @@ const FIXED_PATH = ["/usr/local/bin", "/usr/bin", "/bin"];
 
 interface ProcessSpec {
   readonly binary: string;
-  readonly args: readonly string[];
+  readonly args: ReadonlyArray<string>;
   readonly extraEnv: Readonly<Record<string, string>>;
   readonly cwd: string;
   readonly stdin: string;

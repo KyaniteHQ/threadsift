@@ -5,16 +5,15 @@ import { z } from "zod";
 
 import {
   MARKED_PASSAGE,
-  type SavedLibrary,
   exportedZip,
   firstLongText,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
-  type Entries,
   entriesOf,
   manifestOf,
   nameEndingWith,
@@ -23,6 +22,7 @@ import {
   withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 describe("a Restore counts the rows and the files it leaves out, and anchors Highlights again in the restored text", () => {
   let source: Instance;
@@ -49,8 +49,10 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     return restoredDone(target);
   };
 
-  const withLines = (table: string, change: (lines: readonly string[]) => readonly string[]) =>
-    withRecordLines(entries, table, change);
+  const withLines = (
+    table: string,
+    change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
+  ) => withRecordLines(entries, table, change);
 
   it("leaves out a row that repeats the key of an earlier row and counts it in dropped", async () => {
     const done = await restored(withLines("topics", (lines) => [...lines, ...lines.slice(0, 1)]));

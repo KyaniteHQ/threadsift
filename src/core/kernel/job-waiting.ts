@@ -1,12 +1,9 @@
-import { type SQL, type SQLWrapper, and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lte, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import {
-  GROK_BOT_WAIT,
-  INTAKE_JOB_KINDS,
-  ITEM_JOB_KINDS,
-  type WaitReason,
-} from "../contract/job-contract.ts";
+import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
+import type { WaitReason } from "../contract/job-contract.ts";
 import { GROK_BOT_EXECUTOR, UNANSWERED } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { guardedBatch } from "./guards.ts";
@@ -38,7 +35,7 @@ export function wokenJobs(
   db: Database,
   now: number,
   first: SQL,
-  ...rest: readonly (SQLWrapper | undefined)[]
+  ...rest: ReadonlyArray<SQLWrapper | undefined>
 ) {
   return db
     .update(jobs)
@@ -109,7 +106,7 @@ export async function wakeWaitingFetches(
     held = sql`1`,
     now,
   }: Readonly<{
-    writes: readonly [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
+    writes: readonly [BatchItem<"sqlite">, ...Array<BatchItem<"sqlite">>];
     when?: SQL | undefined;
     held?: SQL | undefined;
     now: number;

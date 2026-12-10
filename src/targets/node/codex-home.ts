@@ -47,7 +47,7 @@ function fileReservation(home: string, name: string): Reservation {
   };
 }
 
-function reservations(home: string): readonly Reservation[] {
+function reservations(home: string): ReadonlyArray<Reservation> {
   return [
     directoryReservation(home, "AGENTS.md"),
     directoryReservation(home, "AGENTS.override.md"),

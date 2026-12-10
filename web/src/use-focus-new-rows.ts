@@ -1,6 +1,8 @@
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import type { RefObject } from "react";
 
-import { type FocusWatch, watchFocus } from "./focus-watch.ts";
+import { watchFocus } from "./focus-watch.ts";
+import type { FocusWatch } from "./focus-watch.ts";
 import type { More } from "./list-paging.ts";
 
 export interface LoadedRows {

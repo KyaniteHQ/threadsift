@@ -1,4 +1,5 @@
-import { type Locator, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { LAYOUT } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";

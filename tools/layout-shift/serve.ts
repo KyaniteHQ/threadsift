@@ -2,7 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { SessionStateSchema } from "../../src/core/contract/access-wire.ts";
-import { type Instance, startInstance, startNewInstance } from "../readme-images/instance.ts";
+import { startInstance, startNewInstance } from "../readme-images/instance.ts";
+import type { Instance } from "../readme-images/instance.ts";
 import type { Resources } from "../readme-images/resources.ts";
 import { launchRig } from "../readme-images/rig.ts";
 import { buildApp, inScratch } from "../readme-images/scratch.ts";

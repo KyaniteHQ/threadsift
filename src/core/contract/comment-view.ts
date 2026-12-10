@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { CommentNodeSchema, type CommentNode } from "./comment-node.ts";
+import { CommentNodeSchema } from "./comment-node.ts";
+import type { CommentNode } from "./comment-node.ts";
 import type { DigestOutcome } from "./item-contract.ts";
 import type { COMMENT_KINDS } from "./reddit-contract.ts";
 import { WholeCount } from "./whole-count.ts";
@@ -96,7 +97,7 @@ function causeOf(digest: Readonly<ThreadReport["digest"]>): UnfilteredCause {
   return provider ? "not-run" : "no-provider";
 }
 
-function readableWithAncestors(rows: readonly CommentRow[]): Set<string> {
+function readableWithAncestors(rows: ReadonlyArray<CommentRow>): Set<string> {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const shown = new Set<string>();
 
@@ -113,7 +114,7 @@ function readableWithAncestors(rows: readonly CommentRow[]): Set<string> {
   return shown;
 }
 
-function shownIds(rows: readonly CommentRow[]): ReadonlySet<string> {
+function shownIds(rows: ReadonlyArray<CommentRow>): ReadonlySet<string> {
   const shown = readableWithAncestors(rows);
 
   for (const row of rows) {
@@ -146,10 +147,10 @@ function nodeOf(row: Readonly<CommentRow>): CommentNode {
   };
 }
 
-function visibleNodes(rows: readonly CommentRow[]): CommentNode[] {
+function visibleNodes(rows: ReadonlyArray<CommentRow>): Array<CommentNode> {
   const shown = shownIds(rows);
   const missing = new Set<string>();
-  const nodes: CommentNode[] = [];
+  const nodes: Array<CommentNode> = [];
 
   for (const row of rows) {
     if (!shown.has(row.id)) continue;
@@ -226,7 +227,7 @@ function viewOf(
 }
 
 export function commentsViewOf(
-  rows: readonly CommentRow[],
+  rows: ReadonlyArray<CommentRow>,
   { reported, archive, published, digest }: Readonly<ThreadReport>,
 ): CommentsView {
   const comments = rows.filter((row) => row.kind === "comment");

@@ -1,10 +1,11 @@
-import { type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 export function literal(text: string) {
   return sql.raw(`'${text}'`);
 }
 
-export function listed(values: readonly string[]) {
+export function listed(values: ReadonlyArray<string>) {
   return sql.raw(values.map((value) => `'${value}'`).join(", "));
 }
 
@@ -19,7 +20,7 @@ export function caseOf(subject: Readonly<SQLWrapper>, results: Readonly<Record<s
 export function subjectsForKind(
   kind: Readonly<SQLWrapper>,
   columns: Readonly<Record<string, SQLWrapper>>,
-  variants: Readonly<Record<string, readonly string[]>>,
+  variants: Readonly<Record<string, ReadonlyArray<string>>>,
 ) {
   const names = new Set(Object.values(variants).flat());
   const subjects = Object.entries(columns).filter(([name]) => names.has(name));

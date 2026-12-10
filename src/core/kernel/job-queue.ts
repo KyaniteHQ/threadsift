@@ -1,4 +1,4 @@
 export interface JobQueue {
   readonly wake: () => void;
-  readonly enqueue: (jobIds: readonly number[], delayMs: number) => Promise<void>;
+  readonly enqueue: (jobIds: ReadonlyArray<number>, delayMs: number) => Promise<void>;
 }

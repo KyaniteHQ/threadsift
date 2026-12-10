@@ -29,8 +29,8 @@ export const EXPORT_LIBRARY = {
 } as const satisfies LibraryCounts;
 
 export interface SavedLibrary {
-  readonly ids: readonly number[];
-  readonly textedIds: readonly number[];
+  readonly ids: ReadonlyArray<number>;
+  readonly textedIds: ReadonlyArray<number>;
   readonly longTexts: ReadonlyMap<number, string>;
   readonly highlightedId: number;
 }
@@ -72,7 +72,7 @@ const pastedTexts = (instance: Instance, count: number, first: number) =>
     }),
   );
 
-async function linkedItems(instance: Instance, count: number): Promise<readonly number[]> {
+async function linkedItems(instance: Instance, count: number): Promise<ReadonlyArray<number>> {
   if (count === 0) return [];
 
   const links = Array.from({ length: count }, (_, at) => ({ url: xLink(at) }));
@@ -185,7 +185,7 @@ export async function sliceEntries(
   instance: Instance,
   id: number,
   zip: Uint8Array,
-): Promise<readonly (readonly SliceEntry[])[]> {
+): Promise<ReadonlyArray<ReadonlyArray<SliceEntry>>> {
   const { parts } = await exportPieces(instance, id);
 
   const lengths = await Promise.all(
@@ -213,13 +213,13 @@ export async function sliceEntries(
   );
 }
 
-export const sizeSum = (entries: readonly SliceEntry[]) =>
+export const sizeSum = (entries: ReadonlyArray<SliceEntry>) =>
   entries.reduce((total, { size }) => total + size, 0);
 
 export const isEntry = (entry: SliceEntry | undefined, pattern: RegExp) =>
   entry !== undefined && pattern.test(entry.name);
 
-export function firstTwo(slices: readonly (readonly SliceEntry[])[]) {
+export function firstTwo(slices: ReadonlyArray<ReadonlyArray<SliceEntry>>) {
   const [first, second] = slices;
 
   assert.ok(first !== undefined && second !== undefined, "the Export holds two slices");
@@ -227,7 +227,7 @@ export function firstTwo(slices: readonly (readonly SliceEntry[])[]) {
   return { first, second };
 }
 
-export function assertWithinCap(slice: readonly SliceEntry[], cap: number, label: string) {
+export function assertWithinCap(slice: ReadonlyArray<SliceEntry>, cap: number, label: string) {
   const [head, ...rest] = slice;
 
   assert.ok(head !== undefined, `${label} holds an entry`);

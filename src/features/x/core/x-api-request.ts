@@ -2,11 +2,13 @@ import { z } from "zod";
 
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
-import { type Capped, readCapped } from "../../../core/kernel/capped.ts";
+import { readCapped } from "../../../core/kernel/capped.ts";
+import type { Capped } from "../../../core/kernel/capped.ts";
 import { errnoCodeOf, reportFailure } from "../../../core/kernel/failure-log.ts";
 import { REQUEST_HEADERS } from "../../../core/kernel/network.ts";
 import { originFetch } from "../../../core/kernel/origin-fetch.ts";
-import { type XApiAnswer, answerOf } from "./x-api-answer.ts";
+import { answerOf } from "./x-api-answer.ts";
+import type { XApiAnswer } from "./x-api-answer.ts";
 const EMPTY: Capped = { bytes: new Uint8Array(), cut: false };
 
 const NOT_CONNECTED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
@@ -78,8 +80,9 @@ async function sent(call: Readonly<XApiCall>): Promise<Response | "not-sent" | "
 export async function xApiSend(call: Readonly<XApiCall>): Promise<XApiSent> {
   const response = await sent(call);
 
-  if (response === "not-sent" || response === "unknown")
+  if (response === "not-sent" || response === "unknown") {
     return { answer: UNREACHABLE, delivery: { kind: response } };
+  }
 
   const { status } = response;
 
@@ -90,11 +93,12 @@ export async function xApiSend(call: Readonly<XApiCall>): Promise<XApiSent> {
         : await readCapped(response.body, call.maxBytes ?? THREAD_CONTENT_BYTES);
     const text = new TextDecoder().decode(bytes);
 
-    if (cut)
+    if (cut) {
       return {
         answer: { kind: "refused", reason: "api-answer-refused", status },
         delivery: { kind: "unknown" },
       };
+    }
 
     return {
       answer: answerOf({ status, header: (name) => response.headers.get(name), text }, Date.now()),

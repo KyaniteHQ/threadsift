@@ -65,7 +65,7 @@ export const NO_COUNTS: Counts = {
   complianceJobs: 0,
 };
 
-export function totalOf(all: readonly Counts[]): Counts {
+export function totalOf(all: ReadonlyArray<Counts>): Counts {
   return all.reduce(
     (sum, next) => ({
       posts: sum.posts + next.posts,

@@ -1,7 +1,8 @@
 import { join } from "node:path";
 
 import type { ResolvedCliConnection } from "../../core/contract/ai-contract.ts";
-import { type ChildFolders, inChildFolders, runProcess } from "./cli-process.ts";
+import { inChildFolders, runProcess } from "./cli-process.ts";
+import type { ChildFolders } from "./cli-process.ts";
 import { SURFACE_PROMPT, toollessCatalog } from "./codex-protocol.ts";
 
 export interface RunFolders extends ChildFolders {
@@ -14,7 +15,7 @@ const CATALOG_MS = 30_000;
 
 const DISABLED_FEATURES = ["apps", "plugins", "hooks", "view_image", "goals", "image_generation"];
 
-function sharedArguments(folders: Readonly<RunFolders>): string[] {
+function sharedArguments(folders: Readonly<RunFolders>): Array<string> {
   return [
     ...DISABLED_FEATURES.flatMap((feature) => ["--disable", feature]),
     "-c",
@@ -31,7 +32,7 @@ function sharedArguments(folders: Readonly<RunFolders>): string[] {
 function rootArguments(
   folders: Readonly<RunFolders>,
   { model, effort }: Readonly<ResolvedCliConnection>,
-): string[] {
+): Array<string> {
   return [
     "-C",
     folders.cwd,
@@ -53,7 +54,7 @@ const EXEC_FLAGS = [
 export function surfaceArguments(
   folders: Readonly<RunFolders>,
   config: Readonly<ResolvedCliConnection>,
-): string[] {
+): Array<string> {
   return [
     ...rootArguments(folders, config),
     "debug",
@@ -66,7 +67,7 @@ export function surfaceArguments(
 export function taskArguments(
   folders: Readonly<RunFolders>,
   config: Readonly<ResolvedCliConnection>,
-): string[] {
+): Array<string> {
   return [
     "exec",
     ...EXEC_FLAGS,
@@ -101,7 +102,7 @@ interface Capture {
 export function spawnCodex(
   { binary, home }: Readonly<Installation>,
   folders: Readonly<RunFolders>,
-  args: readonly string[],
+  args: ReadonlyArray<string>,
   stdin: string,
   signal: AbortSignal,
   stdout: Readonly<Capture>,

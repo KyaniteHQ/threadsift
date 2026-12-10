@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import type { Judgement } from "../../../core/contract/x-verdict.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { type Anchor, LINK, paragraphOf, squashed } from "./x-paragraph.ts";
+import { LINK, paragraphOf, squashed } from "./x-paragraph.ts";
+import type { Anchor } from "./x-paragraph.ts";
 import { rejectedQuotes, withoutQuoteLink } from "./x-quote-link.ts";
 
 const CLOSING = String.raw`[^\s.,;:!?)\]'"”’]`;
@@ -29,8 +30,8 @@ interface OembedPost {
   readonly id: string;
   readonly handle: string;
   readonly whole: string;
-  readonly links: readonly Anchor[];
-  readonly media: readonly Anchor[];
+  readonly links: ReadonlyArray<Anchor>;
+  readonly media: ReadonlyArray<Anchor>;
   readonly cut: { readonly head: string; readonly links: number } | null;
 }
 
@@ -56,7 +57,7 @@ export interface StoredPost {
 export interface Checked {
   readonly keptText: string;
   readonly judgement: Judgement;
-  readonly rejects: readonly string[];
+  readonly rejects: ReadonlyArray<string>;
   readonly photoless: boolean;
 }
 
@@ -110,7 +111,7 @@ function escaped(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
-function withoutMedia(text: string, media: readonly Anchor[]): string {
+function withoutMedia(text: string, media: ReadonlyArray<Anchor>): string {
   return media.reduce((rest, { display, href }) => {
     const forms = [`https://${display}`, `http://${display}`, display, href].flatMap((form) =>
       form === "" ? [] : [escaped(form)],
@@ -120,7 +121,7 @@ function withoutMedia(text: string, media: readonly Anchor[]): string {
   }, text);
 }
 
-function tokensOf(text: string): RegExpExecArray[] {
+function tokensOf(text: string): Array<RegExpExecArray> {
   return [...text.matchAll(WEB_LINK)];
 }
 
@@ -134,7 +135,7 @@ function agrees(
 
 function marked(
   text: string,
-  anchors: readonly Anchor[],
+  anchors: ReadonlyArray<Anchor>,
   resolved: Readonly<Resolved>,
   every: boolean,
 ): string | null {
@@ -161,7 +162,10 @@ export function linkCount(text: string): number {
   return tokensOf(text).length;
 }
 
-export function resolutionsNeeded(stored: string, post: Readonly<OembedPost>): readonly string[] {
+export function resolutionsNeeded(
+  stored: string,
+  post: Readonly<OembedPost>,
+): ReadonlyArray<string> {
   const tokens = tokensOf(withoutMedia(stored, post.media));
   const whole = tokens.length === post.links.length;
   const anchors = whole || post.cut === null ? post.links : post.links.slice(0, post.cut.links);
@@ -207,8 +211,9 @@ function matchingText(
     if (!normalized.startsWith(name, at)) return null;
     at += name.length;
     if (normalized[at] === " ") at += 1;
-    if (at < normalized.length && matches(normalized, shown, at))
+    if (at < normalized.length && matches(normalized, shown, at)) {
       return stored.text.slice(mention.lastIndex);
+    }
   }
   return null;
 }

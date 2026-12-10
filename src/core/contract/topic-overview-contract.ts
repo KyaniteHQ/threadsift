@@ -45,22 +45,24 @@ const SOURCED_LINE = new RegExp(String.raw`^(.*?\S)\s*((?:\[${CITED_ID}\])+)$`, 
 
 export interface OverviewLine {
   readonly text: string;
-  readonly items: readonly number[];
+  readonly items: ReadonlyArray<number>;
 }
 
-export function overviewText({ lines }: Readonly<{ lines: readonly Readonly<OverviewLine>[] }>) {
+export function overviewText({
+  lines,
+}: Readonly<{ lines: ReadonlyArray<Readonly<OverviewLine>> }>) {
   return lines
     .map(({ text, items }) => `${text} ${items.map((id) => `[${String(id)}]`).join("")}`)
     .join("\n");
 }
 
-export function citedIds(text: string): readonly number[] {
+export function citedIds(text: string): ReadonlyArray<number> {
   return [...new Set([...text.matchAll(CITATION)].map(([, id = ""]) => Number(id)))].filter(
     (id) => Number.isSafeInteger(id) && id > 0,
   );
 }
 
-export function overviewTokens(line: string): readonly string[] {
+export function overviewTokens(line: string): ReadonlyArray<string> {
   return line.split(CITATION_TOKEN);
 }
 
@@ -76,7 +78,7 @@ export function sourcedLine(row: string): Readonly<OverviewLine> | null {
   return text === "" ? null : { text, items: citedIds(sources) };
 }
 
-export function overviewLines(text: string): readonly string[] {
+export function overviewLines(text: string): ReadonlyArray<string> {
   return splitLines(text).filter((line) => line.trim() !== "");
 }
 

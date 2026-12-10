@@ -1,4 +1,5 @@
-import { type FocusEvent, useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
+import type { FocusEvent } from "react";
 
 import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";

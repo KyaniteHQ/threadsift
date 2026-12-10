@@ -1,4 +1,5 @@
-import { type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { PaneSplits } from "./pane-split.ts";

@@ -1,4 +1,5 @@
-import { type SQLWrapper, and, asc, eq, exists, gt, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import {
   ItemsCursorSchema,
@@ -9,10 +10,13 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { type RestoreRow, highlights, items } from "../../../core/kernel/schema.ts";
+import { highlights, items } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { anchoredOutcome } from "../../item/core/highlight-publish.ts";
-import { type Note, commentDisplay, postDisplay } from "./restore-anchor-display.ts";
-import { type RestoreSet, snapshotted, steppedUnit, tallied } from "./restore-unit.ts";
+import { commentDisplay, postDisplay } from "./restore-anchor-display.ts";
+import type { Note } from "./restore-anchor-display.ts";
+import { snapshotted, steppedUnit, tallied } from "./restore-unit.ts";
+import type { RestoreSet } from "./restore-unit.ts";
 
 function anchorItem(ports: JobPorts, itemId: number, note: Note) {
   return anchoredOutcome(
@@ -49,18 +53,18 @@ function ownersAfter(db: Database, after: number) {
 
 interface Anchored {
   readonly writes: JobWrites;
-  readonly holds: readonly Readonly<SQLWrapper>[];
+  readonly holds: ReadonlyArray<Readonly<SQLWrapper>>;
   readonly last: number;
   readonly kept: number;
 }
 
 async function anchored(
   ports: JobPorts,
-  owners: readonly Readonly<{ id: number }>[],
+  owners: ReadonlyArray<Readonly<{ id: number }>>,
   after: number,
 ): Promise<Anchored> {
-  const writes: JobWrites[number][] = [];
-  const holds: Readonly<SQLWrapper>[] = [];
+  const writes: Array<JobWrites[number]> = [];
+  const holds: Array<Readonly<SQLWrapper>> = [];
   let kept = 0;
   let read = 0;
   let last = after;

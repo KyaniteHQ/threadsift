@@ -1,4 +1,5 @@
-import { type SQL, and, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { WaitReason } from "../contract/job-contract.ts";
@@ -13,28 +14,29 @@ import {
 } from "../kernel/failure-log.ts";
 import { guardHolds, guardedBatch } from "../kernel/guards.ts";
 import { closeJob, discardTask } from "../kernel/job-close.ts";
-import {
-  type ClaimedRow,
-  type JobClosing,
-  type JobFiles,
-  type JobOutcome,
-  type JobPorts,
-  type JobWrites,
-  NO_FILES,
-  type OpenTask,
-  type Precondition,
-  type SettledOutcome,
+import { NO_FILES } from "../kernel/job-outcome.ts";
+import type {
+  ClaimedRow,
+  JobClosing,
+  JobFiles,
+  JobOutcome,
+  JobPorts,
+  JobWrites,
+  OpenTask,
+  Precondition,
+  SettledOutcome,
 } from "../kernel/job-outcome.ts";
 import { nextStaleRequeues, staleDelayMs } from "../kernel/job-retry.ts";
 import { enqueueItemJobs, enqueueQuietly, holding } from "../kernel/job-rows.ts";
 import type { JobSpec } from "../kernel/job-spec.ts";
-import { type JobRow, aiTasks, jobs } from "../kernel/schema.ts";
+import { aiTasks, jobs } from "../kernel/schema.ts";
+import type { JobRow } from "../kernel/schema.ts";
 import { deleteQuietly, unnamed } from "./file-cleanup.ts";
 
 function writeWhileHolding(
   db: Database,
   job: Readonly<JobRow>,
-  writes: readonly BatchItem<"sqlite">[],
+  writes: ReadonlyArray<BatchItem<"sqlite">>,
   precondition?: Readonly<Precondition>,
 ) {
   return guardedBatch(db, and(holding(job), precondition?.holds) ?? holding(job), writes);
@@ -55,11 +57,11 @@ async function finish(
     continuation = [],
     closing,
   }: Readonly<{
-    writes: readonly BatchItem<"sqlite">[];
+    writes: ReadonlyArray<BatchItem<"sqlite">>;
     attempts: number;
     files?: JobFiles | undefined;
     precondition?: Readonly<Precondition> | undefined;
-    continuation?: readonly BatchItem<"sqlite">[] | undefined;
+    continuation?: ReadonlyArray<BatchItem<"sqlite">> | undefined;
     closing: JobClosing;
   }>,
 ): Promise<"done" | "lost" | Readonly<Precondition>> {

@@ -9,7 +9,7 @@ function refused(
   instance: Instance,
   constraint: RegExp,
   query: string,
-  ...params: readonly (string | number)[]
+  ...params: ReadonlyArray<string | number>
 ): void {
   assert.throws(() => {
     instance.database.exec(query, ...params);

@@ -1,13 +1,11 @@
 import { groupedNumber } from "../../src/core/contract/format.ts";
-import {
-  REDDIT_SESSION_MAX,
-  type RedditAccountView,
-  type RedditVerifyResult,
+import { REDDIT_SESSION_MAX } from "../../src/core/contract/reddit-account-contract.ts";
+import type {
+  RedditAccountView,
+  RedditVerifyResult,
 } from "../../src/core/contract/reddit-account-contract.ts";
-import {
-  MULTIPLE_REDDIT_SESSIONS,
-  type RedditConnectState,
-} from "../../src/core/contract/reddit-relay-contract.ts";
+import { MULTIPLE_REDDIT_SESSIONS } from "../../src/core/contract/reddit-relay-contract.ts";
+import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
 import { REQUEST_DEADLINE_MS } from "../../src/core/contract/request-waits.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { AI_TEXT } from "./ai-text.ts";

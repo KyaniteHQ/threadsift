@@ -20,7 +20,7 @@ export function applyLook(): void {
 export function element<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,
   attributes: Readonly<Record<string, string>>,
-  ...children: readonly (Element | string)[]
+  ...children: ReadonlyArray<Element | string>
 ): HTMLElementTagNameMap[Tag] {
   const created = document.createElement(tag);
 
@@ -48,7 +48,7 @@ export function say(target: HTMLElement, text: string, tone: Tone): void {
 export function replaceControls(
   container: HTMLElement,
   heading: HTMLElement,
-  controls: readonly HTMLElement[],
+  controls: ReadonlyArray<HTMLElement>,
 ): void {
   const lostFocus = container.contains(document.activeElement);
 

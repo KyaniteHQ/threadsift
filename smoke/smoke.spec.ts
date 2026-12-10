@@ -1,10 +1,12 @@
-import { type Locator, type Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { CARD_TITLES } from "../web/src/text.ts";
 import { mastheadFlow, setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
-import { type TopicCase, openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
+import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
+import type { TopicCase } from "./index-flow.ts";
 import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
 import {
   markReadTwice,

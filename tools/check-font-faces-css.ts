@@ -1,4 +1,4 @@
-export type Stack = readonly [name: string, families: readonly string[]];
+export type Stack = readonly [name: string, families: ReadonlyArray<string>];
 
 interface Segment {
   readonly head: string;
@@ -6,12 +6,12 @@ interface Segment {
 }
 
 export interface Rule {
-  readonly selectors: readonly string[];
-  readonly stacks: readonly Stack[];
+  readonly selectors: ReadonlyArray<string>;
+  readonly stacks: ReadonlyArray<Stack>;
 }
 
-function segments(css: string): Segment[] {
-  const found: Segment[] = [];
+function segments(css: string): Array<Segment> {
+  const found: Array<Segment> = [];
   let depth = 0;
   let start = 0;
   let head = "";
@@ -49,11 +49,11 @@ function segments(css: string): Segment[] {
   return last === "" ? found : [...found, { head: last, body: undefined }];
 }
 
-function familiesOf(value: string): string[] {
+function familiesOf(value: string): Array<string> {
   return value.split(",").map((family) => family.trim().replace(/^(['"])(.*)\1$/u, "$2"));
 }
 
-function stacksOf(body: string, names: readonly string[]): Stack[] {
+function stacksOf(body: string, names: ReadonlyArray<string>): Array<Stack> {
   return segments(body).flatMap(({ head, body: nested }) => {
     const colon = head.indexOf(":");
     const name = head.slice(0, colon).trim();
@@ -64,7 +64,7 @@ function stacksOf(body: string, names: readonly string[]): Stack[] {
   });
 }
 
-export function rulesOf(css: string, names: readonly string[]): Rule[] {
+export function rulesOf(css: string, names: ReadonlyArray<string>): Array<Rule> {
   return segments(css).flatMap(({ head, body }) =>
     body === undefined
       ? []

@@ -6,14 +6,18 @@ export const PAGE_SIZE = 50;
 
 const CURSOR_FIELDS_MAX = 3;
 
-export function pageTail<Row>(rows: readonly Row[], size: number, cursorOf: (last: Row) => string) {
+export function pageTail<Row>(
+  rows: ReadonlyArray<Row>,
+  size: number,
+  cursorOf: (last: Row) => string,
+) {
   const items = rows.slice(0, size);
   const last = items.at(-1);
 
   return { items, next: rows.length > items.length && last !== undefined ? cursorOf(last) : null };
 }
 
-export function joinCursor(...fields: readonly (number | string)[]): string {
+export function joinCursor(...fields: ReadonlyArray<number | string>): string {
   return fields.join(".");
 }
 

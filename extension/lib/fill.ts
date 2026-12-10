@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import { ItemBaseSchema } from "../../src/core/contract/item-wire.ts";
 import { parseLink, redditRefOf } from "../../src/core/contract/links.ts";
-import { type Config, holdsInstanceAccess, instanceAnswer, instanceRequest } from "./config.ts";
+import { holdsInstanceAccess, instanceAnswer, instanceRequest } from "./config.ts";
+import type { Config } from "./config.ts";
 import { fillActive, loadConfig } from "./credentials.ts";
-import { type ThreadTab, fetchThread } from "./reddit-thread.ts";
+import { fetchThread } from "./reddit-thread.ts";
+import type { ThreadTab } from "./reddit-thread.ts";
 import { send } from "./save-request.ts";
 
 const ListedSchema = z.object({ items: z.array(ItemBaseSchema.pick({ fillable: true })) });

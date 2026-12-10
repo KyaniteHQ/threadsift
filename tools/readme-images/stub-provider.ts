@@ -38,8 +38,8 @@ export interface StubProvider {
 
 const titles = new Map<number, string>();
 
-function idsAbout(about: readonly string[]): readonly number[] {
-  const ids: number[] = [];
+function idsAbout(about: ReadonlyArray<string>): ReadonlyArray<number> {
+  const ids: Array<number> = [];
 
   for (const [id, title] of titles) {
     if (about.some((word) => title.includes(word))) ids.push(id);

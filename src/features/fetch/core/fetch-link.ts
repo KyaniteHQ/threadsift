@@ -1,32 +1,27 @@
 import {
-  type Link,
-  type LinkRoute,
   isRedditOrXLink,
   isRedditShareLink,
   isShortLink,
   parsedLinkOf,
   redditRefOf,
 } from "../../../core/contract/links.ts";
+import type { Link, LinkRoute } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
-import {
-  type FetchPolicy,
-  guardedFetch,
-  loggedFailureOf,
-} from "../../../core/kernel/fetch-guard.ts";
+import { guardedFetch, loggedFailureOf } from "../../../core/kernel/fetch-guard.ts";
+import type { FetchPolicy } from "../../../core/kernel/fetch-guard.ts";
 import { SMALL_POLICY, followingShortLinks } from "../../../core/kernel/fetch-policies.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { PageReader } from "../../../core/kernel/page-reader.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { fetchedOfRepository } from "../../github/core/github-fetch.ts";
 import {
-  type Concluded,
-  type Fetched,
   NOT_REQUESTED,
   detailsOfPage,
   detailsOfSuppliedPage,
   fetchedOf,
   readOrTimeOut,
 } from "../../media/core/details.ts";
+import type { Concluded, Fetched } from "../../media/core/details.ts";
 import { fetchedOfOembed } from "../../reddit/core/oembed-details.ts";
 
 export type ShortLinkResolution =

@@ -1,11 +1,8 @@
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
 import { PAGE_BYTES, pageBytes } from "../../../core/contract/supplied-page.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
-import {
-  type LoadedFetcher,
-  type PluginPage,
-  PluginPageSchema,
-} from "../../../core/kernel/fetcher.ts";
+import { PluginPageSchema } from "../../../core/kernel/fetcher.ts";
+import type { LoadedFetcher, PluginPage } from "../../../core/kernel/fetcher.ts";
 import { NetworkFailure } from "../../../core/kernel/network.ts";
 
 type PluginFailure = {
@@ -44,7 +41,7 @@ function timedOut(module: string | null, cause: unknown): PluginFailure {
 }
 
 async function claim(
-  [entry, ...rest]: readonly LoadedFetcher[],
+  [entry, ...rest]: ReadonlyArray<LoadedFetcher>,
   address: string,
   deadline: AbortSignal,
 ): Promise<Claim> {
@@ -127,7 +124,7 @@ async function fetchedFrom(
 }
 
 export async function pluginPage(
-  fetchers: readonly LoadedFetcher[],
+  fetchers: ReadonlyArray<LoadedFetcher>,
   address: string,
   deadline: AbortSignal,
 ): Promise<PluginResult> {

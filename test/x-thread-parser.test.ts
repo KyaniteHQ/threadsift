@@ -8,24 +8,24 @@ import { POST_ID, authored, reply, thread } from "./x-thread-fixtures.ts";
 const parsed = (content: Json, statusId = POST_ID) =>
   parseXThread(JSON.stringify(content), statusId);
 
-const nodeIds = (content: Json): readonly string[] => {
+const nodeIds = (content: Json): ReadonlyArray<string> => {
   const result = parsed(content);
 
   return result.kind === "thread" ? result.thread.nodes.map(({ id }) => id) : [];
 };
 
-const ID = 2000000000000000000n;
+const ID = 2_000_000_000_000_000_000n;
 
 const some = (count: number) =>
   thread(Array.from({ length: count }, (_, index) => reply(ID + BigInt(index), POST_ID)));
 
 describe("an X thread is read into the stored thread by parseXThread", () => {
   it("breaks a tie of times by the numeric id, for ids of different widths and ids above 2^53", () => {
-    const ids = [10n, 9n, 100n, 9007199254740993n, 9007199254740992n];
+    const ids = [10n, 9n, 100n, 9_007_199_254_740_993n, 9_007_199_254_740_992n];
 
     assert.deepEqual(
       nodeIds(thread(ids.map((id) => reply(id, POST_ID)))),
-      [9n, 10n, 100n, 9007199254740992n, 9007199254740993n].map(String),
+      [9n, 10n, 100n, 9_007_199_254_740_992n, 9_007_199_254_740_993n].map(String),
     );
   });
 

@@ -13,7 +13,7 @@ import { useTokenSection } from "./use-tokens.ts";
 
 export const TOKENS_LINK = { id: TOKENS_ID, title: SETTINGS.tokensTitle };
 
-export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly Token[]> }>) {
+export function TokensSection({ initial }: Readonly<{ initial: Loaded<ReadonlyArray<Token>> }>) {
   const {
     creating,
     setCreating,

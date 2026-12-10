@@ -19,8 +19,8 @@ export interface AroundCatch {
   readonly guarded: boolean;
 }
 
-export function catchesAround(start: Node): AroundCatch[] {
-  const found: AroundCatch[] = [];
+export function catchesAround(start: Node): Array<AroundCatch> {
+  const found: Array<AroundCatch> = [];
   let guarded = false;
   let child = start;
 
@@ -29,8 +29,9 @@ export function catchesAround(start: Node): AroundCatch[] {
 
     if (parent.type === "CatchClause") found.push({ clause: parent, guarded });
 
-    if (parent.type === "TryStatement" && parent.handler !== null && parent.block === child)
+    if (parent.type === "TryStatement" && parent.handler !== null && parent.block === child) {
       guarded = true;
+    }
 
     child = parent;
   }
@@ -57,8 +58,8 @@ export function finalizerAround(start: Node): boolean {
   return false;
 }
 
-function chainUp(start: Node, top: Node): Node[] {
-  const chain: Node[] = [];
+function chainUp(start: Node, top: Node): Array<Node> {
+  const chain: Array<Node> = [];
 
   for (let node: Node | null = start; node !== null; node = node.parent) {
     chain.push(node);
@@ -69,13 +70,13 @@ function chainUp(start: Node, top: Node): Node[] {
   return chain;
 }
 
-function statementsOf(owner: Node): readonly Node[] | undefined {
+function statementsOf(owner: Node): ReadonlyArray<Node> | undefined {
   if (owner.type === "BlockStatement") return owner.body;
 
   return owner.type === "SwitchCase" ? owner.consequent : undefined;
 }
 
-function exitsAmong(list: readonly Node[], from: number, to: number): boolean {
+function exitsAmong(list: ReadonlyArray<Node>, from: number, to: number): boolean {
   return list.slice(from, to).some((statement) => EXITS.has(statement.type));
 }
 
@@ -104,7 +105,7 @@ function rankInTry(owner: ESTree.TryStatement, part: Node): number {
 }
 
 function followsInList(
-  list: readonly Node[],
+  list: ReadonlyArray<Node>,
   pair: Readonly<{ awaited: Node; clause: Node }>,
   owner: Node,
   parts: readonly [Node, Node],
@@ -136,13 +137,15 @@ export function canThrowAfter(awaited: Node, thrown: Node, clause: ESTree.CatchC
 
   const list = statementsOf(common);
 
-  if (list !== undefined)
+  if (list !== undefined) {
     return followsInList(list, { awaited, clause }, common, [fromPart, toPart]);
+  }
 
   if (common.type === "IfStatement") return fromPart === common.test;
 
-  if (common.type === "TryStatement")
+  if (common.type === "TryStatement") {
     return rankInTry(common, fromPart) < rankInTry(common, toPart);
+  }
 
   if (LOOPS.has(common.type)) return true;
 

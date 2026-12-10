@@ -1,8 +1,10 @@
-import { type RefObject, createContext, use, useEffect, useEffectEvent, useState } from "react";
+import { createContext, use, useEffect, useEffectEvent, useState } from "react";
+import type { RefObject } from "react";
 
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
 import { scrollAndFocus } from "./jump-to-comments.ts";
-import { type Place, arrivalPlace } from "./place.ts";
+import { arrivalPlace } from "./place.ts";
+import type { Place } from "./place.ts";
 import { provided } from "./provided.ts";
 
 interface Arrivals {
@@ -46,7 +48,7 @@ export function useArrivals(): Arrivals {
 }
 
 export function useHighlightArrival(
-  items: readonly Highlight[],
+  items: ReadonlyArray<Highlight>,
   show: (highlight: Readonly<Highlight>) => void,
 ): void {
   const { take } = useArrivals();

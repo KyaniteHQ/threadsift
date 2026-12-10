@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { type TestContext, describe, it } from "node:test";
+import { describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { applyBotResult, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
 import { botInstance } from "./bot-task-fixtures.ts";

@@ -14,7 +14,6 @@ import {
 } from "./export-refresh-fixtures.ts";
 import {
   EXPORT_LIBRARY,
-  type SavedLibrary,
   downloadedZip,
   exportPieces,
   exportWithPostText,
@@ -27,6 +26,7 @@ import {
   sizeSum,
   sliceEntries,
 } from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { bytesOfKey, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import {
@@ -277,8 +277,9 @@ describe("an Item changed between two slices of its own entries", () => {
       storeImages(instance, fresh),
     );
 
-    for (const { key, bytes } of fresh.images)
+    for (const { key, bytes } of fresh.images) {
       assertSameBytes(entryOf(entries, `${rootOf(entries)}${key}`), bytes, key);
+    }
   });
 
   it("holds one note of the Item when its title changes after a slice wrote the note", async (t) => {

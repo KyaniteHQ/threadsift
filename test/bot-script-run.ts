@@ -1,4 +1,5 @@
-import { type ChildProcess, execFile } from "node:child_process";
+import { execFile } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   copyFileSync,
@@ -89,15 +90,22 @@ export class ScriptFolder {
     return this.tmpFile("event", body);
   }
 
-  tree(): readonly string[] {
+  tree(): ReadonlyArray<string> {
     return readdirSync(this.path, { recursive: true }).map(String).toSorted();
   }
 
-  run(args: readonly string[], env: Readonly<Record<string, string>>, input = ""): Promise<Ran> {
+  run(
+    args: ReadonlyArray<string>,
+    env: Readonly<Record<string, string>>,
+    input = "",
+  ): Promise<Ran> {
     return this.executed("bash", [join(this.path, "threadsift.sh"), ...args], env, input);
   }
 
-  runWithClosedStdin(args: readonly string[], env: Readonly<Record<string, string>>): Promise<Ran> {
+  runWithClosedStdin(
+    args: ReadonlyArray<string>,
+    env: Readonly<Record<string, string>>,
+  ): Promise<Ran> {
     return this.executed(
       "sh",
       ["-c", 'exec "$@" <&-', "closed-stdin", "bash", join(this.path, "threadsift.sh"), ...args],
@@ -156,11 +164,11 @@ export class ScriptFolder {
     return until(() => blockedOn(lock) >= waiters, `${String(waiters)} runs waited for ${lock}`);
   }
 
-  launched(args: readonly string[], env: Readonly<Record<string, string>>): Launched {
+  launched(args: ReadonlyArray<string>, env: Readonly<Record<string, string>>): Launched {
     return this.spawned("bash", [join(this.path, "threadsift.sh"), ...args], env, "");
   }
 
-  script(command: string | Uint8Array, ...args: readonly string[]): Promise<Ran> {
+  script(command: string | Uint8Array, ...args: ReadonlyArray<string>): Promise<Ran> {
     return this.executed("bash", ["-s", join(this.path, "threadsift.sh"), ...args], {}, command);
   }
 
@@ -170,7 +178,7 @@ export class ScriptFolder {
 
   async madeInParts(
     prefix: string,
-    parts: readonly (string | Uint8Array)[],
+    parts: ReadonlyArray<string | Uint8Array>,
     extension = "json",
   ): Promise<string> {
     const [first = "", ...rest] = parts;
@@ -199,7 +207,7 @@ export class ScriptFolder {
 
   private executed(
     program: string,
-    args: readonly string[],
+    args: ReadonlyArray<string>,
     env: Readonly<Record<string, string>>,
     input: string | Uint8Array,
   ): Promise<Ran> {
@@ -208,7 +216,7 @@ export class ScriptFolder {
 
   private spawned(
     program: string,
-    args: readonly string[],
+    args: ReadonlyArray<string>,
     env: Readonly<Record<string, string>>,
     input: string | Uint8Array,
   ): Launched {

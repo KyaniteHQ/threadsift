@@ -2,13 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 
-import {
-  type BotLibrary,
-  answerOf,
-  picksFor,
-  relatedLibrary,
-  saveBot,
-} from "./bot-task-fixtures.ts";
+import { answerOf, picksFor, relatedLibrary, saveBot } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { digestOfToken, taskRow } from "./bot-task-rows.ts";

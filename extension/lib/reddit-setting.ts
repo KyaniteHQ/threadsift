@@ -3,13 +3,14 @@ import { browser } from "wxt/browser";
 import {
   REDDIT_DEADLINE_MS,
   MULTIPLE_REDDIT_SESSIONS,
-  type RedditConnectState,
 } from "../../src/core/contract/reddit-relay-contract.ts";
+import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
 import { REDDIT_PERMISSIONS, holdsRedditConnect, requestAccess } from "./config.ts";
 import { logFailure } from "./log.ts";
 import type { Tone } from "./page-look.ts";
 import { REDDIT_PORT } from "./ports.ts";
-import { RedditAnswerSchema, type RedditRequest, ask } from "./state.ts";
+import { RedditAnswerSchema, ask } from "./state.ts";
+import type { RedditRequest } from "./state.ts";
 import { TEXT } from "./text.ts";
 
 type IdleKind = "loading" | "read-failed" | Exclude<RedditConnectState, "failed">;
@@ -22,7 +23,7 @@ export type RedditAction = "connect" | "reconnect" | "disconnect";
 
 interface Look {
   readonly text: string;
-  readonly actions: readonly RedditAction[];
+  readonly actions: ReadonlyArray<RedditAction>;
   readonly tone: Tone;
   readonly retry?: true;
 }
@@ -82,8 +83,9 @@ const ACTION_TEXT = {
 } as const;
 
 export function redditStatusText({ kind, action }: Readonly<RedditView>): string {
-  if (kind === "working" || kind === "failed")
+  if (kind === "working" || kind === "failed") {
     return ACTION_TEXT[action][kind === "working" ? 0 : 1];
+  }
   return LOOKS[kind].text;
 }
 
@@ -91,18 +93,19 @@ export function redditActions({
   kind,
   access,
   action,
-}: Readonly<RedditView>): readonly RedditAction[] {
+}: Readonly<RedditView>): ReadonlyArray<RedditAction> {
   if (kind === "working") return [];
   const look = kind === "failed" ? { retry: true, actions: [] } : LOOKS[kind];
-  const own: readonly RedditAction[] =
+  const own: ReadonlyArray<RedditAction> =
     "retry" in look && action !== undefined ? [action] : look.actions;
   return access && !own.includes("disconnect") ? [...own, "disconnect"] : own;
 }
 
 async function viewOf(kind: RedditConnectState, action?: RedditAction): Promise<RedditView> {
   const access = await holdsRedditConnect();
-  if (kind === "failed")
+  if (kind === "failed") {
     return action === undefined ? { kind: "read-failed", access } : { kind, action, access };
+  }
   return action === undefined ? { kind, access } : { kind, access, action };
 }
 

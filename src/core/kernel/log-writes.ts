@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 

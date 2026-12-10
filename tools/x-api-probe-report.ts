@@ -1,7 +1,5 @@
 import {
   ASSUMPTIONS,
-  type Billed,
-  type Counts,
   PRICE_MICROS,
   billedPostsOf,
   capsRecord,
@@ -9,9 +7,11 @@ import {
   totalOf,
   usd,
 } from "./x-api-probe-cost.ts";
+import type { Billed, Counts } from "./x-api-probe-cost.ts";
 import type { Reading } from "./x-api-probe-count.ts";
 import type { Config } from "./x-api-probe-input.ts";
-import { BALANCE_SETTLE_MS, type PlannedRequest, worstOf } from "./x-api-probe-plan.ts";
+import { BALANCE_SETTLE_MS, worstOf } from "./x-api-probe-plan.ts";
+import type { PlannedRequest } from "./x-api-probe-plan.ts";
 import { usageFailureRuleOf, usageQuestionOf } from "./x-api-probe-usage-rule.ts";
 
 export type Ending =
@@ -44,13 +44,15 @@ export type Sent = {
   readonly balanceMicros: number | null;
 };
 
-export type RunState = { readonly sent: readonly Sent[]; readonly ending: Ending };
+export type RunState = { readonly sent: ReadonlyArray<Sent>; readonly ending: Ending };
 
 function queryText(request: PlannedRequest): string {
-  if (request.role === "app-read")
+  if (request.role === "app-read") {
     return `paste ${request.path} into a local Instance whose only X reader is the X API`;
-  if (request.role === "compliance")
+  }
+  if (request.role === "compliance") {
     return `POST ${request.path} for a job of type tweets, PUT its ids to the upload address, poll the job until X ends it, GET its results from the download address`;
+  }
   const pairs = Object.entries(request.query).map(([key, value]) => `${key}=${value}`);
 
   return `GET ${pairs.length === 0 ? request.path : `${request.path}?${pairs.join("&")}`}`;
@@ -84,7 +86,7 @@ export function redacted(text: string, token: string): string {
     .replaceAll(/Bearer\s+[^\s"'\\]+/giu, "Bearer [redacted]");
 }
 
-function readingText(reading: Reading | null): readonly string[] {
+function readingText(reading: Reading | null): ReadonlyArray<string> {
   if (reading === null) return ["counts=none"];
   if (reading.kind === "uncountable") return ["counts=uncountable"];
   const { counts, postIds, problems } = reading;
@@ -135,12 +137,13 @@ function measuredSpendOf(state: RunState) {
   const opening = balanceAt(state, "opening-balance");
   const closing = balanceAt(state, "closing-balance");
 
-  if (opening === null || closing === null)
+  if (opening === null || closing === null) {
     return {
       known: false,
       reason: `measured spend unknown: the ${opening === null ? "opening" : "closing"} balance was not read`,
       balances,
     } as const;
+  }
   return { known: true, spentUsd: usd(opening - closing), balances } as const;
 }
 

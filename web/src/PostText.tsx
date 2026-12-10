@@ -1,14 +1,17 @@
-import { type ComponentProps, memo, useId, useMemo, useRef } from "react";
+import { memo, useId, useMemo, useRef } from "react";
+import type { ComponentProps } from "react";
 import Markdown from "react-markdown";
 
 import { GFM_PLUGINS } from "../../src/core/contract/gfm-markdown.ts";
 import { readerUrl } from "../../src/core/contract/reader-url.ts";
-import { type MarkSpan, markPlugins } from "./highlight-marks.ts";
+import { markPlugins } from "./highlight-marks.ts";
+import type { MarkSpan } from "./highlight-marks.ts";
 import type { PostHeading } from "./post-headings.ts";
 import { usePostTextComponents } from "./PostTextComponents.tsx";
 import { FOOTNOTES_LABEL, footnoteBackLabel } from "./reader-text.ts";
 import { FootnoteScope } from "./ReaderLink.tsx";
-import { NO_IMAGES, PictureScope, type SizedImages, usePictures } from "./StoredPicture.tsx";
+import { NO_IMAGES, PictureScope, usePictures } from "./StoredPicture.tsx";
+import type { SizedImages } from "./StoredPicture.tsx";
 import { usePostTextRoot } from "./use-post-text-root.ts";
 
 const FOOTNOTES: NonNullable<ComponentProps<typeof Markdown>["remarkRehypeOptions"]> = {
@@ -27,10 +30,10 @@ export const PostText = memo(function PostText({
 }: Readonly<{
   text: string;
   targetKey: string;
-  spans: readonly MarkSpan[];
+  spans: ReadonlyArray<MarkSpan>;
   itemId?: number | null;
   images?: SizedImages;
-  onHeadings?: ((headings: readonly PostHeading[]) => void) | null;
+  onHeadings?: ((headings: ReadonlyArray<PostHeading>) => void) | null;
 }>) {
   const root = useRef<HTMLDivElement>(null);
   const scope = useId();

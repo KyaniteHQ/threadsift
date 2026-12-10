@@ -1,12 +1,17 @@
-import { type RefObject, useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { NO_HEADINGS, type PostHeading, postHeadingsIn } from "./post-headings.ts";
+import { NO_HEADINGS, postHeadingsIn } from "./post-headings.ts";
+import type { PostHeading } from "./post-headings.ts";
 import { watchFades } from "./scroll-fades.ts";
 
 const CHANGES = { childList: true, subtree: true, characterData: true } as const;
 
-function sameHeadings(first: readonly PostHeading[], second: readonly PostHeading[]): boolean {
+function sameHeadings(
+  first: ReadonlyArray<PostHeading>,
+  second: ReadonlyArray<PostHeading>,
+): boolean {
   return (
     first.length === second.length &&
     first.every(
@@ -18,7 +23,7 @@ function sameHeadings(first: readonly PostHeading[], second: readonly PostHeadin
 
 function watchHeadings(
   post: HTMLElement,
-  report: (headings: readonly PostHeading[]) => void,
+  report: (headings: ReadonlyArray<PostHeading>) => void,
 ): () => void {
   let shown = NO_HEADINGS;
 
@@ -45,7 +50,7 @@ function watchHeadings(
 
 export function usePostTextRoot(
   root: RefObject<HTMLElement | null>,
-  onHeadings: ((headings: readonly PostHeading[]) => void) | null,
+  onHeadings: ((headings: ReadonlyArray<PostHeading>) => void) | null,
 ): void {
   useEffect(() => (root.current === null ? undefined : watchFades(root.current)), [root]);
 

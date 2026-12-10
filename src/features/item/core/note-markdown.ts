@@ -12,9 +12,8 @@ import {
   inlineImage,
   markdownTree,
   resourceLink,
-  type MarkdownImage,
-  type MarkdownNode,
 } from "../../../core/kernel/markdown-images.ts";
+import type { MarkdownImage, MarkdownNode } from "../../../core/kernel/markdown-images.ts";
 
 type BesideNote = (destination: string) => string | null | undefined;
 
@@ -56,7 +55,7 @@ export function noteMarkdown(source: string, beside: BesideNote): string {
 
   const markdown = source.includes("\t") ? spacedIndents(source, literalLines(source)) : source;
   const { nodes, definition } = markdownTree(markdown);
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   let cursor = 0;
 
   for (const node of nodes) {

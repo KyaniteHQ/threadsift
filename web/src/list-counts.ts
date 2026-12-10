@@ -3,7 +3,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { Filters } from "./filters.ts";
 
 function moved<Key extends string>(
-  rows: readonly { readonly key: Key; readonly count: number }[],
+  rows: ReadonlyArray<{ readonly key: Key; readonly count: number }>,
   from: Key,
   to: Key,
 ) {

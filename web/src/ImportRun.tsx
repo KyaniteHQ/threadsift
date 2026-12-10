@@ -15,7 +15,8 @@ import {
 } from "./import-text.ts";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import type { Check } from "./use-import-list.ts";
-import { NOT_STARTED, type ImportRun, type RunState } from "./use-import-run.ts";
+import { NOT_STARTED } from "./use-import-run.ts";
+import type { ImportRun, RunState } from "./use-import-run.ts";
 
 const COMPLETE: Resume = { kind: "complete" };
 
@@ -106,7 +107,7 @@ function waitingAction(reason: string): Action {
 interface ActionInputs {
   readonly check: Check;
   readonly run: RunState;
-  readonly links: readonly string[];
+  readonly links: ReadonlyArray<string>;
   readonly runner: ImportRun;
   readonly retry: () => void;
   readonly reading: boolean;

@@ -93,7 +93,7 @@ export const githubRepos = sqliteTable("github_repos", {
   stars: integer("stars").notNull(),
   language: text("language"),
   license: text("license"),
-  topics: text("topics", { mode: "json" }).$type<readonly string[]>().notNull(),
+  topics: text("topics", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
   pushedAt: integer("pushed_at"),
 });
 

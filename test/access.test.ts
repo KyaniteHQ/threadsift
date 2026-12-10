@@ -115,11 +115,11 @@ type Row = readonly [
   method: string,
   path: string,
   status: number,
-  allow: readonly string[] | null,
+  allow: ReadonlyArray<string> | null,
   header?: readonly [name: string, value: string],
 ];
 
-const UNMATCHED: readonly Row[] = [
+const UNMATCHED: ReadonlyArray<Row> = [
   ["POST", "/api/nonsense", 404, null],
   ["GET", "/api/tokens/1/nonsense", 404, null],
   ["PATCH", "/api/items/1", 405, ["GET", "HEAD", "DELETE"]],
@@ -140,7 +140,7 @@ const UNMATCHED: readonly Row[] = [
   ["GET", "/api/files/nothing", 404, null, ["x-content-type-options", "nosniff"]],
 ];
 
-function allowedBy(response: Readonly<Response>): string[] | null {
+function allowedBy(response: Readonly<Response>): Array<string> | null {
   return response.headers.get("allow")?.split(", ").toSorted() ?? null;
 }
 
@@ -152,7 +152,7 @@ const expected = ([, , status, allow, header]: Row) => ({
 
 describe("a request that matches no route answers 404, or 405 with Allow, and an anonymous caller gets 401", () => {
   let instance: Instance;
-  let callers: readonly Readonly<Record<string, string>>[];
+  let callers: ReadonlyArray<Readonly<Record<string, string>>>;
 
   before(async () => {
     instance = await Instance.start();

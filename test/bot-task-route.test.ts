@@ -3,7 +3,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { type ReadWorld, readWorld } from "./ai-task-read-http.ts";
+import { readWorld } from "./ai-task-read-http.ts";
+import type { ReadWorld } from "./ai-task-read-http.ts";
 import { answerOf, pastDeadline, picksFor, retireTasks } from "./bot-task-fixtures.ts";
 import { answered, answerTo, errorOf, rawAnswerTo } from "./bot-task-http.ts";
 import { taskAfterStart } from "./bot-task-lifecycle.ts";
@@ -184,7 +185,7 @@ describe("the result route answers each status of its contract and writes nothin
 
   it("refuses malformed result and error bodies and leaves the task open for a valid result", async () => {
     const task = await fresh();
-    const bodies: readonly Json[] = [
+    const bodies: ReadonlyArray<Json> = [
       {},
       [],
       null,

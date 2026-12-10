@@ -28,7 +28,11 @@ function routeKey(method: string, path: string): string {
 
 describe("the served OpenAPI document", () => {
   let instance: Instance;
-  let operations: { method: string; path: string; operation: z.infer<typeof OperationSchema> }[];
+  let operations: Array<{
+    method: string;
+    path: string;
+    operation: z.infer<typeof OperationSchema>;
+  }>;
 
   before(async () => {
     instance = await Instance.start();
@@ -139,16 +143,18 @@ describe("the served OpenAPI document", () => {
       "GET /api/unknown",
       "POST /unknown",
     ]);
-    for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+    for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       refused.add(method + " /mcp");
+    }
     for (const path of [...Object.keys(document.paths), "/api/openapi.json"]) {
       refused.add("HEAD " + concrete(path));
       for (const verb of Object.keys(document.paths[path] ?? {})) {
-        if (verb !== "get" || !publicGets.has(path))
+        if (verb !== "get" || !publicGets.has(path)) {
           refused.add(verb.toUpperCase() + " " + concrete(path));
+        }
       }
     }
-    const credentials: readonly HeadersInit[] = [
+    const credentials: ReadonlyArray<HeadersInit> = [
       {},
       { cookie: instance.ownerCookie },
       { authorization: "Bearer " + token.value },
@@ -160,12 +166,13 @@ describe("the served OpenAPI document", () => {
           credentials.map(async (headers) => {
             const response = await app.request(path, { method, headers });
             assert.equal(response.status, 403, operation);
-            if (method !== "HEAD")
+            if (method !== "HEAD") {
               assert.deepEqual(
                 await response.json(),
                 { error: "This Instance is a read-only demo" },
                 operation,
               );
+            }
           }),
         );
       }),

@@ -9,12 +9,8 @@ import {
 } from "react";
 
 import { FONT_FACES, loadFaces, prepareFont } from "../../design/system/font-faces.ts";
-import {
-  SETTINGS,
-  THEME,
-  type SettingKey,
-  type Settings,
-} from "../../design/system/settings-table.ts";
+import { SETTINGS, THEME } from "../../design/system/settings-table.ts";
+import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import {
   DARK_SCHEME,
   STORAGE_KEY,

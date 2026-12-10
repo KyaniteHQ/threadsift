@@ -1,6 +1,9 @@
-import { type Resume, doneOf, nextBatch, resumeOf } from "../../src/core/contract/import-list.ts";
-import { type Counts, postBatch, readImportState } from "./import-api.ts";
-import { type Landing, batchLanding } from "./import-landing.ts";
+import { doneOf, nextBatch, resumeOf } from "../../src/core/contract/import-list.ts";
+import type { Resume } from "../../src/core/contract/import-list.ts";
+import { postBatch, readImportState } from "./import-api.ts";
+import type { Counts } from "./import-api.ts";
+import { batchLanding } from "./import-landing.ts";
+import type { Landing } from "./import-landing.ts";
 import { IMPORT_BATCH_LINKS } from "./write-deadlines.ts";
 
 export interface Progress {
@@ -103,7 +106,7 @@ async function confirmed(
 }
 
 async function stepOf(
-  links: readonly string[],
+  links: ReadonlyArray<string>,
   name: string,
   { progress, written }: Readonly<Place>,
   run: Readonly<Run>,
@@ -143,7 +146,7 @@ async function stepOf(
 }
 
 async function batches(
-  links: readonly string[],
+  links: ReadonlyArray<string>,
   name: string,
   start: Readonly<Place>,
   run: Readonly<Run>,
@@ -175,7 +178,7 @@ async function batches(
 }
 
 export async function runImport(
-  links: readonly string[],
+  links: ReadonlyArray<string>,
   name: string,
   position: Readonly<Position>,
   run: Readonly<Run>,
@@ -192,8 +195,9 @@ export async function runImport(
 
   const found = resumeOf(saved, links.length);
 
-  if (sameResume(found, seen))
+  if (sameResume(found, seen)) {
     return batches(links, name, { progress: planned, written: saved }, run);
+  }
 
   const progress = { ...planned, done: doneOf(saved) };
 

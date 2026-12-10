@@ -1,4 +1,5 @@
-import { type Server, createServer } from "node:net";
+import { createServer } from "node:net";
+import type { Server } from "node:net";
 
 import { z } from "zod";
 

@@ -13,16 +13,16 @@ export const descending = (start: number, length: number) =>
 const Cursor = z.object({ cursor: z.string(), updatedAt: z.number() });
 const Items = z.object({ items: z.array(z.object({ id: z.number(), originalUrl: z.string() })) });
 
-export const pagesOf = (list: readonly string[]) =>
+export const pagesOf = (list: ReadonlyArray<string>) =>
   Array.from({ length: Math.ceil(list.length / 100) }, (_, n) =>
     list.slice(n * 100, n * 100 + 100),
   );
 export const postUrl = (id: string) => `https://x.com/i/status/${id}`;
 
 export function bookmarkSync(current: () => ScriptWorld) {
-  const run = async (args: readonly string[], env = current().env()) =>
+  const run = async (args: ReadonlyArray<string>, env = current().env()) =>
     (await current().folder.run(args, env)).word;
-  const ids = (list: readonly string[]) =>
+  const ids = (list: ReadonlyArray<string>) =>
     current().folder.made("bookmarks", JSON.stringify({ ids: list }));
   const marker = () => current().instance.read("GET", "/api/imports/x-bookmarks-marker", Cursor);
   const idOf = async (url: string) =>
@@ -36,12 +36,12 @@ export function bookmarkSync(current: () => ScriptWorld) {
   }
 
   async function bookmarkPages(
-    pages: readonly (readonly string[])[],
+    pages: ReadonlyArray<ReadonlyArray<string>>,
     mode = "page",
     env = current().env(),
   ) {
     const hex = await beginBookmarks(env);
-    const results: string[] = [];
+    const results: Array<string> = [];
     async function visit(index: number): Promise<void> {
       const page = pages[index];
       if (!page) return;

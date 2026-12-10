@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { DEFAULTS } from "../../design/system/settings.ts";
 import { onSignedInPage } from "../readme-images/capture.ts";
 import { requireSameYear } from "../readme-images/clock.ts";
-import { launchRig, type Rig } from "../readme-images/rig.ts";
+import { launchRig } from "../readme-images/rig.ts";
+import type { Rig } from "../readme-images/rig.ts";
 import { buildApp, inScratch } from "../readme-images/scratch.ts";
-import { type Seeded, seeded } from "../readme-images/seeded.ts";
+import { seeded } from "../readme-images/seeded.ts";
+import type { Seeded } from "../readme-images/seeded.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -92,7 +94,7 @@ function cardPage({ wordmark, listPng }: AppParts): string {
 </div></body>`;
 }
 
-async function requireCardReady(families: readonly string[]): Promise<void> {
+async function requireCardReady(families: ReadonlyArray<string>): Promise<void> {
   await document.fonts.ready;
   await Promise.all(Array.from(document.images, (image) => image.decode()));
   const used = new Set(

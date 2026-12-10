@@ -1,4 +1,5 @@
-import { type SQL, and, eq, gte, isNull, lte, not, or, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, not, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { CLAIM_MARGIN_MS, REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
@@ -7,12 +8,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { Closing, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { holding, jobIsOpen } from "../../../core/kernel/job-rows.ts";
 import { enqueueWoken, waitingFetches, wokenJobs } from "../../../core/kernel/job-waiting.ts";
-import {
-  ACCOUNT_ROW,
-  type AccountRow,
-  redditAccount,
-} from "../../../core/kernel/reddit-account-tables.ts";
-import { type JobRow, jobs } from "../../../core/kernel/schema.ts";
+import { ACCOUNT_ROW, redditAccount } from "../../../core/kernel/reddit-account-tables.ts";
+import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
+import { jobs } from "../../../core/kernel/schema.ts";
+import type { JobRow } from "../../../core/kernel/schema.ts";
 
 export const WAIT_CHECK_MS = 300_000;
 
@@ -154,7 +153,7 @@ export function redditClosing(
   db: Database,
   job: TurnRun,
   how: Closing,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return how.kind === "closed"
     ? [wakeOldest(db, job, Date.now()), releaseTurn(db, job)]
     : how.wait === REDDIT_WAIT

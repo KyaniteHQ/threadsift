@@ -33,7 +33,7 @@ export function declaredImageType(contentType: string | null): ImageType | null 
   return DECLARED.get(mediaTypeOf(contentType)) ?? null;
 }
 
-function startsWith(bytes: Uint8Array, pattern: readonly number[], from = 0): boolean {
+function startsWith(bytes: Uint8Array, pattern: ReadonlyArray<number>, from = 0): boolean {
   return pattern.every((byte, at) => bytes[from + at] === byte);
 }
 

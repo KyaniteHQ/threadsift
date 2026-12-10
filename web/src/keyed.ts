@@ -3,7 +3,7 @@ interface Keyed {
   readonly text: string;
 }
 
-export function keyed(texts: readonly string[]): readonly Keyed[] {
+export function keyed(texts: ReadonlyArray<string>): ReadonlyArray<Keyed> {
   const seen = new Map<string, number>();
 
   return texts.map((text) => {

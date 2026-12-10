@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { XCheckSlice } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -43,7 +44,7 @@ export function laterThan(id: string): SQL {
 export async function storedPostIds(
   db: Database,
   scope: Readonly<IdScope> = EVERY_ID,
-): Promise<readonly string[]> {
+): Promise<ReadonlyArray<string>> {
   const rows = await db
     .select({ id: sql<string>`id` })
     .from(sql`(${STORED_IDS}) as stored`)

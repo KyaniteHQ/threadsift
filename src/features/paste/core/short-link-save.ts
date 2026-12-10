@@ -1,13 +1,16 @@
 import { eq, sql } from "drizzle-orm";
 
-import { type Link, parseLink, redditRefOf } from "../../../core/contract/links.ts";
-import { type AliasedItem, storedLink } from "../../../core/kernel/link-naming.ts";
+import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
+import type { Link } from "../../../core/contract/links.ts";
+import { storedLink } from "../../../core/kernel/link-naming.ts";
+import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { ShortLinkResolution } from "../../fetch/core/fetch-link.ts";
-import { type Existing, type Paste, type Saved, writeQueued } from "../../item/core/item-rows.ts";
+import { writeQueued } from "../../item/core/item-rows.ts";
+import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import {
   holdsAlias,

@@ -34,7 +34,7 @@ export class JobLoop {
   private draining = false;
   private woken = false;
   private readonly ports: () => JobPorts;
-  private readonly timers: NodeJS.Timeout[] = [];
+  private readonly timers: Array<NodeJS.Timeout> = [];
   private readonly runs = new Set<Promise<void>>();
   private readonly inFlight = new Set<Promise<void>>();
 

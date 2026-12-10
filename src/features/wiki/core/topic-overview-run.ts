@@ -1,6 +1,8 @@
-import { type SQL, type SQLWrapper, and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { type SubqueryWithSelection, alias } from "drizzle-orm/sqlite-core";
+import { alias } from "drizzle-orm/sqlite-core";
+import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
 import type { BuiltFrom, OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -35,7 +37,7 @@ export function overviewJobsFollow(
   db: Database,
   { loser, survivor }: Readonly<{ loser: number; survivor: number }>,
   when: Readonly<SQLWrapper>,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   const survivorHeld = db
     .select({ id: heldOverview.id })
     .from(heldOverview)

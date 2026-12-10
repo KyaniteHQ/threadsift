@@ -1,8 +1,11 @@
-import { type RefObject, useCallback } from "react";
+import { useCallback } from "react";
+import type { RefObject } from "react";
 
 import { fetchItemsAfter } from "./api.ts";
-import { type Filters, queryOf } from "./filters.ts";
-import { type ListState, type Wiring, appended, continues, withMore } from "./list-state.ts";
+import { queryOf } from "./filters.ts";
+import type { Filters } from "./filters.ts";
+import { appended, continues, withMore } from "./list-state.ts";
+import type { ListState, Wiring } from "./list-state.ts";
 import { useLatest } from "./use-latest.ts";
 
 interface MoreWiring extends Wiring {

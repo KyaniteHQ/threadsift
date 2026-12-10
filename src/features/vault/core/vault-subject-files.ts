@@ -2,11 +2,8 @@ import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
-import {
-  type VaultFile,
-  type VaultTarget,
-  vaultFileSize,
-} from "../../../core/kernel/vault-target.ts";
+import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
+import type { VaultFile, VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { itemNote } from "../../item/core/item-note.ts";
 import { readAgainOnce, readPlannedItem } from "../../item/core/plan-source.ts";
 import { itemWikiSections } from "./vault-markdown.ts";
@@ -22,11 +19,11 @@ export interface Reader {
 }
 
 interface SubjectFiles {
-  readonly files: readonly VaultFile[];
-  readonly oversized: readonly string[];
+  readonly files: ReadonlyArray<VaultFile>;
+  readonly oversized: ReadonlyArray<string>;
 }
 
-function withoutOversized(files: readonly VaultFile[]) {
+function withoutOversized(files: ReadonlyArray<VaultFile>) {
   const oversized = files.filter((file) => vaultFileSize(file) > GITHUB_FILE_BYTES);
   const omitted = new Set(oversized);
 

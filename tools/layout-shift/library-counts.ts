@@ -5,7 +5,8 @@ import {
   SavedItemResponseSchema,
 } from "../../src/core/contract/item-route-wire.ts";
 import { X_ITEMS } from "../readme-images/library-x.ts";
-import { button, type Steps } from "./presses.ts";
+import { button } from "./presses.ts";
+import type { Steps } from "./presses.ts";
 
 export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
   let unread = 99;
@@ -44,7 +45,7 @@ export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
 
 function watchLibraryDraws(page: Page) {
   return page.evaluateHandle(() => {
-    const draws: boolean[] = [];
+    const draws: Array<boolean> = [];
     const watch = new MutationObserver(() => {
       const library = document.querySelector(".lib");
       if (library) draws.push(library.classList.contains("is-empty"));
@@ -81,8 +82,9 @@ export const returnToLibrary: Steps = async (page, tools) => {
     headers: { origin },
     data: { url, content, digest },
   });
-  if (!response.ok())
+  if (!response.ok()) {
     throw new Error(`Saving the synthetic Item answered ${String(response.status())}`);
+  }
   const { item } = SavedItemResponseSchema.parse(await response.json());
   try {
     const layouts = await watchLibraryDraws(page);
@@ -93,8 +95,9 @@ export const returnToLibrary: Steps = async (page, tools) => {
     process.stdout.write(
       `${JSON.stringify({ returnVisitEmpty: draws, width: page.viewportSize()?.width })}\n`,
     );
-    if (draws.length === 0 || draws.some(Boolean))
+    if (draws.length === 0 || draws.some(Boolean)) {
       throw new Error("Library drew an earlier visit's empty layout");
+    }
   } finally {
     await page.request.delete(`${items}/${String(item.id)}`, {
       headers: { origin },

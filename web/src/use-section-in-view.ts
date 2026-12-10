@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { pixelsOf } from "./css-length.ts";
@@ -24,9 +25,9 @@ const pixels = (length: string): number => pixelsOf(length) ?? 0;
 
 export type Located = readonly [key: string, section: HTMLElement];
 
-export type Locate = () => readonly Located[];
+export type Locate = () => ReadonlyArray<Located>;
 
-export function locateIds(ids: readonly string[]): readonly Located[] {
+export function locateIds(ids: ReadonlyArray<string>): ReadonlyArray<Located> {
   return ids.flatMap((id) => {
     const section = elementById(id);
 
@@ -49,7 +50,7 @@ function atEnd(scroller: HTMLElement): boolean {
 
 function sectionAt(
   scroller: HTMLElement,
-  sections: readonly Located[],
+  sections: ReadonlyArray<Located>,
   lastAtEnd: boolean,
 ): string | null {
   const [first] = sections;

@@ -1,4 +1,5 @@
-import { type Browser, type BrowserContext, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { z } from "zod";
 
 import { DOCUMENT_HEADERS } from "../src/http/web-headers.ts";
@@ -34,7 +35,7 @@ function extensionOf(address: string): string {
   return /\.(?<extension>[a-z0-9]+)$/u.exec(address)?.groups?.["extension"] ?? "";
 }
 
-function pageIcons(document: string): { rel: string; href: string }[] {
+function pageIcons(document: string): Array<{ rel: string; href: string }> {
   return [...document.matchAll(/<link\b[^>]*>/giu)].flatMap(([tag]) => {
     const attributes = new Map(
       [...tag.matchAll(/(?<name>[\w-]+)\s*=\s*(?:"(?<double>[^"]*)"|'(?<single>[^']*)')/gu)].map(
@@ -59,7 +60,7 @@ const PROBE_SCRIPT = "https://csp-probe.invalid/probe.js";
 export async function watchContext(
   context: BrowserContext,
 ): Promise<(page: Page) => Promise<void>> {
-  const violations: string[] = [];
+  const violations: Array<string> = [];
 
   await context.addInitScript(
     (report: (violation: string) => void) => {

@@ -7,7 +7,8 @@ import { ItemsDisagreeBody } from "./ItemsDisagreeBody.tsx";
 import { LostHighlightBody } from "./LostHighlightBody.tsx";
 import { OverviewGapBody } from "./OverviewGapBody.tsx";
 import { rowId } from "./proposal-dom.ts";
-import { Actions, type RowControls } from "./ProposalActions.tsx";
+import { Actions } from "./ProposalActions.tsx";
+import type { RowControls } from "./ProposalActions.tsx";
 import { PROPOSAL_WORDS, mergeEffect } from "./proposals-text.ts";
 import { itemsLabel } from "./topic-text.ts";
 

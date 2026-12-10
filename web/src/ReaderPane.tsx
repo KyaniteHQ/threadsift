@@ -1,19 +1,13 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReaderComponent } from "./lazy-pages.tsx";
 import { ArrivalsContext, useNewArrivals } from "./place-arrival.ts";
 import { Placed } from "./ReaderPlaced.tsx";
 import { Placeholder } from "./ReaderPlaceholder.tsx";
-import { type Anchor, anchorAt, scrollToAnchor } from "./reading-place.ts";
+import { anchorAt, scrollToAnchor } from "./reading-place.ts";
+import type { Anchor } from "./reading-place.ts";
 import { SharedItem } from "./SharedItem.tsx";
 import type { SheetNav } from "./Sheet.tsx";
 import type { Announcement as AnnouncementState } from "./use-announcement.ts";

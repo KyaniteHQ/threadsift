@@ -1,4 +1,5 @@
-import { sql, type SQLWrapper } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { Invalid, NotWaiting } from "../../../core/kernel/paste-outcome.ts";
@@ -52,8 +53,9 @@ export function requirementOf(
 ): Requirement | undefined {
   if (policy === "fill") return { holds: awaitsThread(place.normalizedUrl), refusal: NOT_WAITING };
 
-  if (policy === "only-without-content")
+  if (policy === "only-without-content") {
     return { holds: withoutContent(place.normalizedUrl), refusal: { kind: "needs-delete" } };
+  }
 
   if (place.kind !== "x-post") return undefined;
 

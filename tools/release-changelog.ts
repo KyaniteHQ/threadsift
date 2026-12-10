@@ -1,4 +1,5 @@
-import { ReleaseError, tagOf, type Version } from "./release-versions.ts";
+import { ReleaseError, tagOf } from "./release-versions.ts";
+import type { Version } from "./release-versions.ts";
 
 export const CHANGELOG = "CHANGELOG.md";
 const UNRELEASED = "## Unreleased";
@@ -13,7 +14,7 @@ function escaped(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
-function headingLines(changelog: string, pattern: Readonly<RegExp>): readonly number[] {
+function headingLines(changelog: string, pattern: Readonly<RegExp>): ReadonlyArray<number> {
   return changelog.split("\n").flatMap((line, index) => (pattern.test(line) ? [index] : []));
 }
 

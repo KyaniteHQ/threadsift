@@ -1,4 +1,5 @@
-import { type RefObject, useEffectEvent, useLayoutEffect } from "react";
+import { useEffectEvent, useLayoutEffect } from "react";
+import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 

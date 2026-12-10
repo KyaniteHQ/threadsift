@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { type KindCase, KIND_CASES } from "./bot-kinds-cases.ts";
+import { KIND_CASES } from "./bot-kinds-cases.ts";
+import type { KindCase } from "./bot-kinds-cases.ts";
 import { answeredAs, botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
 import { pastDeadline } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";

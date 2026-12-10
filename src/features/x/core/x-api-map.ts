@@ -1,22 +1,10 @@
 import { X_QUOTES_MAX } from "../../../core/contract/limits.ts";
 import { isXProfileImage, onlyXImages } from "../../../core/contract/x-images.ts";
-import {
-  XHandle,
-  xDisplayName,
-  type XCliReply,
-  type XCliThreadValue,
-  type XQuoted,
-} from "../../../core/contract/x-wire.ts";
+import { XHandle, xDisplayName } from "../../../core/contract/x-wire.ts";
+import type { XCliReply, XCliThreadValue, XQuoted } from "../../../core/contract/x-wire.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
-import {
-  type ApiPost,
-  type Includes,
-  type Lookup,
-  type SearchPage,
-  postedAtOf,
-  referenced,
-  shownText,
-} from "./x-api-posts.ts";
+import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";
+import type { ApiPost, Includes, Lookup, SearchPage } from "./x-api-posts.ts";
 
 export interface SearchRead {
   readonly step: SearchStep;
@@ -27,9 +15,9 @@ export interface SearchRead {
 export interface XApiReads {
   readonly statusId: string;
   readonly root: Lookup | null;
-  readonly quotesAsked: readonly string[];
-  readonly quoteLookups: readonly Lookup[];
-  readonly searches: readonly SearchRead[];
+  readonly quotesAsked: ReadonlyArray<string>;
+  readonly quoteLookups: ReadonlyArray<Lookup>;
+  readonly searches: ReadonlyArray<SearchRead>;
 }
 
 interface Known {
@@ -43,11 +31,11 @@ interface Known {
   readonly photos: Readonly<ReadonlyMap<string, string>>;
 }
 
-function lookupsOf(reads: Readonly<XApiReads>): readonly Lookup[] {
+function lookupsOf(reads: Readonly<XApiReads>): ReadonlyArray<Lookup> {
   return reads.root === null ? reads.quoteLookups : [reads.root, ...reads.quoteLookups];
 }
 
-function usersOf(includes: readonly Includes[]): Known["users"] {
+function usersOf(includes: ReadonlyArray<Includes>): Known["users"] {
   const known = new Map<string, Includes["users"][number]>();
   for (const user of includes.flatMap((part) => part.users)) {
     const existing = known.get(user.id);
@@ -67,7 +55,7 @@ function usersOf(includes: readonly Includes[]): Known["users"] {
 
 function knownOf(reads: Readonly<XApiReads>): Known {
   const lookups = lookupsOf(reads);
-  const includes: readonly Includes[] = [
+  const includes: ReadonlyArray<Includes> = [
     ...lookups.map((answer) => answer.includes),
     ...reads.searches.map(({ page }) => page.includes),
   ];
@@ -88,7 +76,7 @@ function knownOf(reads: Readonly<XApiReads>): Known {
   };
 }
 
-function photosOf(post: ApiPost, known: Readonly<Known>): string[] {
+function photosOf(post: ApiPost, known: Readonly<Known>): Array<string> {
   return onlyXImages(
     (post.attachments?.media_keys ?? []).flatMap((key) => {
       const url = known.photos.get(key);
@@ -115,8 +103,8 @@ interface Quoted {
   readonly author: string;
 }
 
-function chainOf(root: ApiPost, known: Readonly<Known>): readonly Quoted[] {
-  const chain: Quoted[] = [];
+function chainOf(root: ApiPost, known: Readonly<Known>): ReadonlyArray<Quoted> {
+  const chain: Array<Quoted> = [];
   let next = referenced(root, "quoted");
 
   while (next !== null && chain.length < X_QUOTES_MAX) {
@@ -158,7 +146,7 @@ function candidatesOf(
   root: ApiPost,
   rootAuthor: string,
   known: Readonly<Known>,
-): readonly Candidate[] {
+): ReadonlyArray<Candidate> {
   const left = new Set([root.id, ...chainOf(root, known).map(({ post }) => post.id)]);
   const found = new Map<string, Candidate>();
 

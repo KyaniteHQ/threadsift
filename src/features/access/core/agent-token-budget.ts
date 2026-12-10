@@ -1,17 +1,16 @@
 import { and, eq, exists, gte, lt, sql } from "drizzle-orm";
 
-import {
-  BUDGET_SPENT,
-  type BudgetSpent,
-  type TokenBudget,
-} from "../../../core/contract/agent-token-contract.ts";
-import { type Link, aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
+import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
+import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Closed, unlessHeld } from "../../../core/kernel/restore-hold.ts";
+import { unlessHeld } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { agentTokens, itemAliases, items } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Caller } from "./caller.ts";
@@ -116,7 +115,7 @@ export async function budgetAnswered<Saved>(
   return refusedBudget(db, tokenId);
 }
 
-async function possiblyNew(db: Database, urls: readonly string[]): Promise<number> {
+async function possiblyNew(db: Database, urls: ReadonlyArray<string>): Promise<number> {
   const links = new Map<string, Link>();
 
   for (const url of urls) {
@@ -150,7 +149,7 @@ async function possiblyNew(db: Database, urls: readonly string[]): Promise<numbe
 export async function withinBudget<Saved>(
   { db }: Readonly<Pick<Ports, "db">>,
   caller: Readonly<Caller>,
-  urls: readonly string[],
+  urls: ReadonlyArray<string>,
   run: () => Promise<Saved>,
 ): Promise<Budgeted<Saved> | Closed> {
   if (caller.kind === "owner") return run();

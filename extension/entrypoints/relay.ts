@@ -2,15 +2,17 @@ import { browser } from "wxt/browser";
 import { defineUnlistedScript } from "wxt/utils/define-unlisted-script";
 
 import {
-  type Candidate,
-  type Posted,
   REDDIT_DEADLINE_MS,
-  type RedditConnectState,
   relayAnswer,
   relayWorking,
   requestIdOf,
   workerAnswerState,
   workerIsWorking,
+} from "../../src/core/contract/reddit-relay-contract.ts";
+import type {
+  Candidate,
+  Posted,
+  RedditConnectState,
 } from "../../src/core/contract/reddit-relay-contract.ts";
 import { RELAY_PORT } from "../lib/ports.ts";
 

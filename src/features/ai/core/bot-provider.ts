@@ -1,4 +1,5 @@
-import { type SQL, eq, ne, sql } from "drizzle-orm";
+import { eq, ne, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
@@ -38,8 +39,9 @@ type PreparedBot = BotFirst | { readonly guard: SQL; readonly writes: JobWrites 
 export async function preparedBot(ports: SettingsPorts): Promise<PreparedBot> {
   const connection = await grokBotConnection(ports);
 
-  if (connection.kind === "unready")
+  if (connection.kind === "unready") {
     return { kind: "bot-first", code: unreadyAsProvider(connection.reason) };
+  }
 
   const loaded = await loadAiConfig(ports);
 

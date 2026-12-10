@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, and, sql } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
@@ -14,7 +15,10 @@ export function pairStored(first: Readonly<SQLWrapper>, second: Readonly<SQLWrap
   return sql`exists (select 1 from ${itemsDisagreeProposals} where min(${itemsDisagreeProposals.fromItemId}, ${itemsDisagreeProposals.intoItemId}) = min(${first}, ${second}) and max(${itemsDisagreeProposals.fromItemId}, ${itemsDisagreeProposals.intoItemId}) = max(${first}, ${second}))`;
 }
 
-export async function decidedPairs(db: Database, itemIds: readonly number[]): Promise<Set<string>> {
+export async function decidedPairs(
+  db: Database,
+  itemIds: ReadonlyArray<number>,
+): Promise<Set<string>> {
   const [rows, pinned] = await db.batch([
     db
       .select({ from: itemsDisagreeProposals.fromItemId, into: itemsDisagreeProposals.intoItemId })

@@ -1,10 +1,10 @@
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import {
-  type Overview,
   citationId,
   overviewLines,
   overviewTokens,
 } from "../../src/core/contract/topic-overview-contract.ts";
+import type { Overview } from "../../src/core/contract/topic-overview-contract.ts";
 import { OwnerOnly, useDemoMode } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { keyed } from "./keyed.ts";

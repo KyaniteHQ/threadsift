@@ -1,12 +1,13 @@
-import { type Dispatch, useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { Dispatch } from "react";
 import { flushSync } from "react-dom";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
 import {
   ConnectNoticeSchema,
   NOTICE_PARAMETER,
-  type ConnectNotice,
 } from "../../src/core/contract/openrouter-contract.ts";
+import type { ConnectNotice } from "../../src/core/contract/openrouter-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { useAfter, useGuard } from "./use-form.ts";
 

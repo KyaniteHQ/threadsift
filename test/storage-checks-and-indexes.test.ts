@@ -3,12 +3,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
 
 import type { ProposalKind } from "../src/core/contract/proposal-contract.ts";
-import {
-  type SubjectStorage,
-  subjectStorage,
-  openStorage,
-  type Storage,
-} from "./proposal-storage-fixtures.ts";
+import { subjectStorage, openStorage } from "./proposal-storage-fixtures.ts";
+import type { SubjectStorage, Storage } from "./proposal-storage-fixtures.ts";
 
 describe("jobs and the Log accept only known values", () => {
   let storage: Storage;

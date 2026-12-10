@@ -1,15 +1,17 @@
 import type { ZodType } from "zod";
 
-import { BUDGET_SPENT, type Scope } from "../core/contract/agent-token-contract.ts";
+import { BUDGET_SPENT } from "../core/contract/agent-token-contract.ts";
+import type { Scope } from "../core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema, UnavailableResponseSchema } from "../core/contract/error-wire.ts";
 import { RESTORING_CODE } from "../core/contract/restore-contract.ts";
 import { CHALLENGES } from "./bearer.ts";
-import { type CacheKind, cacheHeaders } from "./response-headers.ts";
+import { cacheHeaders } from "./response-headers.ts";
+import type { CacheKind } from "./response-headers.ts";
 
 export const PASTE_SCOPES =
   " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`, except for a thread fill. If the token lacks `delete`, the 403 response names that scope in `error`.";
 
-export function codeList(words: readonly string[]): string {
+export function codeList(words: ReadonlyArray<string>): string {
   const quoted = words.map((word) => `\`${word}\``);
   const last = quoted.at(-1);
 

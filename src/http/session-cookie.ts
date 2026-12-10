@@ -2,7 +2,8 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
 import type { Ports } from "../core/kernel/ports.ts";
-import { type StartedSession, checkSession } from "../features/access/core/sessions.ts";
+import { checkSession } from "../features/access/core/sessions.ts";
+import type { StartedSession } from "../features/access/core/sessions.ts";
 
 const COOKIE_NAME = "threadsift_session";
 

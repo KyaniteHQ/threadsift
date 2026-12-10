@@ -47,13 +47,13 @@ function webpSize(view: DataView): ImageSize | null {
   const chunk = ASCII.decode(new Uint8Array(view.buffer, view.byteOffset + 12, 4));
 
   if (chunk === "VP8 ") {
-    return sized(view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff);
+    return sized(view.getUint16(26, true) & 0x3f_ff, view.getUint16(28, true) & 0x3f_ff);
   }
 
   if (chunk === "VP8L") {
     const bits = view.getUint32(21, true);
 
-    return sized((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+    return sized((bits & 0x3f_ff) + 1, ((bits >>> 14) & 0x3f_ff) + 1);
   }
 
   if (chunk === "VP8X") {

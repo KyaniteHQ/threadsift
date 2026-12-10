@@ -1,10 +1,12 @@
 import { browser } from "wxt/browser";
 
-import { type Config, instanceOrigin } from "./config.ts";
+import { instanceOrigin } from "./config.ts";
+import type { Config } from "./config.ts";
 import { holdsFillAccess } from "./fill-access.ts";
 import { logFailure } from "./log.ts";
 import type { ConfigView } from "./state.ts";
-import { type Stored, StoredSchema } from "./stored-keys.ts";
+import { StoredSchema } from "./stored-keys.ts";
+import type { Stored } from "./stored-keys.ts";
 
 const STORED_KEYS = StoredSchema.keyof().options;
 

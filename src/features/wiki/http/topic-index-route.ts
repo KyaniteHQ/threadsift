@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "zod";
 
 import { CATALOG_KEY_MAX } from "../../../core/contract/catalog-key-limit.ts";

@@ -1,24 +1,24 @@
-import { type ChangeEvent, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import type { ChangeEvent } from "react";
 
 import {
   VaultInputSchema,
   VaultVerifyInputSchema,
-  type VaultRefusal,
-  type VaultView,
 } from "../../src/core/contract/vault-contract.ts";
+import type { VaultRefusal, VaultView } from "../../src/core/contract/vault-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
-import { type FieldState, useField } from "./use-form.ts";
+import { useField } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
 import {
-  type Outcome,
-  type Task,
   outcomeOf,
   runningAction,
   useAction,
   useActionButtons,
   useActionFlow,
 } from "./use-settings-action.ts";
+import type { Outcome, Task } from "./use-settings-action.ts";
 
 type FormFieldKey = "repository" | "branch" | "token" | "folder";
 type FailField = (field: FormFieldKey, message: string) => void;
@@ -235,8 +235,9 @@ async function performObsidian(
 }
 
 function invalidField(field: PropertyKey | undefined, fields: Draft) {
-  if (fields.mode === "folder")
+  if (fields.mode === "folder") {
     return { kind: "field", field: "folder", text: TEXT.folderInvalid } as const;
+  }
   const key = field === "repository" || field === "branch" ? field : "token";
   const texts = {
     repository: TEXT.invalidRepository,

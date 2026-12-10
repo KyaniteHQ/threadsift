@@ -1,7 +1,9 @@
-import { SETTINGS, type Settings } from "../../design/system/settings-table.ts";
+import { SETTINGS } from "../../design/system/settings-table.ts";
+import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { pendingLookEntry } from "../../web/src/look-storage.ts";
-import { type BrowserInstance, readInfo, sweepOutput } from "./info.ts";
+import { readInfo, sweepOutput } from "./info.ts";
+import type { BrowserInstance } from "./info.ts";
 import { thirdCountDigit, returnToLibrary } from "./library-counts.ts";
 import {
   changeLayout,
@@ -22,14 +24,8 @@ import {
   settingsActions,
   signInRefusals,
 } from "./page-flows.ts";
-import {
-  type Screen,
-  type SessionState,
-  type Steps,
-  button,
-  choose as chooseRadio,
-  loaded,
-} from "./presses.ts";
+import { button, choose as chooseRadio, loaded } from "./presses.ts";
+import type { Screen, SessionState, Steps } from "./presses.ts";
 
 const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 
@@ -83,7 +79,7 @@ const screen = (variant: Variant, path: string, name: string, steps?: Steps): Sc
 
 type ItemPath = (key: string) => string;
 
-function lookChoices(item: ItemPath): Screen[] {
+function lookChoices(item: ItemPath): Array<Screen> {
   return SETTINGS.flatMap((row) => {
     const key = row.key;
     if (key !== "style" && key !== "font") return [];
@@ -125,7 +121,7 @@ function storedGrid(density: Settings["density"]): Screen {
   };
 }
 
-const gridLoads = (): Screen[] => [
+const gridLoads = (): Array<Screen> => [
   storedGrid("compact"),
   storedGrid("comfortable"),
   {
@@ -149,7 +145,7 @@ const gridLoads = (): Screen[] => [
   },
 ];
 
-const loads = (item: ItemPath): readonly Screen[] => [
+const loads = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/", "library"),
   ...gridLoads(),
   screen("list", item("four-bay"), "Reader, Reddit thread"),
@@ -187,7 +183,7 @@ const loads = (item: ItemPath): readonly Screen[] => [
   screen("signed-out", "/reset", "reset owner key"),
 ];
 
-const flows = (item: ItemPath): readonly Screen[] => [
+const flows = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/", "Read state 99 to 100", thirdCountDigit),
 
   ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
@@ -212,7 +208,7 @@ const flows = (item: ItemPath): readonly Screen[] => [
   screen("signed-out", "/", "sign-in refusals", signInRefusals),
 ];
 
-function seededScreens(ids: Readonly<Record<string, number>>): readonly Screen[] {
+function seededScreens(ids: Readonly<Record<string, number>>): ReadonlyArray<Screen> {
   const item = (key: string) => {
     const id = ids[key];
 

@@ -4,10 +4,13 @@ import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { appliedMigration } from "../../export/core/export-format.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
-import { type Env, advance, rowsMatch } from "./restore-check-scan.ts";
+import { advance, rowsMatch } from "./restore-check-scan.ts";
+import type { Env } from "./restore-check-scan.ts";
 import { checkedTables, readManifest } from "./restore-check.ts";
-import { type RefusalDetail, RestoreRefused, restoreRefusalOf } from "./restore-refusal.ts";
-import { type Release, readRestoreDirectory } from "./restore-source.ts";
+import { RestoreRefused, restoreRefusalOf } from "./restore-refusal.ts";
+import type { RefusalDetail } from "./restore-refusal.ts";
+import { readRestoreDirectory } from "./restore-source.ts";
+import type { Release } from "./restore-source.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";
 
 async function readRelease(

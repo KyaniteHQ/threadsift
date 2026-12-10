@@ -24,7 +24,7 @@ const TaskRowSchema = z.object({
   kind: z.string(),
 });
 
-export function taskRows(instance: Instance, where = "1 = 1", ...params: readonly number[]) {
+export function taskRows(instance: Instance, where = "1 = 1", ...params: ReadonlyArray<number>) {
   return instance.database.rows(
     TaskRowSchema,
     `select id, state, refusal, status, result, callback_hash, job_id, context, sent_at, answered_at, deadline, attempts, executor, kind from ai_tasks where ${where} order by id`,

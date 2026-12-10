@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
-import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
+import type { Singleton } from "../../../core/kernel/backup-table-types.ts";
+import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
@@ -22,18 +23,20 @@ interface ColumnSpec {
 export interface TableSpec {
   readonly name: string;
   readonly table: SQLiteTable;
-  readonly columns: readonly ColumnSpec[];
+  readonly columns: ReadonlyArray<ColumnSpec>;
   readonly defaults: Readonly<Record<string, LeftOutColumnDefault>>;
   readonly rewrites: Readonly<Record<string, Rewrite>>;
-  readonly parents: readonly Readonly<{
-    table: string;
-    columns: readonly string[];
-    parentColumns: readonly string[];
-  }>[];
+  readonly parents: ReadonlyArray<
+    Readonly<{
+      table: string;
+      columns: ReadonlyArray<string>;
+      parentColumns: ReadonlyArray<string>;
+    }>
+  >;
   readonly optionalTopic: string | null;
   readonly autoIncrement: boolean;
   readonly singleton: Singleton | null;
-  readonly rebuiltInto: readonly SQLiteTable[];
+  readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
 }
 
 type TablesByName = Readonly<ReadonlyMap<string, SQLiteTable>>;
@@ -62,8 +65,8 @@ function defaultValueOf(
 
 function defaultsOf(
   name: string,
-  columns: readonly Readonly<{ name: string; notNull: boolean; default: unknown }>[],
-  exported: readonly string[],
+  columns: ReadonlyArray<Readonly<{ name: string; notNull: boolean; default: unknown }>>,
+  exported: ReadonlyArray<string>,
 ) {
   return Object.fromEntries(
     columns.flatMap((column) => {
@@ -78,12 +81,13 @@ function defaultsOf(
   );
 }
 
-function rebuiltIntoOf(schemaTables: TablesByName, name: string, names: readonly string[]) {
+function rebuiltIntoOf(schemaTables: TablesByName, name: string, names: ReadonlyArray<string>) {
   return names.map((target) => {
     const found = schemaTables.get(target);
 
-    if (found === undefined)
+    if (found === undefined) {
       throw new Error(`${name} is rebuilt into ${target}, which the schema lacks`);
+    }
 
     return found;
   });
@@ -136,8 +140,8 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
   };
 }
 
-function ordered(parents: Readonly<Record<string, readonly string[]>>): readonly string[] {
-  const order: string[] = [];
+function ordered(parents: Readonly<Record<string, ReadonlyArray<string>>>): ReadonlyArray<string> {
+  const order: Array<string> = [];
 
   const visit = (name: string): void => {
     if (order.includes(name)) return;
@@ -176,9 +180,9 @@ function buildRegistry() {
 
 const REGISTRY = buildRegistry();
 
-export const RESTORE_ORDER: readonly string[] = REGISTRY.order;
+export const RESTORE_ORDER: ReadonlyArray<string> = REGISTRY.order;
 
-export const RESTORE_TABLES: readonly string[] = Array.from(REGISTRY.specs.keys());
+export const RESTORE_TABLES: ReadonlyArray<string> = Array.from(REGISTRY.specs.keys());
 
 export function tableSpec(name: string): TableSpec | undefined {
   return REGISTRY.specs.get(name);

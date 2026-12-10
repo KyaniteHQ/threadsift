@@ -1,4 +1,5 @@
-import { type LookValues, knownLook, LookRecord } from "../../src/core/contract/look-contract.ts";
+import { knownLook, LookRecord } from "../../src/core/contract/look-contract.ts";
+import type { LookValues } from "../../src/core/contract/look-contract.ts";
 import { callOk, parsedFrom, patch, post } from "./calls.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 

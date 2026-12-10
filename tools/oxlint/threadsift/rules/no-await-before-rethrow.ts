@@ -2,13 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 import { z } from "zod";
 
-import {
-  type Trusted,
-  caughtBy,
-  isTrusted,
-  repositoryPath,
-  undeclaredNames,
-} from "../shared/bindings.ts";
+import { caughtBy, isTrusted, repositoryPath, undeclaredNames } from "../shared/bindings.ts";
+import type { Trusted } from "../shared/bindings.ts";
 import { canThrowAfter, catchesAround, finalizerAround } from "../shared/catch-paths.ts";
 
 const OptionsSchema = z.object({
@@ -19,8 +14,8 @@ const OptionsSchema = z.object({
 interface Found {
   trusted: Trusted;
   finalizers: boolean;
-  readonly awaits: Map<ESTree.CatchClause, ESTree.Node[]>;
-  readonly throws: Map<ESTree.CatchClause, ESTree.ThrowStatement[]>;
+  readonly awaits: Map<ESTree.CatchClause, Array<ESTree.Node>>;
+  readonly throws: Map<ESTree.CatchClause, Array<ESTree.ThrowStatement>>;
   readonly reported: Set<ESTree.Node>;
 }
 
@@ -36,7 +31,7 @@ function awaitedCallee(awaited: ESTree.Node): ESTree.IdentifierReference | null 
     : null;
 }
 
-function startOver(found: Found, options: readonly unknown[]): void {
+function startOver(found: Found, options: ReadonlyArray<unknown>): void {
   const parsed = OptionsSchema.parse(options[0] ?? {});
 
   found.awaits.clear();
@@ -60,8 +55,9 @@ function noteAwait(context: Context, found: Found, awaited: ESTree.Node): void {
 
   if (callee !== null && isTrusted(context, found.trusted, callee)) return;
 
-  if (found.finalizers && finalizerAround(awaited))
+  if (found.finalizers && finalizerAround(awaited)) {
     report(context, found, awaited, "awaitInFinally");
+  }
 
   for (const { clause, guarded } of catchesAround(awaited)) {
     if (!guarded) found.awaits.set(clause, [...(found.awaits.get(clause) ?? []), awaited]);
@@ -72,8 +68,9 @@ function checkClause(context: Context, found: Found, clause: ESTree.CatchClause)
   const thrown = found.throws.get(clause) ?? [];
 
   for (const awaited of found.awaits.get(clause) ?? []) {
-    if (thrown.some((each) => canThrowAfter(awaited, each, clause)))
+    if (thrown.some((each) => canThrowAfter(awaited, each, clause))) {
       report(context, found, awaited, "awaitBeforeRethrow");
+    }
   }
 }
 
@@ -130,8 +127,9 @@ export const noAwaitBeforeRethrowRule = defineRule({
       ThrowStatement(thrown) {
         const clause = caughtBy(context, thrown.argument);
 
-        if (clause !== null)
+        if (clause !== null) {
           found.throws.set(clause, [...(found.throws.get(clause) ?? []), thrown]);
+        }
       },
       "CatchClause:exit"(clause) {
         checkClause(context, found, clause);

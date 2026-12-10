@@ -1,4 +1,5 @@
-import { type Locator, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { INDEX_PAGE } from "../web/src/index-text.ts";
@@ -28,7 +29,7 @@ const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
 const RAIL_TEXT: Target = [".st-rail-link", "left", "text"];
 
-const edgesOf = (page: Page, targets: readonly Target[]): Promise<number[]> =>
+const edgesOf = (page: Page, targets: ReadonlyArray<Target>): Promise<Array<number>> =>
   page.evaluate(
     (list) =>
       list.map(([selector, side, measure]) => {
@@ -82,7 +83,7 @@ const libOverhang = (page: Page): Promise<[number, number]> =>
 
 async function expectEdges(
   page: Page,
-  targets: readonly Target[],
+  targets: ReadonlyArray<Target>,
   { wordmark, button }: Line,
   line: number,
 ): Promise<void> {
@@ -95,7 +96,7 @@ async function expectPage(
   page: Page,
   open: () => Promise<void>,
   line: Line,
-  body: readonly Target[] = [PAGE_BODY],
+  body: ReadonlyArray<Target> = [PAGE_BODY],
 ): Promise<void> {
   await open();
   await expect(page.locator(".pg-title")).toBeVisible();
@@ -136,16 +137,18 @@ function breaksTheRule(
   { wordmark, button, content }: Line,
   { pad, gutter, width }: Rule,
   { framed }: Scene,
-): string[] {
-  const problems: string[] = [];
+): Array<string> {
+  const problems: Array<string> = [];
 
   if (wordmark !== pad) problems.push(`wordmark ${wordmark} is not the frame padding ${pad}`);
 
-  if (button !== width - gutter - pad)
+  if (button !== width - gutter - pad) {
     problems.push(`last button ${button} is not ${width} - ${gutter} - ${pad}`);
+  }
 
-  if (framed ? content <= wordmark : content !== wordmark)
+  if (framed ? content <= wordmark : content !== wordmark) {
     problems.push(`content ${content} against wordmark ${wordmark}, framed ${framed}`);
+  }
 
   return problems;
 }
@@ -186,7 +189,7 @@ async function expectPages(
   page: Page,
   [open, ...more]: ReadonlyArray<() => Promise<void>>,
   line: Line,
-  body?: readonly Target[],
+  body?: ReadonlyArray<Target>,
 ): Promise<void> {
   if (open === undefined) return;
 

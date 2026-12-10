@@ -1,9 +1,9 @@
 export interface OverviewLine {
   readonly text: string;
-  readonly about: readonly string[];
+  readonly about: ReadonlyArray<string>;
 }
 
-export const OVERVIEWS: ReadonlyMap<string, readonly OverviewLine[]> = new Map([
+export const OVERVIEWS: ReadonlyMap<string, ReadonlyArray<OverviewLine>> = new Map([
   [
     "Home servers",
     [

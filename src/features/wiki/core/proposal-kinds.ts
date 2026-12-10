@@ -1,4 +1,5 @@
-import { PROPOSAL_KINDS, type ProposalKind } from "../../../core/contract/proposal-contract.ts";
+import { PROPOSAL_KINDS } from "../../../core/contract/proposal-contract.ts";
+import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { ITEMS_DISAGREE } from "./disagreement-proposal.ts";
 import { LOST_HIGHLIGHT } from "./highlight-proposals.ts";
@@ -17,7 +18,7 @@ export const PROPOSAL = {
 export function weeklyStages(
   ports: JobPorts,
   now: number,
-): readonly (readonly [name: string, run: () => Promise<void>])[] {
+): ReadonlyArray<readonly [name: string, run: () => Promise<void>]> {
   return PROPOSAL_KINDS.map((kind) => [
     PROPOSAL[kind].stage,
     () => PROPOSAL[kind].weekly.run(ports, now),

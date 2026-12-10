@@ -1,6 +1,8 @@
-import { type SQL, and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
-import { type ItemCursor, formatCursor } from "../../../core/contract/item-cursor.ts";
+import { formatCursor } from "../../../core/contract/item-cursor.ts";
+import type { ItemCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { DIGEST_VIEW_COLUMNS } from "../../../core/kernel/digest-stored.ts";
@@ -8,14 +10,8 @@ import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
 import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
 import { coverExcerpt } from "./cover-excerpt.ts";
-import {
-  type ItemFilters,
-  type ItemScope,
-  countQueries,
-  filterCounts,
-  itemConditions,
-  listScope,
-} from "./item-filters.ts";
+import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
+import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
 const ITEM_IDENTITY = {
@@ -106,7 +102,7 @@ function withExcerpt(row: PageRow) {
   };
 }
 
-function itemPage(rows: readonly PageRow[]) {
+function itemPage(rows: ReadonlyArray<PageRow>) {
   const page = pageTail(rows, PAGE_SIZE, formatCursor);
   return { items: page.items.map(withExcerpt), next: page.next };
 }

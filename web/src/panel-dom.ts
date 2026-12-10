@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 
-import { awaitRoom, keepInWindow, sizeRow, type Squeeze } from "./panel-place.ts";
+import { awaitRoom, keepInWindow, sizeRow } from "./panel-place.ts";
+import type { Squeeze } from "./panel-place.ts";
 import { revealWithin } from "./reveal.ts";
 
 export type PanelRefs = Readonly<{
@@ -51,7 +52,7 @@ function isClipped(control: HTMLElement, pane: HTMLElement): boolean {
   return box.top < room.top - SUBPIXEL || box.bottom > room.bottom + SUBPIXEL;
 }
 
-function panesOf(control: HTMLElement, dialog: HTMLElement, body: HTMLElement): HTMLElement[] {
+function panesOf(control: HTMLElement, dialog: HTMLElement, body: HTMLElement): Array<HTMLElement> {
   return body.contains(control) ? [body, dialog] : [dialog];
 }
 

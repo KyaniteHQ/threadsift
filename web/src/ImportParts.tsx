@@ -1,4 +1,5 @@
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
+import type { ReactNode } from "react";
 
 import { Alert } from "./Alert.tsx";
 import type { SkippedNotice } from "./import-skipped.ts";
@@ -33,7 +34,7 @@ function Skipped({ notice: { reason, count, first } }: Readonly<{ notice: Skippe
   );
 }
 
-export function SkippedLines({ notices }: Readonly<{ notices: readonly SkippedNotice[] }>) {
+export function SkippedLines({ notices }: Readonly<{ notices: ReadonlyArray<SkippedNotice> }>) {
   if (notices.length === 0) return null;
 
   return (

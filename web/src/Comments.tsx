@@ -1,4 +1,5 @@
-import { type CSSProperties, useRef } from "react";
+import { useRef } from "react";
+import type { CSSProperties } from "react";
 
 import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
@@ -6,10 +7,12 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { COMMENTS_TITLE, CONTEXT_LABEL, STUB_TEXTS } from "../../src/core/contract/reader-text.ts";
 import { KeptComment } from "./KeptComment.tsx";
 import { LoadComments } from "./LoadComments.tsx";
-import { type CommentsSection, commentsSectionOf } from "./reader-sections.ts";
+import { commentsSectionOf } from "./reader-sections.ts";
+import type { CommentsSection } from "./reader-sections.ts";
 import { countLabel, isSameHandle } from "./reader-text.ts";
 import { CommentNote } from "./ReaderNote.tsx";
-import { type Branch, useCommentPages } from "./use-comment-pages.ts";
+import { useCommentPages } from "./use-comment-pages.ts";
+import type { Branch } from "./use-comment-pages.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
 function depthStyle(depth: number): CSSProperties {
@@ -63,7 +66,7 @@ function Branches({
   owner,
   first,
 }: Readonly<{
-  branches: readonly Branch[];
+  branches: ReadonlyArray<Branch>;
   load: (id: string) => void;
   owner: Readonly<Pick<Item, "author" | "source">>;
   first: boolean;
@@ -108,7 +111,7 @@ function CommentTree({
   announce: (text: string) => void;
   tryAgain: RetryOpened;
   section: CommentsSection;
-  nodes: readonly CommentNode[];
+  nodes: ReadonlyArray<CommentNode>;
   id: string;
 }>) {
   const heading = useRef<HTMLHeadingElement>(null);

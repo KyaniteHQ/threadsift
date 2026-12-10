@@ -3,15 +3,10 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { CHANGELOG, checkHeadline, cutChangelog, unreleasedNotes } from "./release-changelog.ts";
-import {
-  fetchTag,
-  fileAt,
-  git,
-  migrationChanges,
-  remoteTags,
-  type ReleaseTag,
-} from "./release-git.ts";
-import { publish, type ReleasePlan } from "./release-publish.ts";
+import { fetchTag, fileAt, git, migrationChanges, remoteTags } from "./release-git.ts";
+import type { ReleaseTag } from "./release-git.ts";
+import { publish } from "./release-publish.ts";
+import type { ReleasePlan } from "./release-publish.ts";
 import {
   APP,
   FIRST_STABLE,
@@ -25,8 +20,8 @@ import {
   parseVersion,
   tagOf,
   versionDifferences,
-  type Version,
 } from "./release-versions.ts";
+import type { Version } from "./release-versions.ts";
 
 const USAGE = 'usage: node tools/release.ts check | v<version> [--dry-run] [--headline "<phrase>"]';
 const BOT_VERSION_FILE = "bot/VERSION";
@@ -38,14 +33,14 @@ interface PlanInput {
   readonly fetchMissing: boolean;
 }
 
-function newestTag(tags: readonly ReleaseTag[]): ReleaseTag | undefined {
+function newestTag(tags: ReadonlyArray<ReleaseTag>): ReleaseTag | undefined {
   const version = newest(tags.map((tag) => tag.version));
   return version === undefined
     ? undefined
     : tags.find((tag) => compare(tag.version, version) === 0);
 }
 
-function patchBaseline(version: Version, tags: readonly ReleaseTag[]): ReleaseTag | undefined {
+function patchBaseline(version: Version, tags: ReadonlyArray<ReleaseTag>): ReleaseTag | undefined {
   if (version.patch === 0) {
     return undefined;
   }
@@ -71,7 +66,7 @@ function refuseMigrations(version: Version, baseline: ReleaseTag, base: string):
   }
 }
 
-function refuseVersion(version: Version, tags: readonly ReleaseTag[], app: Version): void {
+function refuseVersion(version: Version, tags: ReadonlyArray<ReleaseTag>, app: Version): void {
   const latest = newestTag(tags);
   if (latest !== undefined && compare(version, latest.version) <= 0) {
     throw new ReleaseError(

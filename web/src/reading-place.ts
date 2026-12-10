@@ -4,8 +4,8 @@ import { collapsed } from "../../src/core/contract/format.ts";
 import {
   READING_PROGRESS_MAX,
   READING_PROGRESS_MIN,
-  type ReadingProgress,
 } from "../../src/core/contract/reading-progress.ts";
+import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { SIDE_COLUMN_BESIDE } from "./reader-place.ts";
 import { scrolledFraction } from "./reading-progress.ts";
@@ -63,7 +63,7 @@ export interface PlaceOwner {
   readonly itemId: number;
 }
 
-function readPlaces(database: string): readonly Place[] {
+function readPlaces(database: string): ReadonlyArray<Place> {
   try {
     const stored = PlacesSchema.parse(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null"));
 
@@ -73,7 +73,7 @@ function readPlaces(database: string): readonly Place[] {
   }
 }
 
-function writePlaces(database: string, places: readonly Place[]): void {
+function writePlaces(database: string, places: ReadonlyArray<Place>): void {
   changeStorage(() => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ database, places }));
   });
@@ -105,7 +105,7 @@ function shownBottom(block: Element): number | null {
   return box.top < foldBottom ? Math.min(box.bottom, foldBottom) : null;
 }
 
-function anchorsIn(slot: HTMLElement): Element[] {
+function anchorsIn(slot: HTMLElement): Array<Element> {
   return [...slot.querySelectorAll(ANCHORS)].filter(
     (block) => block.closest(SIDE_COLUMN_BESIDE) === null,
   );

@@ -1,7 +1,8 @@
 import { and, eq, inArray, max, sql } from "drizzle-orm";
 
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import { type ProposalState, WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import type { ProposalState } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { hasSubject, proposals, scheduledRuns } from "../../../core/kernel/schema.ts";

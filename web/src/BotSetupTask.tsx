@@ -6,14 +6,8 @@ import { testGrokBotTask } from "./grok-bot-api.ts";
 import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
 import { SettingsActions, SettingsResult } from "./SettingsForm.tsx";
 import { testUnavailable } from "./use-grok-bot-form.ts";
-import {
-  type ActionButton,
-  type Task,
-  outcomeOf,
-  runningAction,
-  useAction,
-  useActionFlow,
-} from "./use-settings-action.ts";
+import { outcomeOf, runningAction, useAction, useActionFlow } from "./use-settings-action.ts";
+import type { ActionButton, Task } from "./use-settings-action.ts";
 
 const FAILED = { task: BOT_SETUP_TEXT.taskFailed } as const;
 
@@ -33,7 +27,7 @@ export function BotSetupTask({ view }: Readonly<{ view: GrokBotView | null }>) {
   const unavailable = view === null ? GROK_BOT_TEXT.loadFailed : testUnavailable(view);
   const press = useAction({ run, action: "task", unavailable, task });
 
-  const buttons = useMemo<readonly ActionButton<"task">[]>(
+  const buttons = useMemo<ReadonlyArray<ActionButton<"task">>>(
     () => [
       {
         action: "task",

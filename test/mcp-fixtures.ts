@@ -94,7 +94,7 @@ export interface Library {
   readonly keptId: number;
   readonly lostId: number;
   readonly threadId: number;
-  readonly fillerIds: readonly number[];
+  readonly fillerIds: ReadonlyArray<number>;
 }
 
 function page(text: string): Json {

@@ -1,26 +1,30 @@
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
 import type {
   Overview,
   TopicItem,
   TopicPage,
 } from "../../src/core/contract/topic-overview-contract.ts";
-import { type TopicRead, fetchTopicPage, retryTopicOverview } from "./api.ts";
-import { type More, reaches } from "./list-paging.ts";
+import { fetchTopicPage, retryTopicOverview } from "./api.ts";
+import type { TopicRead } from "./api.ts";
+import { reaches } from "./list-paging.ts";
+import type { More } from "./list-paging.ts";
 import { readThrough } from "./read-through.ts";
 import type { Route } from "./routing.ts";
 import { useGuard } from "./use-form.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
 import { useSurvivorAddress } from "./use-survivor-address.ts";
-import { type Ticket, useTicket } from "./use-ticket.ts";
+import { useTicket } from "./use-ticket.ts";
+import type { Ticket } from "./use-ticket.ts";
 
 export interface TopicReady {
   readonly status: "ready";
   readonly topic: TopicPage["topic"];
   readonly overview: Overview;
   readonly disagreements: TopicPage["disagreements"];
-  readonly items: readonly TopicItem[];
+  readonly items: ReadonlyArray<TopicItem>;
   readonly next: string | null;
   readonly more: More;
 }

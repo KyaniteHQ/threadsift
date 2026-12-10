@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
@@ -8,10 +9,12 @@ import type {
   JobFiles,
   SettledOutcome,
 } from "../../../core/kernel/job-outcome.ts";
-import { type ItemRow, items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/kernel/schema.ts";
+import type { ItemRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { type Owner, digestReusedWrites } from "../../thread/core/thread-store.ts";
+import { digestReusedWrites } from "../../thread/core/thread-store.ts";
+import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
@@ -28,9 +31,9 @@ interface Sequence {
   readonly pendingDigest: typeof items.pendingDigest | string | null;
   readonly unchangedAt: number | null;
   readonly nodes: StoredThread["nodes"] | undefined;
-  readonly closing: readonly BatchItem<"sqlite">[];
-  readonly beforeParts: readonly BatchItem<"sqlite">[];
-  readonly afterParts: readonly BatchItem<"sqlite">[];
+  readonly closing: ReadonlyArray<BatchItem<"sqlite">>;
+  readonly beforeParts: ReadonlyArray<BatchItem<"sqlite">>;
+  readonly afterParts: ReadonlyArray<BatchItem<"sqlite">>;
   readonly files: JobFiles;
 }
 

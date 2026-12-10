@@ -1,4 +1,5 @@
-import { type SQL, eq, notExists, sql } from "drizzle-orm";
+import { eq, notExists, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Database } from "../../../core/kernel/database.ts";

@@ -2,8 +2,10 @@ import { mkdir, readFile, readdir, rmdir, stat, unlink } from "node:fs/promises"
 import { basename, join } from "node:path";
 
 import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
-import { type ChildFolders, inChildFolders } from "./cli-process.ts";
-import { type ToolList, localToolNames } from "./grok-surface.ts";
+import { inChildFolders } from "./cli-process.ts";
+import type { ChildFolders } from "./cli-process.ts";
+import { localToolNames } from "./grok-surface.ts";
+import type { ToolList } from "./grok-surface.ts";
 
 const CHILD_TEMP_FOLDER = "/tmp";
 
@@ -27,7 +29,7 @@ export interface BinaryIdentity extends FileStamp {
 export function sameFileIdentity<Identity extends FileStamp>(
   first: Readonly<Identity>,
   second: Readonly<Identity> | null,
-  ...fields: readonly (keyof Identity)[]
+  ...fields: ReadonlyArray<keyof Identity>
 ): boolean {
   return (
     second !== null &&
@@ -69,12 +71,12 @@ export async function identityOf(path: string): Promise<BinaryIdentity | null> {
 }
 
 interface Listing {
-  readonly directories: readonly string[];
+  readonly directories: ReadonlyArray<string>;
   readonly unexpected: boolean;
 }
 
 interface Sessions {
-  readonly folders: readonly string[];
+  readonly folders: ReadonlyArray<string>;
   readonly unexpected: boolean;
 }
 

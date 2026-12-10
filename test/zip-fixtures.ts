@@ -5,20 +5,16 @@ import { z } from "zod";
 import { joinedBytes, utf8Length } from "../src/core/contract/encoding.ts";
 import { RESTORE_DIRECTORY_LIMITS } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
-import {
-  type ZipDirectory,
-  type ZipEntry,
-  type ZipSource,
-  entryBytes,
-} from "../src/features/export/core/zip-read.ts";
+import { entryBytes } from "../src/features/export/core/zip-read.ts";
+import type { ZipDirectory, ZipEntry, ZipSource } from "../src/features/export/core/zip-read.ts";
 import {
   CENTRAL_RECORD_BYTES,
   LOCAL_HEADER_BYTES,
-  type ZipFile,
   dosTimeOf,
   endOfArchive,
   packFiles,
 } from "../src/features/export/core/zip.ts";
+import type { ZipFile } from "../src/features/export/core/zip.ts";
 
 export const TEXT = new TextEncoder();
 
@@ -93,7 +89,7 @@ export async function entriesOf(bytes: Uint8Array): Promise<Entries> {
 
 export const ZIP_DOS = dosTimeOf(Date.UTC(2026, 10, 24));
 
-export function zipOfFiles(files: readonly ZipFile[]): Uint8Array {
+export function zipOfFiles(files: ReadonlyArray<ZipFile>): Uint8Array {
   const packed = packFiles(files, { offset: 0, dos: ZIP_DOS });
 
   return joinedBytes([
@@ -152,14 +148,14 @@ export function entryOf(entries: Entries, name: string): Uint8Array {
   return bytes;
 }
 
-export function linesOf(bytes: Uint8Array): readonly string[] {
+export function linesOf(bytes: Uint8Array): ReadonlyArray<string> {
   return new TextDecoder()
     .decode(bytes)
     .split("\n")
     .filter((line) => line !== "");
 }
 
-export function recordLines(entries: Entries, table: string): readonly string[] {
+export function recordLines(entries: Entries, table: string): ReadonlyArray<string> {
   const root = rootOf(entries);
 
   return (manifestOf(entries).tables[table]?.files ?? []).flatMap((file) =>
@@ -170,7 +166,7 @@ export function recordLines(entries: Entries, table: string): readonly string[] 
 export function withRecordLines(
   entries: Entries,
   table: string,
-  change: (lines: readonly string[]) => readonly string[],
+  change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
 ): Entries {
   const name = nameEndingWith(entries, `/records/${table}.1.jsonl`);
   const old = linesOf(entryOf(entries, name));

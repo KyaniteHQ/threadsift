@@ -9,11 +9,12 @@ import { digests, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { commentPartWrites, digestPartWrites } from "../../item/core/search.ts";
 import { selectionWrites } from "../../thread/core/thread-selection.ts";
-import { type CatalogEntries, publishedLinks } from "../../wiki/core/catalog.ts";
+import { publishedLinks } from "../../wiki/core/catalog.ts";
+import type { CatalogEntries } from "../../wiki/core/catalog.ts";
 
 interface KeptSelection {
-  readonly ids: readonly string[];
-  readonly bodies: readonly string[];
+  readonly ids: ReadonlyArray<string>;
+  readonly bodies: ReadonlyArray<string>;
 }
 
 interface DigestWriteInput {

@@ -1,13 +1,14 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import {
-  BOOKMARK_IMPORT,
-  type BookmarkWindow,
-  type ImportCursor,
-  type ImportWrite,
+import { BOOKMARK_IMPORT } from "../../../core/contract/import-contract.ts";
+import type {
+  BookmarkWindow,
+  ImportCursor,
+  ImportWrite,
 } from "../../../core/contract/import-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { type Closed, heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { imports } from "../../../core/kernel/schema.ts";
 
 export async function readImport(db: Database, name: string) {

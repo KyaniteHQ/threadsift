@@ -9,15 +9,10 @@ import {
   ItemReadResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
-import {
-  type Agents,
-  callBoth,
-  connectBoth,
-  createAgentToken,
-  restJson,
-  sameAsRest,
-} from "./mcp-client.ts";
-import { KEPT_ARTICLE, type Library, NOTE_BODY, NOTE_WORD, seedLibrary } from "./mcp-fixtures.ts";
+import { callBoth, connectBoth, createAgentToken, restJson, sameAsRest } from "./mcp-client.ts";
+import type { Agents } from "./mcp-client.ts";
+import { KEPT_ARTICLE, NOTE_BODY, NOTE_WORD, seedLibrary } from "./mcp-fixtures.ts";
+import type { Library } from "./mcp-fixtures.ts";
 
 const MISSING_ID = 999_999;
 

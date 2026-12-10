@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { type Database, selectById } from "./database.ts";
+import { selectById } from "./database.ts";
+import type { Database } from "./database.ts";
 
 export const topics = sqliteTable("topics", {
   id: integer("id").primaryKey({ autoIncrement: true }),

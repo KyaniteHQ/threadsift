@@ -1,4 +1,5 @@
-import { type TopicIndex, TopicIndexSchema } from "../../src/core/contract/topic-index-contract.ts";
+import { TopicIndexSchema } from "../../src/core/contract/topic-index-contract.ts";
+import type { TopicIndex } from "../../src/core/contract/topic-index-contract.ts";
 import { parsedFrom, withCursor } from "./calls.ts";
 import { samePages, usePagedRead } from "./use-paged-read.ts";
 

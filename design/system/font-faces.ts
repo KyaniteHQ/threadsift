@@ -28,8 +28,8 @@ interface UprightFace {
 }
 
 interface Font {
-  readonly faces: readonly FaceId[];
-  readonly preload?: readonly UprightFace[];
+  readonly faces: ReadonlyArray<FaceId>;
+  readonly preload?: ReadonlyArray<UprightFace>;
 }
 
 export const FONT_FACES: Readonly<Record<Settings["font"], Font>> = {

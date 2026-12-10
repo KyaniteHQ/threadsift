@@ -10,7 +10,8 @@ import {
   CliProviderSchema,
   HttpProviderSchema,
 } from "../../../core/contract/provider-families.ts";
-import { SEALED_AS, type Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 
 const BindingRowSchema = z
   .object({

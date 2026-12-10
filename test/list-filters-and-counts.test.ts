@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  type Filters,
   chosenCount,
   isEmptyResult,
   isFiltered,
   isSearching,
   queryOf,
 } from "../web/src/filters.ts";
+import type { Filters } from "../web/src/filters.ts";
 import { matchedCount } from "../web/src/list-counts.ts";
 
 const NONE: Filters = { q: "", source: null, read: null, topic: null, tag: null };

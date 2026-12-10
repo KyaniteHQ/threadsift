@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
@@ -63,8 +64,9 @@ export function registerImportRoute(app: OpenAPIHono, ports: Ports): void {
     const { cursor, previousUpdatedAt } = c.req.valid("json");
     const result = await saveBookmarkMarker(ports.db, cursor, previousUpdatedAt);
     if (result === "restoring") return restoring(c);
-    if (result === "stale")
+    if (result === "stale") {
       return c.json({ error: "Another run replaced the bookmark marker" }, 409);
+    }
     return c.body(null, 204);
   });
   app.openapi(getImportRoute, async (c) => {

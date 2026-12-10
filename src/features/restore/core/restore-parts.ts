@@ -35,7 +35,10 @@ async function endAbandonedUploads({ db }: Pick<PartPorts, "db">): Promise<void>
     );
 }
 
-async function holdingParts(db: Database, keys: readonly string[]): Promise<ReadonlySet<number>> {
+async function holdingParts(
+  db: Database,
+  keys: ReadonlyArray<string>,
+): Promise<ReadonlySet<number>> {
   const owners = [
     ...new Set(
       keys.flatMap((key) => {
@@ -59,7 +62,10 @@ async function holdingParts(db: Database, keys: readonly string[]): Promise<Read
   return new Set(holding.map(({ id }) => id));
 }
 
-async function strayParts(db: Database, keys: readonly string[]): Promise<readonly string[]> {
+async function strayParts(
+  db: Database,
+  keys: ReadonlyArray<string>,
+): Promise<ReadonlyArray<string>> {
   const holding = await holdingParts(db, keys);
 
   return keys.filter((key) => {

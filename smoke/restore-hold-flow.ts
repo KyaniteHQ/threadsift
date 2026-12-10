@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { NOTE_RESTORING, NOTE_SAVE } from "../web/src/reader-text.ts";

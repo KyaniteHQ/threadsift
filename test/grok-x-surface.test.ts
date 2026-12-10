@@ -9,9 +9,10 @@ import {
   preflightResultOf,
   sameBinary,
 } from "../src/targets/node/grok-proof.ts";
-import { type ToolList, localToolNames, toolsVerdict } from "../src/targets/node/grok-surface.ts";
+import { localToolNames, toolsVerdict } from "../src/targets/node/grok-surface.ts";
+import type { ToolList } from "../src/targets/node/grok-surface.ts";
 
-const listed = (...names: readonly string[]): ToolList => ({ kind: "listed", names });
+const listed = (...names: ReadonlyArray<string>): ToolList => ({ kind: "listed", names });
 
 describe("the run surface is proven by the empty local tool list", () => {
   const LIST = JSON.stringify([{ function: { name: "write" } }, { function: { name: "grep" } }]);

@@ -30,7 +30,7 @@ const config = z
 
 class DeployError extends Error {}
 
-function unusableSecrets(secrets: Readonly<z.infer<typeof SecretsSchema>>): readonly string[] {
+function unusableSecrets(secrets: Readonly<z.infer<typeof SecretsSchema>>): ReadonlyArray<string> {
   const set = settingVariablesOf(secrets);
   const key = set.THREADSIFT_SECRET_KEY;
   const flags = ["THREADSIFT_OPENROUTER_MAX_PRICE_ZERO", "THREADSIFT_DEMO_MODE"] as const;
@@ -73,7 +73,7 @@ function secretsOf(path: string): z.infer<typeof SecretsSchema> {
 }
 
 function pnpm(
-  args: readonly string[],
+  args: ReadonlyArray<string>,
   capture = false,
   missingMessage: string | null = null,
 ): string | null {

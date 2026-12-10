@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  type ModelList,
-  type ModelListRequest,
-  ModelListRequestSchema,
-  type ModelOption,
-  type ModelUnlistedReason,
-  type UnsetModel,
+import { ModelListRequestSchema } from "../../src/core/contract/ai-settings-contract.ts";
+import type {
+  ModelList,
+  ModelListRequest,
+  ModelOption,
+  ModelUnlistedReason,
+  UnsetModel,
 } from "../../src/core/contract/ai-settings-contract.ts";
-import {
-  PROVIDERS,
-  type Provider,
-  withoutTrailingSlashes,
-} from "../../src/core/contract/provider-families.ts";
+import { PROVIDERS, withoutTrailingSlashes } from "../../src/core/contract/provider-families.ts";
+import type { Provider } from "../../src/core/contract/provider-families.ts";
 import { listAiModels } from "./ai-api.ts";
 
 type ModelAnswer = ModelList | { readonly kind: "failed" };
@@ -42,7 +39,7 @@ export type ListView =
   | { readonly kind: "loading" }
   | {
       readonly kind: "listed";
-      readonly models: readonly ModelOption[];
+      readonly models: ReadonlyArray<ModelOption>;
       readonly source: "provider" | "cli" | "fixed";
       readonly unset: UnsetModel | undefined;
     }
@@ -118,10 +115,11 @@ function viewOf(
 ): ListView {
   if (list !== listIdOf(live.provider, live.baseUrl)) return { kind: "idle" };
 
-  if (request === null)
+  if (request === null) {
     return hasBaseUrl(live.provider) && live.baseUrl.trim() !== ""
       ? { kind: "unlisted", reason: "refused" }
       : { kind: "idle" };
+  }
 
   if (answer === undefined) return { kind: "loading" };
 
@@ -142,8 +140,9 @@ export function useModelList(live: Readonly<LiveRequest>, revision: number) {
   const [snapshot, setSnapshot] = useState(() => snapshotOf(live, revision, 0));
   const answer = useSettled(snapshot);
 
-  if (snapshot.provider !== live.provider || snapshot.revision !== revision)
+  if (snapshot.provider !== live.provider || snapshot.revision !== revision) {
     setSnapshot(snapshotOf(live, revision, snapshot.seq + 1));
+  }
 
   const leave = useCallback(() => {
     setSnapshot((last) => {

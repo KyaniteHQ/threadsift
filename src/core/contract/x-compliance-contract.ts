@@ -38,7 +38,7 @@ const ComplianceResultSchema = z.looseObject({
 export type ComplianceResult = z.infer<typeof ComplianceResultSchema>;
 
 export interface ComplianceResults {
-  readonly results: readonly ComplianceResult[];
+  readonly results: ReadonlyArray<ComplianceResult>;
   readonly unreadable: number;
 }
 
@@ -95,7 +95,7 @@ export function cancelJobCall(id: string): ComplianceCall {
   return { method: "DELETE", path: `${COMPLIANCE_JOBS_PATH}/${id}` };
 }
 
-export function uploadCall(path: string, ids: readonly string[]): ComplianceCall {
+export function uploadCall(path: string, ids: ReadonlyArray<string>): ComplianceCall {
   return { method: "PUT", path, body: { type: "text/plain", text: `${ids.join("\n")}\n` } };
 }
 

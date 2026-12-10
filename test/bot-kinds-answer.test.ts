@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { KIND_CASES } from "./bot-kinds-cases.ts";
-import { type Sent, botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
+import { botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
+import type { Sent } from "./bot-kinds-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";

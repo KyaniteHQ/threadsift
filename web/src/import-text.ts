@@ -180,7 +180,7 @@ function rangeLabel({ first, last }: Readonly<LineRange>): string {
   return first === last ? groupedNumber(first) : `${groupedNumber(first)}-${groupedNumber(last)}`;
 }
 
-function linesLabel(places: readonly LineRange[]): string {
+function linesLabel(places: ReadonlyArray<LineRange>): string {
   const more = places.length - LINES_SHOWN;
   const shown = places.slice(0, LINES_SHOWN).map((place) => rangeLabel(place));
 

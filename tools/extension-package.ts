@@ -9,19 +9,15 @@ import { loadInChromium } from "./extension-chrome-check.ts";
 import {
   EXTENSION,
   ROOT,
-  type Release,
   STORE_FILES,
   WXT_OUTPUT,
   extensionRelease,
   storeFile,
   zipName,
 } from "./extension-files.ts";
-import {
-  BROWSERS,
-  type Browser,
-  checkListing,
-  ManifestPermissionsSchema,
-} from "./extension-listing-check.ts";
+import type { Release } from "./extension-files.ts";
+import { BROWSERS, checkListing, ManifestPermissionsSchema } from "./extension-listing-check.ts";
+import type { Browser } from "./extension-listing-check.ts";
 
 const LISTING = join(EXTENSION, "store-listing.md");
 const ARCHIVE_MUST_HOLD = ["SOURCE_CODE_REVIEW.md", "README.md"];
@@ -57,7 +53,7 @@ interface Outcome {
   readonly stderr: string;
 }
 
-function spawned(command: string, args: readonly string[], options: Spawn): Outcome {
+function spawned(command: string, args: ReadonlyArray<string>, options: Spawn): Outcome {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 ** 2,
@@ -80,7 +76,7 @@ function failure(step: string, command: string, outcome: Outcome): StepFailed {
   );
 }
 
-function run(step: string, command: string, args: readonly string[], options: Spawn): string {
+function run(step: string, command: string, args: ReadonlyArray<string>, options: Spawn): string {
   const outcome = spawned(command, args, options);
 
   if (outcome.status !== 0) throw failure(step, `${command} ${args.join(" ")}`, outcome);

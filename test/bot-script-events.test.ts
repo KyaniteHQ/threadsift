@@ -9,9 +9,9 @@ import { ScriptWorld } from "./bot-script-world.ts";
 const HOSTILE_EVENTS = [
   '{"taskId":"$(touch pwned)","kind":"digest","callbackToken":"tst_abc"}',
   '{"taskId":"1","kind":"digest","callbackToken":"tst_a\'b"}',
-  '{"taskId":"1","kind":"digest","callbackToken":"tst_a\\nb"}',
+  String.raw`{"taskId":"1","kind":"digest","callbackToken":"tst_a\nb"}`,
   '{"taskId":"../../escape","kind":"digest","callbackToken":"tst_abc"}',
-  '{"taskId":"1\\n2","kind":"digest","callbackToken":"tst_abc"}',
+  String.raw`{"taskId":"1\n2","kind":"digest","callbackToken":"tst_abc"}`,
   '{"taskId":"1","kind":"digest; touch pwned","callbackToken":"tst_abc"}',
   '{"taskId":"1","kind":"`touch pwned`","callbackToken":"tst_abc"}',
   '{"taskId":1.5,"kind":"digest","callbackToken":"tst_abc"}',
@@ -28,7 +28,7 @@ const HOSTILE_EVENTS = [
 describe("the script takes a webhook event only as a file it parses itself, and no value of it becomes a shell word or a path", () => {
   let world: ScriptWorld;
 
-  const run = async (args: readonly string[], env = world.env()) =>
+  const run = async (args: ReadonlyArray<string>, env = world.env()) =>
     (await world.folder.run(args, env)).word;
 
   before(async () => {

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { logFailureClass } from "./log.ts";
 
 export async function resultInTab<Schema extends z.ZodType>(
-  inject: () => Promise<readonly Readonly<{ result?: unknown }>[]>,
+  inject: () => Promise<ReadonlyArray<Readonly<{ result?: unknown }>>>,
   schema: Schema,
   event: string,
 ): Promise<z.infer<Schema> | null> {

@@ -12,7 +12,7 @@ const JSON_PATTERNS = /"pattern":"((?:[^"\\]|\\.)*)"/gu;
 
 const REGEX_SYNTAX = /[.*+?^${}()|[\]\\]/gu;
 
-const SOURCES = new WeakMap<z.ZodType, readonly string[]>();
+const SOURCES = new WeakMap<z.ZodType, ReadonlyArray<string>>();
 
 function registeredSchemas(app: OpenAPIHono) {
   return app.openAPIRegistry.definitions.flatMap((definition) => {
@@ -39,7 +39,7 @@ function registeredSchemas(app: OpenAPIHono) {
   });
 }
 
-function sourcesOf(app: OpenAPIHono): readonly string[] {
+function sourcesOf(app: OpenAPIHono): ReadonlyArray<string> {
   const sources = new Set<string>();
 
   for (const schema of new Set(registeredSchemas(app))) {

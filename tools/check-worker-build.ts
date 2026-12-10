@@ -38,7 +38,7 @@ const ProfileSchema = z.object({
     .nonempty(),
 });
 
-function wrangler(args: readonly string[]) {
+function wrangler(args: ReadonlyArray<string>) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     encoding: "utf8",
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -90,7 +90,7 @@ function profileFailure(path: string): string | null {
 
 function startupCheck(): string | null {
   const directory = mkdtempSync(`${OUTPUT_DIR}/startup-`);
-  const times: number[] = [];
+  const times: Array<number> = [];
 
   for (let run = 1; run <= STARTUP_RUNS; run += 1) {
     const profile = `${directory}/${run}.cpuprofile`;

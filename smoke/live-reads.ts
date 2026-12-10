@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import type { Item } from "../src/core/contract/item-wire.ts";
@@ -7,7 +8,7 @@ import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { itemDetail, itemStatus, savedItem } from "./saved-item.ts";
 
-export function digestStates(request: APIRequestContext, ids: readonly number[]) {
+export function digestStates(request: APIRequestContext, ids: ReadonlyArray<number>) {
   return Promise.all(
     ids.map(async (id) => {
       const item = await itemDetail(request, id);
@@ -19,7 +20,7 @@ export function digestStates(request: APIRequestContext, ids: readonly number[])
 
 export async function digestedTopic(
   request: APIRequestContext,
-  ids: readonly number[],
+  ids: ReadonlyArray<number>,
 ): Promise<string> {
   const topics = await Promise.all(
     ids.map(async (id) => (await itemDetail(request, id)).digestTopic),
@@ -50,7 +51,7 @@ export async function overviewText(
 export async function relatedOf(
   request: APIRequestContext,
   id: number,
-): Promise<readonly number[]> {
+): Promise<ReadonlyArray<number>> {
   return (await itemDetail(request, id)).related.map((entry) => entry.id);
 }
 

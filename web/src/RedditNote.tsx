@@ -26,7 +26,7 @@ function notConnectedText(state: keyof typeof NOT_CONNECTED, archiveFill: boolea
 export function RedditNote({
   links,
   finished,
-}: Readonly<{ links: readonly string[]; finished: boolean }>) {
+}: Readonly<{ links: ReadonlyArray<string>; finished: boolean }>) {
   const note = useRedditNote();
   const count = redditLinkCount(links);
 

@@ -1,12 +1,7 @@
-import { X_API_POST_MICROS, type XApiLimits } from "../src/core/contract/x-api-contract.ts";
-import {
-  ASSUMED,
-  type Counts,
-  NO_COUNTS,
-  PRICE_MICROS,
-  REFERENCE_TYPES,
-  totalOf,
-} from "./x-api-probe-cost.ts";
+import { X_API_POST_MICROS } from "../src/core/contract/x-api-contract.ts";
+import type { XApiLimits } from "../src/core/contract/x-api-contract.ts";
+import { ASSUMED, NO_COUNTS, PRICE_MICROS, REFERENCE_TYPES, totalOf } from "./x-api-probe-cost.ts";
+import type { Counts } from "./x-api-probe-cost.ts";
 
 export class Refusal extends Error {}
 
@@ -31,7 +26,7 @@ export type ProbeInput =
       readonly suspendedId: string;
     }
   | { readonly probe: "S4" | "S5"; readonly postId: string }
-  | { readonly probe: "S7"; readonly postIds: readonly string[] };
+  | { readonly probe: "S7"; readonly postIds: ReadonlyArray<string> };
 
 export const POST_ID_COUNT = {
   S1: 1,
@@ -82,7 +77,7 @@ export type PlannedRequest = {
 
 type LookupFields = {
   readonly postFields?: { readonly param: "tweet.fields" | "post.fields"; readonly values: string };
-  readonly expansions: readonly Expansion[];
+  readonly expansions: ReadonlyArray<Expansion>;
   readonly detailFields: boolean;
 };
 
@@ -115,7 +110,7 @@ const S1_LOOKUPS: Record<FieldNames, LookupFields> = {
   },
 };
 
-const S2_EXPANSIONS: Record<FieldNames, readonly Expansion[]> = {
+const S2_EXPANSIONS: Record<FieldNames, ReadonlyArray<Expansion>> = {
   tweet: ["author_id", "referenced_tweets.id", "referenced_tweets.id.author_id"],
   post: ["author_id", "referenced_posts"],
 };
@@ -158,7 +153,11 @@ function complianceRead(): PlannedRequest {
   };
 }
 
-function lookupRead(label: string, ids: readonly string[], fields: LookupFields): PlannedRequest {
+function lookupRead(
+  label: string,
+  ids: ReadonlyArray<string>,
+  fields: LookupFields,
+): PlannedRequest {
   const [only] = ids;
   const single = ids.length === 1 && only !== undefined;
   const perPost = fields.expansions.reduce(
@@ -168,11 +167,12 @@ function lookupRead(label: string, ids: readonly string[], fields: LookupFields)
     }),
     { includedPosts: 0, users: 0 },
   );
-  const query: (readonly [string, string])[] = [];
+  const query: Array<readonly [string, string]> = [];
 
   if (!single) query.push(["ids", ids.join(",")]);
-  if (fields.postFields !== undefined)
+  if (fields.postFields !== undefined) {
     query.push([fields.postFields.param, fields.postFields.values]);
+  }
   if (fields.expansions.length > 0) query.push(["expansions", fields.expansions.join(",")]);
   if (fields.detailFields) query.push(["user.fields", USER_FIELDS], ["media.fields", MEDIA_FIELDS]);
 
@@ -217,7 +217,7 @@ function appRead(probe: "S4" | "S5", postId: string): PlannedRequest {
   };
 }
 
-function probeSteps(input: ProbeInput): readonly PlannedRequest[] {
+function probeSteps(input: ProbeInput): ReadonlyArray<PlannedRequest> {
   switch (input.probe) {
     case "S1":
       return [
@@ -252,7 +252,7 @@ function probeSteps(input: ProbeInput): readonly PlannedRequest[] {
   }
 }
 
-export function planOf(input: ProbeInput): readonly PlannedRequest[] {
+export function planOf(input: ProbeInput): ReadonlyArray<PlannedRequest> {
   return [
     balanceRead("balance-before", "opening-balance"),
     ...probeSteps(input),
@@ -290,10 +290,10 @@ export function recordNameOf(index: number, request: PlannedRequest): string {
   return `${String(index + 1).padStart(2, "0")}-${request.label}.json`;
 }
 
-export function runFilesOf(plan: readonly PlannedRequest[]): readonly string[] {
+export function runFilesOf(plan: ReadonlyArray<PlannedRequest>): ReadonlyArray<string> {
   return [PLAN_FILE, ...plan.map((request, index) => recordNameOf(index, request)), SUMMARY_FILE];
 }
 
-export function worstOf(plan: readonly PlannedRequest[]): Counts {
+export function worstOf(plan: ReadonlyArray<PlannedRequest>): Counts {
   return totalOf(plan.map((request) => request.worst));
 }

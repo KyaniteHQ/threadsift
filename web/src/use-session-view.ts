@@ -1,10 +1,12 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
 import { useSessionDatabase } from "./database-context.ts";
 import { enterDatabase, forgetLibraryEntries } from "./database-storage.ts";
-import { UNREACHABLE, type SessionEvent, reduceSession, startSession } from "./session-state.ts";
+import { UNREACHABLE, reduceSession, startSession } from "./session-state.ts";
+import type { SessionEvent } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
 
 const CHECK_DEADLINE_MS = 10_000;

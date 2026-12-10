@@ -1,6 +1,8 @@
-import { type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
-import { type AiRefused, retriesAi } from "../contract/ai-contract.ts";
+import { retriesAi } from "../contract/ai-contract.ts";
+import type { AiRefused } from "../contract/ai-contract.ts";
 import { failedAiTask } from "./ai-task-rows.ts";
 import type { Database } from "./database.ts";
 import { insertGuard } from "./guards.ts";

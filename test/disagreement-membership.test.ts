@@ -6,19 +6,19 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
 import { jobsOf, claims } from "./weekly-claim-fixtures.ts";
 
-const span = (from: number, count: number): readonly number[] =>
+const span = (from: number, count: number): ReadonlyArray<number> =>
   Array.from({ length: count }, (_, at) => from + at);
 
-const textOf = (ids: readonly number[]): string =>
+const textOf = (ids: ReadonlyArray<number>): string =>
   ids.map((id) => `${String(id)}:${String(id)}`).join(",");
 
 describe("a Topic is read again only when the exact list of its newest 12 Items and their Digests changes", () => {
   let instance: Instance;
 
-  const sentTopics = (): readonly string[] =>
+  const sentTopics = (): ReadonlyArray<string> =>
     sentOf(instance).flatMap(({ topics }) => topics.map(({ name }) => name));
 
-  const store = (topic: number, ids: readonly number[]): void => {
+  const store = (topic: number, ids: ReadonlyArray<number>): void => {
     instance.database.exec(
       "insert or replace into topic_checks (topic_id, members, checked_at) values (?, ?, 1)",
       topic,

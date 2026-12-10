@@ -1,5 +1,6 @@
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type VerifiedToken, verifyToken } from "./tokens.ts";
+import { verifyToken } from "./tokens.ts";
+import type { VerifiedToken } from "./tokens.ts";
 
 const SCHEME = "bearer";
 

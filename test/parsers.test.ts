@@ -32,7 +32,7 @@ const HTML = `<!doctype html>
 
 interface ArchiveListing {
   readonly kind: "Listing";
-  readonly data: { readonly dist: number; readonly children: readonly ArchiveComment[] };
+  readonly data: { readonly dist: number; readonly children: ReadonlyArray<ArchiveComment> };
 }
 
 interface ArchiveComment {
@@ -71,7 +71,7 @@ function archiveComment(
   };
 }
 
-function archiveListing(...children: readonly ArchiveComment[]): ArchiveListing {
+function archiveListing(...children: ReadonlyArray<ArchiveComment>): ArchiveListing {
   return { kind: "Listing", data: { dist: 0, children } };
 }
 
@@ -209,11 +209,11 @@ describe("the overview line is the first line of an overview without its citatio
   });
 });
 
-const LAST_SURROGATE_CODE_POINT = 0xdfff;
+const LAST_SURROGATE_CODE_POINT = 0xdf_ff;
 
-const FIRST_SURROGATE_CODE_POINT = 0xd800;
+const FIRST_SURROGATE_CODE_POINT = 0xd8_00;
 
-const LAST_CODE_POINT = 0x10ffff;
+const LAST_CODE_POINT = 0x10_ff_ff;
 
 function expansionOf(codePoint: number): number {
   const character = String.fromCodePoint(codePoint);
@@ -245,7 +245,7 @@ describe("the catalog key limit covers the longest key a Topic name can make", (
 
 const SENT = [11, 12, 13, 14, 15, 16];
 
-function accepts(picks: readonly Readonly<{ item: number; reason: string }>[]): boolean {
+function accepts(picks: ReadonlyArray<Readonly<{ item: number; reason: string }>>): boolean {
   return relatedPickTask(SENT).schema.safeParse({ picks }).success;
 }
 

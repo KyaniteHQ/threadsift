@@ -1,4 +1,5 @@
-import { type RefObject, use, useEffect } from "react";
+import { use, useEffect } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { postTextReady } from "./post-text-module.ts";

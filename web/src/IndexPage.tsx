@@ -1,7 +1,8 @@
 import type { IndexTopic, TopicIndex } from "../../src/core/contract/topic-index-contract.ts";
 import { INDEX_PAGE, indexHeadLabel } from "./index-text.ts";
 import { IndexRow } from "./IndexRow.tsx";
-import { type Listing, ListPage } from "./ListPage.tsx";
+import { ListPage } from "./ListPage.tsx";
+import type { Listing } from "./ListPage.tsx";
 import { useIndexPage } from "./use-index-page.ts";
 
 const LISTING: Listing<TopicIndex, IndexTopic> = {

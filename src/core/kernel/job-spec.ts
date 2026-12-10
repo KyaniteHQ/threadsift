@@ -1,4 +1,5 @@
-import { type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { JobKind, OwnedJobKind, UnownedJobKind } from "../contract/job-contract.ts";
@@ -24,7 +25,7 @@ export interface InputFact {
 interface ItemDeclaration {
   readonly deadlineMs: number;
   readonly attempt: (ports: JobPorts, job: Readonly<ClaimedJob>) => Promise<JobOutcome>;
-  readonly blockedBy?: readonly JobKind[];
+  readonly blockedBy?: ReadonlyArray<JobKind>;
   readonly input?: InputFact;
   readonly exhausted?: (db: Database, job: Readonly<ClaimedJob>) => JobWrites;
   readonly closing?: (db: Database, job: Readonly<ClaimedJob>, how: Closing) => JobWrites;
@@ -44,7 +45,7 @@ interface UnownedDeclaration<Kind extends UnownedJobKind> {
 export interface JobSpec<Kind extends JobKind = JobKind> extends JobClosing {
   readonly kind: Kind;
   readonly deadlineMs: number;
-  readonly blockedBy: readonly JobKind[];
+  readonly blockedBy: ReadonlyArray<JobKind>;
   readonly input?: InputFact | undefined;
   readonly attempt: (ports: JobPorts, job: Readonly<ClaimedRow>) => Promise<JobOutcome>;
   readonly exhausted?: ((db: Database, job: Readonly<ClaimedRow>) => JobWrites) | undefined;

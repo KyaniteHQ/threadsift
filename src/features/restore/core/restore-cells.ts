@@ -23,7 +23,7 @@ const Names = z.array(z.string()).optional();
 
 function valueOf(
   { name, columnType, primary }: Readonly<{ name: string; columnType: string; primary: boolean }>,
-  values: readonly string[],
+  values: ReadonlyArray<string>,
 ): z.ZodType {
   switch (columnType) {
     case "SQLiteInteger":

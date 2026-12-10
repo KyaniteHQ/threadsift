@@ -4,12 +4,16 @@ import { z } from "zod";
 
 import { CliVersionSchema } from "../../core/contract/x-settings-contract.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-import { type ProcessEnd, runProcess } from "./cli-process.ts";
-import { type SignIn, signInFrom } from "./cli-sign-in.ts";
+import { runProcess } from "./cli-process.ts";
+import type { ProcessEnd } from "./cli-process.ts";
+import { signInFrom } from "./cli-sign-in.ts";
+import type { SignIn } from "./cli-sign-in.ts";
 import { copyAuthInto, keepRenewedLogin } from "./grok-auth-copy.ts";
-import { type RunFolders, sweepGrokTemp, toolListOf } from "./grok-folders.ts";
+import { sweepGrokTemp, toolListOf } from "./grok-folders.ts";
+import type { RunFolders } from "./grok-folders.ts";
 import { signInOf } from "./grok-sign-in.ts";
-import { type ToolList, runArguments } from "./grok-surface.ts";
+import { runArguments } from "./grok-surface.ts";
+import type { ToolList } from "./grok-surface.ts";
 
 const ANSWER_CAP = 4 * 1024 * 1024;
 const LINE_CAP = 16 * 1024;
@@ -34,7 +38,7 @@ export interface GrokCli {
 
 type Spawn = (
   folders: RunFolders,
-  args: readonly string[],
+  args: ReadonlyArray<string>,
   signal: AbortSignal,
   stdoutCap: number,
 ) => Promise<ProcessEnd>;

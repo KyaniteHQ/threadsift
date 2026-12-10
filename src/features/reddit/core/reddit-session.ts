@@ -1,15 +1,15 @@
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import { REDDIT_SESSION_COOKIE } from "../../../core/contract/reddit-account-contract.ts";
-import { OK, type RedditAnswer } from "../../../core/contract/reddit-http.ts";
+import { OK } from "../../../core/contract/reddit-http.ts";
+import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { reportFailure } from "../../../core/kernel/failure-log.ts";
 import {
-  type NetworkResponse,
   REQUEST_HEADERS,
-  type RequestHeaders,
   networkResponseOf,
   wireResponseOf,
 } from "../../../core/kernel/network.ts";
+import type { NetworkResponse, RequestHeaders } from "../../../core/kernel/network.ts";
 import { originFetch } from "../../../core/kernel/origin-fetch.ts";
 
 const REDDIT_HOST = "www.reddit.com";

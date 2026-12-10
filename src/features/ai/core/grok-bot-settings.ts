@@ -1,10 +1,7 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 
-import {
-  type GrokBotInput,
-  type GrokBotView,
-  grokBotAddressOf,
-} from "../../../core/contract/grok-bot-contract.ts";
+import { grokBotAddressOf } from "../../../core/contract/grok-bot-contract.ts";
+import type { GrokBotInput, GrokBotView } from "../../../core/contract/grok-bot-contract.ts";
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";

@@ -10,22 +10,23 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { wroteNothing } from "../../../core/kernel/restore-hold.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { RESTORE_ORDER, type TableSpec, tableSpec } from "./restore-registry.ts";
+import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
+import type { TableSpec } from "./restore-registry.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";
 
 type Undone = Readonly<Pick<TableSpec, "table">>;
 
-const DEPENDENTS: readonly Undone[] = RESTORE_ORDER.flatMap((name) =>
+const DEPENDENTS: ReadonlyArray<Undone> = RESTORE_ORDER.flatMap((name) =>
   (tableSpec(name)?.rebuiltInto ?? []).map((table) => ({ table })),
 );
 
-const UNDO_TABLES: readonly TableSpec[] = RESTORE_ORDER.toReversed().flatMap((name) => {
+const UNDO_TABLES: ReadonlyArray<TableSpec> = RESTORE_ORDER.toReversed().flatMap((name) => {
   const spec = tableSpec(name);
 
   return spec === undefined || spec.singleton === "keep" ? [] : [spec];
 });
 
-function undoTables(run: Readonly<RestoreRow>): readonly Undone[] {
+function undoTables(run: Readonly<RestoreRow>): ReadonlyArray<Undone> {
   const restored = CountsSchema.parse(JSON.parse(run.restored));
 
   return [
@@ -42,7 +43,7 @@ function cancelledUnit(db: Database, run: Readonly<RestoreRow>): JobOutcome {
   return endedUnit(db, run, { state: "cancelled", finishedAt: now, updatedAt: now });
 }
 
-async function nextTable(db: Database, remaining: readonly Undone[]): Promise<Undone | null> {
+async function nextTable(db: Database, remaining: ReadonlyArray<Undone>): Promise<Undone | null> {
   const [spec, ...rest] = remaining;
 
   if (spec === undefined) return null;

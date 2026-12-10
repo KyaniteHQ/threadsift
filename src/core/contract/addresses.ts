@@ -36,10 +36,10 @@ function withHexTail(text: string): string | null {
     return null;
   }
 
-  return `${text.slice(0, quad.index)}${(address >> GROUP_BITS).toString(16)}:${(address & 0xffffn).toString(16)}`;
+  return `${text.slice(0, quad.index)}${(address >> GROUP_BITS).toString(16)}:${(address & 0xff_ffn).toString(16)}`;
 }
 
-function parseGroups(text: string): bigint[] | null {
+function parseGroups(text: string): Array<bigint> | null {
   if (text === "") {
     return [];
   }
@@ -117,7 +117,7 @@ const NOT_GLOBALLY_REACHABLE_IPV6 = ["2001::/23", "2001:db8::/32", "2002::/16", 
 const NAT64 = blockOf("64:ff9b::/96");
 
 function embeddedIpv4(address: bigint): bigint | null {
-  return contains(NAT64, address) ? address & 0xffff_ffffn : null;
+  return contains(NAT64, address) ? address & 0xff_ff_ff_ffn : null;
 }
 
 function isGlobalIpv4(address: bigint): boolean {
@@ -157,12 +157,12 @@ function destinationAddress(address: string): bigint | null {
   return ipv4 === null ? null : NAT64.network | ipv4;
 }
 
-export function externalAddressCheck(own: readonly string[]): (address: string) => boolean {
+export function externalAddressCheck(own: ReadonlyArray<string>): (address: string) => boolean {
   const local = new Set(own.map((address) => destinationAddress(address)));
   return (address) => isGlobalAddress(address) && !local.has(destinationAddress(address));
 }
 
-export function isExternalAddress(address: string, own: readonly string[]): boolean {
+export function isExternalAddress(address: string, own: ReadonlyArray<string>): boolean {
   return own.length === 0 ? isGlobalAddress(address) : externalAddressCheck(own)(address);
 }
 
@@ -182,7 +182,7 @@ function isLocalhostName(hostname: string): boolean {
   return name === "localhost" || name.endsWith(".localhost");
 }
 
-export function isRefusedHost(hostname: string, own?: () => readonly string[]): boolean {
+export function isRefusedHost(hostname: string, own?: () => ReadonlyArray<string>): boolean {
   if (hostname.startsWith("[")) {
     return !isExternalAddress(hostname.slice(1, -1), own?.() ?? []);
   }

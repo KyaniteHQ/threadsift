@@ -11,7 +11,7 @@ const RowSchema = z.record(z.string(), z.unknown()).readonly();
 export type Row = z.infer<typeof RowSchema>;
 
 export interface Lines {
-  readonly lines: readonly Uint8Array[];
+  readonly lines: ReadonlyArray<Uint8Array>;
   readonly consumed: number;
 }
 
@@ -19,7 +19,7 @@ export function completeLines(
   window: Uint8Array,
   { final, limit, bytes }: Readonly<{ final: boolean; limit: number; bytes: number }>,
 ): Lines {
-  const lines: Uint8Array[] = [];
+  const lines: Array<Uint8Array> = [];
   let from = 0;
 
   while (lines.length < limit && from < window.length) {
@@ -59,7 +59,7 @@ export function parsedRow(line: Uint8Array): Row | null {
   return parsedJsonBytes(RowSchema, line);
 }
 
-export function rowsOf(lines: readonly Uint8Array[]): readonly Row[] {
+export function rowsOf(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<Row> {
   return lines.map((line) => {
     const row = parsedRow(line);
 

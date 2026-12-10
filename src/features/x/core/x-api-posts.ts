@@ -191,7 +191,7 @@ function quotesThatPost(expanded: string | undefined, quotedId: string | null): 
   return quotedId !== null && STATUS_LINK.exec(expanded ?? "")?.[1] === quotedId;
 }
 
-function urlAt(text: string, at: number, urls: readonly string[]): string | undefined {
+function urlAt(text: string, at: number, urls: ReadonlyArray<string>): string | undefined {
   return urls.find((candidate) => text.startsWith(candidate, at));
 }
 

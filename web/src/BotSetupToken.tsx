@@ -9,14 +9,8 @@ import { InternalLink } from "./InternalLink.tsx";
 import { TOKENS_SETTINGS_PATH } from "./routing.ts";
 import { SettingsActions, SettingsResult } from "./SettingsForm.tsx";
 import { TokenReveal } from "./TokenReveal.tsx";
-import {
-  type ActionButton,
-  type Task,
-  outcomeOf,
-  runningAction,
-  useAction,
-  useActionFlow,
-} from "./use-settings-action.ts";
+import { outcomeOf, runningAction, useAction, useActionFlow } from "./use-settings-action.ts";
+import type { ActionButton, Task } from "./use-settings-action.ts";
 
 type Action = "token";
 
@@ -25,7 +19,7 @@ const FAILED = { token: BOT_SETUP_TEXT.tokenFailed } as const satisfies Record<A
 interface Revealed {
   readonly name: string;
   readonly value: string;
-  readonly scopes: readonly Scope[];
+  readonly scopes: ReadonlyArray<Scope>;
 }
 
 type Attempt =
@@ -98,7 +92,7 @@ export function BotSetupToken() {
     container.current?.querySelector<HTMLButtonElement>(".ai-actions button")?.focus();
   }, [dismiss]);
 
-  const buttons = useMemo<readonly ActionButton<Action>[]>(
+  const buttons = useMemo<ReadonlyArray<ActionButton<Action>>>(
     () => [
       {
         action: "token",

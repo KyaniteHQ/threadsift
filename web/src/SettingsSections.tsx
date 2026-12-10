@@ -10,7 +10,7 @@ import type { SettingsLoad } from "./settings-load-types.ts";
 import type { SectionLink, SettingsPart } from "./settings-part.ts";
 import { TOKENS_LINK, TokensSection } from "./TokensSection.tsx";
 
-const SETTINGS_PARTS: readonly SettingsPart[] = [
+const SETTINGS_PARTS: ReadonlyArray<SettingsPart> = [
   { links: [OWNER_KEY_LINK], draw: () => <OwnerKeySection /> },
   { links: PROVIDER_LINKS, draw: (loaded) => <ProviderSections loaded={loaded} /> },
   { links: REDDIT_SECTIONS, draw: (loaded) => <RedditSections loaded={loaded} /> },
@@ -25,7 +25,9 @@ const SETTINGS_PARTS: readonly SettingsPart[] = [
   },
 ];
 
-export const SETTINGS_LINKS: readonly SectionLink[] = SETTINGS_PARTS.flatMap(({ links }) => links);
+export const SETTINGS_LINKS: ReadonlyArray<SectionLink> = SETTINGS_PARTS.flatMap(
+  ({ links }) => links,
+);
 
 export function SettingsSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
   return SETTINGS_PARTS.map(({ links, draw }) => (

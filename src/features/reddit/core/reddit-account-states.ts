@@ -1,20 +1,15 @@
-import { type SQL, and, eq, exists, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, lt, lte, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
-import {
-  RATE_LIMITED,
-  type RedditAnswer,
-  leftOf,
-  millisecondsOf,
-} from "../../../core/contract/reddit-http.ts";
-import { type Database, rowById } from "../../../core/kernel/database.ts";
+import { RATE_LIMITED, leftOf, millisecondsOf } from "../../../core/contract/reddit-http.ts";
+import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
+import { rowById } from "../../../core/kernel/database.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueWoken, wakeWaitingFetches, wokenJobs } from "../../../core/kernel/job-waiting.ts";
-import {
-  ACCOUNT_ROW,
-  type AccountRow,
-  redditAccount,
-} from "../../../core/kernel/reddit-account-tables.ts";
+import { ACCOUNT_ROW, redditAccount } from "../../../core/kernel/reddit-account-tables.ts";
+import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
 import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { WAITING, WAIT_CHECK_MS, accountIdle } from "./reddit-account-queue.ts";
 

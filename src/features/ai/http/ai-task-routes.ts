@@ -1,4 +1,5 @@
-import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
@@ -12,7 +13,8 @@ import { cacheHeaderList, jsonBody, jsonRequest, noContent } from "../../../http
 import { IdParamSchema } from "../../../http/route-input.ts";
 import { CREDENTIAL_REFUSALS } from "../../../http/task-credential.ts";
 import { TaskReadSchema, readableTask } from "../../bot/core/ai-task-read.ts";
-import { BotAnswerSchema, acceptBotAnswer, type AnswerOutcome } from "../../bot/core/bot-answer.ts";
+import { BotAnswerSchema, acceptBotAnswer } from "../../bot/core/bot-answer.ts";
+import type { AnswerOutcome } from "../../bot/core/bot-answer.ts";
 import { acceptIntake } from "../../x/core/x-intake-answer.ts";
 import { countedRefusals, refusedBody } from "./intake-body.ts";
 

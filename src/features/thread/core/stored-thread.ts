@@ -6,11 +6,11 @@ export interface AuthorSource {
   readonly handle: string;
   readonly displayName: string | null;
   readonly pictureSource: string | null;
-  readonly quotes: readonly SavedXQuote[];
+  readonly quotes: ReadonlyArray<SavedXQuote>;
 }
 export function attributionOf(
-  authors: readonly AuthorSource[] | undefined,
-  images: readonly { readonly sourceUrl: string; readonly fileKey: string | null }[],
+  authors: ReadonlyArray<AuthorSource> | undefined,
+  images: ReadonlyArray<{ readonly sourceUrl: string; readonly fileKey: string | null }>,
 ): XAttribution | null {
   if (authors === undefined || authors.length === 0) return null;
   const files = new Map(images.map((row) => [row.sourceUrl, row.fileKey]));
@@ -29,9 +29,9 @@ export function attributionOf(
   );
 }
 export interface StoredThread extends ParsedThread {
-  readonly authors?: readonly AuthorSource[];
+  readonly authors?: ReadonlyArray<AuthorSource>;
   readonly followUps?: number;
-  readonly followUpIds?: readonly string[];
+  readonly followUpIds?: ReadonlyArray<string>;
   readonly xApiRead: boolean;
 }
 

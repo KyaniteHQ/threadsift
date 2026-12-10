@@ -1,6 +1,7 @@
 import { isRefusedHost, withoutTrailingDot } from "./addresses.ts";
 import { GITHUB_NON_OWNER_PATHS } from "./github-owners.ts";
-import { type Kind, type Source, SOURCE_OF_KIND } from "./item-contract.ts";
+import { SOURCE_OF_KIND } from "./item-contract.ts";
+import type { Kind, Source } from "./item-contract.ts";
 import {
   filteredQuery,
   queryKey,
@@ -65,7 +66,7 @@ export function isTrackingParam(pair: string, host: string): boolean {
 
 const WWW_MIN_REST_LABELS = 2;
 
-function startsAfterArtifact(labels: readonly string[], first: number): number {
+function startsAfterArtifact(labels: ReadonlyArray<string>, first: number): number {
   const isWww = labels[first] === "www" && labels.length - first - 1 >= WWW_MIN_REST_LABELS;
   const isMobile = labels[first] === "mobile" && X_HOSTS.has(labels.slice(first + 1).join("."));
 
@@ -104,7 +105,7 @@ export function withoutGitSuffix(name: string): string {
   return name.slice(0, end);
 }
 
-export function segmentsOf(pathname: string): string[] {
+export function segmentsOf(pathname: string): Array<string> {
   return pathname.split("/").filter((segment) => segment !== "");
 }
 
@@ -122,7 +123,7 @@ function isRedditId(id: string | undefined): id is string {
   return id !== undefined && REDDIT_ID.test(id);
 }
 
-function redditRef(host: string, segments: readonly string[]): RedditRef | null {
+function redditRef(host: string, segments: ReadonlyArray<string>): RedditRef | null {
   if (host === "redd.it") {
     const [postId] = segments;
 
@@ -161,7 +162,7 @@ function redditLink({ postId, commentId }: Readonly<RedditRef>): Link {
   return { normalizedUrl, kind, source: SOURCE_OF_KIND[kind] };
 }
 
-function githubKind(segments: readonly string[]): Kind {
+function githubKind(segments: ReadonlyArray<string>): Kind {
   const [owner = "", repo = ""] = segments;
 
   const isRepository =
@@ -192,7 +193,7 @@ function xLink(statusId: string): Link {
   };
 }
 
-function repositoryRootPath([owner = "", repo = ""]: readonly string[]): string {
+function repositoryRootPath([owner = "", repo = ""]: ReadonlyArray<string>): string {
   return `/${owner}/${withoutGitSuffix(repo)}`.toLowerCase();
 }
 

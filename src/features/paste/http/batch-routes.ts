@@ -1,4 +1,5 @@
-import { createRoute, type OpenAPIHono, type z } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono, z } from "@hono/zod-openapi";
 
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import {
@@ -27,7 +28,8 @@ import {
 import { refusing } from "../../../http/refusals.ts";
 import { callerOf, requirePasteScopes } from "../../../http/token-scopes.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
-import { pasteLinksThenSaveCursor, type BatchEntry } from "../core/batch-paste.ts";
+import { pasteLinksThenSaveCursor } from "../core/batch-paste.ts";
+import type { BatchEntry } from "../core/batch-paste.ts";
 import { BATCH_CUT_SHORT, refusalOf } from "../core/paste-refusal.ts";
 
 const BATCH_DIGEST_SCOPE =
@@ -67,7 +69,7 @@ function resultOf(entry: Readonly<BatchEntry>) {
   return { ...savedView(entry.item), outcome: entry.outcome };
 }
 
-function cutShort(entries: readonly BatchEntry[]): z.infer<typeof BatchBudgetRefusalSchema> {
+function cutShort(entries: ReadonlyArray<BatchEntry>): z.infer<typeof BatchBudgetRefusalSchema> {
   return {
     error: BATCH_CUT_SHORT,
     code: BUDGET_SPENT,

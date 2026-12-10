@@ -3,19 +3,15 @@ import { appendFileSync } from "node:fs";
 import { z } from "zod";
 
 import { GECKO_ID } from "../extension/lib/gecko-id.ts";
+import { CHROME, holdsVersion, readChromeItem } from "./extension-chrome-item.ts";
+import type { ChromeRevision } from "./extension-chrome-item.ts";
 import {
-  CHROME,
-  type ChromeRevision,
-  holdsVersion,
-  readChromeItem,
-} from "./extension-chrome-item.ts";
-import {
-  type StoreAccess,
   chromeAuthorization,
   firefoxAuthorization,
   found,
   present,
 } from "./extension-store-access.ts";
+import type { StoreAccess } from "./extension-store-access.ts";
 
 const BEHIND_LIMIT_DAYS = 21;
 const FIREFOX_API = "https://addons.mozilla.org/api/v5/addons/addon";
@@ -36,10 +32,10 @@ export interface Expected {
 
 export interface StoreState {
   readonly store: Store;
-  readonly shown: readonly string[];
+  readonly shown: ReadonlyArray<string>;
   readonly submission: string;
   readonly holds: boolean;
-  readonly problems: readonly string[];
+  readonly problems: ReadonlyArray<string>;
 }
 
 export type StoreRead =
@@ -59,9 +55,9 @@ const FirefoxVersionSchema = z.object({
 
 function behind(
   store: string,
-  shown: readonly string[],
+  shown: ReadonlyArray<string>,
   expected: Readonly<Expected>,
-): readonly string[] {
+): ReadonlyArray<string> {
   const { tag } = expected;
   if (tag === undefined || shown.includes(expected.version) || tag.days < BEHIND_LIMIT_DAYS) {
     return [];
@@ -71,7 +67,7 @@ function behind(
   ];
 }
 
-function rejected(revision: Readonly<ChromeRevision> | undefined): readonly string[] {
+function rejected(revision: Readonly<ChromeRevision> | undefined): ReadonlyArray<string> {
   return revision?.state === "REJECTED"
     ? [`${CHROME} rejected ${revision.versions.join(", ") || "a revision"}`]
     : [];
@@ -151,8 +147,9 @@ async function firefoxState(
 }
 
 function row(read: Readonly<StoreRead>): string {
-  if (read.kind === "failed")
+  if (read.kind === "failed") {
     return `| ${read.store} | unknown | unknown | the read failed: ${read.error} |`;
+  }
   const { state } = read;
   return `| ${state.store} | ${state.shown.join(", ") || "none"} | ${state.submission} | ${state.problems.join("; ") || "none"} |`;
 }
@@ -168,14 +165,17 @@ async function settled(store: Store, read: () => Promise<StoreState>): Promise<S
 export function readStores(
   access: Readonly<StoreAccess>,
   expected: Readonly<Expected>,
-): Promise<readonly StoreRead[]> {
+): Promise<ReadonlyArray<StoreRead>> {
   return Promise.all([
     settled(CHROME, () => chromeState(access, expected)),
     settled(FIREFOX, () => firefoxState(access, expected)),
   ]);
 }
 
-export function reportStores(reads: readonly StoreRead[], expected: Readonly<Expected>): boolean {
+export function reportStores(
+  reads: ReadonlyArray<StoreRead>,
+  expected: Readonly<Expected>,
+): boolean {
   const age =
     expected.tag === undefined
       ? ""

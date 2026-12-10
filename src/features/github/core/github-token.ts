@@ -1,12 +1,12 @@
 import { eq, exists } from "drizzle-orm";
 import { z } from "zod";
 
-import {
-  type GithubRefused,
-  type GithubSettingsView,
-  type GithubTokenInput,
-  type GithubVerifyResult,
-  refusedGithub,
+import { refusedGithub } from "../../../core/contract/github-contract.ts";
+import type {
+  GithubRefused,
+  GithubSettingsView,
+  GithubTokenInput,
+  GithubVerifyResult,
 } from "../../../core/contract/github-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
@@ -16,13 +16,8 @@ import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
 import { writeEndingCooldown } from "./github-cooldown.ts";
-import {
-  type GithubAuth,
-  type TokenPorts,
-  loadGithubAuth,
-  sealedGithubToken,
-  withCurrentCredential,
-} from "./github-credential.ts";
+import { loadGithubAuth, sealedGithubToken, withCurrentCredential } from "./github-credential.ts";
+import type { GithubAuth, TokenPorts } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
 
 type VerifyPorts = TokenPorts & Pick<Ports, "network">;

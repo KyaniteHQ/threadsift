@@ -1,7 +1,9 @@
-import { type SQL, type SQLWrapper, eq, isNotNull, not, or, sql } from "drizzle-orm";
+import { eq, isNotNull, not, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
+import { parseStoredDigest } from "../contract/digest-schema.ts";
+import type { Digest } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
@@ -99,11 +101,11 @@ function seenIs(stored: Readonly<SQLWrapper>, field: "task" | "tags" | "topic"):
   return sql`(select ${stored} from ${digests} where ${digests.itemId} = json_extract(seen.value, '$.id')) is json_extract(seen.value, ${`$.${field}`})`;
 }
 
-export function unchangedDigests(reads: readonly DigestRead[]): SQL {
+export function unchangedDigests(reads: ReadonlyArray<DigestRead>): SQL {
   return sql`select json_extract(seen.value, '$.id') from json_each(${JSON.stringify(reads)}) as seen where ${seenIs(digests.taskId, "task")} and ${seenIs(storedTags, "tags")} and (json_type(seen.value, '$.topic') is null or ${seenIs(digests.topic, "topic")})`;
 }
 
-export function allStoredDigests(db: Database, itemIds: readonly number[]) {
+export function allStoredDigests(db: Database, itemIds: ReadonlyArray<number>) {
   return db
     .select({
       itemId: digests.itemId,

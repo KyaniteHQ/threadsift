@@ -5,7 +5,6 @@ import { z } from "zod";
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
 import {
-  type Entries,
   centralRecordOf,
   dataStartOf,
   directoryOf,
@@ -20,6 +19,7 @@ import {
   zipOfFiles,
   TEXT,
 } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 const RowSchema = z.record(z.string(), z.unknown());
 
@@ -32,10 +32,10 @@ type Variant = (entries: Entries, zip: Uint8Array) => Uint8Array | Promise<Uint8
 const changedFirstLine = (entries: Entries, table: string, change: (row: string) => string) =>
   withRecordLines(entries, table, ([first = "", ...rest]) => [change(first), ...rest]);
 
-const BAD_NAMES: readonly (readonly [string, readonly string[]])[] = [
+const BAD_NAMES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["an absolute name", ["/root/a.txt"]],
   ["an empty segment", ["root//a.txt"]],
-  ["a backslash", ["root/a\\b.txt"]],
+  ["a backslash", [String.raw`root/a\b.txt`]],
   ["a NUL character", ["root/a\0b.txt"]],
   ["a dot segment", ["root/./a.txt"]],
   ["two root folders", ["root/a.txt", "other/b.txt"]],
@@ -43,7 +43,7 @@ const BAD_NAMES: readonly (readonly [string, readonly string[]])[] = [
   ["a name used twice", ["root/a.txt", "root/a.txt"]],
 ];
 
-const zipNamed = (names: readonly string[]) =>
+const zipNamed = (names: ReadonlyArray<string>) =>
   zipOfFiles(names.map((name) => ({ name, bytes: TEXT.encode(name) })));
 
 function zipWithRawName(): Uint8Array {
@@ -72,7 +72,7 @@ async function patched(
   return copy;
 }
 
-export const VARIANTS: readonly (readonly [RestoreRefusal, string, Variant])[] = [
+export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]> = [
   ["not-a-zip", "bytes that are not a zip", () => TEXT.encode("this is plain text, not a zip")],
   ["not-a-zip", "a zip with its end record cut off", (_, zip) => zip.subarray(0, zip.length - 10)],
   [

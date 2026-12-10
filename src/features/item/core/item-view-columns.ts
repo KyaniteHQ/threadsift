@@ -3,9 +3,9 @@ import { sql } from "drizzle-orm";
 import {
   COVER_CHARACTERS,
   FirstKeptSchema,
-  type ListItem,
   TagNamesSchema,
 } from "../../../core/contract/item-wire.ts";
+import type { ListItem } from "../../../core/contract/item-wire.ts";
 import {
   DIGEST_SOURCE_COLUMNS,
   isReadableDigest,

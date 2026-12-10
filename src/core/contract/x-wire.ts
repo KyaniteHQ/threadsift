@@ -132,17 +132,17 @@ export type XQuoted = Readonly<z.output<typeof StoredXThreadSchema>["post"]["quo
 export type XReply = Readonly<z.output<typeof StoredXThreadSchema>["replies"][number]>;
 
 export type XPost = Readonly<Omit<z.output<typeof StoredXThreadSchema>["post"], "quoted">> & {
-  readonly quoted: readonly XQuoted[];
+  readonly quoted: ReadonlyArray<XQuoted>;
 };
 
 export interface XThreadValue {
   readonly post: XPost;
-  readonly replies: readonly XReply[];
+  readonly replies: ReadonlyArray<XReply>;
 }
 
 export type XCliReply = XReply & { readonly replies?: number | null };
 
 export interface XCliThreadValue {
   readonly post: XPost;
-  readonly replies: readonly XCliReply[];
+  readonly replies: ReadonlyArray<XCliReply>;
 }

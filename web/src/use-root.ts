@@ -2,8 +2,10 @@ import { useCallback, useRef, useState } from "react";
 
 import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import { useBands } from "./bands.ts";
-import { type ReaderPlace, readerPlaceOf } from "./reader-place.ts";
-import { type FontPick, useSettings } from "./use-settings.ts";
+import { readerPlaceOf } from "./reader-place.ts";
+import type { ReaderPlace } from "./reader-place.ts";
+import { useSettings } from "./use-settings.ts";
+import type { FontPick } from "./use-settings.ts";
 
 export interface Look {
   readonly ready: boolean;

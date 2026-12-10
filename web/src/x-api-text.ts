@@ -1,9 +1,8 @@
-import {
-  MICROS_PER_USD,
-  X_API_POST_MICROS,
-  type XCheckFailure,
-  type XApiVerifyRefusal,
-  type XApiSettingsView,
+import { MICROS_PER_USD, X_API_POST_MICROS } from "../../src/core/contract/x-api-contract.ts";
+import type {
+  XCheckFailure,
+  XApiVerifyRefusal,
+  XApiSettingsView,
 } from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
 

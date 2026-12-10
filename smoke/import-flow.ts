@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { IMPORT, countLabel } from "../web/src/import-text.ts";
 import { LIBRARY_LINK } from "../web/src/text.ts";
@@ -7,7 +8,8 @@ import { openOwnerMenu } from "./screen-checks.ts";
 
 const IMPORT_IDS = ["2000000001", "2000000002", "2000000003"];
 
-const listOf = (ids: readonly string[]) => ids.map((id) => `https://x.com/importer/status/${id}`);
+const listOf = (ids: ReadonlyArray<string>) =>
+  ids.map((id) => `https://x.com/importer/status/${id}`);
 
 const IMPORT_LIST = listOf(IMPORT_IDS);
 
@@ -67,7 +69,7 @@ export async function startStaleList(page: Page): Promise<void> {
   await page.getByRole("button", { name: IMPORT.start }).click();
   await expect(page.getByText(IMPORT.finished)).toBeVisible();
 
-  const batches: string[] = [];
+  const batches: Array<string> = [];
   stale.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/items/batch") {
       batches.push(request.url());

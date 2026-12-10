@@ -4,7 +4,8 @@ import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { botAnswering } from "../../ai/core/bot-task-answering.ts";
 import { sendBotTask } from "../../ai/core/bot-task-send.ts";
-import { type BotTaskStart, startBotTask, VERIFY_OWNER } from "../../ai/core/bot-task-start.ts";
+import { startBotTask, VERIFY_OWNER } from "../../ai/core/bot-task-start.ts";
+import type { BotTaskStart } from "../../ai/core/bot-task-start.ts";
 import { DIGEST_TASK } from "../../digest/core/digest-task.ts";
 
 export const verifyAnswering = botAnswering({

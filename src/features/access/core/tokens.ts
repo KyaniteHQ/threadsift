@@ -3,17 +3,17 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import {
   ScopeListSchema,
-  type Scope,
-  type TokenBudget,
   DEFAULT_TOKEN_BUDGET,
 } from "../../../core/contract/agent-token-contract.ts";
+import type { Scope, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type AgentTokenRow, agentTokens } from "../../../core/kernel/schema.ts";
+import { agentTokens } from "../../../core/kernel/schema.ts";
+import type { AgentTokenRow } from "../../../core/kernel/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
 import { sessionIsLive } from "./sessions.ts";
 
@@ -22,7 +22,7 @@ const TOKEN_PREFIX = "tsa_";
 const LAST_USE_STEP_MS = 3_600_000;
 
 type TokenSummary = Omit<AgentTokenRow, "digest" | "scopes" | "dailyBudget"> & {
-  readonly scopes: readonly Scope[];
+  readonly scopes: ReadonlyArray<Scope>;
   readonly budget: TokenBudget;
 };
 
@@ -37,7 +37,7 @@ const summary = {
 
 type SummaryRow = Omit<AgentTokenRow, "digest"> & { readonly added: number };
 
-function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): readonly Scope[] {
+function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArray<Scope> {
   const scopes = parsedJson(ScopeListSchema, stored);
 
   if (scopes !== null) return scopes;
@@ -76,9 +76,9 @@ export async function createToken(
     alongside = () => [],
   }: Readonly<{
     name: string;
-    scopes: readonly Scope[];
+    scopes: ReadonlyArray<Scope>;
     dailyBudget?: number | null | undefined;
-    alongside?: (digest: string) => readonly BatchItem<"sqlite">[];
+    alongside?: (digest: string) => ReadonlyArray<BatchItem<"sqlite">>;
   }>,
 ): Promise<CreatedToken> {
   const value = `${TOKEN_PREFIX}${randomSecret(ports.crypto, TOKEN_BYTES)}`;
@@ -112,7 +112,7 @@ export async function createToken(
   return { token: summaryOf({ ...token, added: 0 }, Date.now()), value };
 }
 
-export async function listTokens(ports: Ports): Promise<TokenSummary[]> {
+export async function listTokens(ports: Ports): Promise<Array<TokenSummary>> {
   const now = Date.now();
 
   const rows = await summaries(ports, now).orderBy(
@@ -149,7 +149,7 @@ export function revokeAllTokens(db: Database) {
 
 export async function revokeConfirmedTokens(
   db: Database,
-  ids: readonly number[],
+  ids: ReadonlyArray<number>,
 ): Promise<boolean> {
   const expected = JSON.stringify([...new Set(ids)].toSorted((a, b) => a - b));
   const stored = sql`(select json_group_array(id) from (select id from ${agentTokens} order by id))`;
@@ -171,7 +171,7 @@ export async function revokeToken(ports: Ports, id: number): Promise<boolean> {
 export interface VerifiedToken {
   readonly id: number;
   readonly name: string;
-  readonly scopes: readonly Scope[];
+  readonly scopes: ReadonlyArray<Scope>;
 }
 
 export async function verifyToken(ports: Ports, value: string): Promise<VerifiedToken | undefined> {

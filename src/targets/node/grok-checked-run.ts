@@ -1,6 +1,7 @@
 import type { RunFolders } from "./grok-folders.ts";
 import type { GrokCli, RunRecord } from "./grok-process.ts";
-import { type RunCheck, checkedRun, exitedCleanly } from "./grok-proof.ts";
+import { checkedRun, exitedCleanly } from "./grok-proof.ts";
+import type { RunCheck } from "./grok-proof.ts";
 
 export async function runChecked(
   cli: GrokCli,

@@ -19,10 +19,9 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
 import {
   OverviewRetryResponseSchema,
-  type Overview,
   TopicPageSchema,
-  type TopicPage,
 } from "../../src/core/contract/topic-overview-contract.ts";
+import type { Overview, TopicPage } from "../../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../../src/core/contract/topic-path.ts";
 import {
   callOk,
@@ -35,8 +34,10 @@ import {
   put,
   withCursor,
 } from "./calls.ts";
-import { type Filters, queryOf } from "./filters.ts";
-import { RESTORING, type Restoring, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import { queryOf } from "./filters.ts";
+import type { Filters } from "./filters.ts";
+import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS, PASTE_DEADLINE_MS } from "./write-deadlines.ts";
 
 export type SaveResult =

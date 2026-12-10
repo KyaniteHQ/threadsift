@@ -3,8 +3,8 @@ import { useEffect } from "react";
 import {
   X_API_BATCH_ID_MICROS,
   X_API_POST_MICROS,
-  type XCheckRunView,
 } from "../../src/core/contract/x-api-contract.ts";
+import type { XCheckRunView } from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { SettingsForm } from "./SettingsForm.tsx";

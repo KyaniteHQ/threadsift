@@ -26,7 +26,7 @@ export interface ZipEntry {
 }
 
 export interface ZipDirectory {
-  readonly entries: readonly ZipEntry[];
+  readonly entries: ReadonlyArray<ZipEntry>;
   readonly offset: number;
   readonly root: string;
 }
@@ -195,8 +195,8 @@ function sliceOf(region: Readonly<ZipRegion>, entry: Readonly<ZipEntry>): Uint8A
 export async function entriesBytes(
   source: Readonly<ZipSource>,
   directory: Readonly<ZipDirectory>,
-  entries: readonly ZipEntry[],
-): Promise<readonly ReadEntry[]> {
+  entries: ReadonlyArray<ZipEntry>,
+): Promise<ReadonlyArray<ReadEntry>> {
   const extent = entries.reduce<ReadExtent | null>(
     (grown, entry) => extentWith(grown, entry),
     null,

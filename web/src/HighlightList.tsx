@@ -1,4 +1,5 @@
-import { type MouseEvent, memo, useCallback } from "react";
+import { memo, useCallback } from "react";
+import type { MouseEvent } from "react";
 
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
 import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../src/core/contract/reader-text.ts";

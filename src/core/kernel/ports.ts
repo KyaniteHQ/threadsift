@@ -22,7 +22,7 @@ export interface Ports {
   readonly secrets: Sealer | null;
   readonly config: InstanceConfig;
   readonly ai: AiRuntime;
-  readonly fetchers: readonly LoadedFetcher[];
+  readonly fetchers: ReadonlyArray<LoadedFetcher>;
   readonly xFetcher: XFetcher | null;
 }
 

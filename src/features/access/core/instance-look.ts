@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
-import { type LookValues, storedLook } from "../../../core/contract/look-contract.ts";
+import { storedLook } from "../../../core/contract/look-contract.ts";
+import type { LookValues } from "../../../core/contract/look-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { instanceLook } from "../../../core/kernel/schema.ts";
 

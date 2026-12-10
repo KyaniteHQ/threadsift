@@ -6,10 +6,10 @@ interface Resolved {
 }
 
 type PublicAddresses<Address extends Resolved> =
-  | { readonly kind: "public"; readonly addresses: [Address, ...Address[]] }
+  | { readonly kind: "public"; readonly addresses: [Address, ...Array<Address>] }
   | { readonly kind: "refused"; readonly failure: NetworkFailure };
 
-export function assertPublicHost(url: string, own?: () => readonly string[]): void {
+export function assertPublicHost(url: string, own?: () => ReadonlyArray<string>): void {
   if (isRefusedHost(new URL(url).hostname, own)) {
     const reason =
       own === undefined
@@ -22,8 +22,8 @@ export function assertPublicHost(url: string, own?: () => readonly string[]): vo
 
 export function publicAddressesOf<Address extends Resolved>(
   subject: string,
-  resolved: readonly Address[],
-  own: readonly string[],
+  resolved: ReadonlyArray<Address>,
+  own: ReadonlyArray<string>,
 ): PublicAddresses<Address> {
   const external = externalAddressCheck(own);
   const [first, ...rest] = resolved.filter(({ address }) => external(address));

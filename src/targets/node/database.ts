@@ -71,7 +71,7 @@ function applyMigrations(sqlite: DatabaseSync, migrationsDir: string): void {
 
 interface RemoteQuery {
   readonly sql: string;
-  readonly params: readonly unknown[];
+  readonly params: ReadonlyArray<unknown>;
   readonly method: "run" | "all" | "values" | "get";
 }
 

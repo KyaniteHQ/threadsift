@@ -2,7 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { LOGIN, OWNER_KEY, SETUP } from "../../web/src/access-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
-import { type Press, type Steps, button, choose, fill, inTurn, select, wait } from "./presses.ts";
+import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
+import type { Press, Steps } from "./presses.ts";
 
 export const readerActions =
   (grid: boolean): Steps =>
@@ -10,7 +11,7 @@ export const readerActions =
     const reader = page.locator(".reader").first();
     const note = page.getByRole("textbox", { name: "Note" });
 
-    const expand: readonly Press[] =
+    const expand: ReadonlyArray<Press> =
       grid && !tools.phone ? [[EXPAND_READER, () => button(reader, EXPAND_READER).click()]] : [];
 
     return inTurn(page, tools, [
@@ -71,7 +72,7 @@ export const focusInReaderBar: Steps = (page, tools) => {
   ]);
 };
 
-function confirmationPresses(section: Locator, label: string): readonly Press[] {
+function confirmationPresses(section: Locator, label: string): ReadonlyArray<Press> {
   const confirm = section
     .locator("fieldset")
     .filter({ has: section.page().getByRole("button", { name: label, exact: true }) });
@@ -94,7 +95,7 @@ function confirmationPresses(section: Locator, label: string): readonly Press[] 
   ];
 }
 
-function modelRetryPresses(page: Page): readonly Press[] {
+function modelRetryPresses(page: Page): ReadonlyArray<Press> {
   const ai = page.locator("#ai");
   return [
     [
@@ -123,7 +124,7 @@ export const settingsActions: Steps = (page, tools) => {
   const sections = page.getByRole("navigation", { name: "Settings sections" });
   const keySection = page.locator("#owner-key");
   const provider = main.getByRole("combobox", { name: "Provider" });
-  const jump: readonly Press[] = tools.phone
+  const jump: ReadonlyArray<Press> = tools.phone
     ? [["Jump to section", () => button(page, "Jump to section").click()]]
     : [];
 
@@ -153,7 +154,7 @@ export const settingsActions: Steps = (page, tools) => {
 
 export const highlightsActions: Steps = (page, tools) => {
   const search = page.getByRole("searchbox", { name: "Search highlights and notes" });
-  const bySource: readonly Press[] = tools.phone
+  const bySource: ReadonlyArray<Press> = tools.phone
     ? []
     : [
         [
@@ -221,7 +222,7 @@ export const signInRefusals: Steps = (page, tools) => {
   ]);
 };
 
-function codePresses(page: Page, code: string): readonly Press[] {
+function codePresses(page: Page, code: string): ReadonlyArray<Press> {
   const codeBox = page.getByRole("textbox", { name: "Setup code" });
   const enter = (text: string) => async () => {
     await fill(codeBox, text);

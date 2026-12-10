@@ -6,14 +6,8 @@ import type { Client } from "@modelcontextprotocol/client";
 import { ErrorResponseSchema, UnavailableResponseSchema } from "../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
-import {
-  type Agents,
-  callBoth,
-  connectAgent,
-  connectBoth,
-  createAgentToken,
-  sameAsRest,
-} from "./mcp-client.ts";
+import { callBoth, connectAgent, connectBoth, createAgentToken, sameAsRest } from "./mcp-client.ts";
+import type { Agents } from "./mcp-client.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
 

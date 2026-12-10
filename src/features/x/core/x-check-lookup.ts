@@ -25,10 +25,14 @@ const LookupSchema = z.looseObject({
 });
 
 export type Looked =
-  | { readonly kind: "looked"; readonly absent: readonly string[]; readonly chargedMicros: number }
+  | {
+      readonly kind: "looked";
+      readonly absent: ReadonlyArray<string>;
+      readonly chargedMicros: number;
+    }
   | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly chargedMicros: number };
 
-function absentIds(text: string): readonly string[] | null {
+function absentIds(text: string): ReadonlyArray<string> | null {
   const parsed = parsedJson(LookupSchema, text);
 
   return parsed === null
@@ -40,7 +44,7 @@ function absentIds(text: string): readonly string[] | null {
       });
 }
 
-export async function lookedUp(wire: Readonly<Wire>, ids: readonly string[]): Promise<Looked> {
+export async function lookedUp(wire: Readonly<Wire>, ids: ReadonlyArray<string>): Promise<Looked> {
   const { answer, delivery } = await xApiSend({ ...wire, path: `/2/tweets?ids=${ids.join(",")}` });
   const { micros: chargedMicros } = chargeOf(
     { kind: "resources", worst: { posts: ids.length, users: 0 } },

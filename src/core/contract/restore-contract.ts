@@ -129,7 +129,7 @@ export type RestoreErrorCode = (typeof RESTORE_ERROR_CODES)[number];
 type RestoreAnswerCode = RestoreErrorCode | "finished" | "superseded" | "not-resumable";
 
 export function restoreAnswerSchema<
-  const Codes extends readonly [RestoreAnswerCode, ...RestoreAnswerCode[]],
+  const Codes extends readonly [RestoreAnswerCode, ...Array<RestoreAnswerCode>],
 >(...codes: Codes) {
   return z.object({ error: z.string(), code: z.enum(codes) });
 }

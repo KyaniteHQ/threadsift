@@ -1,8 +1,5 @@
-import {
-  type OriginPolicy,
-  originPolicyOf,
-  unlistedPart,
-} from "../../features/access/core/own-origin.ts";
+import { originPolicyOf, unlistedPart } from "../../features/access/core/own-origin.ts";
+import type { OriginPolicy } from "../../features/access/core/own-origin.ts";
 import { isDocumentPath } from "../../http/document-path.ts";
 import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
 import { publicOriginOf } from "../shared/public-origin.ts";

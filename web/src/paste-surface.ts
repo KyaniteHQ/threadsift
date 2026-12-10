@@ -1,4 +1,5 @@
-import { type RefObject, useContext, useLayoutEffect, useState } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
+import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { FieldVoiceContext } from "./field-voice-context.ts";

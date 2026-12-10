@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { KEEP_GROUP } from "../web/src/reader-text.ts";
 import { itemDetail } from "./saved-item.ts";

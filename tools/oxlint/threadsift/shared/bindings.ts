@@ -80,7 +80,7 @@ export function isTrusted(
 export function undeclaredNames(
   program: ESTree.Program,
   names: ReadonlySet<string> | undefined,
-): string[] {
+): Array<string> {
   const declared = new Set(
     program.body.flatMap((statement) => {
       const declaration =

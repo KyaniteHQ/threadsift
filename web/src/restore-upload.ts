@@ -1,11 +1,7 @@
-import { type RestoreStatus, partsOf } from "../../src/core/contract/restore-contract.ts";
-import {
-  type Refused,
-  createRestore,
-  fetchRestoreStatus,
-  sendPart,
-  startRestore,
-} from "./restore-api.ts";
+import { partsOf } from "../../src/core/contract/restore-contract.ts";
+import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
+import { createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
+import type { Refused } from "./restore-api.ts";
 import { matchesFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
 import type { Outcome } from "./use-settings-action.ts";
@@ -30,7 +26,7 @@ interface Target {
   readonly id: number;
   readonly parts: number;
   readonly partBytes: number;
-  readonly received: readonly number[];
+  readonly received: ReadonlyArray<number>;
 }
 
 type Prepared =
@@ -94,7 +90,7 @@ async function sendOnce(id: number, part: number, bytes: Readonly<Blob>): Promis
   }
 }
 
-function missingParts({ parts, received }: Target): readonly number[] {
+function missingParts({ parts, received }: Target): ReadonlyArray<number> {
   const have = new Set(received);
 
   return Array.from({ length: parts }, (_, at) => at + 1).filter((part) => !have.has(part));

@@ -13,7 +13,7 @@ const CONTRACT_FILES = [
   ":(top)src/core/contract/plain-text.ts",
 ];
 
-function git(args: readonly string[]): string {
+function git(args: ReadonlyArray<string>): string {
   return execFileSync("git", [...args], {
     cwd: import.meta.dirname,
     encoding: "utf8",
@@ -21,7 +21,7 @@ function git(args: readonly string[]): string {
   }).trim();
 }
 
-function contractChanged(from: string, to: readonly string[]): boolean {
+function contractChanged(from: string, to: ReadonlyArray<string>): boolean {
   try {
     git(["diff", "--quiet", from, ...to, "--", ...CONTRACT_FILES]);
 
@@ -47,18 +47,21 @@ export function compatibleSource(
 ) {
   const source = comparisonSource();
 
-  if (contractChanged("HEAD", []))
+  if (contractChanged("HEAD", [])) {
     return {
       error: "Commit the Digest contract changes before capturing or running a comparison",
     } as const;
+  }
   if (snapshot === undefined) return source;
-  if (contractChanged(snapshot.captureRevision, ["HEAD"]))
+  if (contractChanged(snapshot.captureRevision, ["HEAD"])) {
     return {
       error:
         "Digest contract changed or capture revision is unavailable; capture the Item list again",
     } as const;
-  if (snapshot.instructions !== source.instructions || snapshot.schemaHash !== source.schemaHash)
+  }
+  if (snapshot.instructions !== source.instructions || snapshot.schemaHash !== source.schemaHash) {
     return { error: "Digest contract changed; capture the Item list again" } as const;
+  }
 
   return source;
 }

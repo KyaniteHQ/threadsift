@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
@@ -47,7 +48,10 @@ export function departingOverview(db: Database, itemId: number, nextTopic: SQL) 
   ] as const;
 }
 
-export function departedJobRows(results: readonly unknown[], departure: readonly unknown[]) {
+export function departedJobRows(
+  results: ReadonlyArray<unknown>,
+  departure: ReadonlyArray<unknown>,
+) {
   return openedRows(results, departure.length - 1, 1);
 }
 

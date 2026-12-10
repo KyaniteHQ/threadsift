@@ -4,7 +4,8 @@ import { DEFAULT_TOKEN_BUDGET } from "../../src/core/contract/agent-token-contra
 import { SETTINGS } from "./access-text.ts";
 import { FormField } from "./FormField.tsx";
 import { parseBudget } from "./token-budget.ts";
-import { type FieldState, useField } from "./use-form.ts";
+import { useField } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
 
 const BUDGET_INPUT = {
   name: "token-budget",

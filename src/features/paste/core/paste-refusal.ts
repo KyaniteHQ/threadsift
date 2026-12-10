@@ -1,16 +1,15 @@
 import {
   BUDGET_SPENT,
   lacksScope,
-  type BudgetSpent,
   UNKNOWN_TOKEN,
 } from "../../../core/contract/agent-token-contract.ts";
+import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
-import {
-  PASTE_RESTORING_REFUSAL,
-  type RESTORING_CODE,
-} from "../../../core/contract/restore-contract.ts";
-import { PAGE_BYTES, type PageRefusal } from "../../../core/contract/supplied-page.ts";
+import { PASTE_RESTORING_REFUSAL } from "../../../core/contract/restore-contract.ts";
+import type { RESTORING_CODE } from "../../../core/contract/restore-contract.ts";
+import { PAGE_BYTES } from "../../../core/contract/supplied-page.ts";
+import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
 import type {
   Invalid,
   NotWaiting,
@@ -19,7 +18,8 @@ import type {
   TooLarge,
 } from "../../../core/kernel/paste-outcome.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { type UnknownToken, retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
+import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
+import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
 import type { NeedsDelete } from "./thread-requirements.ts";
 
 const REFUSED_HOST = "url: the host is not globally reachable";

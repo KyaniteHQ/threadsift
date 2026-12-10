@@ -6,8 +6,10 @@ import type { Database } from "../../core/kernel/database.ts";
 import { originFetch } from "../../core/kernel/origin-fetch.ts";
 import type { TargetAdapters } from "../shared/ports.ts";
 import type { SettingVariables } from "../shared/settings.ts";
-import { type AiBinding, bindingRunner } from "./ai-binding.ts";
-import { type FilesBucket, r2FileStore } from "./file-store.ts";
+import { bindingRunner } from "./ai-binding.ts";
+import type { AiBinding } from "./ai-binding.ts";
+import { r2FileStore } from "./file-store.ts";
+import type { FilesBucket } from "./file-store.ts";
 import { workerNetwork } from "./network.ts";
 import { workerPageReader } from "./page-reader.ts";
 
@@ -21,7 +23,7 @@ export interface Env extends SettingVariables {
   readonly FILES: FilesBucket;
   readonly JOBS: Readonly<{
     sendBatch: (
-      messages: readonly Readonly<{ body: Readonly<{ jobId: number }> }>[],
+      messages: ReadonlyArray<Readonly<{ body: Readonly<{ jobId: number }> }>>,
       options: Readonly<{ delaySeconds: number }>,
     ) => Promise<void>;
   }>;
@@ -52,7 +54,7 @@ export function workerAdapters(env: Env): TargetAdapters {
     pages: workerPageReader,
     jobs: {
       wake: NOTHING,
-      enqueue: async (jobIds: readonly number[], delayMs: number) => {
+      enqueue: async (jobIds: ReadonlyArray<number>, delayMs: number) => {
         await Promise.all(
           batchesOf(jobIds, QUEUE_BATCH_MESSAGES).map((batch) =>
             env.JOBS.sendBatch(

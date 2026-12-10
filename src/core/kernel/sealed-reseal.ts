@@ -8,14 +8,8 @@ import { grokBotSettings } from "./grok-bot-tables.ts";
 import { openrouterConnectTransactions } from "./openrouter-tables.ts";
 import type { Ports } from "./ports.ts";
 import { redditAccount } from "./reddit-account-tables.ts";
-import {
-  LEGACY_SEAL_TAG,
-  SEALED_AS,
-  type Binding,
-  type DestinationSealed,
-  type SealedAs,
-  type Sealer,
-} from "./sealed-secret.ts";
+import { LEGACY_SEAL_TAG, SEALED_AS } from "./sealed-secret.ts";
+import type { Binding, DestinationSealed, SealedAs, Sealer } from "./sealed-secret.ts";
 import { vaultSettings } from "./vault-tables.ts";
 import { xApiSettings } from "./x-api-tables.ts";
 
@@ -55,7 +49,7 @@ function bindingOf(place: Readonly<Place>, address: string | null): Binding | nu
   return address === null ? null : [place.purpose, address];
 }
 
-const PLACES: readonly [Place, ...Place[]] = [
+const PLACES: readonly [Place, ...Array<Place>] = [
   toward(SEALED_AS.providerKey, settings.sealedKey, settings.baseUrl),
   toward(SEALED_AS.grokBotKey, grokBotSettings.sealedKey, grokBotSettings.webhookUrl),
   fixed(SEALED_AS.githubToken, githubSettings.sealedToken),

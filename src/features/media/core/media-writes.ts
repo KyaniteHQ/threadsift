@@ -8,7 +8,7 @@ import type { MediaRowValue } from "./article-images.ts";
 
 const FIELD = (name: string) => sql.raw(`json_extract(value, '$.${name}')`);
 
-export async function mediaKeysOf(db: Database, itemId: number): Promise<readonly string[]> {
+export async function mediaKeysOf(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
   const rows = await db
     .select({ key: media.fileKey })
     .from(media)
@@ -39,8 +39,8 @@ function incomingColumns(itemId: number) {
 export function mediaWrites(
   db: Database,
   itemId: number,
-  rows: readonly MediaRowValue[],
-): readonly BatchItem<"sqlite">[] {
+  rows: ReadonlyArray<MediaRowValue>,
+): ReadonlyArray<BatchItem<"sqlite">> {
   const json = JSON.stringify(rows);
 
   const kept = sql`exists (select 1 from json_each(${json}) where ${FIELD("kind")} = ${media.kind} and ${FIELD("sourceUrl")} = ${media.sourceUrl})`;

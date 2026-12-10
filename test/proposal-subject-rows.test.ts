@@ -3,14 +3,12 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import {
-  PROPOSAL_KINDS,
-  ProposalPageSchema,
-  type ProposalKind,
-} from "../src/core/contract/proposal-contract.ts";
+import { PROPOSAL_KINDS, ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
+import type { ProposalKind } from "../src/core/contract/proposal-contract.ts";
 import { Instance } from "./instance.ts";
 import { subjectTable } from "./proposal-seed.ts";
-import { COLUMNS, type SubjectStorage, subjectStorage } from "./proposal-storage-fixtures.ts";
+import { COLUMNS, subjectStorage } from "./proposal-storage-fixtures.ts";
+import type { SubjectStorage } from "./proposal-storage-fixtures.ts";
 
 const PARENT = {
   "tag-merge": "tags",

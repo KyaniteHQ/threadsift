@@ -60,13 +60,13 @@ export const REDDIT_THREAD = [
 interface Fixture {
   readonly title: string;
   readonly topic?: string;
-  readonly tags?: readonly string[];
+  readonly tags?: ReadonlyArray<string>;
   readonly summary?: string;
   readonly pageTitle?: string;
   readonly postText?: string;
   readonly content?: Json;
   readonly noDigest?: boolean;
-  readonly kept?: readonly string[];
+  readonly kept?: ReadonlyArray<string>;
   readonly url?: string;
 }
 
@@ -135,7 +135,7 @@ export async function until<Value>(
 }
 
 export function inOrder<Item>(
-  items: readonly Item[],
+  items: ReadonlyArray<Item>,
   step: (item: Item) => Promise<void>,
 ): Promise<void> {
   return items.reduce<Promise<void>>(
@@ -146,9 +146,9 @@ export function inOrder<Item>(
 
 export async function pasteInOrder(
   instance: Instance,
-  fixtures: readonly (readonly [string, Fixture])[],
-): Promise<number[]> {
-  const ids: number[] = [];
+  fixtures: ReadonlyArray<readonly [string, Fixture]>,
+): Promise<Array<number>> {
+  const ids: Array<number> = [];
 
   await inOrder(fixtures, async ([slug, fixture]) => {
     ids.push(await paste(instance, slug, fixture));

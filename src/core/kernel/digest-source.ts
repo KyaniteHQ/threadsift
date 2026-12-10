@@ -1,4 +1,5 @@
-import { and, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, isNotNull, isNull, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { items, threadComments, threads } from "./schema.ts";
 

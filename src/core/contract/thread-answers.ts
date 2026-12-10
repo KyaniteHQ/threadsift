@@ -3,7 +3,7 @@ import { z } from "zod";
 import { utf8Length } from "./encoding.ts";
 import { MAX_THREAD_ANSWERS, THREAD_CONTENT_BYTES } from "./limits.ts";
 
-export type ThreadAnswers = readonly [string, ...string[]];
+export type ThreadAnswers = readonly [string, ...Array<string>];
 
 const ANSWERS_ERROR = `a string, or 1 to ${String(MAX_THREAD_ANSWERS)} strings`;
 

@@ -1,17 +1,16 @@
 import {
-  type CreateHighlightRequest,
-  type Highlight,
   HighlightResponseSchema,
   SelectorMismatchSchema,
 } from "../../src/core/contract/highlight-contract.ts";
-import {
-  type NoteView,
-  NoteConflictSchema,
-  NoteResponseSchema,
-  type SaveNoteRequest,
-} from "../../src/core/contract/note-contract.ts";
+import type {
+  CreateHighlightRequest,
+  Highlight,
+} from "../../src/core/contract/highlight-contract.ts";
+import { NoteConflictSchema, NoteResponseSchema } from "../../src/core/contract/note-contract.ts";
+import type { NoteView, SaveNoteRequest } from "../../src/core/contract/note-contract.ts";
 import { callOk, del, parsedBody, post, put } from "./calls.ts";
-import { RESTORING, type Restoring, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
+import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 type KeepResult =
@@ -33,8 +32,9 @@ export async function keepHighlight(
   if (isRestoring(response)) return RESTORING;
 
   if (response.status === 400) {
-    if (SelectorMismatchSchema.safeParse(await response.json().catch(() => null)).success)
+    if (SelectorMismatchSchema.safeParse(await response.json().catch(() => null)).success) {
       return { kind: "refused" };
+    }
     throw new Error(`POST /api/items/${id}/highlights answered 400`);
   }
   if (response.status === 404 || response.status === 409) return { kind: "changed" };

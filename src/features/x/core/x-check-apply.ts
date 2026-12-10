@@ -7,8 +7,10 @@ import { restoreHoldsLibrary, heldBatch } from "../../../core/kernel/restore-hol
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
-import { type WithdrawPorts, withdrawnPost } from "./x-check-withdraw.ts";
-import { type Withdrawn, droppedReplies } from "./x-reply-withdraw.ts";
+import { withdrawnPost } from "./x-check-withdraw.ts";
+import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import { droppedReplies } from "./x-reply-withdraw.ts";
+import type { Withdrawn } from "./x-reply-withdraw.ts";
 
 export type Applied =
   | { readonly kind: "applied"; readonly removed: number; readonly refreshed: number }
@@ -18,7 +20,7 @@ const REFRESH_BATCH_ITEMS = 20;
 
 type Turn<Value> = (value: Value) => Promise<Withdrawn>;
 
-async function inTurn<Value>(values: readonly Value[], each: Turn<Value>): Promise<Withdrawn> {
+async function inTurn<Value>(values: ReadonlyArray<Value>, each: Turn<Value>): Promise<Withdrawn> {
   const [first, ...rest] = values;
 
   if (first === undefined) return "withdrawn";
@@ -26,13 +28,16 @@ async function inTurn<Value>(values: readonly Value[], each: Turn<Value>): Promi
   return (await each(first)) === "held" ? "held" : inTurn(rest, each);
 }
 
-function idsOf(results: readonly Readonly<ComplianceResult>[], action: string): readonly string[] {
+function idsOf(
+  results: ReadonlyArray<Readonly<ComplianceResult>>,
+  action: string,
+): ReadonlyArray<string> {
   return [...new Set(results.flatMap((result) => (result.action === action ? [result.id] : [])))];
 }
 
 async function refreshedBatch(
   ports: Readonly<WithdrawPorts>,
-  itemIds: readonly number[],
+  itemIds: ReadonlyArray<number>,
   now: number,
 ): Promise<Withdrawn> {
   const { db } = ports;
@@ -69,7 +74,7 @@ async function refreshedBatch(
 
 async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
-  itemIds: readonly number[],
+  itemIds: ReadonlyArray<number>,
   now: number,
 ): Promise<Withdrawn> {
   if (itemIds.length === 0) return "withdrawn";
@@ -80,24 +85,24 @@ async function refreshedItems(
 }
 
 function repliesByItem(
-  replies: readonly { readonly itemId: number; readonly id: string }[],
-): readonly (readonly [number, readonly string[]])[] {
+  replies: ReadonlyArray<{ readonly itemId: number; readonly id: string }>,
+): ReadonlyArray<readonly [number, ReadonlyArray<string>]> {
   const grouped = Map.groupBy(replies, ({ itemId }) => itemId);
 
   return [...grouped].map(([itemId, rows]) => [itemId, rows.map(({ id }) => id)] as const);
 }
 
 interface Plan {
-  readonly absent: readonly number[];
-  readonly refetched: readonly number[];
-  readonly dropped: readonly (readonly [number, readonly string[]])[];
-  readonly edited: readonly number[];
+  readonly absent: ReadonlyArray<number>;
+  readonly refetched: ReadonlyArray<number>;
+  readonly dropped: ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
+  readonly edited: ReadonlyArray<number>;
   readonly removed: number;
 }
 
 async function planned(
   db: Database,
-  results: readonly Readonly<ComplianceResult>[],
+  results: ReadonlyArray<Readonly<ComplianceResult>>,
 ): Promise<Plan> {
   const deleted = idsOf(results, "delete");
   const edited = idsOf(results, "rehydrate");
@@ -128,7 +133,7 @@ async function planned(
 
 export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
-  results: readonly Readonly<ComplianceResult>[],
+  results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
 ): Promise<Applied> {
   const { db } = ports;

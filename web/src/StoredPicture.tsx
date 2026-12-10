@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, use, useCallback, useMemo, useState } from "react";
+import { createContext, use, useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { z } from "zod";
 
 import { isImageRouteOf, keyOfFileRoute } from "../../src/core/contract/file-keys.ts";
@@ -19,7 +20,7 @@ interface Pictures {
 
 export const PictureScope = createContext<Pictures | null>(null);
 
-export type SizedImages = readonly SizedImage[];
+export type SizedImages = ReadonlyArray<SizedImage>;
 
 export const NO_IMAGES: SizedImages = [];
 

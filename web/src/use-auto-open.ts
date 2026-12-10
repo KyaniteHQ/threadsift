@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
 import type { ListState } from "./list-state.ts";
-import { type Route, currentPath } from "./routing.ts";
+import { currentPath } from "./routing.ts";
+import type { Route } from "./routing.ts";
 
 export function useAutoOpen({
   list,

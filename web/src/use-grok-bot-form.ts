@@ -1,21 +1,13 @@
 import { useCallback, useMemo } from "react";
 
-import {
-  GrokBotInputSchema,
-  type GrokBotView,
-  grokBotAddressOf,
-} from "../../src/core/contract/grok-bot-contract.ts";
+import { GrokBotInputSchema, grokBotAddressOf } from "../../src/core/contract/grok-bot-contract.ts";
+import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import { removeGrokBot, saveGrokBot, testGrokBot } from "./grok-bot-api.ts";
 import { GROK_BOT_TEXT, KEY_STATES, RESULT_TEXT } from "./grok-bot-text.ts";
-import { type FieldState, useField } from "./use-form.ts";
-import {
-  type ActionButton,
-  type Task,
-  outcomeOf,
-  useAction,
-  useActionButtons,
-  useActionFlow,
-} from "./use-settings-action.ts";
+import { useField } from "./use-form.ts";
+import type { FieldState } from "./use-form.ts";
+import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
+import type { ActionButton, Task } from "./use-settings-action.ts";
 
 export const GROK_BOT_STATE_ID = "grok-bot-state";
 
@@ -150,7 +142,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
   const unavailable = view.key === "missing" ? KEY_STATES.missing : null;
   const submit = useAction({ run, action: "save", unavailable, task: webhook.save });
 
-  const buttons = useMemo<readonly ActionButton<"save">[]>(
+  const buttons = useMemo<ReadonlyArray<ActionButton<"save">>>(
     () => [
       {
         action: "save",

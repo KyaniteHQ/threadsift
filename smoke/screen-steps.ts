@@ -1,4 +1,5 @@
-import { type Browser, type Page, test } from "@playwright/test";
+import { test } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import { gridRows } from "./grid-rows.ts";
 import { emptyLibraryShifts, populatedLibraryShifts } from "./layout-shift-flow.ts";

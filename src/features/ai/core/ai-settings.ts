@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { AiRefused } from "../../../core/contract/ai-contract.ts";
 import type {
@@ -11,12 +12,16 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
 import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
-import { type Closed, heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { settings } from "../../../core/kernel/schema.ts";
-import { type LoadedAi, type Snapshot, loadAiConfig } from "./ai-load.ts";
-import { type ModelSettingsInput, nextSettings } from "./ai-next-settings.ts";
+import { loadAiConfig } from "./ai-load.ts";
+import type { LoadedAi, Snapshot } from "./ai-load.ts";
+import { nextSettings } from "./ai-next-settings.ts";
+import type { ModelSettingsInput } from "./ai-next-settings.ts";
 import { providersOf, recommendationsOf, signedIn } from "./ai-run.ts";
-import { type BotFirst, leaveGrokBotWrites, preparedBot } from "./bot-provider.ts";
+import { leaveGrokBotWrites, preparedBot } from "./bot-provider.ts";
+import type { BotFirst } from "./bot-provider.ts";
 
 async function aiView(loaded: LoadedAi, ports: SettingsPorts): Promise<AiSettingsView> {
   return {

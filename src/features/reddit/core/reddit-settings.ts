@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 
 import type { RedditSettings } from "../../../core/contract/reddit-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { redditSettings } from "../../../core/kernel/schema.ts";
 
 type SettingsPorts = Pick<Ports, "db">;

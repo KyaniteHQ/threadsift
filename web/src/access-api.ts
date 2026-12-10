@@ -7,11 +7,12 @@ import {
   SessionStateSchema,
   TokenListResponseSchema,
   TokenSummaryResponseSchema,
-  type Token,
 } from "../../src/core/contract/access-wire.ts";
+import type { Token } from "../../src/core/contract/access-wire.ts";
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema } from "../../src/core/contract/error-wire.ts";
-import { type JsonBody, call, callOk, del, parsedFrom, patch, post } from "./calls.ts";
+import { call, callOk, del, parsedFrom, patch, post } from "./calls.ts";
+import type { JsonBody } from "./calls.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 export type Session = z.infer<typeof SessionStateSchema>;
@@ -93,7 +94,7 @@ export async function logOutEveryBrowser(): Promise<"ended" | "expired"> {
   return response.status === UNAUTHORIZED ? "expired" : "ended";
 }
 
-export async function fetchTokens(signal?: AbortSignal): Promise<Token[]> {
+export async function fetchTokens(signal?: AbortSignal): Promise<Array<Token>> {
   return (await parsedFrom("GET", "/api/tokens", TokenListResponseSchema, { signal })).tokens;
 }
 
@@ -101,7 +102,7 @@ type CreatedToken = z.infer<typeof CreatedTokenResponseSchema>;
 
 export function createToken(
   name: string,
-  scopes: readonly Scope[],
+  scopes: ReadonlyArray<Scope>,
   dailyBudget: number | null,
 ): Promise<CreatedToken> {
   return parsedFrom(post(DATABASE_WRITE_DEADLINE_MS), "/api/tokens", CreatedTokenResponseSchema, {
@@ -122,7 +123,7 @@ export async function changeBudget(id: number, dailyBudget: number | null): Prom
   return token;
 }
 
-export async function revokeAllTokens(ids: readonly number[]): Promise<"revoked" | "changed"> {
+export async function revokeAllTokens(ids: ReadonlyArray<number>): Promise<"revoked" | "changed"> {
   const response = await callOk(del(DATABASE_WRITE_DEADLINE_MS), "/api/tokens", {
     json: { ids },
     tolerates: [409],

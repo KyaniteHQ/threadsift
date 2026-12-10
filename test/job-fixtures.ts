@@ -91,7 +91,7 @@ export function untilRetried<Value>(
   );
 }
 
-export function loggedAttempts(t: TestContext, kind: string): () => readonly number[] {
+export function loggedAttempts(t: TestContext, kind: string): () => ReadonlyArray<number> {
   const logged = t.mock.method(console, "error", () => {});
 
   return () =>

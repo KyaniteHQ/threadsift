@@ -16,13 +16,13 @@ import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { retiredAbout } from "../../wiki/core/proposal-retire.ts";
 
-const DERIVED_PARTS: readonly SearchPartKind[] = ["digest-title", "summary", "tags"];
+const DERIVED_PARTS: ReadonlyArray<SearchPartKind> = ["digest-title", "summary", "tags"];
 
 export function derivedWrites(
   db: Database,
   itemId: number,
   now: number,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...STALE.itemDeleted(db, itemId),
     db.delete(logEntries).where(eq(logEntries.itemId, itemId)),

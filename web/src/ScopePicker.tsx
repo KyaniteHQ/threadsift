@@ -1,6 +1,7 @@
 import { useCallback, useId } from "react";
 
-import { SCOPES, type Scope } from "../../src/core/contract/agent-token-contract.ts";
+import { SCOPES } from "../../src/core/contract/agent-token-contract.ts";
+import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "./access-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { CheckOption } from "./CheckOption.tsx";
@@ -13,7 +14,7 @@ export const SCOPE_LABELS = {
   reddit: SETTINGS.scopeReddit,
 } as const satisfies Readonly<Record<Scope, string>>;
 
-export function scopeList(scopes: readonly Scope[]): string {
+export function scopeList(scopes: ReadonlyArray<Scope>): string {
   return scopes.map((scope) => SCOPE_LABELS[scope]).join(", ");
 }
 
@@ -52,7 +53,11 @@ export function ScopePicker({
   selected,
   toggle,
   error,
-}: Readonly<{ selected: readonly Scope[]; toggle: (scope: Scope) => void; error: string | null }>) {
+}: Readonly<{
+  selected: ReadonlyArray<Scope>;
+  toggle: (scope: Scope) => void;
+  error: string | null;
+}>) {
   const errorId = useId();
 
   return (

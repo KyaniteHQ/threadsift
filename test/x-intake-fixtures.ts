@@ -118,7 +118,7 @@ export function closedJob(instance: Instance, jobId: number): void {
   );
 }
 
-export function openJobIds(instance: Instance, itemId: number): readonly number[] {
+export function openJobIds(instance: Instance, itemId: number): ReadonlyArray<number> {
   return instance.database
     .rows(
       z.object({ id: z.number() }),

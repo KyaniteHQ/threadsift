@@ -4,7 +4,8 @@ import type { ReadState } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { LISTED_COLUMNS, type ListedItemRow, selectItems } from "./item-selection.ts";
+import { LISTED_COLUMNS, selectItems } from "./item-selection.ts";
+import type { ListedItemRow } from "./item-selection.ts";
 
 export async function setReadState(
   db: Database,

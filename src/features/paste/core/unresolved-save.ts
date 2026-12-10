@@ -1,4 +1,5 @@
-import { type SQLWrapper, and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -8,15 +9,8 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { itemAliases, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import {
-  type Existing,
-  type Paste,
-  type Saved,
-  foundItem,
-  insertResults,
-  itemInsert,
-  knownItem,
-} from "../../item/core/item-rows.ts";
+import { foundItem, insertResults, itemInsert, knownItem } from "../../item/core/item-rows.ts";
+import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead, itemWhere } from "../../item/core/item-selection.ts";
 import { settle } from "../../item/core/settle.ts";
 import type { Concluded } from "../../media/core/details.ts";

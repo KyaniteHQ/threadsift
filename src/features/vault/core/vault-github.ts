@@ -5,7 +5,8 @@ import type { Network } from "../../../core/kernel/network.ts";
 import type { VaultChange, VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { vaultLogMonths, vaultSubjects, vaultTreeFiles } from "./vault-paths.ts";
 import { vaultRequest } from "./vault-request.ts";
-import { VaultRefSchema, vaultTree, type VaultTree } from "./vault-tree.ts";
+import { VaultRefSchema, vaultTree } from "./vault-tree.ts";
+import type { VaultTree } from "./vault-tree.ts";
 
 const CommitSchema = z.object({
   data: z.object({ createCommitOnBranch: z.object({ commit: z.object({ oid: z.string() }) }) }),
@@ -16,7 +17,7 @@ const COMMIT =
 function commitBody(
   input: Readonly<GithubVaultInput>,
   parent: string,
-  files: readonly VaultChange[],
+  files: ReadonlyArray<VaultChange>,
 ): string {
   return JSON.stringify({
     query: COMMIT,

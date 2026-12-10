@@ -11,7 +11,7 @@ export function fetchClosing(
   db: Database,
   job: Readonly<ClaimedJob>,
   how: Closing,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...(isRedditJob(job) ? redditClosing(db, job, how) : []),
     ...(how.kind === "deferred" && how.wait === GITHUB_WAIT ? [githubClosing(db, job)] : []),

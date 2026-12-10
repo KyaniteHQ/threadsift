@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure, readOrAssume } from "../../../core/kernel/failure-log.ts";
@@ -7,7 +8,8 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import { isClosed } from "../../../core/kernel/restore-hold.ts";
 import { settings } from "../../../core/kernel/schema.ts";
-import { type PreparedSave, saveWithDigests } from "./ai-settings.ts";
+import { saveWithDigests } from "./ai-settings.ts";
+import type { PreparedSave } from "./ai-settings.ts";
 
 type PreparedRow = Readonly<PreparedSave["row"]>;
 

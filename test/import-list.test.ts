@@ -177,7 +177,7 @@ describe("the Import list parser turns literal text into the links the batch cal
 
     assert.equal(list.links.length, 100);
 
-    const sizes: number[] = [];
+    const sizes: Array<number> = [];
 
     for (let from = 0; from < list.links.length;) {
       const request = nextBatch(list.links, from, name, null, BATCH_LINKS_MAX);

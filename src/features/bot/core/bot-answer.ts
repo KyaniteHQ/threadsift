@@ -2,11 +2,11 @@ import { z } from "zod";
 
 import { ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
 import {
-  type AiTaskRow,
   GROK_BOT_EXECUTOR,
   acceptsAnswer,
   awaitsAnswer,
 } from "../../../core/kernel/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";

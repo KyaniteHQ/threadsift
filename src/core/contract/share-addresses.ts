@@ -59,7 +59,7 @@ export function youtubeAddress(address: string): string {
   return url.href;
 }
 
-export function storedAddressPaths(link: Readonly<Link>): readonly string[] {
+export function storedAddressPaths(link: Readonly<Link>): ReadonlyArray<string> {
   const url = new URL(link.normalizedUrl);
   const root = link.kind === "github-repo" && /^\/[^/]+\/[^/]+$/u.test(url.pathname);
 

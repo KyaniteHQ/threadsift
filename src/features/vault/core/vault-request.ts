@@ -71,8 +71,9 @@ function parsed<Output>(schema: z.ZodType<Output>, text: string): Output {
   try {
     return schema.parse(JSON.parse(text));
   } catch (error) {
-    if (error instanceof z.ZodError || error instanceof SyntaxError)
+    if (error instanceof z.ZodError || error instanceof SyntaxError) {
       throw vaultFailure("invalid-response");
+    }
     throw error;
   }
 }

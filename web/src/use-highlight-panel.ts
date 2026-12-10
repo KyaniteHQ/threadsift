@@ -5,7 +5,8 @@ import { markIds } from "./highlight-ids.ts";
 import { BODY_SELECTOR, keyOf } from "./highlight-target.ts";
 import type { Panel, RemovePanel } from "./highlights-context.ts";
 import { hasModifier } from "./routing.ts";
-import { type KeepDraft, useSelectionDraft } from "./use-selection-draft.ts";
+import { useSelectionDraft } from "./use-selection-draft.ts";
+import type { KeepDraft } from "./use-selection-draft.ts";
 
 function markOf(event: MouseEvent | KeyboardEvent): HTMLElement | null {
   const target = event.target instanceof Element ? event.target : null;

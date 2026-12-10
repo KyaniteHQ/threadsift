@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 
-import { type useFilters, isEmptyResult, isSearching } from "./filters.ts";
+import { isEmptyResult, isSearching } from "./filters.ts";
+import type { useFilters } from "./filters.ts";
 import { FilterPane } from "./Filters.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { SearchField } from "./SearchField.tsx";

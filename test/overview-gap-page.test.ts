@@ -17,7 +17,7 @@ import { proposeTopics } from "./topic-accept-fixtures.ts";
 
 describe("overview-gap rows beside the other kinds", () => {
   let instance: Instance;
-  let made: Readonly<Record<string, readonly number[]>>;
+  let made: Readonly<Record<string, ReadonlyArray<number>>>;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });

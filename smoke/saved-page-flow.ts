@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { ADD_LABEL, CLEAR_SEARCH, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
 import { itemDetail, savedItem } from "./saved-item.ts";

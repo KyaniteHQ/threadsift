@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type PlanFacts, nextRequest } from "../src/features/x/core/x-api-plan.ts";
+import { nextRequest } from "../src/features/x/core/x-api-plan.ts";
+import type { PlanFacts } from "../src/features/x/core/x-api-plan.ts";
 
 const ROOT = "1900000000000000100";
 

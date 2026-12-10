@@ -1,10 +1,6 @@
 import { networkOver } from "../../core/kernel/network-transport.ts";
-import {
-  type Network,
-  REQUEST_HEADERS,
-  wireResponseOf,
-  withCallerHeaders,
-} from "../../core/kernel/network.ts";
+import { REQUEST_HEADERS, wireResponseOf, withCallerHeaders } from "../../core/kernel/network.ts";
+import type { Network } from "../../core/kernel/network.ts";
 import { originFetch } from "../../core/kernel/origin-fetch.ts";
 
 export const workerNetwork: Network = networkOver({

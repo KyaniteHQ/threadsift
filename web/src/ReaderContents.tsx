@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
+import type { RefObject } from "react";
 
 import { elementById } from "./element-by-id.ts";
 import { focusHeir } from "./focus-heir.ts";
@@ -7,7 +8,8 @@ import { postHeadingElements } from "./post-headings.ts";
 import type { ContentsEntry, SectionIds } from "./reader-sections.ts";
 import { SHORTCUTS } from "./reader-shortcuts.ts";
 import { CONTENTS_TITLE } from "./reader-text.ts";
-import { type Located, READER_SECTIONS, useSectionInView } from "./use-section-in-view.ts";
+import { READER_SECTIONS, useSectionInView } from "./use-section-in-view.ts";
+import type { Located } from "./use-section-in-view.ts";
 
 const CURRENT = "[aria-current]";
 
@@ -16,9 +18,9 @@ function keyOf(entry: ContentsEntry, ids: SectionIds): string {
 }
 
 function elementsOf(
-  entries: readonly ContentsEntry[],
+  entries: ReadonlyArray<ContentsEntry>,
   ids: SectionIds,
-): readonly (HTMLElement | null)[] {
+): ReadonlyArray<HTMLElement | null> {
   const headings = postHeadingElements(elementById(ids.post));
 
   return entries.map((entry) =>
@@ -26,7 +28,10 @@ function elementsOf(
   );
 }
 
-function locateEntries(entries: readonly ContentsEntry[], ids: SectionIds): readonly Located[] {
+function locateEntries(
+  entries: ReadonlyArray<ContentsEntry>,
+  ids: SectionIds,
+): ReadonlyArray<Located> {
   const elements = elementsOf(entries, ids);
 
   return entries.flatMap((entry, at) => {
@@ -90,7 +95,7 @@ function useKeptInView(list: RefObject<HTMLUListElement | null>, current: string
 export function Contents({
   entries,
   ids,
-}: Readonly<{ entries: readonly ContentsEntry[]; ids: SectionIds }>) {
+}: Readonly<{ entries: ReadonlyArray<ContentsEntry>; ids: SectionIds }>) {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const heading = useId();

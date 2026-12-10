@@ -1,10 +1,10 @@
-import { type SQL, type SQLWrapper, and, desc, eq, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, lte, ne, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { BOT_RELEASE_PREFIX, verifyContext } from "../../../core/contract/bot-install-contract.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import {
-  type AiTaskRow,
   BOT_ERROR_REFUSAL,
   GROK_BOT_EXECUTOR,
   NOT_SENT,
@@ -15,11 +15,13 @@ import {
   resendDue,
   resendRequested,
 } from "../../../core/kernel/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
 import { waitingFor, wokenJob, wokenJobs } from "../../../core/kernel/job-waiting.ts";
-import { type JobRow, aiTasks } from "../../../core/kernel/schema.ts";
+import { aiTasks } from "../../../core/kernel/schema.ts";
+import type { JobRow } from "../../../core/kernel/schema.ts";
 
 type Held = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>;
 
@@ -65,7 +67,7 @@ function jobDue(
   db: Database,
   task: Readonly<Pick<AiTaskRow, "jobId">>,
   now: number,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   if (task.jobId === null) return [];
 
   return [wokenJob(db, task.jobId, now)];
@@ -75,7 +77,7 @@ export function answeredWrites(
   db: Database,
   task: Readonly<Pick<AiTaskRow, "id" | "jobId">>,
   { resultText, now }: Readonly<{ resultText: string; now: number }>,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db.update(aiTasks).set({ result: resultText, answeredAt: now }).where(openTask(task.id)),
     ...jobDue(db, task, now),
@@ -86,7 +88,7 @@ export function reportedWrites(
   db: Database,
   task: Readonly<Pick<AiTaskRow, "id" | "jobId">>,
   now: number,
-): readonly BatchItem<"sqlite">[] {
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db
       .update(aiTasks)
@@ -134,7 +136,7 @@ export async function timedOutTask(
   return (await guardHolds(db, holding(job))) ? "changed" : "claim-lost";
 }
 
-function abandoned(db: Database, ...unless: readonly SQL[]) {
+function abandoned(db: Database, ...unless: ReadonlyArray<SQL>) {
   return db
     .update(aiTasks)
     .set({ state: "failed", result: null, refusal: ABANDONED_REFUSAL, status: null })
@@ -149,7 +151,7 @@ export function abandonedTasks(db: Database, keeping: string) {
   );
 }
 
-export function replacedBotWrites(db: Database, now: number): readonly BatchItem<"sqlite">[] {
+export function replacedBotWrites(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [abandoned(db), wokenJobs(db, now, waitingFor(GROK_BOT_WAIT))];
 }
 

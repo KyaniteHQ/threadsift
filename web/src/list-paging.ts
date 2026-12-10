@@ -10,7 +10,7 @@ export function newer(left: Readonly<Stamped>, right: Readonly<Stamped>): boolea
 }
 
 export function reaches(
-  page: Readonly<{ items: readonly Stamped[] }>,
+  page: Readonly<{ items: ReadonlyArray<Stamped> }>,
   edge: Readonly<Stamped> | undefined,
 ): boolean {
   const last = page.items.at(-1);

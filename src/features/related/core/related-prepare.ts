@@ -1,7 +1,9 @@
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { type SettledOutcome, settled } from "../../../core/kernel/job-outcome.ts";
-import { type PickItem, type PickRead, pickPrompt, readPick } from "./related-input.ts";
+import { settled } from "../../../core/kernel/job-outcome.ts";
+import type { SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import { pickPrompt, readPick } from "./related-input.ts";
+import type { PickItem, PickRead } from "./related-input.ts";
 import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts";
 
 type ReadyPick = Extract<PickRead, { kind: "read" }>;
@@ -12,7 +14,7 @@ type RelatedPrepared =
       readonly kind: "ask";
       readonly source: PickItem;
       readonly input: string;
-      readonly sent: readonly PickItem[];
+      readonly sent: ReadonlyArray<PickItem>;
     };
 
 function logRefused(

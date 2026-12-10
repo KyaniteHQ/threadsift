@@ -1,4 +1,5 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { digests, items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
@@ -42,8 +43,8 @@ export function inputsHold(
     removedTotal,
   }: Readonly<{
     revision: number;
-    included: readonly Readonly<{ id: number; digest: number }>[];
-    removed: readonly number[];
+    included: ReadonlyArray<Readonly<{ id: number; digest: number }>>;
+    removed: ReadonlyArray<number>;
     removedTotal: number;
   }>,
 ): SQL {

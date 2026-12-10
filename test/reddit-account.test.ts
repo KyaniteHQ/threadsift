@@ -3,7 +3,8 @@ import { after, before, describe, it } from "node:test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
-import { type Answer, Instance, type Json } from "./instance.ts";
+import { Instance } from "./instance.ts";
+import type { Answer, Json } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import {
   PATH,
@@ -185,7 +186,7 @@ const TOKEN_PATH = "/api/reddit-account";
 
 type Caller = (method: string, path: string, body: Json) => Promise<Answer>;
 
-async function statusesOf(call: Caller): Promise<readonly number[]> {
+async function statusesOf(call: Caller): Promise<ReadonlyArray<number>> {
   const read = await call("GET", TOKEN_PATH, null);
   const write = await call("PUT", TOKEN_PATH, { session: SESSION });
   const remove = await call("DELETE", TOKEN_PATH, null);

@@ -40,7 +40,7 @@ type SizedRow = Readonly<{
   sourceUrl: string;
 }>;
 
-export function sizedImagesOf(rows: readonly SizedRow[]) {
+export function sizedImagesOf(rows: ReadonlyArray<SizedRow>) {
   return rows.flatMap(({ key, width, height, sourceUrl }) =>
     key === null || width === null || height === null
       ? []

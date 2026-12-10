@@ -1,13 +1,16 @@
-import { type SQL, type SQLWrapper, and, eq, exists, isNull, not, or, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, not, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { DIGEST_FAILURE_OF_REFUSAL, type DigestFailure } from "../contract/digest-failure.ts";
+import { DIGEST_FAILURE_OF_REFUSAL } from "../contract/digest-failure.ts";
+import type { DigestFailure } from "../contract/digest-failure.ts";
 import { BOT_ERROR_REFUSAL } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasDigest } from "./digest-stored.ts";
 import { hasOpenJob } from "./job-rows.ts";
 import { providerSet } from "./provider-saved.ts";
-import { type JobRow, aiTasks, items } from "./schema.ts";
+import { aiTasks, items } from "./schema.ts";
+import type { JobRow } from "./schema.ts";
 
 type Failure = DigestFailure | null | SQL<DigestFailure>;
 

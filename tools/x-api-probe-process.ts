@@ -59,7 +59,7 @@ export async function freePort(): Promise<number> {
 export type Running = {
   readonly ended: () => string | null;
   readonly listening: () => boolean;
-  readonly lines: () => readonly string[];
+  readonly lines: () => ReadonlyArray<string>;
   readonly stop: () => Promise<void>;
 };
 
@@ -75,7 +75,7 @@ function spawned(
   const port = String(number);
   const base = { HOME: folder, ...env };
 
-  if (target === "container")
+  if (target === "container") {
     return spawn(process.execPath, ["src/targets/node/index.ts"], {
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
@@ -87,6 +87,7 @@ function spawned(
         DATA_DIR: join(folder, "data"),
       },
     });
+  }
 
   return spawn(
     "worker-local",
@@ -151,7 +152,7 @@ export function running(
       resolve();
     });
   });
-  const kept: string[] = [];
+  const kept: Array<string> = [];
   const keep = (chunk: string) => {
     kept.push(...chunk.split("\n").filter((line) => line.trim() !== ""));
     kept.splice(0, Math.max(0, kept.length - KEPT_LOG_LINES));

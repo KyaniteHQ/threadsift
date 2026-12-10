@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { Instance } from "./instance.ts";
-import { type AgentToken, MCP_URL, bearer, createAgentToken, mcpRequest } from "./mcp-client.ts";
+import { MCP_URL, bearer, createAgentToken, mcpRequest } from "./mcp-client.ts";
+import type { AgentToken } from "./mcp-client.ts";
 
 const HOSTED = "https://threadsift.example.com";
 
@@ -10,7 +11,7 @@ const WITH_PORT = "http://localhost:8080";
 
 type Case = readonly [url: string, origin: string | undefined];
 
-function statuses(instance: Instance, token: AgentToken, cases: readonly Case[]) {
+function statuses(instance: Instance, token: AgentToken, cases: ReadonlyArray<Case>) {
   return Promise.all(
     cases.map(async ([url, origin]) => {
       const headers = origin === undefined ? bearer(token) : { ...bearer(token), origin };
@@ -20,14 +21,14 @@ function statuses(instance: Instance, token: AgentToken, cases: readonly Case[])
   );
 }
 
-function without(urls: readonly string[]): Case[] {
+function without(urls: ReadonlyArray<string>): Array<Case> {
   return urls.map((url) => [url, undefined]);
 }
 
 function hostStatuses(
   instance: Instance,
   token: AgentToken,
-  hosts: readonly string[],
+  hosts: ReadonlyArray<string>,
   url = MCP_URL,
 ) {
   return Promise.all(
@@ -38,7 +39,7 @@ function hostStatuses(
   );
 }
 
-function refusedAll(cases: readonly Case[]): number[] {
+function refusedAll(cases: ReadonlyArray<Case>): Array<number> {
   return cases.map(() => 403);
 }
 
@@ -123,14 +124,14 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
       "http://192.168.1.20:8080/mcp",
     ];
 
-    const withOwnOrigin: Case[] = hosts.map((url) => [url, new URL(url).origin]);
+    const withOwnOrigin: Array<Case> = hosts.map((url) => [url, new URL(url).origin]);
 
     assert.deepEqual(await statuses(local, localToken, without(hosts)), refusedAll(without(hosts)));
     assert.deepEqual(await statuses(local, localToken, withOwnOrigin), refusedAll(withOwnOrigin));
   });
 
   it("refuses an Origin that is not loopback, is null, is malformed or only starts like a loopback host", async () => {
-    const cases: Case[] = [
+    const cases: Array<Case> = [
       "https://evil.example",
       "null",
       "not a url",

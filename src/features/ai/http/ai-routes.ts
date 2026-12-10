@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
 import {

@@ -12,7 +12,7 @@ type Ids = Readonly<ReadonlySet<string>>;
 export interface JoinedAuthorThread {
   readonly thread: XThreadValue;
   readonly followUps: number;
-  readonly followUpIds: readonly string[];
+  readonly followUpIds: ReadonlyArray<string>;
 }
 
 function sameHandle(first: string, second: string): boolean {
@@ -57,8 +57,9 @@ function partParent(
 
     const parent = byId.get(id);
 
-    if (parent === undefined || !sameHandle(parent.author, post.author) || seen.has(id))
+    if (parent === undefined || !sameHandle(parent.author, post.author) || seen.has(id)) {
       return null;
+    }
 
     seen.add(id);
     id = parent.parentId;
@@ -90,8 +91,8 @@ function authorThreadOf(
   thread: Readonly<XThreadValue>,
   byId: RepliesById,
   kept: Ids,
-): Readonly<XReply>[] {
-  const followUps: XReply[] = [];
+): Array<Readonly<XReply>> {
+  const followUps: Array<XReply> = [];
 
   for (
     let next = followUpTo(thread.post.id, thread, byId, kept);
@@ -108,10 +109,10 @@ export function partText({ text, images }: Readonly<Pick<XPost, "text" | "images
   return withImages(closedBlocks(text), images);
 }
 
-function fittingText(lead: string, followUps: readonly Readonly<XReply>[]): XReply[] {
+function fittingText(lead: string, followUps: ReadonlyArray<Readonly<XReply>>): Array<XReply> {
   const room = roomAfter(lead, NOT_SAVED_NOTE);
 
-  const fitting: XReply[] = [];
+  const fitting: Array<XReply> = [];
   let used = 0;
 
   for (const followUp of followUps) {
@@ -125,7 +126,7 @@ function fittingText(lead: string, followUps: readonly Readonly<XReply>[]): XRep
   return fitting;
 }
 
-export function authorPartsOf(thread: Readonly<XThreadValue>): readonly Readonly<XReply>[] {
+export function authorPartsOf(thread: Readonly<XThreadValue>): ReadonlyArray<Readonly<XReply>> {
   const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
 
   return authorThreadOf(thread, byId, new Set(byId.keys()));

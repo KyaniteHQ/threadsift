@@ -3,9 +3,11 @@ import { z } from "zod";
 
 import { hostOf, isTrackingParam } from "../../src/core/contract/links.ts";
 import { SuppliedPageSchema } from "../../src/core/contract/supplied-page.ts";
-import { type Config, holdsInstanceAccess } from "./config.ts";
+import { holdsInstanceAccess } from "./config.ts";
+import type { Config } from "./config.ts";
 import { loadConfig } from "./credentials.ts";
-import { type ThreadTab, fetchThread, pageCompleteness } from "./reddit-thread.ts";
+import { fetchThread, pageCompleteness } from "./reddit-thread.ts";
+import type { ThreadTab } from "./reddit-thread.ts";
 import { send } from "./save-request.ts";
 import type { SaveState } from "./state.ts";
 import { resultInTab } from "./tab-result.ts";

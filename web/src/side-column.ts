@@ -1,18 +1,14 @@
-import {
-  type RefCallback,
-  type RefObject,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RefCallback, RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { pixelsOf } from "./css-length.ts";
-import { NO_HEADINGS, type PostHeading } from "./post-headings.ts";
+import { NO_HEADINGS } from "./post-headings.ts";
+import type { PostHeading } from "./post-headings.ts";
 import type { ReaderPlace } from "./reader-place.ts";
-import { type ContentsView, NO_CONTENTS, contentsOf } from "./reader-sections.ts";
+import { NO_CONTENTS, contentsOf } from "./reader-sections.ts";
+import type { ContentsView } from "./reader-sections.ts";
 import type { DetailState } from "./use-item-detail.ts";
 
 const FIT_WIDTH = "--rd-fit";
@@ -23,7 +19,7 @@ export interface SideForm {
   readonly commentsListed: boolean;
 }
 
-export type ReportHeadings = (headings: readonly PostHeading[]) => void;
+export type ReportHeadings = (headings: ReadonlyArray<PostHeading>) => void;
 
 export interface SideSlot {
   readonly node: HTMLElement | null;
@@ -80,7 +76,7 @@ export function useSideColumn(
 ): SideColumn {
   const col = useRef<HTMLDivElement>(null);
   const [node, host] = useState<HTMLDivElement | null>(null);
-  const [headings, report] = useState<readonly PostHeading[]>(NO_HEADINGS);
+  const [headings, report] = useState<ReadonlyArray<PostHeading>>(NO_HEADINGS);
   const [drawn, draw] = useState(false);
   const beside = useSideBeside(col, place);
 

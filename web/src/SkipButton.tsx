@@ -1,4 +1,5 @@
-import { type RefObject, useCallback } from "react";
+import { useCallback } from "react";
+import type { RefObject } from "react";
 
 import { focusListStart } from "./reveal.ts";
 import { SKIP_LABEL } from "./text.ts";

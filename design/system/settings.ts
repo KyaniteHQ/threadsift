@@ -1,10 +1,5 @@
-import {
-  SETTINGS,
-  type Option,
-  type SettingKey,
-  type SettingRow,
-  type Settings,
-} from "./settings-table.ts";
+import { SETTINGS } from "./settings-table.ts";
+import type { Option, SettingKey, SettingRow, Settings } from "./settings-table.ts";
 
 export const PAGE_SETTINGS = SETTINGS.filter((row) => "onPage" in row && row.onPage);
 

@@ -9,12 +9,10 @@ import {
   readRepository,
   readText,
   symbolChain,
-  type DocLine,
-  type PathRef,
-  type Repository,
 } from "./doc-lines.ts";
+import type { DocLine, PathRef, Repository } from "./doc-lines.ts";
 
-const OTHER_PROJECT_SPANS: ReadonlyMap<string, readonly string[]> = new Map([
+const OTHER_PROJECT_SPANS: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
   ["docs/architecture/access-owner-login-agent-tokens-mcp.md", ["tools/list"]],
 ]);
 
@@ -25,7 +23,7 @@ const REPOSITORY_LINK =
   /https:\/\/github\.com\/KyaniteHQ\/threadsift\/blob\/main\/((?:[^\s"'`<>?#()]|\([^\s"'`<>?#()]*\))+)/gu;
 
 const repository = readRepository();
-const failures: string[] = [];
+const failures: Array<string> = [];
 
 function fail(line: Pick<DocLine, "doc" | "number">, what: string, reason: string): void {
   failures.push(`${line.doc}:${line.number}: \`${what}\` ${reason}`);

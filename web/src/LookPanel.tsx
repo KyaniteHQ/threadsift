@@ -1,11 +1,13 @@
-import { type RefObject, useId } from "react";
+import { useId } from "react";
+import type { RefObject } from "react";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
 import { PANEL_CLASS } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
 import { SettingsRows } from "./SettingsRows.tsx";
 import { LOOK_MARK, LOOK_SETTINGS_LABEL, RESET_LABEL, RESET_NOTE } from "./text.ts";
-import { type PanelState, usePanel } from "./use-panel.ts";
+import { usePanel } from "./use-panel.ts";
+import type { PanelState } from "./use-panel.ts";
 import type { Look } from "./use-root.ts";
 
 function LookButton({

@@ -14,9 +14,9 @@ import {
   intakeTo,
   sentIntake,
   stepOf,
-  type IntakeTask,
   waitingIntake,
 } from "./x-intake-fixtures.ts";
+import type { IntakeTask } from "./x-intake-fixtures.ts";
 import { PUBLISHED_TABLES, refusalsIn, stored } from "./x-intake-rows.ts";
 
 const UNREADABLE = { content: "this is not a thread" };
@@ -33,7 +33,9 @@ const OTHER_POST = "987654321987654321";
 
 const SECRET_NESTED = "tst_secret_nested_key";
 
-function warned(calls: readonly Readonly<{ arguments: readonly unknown[] }>[]): readonly string[] {
+function warned(
+  calls: ReadonlyArray<Readonly<{ arguments: ReadonlyArray<unknown> }>>,
+): ReadonlyArray<string> {
   return calls.map(({ arguments: args }) => String(args[0]));
 }
 

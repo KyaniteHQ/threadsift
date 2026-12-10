@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
 import { z } from "zod";
 
 import {
@@ -17,7 +18,8 @@ import {
   relatedOf,
 } from "./live-reads.ts";
 import { itemStatus, savedItem } from "./saved-item.ts";
-import { type LiveOwner, savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
+import { savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
+import type { LiveOwner } from "./x-live-flow.ts";
 
 const SECOND_ARTICLE_LINK = "https://www.sqlite.org/about.html";
 

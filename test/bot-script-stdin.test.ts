@@ -12,7 +12,7 @@ interface Case {
   readonly word: RegExp;
   readonly code: number;
   readonly env?: () => Readonly<Record<string, string>>;
-  readonly args: () => Promise<readonly string[]>;
+  readonly args: () => Promise<ReadonlyArray<string>>;
   readonly taskId?: true;
   readonly stored?: string;
 }
@@ -51,7 +51,7 @@ describe("the script prints the same word, reasons and exit code with standard i
     return String(task.id);
   };
 
-  const cases: readonly Case[] = [
+  const cases: ReadonlyArray<Case> = [
     { name: "mark", word: /^TS_[0-9a-f]{32}$/u, code: 0, args: () => Promise.resolve(["mark"]) },
     {
       name: "forget",
@@ -220,7 +220,7 @@ describe("the script prints the same word, reasons and exit code with standard i
 
   after(() => world.close());
 
-  const storedAfter = (testCase: Case, args: readonly string[]) => {
+  const storedAfter = (testCase: Case, args: ReadonlyArray<string>) => {
     if (testCase.stored !== undefined) {
       assert.equal(
         readFileSync(join(world.folder.path, "tmp", args[1] ?? ""), "utf8"),

@@ -1,5 +1,6 @@
 import cloudflare from "@cloudflare/oxlint-config";
-import { defineConfig, type DummyRuleMap } from "oxlint";
+import { defineConfig } from "oxlint";
+import type { DummyRuleMap } from "oxlint";
 
 import { PRESET_OVERRIDES, PRESET_RULES } from "./tools/oxlint/preset-adjustments.ts";
 
@@ -34,7 +35,7 @@ const PORT_PATTERNS = [
 ];
 
 const VAULT_QUEUE_PATTERN = {
-  regex: "(^|/)vault-queue\\.ts$",
+  regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
     "A writer declares which Vault notes its change makes stale in STALE (src/core/kernel/vault-stale.ts); only the vault modules import vault-queue.ts (docs/architecture/vault-mirror.md, Queue).",
 };
@@ -44,7 +45,7 @@ interface ImportPattern {
   readonly message: string;
 }
 
-function restrictImports(patterns: readonly ImportPattern[]): DummyRuleMap {
+function restrictImports(patterns: ReadonlyArray<ImportPattern>): DummyRuleMap {
   const options = { patterns: patterns.map((pattern) => ({ ...pattern })) };
 
   return {
@@ -110,7 +111,7 @@ export default defineConfig({
     "unicorn/prefer-node-protocol": "error",
     "eslint/no-inline-comments": [
       "error",
-      { ignorePattern: "^\\s*(?:@vite-ignore|[#@]__(?:PURE|NO_SIDE_EFFECTS)__)\\s*$" },
+      { ignorePattern: String.raw`^\s*(?:@vite-ignore|[#@]__(?:PURE|NO_SIDE_EFFECTS)__)\s*$` },
     ],
 
     "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],

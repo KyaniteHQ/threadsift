@@ -68,7 +68,7 @@ export const LOCAL_COMMANDS = [
 
 export const scriptText = (): string => botFile(join("scripts", "threadsift.sh")).text;
 
-export function fencesOf(text: string): readonly Fence[] {
+export function fencesOf(text: string): ReadonlyArray<Fence> {
   return [...text.matchAll(FENCE)].map(([, , language = "", label = "", body = ""]) => ({
     language,
     label,
@@ -80,7 +80,7 @@ export function proseOf(text: string): string {
   return text.replaceAll(FENCE, "");
 }
 
-export function spansOf(prose: string): readonly string[] {
+export function spansOf(prose: string): ReadonlyArray<string> {
   return [...prose.matchAll(/`([^`\n]+)`/gu)].map(([, span = ""]) => span);
 }
 
@@ -97,7 +97,7 @@ export function frontmatterOf(text: string): Readonly<Record<string, string>> {
   );
 }
 
-export function commandsOf(script: string): readonly Command[] {
+export function commandsOf(script: string): ReadonlyArray<Command> {
   return [...script.matchAll(COMMAND_ARM)].map(
     ([, name = "", method = "", template = "", credential = ""]) => ({
       name,
@@ -108,7 +108,7 @@ export function commandsOf(script: string): readonly Command[] {
   );
 }
 
-export function flagsOf(script: string): readonly string[] {
+export function flagsOf(script: string): ReadonlyArray<string> {
   return [
     ...new Set(
       [...script.matchAll(/^[ \t]*([a-z]*):([a-z]*)\) import_name=/gmu)].flatMap(
@@ -124,7 +124,7 @@ export const WITHOUT_STATUS = ["unreachable", "failed", "bad-input", "not-config
 
 export function bookmarkWordsOf(
   script: string,
-  statusesOf: (command: Command) => readonly string[],
+  statusesOf: (command: Command) => ReadonlyArray<string>,
 ): ReadonlySet<string> {
   const arms = wordArmsOf(script);
   const words = new Set(WITHOUT_STATUS);
@@ -141,7 +141,7 @@ export function bookmarkWordsOf(
   return words;
 }
 
-export function reasonsOf(script: string): readonly string[] {
+export function reasonsOf(script: string): ReadonlyArray<string> {
   return [...script.matchAll(REASON_ARM)].map(([, word = ""]) => word);
 }
 
@@ -160,7 +160,7 @@ export function wordOf(
   return arms.get(`${command}:${status}`) ?? arms.get(`*:${status}`) ?? arms.get("*");
 }
 
-export function scriptWordsOf(script: string): readonly string[] {
+export function scriptWordsOf(script: string): ReadonlyArray<string> {
   const named = [
     ...script.matchAll(/(?:echo|stop|said) ([a-z]+(?:-[a-z]+)*)(?=[ ;]|$)/gmu),
     ...script.matchAll(/word=([a-z]+(?:-[a-z]+)*)/gu),

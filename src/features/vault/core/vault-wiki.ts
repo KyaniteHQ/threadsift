@@ -8,7 +8,7 @@ import { indexLines, topicLines } from "./vault-wiki-topics.ts";
 
 type WikiSubject = Readonly<{ kind: Exclude<VaultSubject["kind"], "item">; subjectId: number }>;
 
-type LoadMonths = () => Promise<readonly number[]>;
+type LoadMonths = () => Promise<ReadonlyArray<number>>;
 
 function wikiLines(db: Database, subject: WikiSubject, months: LoadMonths): AsyncGenerator<string> {
   switch (subject.kind) {
@@ -34,7 +34,7 @@ export async function vaultWikiContent(
   months: LoadMonths,
 ): Promise<WikiContent> {
   let bytes = 0;
-  const parts: string[] = [];
+  const parts: Array<string> = [];
 
   for await (const line of wikiLines(db, subject, months)) {
     signal.throwIfAborted();

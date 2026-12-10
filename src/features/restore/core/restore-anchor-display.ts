@@ -5,7 +5,8 @@ import { RESTORE_ANCHOR_BYTES } from "../../../core/contract/restore-contract.ts
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { items, threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { type AnchorSnapshot, commentIdsOf } from "../../item/core/highlight-publish.ts";
+import { commentIdsOf } from "../../item/core/highlight-publish.ts";
+import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
 import { readPostTextWithin } from "../../thread/core/post-text.ts";
 import { commentReadable, readGeneration } from "../../thread/core/thread-store.ts";
 
@@ -13,7 +14,7 @@ export type Note = (kept: number, read: number) => void;
 
 type Display = Readonly<{
   post?: string | null;
-  comments?: readonly Readonly<{ id: string; body: string | null }>[];
+  comments?: ReadonlyArray<Readonly<{ id: string; body: string | null }>>;
 }>;
 
 export async function postDisplay(

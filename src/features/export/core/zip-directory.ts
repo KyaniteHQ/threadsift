@@ -1,14 +1,6 @@
 import { joinedBytes, utf8Length } from "../../../core/contract/encoding.ts";
-import {
-  ZipRefused,
-  type ZipDirectory,
-  type ZipEntry,
-  type ZipSource,
-  viewOf,
-  wide,
-  bytesAt,
-  checkedEnd,
-} from "./zip-read.ts";
+import { ZipRefused, viewOf, wide, bytesAt, checkedEnd } from "./zip-read.ts";
+import type { ZipDirectory, ZipEntry, ZipSource } from "./zip-read.ts";
 import {
   CENTRAL_RECORD_BYTES,
   CENTRAL_SIGNATURE,
@@ -91,7 +83,7 @@ async function placementOf(source: Readonly<ZipSource>): Promise<Placement> {
   throw new ZipRefused("malformed", "The file is not a zip");
 }
 
-function segmentsOf(name: string): string[] {
+function segmentsOf(name: string): Array<string> {
   const segments = name.split("/");
 
   if (segments.at(-1) === "") segments.pop();
@@ -169,7 +161,7 @@ function decoded(bytes: Uint8Array): string {
 type Recorded = Omit<ZipEntry, "limit">;
 
 interface Parsed {
-  readonly entries: readonly Recorded[];
+  readonly entries: ReadonlyArray<Recorded>;
   readonly rest: Uint8Array;
 }
 
@@ -179,7 +171,7 @@ function directoryMismatch(): ZipRefused {
 
 function parsedRecords(pending: Uint8Array, allowance: number): Parsed {
   const view = viewOf(pending);
-  const entries: Recorded[] = [];
+  const entries: Array<Recorded> = [];
   let at = 0;
 
   while (at + CENTRAL_RECORD_BYTES <= pending.length) {
@@ -227,8 +219,8 @@ function parsedRecords(pending: Uint8Array, allowance: number): Parsed {
 async function recordsOf(
   source: Readonly<ZipSource>,
   { count, size, offset }: Readonly<Placement>,
-): Promise<Recorded[]> {
-  const entries: Recorded[] = [];
+): Promise<Array<Recorded>> {
+  const entries: Array<Recorded> = [];
   let pending: Uint8Array = new Uint8Array(0);
 
   for await (const chunk of source.read(offset, size)) {
@@ -245,7 +237,7 @@ async function recordsOf(
   return entries;
 }
 
-function sameRoot(entries: readonly Recorded[]): string {
+function sameRoot(entries: ReadonlyArray<Recorded>): string {
   const roots = new Set(
     entries.map(({ name }) => (name.includes("/") ? (segmentsOf(name)[0] ?? "") : "")),
   );
@@ -259,7 +251,7 @@ function sameRoot(entries: readonly Recorded[]): string {
   return root ?? "";
 }
 
-function limited(entries: readonly Recorded[], directoryOffset: number): ZipEntry[] {
+function limited(entries: ReadonlyArray<Recorded>, directoryOffset: number): Array<ZipEntry> {
   const placed = entries.toSorted((left, right) => left.headerOffset - right.headerOffset);
   const limits = new Map(
     placed.map((entry, at) => [entry, placed[at + 1]?.headerOffset ?? directoryOffset] as const),

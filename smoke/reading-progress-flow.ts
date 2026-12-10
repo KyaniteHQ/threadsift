@@ -1,4 +1,5 @@
-import { type Locator, type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
 import { itemDetail, itemStatus } from "./saved-item.ts";
@@ -74,8 +75,8 @@ async function restoredSheet(page: Page, card: Locator): Promise<Locator> {
   return slot;
 }
 
-function watchedWrites(page: Page): () => readonly string[] {
-  const bodies: string[] = [];
+function watchedWrites(page: Page): () => ReadonlyArray<string> {
+  const bodies: Array<string> = [];
 
   page.on("request", (request) => {
     if (request.method() === "PUT" && request.url().includes("/reading-progress")) {

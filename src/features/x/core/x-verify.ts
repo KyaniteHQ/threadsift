@@ -1,23 +1,13 @@
 import { ERROR_BODY_BYTES } from "../../../core/contract/limits.ts";
-import {
-  type Judged,
-  judgedBy,
-  mergedJudged,
-  rejectedJudged,
-} from "../../../core/contract/x-verdict.ts";
+import { judgedBy, mergedJudged, rejectedJudged } from "../../../core/contract/x-verdict.ts";
+import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
-import { type FetchPolicy, guardedFetch } from "../../../core/kernel/fetch-guard.ts";
+import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
+import type { FetchPolicy } from "../../../core/kernel/fetch-guard.ts";
 import type { Network } from "../../../core/kernel/network.ts";
-import {
-  MAX_LINKS,
-  type OembedAnswer,
-  type Resolved,
-  type StoredPost,
-  checked,
-  oembedAnswerOf,
-  resolutionsNeeded,
-} from "./x-oembed.ts";
+import { MAX_LINKS, checked, oembedAnswerOf, resolutionsNeeded } from "./x-oembed.ts";
+import type { OembedAnswer, Resolved, StoredPost } from "./x-oembed.ts";
 import { sliceOf } from "./x-verify-state.ts";
 
 const OEMBED = "https://publish.x.com/oembed";
@@ -132,10 +122,10 @@ function openAsking() {
 
 async function resolvedAll(
   network: Network,
-  hrefs: readonly string[],
+  hrefs: ReadonlyArray<string>,
   signal: AbortSignal,
   asking: Readonly<Asking>,
-  known: readonly (readonly [string, string])[] = [],
+  known: ReadonlyArray<readonly [string, string]> = [],
 ): Promise<Resolved | null> {
   const [href, ...rest] = hrefs;
 
@@ -211,7 +201,7 @@ export async function askedSlice(
   const { asking, requests } = openAsking();
   const replyTexts = new Map<string, string>();
   const queue = [...sliceOf(thread, judgedSoFar)];
-  const results: Judged[] = [];
+  const results: Array<Judged> = [];
 
   const work = async (): Promise<void> => {
     const stored = queue.shift();

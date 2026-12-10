@@ -3,11 +3,8 @@ import type { RedditRef } from "../../../core/contract/links.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import { RATE_LIMITED } from "../../../core/contract/reddit-http.ts";
 import { wholeMillisecondsOf } from "../../../core/contract/time-units.ts";
-import {
-  type FetchPolicy,
-  type GuardOutcome,
-  guardedFetch,
-} from "../../../core/kernel/fetch-guard.ts";
+import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
+import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ParsedThread } from "../../thread/core/thread-parse.ts";

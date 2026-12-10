@@ -5,7 +5,8 @@ import { isLastAttempt, retryDelayMs } from "../../../core/kernel/job-retry.ts";
 import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { xVerifications } from "../../../core/kernel/schema.ts";
 import { ended, withdrawn } from "./x-verify-publish.ts";
-import { type Verification, verificationOf } from "./x-verify-read.ts";
+import { verificationOf } from "./x-verify-read.ts";
+import type { Verification } from "./x-verify-read.ts";
 import { progressOf } from "./x-verify-state.ts";
 import { savedProgress, unreadableWrites } from "./x-verify-store.ts";
 

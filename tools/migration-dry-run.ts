@@ -67,7 +67,7 @@ function present(path: string | undefined, what: string): string | undefined {
   return full;
 }
 
-function dryRun(directory: string): readonly string[] {
+function dryRun(directory: string): ReadonlyArray<string> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {

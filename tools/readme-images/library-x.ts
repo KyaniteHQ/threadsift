@@ -52,7 +52,7 @@ const HYPHEN = xThread({
   ],
 });
 
-export const X_ITEMS: readonly SeedItem[] = [
+export const X_ITEMS: ReadonlyArray<SeedItem> = [
   {
     key: "local-first",
     url: "https://x.com/mirela_ships_things/status/3000000000000000222",

@@ -8,7 +8,6 @@ import { mergesOf, readPage } from "./lost-highlight-fixtures.ts";
 import { pasteTopics } from "./overview-gap-fixtures.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
 import {
-  type Library,
   answerOf,
   beforeFirstBatch,
   itemsOf,
@@ -20,6 +19,7 @@ import {
   withInstance,
   withLibrary,
 } from "./topic-accept-fixtures.ts";
+import type { Library } from "./topic-accept-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const ITEMS = 25_002;

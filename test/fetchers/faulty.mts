@@ -2,7 +2,7 @@ import { hostOf, words } from "./words.mts";
 
 const SIZED_TITLE = "Sized";
 
-const PAIRS_PER_LINE = 1_000;
+const PAIRS_PER_LINE = 1000;
 
 const LINE = `${'é"'.repeat(PAIRS_PER_LINE)}\n`;
 

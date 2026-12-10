@@ -1,8 +1,5 @@
-import {
-  type NoteView,
-  exceedsNoteLimit,
-  storedNoteBody,
-} from "../../src/core/contract/note-contract.ts";
+import { exceedsNoteLimit, storedNoteBody } from "../../src/core/contract/note-contract.ts";
+import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "./keeping-api.ts";
 import type { NoteDraft } from "./note-draft.ts";
 

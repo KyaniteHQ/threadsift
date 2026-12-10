@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 
 import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
-import { type ImportState, ImportStateSchema } from "../src/core/contract/import-contract.ts";
+import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
+import type { ImportState } from "../src/core/contract/import-contract.ts";
 import type { Instance } from "./instance.ts";
 
 const linkFor = (cursor: string) => ({
-  url: `https://x.com/someone/status/${String(3300000000 + Number(cursor))}`,
+  url: `https://x.com/someone/status/${String(3_300_000_000 + Number(cursor))}`,
 });
 
 const storedImport = (answer: Readonly<{ body: string }>) =>

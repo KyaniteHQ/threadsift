@@ -5,18 +5,12 @@ import {
 } from "../../core/contract/request-waits.ts";
 import { CAPACITY } from "./capacity.ts";
 import { within } from "./cli-process.ts";
-import { type Refused, SURFACE_REFUSAL, internal } from "./grok-answer.ts";
+import { SURFACE_REFUSAL, internal } from "./grok-answer.ts";
+import type { Refused } from "./grok-answer.ts";
 import type { BinaryIdentity } from "./grok-folders.ts";
 import type { GrokCli } from "./grok-process.ts";
-import {
-  type EndedRun,
-  type Proof,
-  UNPROVEN,
-  afterPreflight,
-  afterRun,
-  keptBar,
-  permission,
-} from "./grok-proof.ts";
+import { UNPROVEN, afterPreflight, afterRun, keptBar, permission } from "./grok-proof.ts";
+import type { EndedRun, Proof } from "./grok-proof.ts";
 import { listingRun, trialOf } from "./grok-trial.ts";
 import { Slots, inSlot } from "./slots.ts";
 
@@ -139,8 +133,8 @@ export class GrokAccess {
 
   private async everySlot(
     queued: AbortSignal,
-    held: readonly Release[],
-  ): Promise<readonly Release[]> {
+    held: ReadonlyArray<Release>,
+  ): Promise<ReadonlyArray<Release>> {
     if (held.length === CAPACITY.xFetches) return held;
 
     const release = await this.slots.acquire(queued);

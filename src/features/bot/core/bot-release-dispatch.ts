@@ -1,4 +1,5 @@
-import { type SQL, and, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";

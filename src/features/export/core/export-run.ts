@@ -1,10 +1,13 @@
 import { and, eq } from "drizzle-orm";
 
-import { type ExportStatus, isShownFailure } from "../../../core/contract/export-contract.ts";
-import { type Database, rowWithHighestId } from "../../../core/kernel/database.ts";
+import { isShownFailure } from "../../../core/contract/export-contract.ts";
+import type { ExportStatus } from "../../../core/contract/export-contract.ts";
+import { rowWithHighestId } from "../../../core/kernel/database.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { closeRunJobs } from "../../../core/kernel/job-close.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { type ExportRow, exportRuns } from "../../../core/kernel/schema.ts";
+import { exportRuns } from "../../../core/kernel/schema.ts";
+import type { ExportRow } from "../../../core/kernel/schema.ts";
 import { removeExport } from "./export-cleanup.ts";
 import { exportRootName } from "./export-format.ts";
 import { endedExport } from "./export-job.ts";
@@ -36,8 +39,9 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
         parts: run.parts,
       };
     case "ready": {
-      if (run.finishedAt === null)
+      if (run.finishedAt === null) {
         throw new Error(`Export ${String(id)} is ready with no end time`);
+      }
 
       return {
         state: "ready",
@@ -90,7 +94,7 @@ export async function deleteExport(ports: JobPorts): Promise<DeletedExport> {
 }
 
 interface ReadyExport {
-  readonly keys: readonly string[];
+  readonly keys: ReadonlyArray<string>;
   readonly size: number;
   readonly filename: string;
 }

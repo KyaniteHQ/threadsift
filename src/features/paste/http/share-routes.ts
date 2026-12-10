@@ -2,13 +2,10 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { refreshedOf } from "../../../core/contract/fetch-results.ts";
 import { SaveItemRequestSchema } from "../../../core/contract/save-wire.ts";
-import {
-  SHARE_PATH,
-  type ShareArrival,
-  prefillOf,
-  shareAddress,
-} from "../../../core/contract/share-address.ts";
-import { type SharedContent, sharedContentOf } from "../../../core/contract/shared-link.ts";
+import { SHARE_PATH, prefillOf, shareAddress } from "../../../core/contract/share-address.ts";
+import type { ShareArrival } from "../../../core/contract/share-address.ts";
+import { sharedContentOf } from "../../../core/contract/shared-link.ts";
+import type { SharedContent } from "../../../core/contract/shared-link.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { pasteLink } from "../core/paste.ts";

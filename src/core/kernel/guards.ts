@@ -1,6 +1,8 @@
-import { type SQLWrapper, notExists, sql } from "drizzle-orm";
+import { notExists, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { type SQLiteTable, check, integer, sqliteTable } from "drizzle-orm/sqlite-core";
+import { check, integer, sqliteTable } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "./database.ts";
 
@@ -124,7 +126,7 @@ export function unlessRefused<Result>(run: () => Promise<Result>): Promise<Resul
   return answeringRefusal("write", run, null);
 }
 
-export function guardedWrites<Writes extends readonly BatchItem<"sqlite">[]>(
+export function guardedWrites<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
   db: Database,
   condition: Readonly<SQLWrapper>,
   writes: Writes,
@@ -135,7 +137,7 @@ export function guardedWrites<Writes extends readonly BatchItem<"sqlite">[]>(
 export async function guardedBatch(
   db: Database,
   condition: Readonly<SQLWrapper>,
-  writes: readonly BatchItem<"sqlite">[],
+  writes: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<boolean> {
   return (await unlessRefused(() => db.batch(guardedWrites(db, condition, writes)))) !== null;
 }
@@ -144,7 +146,7 @@ export function guardedWrite<Write extends BatchItem<"sqlite">>(
   db: Database,
   condition: Readonly<SQLWrapper>,
   write: Write,
-  rest: readonly BatchItem<"sqlite">[],
+  rest: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<Write["_"]["result"] | null> {
   return unlessRefused(async () => {
     const [, result] = await db.batch(guardedWrites(db, condition, [write, ...rest] as const));

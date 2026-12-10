@@ -1,8 +1,10 @@
-import { X_API_POST_MICROS, type XCheckFailure } from "../../../core/contract/x-api-contract.ts";
+import { X_API_POST_MICROS } from "../../../core/contract/x-api-contract.ts";
+import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { LOOKUP_IDS, lookedUp } from "./x-check-lookup.ts";
-import { type CheckPorts, wireOf } from "./x-check-ports.ts";
+import { wireOf } from "./x-check-ports.ts";
+import type { CheckPorts } from "./x-check-ports.ts";
 import { checkReleased, checkReserved, checkRoomOn } from "./x-check-spend.ts";
 
 export const LOOKUP_RESERVE_MS = 15_000;
@@ -10,20 +12,21 @@ export const LOOKUP_RESERVE_MS = 15_000;
 export type Chunked =
   | {
       readonly kind: "looked";
-      readonly chunk: readonly string[];
-      readonly absent: readonly string[];
+      readonly chunk: ReadonlyArray<string>;
+      readonly absent: ReadonlyArray<string>;
     }
   | { readonly kind: "failed"; readonly reason: XCheckFailure };
 
 export async function lookedChunk(
   ports: Readonly<CheckPorts>,
-  rest: readonly string[],
+  rest: ReadonlyArray<string>,
 ): Promise<Chunked> {
   const { db } = ports;
   const { auth, limits } = await loadXApi(ports);
 
-  if (auth.kind !== "token")
+  if (auth.kind !== "token") {
     return { kind: "failed", reason: auth.kind === "none" ? "not-configured" : "secret-missing" };
+  }
 
   const day = utcDayOf(Date.now());
   const room = await checkRoomOn(db, day, limits.checkLimitMicros);
@@ -33,8 +36,9 @@ export async function lookedChunk(
   if (
     chunk.length === 0 ||
     !(await checkReserved(db, day, reservedMicros, limits.checkLimitMicros))
-  )
+  ) {
     return { kind: "failed", reason: "over-limit" };
+  }
 
   const looked = await lookedUp(wireOf(ports, auth.token, LOOKUP_RESERVE_MS), chunk);
 

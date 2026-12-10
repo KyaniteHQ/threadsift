@@ -19,13 +19,13 @@ export function targetOfKey(key: string): HighlightTarget | null {
   return commentId.success ? { kind: "comment", commentId: commentId.data } : null;
 }
 
-export type SpanIndex = ReadonlyMap<string, readonly MarkSpan[]>;
+export type SpanIndex = ReadonlyMap<string, ReadonlyArray<MarkSpan>>;
 
-export const NO_SPANS: readonly MarkSpan[] = Object.freeze([]);
+export const NO_SPANS: ReadonlyArray<MarkSpan> = Object.freeze([]);
 
 export const NO_INDEX: SpanIndex = new Map();
 
-function sameSpans(a: readonly MarkSpan[], b: readonly MarkSpan[]): boolean {
+function sameSpans(a: ReadonlyArray<MarkSpan>, b: ReadonlyArray<MarkSpan>): boolean {
   return (
     a.length === b.length &&
     a.every((span, at) => {
@@ -36,8 +36,11 @@ function sameSpans(a: readonly MarkSpan[], b: readonly MarkSpan[]): boolean {
   );
 }
 
-export function indexSpans(items: readonly Highlight[], previous: Readonly<SpanIndex>): SpanIndex {
-  const grouped = new Map<string, MarkSpan[]>();
+export function indexSpans(
+  items: ReadonlyArray<Highlight>,
+  previous: Readonly<SpanIndex>,
+): SpanIndex {
+  const grouped = new Map<string, Array<MarkSpan>>();
 
   for (const item of items) {
     if (item.status !== "attached") continue;

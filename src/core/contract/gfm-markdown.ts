@@ -2,7 +2,7 @@ import remarkGfm from "remark-gfm";
 import type { Data, Plugin } from "unified";
 
 type TextConstructs = NonNullable<NonNullable<Data["micromarkExtensions"]>[number]["text"]>;
-type Construct = Exclude<NonNullable<TextConstructs[string]>, readonly unknown[]>;
+type Construct = Exclude<NonNullable<TextConstructs[string]>, ReadonlyArray<unknown>>;
 type Code = Parameters<Parameters<Construct["tokenize"]>[1]>[0];
 
 const DATA_RUN: Construct = {

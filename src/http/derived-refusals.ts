@@ -3,7 +3,8 @@ import type { H } from "hono/types";
 import { z } from "zod";
 
 import { ErrorResponseSchema } from "../core/contract/error-wire.ts";
-import { CSRF_FORM_TYPES, CSRF_SAFE_METHODS, type OriginCheck } from "./access-steps.ts";
+import { CSRF_FORM_TYPES, CSRF_SAFE_METHODS } from "./access-steps.ts";
+import type { OriginCheck } from "./access-steps.ts";
 import { originCheckOf, tooLargeOf, whoOf } from "./access.ts";
 import { codeList, jsonBody } from "./openapi.ts";
 
@@ -26,8 +27,8 @@ const PLAIN_PROPERTY_KEYS: ReadonlySet<string> = new Set(["type", "description"]
 
 const FAILING_PARAMS = new WeakMap<z.ZodType, boolean>();
 
-function handlersByRoute(app: OpenAPIHono): ReadonlyMap<string, readonly H[]> {
-  const grouped = new Map<string, H[]>();
+function handlersByRoute(app: OpenAPIHono): ReadonlyMap<string, ReadonlyArray<H>> {
+  const grouped = new Map<string, Array<H>>();
 
   for (const { method, path, handler } of app.routes) {
     const key = `${method} ${path}`;
@@ -64,8 +65,8 @@ const INPUT_SCHEMA = { io: "input", unrepresentable: "any" } as const;
 
 interface RouteInputs {
   readonly method: string;
-  readonly handlers: readonly H[];
-  readonly bodyTypes: readonly string[] | null;
+  readonly handlers: ReadonlyArray<H>;
+  readonly bodyTypes: ReadonlyArray<string> | null;
   readonly query: boolean;
   readonly params: boolean;
 }

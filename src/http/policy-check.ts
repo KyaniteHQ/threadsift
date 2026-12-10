@@ -13,7 +13,7 @@ function mismatch(method: string, who: string): string | null {
   return fits ? null : `${method} names the ${who} scope`;
 }
 
-function problemsOf(key: string, handlers: readonly H[]): string[] {
+function problemsOf(key: string, handlers: ReadonlyArray<H>): Array<string> {
   const [first] = handlers;
   const method = key.slice(0, key.indexOf(" "));
   const wrong = handlers.flatMap((handler) => mismatch(method, whoOf(handler) ?? "") ?? []);
@@ -26,9 +26,11 @@ function problemsOf(key: string, handlers: readonly H[]): string[] {
   ];
 }
 
-export function verifyPolicies(app: Readonly<{ routes: readonly Readonly<RouterRoute>[] }>): void {
+export function verifyPolicies(
+  app: Readonly<{ routes: ReadonlyArray<Readonly<RouterRoute>> }>,
+): void {
   const [ports, ...entries] = app.routes;
-  const groups = new Map<string, H[]>();
+  const groups = new Map<string, Array<H>>();
 
   for (const { method, path, handler } of entries) {
     if (holdsPorts(handler)) continue;

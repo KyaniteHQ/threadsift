@@ -1,4 +1,5 @@
-import { type Socket, createServer } from "node:net";
+import { createServer } from "node:net";
+import type { Socket } from "node:net";
 
 import { serve } from "@hono/node-server";
 import { z } from "zod";

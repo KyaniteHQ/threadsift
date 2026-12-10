@@ -11,7 +11,7 @@ import { SWEEP_TASK } from "../kernel/sweep-claim.ts";
 import { cleanFiles } from "./file-cleanup.ts";
 import { sweep } from "./sweep.ts";
 
-const DEMO_CHECKS: readonly ((ports: JobPorts) => Promise<void>)[] = [
+const DEMO_CHECKS: ReadonlyArray<(ports: JobPorts) => Promise<void>> = [
   (ports) => runXCheck(ports, Date.now()),
   (ports) => cleanFiles(ports),
 ];

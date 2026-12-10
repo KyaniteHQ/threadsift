@@ -108,7 +108,7 @@ describe("a Restore that gave up keeps its parts for Resume for 24 hours, measur
     const { files } = target.core;
     const deleteNow = files.delete.bind(files);
     const resumed = Promise.withResolvers<Awaited<ReturnType<typeof send>>>();
-    const deleting = t.mock.method(files, "delete", async (doomed: readonly string[]) => {
+    const deleting = t.mock.method(files, "delete", async (doomed: ReadonlyArray<string>) => {
       deleting.mock.restore();
       resumed.resolve(await send("POST", id, "/resume"));
       await deleteNow(doomed);

@@ -1,5 +1,6 @@
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
-import { type BotStep, type AiTaskRow, stepOf } from "../../../core/kernel/ai-task-state.ts";
+import { stepOf } from "../../../core/kernel/ai-task-state.ts";
+import type { BotStep, AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import { lostOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type {
@@ -12,7 +13,8 @@ import { holding } from "../../../core/kernel/job-rows.ts";
 import type { KindFace } from "./ai-kind-types.ts";
 import { chargedReport, latestTask, renewedCredential, timedOutTask } from "./bot-task-rows.ts";
 import { sendBotTask } from "./bot-task-send.ts";
-import { type BotTaskStart, ownerOf, startBotTask } from "./bot-task-start.ts";
+import { ownerOf, startBotTask } from "./bot-task-start.ts";
+import type { BotTaskStart } from "./bot-task-start.ts";
 import { newCallbackCredential } from "./callback-credential.ts";
 
 const FULL_CAP_DEFER_MS = 60_000;

@@ -38,7 +38,7 @@ export async function loadInChromium(folder: string, version: string, work: stri
     const problems = await Promise.all(
       PAGES.map(async ({ file, role, name }) => {
         const tab = await context.newPage();
-        const found: string[] = [];
+        const found: Array<string> = [];
 
         tab.on("pageerror", (error) => found.push(`${file} threw ${error.message}`));
         tab.on("requestfailed", (request) => found.push(`${file} could not load ${request.url()}`));

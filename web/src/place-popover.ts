@@ -23,15 +23,15 @@ function intersect(a: Box, b: Box): Box {
 }
 
 interface Placement {
-  readonly clipping: readonly Element[];
+  readonly clipping: ReadonlyArray<Element>;
   readonly bar: Element | null;
   readonly below: boolean;
   readonly gapAbove: number;
   readonly gapBelow: number;
 }
 
-function clipsOf(element: Element): Element[] {
-  const clipping: Element[] = [];
+function clipsOf(element: Element): Array<Element> {
+  const clipping: Array<Element> = [];
   let outermost: Element | null = null;
 
   for (let node = element.parentElement; node !== null; node = node.parentElement) {

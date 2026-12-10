@@ -3,16 +3,10 @@ import { after, before, describe, it } from "node:test";
 
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { Instance, type Json } from "./instance.ts";
-import {
-  type AgentToken,
-  type Agents,
-  MCP_URL,
-  bearer,
-  connectBoth,
-  createAgentToken,
-  mcpRequest,
-} from "./mcp-client.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
+import { MCP_URL, bearer, connectBoth, createAgentToken, mcpRequest } from "./mcp-client.ts";
+import type { AgentToken, Agents } from "./mcp-client.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
 
 const MALFORMED = ["", "Bearer", "Basic dXNlcjpwYXNz", "Bearer two words"];
@@ -124,9 +118,9 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
 describe("an agent token calls an /mcp tool only with the scope the tool needs", () => {
   let instance: Instance;
   let itemId: number;
-  const connected: Agents[] = [];
+  const connected: Array<Agents> = [];
 
-  const connect = async (scopes: readonly string[]) => {
+  const connect = async (scopes: ReadonlyArray<string>) => {
     const agents = await connectBoth(
       instance,
       await createAgentToken(instance, "mcp scopes", scopes),

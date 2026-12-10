@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
-import {
-  type MergeProposal,
-  type Proposal,
-  type ProposalPage,
-  ProposalPageSchema,
+import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
+import type {
+  MergeProposal,
+  Proposal,
+  ProposalPage,
 } from "../src/core/contract/proposal-contract.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance } from "./instance.ts";
@@ -32,7 +32,7 @@ const AFTER = " A long sentence that comes after the passage and fills the store
 const isMerge = (proposal: Readonly<Proposal>): proposal is MergeProposal =>
   proposal.kind === "tag-merge" || proposal.kind === "topic-merge";
 
-export const mergesOf = (page: Readonly<ProposalPage>): readonly MergeProposal[] =>
+export const mergesOf = (page: Readonly<ProposalPage>): ReadonlyArray<MergeProposal> =>
   page.proposals.filter(isMerge);
 
 export const textHolding = (passage: string): string => `${BEFORE}${passage}${AFTER}`;

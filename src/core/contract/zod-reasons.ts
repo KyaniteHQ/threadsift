@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-function alternativesAt(error: z.ZodError, index: number): readonly z.ZodError[] {
+function alternativesAt(error: z.ZodError, index: number): ReadonlyArray<z.ZodError> {
   const issue = error.issues[index];
 
   if (issue?.code !== "invalid_union") return [];
@@ -31,7 +31,7 @@ export function reasonsOf(error: z.ZodError): string {
 interface SchemaNode {
   readonly properties?: Readonly<Record<string, SchemaNode>> | undefined;
   readonly items?: SchemaNode | undefined;
-  readonly anyOf?: readonly SchemaNode[] | undefined;
+  readonly anyOf?: ReadonlyArray<SchemaNode> | undefined;
 }
 
 const SchemaNodeSchema: z.ZodType<SchemaNode> = z.lazy(() =>
@@ -42,7 +42,7 @@ const SchemaNodeSchema: z.ZodType<SchemaNode> = z.lazy(() =>
   }),
 );
 
-function namesIn(node: Readonly<SchemaNode>): readonly string[] {
+function namesIn(node: Readonly<SchemaNode>): ReadonlyArray<string> {
   const nested = [...Object.values(node.properties ?? {}), ...(node.anyOf ?? [])];
 
   if (node.items !== undefined) nested.push(node.items);
@@ -50,7 +50,7 @@ function namesIn(node: Readonly<SchemaNode>): readonly string[] {
   return Object.keys(node.properties ?? {}).concat(nested.flatMap((child) => namesIn(child)));
 }
 
-export function fieldNamesOf(...schemas: readonly z.ZodType[]): readonly string[] {
+export function fieldNamesOf(...schemas: ReadonlyArray<z.ZodType>): ReadonlyArray<string> {
   return schemas.flatMap((schema) =>
     namesIn(
       SchemaNodeSchema.parse(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" })),
@@ -58,13 +58,13 @@ export function fieldNamesOf(...schemas: readonly z.ZodType[]): readonly string[
   );
 }
 
-function shown(key: string, known: readonly string[]): string {
+function shown(key: string, known: ReadonlyArray<string>): string {
   if (/^\d+$/u.test(key)) return "#";
 
   return known.includes(key) ? key : "*";
 }
 
-export function issueCodesOf(error: z.ZodError, known: readonly string[]): string {
+export function issueCodesOf(error: z.ZodError, known: ReadonlyArray<string>): string {
   return error.issues
     .map((issue, index) => {
       const where = issue.path.map((key) => shown(String(key), known)).join(".");

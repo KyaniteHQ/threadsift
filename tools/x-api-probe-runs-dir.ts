@@ -32,7 +32,7 @@ function realFolderOf(path: string): string {
 }
 
 function nearestExisting(path: string) {
-  const rest: string[] = [];
+  const rest: Array<string> = [];
   let folder = path;
 
   while (!entryExists(folder)) {
@@ -49,38 +49,45 @@ function gitEnvironment(): NodeJS.ProcessEnv {
   };
 }
 
-function git(folder: string, args: readonly string[], input = "") {
+function git(folder: string, args: ReadonlyArray<string>, input = "") {
   const result = spawnSync("git", ["-C", folder, ...args], {
     encoding: "utf8",
     env: gitEnvironment(),
     input,
   });
 
-  if (result.error !== undefined)
+  if (result.error !== undefined) {
     throw new Refusal(
       `git could not run (${errnoCodeOf(result.error)}), so ${NAME} cannot be checked`,
     );
+  }
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-function refuseUnlessIgnored(folder: string, files: readonly string[]): void {
+function refuseUnlessIgnored(folder: string, files: ReadonlyArray<string>): void {
   const ignored = git(
     folder,
     ["check-ignore", "-z", "--stdin"],
     files.map((file) => `${file}\0`).join(""),
   );
 
-  if (ignored.status !== 0 && ignored.status !== 1)
+  if (ignored.status !== 0 && ignored.status !== 1) {
     throw new Refusal(`git could not tell whether ${NAME} is ignored`);
+  }
   const listed = new Set(ignored.stdout.split("\0").filter((path) => path !== ""));
 
-  if (files.some((file) => !listed.has(file)))
+  if (files.some((file) => !listed.has(file))) {
     throw new Refusal(
       `${NAME} is inside a git work tree and git does not ignore every file the run writes there; use the owner's private folder or a folder outside every checkout`,
     );
+  }
 }
 
-export function runFolderOf(raw: string, folderName: string, fileNames: readonly string[]): string {
+export function runFolderOf(
+  raw: string,
+  folderName: string,
+  fileNames: ReadonlyArray<string>,
+): string {
   if (!isAbsolute(raw)) throw new Refusal(`${NAME} must be an absolute path`);
   const { folder, rest } = nearestExisting(resolve(raw));
   const runFolder = join(folder, ...rest, folderName);
@@ -93,11 +100,12 @@ export function runFolderOf(raw: string, folderName: string, fileNames: readonly
   const [insideGitDir, insideWorkTree] = where.stdout.trim().split("\n");
 
   if (insideGitDir !== "false") throw new Refusal(`${NAME} is inside a .git folder`);
-  if (insideWorkTree === "true")
+  if (insideWorkTree === "true") {
     refuseUnlessIgnored(
       folder,
       fileNames.map((name) => join(runFolder, name)),
     );
+  }
   return runFolder;
 }
 
@@ -108,6 +116,7 @@ export async function createdRunFolder(runFolder: string): Promise<void> {
   } catch (error) {
     throw new Refusal(`${NAME} cannot hold the run folder (${errnoCodeOf(error)})`);
   }
-  if (realFolderOf(runFolder) !== runFolder)
+  if (realFolderOf(runFolder) !== runFolder) {
     throw new Refusal(`${NAME} resolved to another folder after the run folder was created`);
+  }
 }

@@ -2,7 +2,8 @@ import { useCallback, useLayoutEffect } from "react";
 
 import type { Proposal, ProposalPage } from "../../src/core/contract/proposal-contract.ts";
 import { useDemoMode } from "./database-context.ts";
-import { type Listing, ListPage } from "./ListPage.tsx";
+import { ListPage } from "./ListPage.tsx";
+import type { Listing } from "./ListPage.tsx";
 import { localDate } from "./log-date.ts";
 import { REJECT_SELECTOR } from "./proposal-dom.ts";
 import { ProposalRow } from "./ProposalRow.tsx";

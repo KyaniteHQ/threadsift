@@ -6,12 +6,11 @@ import {
   CARD_TITLES,
   digestFailureText,
   NOTICES,
-  type NoteKey,
-  type NoticeKey,
   failureTitleOf,
   noticeDetail,
   processingTitle,
 } from "./text.ts";
+import type { NoteKey, NoticeKey } from "./text.ts";
 import { waitText } from "./wait-text.ts";
 import { X_COPY_RESULT } from "./x-text.ts";
 
@@ -103,8 +102,9 @@ type SavedOutcome = "added" | "digested" | "refreshed" | "unchanged";
 type SavedAs = Readonly<{ known: boolean; refreshed: boolean }>;
 
 function savedOutcomeOf(item: Readonly<Item>, saved: Readonly<SavedAs>): SavedOutcome {
-  if (!saved.known)
+  if (!saved.known) {
     return item.digestTitle !== null && item.digestOutcome === "none" ? "digested" : "added";
+  }
 
   return saved.refreshed && item.fetch === "ok" ? "refreshed" : "unchanged";
 }
@@ -141,7 +141,7 @@ function digestNotice(item: Readonly<Item>): string | null {
   return item.digestOutcome === "failed" ? digestFailureText(item.digestTitle !== null) : null;
 }
 
-function notes(...lines: readonly (string | null)[]): string | null {
+function notes(...lines: ReadonlyArray<string | null>): string | null {
   return lines.filter(Boolean).join(" ") || null;
 }
 
@@ -217,7 +217,7 @@ function itemFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
   }
 }
 
-export function faceOf(shown: Readonly<Shown>, items: readonly Item[]): Face | null {
+export function faceOf(shown: Readonly<Shown>, items: ReadonlyArray<Item>): Face | null {
   if (shown.kind === "notice") {
     return {
       icon: "warn",

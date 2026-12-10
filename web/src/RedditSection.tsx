@@ -2,14 +2,16 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
 import { Alert } from "./Alert.tsx";
-import { LoadedSection, type SectionSpec } from "./LoadedSection.tsx";
+import { LoadedSection } from "./LoadedSection.tsx";
+import type { SectionSpec } from "./LoadedSection.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
 import { saveRedditSettings } from "./reddit-api.ts";
 import { REDDIT_TEXT } from "./reddit-text.ts";
 import { ArchiveFillContext, REDDIT_ACCOUNT_SECTION } from "./RedditAccountSection.tsx";
 import { SectionList } from "./SectionList.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
-import { type SectionEntry, linksOf } from "./settings-part.ts";
+import { linksOf } from "./settings-part.ts";
+import type { SectionEntry } from "./settings-part.ts";
 import { useSaveOnPick } from "./use-save-on-pick.ts";
 
 const saveArchiveFill = (archiveFill: boolean) => saveRedditSettings({ archiveFill });
@@ -79,7 +81,7 @@ interface RedditState {
   readonly picked: (view: RedditSettings) => void;
 }
 
-const REDDIT_ENTRIES: readonly SectionEntry<RedditState>[] = [
+const REDDIT_ENTRIES: ReadonlyArray<SectionEntry<RedditState>> = [
   {
     link: REDDIT_SECTION,
     draw: ({ loaded, picked }) => (

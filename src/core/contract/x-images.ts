@@ -36,7 +36,7 @@ export function isXProfileImage(address: string): boolean {
   return !address.includes("#") && underPath(address, PROFILE_PATH);
 }
 
-export function onlyXImages(addresses: readonly string[]): string[] {
+export function onlyXImages(addresses: ReadonlyArray<string>): Array<string> {
   return [...new Set(addresses.filter((address) => isXImageUrl(address)))].slice(
     0,
     ITEM_IMAGES_MAX,
@@ -47,7 +47,7 @@ export function isImageLine(line: string): boolean {
   return line.startsWith("![](<") && line.endsWith(">)") && isXImageUrl(line.slice(5, -2));
 }
 
-export function withImages(text: string, images: readonly string[]): string {
+export function withImages(text: string, images: ReadonlyArray<string>): string {
   return [
     ...(text.trim() === "" ? [] : [text]),
     ...images.map((address) => `![](<${address}>)`),
@@ -55,7 +55,7 @@ export function withImages(text: string, images: readonly string[]): string {
 }
 
 export function withoutPlaceholder<
-  Post extends Readonly<{ text: string; images: readonly string[] }>,
+  Post extends Readonly<{ text: string; images: ReadonlyArray<string> }>,
 >(post: Post): Post {
   return post.images.length > 0 && post.text.trim() === NO_TEXT ? { ...post, text: "" } : post;
 }

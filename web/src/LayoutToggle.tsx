@@ -1,6 +1,8 @@
-import { type ChangeEvent, useCallback, useId } from "react";
+import { useCallback, useId } from "react";
+import type { ChangeEvent } from "react";
 
-import { LAYOUT, type SettingKey, type Settings } from "../../design/system/settings-table.ts";
+import { LAYOUT } from "../../design/system/settings-table.ts";
+import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import { Icon } from "./Icon.tsx";
 import { useTooltipGroup } from "./use-tooltip-group.ts";
 

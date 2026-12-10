@@ -20,7 +20,8 @@ import { z } from "zod";
 import { RefusedUpdateSchema } from "../../core/contract/x-settings-contract.ts";
 import { bestEffort, errnoCodeOf, report, withCleanup } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-import { type BinaryIdentity, type FileStamp, sameFileIdentity } from "./grok-folders.ts";
+import { sameFileIdentity } from "./grok-folders.ts";
+import type { BinaryIdentity, FileStamp } from "./grok-folders.ts";
 
 export const ATTEMPT_MS = 30 * 60_000;
 const STALE_MS = ATTEMPT_MS + 5 * 60_000;
@@ -270,8 +271,9 @@ export async function swapped({
 }>): Promise<Swap> {
   const sameTarget = (await realpath(binary).catch(() => null)) === target;
 
-  if (!sameTarget || !sameFileIdentity(proved, await fingerprintOf(candidate), "inode", "sha256"))
+  if (!sameTarget || !sameFileIdentity(proved, await fingerprintOf(candidate), "inode", "sha256")) {
     return { kind: "changed" };
+  }
 
   await rename(candidate, target);
 

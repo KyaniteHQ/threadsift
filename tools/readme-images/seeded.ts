@@ -1,8 +1,10 @@
 import { keepHighlights } from "./capture.ts";
-import { type Instance, startInstance } from "./instance.ts";
+import { startInstance } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 import type { Resources } from "./resources.ts";
 import type { Rig } from "./rig.ts";
-import { type Ids, seedLibrary } from "./seed.ts";
+import { seedLibrary } from "./seed.ts";
+import type { Ids } from "./seed.ts";
 import { startStubProvider } from "./stub-provider.ts";
 
 export interface Seeded {

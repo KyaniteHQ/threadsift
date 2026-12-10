@@ -12,7 +12,8 @@ import {
   usd,
   withinCaps,
 } from "./x-api-probe-cost.ts";
-import { type Config, configOf } from "./x-api-probe-input.ts";
+import { configOf } from "./x-api-probe-input.ts";
+import type { Config } from "./x-api-probe-input.ts";
 import {
   BALANCE_SETTLE_MS,
   PLAN_FILE,
@@ -22,16 +23,11 @@ import {
   worstOf,
 } from "./x-api-probe-plan.ts";
 import type { PlannedRequest } from "./x-api-probe-plan.ts";
-import {
-  type Ending,
-  type RunState,
-  type Sent,
-  balanceAt,
-  printPlan,
-  summaryOf,
-} from "./x-api-probe-report.ts";
+import { balanceAt, printPlan, summaryOf } from "./x-api-probe-report.ts";
+import type { Ending, RunState, Sent } from "./x-api-probe-report.ts";
 import { createdRunFolder } from "./x-api-probe-runs-dir.ts";
-import { type Run, step, writeRecord } from "./x-api-probe-step.ts";
+import { step, writeRecord } from "./x-api-probe-step.ts";
+import type { Run } from "./x-api-probe-step.ts";
 import { usageFailureRuleOf } from "./x-api-probe-usage-rule.ts";
 
 const MIDNIGHT_MARGIN_MS = 15 * 60_000;
@@ -43,13 +39,15 @@ type Next = { readonly kind: "go" } | { readonly kind: "stop" | "end"; readonly 
 function openingNext(config: Config, sent: Sent): Next {
   const need = costOf(worstOf(config.plan));
 
-  if (sent.balanceMicros === null)
+  if (sent.balanceMicros === null) {
     return { kind: "end", ending: { kind: "balance-unread", label: sent.request.label } };
-  if (sent.balanceMicros < need)
+  }
+  if (sent.balanceMicros < need) {
     return {
       kind: "end",
       ending: { kind: "low-balance", balanceUsd: usd(sent.balanceMicros), needUsd: usd(need) },
     };
+  }
   return { kind: "go" };
 }
 
@@ -74,12 +72,14 @@ function nextOf(
 ): Next {
   const { label, role, worst } = sent.request;
 
-  if (outcome.kind === "no-answer")
+  if (outcome.kind === "no-answer") {
     return { kind: "end", ending: { kind: "no-answer", label, errorClass: outcome.errorClass } };
+  }
   const { status } = outcome;
 
-  if (endsRunOn(sent.request, status))
+  if (endsRunOn(sent.request, status)) {
     return { kind: "end", ending: { kind: "answer", label, status } };
+  }
   switch (role) {
     case "opening-balance":
       return openingNext(config, sent);
@@ -88,9 +88,10 @@ function nextOf(
         ? { kind: "stop", ending: { kind: "balance-unread", label } }
         : { kind: "go" };
     case "lookup":
-      if (sent.reading?.kind !== "counted")
+      if (sent.reading?.kind !== "counted") {
         return { kind: "stop", ending: { kind: "uncountable", label } };
-      if (exceedsPlan(sent.reading.counts, worst))
+      }
+      if (exceedsPlan(sent.reading.counts, worst)) {
         return {
           kind: "stop",
           ending: {
@@ -100,6 +101,7 @@ function nextOf(
             planned: billedOf(worst),
           },
         };
+      }
       return { kind: "go" };
     case "usage":
     case "closing-balance":
@@ -141,7 +143,7 @@ function overCap(config: Config, state: RunState): Ending | null {
 async function runPlan(run: Run): Promise<RunState> {
   const { plan, caps } = run.config;
   const closing = plan.find((request) => request.role === "closing-balance");
-  const sent: Sent[] = [];
+  const sent: Array<Sent> = [];
   let stop: Ending | null = null;
 
   for (const [index, request] of plan.entries()) {
@@ -181,8 +183,9 @@ async function runPlan(run: Run): Promise<RunState> {
 function minutesToMidnight(config: Config, now: number): number | null {
   const left = DAY_MS - (now % DAY_MS);
 
-  if (!config.plan.some((request) => request.role === "app-read") || left >= MIDNIGHT_MARGIN_MS)
+  if (!config.plan.some((request) => request.role === "app-read") || left >= MIDNIGHT_MARGIN_MS) {
     return null;
+  }
   return Math.floor(left / 60_000);
 }
 
@@ -227,8 +230,9 @@ async function dryRun(config: Config): Promise<number> {
   const appRead = config.plan.find((request) => request.role === "app-read");
 
   process.stdout.write(`${probe}: dry run, the worst case fits the caps, no request sent to X\n`);
-  if (appRead !== undefined && (probe === "S4" || probe === "S5"))
+  if (appRead !== undefined && (probe === "S4" || probe === "S5")) {
     process.stdout.write(`${await dryAppRun(probe, appRead.path)}\n`);
+  }
   return 0;
 }
 
@@ -244,10 +248,11 @@ function main(): Promise<number> {
   printPlan(config);
   const worst = worstOf(config.plan);
 
-  if (!withinCaps(worst, config.caps))
+  if (!withinCaps(worst, config.caps)) {
     throw new Refusal(
       `the worst case of ${config.input.probe} is ${usd(costOf(worst))} USD and ${billedPostsOf(worst)} posts, above the caps; raise them to at least that, up to the ceiling`,
     );
+  }
   switch (config.mode.kind) {
     case "dry":
       return dryRun(config);

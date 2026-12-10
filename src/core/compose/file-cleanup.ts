@@ -17,19 +17,22 @@ function named() {
   return sql`exists (select 1 from ${NAMED_FILES} as named where named.key = listed.value)`;
 }
 
-function listed(db: Database, keys: readonly string[]) {
+function listed(db: Database, keys: ReadonlyArray<string>) {
   return db
     .select({ key: sql<string>`listed.value` })
     .from(sql`json_each(${JSON.stringify(keys)}) as listed`);
 }
 
-async function namedKeys(db: Database, keys: readonly string[]): Promise<ReadonlySet<string>> {
+async function namedKeys(db: Database, keys: ReadonlyArray<string>): Promise<ReadonlySet<string>> {
   const rows = await listed(db, keys).where(named());
 
   return new Set(rows.map(({ key }) => key));
 }
 
-async function protectedKeys(db: Database, keys: readonly string[]): Promise<ReadonlySet<string>> {
+async function protectedKeys(
+  db: Database,
+  keys: ReadonlyArray<string>,
+): Promise<ReadonlySet<string>> {
   const claimed = exists(
     db
       .select({ one: sql`1` })
@@ -53,7 +56,7 @@ async function protectedKeys(db: Database, keys: readonly string[]): Promise<Rea
 async function deleteUnclaimed(
   db: Database,
   files: FileStore,
-  stray: readonly string[],
+  stray: ReadonlyArray<string>,
 ): Promise<void> {
   if (await restoreHoldsLibrary(db)) return;
 
@@ -85,8 +88,9 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
 
 export async function deleteQuietly(
   ports: JobPorts,
-  keys: readonly string[],
-  doomed: (keys: readonly string[]) => Promise<readonly string[]> = (all) => Promise.resolve(all),
+  keys: ReadonlyArray<string>,
+  doomed: (keys: ReadonlyArray<string>) => Promise<ReadonlyArray<string>> = (all) =>
+    Promise.resolve(all),
 ): Promise<void> {
   if (keys.length === 0) return;
 
@@ -99,8 +103,8 @@ export async function deleteQuietly(
 
 export async function unnamed(
   ports: JobPorts,
-  keys: readonly string[],
-): Promise<readonly string[]> {
+  keys: ReadonlyArray<string>,
+): Promise<ReadonlyArray<string>> {
   const held = await namedKeys(ports.db, keys);
 
   return keys.filter((key) => !held.has(key));

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { call, git, remoteBranch } from "./release-git.ts";
-import { ReleaseError, format, tagOf, type Version } from "./release-versions.ts";
+import { ReleaseError, format, tagOf } from "./release-versions.ts";
+import type { Version } from "./release-versions.ts";
 
 interface Edit {
   readonly path: string;
@@ -13,8 +14,8 @@ interface Edit {
 
 export interface ReleasePlan {
   readonly version: Version;
-  readonly lines: readonly string[];
-  readonly edits: readonly Edit[];
+  readonly lines: ReadonlyArray<string>;
+  readonly edits: ReadonlyArray<Edit>;
   readonly notes: string;
 }
 

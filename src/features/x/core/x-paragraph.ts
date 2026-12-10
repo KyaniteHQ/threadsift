@@ -53,8 +53,9 @@ function itemOf(node: Readonly<ParagraphNode>): Item | null {
 
   if (MEDIA_DISPLAY.test(display)) return { kind: "media", display, href };
 
-  if (WEB_DISPLAY.test(display))
+  if (WEB_DISPLAY.test(display)) {
     return { kind: "link", display, href: href === "" ? display : href };
+  }
 
   return { kind: "text", text: display };
 }
@@ -70,8 +71,8 @@ function followsDroppedBreak(node: Readonly<ParagraphNode>, previous: Item | und
 
 function itemsOf(
   paragraph: Readonly<{ childNodes: Readonly<Iterable<Readonly<ParagraphNode>>> }>,
-): Item[] | null {
-  const items: Item[] = [];
+): Array<Item> | null {
+  const items: Array<Item> = [];
 
   for (const node of paragraph.childNodes) {
     const item = itemOf(node);
@@ -92,7 +93,7 @@ const FLATTENED: Readonly<Record<Item["kind"], (item: Readonly<Item>) => string>
   media: () => "",
 };
 
-function flat(items: readonly Item[]): string {
+function flat(items: ReadonlyArray<Item>): string {
   return squashed(items.map((item) => FLATTENED[item.kind](item)).join(""));
 }
 
@@ -113,7 +114,9 @@ function weightedLength(text: string): number {
   return length;
 }
 
-function cutOf(items: readonly Item[]): { readonly head: string; readonly links: number } | null {
+function cutOf(
+  items: ReadonlyArray<Item>,
+): { readonly head: string; readonly links: number } | null {
   const marker = items.findLastIndex(
     (item) => item.kind === "text" && item.text.trimEnd().endsWith(ELLIPSIS),
   );
@@ -137,7 +140,7 @@ function cutOf(items: readonly Item[]): { readonly head: string; readonly links:
   return afterwards && weightedLength(text) >= MIN_CUT_HEAD ? { head: text, links } : null;
 }
 
-function anchorsOf(items: readonly Item[], kind: "link" | "media"): readonly Anchor[] {
+function anchorsOf(items: ReadonlyArray<Item>, kind: "link" | "media"): ReadonlyArray<Anchor> {
   return items.flatMap((item) =>
     item.kind === kind ? [{ href: item.href, display: item.display }] : [],
   );

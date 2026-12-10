@@ -1,12 +1,5 @@
-import {
-  type FocusEvent,
-  type PointerEvent,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useReducer,
-  useRef,
-} from "react";
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef } from "react";
+import type { FocusEvent, PointerEvent } from "react";
 
 type Source = "hover" | "focus";
 

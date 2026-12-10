@@ -45,7 +45,7 @@ const coreMessages = (source: string) => [
   ),
 ];
 
-const enabledRules = (sets: readonly (object | undefined)[]) =>
+const enabledRules = (sets: ReadonlyArray<object | undefined>) =>
   [
     ...new Set(
       sets.flatMap((rules) =>
@@ -56,14 +56,14 @@ const enabledRules = (sets: readonly (object | undefined)[]) =>
     ),
   ].toSorted((left, right) => left.localeCompare(right));
 
-type Found = readonly Readonly<{ rule: string; line: number; message: string }>[];
+type Found = ReadonlyArray<Readonly<{ rule: string; line: number; message: string }>>;
 
 type FixturePath = keyof typeof FIXTURES;
 
 describe("the custom oxlint rules refuse what the lint and format architecture says and pass what it allows", () => {
   let repository = "";
   let scratch: ReturnType<typeof mkdtempDisposableSync>;
-  const found = new Map<string, Found[number][]>();
+  const found = new Map<string, Array<Found[number]>>();
 
   const at = (path: FixturePath): Found => {
     return found.get(path) ?? [];

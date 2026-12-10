@@ -1,6 +1,7 @@
 import { asc, gt } from "drizzle-orm";
 
-import { EXPORT_SLICE_BYTES, type PartialItem } from "../../../core/contract/export-contract.ts";
+import { EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
+import type { PartialItem } from "../../../core/contract/export-contract.ts";
 import { itemFileKey } from "../../../core/contract/file-keys.ts";
 import { readExactly } from "../../../core/kernel/capped.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
@@ -28,12 +29,12 @@ interface Place {
 
 type Reading =
   | { readonly kind: "missing"; readonly key: string }
-  | { readonly kind: "read"; readonly files: readonly ZipFile[] };
+  | { readonly kind: "read"; readonly files: ReadonlyArray<ZipFile> };
 
 async function readEach(
   files: Pick<FileStore, "get">,
-  pending: readonly StoredFile[],
-  read: readonly ZipFile[],
+  pending: ReadonlyArray<StoredFile>,
+  read: ReadonlyArray<ZipFile>,
 ): Promise<Reading> {
   const [next, ...rest] = pending;
 
@@ -48,9 +49,9 @@ async function readEach(
 }
 
 interface Chosen {
-  readonly head: readonly ZipFile[];
-  readonly stored: readonly StoredFile[];
-  readonly written: readonly string[] | null;
+  readonly head: ReadonlyArray<ZipFile>;
+  readonly stored: ReadonlyArray<StoredFile>;
+  readonly written: ReadonlyArray<string> | null;
 }
 
 function noteFile(note: ItemFilePlan["note"]): ZipFile {
@@ -70,7 +71,7 @@ function headOf({ note, postText }: Readonly<ItemFilePlan>, resume: PartialItem 
   return resume === null ? [noteFile(note), ...post] : post;
 }
 
-function fitting(sizes: readonly number[], used: number): number {
+function fitting(sizes: ReadonlyArray<number>, used: number): number {
   let total = used;
 
   const refused = sizes.findIndex((size) => {
@@ -111,8 +112,8 @@ type Gathered =
   | { readonly kind: "missing"; readonly key: string }
   | {
       readonly kind: "ready";
-      readonly files: readonly ZipFile[];
-      readonly written: readonly string[] | null;
+      readonly files: ReadonlyArray<ZipFile>;
+      readonly written: ReadonlyArray<string> | null;
     };
 
 async function gather(
@@ -150,7 +151,7 @@ async function itemEntries(
 }
 
 interface TakenItems {
-  readonly files: readonly ZipFile[];
+  readonly files: ReadonlyArray<ZipFile>;
   readonly count: number;
   readonly last: number;
   readonly partial: PartialItem | null;
@@ -167,7 +168,7 @@ interface Taker {
 async function takeEach(
   ports: Readonly<ItemPorts>,
   taker: Readonly<Taker>,
-  pending: readonly number[],
+  pending: ReadonlyArray<number>,
   taking: Readonly<TakenItems>,
 ): Promise<TakenItems> {
   const [id, ...rest] = pending;

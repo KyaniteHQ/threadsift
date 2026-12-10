@@ -4,7 +4,8 @@ import { unified } from "unified";
 import { z } from "zod";
 
 import { GFM_PLUGINS } from "./gfm-markdown.ts";
-import { type GeneratedProperties, isGenerated } from "./projection-markers.ts";
+import { isGenerated } from "./projection-markers.ts";
+import type { GeneratedProperties } from "./projection-markers.ts";
 import { pictureText } from "./reader-url.ts";
 
 interface HastProperties extends GeneratedProperties {
@@ -20,7 +21,7 @@ export interface HastNode {
   readonly value?: string;
   readonly tagName?: string;
   readonly properties?: HastProperties;
-  readonly children?: readonly HastNode[];
+  readonly children?: ReadonlyArray<HastNode>;
 }
 
 interface Cell {
@@ -52,7 +53,7 @@ interface Run {
 
 interface Projection {
   readonly text: string;
-  readonly pieces: readonly Piece[];
+  readonly pieces: ReadonlyArray<Piece>;
 }
 
 const PROCESSOR = unified()
@@ -88,8 +89,8 @@ const BREAK: Cell = { char: "\n", node: null, index: 0 };
 
 const TAB: Cell = { char: "\t", node: null, index: 0 };
 
-function cellsOf(node: HastNode, value: string): Cell[] {
-  const cells: Cell[] = [];
+function cellsOf(node: HastNode, value: string): Array<Cell> {
+  const cells: Array<Cell> = [];
   let index = 0;
 
   for (const char of value) {
@@ -100,8 +101,8 @@ function cellsOf(node: HastNode, value: string): Cell[] {
   return cells;
 }
 
-function collapse(run: readonly (Chunk | null)[]): Cell[] {
-  const cells: Cell[] = [];
+function collapse(run: ReadonlyArray<Chunk | null>): Array<Cell> {
+  const cells: Array<Cell> = [];
   let atLineStart = true;
   let gap: Cell | null = null;
 
@@ -139,8 +140,8 @@ function collapse(run: readonly (Chunk | null)[]): Cell[] {
   return first === -1 ? [] : cells.slice(first, cells.findLastIndex((cell) => cell !== BREAK) + 1);
 }
 
-function joined(parts: readonly (readonly Cell[])[], separator: Cell): Cell[] {
-  const cells: Cell[] = [];
+function joined(parts: ReadonlyArray<ReadonlyArray<Cell>>, separator: Cell): Array<Cell> {
+  const cells: Array<Cell> = [];
 
   parts.forEach((part, at) => {
     if (at > 0) cells.push(separator);
@@ -151,7 +152,7 @@ function joined(parts: readonly (readonly Cell[])[], separator: Cell): Cell[] {
   return cells;
 }
 
-function codeCells(node: Readonly<HastNode>): Cell[] {
+function codeCells(node: Readonly<HastNode>): Array<Cell> {
   return node.type === "text" || node.type === "raw"
     ? cellsOf(node, node.value ?? "")
     : (node.children ?? []).flatMap((child) => codeCells(child));
@@ -161,7 +162,7 @@ export function imageText({ properties }: Readonly<HastNode>): string {
   return pictureText(TEXT.parse(properties?.alt), TEXT.parse(properties?.src));
 }
 
-function rowsOf(node: Readonly<HastNode>): HastNode[] {
+function rowsOf(node: Readonly<HastNode>): Array<HastNode> {
   return (node.children ?? []).flatMap((child) => {
     if (child.tagName === "tr") return [child];
 
@@ -170,10 +171,10 @@ function rowsOf(node: Readonly<HastNode>): HastNode[] {
 }
 
 class Projector {
-  private readonly blocks: Cell[][] = [];
-  private readonly run: (Chunk | null)[] = [];
+  private readonly blocks: Array<Array<Cell>> = [];
+  private readonly run: Array<Chunk | null> = [];
 
-  public cells(): Cell[] {
+  public cells(): Array<Cell> {
     this.flush();
 
     return joined(this.blocks, BREAK);
@@ -197,7 +198,7 @@ class Projector {
     if (cells.length > 0) this.blocks.push(cells);
   }
 
-  private cell(cell: Readonly<HastNode>): Cell[] {
+  private cell(cell: Readonly<HastNode>): Array<Cell> {
     const inner = new Projector();
     inner.children(cell);
 
@@ -243,8 +244,8 @@ class Projector {
   }
 }
 
-function piecesOf(cells: readonly Cell[]): Piece[] {
-  const pieces: Run[] = [];
+function piecesOf(cells: ReadonlyArray<Cell>): Array<Piece> {
+  const pieces: Array<Run> = [];
   let last: Run | undefined;
 
   cells.forEach(({ char, node, index }, at) => {
@@ -262,11 +263,11 @@ function piecesOf(cells: readonly Cell[]): Piece[] {
   return pieces;
 }
 
-function textOf(cells: readonly Cell[]): string {
+function textOf(cells: ReadonlyArray<Cell>): string {
   return cells.map(({ char }) => char).join("");
 }
 
-function cellsIn(root: Readonly<HastNode>): Cell[] {
+function cellsIn(root: Readonly<HastNode>): Array<Cell> {
   const projector = new Projector();
 
   projector.visit(root);
@@ -284,7 +285,7 @@ export function projectText(markdown: string): string {
   return textOf(cellsIn(PROCESSOR.runSync(PROCESSOR.parse(markdown))));
 }
 
-const CJK_SCRIPTS = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}";
+const CJK_SCRIPTS = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}`;
 
 const WORDS = new RegExp(`[${CJK_SCRIPTS}]|[^\\s${CJK_SCRIPTS}]+`, "gu");
 

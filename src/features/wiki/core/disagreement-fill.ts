@@ -7,10 +7,10 @@ type DecidedPair = readonly [number, number];
 interface HeldTopic {
   readonly topic: Readonly<SentTopic>;
   readonly topicJson: string;
-  readonly pairsJson: readonly string[];
+  readonly pairsJson: ReadonlyArray<string>;
 }
 
-export type DisagreementFill = readonly Readonly<HeldTopic>[];
+export type DisagreementFill = ReadonlyArray<Readonly<HeldTopic>>;
 
 const MIN_ITEMS = 2;
 
@@ -23,7 +23,7 @@ export const EMPTY_FILL: DisagreementFill = [];
 function decidedOf(
   topic: Readonly<SentTopic>,
   decided: Readonly<ReadonlySet<string>>,
-): DecidedPair[] {
+): Array<DecidedPair> {
   return topic.items.flatMap((first, index) =>
     topic.items
       .slice(index + 1)
@@ -55,7 +55,7 @@ export function disagreementInput(fill: DisagreementFill): string {
   return `{"topics":[${topics}],"decided":[${pairs}]}`;
 }
 
-export function sentOf(fill: DisagreementFill): readonly Readonly<SentTopic>[] {
+export function sentOf(fill: DisagreementFill): ReadonlyArray<Readonly<SentTopic>> {
   return fill.map(({ topic }) => topic);
 }
 
@@ -75,7 +75,7 @@ function withFirstFitting(
 
 export function extendFill(
   fill: DisagreementFill,
-  topics: readonly Readonly<SentTopic>[],
+  topics: ReadonlyArray<Readonly<SentTopic>>,
   decided: Readonly<ReadonlySet<string>>,
 ): DisagreementFill {
   let held = fill;

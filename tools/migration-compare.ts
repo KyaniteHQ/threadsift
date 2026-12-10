@@ -17,7 +17,7 @@ function quoted(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
-function names(sqlite: DatabaseSync, query: string): readonly string[] {
+function names(sqlite: DatabaseSync, query: string): ReadonlyArray<string> {
   return sqlite
     .prepare(query)
     .all()
@@ -39,7 +39,7 @@ function objectsOf(sqlite: DatabaseSync, schema: string): Record<string, string>
   return Object.fromEntries(rows.map(({ name, sql }) => [name, sql]));
 }
 
-function tablesOf(sqlite: DatabaseSync, schema: string): readonly string[] {
+function tablesOf(sqlite: DatabaseSync, schema: string): ReadonlyArray<string> {
   return names(
     sqlite,
     `select name from ${schema}.sqlite_master where type = 'table' and name not like 'sqlite_%' and name <> '${LEDGER}' order by name`,
@@ -55,7 +55,7 @@ function hasTable(sqlite: DatabaseSync, schema: string, table: string): boolean 
   );
 }
 
-function ledgerOf(sqlite: DatabaseSync, schema: string): readonly string[] {
+function ledgerOf(sqlite: DatabaseSync, schema: string): ReadonlyArray<string> {
   return hasTable(sqlite, schema, LEDGER)
     ? names(sqlite, `select name from ${schema}.${LEDGER} order by name`)
     : [];
@@ -74,11 +74,11 @@ function sequencesOf(sqlite: DatabaseSync, schema: string): string {
     .join(", ");
 }
 
-function columnsOf(sqlite: DatabaseSync, schema: string, table: string): readonly string[] {
+function columnsOf(sqlite: DatabaseSync, schema: string, table: string): ReadonlyArray<string> {
   return names(sqlite, `select name from pragma_table_info('${table}', '${schema}')`);
 }
 
-function schemaChanges(sqlite: DatabaseSync): readonly string[] {
+function schemaChanges(sqlite: DatabaseSync): ReadonlyArray<string> {
   const was = objectsOf(sqlite, "was");
   const now = objectsOf(sqlite, "main");
 
@@ -130,7 +130,7 @@ function tableChange(sqlite: DatabaseSync, table: string): string | null {
   ].join("; ");
 }
 
-function tableChanges(sqlite: DatabaseSync): readonly string[] {
+function tableChanges(sqlite: DatabaseSync): ReadonlyArray<string> {
   const tables = [...new Set([...tablesOf(sqlite, "was"), ...tablesOf(sqlite, "main")])].toSorted();
   const changes = tables.flatMap((table) => tableChange(sqlite, table) ?? []);
 
@@ -153,7 +153,7 @@ function compared<Result>(
   }
 }
 
-export function migrationLines(copy: string, original: string): readonly string[] {
+export function migrationLines(copy: string, original: string): ReadonlyArray<string> {
   return compared(copy, original, (sqlite) => {
     const before = ledgerOf(sqlite, "was");
     const pending = ledgerOf(sqlite, "main").filter((name) => !before.includes(name));
@@ -188,7 +188,11 @@ function runInTransaction(file: string, rollback: string): void {
   }
 }
 
-export function rolledBack(copy: string, original: string, rollback: string): readonly string[] {
+export function rolledBack(
+  copy: string,
+  original: string,
+  rollback: string,
+): ReadonlyArray<string> {
   runInTransaction(copy, rollback);
 
   return compared(copy, original, (sqlite) => {

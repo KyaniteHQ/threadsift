@@ -1,13 +1,14 @@
 import { parseStoredKey, storeKeyText, storePrefixText } from "../../core/contract/file-keys.ts";
 import { batchesOf } from "../../core/kernel/batches.ts";
-import { type FilePage, type FileStore, checkedFileStore } from "../../core/kernel/file-store.ts";
+import { checkedFileStore } from "../../core/kernel/file-store.ts";
+import type { FilePage, FileStore } from "../../core/kernel/file-store.ts";
 
 interface BucketObject {
   readonly key: string;
 }
 
 interface BucketListing {
-  readonly objects: readonly BucketObject[];
+  readonly objects: ReadonlyArray<BucketObject>;
   readonly truncated: boolean;
   readonly cursor?: string;
 }
@@ -21,7 +22,7 @@ interface ListOptions {
 export interface FilesBucket {
   readonly get: (key: string) => Promise<Readonly<{ body: ReadableStream<Uint8Array> }> | null>;
   readonly put: (key: string, value: Uint8Array) => Promise<BucketObject | null>;
-  readonly delete: (keys: readonly string[]) => Promise<void>;
+  readonly delete: (keys: ReadonlyArray<string>) => Promise<void>;
   readonly list: (options: Readonly<ListOptions>) => Promise<BucketListing>;
 }
 

@@ -1,4 +1,5 @@
-import { type Browser, browser } from "wxt/browser";
+import { browser } from "wxt/browser";
+import type { Browser } from "wxt/browser";
 
 import { WORKER_WORKING } from "../../src/core/contract/reddit-relay-contract.ts";
 import { changeSettings } from "./change.ts";
@@ -15,13 +16,8 @@ import {
 } from "./ports.ts";
 import { answerReddit, connectReddit } from "./reddit-account.ts";
 import { serveSave } from "./save-port.ts";
-import {
-  type ChangeAnswer,
-  type ConfigView,
-  type RedditAnswer,
-  RedditRequestSchema,
-  SettingsRequestSchema,
-} from "./state.ts";
+import { RedditRequestSchema, SettingsRequestSchema } from "./state.ts";
+import type { ChangeAnswer, ConfigView, RedditAnswer } from "./state.ts";
 
 type Answer = ConfigView | ChangeAnswer | RedditAnswer;
 

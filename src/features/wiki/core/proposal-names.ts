@@ -19,12 +19,14 @@ type Base = Readonly<{ id: number; name: string; items: number }>;
 export interface SentNames<Subject extends SentSubject> {
   readonly of: (
     db: Database,
-    ids: readonly number[],
-  ) => Promise<ReadonlyMap<number, readonly string[]>>;
-  readonly subject: (base: Base, names: readonly string[]) => Subject;
+    ids: ReadonlyArray<number>,
+  ) => Promise<ReadonlyMap<number, ReadonlyArray<string>>>;
+  readonly subject: (base: Base, names: ReadonlyArray<string>) => Subject;
 }
 
-function mostUsed(rows: readonly Readonly<NameRow>[]): ReadonlyMap<number, readonly string[]> {
+function mostUsed(
+  rows: ReadonlyArray<Readonly<NameRow>>,
+): ReadonlyMap<number, ReadonlyArray<string>> {
   const byOwner = Map.groupBy(rows, ({ owner }) => owner);
 
   return new Map(

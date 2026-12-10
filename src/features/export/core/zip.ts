@@ -25,7 +25,7 @@ const VERSION_ZIP64 = 45;
 
 const UNIX_HOST = 3;
 
-const REGULAR_FILE_MODE = 0o100_644;
+const REGULAR_FILE_MODE = 0o10_0644;
 
 export const LOCAL_HEADER_BYTES = 30;
 
@@ -135,11 +135,11 @@ function centralRecord(
 }
 
 export function packFiles(
-  files: readonly ZipFile[],
+  files: ReadonlyArray<ZipFile>,
   { offset, dos }: Readonly<{ offset: number; dos: DosTime }>,
 ): PackedFiles {
-  const data: Uint8Array[] = [];
-  const directory: Uint8Array[] = [];
+  const data: Array<Uint8Array> = [];
+  const directory: Array<Uint8Array> = [];
   let position = offset;
 
   for (const { name, bytes } of files) {

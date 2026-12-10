@@ -4,18 +4,16 @@ import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
-  type Around,
-  type Existing,
-  type Paste,
-  type Saved,
   guardedItemWrite,
   itemAt,
   knownItem,
   queuedRows,
   writeQueued,
 } from "../../item/core/item-rows.ts";
+import type { Around, Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
-import { type ContentPolicy, withoutContent } from "./thread-requirements.ts";
+import { withoutContent } from "./thread-requirements.ts";
+import type { ContentPolicy } from "./thread-requirements.ts";
 import { holdsNoItem } from "./unresolved-save.ts";
 
 export type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";

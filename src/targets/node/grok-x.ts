@@ -1,21 +1,18 @@
 import type { XFetch, XFetcher, XFetcherStatus } from "../../core/kernel/x-fetcher-port.ts";
 import { findBinary } from "./cli-process.ts";
 import { GrokAccess } from "./grok-access.ts";
-import {
-  type Outcome,
-  SURFACE_UNCONFIRMED,
-  internal,
-  logged,
-  outcomeOf,
-  refused,
-} from "./grok-answer.ts";
+import { SURFACE_UNCONFIRMED, internal, logged, outcomeOf, refused } from "./grok-answer.ts";
+import type { Outcome } from "./grok-answer.ts";
 import { runChecked } from "./grok-checked-run.ts";
-import { type BinaryIdentity, authFileOf, identityOf, inRunFolders } from "./grok-folders.ts";
-import { type GrokCli, grokCli } from "./grok-process.ts";
+import { authFileOf, identityOf, inRunFolders } from "./grok-folders.ts";
+import type { BinaryIdentity } from "./grok-folders.ts";
+import { grokCli } from "./grok-process.ts";
+import type { GrokCli } from "./grok-process.ts";
 import { sameBinary } from "./grok-proof.ts";
 import { sharedReading } from "./grok-status.ts";
 import { fetchPrompt } from "./grok-surface.ts";
-import { NO_UPDATES, type Updates, grokUpdates } from "./grok-update.ts";
+import { NO_UPDATES, grokUpdates } from "./grok-update.ts";
+import type { Updates } from "./grok-update.ts";
 
 const BINARY = "grok";
 

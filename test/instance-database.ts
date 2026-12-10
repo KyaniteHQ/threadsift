@@ -49,7 +49,7 @@ const CountSchema = z.object({ n: z.number() });
 const MigrationSchema = z.object({ name: z.string() });
 
 export function databaseOf(file: string) {
-  const exec = (query: string, ...params: readonly Param[]): void => {
+  const exec = (query: string, ...params: ReadonlyArray<Param>): void => {
     using database = new DatabaseSync(file);
 
     database.prepare(query).run(...params);
@@ -64,8 +64,8 @@ export function databaseOf(file: string) {
   const rows = <Schema extends z.ZodType>(
     schema: Schema,
     query: string,
-    ...params: readonly Param[]
-  ): z.infer<Schema>[] => {
+    ...params: ReadonlyArray<Param>
+  ): Array<z.infer<Schema>> => {
     using database = new DatabaseSync(file, { readOnly: true });
 
     return database
@@ -74,7 +74,7 @@ export function databaseOf(file: string) {
       .map((row) => schema.parse(row));
   };
 
-  const count = (query: string, ...params: readonly Param[]): number => {
+  const count = (query: string, ...params: ReadonlyArray<Param>): number => {
     const [row] = rows(CountSchema, query, ...params);
     if (row === undefined) throw new Error("The count query returned no row");
 
@@ -86,7 +86,7 @@ export function databaseOf(file: string) {
     script,
     rows,
     count,
-    rowCount: (table: string, where = "1 = 1", ...params: readonly Param[]): number =>
+    rowCount: (table: string, where = "1 = 1", ...params: ReadonlyArray<Param>): number =>
       count(`select count(*) as n from ${table} where ${where}`, ...params),
     catalogVersion: (): number => count("select version as n from catalog_version where id = 1"),
     latestMigration: (): string | undefined =>

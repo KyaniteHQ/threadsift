@@ -10,10 +10,10 @@ const PAGE_SIZE = 32;
 export interface Branch {
   readonly node: CommentNode;
   readonly deferred: boolean;
-  readonly replies: readonly Branch[];
+  readonly replies: ReadonlyArray<Branch>;
 }
 
-function indexThread(nodes: readonly CommentNode[]) {
+function indexThread(nodes: ReadonlyArray<CommentNode>) {
   const positions = new Map(nodes.map((node, at) => [node.id, at]));
   const first = new Map<string | null, number>();
   const next = new Map<number, number>();
@@ -32,10 +32,10 @@ function indexThread(nodes: readonly CommentNode[]) {
   return { positions, first, next, parentOf };
 }
 
-function commentPages(nodes: readonly CommentNode[]) {
+function commentPages(nodes: ReadonlyArray<CommentNode>) {
   const { positions, first, next, parentOf } = indexThread(nodes);
 
-  function branches(pages: Readonly<ReadonlySet<number>>): Branch[] {
+  function branches(pages: Readonly<ReadonlySet<number>>): Array<Branch> {
     const visible = new Set<number>();
     for (const page of pages) {
       for (
@@ -61,20 +61,21 @@ function commentPages(nodes: readonly CommentNode[]) {
       if (sibling !== undefined) rows.add(sibling);
     }
 
-    const children = new Map<string | null, Branch[]>();
-    const replies = (id: string | null): Branch[] => {
+    const children = new Map<string | null, Array<Branch>>();
+    const replies = (id: string | null): Array<Branch> => {
       const list = children.get(id) ?? [];
       children.set(id, list);
       return list;
     };
     for (const at of [...rows].toSorted((a, b) => a - b)) {
       const node = nodes[at];
-      if (node !== undefined)
+      if (node !== undefined) {
         replies(parentOf(node)).push({
           node,
           deferred: !pages.has(Math.floor(at / PAGE_SIZE)),
           replies: replies(node.id),
         });
+      }
     }
     return replies(null);
   }
@@ -82,7 +83,7 @@ function commentPages(nodes: readonly CommentNode[]) {
   return { pageOf: (id: string) => Math.floor((positions.get(id) ?? 0) / PAGE_SIZE), branches };
 }
 
-export function useCommentPages(nodes: readonly CommentNode[], itemId: number) {
+export function useCommentPages(nodes: ReadonlyArray<CommentNode>, itemId: number) {
   const database = useDatabase();
   const { reveal } = useHighlights();
   const thread = useMemo(() => commentPages(nodes), [nodes]);

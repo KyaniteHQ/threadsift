@@ -1,11 +1,8 @@
 import { and, eq } from "drizzle-orm";
 
 import { parseFileKey } from "../../../core/contract/file-keys.ts";
-import {
-  IMAGE_EXTENSIONS,
-  type ImageType,
-  declaredImageType,
-} from "../../../core/contract/image-type.ts";
+import { IMAGE_EXTENSIONS, declaredImageType } from "../../../core/contract/image-type.ts";
+import type { ImageType } from "../../../core/contract/image-type.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { media } from "../../../core/kernel/schema.ts";
 

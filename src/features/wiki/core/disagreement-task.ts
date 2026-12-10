@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { AI_REASON_MAX, type AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
+import { AI_REASON_MAX } from "../../../core/contract/ai-contract.ts";
+import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
 import { plainText } from "../../../core/contract/plain-text.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import { pairKey } from "./proposal-candidates.ts";
@@ -36,7 +37,7 @@ export type SentItem = z.infer<typeof SentItemSchema>;
 export type SentTopic = z.infer<typeof SentTopicSchema>;
 
 export interface DisagreementsResult {
-  readonly disagreements: readonly Readonly<{ a: number; b: number; reason: string }>[];
+  readonly disagreements: ReadonlyArray<Readonly<{ a: number; b: number; reason: string }>>;
 }
 
 const DisagreementSchema = z
@@ -49,7 +50,7 @@ const DisagreementSchema = z
 
 function pairsOfOneTopic(
   disagreements: DisagreementsResult["disagreements"],
-  sent: readonly Readonly<SentTopic>[],
+  sent: ReadonlyArray<Readonly<SentTopic>>,
 ): boolean {
   const allowed = new Set(
     sent.flatMap(({ items }) =>
@@ -67,7 +68,7 @@ function pairsOfOneTopic(
 export const DISAGREEMENT_TASK_KIND = WEEKLY_TASK["items-disagree"];
 
 export function disagreementTask(
-  sent: readonly Readonly<SentTopic>[],
+  sent: ReadonlyArray<Readonly<SentTopic>>,
 ): AiTaskDefinition<DisagreementsResult> {
   return {
     kind: DISAGREEMENT_TASK_KIND,

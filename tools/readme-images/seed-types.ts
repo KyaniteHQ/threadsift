@@ -1,10 +1,10 @@
 export type Digest = {
   readonly title: string;
   readonly topic: string;
-  readonly tags: readonly string[];
+  readonly tags: ReadonlyArray<string>;
   readonly summary: string;
-  readonly keyPoints: readonly string[];
-  readonly keptComments?: readonly string[];
+  readonly keyPoints: ReadonlyArray<string>;
+  readonly keptComments?: ReadonlyArray<string>;
 };
 
 export interface SeedItem {
@@ -31,7 +31,7 @@ export interface Comment {
   readonly author: string;
   readonly body: string;
   readonly score: number;
-  readonly replies?: readonly Comment[];
+  readonly replies?: ReadonlyArray<Comment>;
 }
 
 export interface RedditPost {
@@ -40,7 +40,7 @@ export interface RedditPost {
   readonly title: string;
   readonly author: string;
   readonly text: string;
-  readonly comments: readonly Comment[];
+  readonly comments: ReadonlyArray<Comment>;
   readonly total: number;
 }
 
@@ -56,6 +56,6 @@ export interface XReply extends XPost {
 }
 
 export interface XThread extends XPost {
-  readonly quoted?: readonly XPost[];
-  readonly replies: readonly XReply[];
+  readonly quoted?: ReadonlyArray<XPost>;
+  readonly replies: ReadonlyArray<XReply>;
 }

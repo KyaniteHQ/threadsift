@@ -34,7 +34,7 @@ export function proposeTopics(
   );
 }
 
-export const topicMergeLines = async (instance: Instance): Promise<readonly string[]> =>
+export const topicMergeLines = async (instance: Instance): Promise<ReadonlyArray<string>> =>
   (await instance.read("GET", "/api/log", LogPageSchema)).entries.flatMap((entry) =>
     entry.action === "merge-topic"
       ? [`${entry.from} into ${entry.into} | ${String(entry.items)} Items`]

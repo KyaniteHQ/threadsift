@@ -3,17 +3,16 @@ import { HTTPException } from "hono/http-exception";
 
 import {
   SCOPES,
-  type Scope,
-  type NeededScopes,
   lacksScope,
   missingScope,
   pasteScopes,
 } from "../core/contract/agent-token-contract.ts";
+import type { Scope, NeededScopes } from "../core/contract/agent-token-contract.ts";
 import type { Caller } from "../features/access/core/caller.ts";
 
 type Principal =
   | { readonly kind: "owner" }
-  | { readonly kind: "token"; readonly id: number; readonly scopes: readonly Scope[] };
+  | { readonly kind: "token"; readonly id: number; readonly scopes: ReadonlyArray<Scope> };
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -42,7 +41,7 @@ export function requireScopes(c: Context, needed: NeededScopes): void {
   }
 }
 
-export function heldScopes(c: Context): readonly Scope[] {
+export function heldScopes(c: Context): ReadonlyArray<Scope> {
   const principal = c.get("principal");
 
   switch (principal.kind) {

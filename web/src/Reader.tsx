@@ -1,4 +1,5 @@
-import { type RefObject, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { DemoNotice } from "./DemoNotice.tsx";
@@ -6,15 +7,12 @@ import { BESIDE } from "./reader-place.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
-import { type SideColumn, useSideColumn } from "./side-column.ts";
+import { useSideColumn } from "./side-column.ts";
+import type { SideColumn } from "./side-column.ts";
 import { usePageName } from "./use-document-title.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
-import {
-  type DetailActions,
-  type DetailState,
-  refreshKey,
-  useItemDetail,
-} from "./use-item-detail.ts";
+import { refreshKey, useItemDetail } from "./use-item-detail.ts";
+import type { DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";

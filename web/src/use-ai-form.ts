@@ -5,27 +5,30 @@ import {
   keyOptional,
   GROK_BOT_PROVIDER,
   PROVIDERS,
-  type Provider,
   isCliProvider,
   isKeyless,
   keyApplies,
 } from "../../src/core/contract/provider-families.ts";
-import { type AiView, saveAiSettings, verifyAi } from "./ai-api.ts";
+import type { Provider } from "../../src/core/contract/provider-families.ts";
+import { saveAiSettings, verifyAi } from "./ai-api.ts";
+import type { AiView } from "./ai-api.ts";
 import { modelRefusal, settingsInput } from "./ai-form-input.ts";
 import { AI_TEXT, CLI_TEXT, redirectText, rejectedSentence, signedOutSentence } from "./ai-text.ts";
 import { filled } from "./filled.ts";
 import { effortToSend } from "./model-levels.ts";
 import { useAiFields } from "./use-ai-fields.ts";
-import { type AiPhase, type Outcome, useAiPhase } from "./use-ai-phase.ts";
+import { useAiPhase } from "./use-ai-phase.ts";
+import type { AiPhase, Outcome } from "./use-ai-phase.ts";
 import { useConnect } from "./use-connect.ts";
 
 function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean): string {
   if (refusal.reason === "invalid-effort" && !isCliProvider(provider)) return AI_TEXT.effortRefused;
 
-  if (refusal.reason === "invalid-effort")
+  if (refusal.reason === "invalid-effort") {
     return refusal.levels !== undefined && refusal.levels.length > 0
       ? filled(AI_TEXT.invalidEffort, { levels: refusal.levels.join(", ") })
       : AI_TEXT.noEfforts;
+  }
 
   if (isCliProvider(provider) && refusal.reason === "wrong-key") return rejectedSentence(provider);
 
@@ -35,21 +38,25 @@ function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean
 
   if (provider === GROK_BOT_PROVIDER && refusal.reason === "wrong-key") return AI_TEXT.botWrongKey;
 
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "unreachable")
+  if (provider === GROK_BOT_PROVIDER && refusal.reason === "unreachable") {
     return AI_TEXT.botUnreachable;
+  }
 
   if (provider === GROK_BOT_PROVIDER && refusal.reason === "refused") return AI_TEXT.botRefused;
 
-  if (refusal.reason === "cli-not-started")
+  if (refusal.reason === "cli-not-started") {
     return isCliProvider(provider)
       ? CLI_TEXT[provider].notStarted
       : AI_TEXT["provider-unavailable"];
+  }
 
-  if (isCliProvider(provider) && refusal.reason === "not-configured")
+  if (isCliProvider(provider) && refusal.reason === "not-configured") {
     return signedOutSentence(provider);
+  }
 
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "not-configured")
+  if (provider === GROK_BOT_PROVIDER && refusal.reason === "not-configured") {
     return AI_TEXT.grokBotFirst;
+  }
 
   if (refusal.reason === "redirected") return redirectText(provider);
 
@@ -205,8 +212,9 @@ function useSave(
     run("saving", async (): Promise<Outcome> => {
       const response = await saveAiSettings(settingsInput(fields));
 
-      if ("kind" in response)
+      if ("kind" in response) {
         return { kind: "error", text: failureText(response, provider, view.publicOnly) };
+      }
 
       saved(response);
       fields.effort.set(sentEffort);

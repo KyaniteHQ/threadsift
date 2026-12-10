@@ -10,7 +10,7 @@ type Listed = Extract<ListView, { readonly kind: "listed" }>;
 export function typedModel(
   value: string,
   typed: boolean,
-  options: readonly ModelOption[],
+  options: ReadonlyArray<ModelOption>,
 ): boolean {
   return typed || !(value === "" || options.some(({ id }) => id === value));
 }
@@ -18,11 +18,11 @@ export function typedModel(
 export function effortsFor(
   { models, unset }: Readonly<Pick<Listed, "models" | "unset">>,
   model: string,
-): readonly string[] | undefined {
+): ReadonlyArray<string> | undefined {
   return model === "" ? unset?.efforts : models.find(({ id }) => id === model)?.efforts;
 }
 
-export function levelsShown(fields: Fields): readonly string[] | undefined {
+export function levelsShown(fields: Fields): ReadonlyArray<string> | undefined {
   const { view } = fields.models;
 
   if (view.kind !== "listed") return undefined;

@@ -27,7 +27,7 @@ const reject = (instance: Instance, id: number) =>
 
 describe("Accept of an overview-gap row", () => {
   let instance: Instance;
-  let made: Readonly<Record<string, readonly number[]>>;
+  let made: Readonly<Record<string, ReadonlyArray<number>>>;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });

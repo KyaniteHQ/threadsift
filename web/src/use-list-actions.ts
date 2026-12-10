@@ -1,19 +1,16 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
 import type { Attention } from "./ItemRow.tsx";
-import { type ListState, readFor } from "./list-state.ts";
+import { readFor } from "./list-state.ts";
+import type { ListState } from "./list-state.ts";
 import { focusListStart, scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
 import { useLookup } from "./use-lookup.ts";
-import {
-  type PasteQueue,
-  type PasteRequest,
-  type SaveOutcome,
-  attempt,
-  retryTargetOf,
-} from "./use-paste.ts";
+import { attempt, retryTargetOf } from "./use-paste.ts";
+import type { PasteQueue, PasteRequest, SaveOutcome } from "./use-paste.ts";
 
 function useKeptPlace(list: ListState, retry: () => void, pane: RefObject<HTMLElement | null>) {
   const retried = useRef(false);
@@ -81,7 +78,7 @@ function useSaveAndShow(
 }
 
 function usePasteQueue() {
-  const [requests, setRequests] = useState<readonly PasteRequest[]>([]);
+  const [requests, setRequests] = useState<ReadonlyArray<PasteRequest>>([]);
   const sequence = useRef(0);
 
   const retryItem = useCallback((item: Item) => {

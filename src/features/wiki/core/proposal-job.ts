@@ -1,13 +1,17 @@
 import { AI_DEADLINE_MS, AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
-import { type MergeKind, WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { readCatalogVersion } from "./catalog.ts";
 import { MERGE } from "./merge-kinds.ts";
 import { proposalsInput, readProposalPairs } from "./proposal-input.ts";
-import { type Sent, SentPairsSchema } from "./proposal-sent.ts";
+import { SentPairsSchema } from "./proposal-sent.ts";
+import type { Sent } from "./proposal-sent.ts";
 import { sentExist, storedMerges } from "./proposal-stored.ts";
-import { type ProposalsResult, proposalsTask } from "./proposal-task.ts";
-import { type WeeklyRun, weeklyKind } from "./weekly-kind.ts";
+import { proposalsTask } from "./proposal-task.ts";
+import type { ProposalsResult } from "./proposal-task.ts";
+import { weeklyKind } from "./weekly-kind.ts";
+import type { WeeklyRun } from "./weekly-kind.ts";
 
 function runOf(kind: MergeKind): WeeklyRun<Sent, ProposalsResult> {
   return {

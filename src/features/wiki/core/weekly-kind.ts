@@ -1,10 +1,12 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import { type JobWrites, settled } from "../../../core/kernel/job-outcome.ts";
+import { settled } from "../../../core/kernel/job-outcome.ts";
+import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 
 interface WeeklyRead<Sent> {

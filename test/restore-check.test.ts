@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import {
-  RESTORE_REFUSALS,
-  type RestoreRefusal,
-  RestoreStatusSchema,
-} from "../src/core/contract/restore-contract.ts";
+import { RESTORE_REFUSALS, RestoreStatusSchema } from "../src/core/contract/restore-contract.ts";
+import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -17,7 +14,8 @@ import {
   startedRestore,
   uploadedRestore,
 } from "./restore-fixtures.ts";
-import { type Entries, entriesOf } from "./zip-fixtures.ts";
+import { entriesOf } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 describe("the check refuses a zip it cannot trust before it writes a record", () => {
   let source: Instance;

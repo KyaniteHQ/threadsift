@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { type ItemRead, readStatus } from "./item-reads.ts";
+import { readStatus } from "./item-reads.ts";
+import type { ItemRead } from "./item-reads.ts";
 import type { Ticket } from "./use-ticket.ts";
 
 const POLL_MS = 1000;
@@ -37,7 +38,7 @@ function newPollMemory() {
     answered: (id: number, wait: Wait): void => {
       seen.set(id, { ...of(id), wait });
     },
-    keepOnly: (ids: readonly number[]): void => {
+    keepOnly: (ids: ReadonlyArray<number>): void => {
       for (const id of seen.keys()) {
         if (!ids.includes(id)) seen.delete(id);
       }

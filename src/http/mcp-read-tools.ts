@@ -1,4 +1,5 @@
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
+import { requireScopes } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { CanonicalNumberSchema } from "../core/contract/canonical-number.ts";

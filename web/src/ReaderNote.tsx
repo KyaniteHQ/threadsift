@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useDemoMode } from "./database-context.ts";
@@ -6,7 +7,8 @@ import { fetchNote, offersFetchRetry, rejectsToken } from "./paste-card.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { MAKE_DIGEST, UNFILTERED_NOTES } from "./reader-text.ts";
 import { AlertRegion } from "./RetryRegions.tsx";
-import { type NoticeKey, RETRY_LABEL, noticeLine } from "./text.ts";
+import { RETRY_LABEL, noticeLine } from "./text.ts";
+import type { NoticeKey } from "./text.ts";
 import { useGuard } from "./use-form.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 import { retryTargetOf } from "./use-paste.ts";

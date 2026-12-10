@@ -25,7 +25,7 @@ export interface MergeRow {
   readonly into: Side;
 }
 
-type Writes = readonly BatchItem<"sqlite">[];
+type Writes = ReadonlyArray<BatchItem<"sqlite">>;
 
 interface Link {
   readonly entry: SQLiteColumn;
@@ -45,7 +45,7 @@ export interface UnitPlan {
   readonly moves: Writes;
   readonly cursor: number | null;
   readonly before: Writes;
-  readonly wakes: readonly OpeningWrite[];
+  readonly wakes: ReadonlyArray<OpeningWrite>;
 }
 
 interface MergeTables {
@@ -83,7 +83,7 @@ interface Spec<Kind extends MergeKind> {
     readonly set: (id: number) => { readonly [Key in MergeEnds[Kind][1]]: number };
   };
   readonly itemLink: Link;
-  readonly alsoLinked: readonly SQLiteColumn[];
+  readonly alsoLinked: ReadonlyArray<SQLiteColumn>;
   readonly log: MergeLogs[Kind];
   readonly plan: (context: Readonly<UnitContext>) => Promise<UnitPlan>;
   readonly stage: string;

@@ -5,7 +5,8 @@ import type { ListState } from "./list-state.ts";
 import type { Route } from "./routing.ts";
 import { useSharedArrival } from "./share-handoff.ts";
 import { useCardReturn } from "./use-card-return.ts";
-import { type LibraryDom, neighbour, useStep } from "./use-step.ts";
+import { neighbour, useStep } from "./use-step.ts";
+import type { LibraryDom } from "./use-step.ts";
 
 function useReaderCard(openId: number | null) {
   const [card, setCard] = useState(openId);

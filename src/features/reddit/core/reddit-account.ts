@@ -3,23 +3,19 @@ import { z } from "zod";
 import { within } from "../../../core/contract/deadline.ts";
 import {
   REDDIT_SESSION_INVALID,
-  type RedditAccountView,
-  type RedditVerifyResult,
   redditSessionOf,
 } from "../../../core/contract/reddit-account-contract.ts";
-import {
-  LOGGED_OUT,
-  OK,
-  RATE_LIMITED,
-  type RedditAnswer,
-} from "../../../core/contract/reddit-http.ts";
+import type {
+  RedditAccountView,
+  RedditVerifyResult,
+} from "../../../core/contract/reddit-account-contract.ts";
+import { LOGGED_OUT, OK, RATE_LIMITED } from "../../../core/contract/reddit-http.ts";
+import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import {
-  type AccountSession,
-  type AnswerOf,
   accountRow,
   confirmAccount,
   connectAccount,
@@ -28,6 +24,7 @@ import {
   recordWindow,
   windowRecordOf,
 } from "./reddit-account-states.ts";
+import type { AccountSession, AnswerOf } from "./reddit-account-states.ts";
 import { answerOf, redditSessionGet } from "./reddit-session.ts";
 
 type AccountPorts = Pick<Ports, "db" | "secrets">;

@@ -9,13 +9,12 @@ import { aiTasks, items } from "../../../core/kernel/schema.ts";
 import { storedOutcome } from "../../ai/core/ai-kind-publish.ts";
 import type { Stored } from "../../ai/core/ai-kind-types.ts";
 import {
-  type AnchorSnapshot,
   anchorReads,
   anchoredOutcome,
-  type Publication,
   commentIdsOf,
   snapshotOf,
 } from "../../item/core/highlight-publish.ts";
+import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publish.ts";
 import {
   eligibleAmong,
   highlightedComments,
@@ -23,7 +22,8 @@ import {
   submittedAmong,
 } from "../../thread/core/thread-selection.ts";
 import { catalogCurrent, pinnedCatalog } from "../../wiki/core/catalog.ts";
-import { type DigestInput, digestInput, generationCurrent } from "./digest-input.ts";
+import { digestInput, generationCurrent } from "./digest-input.ts";
+import type { DigestInput } from "./digest-input.ts";
 import { digestWrites } from "./digest-writes.ts";
 
 type CatalogRule =
@@ -37,7 +37,7 @@ type DigestSource =
       readonly provider: string;
       readonly model: string | null;
       readonly catalog: CatalogRule;
-      readonly submitted: readonly string[];
+      readonly submitted: ReadonlyArray<string>;
     };
 
 export async function readForPublishing(db: Database, itemId: number) {
@@ -64,7 +64,7 @@ function storedDigest(
     model: string | null;
     published: Readonly<Digest>;
   }>,
-  { tags, topic }: Readonly<{ tags: readonly string[]; topic: string }>,
+  { tags, topic }: Readonly<{ tags: ReadonlyArray<string>; topic: string }>,
 ) {
   return {
     itemId: item.id,
@@ -171,7 +171,7 @@ function digestOrigin(
   source: DigestSource,
   digest: Readonly<Digest>,
   entries: Parameters<typeof catalogCurrent>[1],
-  submitted: readonly string[],
+  submitted: ReadonlyArray<string>,
 ) {
   const published = {
     ...digest,

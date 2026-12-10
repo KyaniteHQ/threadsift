@@ -1,11 +1,13 @@
-import { DatabaseContext, type SignedInDatabase } from "./database-context.ts";
+import { DatabaseContext } from "./database-context.ts";
+import type { SignedInDatabase } from "./database-context.ts";
 import { DemoNotice } from "./DemoNotice.tsx";
 import { FieldAnnouncer } from "./FieldAnnouncer.tsx";
 import { LoginScreen } from "./LoginScreen.tsx";
 import { NavigateContext } from "./navigate-context.ts";
 import { ResetScreen } from "./ResetScreen.tsx";
 import type { Route } from "./routing.ts";
-import { type ScreenState, isSignedInScreen } from "./screens.ts";
+import { isSignedInScreen } from "./screens.ts";
+import type { ScreenState } from "./screens.ts";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { SignedInScreen } from "./SignedInScreen.tsx";
 import { Unreachable } from "./Unreachable.tsx";

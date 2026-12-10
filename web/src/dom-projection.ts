@@ -9,7 +9,8 @@ import {
   FOOTNOTE_REF_PROPERTY,
   TASK_BOX,
 } from "../../src/core/contract/projection-markers.ts";
-import { type HastNode, projectTree } from "../../src/core/contract/text-projection.ts";
+import { projectTree } from "../../src/core/contract/text-projection.ts";
+import type { HastNode } from "../../src/core/contract/text-projection.ts";
 
 interface DomProjection {
   readonly text: string;
@@ -22,7 +23,7 @@ function marker(node: HTMLElement, name: string): string | undefined {
   return node.getAttribute(name) ?? undefined;
 }
 
-function elementOf(node: HTMLElement, children: readonly HastNode[]): HastNode {
+function elementOf(node: HTMLElement, children: ReadonlyArray<HastNode>): HastNode {
   const label = node.hasAttribute(FOOTNOTE_LABEL);
   const task = node.hasAttribute(TASK_BOX);
   const failedPicture = marker(node, FAILED_PICTURE);
@@ -57,8 +58,9 @@ function adaptor() {
       !(node instanceof HTMLElement) ||
       node.localName === "button" ||
       Object.hasOwn(node.dataset, "projectionIgnore")
-    )
+    ) {
       return null;
+    }
 
     const children = Array.from(node.childNodes).flatMap((child) => {
       const adapted = adapt(child);

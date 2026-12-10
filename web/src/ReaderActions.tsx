@@ -19,7 +19,8 @@ import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
-import { type Tip, useTooltipGroup } from "./use-tooltip-group.ts";
+import { useTooltipGroup } from "./use-tooltip-group.ts";
+import type { Tip } from "./use-tooltip-group.ts";
 
 function ReadIcon({ read }: Readonly<{ read: boolean }>) {
   return (

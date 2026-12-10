@@ -12,7 +12,7 @@ export const WXT_OUTPUT = join(EXTENSION, ".output");
 
 export type StoreFile = Browser | "sources";
 
-export const STORE_FILES: readonly StoreFile[] = ["chrome", "firefox", "sources"];
+export const STORE_FILES: ReadonlyArray<StoreFile> = ["chrome", "firefox", "sources"];
 
 const PackageSchema = z.object({ name: z.string().min(1), version: z.string().min(1) });
 

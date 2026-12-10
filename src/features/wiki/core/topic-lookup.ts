@@ -29,7 +29,11 @@ interface Cited {
   readonly title: string;
 }
 
-export function citedTitles(db: Database, topicId: number, text: string | null): Promise<Cited[]> {
+export function citedTitles(
+  db: Database,
+  topicId: number,
+  text: string | null,
+): Promise<Array<Cited>> {
   const ids = text === null ? [] : citedIds(text);
 
   if (ids.length === 0) return Promise.resolve([]);

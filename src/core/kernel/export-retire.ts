@@ -8,7 +8,7 @@ import { closeMatchingJobs } from "./job-close.ts";
 import type { JobPorts } from "./job-outcome.ts";
 import { exportRuns, jobs } from "./schema.ts";
 
-export function retiredExports(db: Database, now: number): readonly BatchItem<"sqlite">[] {
+export function retiredExports(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db
       .update(exportRuns)

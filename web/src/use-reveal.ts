@@ -7,7 +7,7 @@ import type { Reveal } from "./highlights-context.ts";
 import { scrollAndFocus } from "./jump-to-comments.ts";
 import { useHighlightArrival } from "./place-arrival.ts";
 
-export function useReveal(items: readonly Highlight[]) {
+export function useReveal(items: ReadonlyArray<Highlight>) {
   const [reveal, setReveal] = useState<Reveal | null>(null);
 
   const show = useCallback((highlight: Readonly<Highlight>): void => {

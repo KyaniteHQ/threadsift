@@ -1,4 +1,5 @@
-import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { knownLook, LookValuesSchema } from "../../../core/contract/look-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";

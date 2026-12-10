@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
-import { type ListItem as Item, ListItemSchema } from "../src/core/contract/item-wire.ts";
-import { type Filters, queryOf } from "../web/src/filters.ts";
+import { ListItemSchema } from "../src/core/contract/item-wire.ts";
+import type { ListItem as Item } from "../src/core/contract/item-wire.ts";
+import { queryOf } from "../web/src/filters.ts";
+import type { Filters } from "../web/src/filters.ts";
 import {
-  type ListState,
-  type Ready,
   appended,
   loaded,
   readFor,
@@ -15,6 +15,7 @@ import {
   withRead,
   withoutItem,
 } from "../web/src/list-state.ts";
+import type { ListState, Ready } from "../web/src/list-state.ts";
 
 const itemOf = (id: number, savedAt: number): Item =>
   ListItemSchema.parse({
@@ -84,7 +85,7 @@ const QUERY_A = queryOf(SEARCH_A);
 
 const QUERY_B = queryOf(SEARCH_B);
 
-const ready = (items: readonly Item[], next: string | null, filters = NO_SEARCH): Ready => ({
+const ready = (items: ReadonlyArray<Item>, next: string | null, filters = NO_SEARCH): Ready => ({
   status: "ready",
   known: items,
   items,
@@ -101,7 +102,7 @@ function readyOf(list: Readonly<ListState>): Readonly<Ready> {
   return list;
 }
 
-const idsOf = (list: Readonly<ListState>): readonly number[] =>
+const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
   readyOf(list).items.map(({ id }) => id);
 
 const moreOf = (list: Readonly<ListState>) => readyOf(list).more;
@@ -111,7 +112,7 @@ const placing = (list: Ready, item: Item): ListState =>
 
 const reading = (list: Ready): ListState => withRead(list, { ...FIVE, readState: "read" });
 
-const page = (items: readonly Item[], next: string | null) => ({ items, next });
+const page = (items: ReadonlyArray<Item>, next: string | null) => ({ items, next });
 
 describe("a read-state change places an Item that the list holds only apart, by its saved date and id", () => {
   it("puts it between the rows it sorts between", () => {

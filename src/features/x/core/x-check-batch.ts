@@ -2,12 +2,16 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { balanceMicros, reservedBatch } from "./x-check-charge.ts";
-import { type Batch, endedBatch, cancelledQuietly, uploadedBatch } from "./x-check-end.ts";
+import { endedBatch, cancelledQuietly, uploadedBatch } from "./x-check-end.ts";
+import type { Batch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
-import { type CheckPorts, wireOf } from "./x-check-ports.ts";
+import { wireOf } from "./x-check-ports.ts";
+import type { CheckPorts } from "./x-check-ports.ts";
 import { scopeAfter } from "./x-check-slice.ts";
-import { type Claim, checkRow, claimedRun, jobNameOf, recordedRun } from "./x-check-state.ts";
-import { type Created, activeOwnJob, createdJob, openedOf } from "./x-check-wire.ts";
+import { checkRow, claimedRun, jobNameOf, recordedRun } from "./x-check-state.ts";
+import type { Claim } from "./x-check-state.ts";
+import { activeOwnJob, createdJob, openedOf } from "./x-check-wire.ts";
+import type { Created } from "./x-check-wire.ts";
 
 type Adopted = Exclude<Created, { readonly kind: "conflict" }>;
 
@@ -27,7 +31,7 @@ async function adoptedJob(
 
 async function openedBatch(
   batch: Readonly<Batch> & { readonly token: string },
-  ids: readonly string[],
+  ids: ReadonlyArray<string>,
   name: string,
 ): Promise<void> {
   const { ports, token, fence } = batch;

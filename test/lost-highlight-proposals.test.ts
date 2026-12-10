@@ -22,7 +22,7 @@ describe("lost-Highlight Proposals beside Tag and Topic rows", () => {
   let instance: Instance;
   let gone: { itemId: number; highlightId: number };
   let ambiguous: { itemId: number; highlightId: number };
-  let lostIds: readonly number[];
+  let lostIds: ReadonlyArray<number>;
   let bareId: number;
 
   before(async () => {

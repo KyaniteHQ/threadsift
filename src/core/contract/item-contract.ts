@@ -13,7 +13,7 @@ export const KINDS = [
 
 export const REDDIT_KINDS = ["reddit-post", "reddit-comment"] as const;
 
-export const THREAD_SOURCES = ["reddit", "x"] as const satisfies readonly Source[];
+export const THREAD_SOURCES = ["reddit", "x"] as const satisfies ReadonlyArray<Source>;
 
 export const READ_STATES = ["unread", "read"] as const;
 

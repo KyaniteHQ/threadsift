@@ -1,4 +1,5 @@
-import { type SQL, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { AI_DEADLINE_MS, AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -8,17 +9,13 @@ import { topicChecks } from "../../../core/kernel/schema.ts";
 import { membersOf, readDisagreementInput } from "./disagreement-input.ts";
 import { pairPinned, pairStored } from "./disagreement-pins.ts";
 import { clearedStaleDisagreements } from "./disagreement-rows.ts";
-import {
-  DISAGREEMENT_TASK_KIND,
-  type DisagreementsResult,
-  type SentTopic,
-  SentTopicsSchema,
-  disagreementTask,
-} from "./disagreement-task.ts";
+import { DISAGREEMENT_TASK_KIND, SentTopicsSchema, disagreementTask } from "./disagreement-task.ts";
+import type { DisagreementsResult, SentTopic } from "./disagreement-task.ts";
 import { insertedProposals } from "./proposal-lifecycle.ts";
-import { type WeeklyRun, storedField, weeklyKind } from "./weekly-kind.ts";
+import { storedField, weeklyKind } from "./weekly-kind.ts";
+import type { WeeklyRun } from "./weekly-kind.ts";
 
-type Sent = readonly Readonly<SentTopic>[];
+type Sent = ReadonlyArray<Readonly<SentTopic>>;
 
 function readMembers(sent: Sent): string {
   return JSON.stringify(sent.map(({ id, members }) => ({ topic: id, members })));

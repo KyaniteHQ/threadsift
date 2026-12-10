@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
 
-import { hasRows, type ListState } from "./list-state.ts";
+import { hasRows } from "./list-state.ts";
+import type { ListState } from "./list-state.ts";
 
 type Seen = Readonly<{
   source: object;
-  listed: readonly number[];
+  listed: ReadonlyArray<number>;
   empty: boolean;
   stale: number | null;
 }>;

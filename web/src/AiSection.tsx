@@ -1,11 +1,8 @@
 import { useId } from "react";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
-import {
-  type Provider,
-  GROK_BOT_PROVIDER,
-  isCliProvider,
-} from "../../src/core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER, isCliProvider } from "../../src/core/contract/provider-families.ts";
+import type { Provider } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
 import { AI_TEXT, CLI_TEXT, signedOutParts } from "./ai-text.ts";
 import { AiFields } from "./AiFields.tsx";
@@ -62,8 +59,8 @@ function aiButtons(
   saveReasonId: string,
   costId: string,
   verifyReasonId: string | undefined,
-): readonly ActionButton<AiAction>[] {
-  const buttons: readonly ActionButton<AiAction>[] = [
+): ReadonlyArray<ActionButton<AiAction>> {
+  const buttons: ReadonlyArray<ActionButton<AiAction>> = [
     {
       action: "save",
       label: AI_TEXT.save,
