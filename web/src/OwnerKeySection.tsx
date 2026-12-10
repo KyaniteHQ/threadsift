@@ -61,7 +61,11 @@ export function OwnerKeySection() {
     <SettingsSection id={OWNER_KEY_LINK.id} title={OWNER_KEY.title} intro={OWNER_KEY.note}>
       {ownerKey === null ? (
         <>
-          {spentResetCodeIn === null ? null : <p>{SPENT_RESET_CODE[spentResetCodeIn]}</p>}
+          {spentResetCodeIn === null ? null : (
+            <div className="sec imp-notice">
+              <p>{SPENT_RESET_CODE[spentResetCodeIn]}</p>
+            </div>
+          )}
           <ChangeOwnerKeyForm issued={setOwnerKey} />
           <SignOutAll />
         </>

@@ -15,6 +15,24 @@ export const CODE_INPUT = {
   mono: true,
 } as const;
 
+const STAMP = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)/u;
+
+export function StampedText({ text }: Readonly<{ text: string }>) {
+  return (
+    <>
+      {text.split(STAMP).map((part, index) =>
+        index % 2 === 1 ? (
+          <span key={part} className="stamp">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 export function ResetFrame({
   onSubmit,
   children,

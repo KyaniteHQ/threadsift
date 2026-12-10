@@ -56,6 +56,9 @@
   line-height: var(--lh-title);
   text-wrap: balance;
 }
+.stamp {
+  white-space: nowrap;
+}
 .stack {
   display: flex;
   flex-direction: column;

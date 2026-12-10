@@ -3,7 +3,7 @@ import { AssertiveNote } from "./Alert.tsx";
 import { Command } from "./Command.tsx";
 import { FormField } from "./FormField.tsx";
 import { logStatusText } from "./reset-messages.ts";
-import { CODE_INPUT, ResetChoices, ResetFrame, ResetSubmit } from "./ResetParts.tsx";
+import { CODE_INPUT, ResetChoices, ResetFrame, ResetSubmit, StampedText } from "./ResetParts.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 import { useLogSubmit, useLogWrite } from "./use-log-reset.ts";
@@ -28,7 +28,9 @@ function LogWriteSection({ write }: Readonly<{ write: LogWrite }>) {
       </AssertiveNote>
       {status === null ? null : (
         <>
-          <p>{logStatusText(status)}</p>
+          <p>
+            <StampedText text={logStatusText(status)} />
+          </p>
           <p>{RESET.logWhere}</p>
           <Command text={RESET.logCommand} />
         </>
