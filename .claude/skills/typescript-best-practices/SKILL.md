@@ -17,7 +17,7 @@ Apply the Type System Discipline and Boundary Discipline sections of the `ub-mod
 | `unknown` over `any` | External data is `unknown` until its schema parses it where it enters. No function takes an `unknown` parameter: lint allows one only as a type-guard subject or a `cause`. |
 | Schemas before guards | Before hand-writing a property-by-property type guard, use the repository's runtime schema library and infer the type from the schema, such as `z.infer`. |
 | No `as` casts | Every `as` is a runtime crash waiting. Here lint refuses every `as` except `as const` (`typescript/consistent-type-assertions` set to `never`), so narrow with a schema, a guard, or `satisfies`. |
-| Narrowing hierarchy | Discriminant switch > `in` operator > `instanceof` > schema parse > user-defined type guard. Lint refuses `typeof` checks and `as`, so neither is on the list. |
+| Narrowing hierarchy | Discriminant switch > `in` operator > `instanceof` > schema parse > user-defined type guard. Lint refuses `typeof` checks other than a comparison with `"undefined"`, and `as`, so neither is on the list. |
 | Readonly parameters | Lint wants every parameter deeply readonly (`typescript/prefer-readonly-parameter-types`): `readonly T[]`, `readonly` tuples, and `readonly` on each field of a type a function takes. |
 | Type guards | Must verify the claim. A lying guard is worse than `as` because the bug hides behind a name that says it's safe. Name them `isX` or `hasX`. |
 | Exhaustiveness | Inline `const exhaustive: never = x;` in default arms so the compiler errors when a new variant is added. |

@@ -76,7 +76,7 @@ describe("lost-Highlight Proposals beside Tag and Topic rows", () => {
   it("gives a lost Highlight its quote and its Item, and no reason", async () => {
     const [newest] = (await readPage(instance)).proposals;
 
-    assert.deepEqual(structuredClone(newest), {
+    assert.deepEqual(newest, {
       id: lostIds[1],
       kind: "highlight-lost",
       state: "open",

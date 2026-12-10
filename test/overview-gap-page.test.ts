@@ -40,7 +40,7 @@ describe("overview-gap rows beside the other kinds", () => {
       owner.proposals.map(({ kind }) => kind),
       ["overview-gap", "topic-merge"],
     );
-    assert.deepEqual(structuredClone(sole(gapsOf(owner))), {
+    assert.deepEqual(sole(gapsOf(owner)), {
       id: 2,
       kind: "overview-gap",
       state: "open",

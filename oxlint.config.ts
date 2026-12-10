@@ -227,7 +227,7 @@ export default defineConfig({
       rules: { "import/max-dependencies": ["error", { max: 14, ignoreTypeImports: true }] },
     },
     {
-      files: ["src/http/routes.ts", "tools/oxlint/threadsift/index.ts"],
+      files: ["src/http/routes.ts"],
       rules: { "import/max-dependencies": "off" },
     },
     {
