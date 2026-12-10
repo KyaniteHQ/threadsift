@@ -206,33 +206,37 @@ The root changelog holds the release notes, written by hand under `## Unreleased
 
 ## Moving a database onto the baseline
 
-`migrations/0000_baseline.sql` replaces the 29 migrations `0000_schema.sql` to `0028_x_reader_grok_cli_removed.sql`. A database built from it and a database built from the 29 files hold the same schema and the same seed rows. On 2026-12-10, on `node:sqlite` and on local D1, the query of step 2 returned the same 133 rows for both, 130 objects with the same SQL text and 3 sequence names, and every table held equal rows apart from `database_identity.value` and `log_start.started_at`, which each database generates when it is created.
+`migrations/0000_baseline.sql` replaces the 29 migrations `0000_schema.sql` to `0028_x_reader_grok_cli_removed.sql`. A database built from it and a database built from the 29 files hold the same schema and the same seed rows. On 2026-12-10, a fresh build of each, on `node:sqlite` and on local D1, returned the same 130 rows from the query of step 2, the same 3 `sqlite_sequence` rows (`agent_tokens`, `log_entries` and `mirror_notes`, each at 0), and equal rows in every table apart from `database_identity.value` and `log_start.started_at`, which each database generates when it is created.
 
 A database that applied the 29 files already holds that schema, so it needs no migration and only its `d1_migrations` ledger changes. With the old ledger, the first start applies the baseline and fails at its first statement with `table "agent_tokens" already exists`: the container exits, and `wrangler d1 migrations apply` fails, so the deploy stops before it publishes the Worker. The baseline has the name `0000_baseline.sql` and not `0000_schema.sql` so that no old ledger row can match it.
 
-Do these steps before the new build runs on the database. For a container, finish them before the new image starts. For Cloudflare, finish them before the deploy that carries the baseline: the live demo's `deploy` job applies the migrations on each push to `main` that holds more than docs, so it moves before the baseline merges.
+Do these steps before the new build runs on the database. For a container, finish them before the new image starts. For Cloudflare, finish them before the deploy that carries the baseline: the live demo's `deploy` job applies the migrations on each push to `main` that holds more than docs, so it moves before the baseline merges. After step 4 moves the live demo's ledger, that job on any other push that holds more than docs finds the 29 old files pending and fails at the first `CREATE`. Land no other such change on `main` between step 4 and the merge of the baseline, and merge the baseline at once after step 5.
+
+Run the steps from a checkout of the commit that adds `migrations/0000_baseline.sql`; `git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql` prints it. Step 2 builds its scratch database from every migration of the checkout, and step 5 expects none pending, so a checkout with a later migration fails both. A later release applies its own migrations after step 6.
+
+The D1 commands name the binding `DB` of the top-level `wrangler.jsonc`, the database that `pnpm run deploy` migrates and publishes to, so a copy's owner uses them as written. The live demo's database is `threadsift-live` in the `live` environment: for the live demo only, add `--env live` to each `wrangler d1` command. Before step 4, run `pnpm exec wrangler d1 info <database_name>` with the `database_name` of the `DB` binding, and check that its `uuid` is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that database's ledger.
 
 1. **Check the precondition.** The ledger lists exactly the 29 old names. `SELECT count(*), min(name), max(name) FROM d1_migrations` returns `29`, `0000_schema.sql` and `0028_x_reader_grok_cli_removed.sql`, and the names equal the output of `git ls-tree --name-only "$(git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql)^:migrations/" | grep '\.sql$'`. A database that lists fewer names runs an older release. Update it to the last commit before the one that adds `migrations/0000_baseline.sql`, so the 29 files apply, and then start here.
-2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <folder>`. Read both databases with this query and compare the output; the outputs must be equal.
+2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <folder>`. The `sqlite3` must be 3.42 or newer, because the baseline seeds `log_start` with `unixepoch('subsec')` and an older `sqlite3` fails at that row. Read both databases with this query and compare the output; the outputs must be equal. The query reads the schema only, so a database that holds rows compares equal to a fresh one.
 
    ```sh
-   QUERY="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations' UNION ALL SELECT 'sequence', name, name, NULL FROM sqlite_sequence WHERE name <> 'd1_migrations' ORDER BY 1, 2"
+   QUERY="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations' ORDER BY 1, 2"
    ```
 
-   For a container, run `diff <(sqlite3 baseline.sqlite "$QUERY") <(sqlite3 <copy of the database file> "$QUERY")`. For D1, run `pnpm exec wrangler d1 execute DB --json --command "$QUERY" | jq -S '.[0].results'` once with `--local --persist-to <folder>` and once with `--env live --remote`, and `diff` the two outputs.
-3. **Back it up.** For a container, stop it, then run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`. For D1, run `pnpm exec wrangler d1 time-travel info DB --env live` and write down the bookmark ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)). Then read the row counts with `SELECT (SELECT count(*) FROM items) AS items, (SELECT count(*) FROM digests) AS digests, (SELECT count(*) FROM highlights) AS highlights` and write them down.
-4. **Replace the ledger rows with the baseline name.** Stop every writer first. Save these two statements as `baseline-ledger.sql`:
+   For a container, run `diff <(sqlite3 baseline.sqlite "$QUERY") <(sqlite3 <copy of the database file> "$QUERY")`. For D1, run `pnpm exec wrangler d1 execute DB --json --command "$QUERY" | jq -S '.[0].results'` once with `--local --persist-to <folder>` and once with `--remote`, and `diff` the two outputs.
+3. **Stop every writer, then back it up.** Stop every writer: for a container, stop it; for a Worker, stop its HTTP requests, its Queue consumer and its cron trigger. Keep them stopped through step 5. For a container, run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`. For D1, run `pnpm exec wrangler d1 time-travel info DB` and write down the bookmark ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)). Then read the row counts with `SELECT (SELECT count(*) FROM items) AS items, (SELECT count(*) FROM digests) AS digests, (SELECT count(*) FROM highlights) AS highlights` and write them down.
+4. **Replace the ledger rows with the baseline name.** Save these two statements as `baseline-ledger.sql`:
 
    ```sql
    UPDATE d1_migrations SET name = '0000_baseline.sql' WHERE name = '0028_x_reader_grok_cli_removed.sql';
    DELETE FROM d1_migrations WHERE name <> '0000_baseline.sql';
    ```
 
-   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `pnpm exec wrangler d1 execute DB --env live --remote --file baseline-ledger.sql`. The `UPDATE` renames the newest row and keeps its `applied_at`, so the rule in [Rollback](#rollback) that the live deploy rolls back only to a deployment after the newest D1 migration still holds.
-5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3, unless a writer ran between the two reads. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `pnpm exec wrangler d1 migrations list DB --env live --remote` prints `No migrations to apply!`.
-6. **Start the new build.**
+   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `pnpm exec wrangler d1 execute DB --remote --file baseline-ledger.sql`. The `UPDATE` renames the newest row and keeps its `applied_at`, so the rule in [Rollback](#rollback) that the live deploy rolls back only to a deployment after the newest D1 migration still holds.
+5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `pnpm exec wrangler d1 migrations list DB --remote` prints `No migrations to apply!`.
+6. **Start the new build.** Let the writers run again once it has started.
 
-A build from before the baseline lists the 29 files, so on a moved database it applies `0000_schema.sql` and fails the same way. To run one again, restore the backup of step 3: copy the backup file over the database file, or run `pnpm exec wrangler d1 time-travel restore DB --env live --bookmark <bookmark>`. Writes made after the move are lost.
+An older container image lists the 29 files, so on a moved database it applies `0000_schema.sql` and exits at its first start. `pnpm run deploy` or `wrangler d1 migrations apply` from an older checkout fails the same way. A Worker that `wrangler rollback` restores to an earlier version still serves, because a rollback runs no migration and the schema is the same. To undo the move, restore the backup of step 3: copy the backup file over the database file, or run `pnpm exec wrangler d1 time-travel restore DB --bookmark <bookmark>`. A restore loses every write made since the bookmark, the new build's included.
 
 ## Rollback
 
@@ -240,7 +244,7 @@ The container can run an older image tag. Cloudflare can restore an older Worker
 
 - The live deploy rolls back only to a deployment that postdates the newest D1 migration. D1 records whole seconds, so a deployment in the same second cannot qualify.
 - Dashboard and CLI deploys bypass the `live-deploy` concurrency group. Keep manual deploys out of the period from the deploy job's final history check until `wrangler rollback` finishes, because Wrangler cannot make its write conditional on the current deployment.
-- A build from before the baseline does not run on a database moved onto it ([Moving a database onto the baseline](#moving-a-database-onto-the-baseline)).
+- An older container image, or a deploy from an older checkout, fails on a database moved onto the baseline, and a Worker rollback to an earlier version still serves with the same schema ([Moving a database onto the baseline](#moving-a-database-onto-the-baseline)).
 
 An older build cannot write the rows of a table whose migration added a `NOT NULL` column or a key. After such a migration, a rollback needs data from before it:
 
