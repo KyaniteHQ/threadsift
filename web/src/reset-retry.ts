@@ -34,28 +34,32 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 async function resetUntil(
   attempt: Readonly<ResetAttempt>,
   giveUpAt: number,
+  last: KeyAttempt | null,
 ): Promise<ResetOutcome> {
   const { code, revokeTokens, signal, patient, waiting } = attempt;
+  const remaining = giveUpAt - Date.now();
 
   if (signal.aborted) return "stopped";
 
-  const limit = patient
-    ? within(signal, AbortSignal.timeout(Math.max(1, giveUpAt - Date.now())))
-    : signal;
+  if (last !== null && remaining <= 0) return last;
+
+  const limit = patient ? within(signal, AbortSignal.timeout(remaining)) : signal;
   const result = await resetOwnerKey(code, revokeTokens, limit);
 
   if (signal.aborted) return "stopped";
 
-  if (!patient || !NOT_YET.has(result.kind) || Date.now() + SECRET_RETRY_MS >= giveUpAt) {
-    return result;
-  }
+  if (!patient) return result;
+
+  if (result.kind === "failed" && limit.aborted) return last ?? result;
+
+  if (!NOT_YET.has(result.kind) || Date.now() + SECRET_RETRY_MS >= giveUpAt) return result;
 
   waiting();
   await pause(SECRET_RETRY_MS, signal);
 
-  return resetUntil(attempt, giveUpAt);
+  return resetUntil(attempt, giveUpAt, result);
 }
 
 export function resetWhenSaved(attempt: Readonly<ResetAttempt>): Promise<ResetOutcome> {
-  return resetUntil(attempt, Date.now() + SECRET_WAIT_MS);
+  return resetUntil(attempt, Date.now() + SECRET_WAIT_MS, null);
 }
