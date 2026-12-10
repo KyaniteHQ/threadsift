@@ -11,7 +11,7 @@ export function TokenReveal({
   value,
   scopes,
   done,
-}: Readonly<{ name: string; value: string; scopes?: readonly Scope[]; done: () => void }>) {
+}: Readonly<{ name: string; value: string; scopes: readonly Scope[]; done: () => void }>) {
   const titleId = useId();
   const noteId = useId();
 
@@ -20,9 +20,7 @@ export function TokenReveal({
       <h3 id={titleId} className="reveal-title">
         {filled(SETTINGS.revealTitleNamed, { name })}
       </h3>
-      {scopes === undefined ? null : (
-        <p>{filled(SETTINGS.scopesMeta, { scopes: scopeList(scopes) })}</p>
-      )}
+      <p>{filled(SETTINGS.revealScopes, { scopes: scopeList(scopes) })}</p>
       <p id={noteId}>{SETTINGS.revealPaste}</p>
       <CopyableSecret
         value={value}

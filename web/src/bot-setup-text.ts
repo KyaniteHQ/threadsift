@@ -10,6 +10,8 @@ import { AI_TEXT } from "./ai-text.ts";
 import { filled } from "./filled.ts";
 import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
 
+const APPLY = "recreate the container or deploy the Worker";
+
 const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT_IN_FLIGHT) };
 
 export const BOT_SETUP_TEXT = {
@@ -24,17 +26,14 @@ export const BOT_SETUP_TEXT = {
   step2Body:
     "When the bot asks, enter this instance’s address in chat, then in its first secret card. Press Create token and paste the token into the second secret card. The token shows once and never goes in chat.",
   addressLabel: "Instance address",
-  addressHelp:
-    "The bot runs in Grok’s cloud and needs a public HTTPS address. To use another address, change THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then restart.",
-  addressUnset:
-    "THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then restart.",
-  addressUnusable:
-    "The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then restart.",
+  addressHelp: `The bot runs in Grok’s cloud and needs a public HTTPS address. To use another address, change THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then ${APPLY}.`,
+  addressUnset: `THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then ${APPLY}.`,
+  addressUnusable: `The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then ${APPLY}.`,
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenName: BOT_TOKEN_NAME,
   tokenHelp: (read: boolean) =>
-    `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Pressing Create token again makes the new token the only one the instance accepts the bot’s release reports from. The earlier token stays valid until you revoke it.`,
+    `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. The earlier token keeps working for everything else until you revoke it.`,
   tokenRead: "Let the bot read the library",
   tokenReadHelp:
     "Adds the Read scope, which the bot needs to search and to sync X bookmarks. Anyone who gets the token can then read every item, so leave it off unless you use those.",

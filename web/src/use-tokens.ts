@@ -69,6 +69,7 @@ function useBulkRevocation(
 interface Revealed {
   readonly name: string;
   readonly value: string;
+  readonly scopes: Token["scopes"];
 }
 
 export function useTokenSection(initial: Loaded<readonly Token[]>) {
@@ -84,7 +85,7 @@ export function useTokenSection(initial: Loaded<readonly Token[]>) {
     (token: Token, value: string) => {
       bulk.created();
       add(token);
-      setRevealed({ name: token.name, value });
+      setRevealed({ name: token.name, value, scopes: token.scopes });
     },
     [add, bulk],
   );

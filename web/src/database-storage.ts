@@ -12,7 +12,7 @@ const PREFIXES: readonly StoragePrefix[] = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, M
 
 const ENTERED = "threadsift.database";
 
-const EnteredSchema = z.object({ database: z.string().min(1), askedAt: z.number() });
+const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt: z.number() });
 
 const WHOLE_ID = /^\d+$/u;
 
@@ -66,7 +66,7 @@ export function enterDatabase(database: string, askedAt: number): void {
 
 export function forgetLibraryEntries(): void {
   try {
-    localStorage.removeItem(ENTERED);
+    localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
     removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
   } catch {}
 }

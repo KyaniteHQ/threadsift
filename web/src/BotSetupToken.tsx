@@ -61,6 +61,7 @@ function useTokenMaking() {
   const { flow, run } = useActionFlow<Action>(FAILED);
 
   const task = useCallback<Task>(async () => {
+    setRevealed(null);
     setUncertain(false);
 
     const made = await attempt(read);

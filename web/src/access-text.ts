@@ -111,6 +111,7 @@ export const SETTINGS = {
   tokenCreateFailed: "Couldn’t create the token. Try again.",
   tokensLoadFailed: "Couldn’t load agent tokens. Reload the page to try again.",
   revealTitleNamed: "New token: {name}",
+  revealScopes: "This token has these scopes: {scopes}.",
   revealPaste: "This token won’t be shown again. Copy and paste it into the program’s settings.",
   tokenValue: "Token value",
   copy: "Copy",
