@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { errnoCodeOf, report, withCleanup } from "../../core/kernel/failure-log.ts";
+import { bestEffort, errnoCodeOf, report, withCleanup } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import type { RunFolders } from "./grok-folders.ts";
 
@@ -57,10 +57,13 @@ export async function copyAuthInto(authFile: string, folders: Readonly<RunFolder
   ]);
 }
 
-export async function keepRenewedLogin(
-  authFile: string,
-  folders: Readonly<RunFolders>,
-): Promise<void> {
+export function keepRenewedLogin(authFile: string, folders: Readonly<RunFolders>): Promise<void> {
+  return bestEffort({ event: "grok-login-not-kept", fields: {} }, () =>
+    renewedLoginKept(authFile, folders),
+  );
+}
+
+async function renewedLoginKept(authFile: string, folders: Readonly<RunFolders>): Promise<void> {
   const [now, given] = await Promise.all([
     readFile(folders.authFile, "utf8").catch(() => null),
     readFile(givenOf(folders), "utf8").catch(() => null),

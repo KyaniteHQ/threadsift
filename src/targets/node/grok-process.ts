@@ -68,8 +68,17 @@ async function versionWith(
   return { end, version: line.trim() === "" ? null : line.trim() };
 }
 
-async function signInWith(spawn: Spawn, folders: RunFolders, signal: AbortSignal): Promise<SignIn> {
+async function signInWith(
+  spawn: Spawn,
+  authFile: string,
+  folders: RunFolders,
+  signal: AbortSignal,
+): Promise<SignIn> {
+  await copyAuthInto(authFile, folders);
+
   const end = await spawn(folders, ["models"], signal, LINE_CAP);
+
+  await keepRenewedLogin(authFile, folders);
 
   return signInFrom(end, ({ stdout }) => signInOf(stdout));
 }
@@ -98,31 +107,23 @@ async function runWith(
   return { end, tools };
 }
 
-function authEnv(authPath: (folders: Readonly<RunFolders>) => string) {
-  return (folders: Readonly<RunFolders>) => ({
+function authEnv(folders: Readonly<RunFolders>) {
+  return {
     HOME: folders.home,
     GROK_HOME: folders.grokHome,
-    GROK_AUTH_PATH: authPath(folders),
+    GROK_AUTH_PATH: folders.authFile,
     ...QUIET,
-  });
+  };
 }
 
 export function grokCli(binary: string, authFile: string): GrokCli {
-  const spawn = spawnerOf(
-    binary,
-    authEnv(() => authFile),
-  );
-
-  const spawnRun = spawnerOf(
-    binary,
-    authEnv((folders) => folders.authFile),
-  );
+  const spawn = spawnerOf(binary, authEnv);
 
   return {
     path: binary,
     version: (folders, signal) => versionWith(spawn, folders, signal),
-    signIn: (folders, signal) => signInWith(spawn, folders, signal),
-    run: (folders, prompt, signal) => runWith(spawnRun, authFile, folders, prompt, signal),
+    signIn: (folders, signal) => signInWith(spawn, authFile, folders, signal),
+    run: (folders, prompt, signal) => runWith(spawn, authFile, folders, prompt, signal),
     keepRenewedLogin: (folders) => keepRenewedLogin(authFile, folders),
   };
 }
