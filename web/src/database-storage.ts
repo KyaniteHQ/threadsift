@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { changeStorage } from "./storage-change.ts";
+
 export const NOTE_DRAFTS = "threadsift.note-draft.";
 
 export const RESTORE_FINGERPRINTS = "threadsift.restore.";
@@ -46,7 +48,7 @@ function enteredBefore(): z.infer<typeof EnteredSchema> | null {
 }
 
 export function enterDatabase(database: string, askedAt: number): void {
-  try {
+  changeStorage(() => {
     const entered = enteredBefore();
 
     if (entered !== null && entered.database !== database && entered.askedAt >= askedAt) return;
@@ -61,14 +63,14 @@ export function enterDatabase(database: string, askedAt: number): void {
 
       return owner !== undefined && owner !== database;
     });
-  } catch {}
+  });
 }
 
 export function forgetLibraryEntries(): void {
-  try {
+  changeStorage(() => {
     localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
     removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
-  } catch {}
+  });
 }
 
 function keyOf(prefix: StoragePrefix, database: string, id: number): string {
@@ -84,15 +86,15 @@ export function readEntry(prefix: StoragePrefix, database: string, id: number): 
 }
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
-  try {
+  changeStorage(() => {
     if (enteredBefore()?.database !== database) return;
 
     localStorage.setItem(keyOf(prefix, database, id), text);
-  } catch {}
+  });
 }
 
 export function removeEntry(prefix: StoragePrefix, database: string, id: number): void {
-  try {
+  changeStorage(() => {
     localStorage.removeItem(keyOf(prefix, database, id));
-  } catch {}
+  });
 }

@@ -1,3 +1,4 @@
+import type { RedditRef } from "../../../core/contract/links.ts";
 import {
   FORBIDDEN,
   NEW_WINDOW,
@@ -34,8 +35,6 @@ import {
 import { checkSession } from "./reddit-account.ts";
 import { parseRedditThread } from "./reddit-json.ts";
 import { answerOf, redditSessionGet } from "./reddit-session.ts";
-
-type RedditRef = import("../../../core/contract/links.ts").RedditRef;
 
 type AccountThread =
   | { readonly kind: "thread"; readonly thread: ParsedThread }

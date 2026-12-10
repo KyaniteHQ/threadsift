@@ -68,8 +68,8 @@ export function focusNeighbour(
   { links, row, link }: Readonly<Cards>,
 ): boolean {
   const all = [...(scope?.querySelectorAll<HTMLElement>(links) ?? [])];
-  const focused = document.activeElement?.closest(row)?.querySelector(link);
-  const at = all.findIndex((each) => each === focused);
+  const focused = document.activeElement?.closest(row)?.querySelector<HTMLElement>(link) ?? null;
+  const at = focused === null ? -1 : all.indexOf(focused);
   const next = at < 0 ? (direction > 0 ? all.at(0) : all.at(-1)) : all[at + direction];
 
   next?.focus();

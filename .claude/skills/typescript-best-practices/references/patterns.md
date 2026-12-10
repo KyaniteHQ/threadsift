@@ -116,7 +116,7 @@ Weakening the result to `Session | undefined` is the other total signature.
 
 ## `unknown` over `any`
 
-External data is `unknown` until its schema parses it, where it enters. No function takes an `unknown` parameter: lint allows one only as the subject of a type guard or as a `cause` (`anti-slop/no-unknown-parameters`), and refuses `typeof` checks (`anti-slop/no-runtime-typeof`).
+External data is `unknown` until its schema parses it, where it enters. No function takes an `unknown` parameter: lint allows one only as the subject of a type guard or as a `cause` (`threadsift/no-unknown-parameters`), and refuses `typeof` checks other than a comparison with `"undefined"` (`threadsift/no-runtime-typeof`).
 
 ```ts
 import { z } from "zod";
@@ -206,7 +206,7 @@ From best to last-resort:
 4. **Schema parse.** For data from outside, where it enters.
 5. **User-defined type guard.** When the above aren't enough.
 
-Lint refuses `typeof` checks and every `as` except `as const`, so neither is on the list.
+Lint refuses `typeof` checks other than a comparison with `"undefined"`, and every `as` except `as const`, so neither is on the list.
 
 ```ts
 type Figure =

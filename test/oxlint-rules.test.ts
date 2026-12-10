@@ -136,6 +136,9 @@ describe("the custom oxlint rules refuse what the lint and format architecture s
         ...(repositoryConfig.overrides ?? []).map(({ rules }) => rules),
       ]),
     );
+    assert.deepEqual(rulesAt("src/core/kernel/runtime-typeof.ts"), ["no-runtime-typeof:1"]);
+    assert.deepEqual(rulesAt("src/core/kernel/unknown-parameter.ts"), ["no-unknown-parameters:1"]);
+    assert.deepEqual(rulesAt("src/core/kernel/shape-name.ts"), ["no-shape-in-symbol-names:1"]);
   });
 
   describe("threadsift/layer-imports", () => {

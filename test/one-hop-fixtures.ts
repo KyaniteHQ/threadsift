@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { Instance, type Json } from "./instance.ts";
+import type { Instance, Json } from "./instance.ts";
 import { redditAddressOf, listing, postListing } from "./reader-thread-fixtures.ts";
 
 export const DIGEST = {

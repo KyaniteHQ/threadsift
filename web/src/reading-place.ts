@@ -9,6 +9,7 @@ import {
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { SIDE_COLUMN_BESIDE } from "./reader-place.ts";
 import { scrolledFraction } from "./reading-progress.ts";
+import { changeStorage } from "./storage-change.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";
 const ANCHORS = ".rd-head, .rd-agent, .rd-note, .rel-entry, .md > *";
@@ -73,9 +74,9 @@ function readPlaces(database: string): readonly Place[] {
 }
 
 function writePlaces(database: string, places: readonly Place[]): void {
-  try {
+  changeStorage(() => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ database, places }));
-  } catch {}
+  });
 }
 
 export function placeOf({ database, itemId }: PlaceOwner): Anchor | null {

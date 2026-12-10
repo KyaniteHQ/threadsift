@@ -5,11 +5,10 @@ import { continueMerges } from "../../features/wiki/core/merge-accept.ts";
 import { weeklyStages } from "../../features/wiki/core/proposal-kinds.ts";
 import { sweepDigests } from "../kernel/digest-sweep.ts";
 import { logFailure } from "../kernel/failure-log.ts";
+import type { JobPorts } from "../kernel/job-outcome.ts";
 import { restoreHoldsLibrary } from "../kernel/restore-hold.ts";
 import { cleanFiles } from "./file-cleanup.ts";
 import { enqueueDue } from "./jobs.ts";
-
-type JobPorts = import("../kernel/job-outcome.ts").JobPorts;
 
 const SWEEP_LIMIT = 100;
 

@@ -7,7 +7,7 @@ import {
   ReadingProgressSchema,
 } from "../../../core/contract/item-wire.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
-import * as schema from "../../../core/kernel/schema.ts";
+import { highlights, items } from "../../../core/kernel/schema.ts";
 
 function isJson(text: string): boolean {
   try {
@@ -40,12 +40,12 @@ function valueOf(
 }
 
 const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
-  [`items.${schema.items.articleWords.name}`, ArticleWordsSchema],
-  [`items.${schema.items.digestFailure.name}`, DigestFailureSchema],
-  [`items.${schema.items.readingProgress.name}`, ReadingProgressSchema],
-  [`highlights.${schema.highlights.exact.name}`, ExactSchema],
-  [`highlights.${schema.highlights.prefix.name}`, HighlightContextSchema],
-  [`highlights.${schema.highlights.suffix.name}`, HighlightContextSchema],
+  [`items.${items.articleWords.name}`, ArticleWordsSchema],
+  [`items.${items.digestFailure.name}`, DigestFailureSchema],
+  [`items.${items.readingProgress.name}`, ReadingProgressSchema],
+  [`highlights.${highlights.exact.name}`, ExactSchema],
+  [`highlights.${highlights.prefix.name}`, HighlightContextSchema],
+  [`highlights.${highlights.suffix.name}`, HighlightContextSchema],
 ]);
 
 export function cellOf(

@@ -118,13 +118,11 @@ export async function refusedIntake(
 
   if (intake === null) return;
 
-  const counted = await refusedAnswer(ports.db, intake, Date.now()).catch(
-    (error: Readonly<Error>) => {
-      logFailure("grok-bot-answer-refusal-not-counted", { taskId: intake.id }, error);
+  const counted = await refusedAnswer(ports.db, intake, Date.now()).catch((cause: unknown) => {
+    logFailure("grok-bot-answer-refusal-not-counted", { taskId: intake.id }, cause);
 
-      return null;
-    },
-  );
+    return null;
+  });
 
   if (counted === null) return;
 

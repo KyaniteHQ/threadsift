@@ -12,7 +12,7 @@ export function isHtmlType(contentType: string | null): boolean {
 }
 
 export function decoderFor(contentType: string | null): TextDecoder {
-  const label = CHARSET.exec(contentType ?? "")?.groups?.["label"] ?? "utf-8";
+  const label = CHARSET.exec(contentType ?? "")?.groups?.["label"] ?? "utf8";
 
   try {
     return new TextDecoder(label);

@@ -11,6 +11,7 @@ import {
   pendingLookPrefix,
   readCache,
 } from "./look-storage.ts";
+import { changeStorage } from "./storage-change.ts";
 
 function changesDuringRead(database: string, signal: AbortSignal) {
   const picked = new Set<string>();
@@ -44,9 +45,9 @@ async function send(
       signal.throwIfAborted();
       await saveLook(values, signal);
       memory.delete(name);
-      try {
+      changeStorage(() => {
         localStorage.removeItem(name);
-      } catch {}
+      });
     }, Promise.resolve());
   }
   if ("locks" in navigator) {

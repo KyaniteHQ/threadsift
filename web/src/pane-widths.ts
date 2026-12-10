@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { pixelsOf } from "./css-length.ts";
+import { changeStorage } from "./storage-change.ts";
 
 export type Pane = "rail" | "list";
 
@@ -103,13 +104,13 @@ export function writeSaved(pane: Pane, width: number | null): void {
     ),
   );
 
-  try {
+  changeStorage(() => {
     if (Object.keys(next).length === 0) {
       localStorage.removeItem(PANE_WIDTHS_KEY);
     } else {
       localStorage.setItem(PANE_WIDTHS_KEY, JSON.stringify(next));
     }
-  } catch {}
+  });
 }
 
 function clamp(value: number, { min, max }: PaneRange): number {

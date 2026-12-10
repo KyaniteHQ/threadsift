@@ -5,7 +5,7 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { closeItemJobs } from "../../../core/kernel/job-close.ts";
+import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";

@@ -3,8 +3,11 @@ import { type ComponentProps, Fragment, type ReactElement, createElement, lazy }
 import { HighlightAction } from "./HighlightAction.tsx";
 import { useSpans } from "./highlights-context.ts";
 import { unavailable } from "./module-unavailable.ts";
+import type { PostText } from "./PostText.tsx";
 
-type PostTextExports = typeof import("./PostText.tsx");
+interface PostTextExports {
+  readonly PostText: typeof PostText;
+}
 
 let loading: Promise<PostTextExports> | null = null;
 

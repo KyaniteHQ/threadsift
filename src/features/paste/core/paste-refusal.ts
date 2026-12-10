@@ -8,7 +8,7 @@ import { byteSize } from "../../../core/contract/format.ts";
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import {
   PASTE_RESTORING_REFUSAL,
-  RESTORING_CODE,
+  type RESTORING_CODE,
 } from "../../../core/contract/restore-contract.ts";
 import { PAGE_BYTES, type PageRefusal } from "../../../core/contract/supplied-page.ts";
 import type {

@@ -27,6 +27,5 @@
     "test/**/*.ts",
     "smoke/**/*.ts",
     "tools/**/*.ts"
-  ],
-  "exclude": ["tools/oxlint/anti-slop/**"]
+  ]
 }
