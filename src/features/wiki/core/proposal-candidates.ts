@@ -58,7 +58,7 @@ function byItemsThenId(first: Readonly<Candidate>, second: Readonly<Candidate>):
 function byLooseKey(tags: readonly Readonly<Candidate>[]) {
   const groups = new Map<string, Candidate[]>();
 
-  for (const tag of tags) {
+  for (const tag of tags.toSorted(byItemsThenId)) {
     const loose = looseKey(tag.key);
 
     if (loose === "") continue;
@@ -66,15 +66,10 @@ function byLooseKey(tags: readonly Readonly<Candidate>[]) {
     const group = groups.get(loose);
 
     if (group === undefined) groups.set(loose, [tag]);
-    else group.push(tag);
+    else if (group.length < TAGS_PER_LOOSE_KEY) group.push(tag);
   }
 
-  return new Map(
-    [...groups].map(([loose, group]) => [
-      loose,
-      group.toSorted(byItemsThenId).slice(0, TAGS_PER_LOOSE_KEY),
-    ]),
-  );
+  return groups;
 }
 
 function* sameKeyPairs(groups: Readonly<ReadonlyMap<string, readonly Readonly<Candidate>[]>>) {
