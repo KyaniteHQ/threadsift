@@ -3,8 +3,8 @@ import type { z } from "zod";
 import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
 import {
   CreatedTokenResponseSchema,
-  OwnerKeyResponseSchema,
   ResetCodeWrittenResponseSchema,
+  ResetKeyResponseSchema,
   SessionStateSchema,
   TokenListResponseSchema,
   TokenSummaryResponseSchema,
@@ -20,7 +20,9 @@ export type Session = z.infer<typeof SessionStateSchema>;
 
 type Refusal = { readonly kind: RefusalCode | "failed" };
 
-export type KeyAttempt = { readonly kind: "ok"; readonly ownerKey: string } | Refusal;
+export type KeyAttempt =
+  | { readonly kind: "ok"; readonly ownerKey: string; readonly activateBy: number | null }
+  | Refusal;
 
 type SessionAttempt = { readonly kind: "ok" } | Refusal;
 
@@ -51,9 +53,10 @@ async function postAccess<Result>(
 }
 
 async function issuedKey(response: Response) {
-  const { ownerKey } = OwnerKeyResponseSchema.parse(await response.json());
+  const { ownerKey, activateWithinMs } = ResetKeyResponseSchema.parse(await response.json());
+  const activateBy = activateWithinMs === undefined ? null : Date.now() + activateWithinMs;
 
-  return { kind: "ok", ownerKey } as const;
+  return { kind: "ok", ownerKey, activateBy } as const;
 }
 
 export function fetchSession(signal: AbortSignal): Promise<Session> {

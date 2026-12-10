@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
 import { RESET } from "./access-text.ts";
@@ -6,6 +6,7 @@ import { AssertiveNote } from "./Alert.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { LIBRARY_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
+import { useFocusOnMount } from "./use-form.ts";
 
 export const CODE_INPUT = {
   name: "reset-code",
@@ -35,13 +36,20 @@ export function StampedText({ text }: Readonly<{ text: string }>) {
 
 export function ResetFrame({
   onSubmit,
+  focusTitle = false,
   children,
-}: Readonly<{ onSubmit: (event: SubmitEvent<HTMLFormElement>) => void; children: ReactNode }>) {
+}: Readonly<{
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  focusTitle?: boolean;
+  children: ReactNode;
+}>) {
   const titleId = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  useFocusOnMount(title, focusTitle);
 
   return (
     <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-      <h1 id={titleId} className="auth-title">
+      <h1 id={titleId} ref={title} tabIndex={-1} className="auth-title">
         {RESET.heading}
       </h1>
       {children}
@@ -54,13 +62,23 @@ export function ResetFrame({
 
 export function ResetChoices({
   revokeBox,
+  defaultChecked = false,
   disabled,
-}: Readonly<{ revokeBox: React.RefObject<HTMLInputElement | null>; disabled: boolean }>) {
+}: Readonly<{
+  revokeBox: React.RefObject<HTMLInputElement | null>;
+  defaultChecked?: boolean;
+  disabled: boolean;
+}>) {
   return (
     <>
       <p className="fld-help">{RESET.effect}</p>
       <label className="tok-scope-name">
-        <input type="checkbox" ref={revokeBox} disabled={disabled} />
+        <input
+          type="checkbox"
+          ref={revokeBox}
+          defaultChecked={defaultChecked}
+          disabled={disabled}
+        />
         {RESET.resetRevoke}
       </label>
     </>

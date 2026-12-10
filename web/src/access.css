@@ -59,6 +59,9 @@
 .stamp {
   white-space: nowrap;
 }
+.stack .countdown {
+  min-block-size: 2lh;
+}
 .stack {
   display: flex;
   flex-direction: column;

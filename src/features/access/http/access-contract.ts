@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 
 import {
+  LOG_RESET_ACTIVATION_WINDOW_MS,
   LOG_RESET_CODE_LABEL,
   LOG_RESET_CODE_LIFETIME_MS,
   LOG_RESET_CODE_WINDOW_MS,
@@ -15,6 +16,7 @@ import {
   LoginRequestSchema,
   OwnerKeyResponseSchema,
   ResetCodeWrittenResponseSchema,
+  ResetKeyResponseSchema,
   ResetOwnerKeyRequestSchema,
   RevokeTokensRequestSchema,
   SessionStateSchema,
@@ -40,6 +42,8 @@ import {
 import { IdParamSchema } from "../../../http/route-input.ts";
 
 const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
+
+const ACTIVATION_MINUTES = String(LOG_RESET_ACTIVATION_WINDOW_MS / 60_000);
 
 const OWNER = access("owner");
 
@@ -108,7 +112,9 @@ export const activateOwnerKeyRoute = createRoute({
   request: { body: jsonRequest(ActivateOwnerKeyRequestSchema) },
   responses: {
     204: noContent("The owner key is active and the response sets the session cookie."),
-    409: errorBody("The owner key is no longer waiting to be activated."),
+    409: errorBody(
+      `The owner key is no longer waiting to be activated (\`owner-key-changed\`), or a reset code from the log made it and the ${ACTIVATION_MINUTES} minutes to activate it have passed (\`reset-expired\`).`,
+    ),
   },
 });
 
@@ -132,7 +138,7 @@ export const writeResetCodeRoute = createRoute({
   responses: {
     200: jsonBody(
       ResetCodeWrittenResponseSchema,
-      `Registered only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`. On every other Instance the path is unrouted and answers as any unrouted path does: 401 without credentials and 404 for a signed-in owner. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\` and ends with \`written\` and the time of the write (\`issuedAt\`, in milliseconds) in UTC. It is false when the newest code is less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds old: \`issuedAt\` is then the time of the newest code that has not been used, or null when every live code was used. \`nextAt\` is the time a call can write a new code. A code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, whichever line of the log holds it.`,
+      `Registered only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`. On every other Instance the path is unrouted and answers as any unrouted path does: 401 without credentials and 404 for a signed-in owner. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\` and ends with \`written\` and the time of the write (\`issuedAt\`, in milliseconds) in UTC. It is false when the newest code is less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds old: \`issuedAt\` is then the time of the newest code that has not been used, or null when every live code was used. \`nextAt\` is the time a call can write a new code. \`useWithinMs\` is the time left in which the code of \`issuedAt\` can start a reset, or null when \`issuedAt\` is null. A code works once and can start a reset for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, whichever line of the log holds it. The key that reset makes can be activated for ${ACTIVATION_MINUTES} minutes after the reset.`,
     ),
   },
 });
@@ -142,8 +148,9 @@ export const resetOwnerKeyRoute = createRoute({
   path: "/api/owner-key/reset",
   request: { body: jsonRequest(ResetOwnerKeyRequestSchema) },
   responses: {
-    200: issuedKey(
-      "The pending owner key. Activating it spends the reset code and replaces the current key and sessions.",
+    200: jsonBody(
+      ResetKeyResponseSchema,
+      `The pending owner key. Activating it spends the reset code and replaces the current key and sessions. For a reset code from the log, the key can be activated for ${ACTIVATION_MINUTES} minutes after this reset, and \`activateWithinMs\` is the time left of that when the answer is sent. A configured reset code has no such limit and no such field.`,
     ),
     403: errorBody("The reset code is wrong or expired."),
     409: errorBody(

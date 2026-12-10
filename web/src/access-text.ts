@@ -54,6 +54,11 @@ export const OWNER_KEY = {
   activating: "Activating…",
   activationFailed: "Couldn’t confirm activation. Try again.",
   activationChanged: "This key can’t be activated. Reload the page to start again.",
+  activationUnconfirmed:
+    "Couldn’t confirm activation, and the time ran out. Try again to check whether this key is active.",
+  expiredTitle: "Key not activated",
+  expired:
+    "The time to activate this key ran out, so it won’t work. Nothing on this instance changed. If you saved the key, delete it from your password manager.",
   copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 
@@ -65,12 +70,14 @@ export const RESET = {
   writeLog: "Write reset code to log",
   writingLog: "Writing…",
   writeFailed: "Couldn’t write a reset code. Try again.",
-  logWritten:
-    "Reset code written. Copy the code from the log line that ends “written {stamp}”. It works until {until}.",
+  logWritten: "Reset code written. Copy the code from the log line that ends “written {stamp}”.",
   logRecent:
-    "A reset code is already in the log. Copy the code from the line that ends “written {stamp}”. It works until {until}.",
+    "A reset code is already in the log. Copy the code from the line that ends “written {stamp}”.",
   logSpent: "The last reset code was used. You can write a new one after {next}.",
-  logHistory: "This tab wrote a reset code at {stamp}. It may have expired or been used.",
+  logHistory:
+    "Copy the code from the log line that ends “written {stamp}”, unless you already used it.",
+  codeExpired: "This reset code expired. Write a new one.",
+  writeNew: "Write a new reset code",
   logWhere: "Open the container in your container tool and choose Logs, or run this in a terminal:",
   logCommand: "podman logs threadsift",
   environmentStep:
@@ -108,6 +115,22 @@ export const RESET = {
   usedOwn: "That reset code was already used. Set a new one or use the code made for you.",
   short: `This instance’s reset code is shorter than ${String(RESET_CODE_MIN)} characters. Use a longer one.`,
   failed: "Couldn’t confirm the reset. Try again.",
+} as const;
+
+export const TIME_LEFT = {
+  underMinute: "Less than a minute",
+  oneMinute: "{count} minute",
+  minutes: "{count} minutes",
+} as const;
+
+export const KEY_TIME = {
+  running: "{left} left to activate this key.",
+  warning: "{left} left. Activate the key before then, or it won’t work.",
+} as const;
+
+export const CODE_TIME = {
+  running: "{left} left to use this code.",
+  warning: "{left} left. Reset the owner key before then.",
 } as const;
 
 export const SPENT_RESET_CODE = {

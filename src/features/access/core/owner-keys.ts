@@ -32,6 +32,7 @@ const OWNER_PRESENT = sql`exists (select 1 from ${owner})`;
 export interface IssuedKey {
   readonly kind: "issued";
   readonly ownerKey: string;
+  readonly activateWithinMs?: number;
 }
 
 type PendingOwnerKey = typeof pendingOwnerKeys.$inferSelect;
@@ -97,6 +98,16 @@ export async function changeOwnerKey(
   );
 }
 
+function withActivationTime(
+  issued: IssuedKey,
+  proofDigest: string,
+  recovery: LogRecovery | null,
+): IssuedKey {
+  const activateWithinMs = recovery?.activationLeftMs(proofDigest, Date.now()) ?? null;
+
+  return activateWithinMs === null ? issued : { ...issued, activateWithinMs };
+}
+
 export async function resetOwnerKey(
   ports: Ports,
   code: string,
@@ -121,7 +132,7 @@ export async function resetOwnerKey(
   const proofDigest = digestOf(ports.crypto, code);
   const proven =
     (configured.status === "set" && codeProof(ports.crypto, code, configured.code) !== null) ||
-    logCodeAdmits(recovery, proofDigest);
+    recovery?.reset(proofDigest, Date.now()) === true;
 
   if (!proven) {
     return configured.status === "set" || recovery !== null
@@ -142,7 +153,9 @@ export async function resetOwnerKey(
     refused("owner-key-changed"),
   );
 
-  return issued ?? refused("reset-used");
+  if (issued === null) return refused("reset-used");
+
+  return issued.kind === "issued" ? withActivationTime(issued, proofDigest, recovery) : issued;
 }
 
 function configuredCodeMatches(
@@ -155,8 +168,17 @@ function configuredCodeMatches(
   return configured.status === "set" && digestMatches(ports.crypto, configured.code, digest);
 }
 
-function logCodeAdmits(recovery: LogRecovery | null, proofDigest: string): boolean {
-  return recovery?.admits(proofDigest, Date.now()) === true;
+function resetProof(ports: Ports, proofDigest: string, recovery: LogRecovery | null) {
+  const guard = sql`${OWNER_PRESENT} and ${unusedResetCode(proofDigest)}`;
+
+  if (configuredCodeMatches(ports, ports.config.resetCode, RESET_CODE_MIN, proofDigest)) {
+    return guard;
+  }
+
+  const left = recovery?.activationLeftMs(proofDigest, Date.now()) ?? null;
+  if (left === null) return null;
+
+  return left > 0 ? guard : refused("reset-expired");
 }
 
 function activationProof(
@@ -170,12 +192,7 @@ function activationProof(
       : null;
   }
 
-  if (flow === "reset") {
-    return configuredCodeMatches(ports, ports.config.resetCode, RESET_CODE_MIN, proofDigest) ||
-      logCodeAdmits(recovery, proofDigest)
-      ? sql`${OWNER_PRESENT} and ${unusedResetCode(proofDigest)}`
-      : null;
-  }
+  if (flow === "reset") return resetProof(ports, proofDigest, recovery);
 
   return sql`${OWNER_PRESENT} and ${sessionDigestIsLive(proofDigest)}`;
 }
@@ -206,9 +223,10 @@ async function activatePending(
   ports: Ports,
   pending: PendingOwnerKey,
   recovery: LogRecovery | null,
-): Promise<SignedIn | null> {
+): Promise<SignedIn | Refused<"reset-expired"> | null> {
   const proof = activationProof(ports, pending, recovery);
   if (proof === null) return null;
+  if ("kind" in proof) return proof;
 
   const { crypto, db } = ports;
   const session = prepareSession(crypto);
@@ -226,7 +244,7 @@ export async function activateOwnerKey(
   ports: Ports,
   key: string,
   recovery: LogRecovery | null,
-): Promise<SignedIn | Refused<"owner-key-changed">> {
+): Promise<SignedIn | Refused<"owner-key-changed" | "reset-expired">> {
   const digest = digestOf(ports.crypto, key);
   const [pending] = await ports.db
     .select()

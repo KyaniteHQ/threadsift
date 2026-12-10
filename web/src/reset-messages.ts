@@ -1,9 +1,7 @@
-import {
-  LOG_RESET_CODE_LIFETIME_MS,
-  logResetStamp,
-} from "../../src/core/contract/access-contract.ts";
+import { logResetStamp } from "../../src/core/contract/access-contract.ts";
 import type { ConfigHome, RefusalCode } from "../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
+import type { WrittenResetCode } from "./reset-code-memory.ts";
 
 export type ResetFailure = RefusalCode | "failed";
 
@@ -13,29 +11,19 @@ export const NOT_YET: ReadonlySet<string> = new Set<ResetFailure>([
 ]);
 
 export type LogStatus =
-  | { readonly kind: "history"; readonly issuedAt: number }
-  | { readonly kind: "written"; readonly issuedAt: number }
-  | { readonly kind: "recent"; readonly issuedAt: number | null; readonly nextAt: number };
+  | ({ readonly kind: "history" | "written" | "recent" } & WrittenResetCode)
+  | { readonly kind: "spent"; readonly nextAt: number };
 
-function untilText(template: string, issuedAt: number): string {
-  return template
-    .replace("{stamp}", logResetStamp(issuedAt))
-    .replace("{until}", logResetStamp(issuedAt + LOG_RESET_CODE_LIFETIME_MS));
-}
+const CODE_STATUS = {
+  history: RESET.logHistory,
+  written: RESET.logWritten,
+  recent: RESET.logRecent,
+} as const;
 
 export function logStatusText(status: Readonly<LogStatus>): string {
-  switch (status.kind) {
-    case "history":
-      return RESET.logHistory.replace("{stamp}", logResetStamp(status.issuedAt));
-    case "written":
-      return untilText(RESET.logWritten, status.issuedAt);
-    case "recent":
-      return status.issuedAt === null
-        ? RESET.logSpent.replace("{next}", logResetStamp(status.nextAt))
-        : untilText(RESET.logRecent, status.issuedAt);
-    default:
-      return status satisfies never;
-  }
+  return status.kind === "spent"
+    ? RESET.logSpent.replace("{next}", logResetStamp(status.nextAt))
+    : CODE_STATUS[status.kind].replace("{stamp}", logResetStamp(status.issuedAt));
 }
 
 export function logFailureText(kind: ResetFailure): string {

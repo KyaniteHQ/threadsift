@@ -13,6 +13,7 @@ export type ResetWay = (typeof RESET_WAYS)[number];
 export const LOG_RESET_CODE_BYTES = 32;
 export const LOG_RESET_CODE_LIFETIME_MS = 15 * 60_000;
 export const LOG_RESET_CODE_WINDOW_MS = 60_000;
+export const LOG_RESET_ACTIVATION_WINDOW_MS = 10 * 60_000;
 export const LOG_RESET_CODE_LABEL = "Owner reset code:";
 
 export function logResetStamp(issuedAt: number): string {
@@ -43,6 +44,7 @@ export const REFUSAL_CODES = [
   "reset-missing",
   "reset-short",
   "reset-used",
+  "reset-expired",
   "no-owner",
 ] as const;
 

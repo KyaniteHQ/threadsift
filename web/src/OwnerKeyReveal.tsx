@@ -1,14 +1,13 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 
 import { OWNER_KEY, RESET } from "./access-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { CopyableSecret } from "./CopyableSecret.tsx";
-import { useAnnounceWhile } from "./field-voice-context.ts";
+import { ActivationEnded, CountdownLine } from "./Countdown.tsx";
 import { UsernameHint } from "./OwnerKeyField.tsx";
-import { activateWhenSaved } from "./reset-retry.ts";
 import { SwapButton } from "./SwapButton.tsx";
-import { useFocusOnMount, useSubmit } from "./use-form.ts";
-import { useTicket } from "./use-ticket.ts";
+import { useFocusOnMount } from "./use-form.ts";
+import { useKeyActivation } from "./use-key-activation.ts";
 
 function NewOwnerKeyFields({ value }: Readonly<{ value: string }>) {
   return (
@@ -27,77 +26,11 @@ function NewOwnerKeyFields({ value }: Readonly<{ value: string }>) {
   );
 }
 
-type RevealProps = Readonly<{
-  value: string;
-  title: string;
-  label: string;
-  heading: "h1" | "h3";
-  className: string;
-  done: () => void;
-  patient?: boolean;
-}>;
-
-function useKeyActivation(value: string, done: () => void, patient: boolean) {
-  const ticket = useTicket();
-  const [failure, setFailure] = useState<"retry" | "changed" | null>(null);
-  const [waiting, setWaiting] = useState(false);
-  const activate = useCallback(async () => {
-    const signal = ticket.take();
-    setFailure(null);
-    setWaiting(false);
-    const result = await activateWhenSaved({
-      key: value,
-      signal,
-      patient,
-      waiting: () => {
-        setWaiting(true);
-      },
-    });
-
-    if (result === "stopped" || signal.aborted) return;
-
-    setWaiting(false);
-
-    if (result.kind === "ok") {
-      done();
-      return;
-    }
-
-    setFailure(result.kind === "owner-key-changed" ? "changed" : "retry");
-  }, [done, patient, ticket, value]);
-  const blocked = failure === "changed";
-  const error = blocked
-    ? OWNER_KEY.activationChanged
-    : failure === "retry"
-      ? OWNER_KEY.activationFailed
-      : null;
-
-  useAnnounceWhile(waiting, RESET.secretWaiting);
-
-  return { ...useSubmit(activate, blocked), blocked, error, waiting };
-}
-
-export function OwnerKeyReveal({
-  value,
-  title,
-  label,
-  heading: Heading,
-  className,
-  done,
-  patient = false,
-}: RevealProps) {
-  const titleId = useId();
+function ShownKey({ value }: Readonly<{ value: string }>) {
   const helpId = useId();
-  const errorId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useFocusOnMount(heading);
-  const { busy, blocked, onSubmit, error, waiting } = useKeyActivation(value, done, patient);
 
   return (
-    <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-      <Heading id={titleId} ref={heading} tabIndex={-1} className={className}>
-        {title}
-      </Heading>
+    <>
       <p id={helpId} className="fld-help">
         {OWNER_KEY.save}
       </p>
@@ -108,6 +41,59 @@ export function OwnerKeyReveal({
         helpId={helpId}
         copyError={OWNER_KEY.copyFailed}
       />
+    </>
+  );
+}
+
+export interface KeyExpiry {
+  readonly activateBy: number;
+  readonly restart: () => void;
+}
+
+type RevealProps = Readonly<{
+  value: string;
+  title: string;
+  label: string;
+  heading: "h1" | "h3";
+  className: string;
+  done: () => void;
+  patient?: boolean;
+  expiry?: KeyExpiry | undefined;
+}>;
+
+export function OwnerKeyReveal({
+  value,
+  title,
+  label,
+  heading: Heading,
+  className,
+  done,
+  patient = false,
+  expiry,
+}: RevealProps) {
+  const titleId = useId();
+  const errorId = useId();
+  const timeId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFocusOnMount(heading);
+  const { busy, blocked, onSubmit, error, waiting, countdown, ranOut } = useKeyActivation({
+    value,
+    done,
+    patient,
+    activateBy: expiry?.activateBy ?? null,
+  });
+
+  if (expiry !== undefined && ranOut) {
+    return <ActivationEnded heading={Heading} className={className} restart={expiry.restart} />;
+  }
+
+  return (
+    <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
+      <Heading id={titleId} ref={heading} tabIndex={-1} className={className}>
+        {title}
+      </Heading>
+      <ShownKey value={value} />
+      {blocked ? null : <CountdownLine id={timeId} countdown={countdown} />}
       <AssertiveNote id={errorId} className={error === null ? "vh" : "fld-err"}>
         {error}
       </AssertiveNote>
@@ -116,7 +102,7 @@ export function OwnerKeyReveal({
         busyLabel={waiting ? RESET.secretWaiting : OWNER_KEY.activating}
         busy={busy}
         blocked={blocked}
-        describedBy={error === null ? undefined : errorId}
+        describedBy={error === null ? (countdown === null ? undefined : timeId) : errorId}
       />
     </form>
   );

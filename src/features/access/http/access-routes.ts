@@ -10,6 +10,7 @@ import {
   sendSession,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
+import { codeTimeLeftMs } from "../core/log-recovery.ts";
 import type { LogRecovery } from "../core/log-recovery.ts";
 import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../core/owner-keys.ts";
 import type { IssuedKey } from "../core/owner-keys.ts";
@@ -48,8 +49,11 @@ import {
   writeResetCodeRoute,
 } from "./access-contract.ts";
 
-function issuedKey(c: Context, { ownerKey }: IssuedKey) {
-  return c.json({ ownerKey }, 200);
+function issuedKey(c: Context, { ownerKey, activateWithinMs }: IssuedKey) {
+  return c.json(
+    activateWithinMs === undefined ? { ownerKey } : { ownerKey, activateWithinMs },
+    200,
+  );
 }
 
 async function signedInSession(ports: Ports) {
@@ -140,26 +144,33 @@ function registerOwnerKeyRoutes(
     const result = await resetOwnerKey(ports, code, revokeTokens ?? false, recovery);
     return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
+}
 
-  if (recovery !== null) {
-    app.openapi(writeResetCodeRoute, async (c) => {
-      const now = Date.now();
-      const request = recovery.request(now);
+function registerResetCodeRoute(app: OpenAPIHono, ports: Ports, recovery: LogRecovery): void {
+  app.openapi(writeResetCodeRoute, async (c) => {
+    const now = Date.now();
+    const request = recovery.request(now);
 
-      if (request.kind === "written") {
-        return c.json({ written: true, issuedAt: request.issuedAt, nextAt: request.nextAt }, 200);
-      }
-
+    if (request.kind === "written") {
+      const { issuedAt, nextAt } = request;
       return c.json(
-        {
-          written: false,
-          issuedAt: await newestUnspentLogCode(ports, recovery, now),
-          nextAt: request.nextAt,
-        },
+        { written: true, issuedAt, nextAt, useWithinMs: codeTimeLeftMs(issuedAt, Date.now()) },
         200,
       );
-    });
-  }
+    }
+
+    const issuedAt = await newestUnspentLogCode(ports, recovery, now);
+
+    return c.json(
+      {
+        written: false,
+        issuedAt,
+        nextAt: request.nextAt,
+        useWithinMs: issuedAt === null ? null : codeTimeLeftMs(issuedAt, Date.now()),
+      },
+      200,
+    );
+  });
 }
 
 function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
@@ -204,5 +215,6 @@ export function registerAccessRoutes(
   registerSetupRoutes(app, ports, recovery);
   registerSessionRoutes(app, ports);
   registerOwnerKeyRoutes(app, ports, recovery);
+  if (recovery !== null) registerResetCodeRoute(app, ports, recovery);
   registerTokenRoutes(app, ports);
 }

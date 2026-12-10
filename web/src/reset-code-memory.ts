@@ -1,4 +1,5 @@
-import { LOG_RESET_CODE_LIFETIME_MS } from "../../src/core/contract/access-contract.ts";
+import { z } from "zod";
+
 import { RESET_CODE_MIN } from "../../src/core/contract/setup-code.ts";
 import { changeStorage } from "./storage-change.ts";
 
@@ -48,14 +49,22 @@ export function savedResetCode(): string {
   return kept !== null && kept.length >= RESET_CODE_MIN ? kept : replaceResetCode();
 }
 
-export function writtenResetCodeAt(now: number): number | null {
-  const kept = Number(read(WRITTEN_KEY));
+const WrittenResetCodeSchema = z.object({ issuedAt: z.number().int(), useBy: z.number().int() });
 
-  return Number.isInteger(kept) && now - kept < LOG_RESET_CODE_LIFETIME_MS ? kept : null;
+export type WrittenResetCode = Readonly<z.infer<typeof WrittenResetCodeSchema>>;
+
+export function writtenResetCode(now: number): WrittenResetCode | null {
+  try {
+    const kept = WrittenResetCodeSchema.parse(JSON.parse(read(WRITTEN_KEY) ?? "null"));
+
+    return kept.useBy > now ? kept : null;
+  } catch {
+    return null;
+  }
 }
 
-export function rememberWrittenResetCode(issuedAt: number): void {
-  keep(WRITTEN_KEY, String(issuedAt));
+export function rememberWrittenResetCode(written: WrittenResetCode): void {
+  keep(WRITTEN_KEY, JSON.stringify(written));
 }
 
 export function forgetResetCodes(): void {

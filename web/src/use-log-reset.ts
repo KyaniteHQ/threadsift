@@ -1,18 +1,38 @@
 import { useCallback, useContext, useRef, useState } from "react";
 
 import { resetOwnerKey, writeResetCode } from "./access-api.ts";
+import type { ResetCodeAttempt } from "./access-api.ts";
+import { CODE_TIME } from "./access-text.ts";
 import { FieldVoiceContext } from "./field-voice-context.ts";
-import { rememberWrittenResetCode, writtenResetCodeAt } from "./reset-code-memory.ts";
+import { rememberWrittenResetCode, writtenResetCode } from "./reset-code-memory.ts";
 import { logFailureText, logStatusText } from "./reset-messages.ts";
 import type { LogStatus } from "./reset-messages.ts";
 import { LIBRARY_PATH } from "./routing.ts";
+import { timeLeftText } from "./use-countdown.ts";
 import { useField, useGuard, useSubmit } from "./use-form.ts";
 import { useTicket } from "./use-ticket.ts";
 
 function earlierWrite(): LogStatus | null {
-  const kept = writtenResetCodeAt(Date.now());
+  const kept = writtenResetCode(Date.now());
 
-  return kept === null ? null : { kind: "history", issuedAt: kept };
+  return kept === null ? null : { kind: "history", ...kept };
+}
+
+function statusOf(result: Readonly<Extract<ResetCodeAttempt, { kind: "ok" }>>): LogStatus {
+  const { issuedAt, useWithinMs, nextAt } = result;
+
+  if (issuedAt === null || useWithinMs === null) return { kind: "spent", nextAt };
+
+  const useBy = Date.now() + useWithinMs;
+  if (result.written) rememberWrittenResetCode({ issuedAt, useBy });
+
+  return { kind: result.written ? "written" : "recent", issuedAt, useBy };
+}
+
+function spokenStatus(status: Readonly<LogStatus>): string {
+  const written = logStatusText(status);
+
+  return status.kind === "spent" ? written : `${written} ${timeLeftText(status.useBy, CODE_TIME)}`;
 }
 
 export interface LogWrite {
@@ -20,6 +40,7 @@ export interface LogWrite {
   readonly writing: boolean;
   readonly failed: boolean;
   readonly write: () => void;
+  readonly restart: () => void;
 }
 
 export function useLogWrite(): LogWrite {
@@ -42,20 +63,27 @@ export function useLogWrite(): LogWrite {
         return;
       }
 
-      const next: LogStatus = result.written
-        ? { kind: "written", issuedAt: result.issuedAt }
-        : { kind: "recent", issuedAt: result.issuedAt, nextAt: result.nextAt };
-
-      if (result.written) rememberWrittenResetCode(result.issuedAt);
+      const next = statusOf(result);
       setStatus(next);
-      announce?.(logStatusText(next));
+      announce?.(spokenStatus(next));
     });
   }, [announce, guard, ticket]);
 
-  return { status, writing: busy, failed, write };
+  const restart = useCallback(() => {
+    setStatus(null);
+    write();
+  }, [write]);
+
+  return { status, writing: busy, failed, write, restart };
 }
 
-export function useLogSubmit(issued: (ownerKey: string) => void) {
+export interface IssuedReset {
+  readonly ownerKey: string;
+  readonly activateBy: number | null;
+  readonly revokeTokens: boolean;
+}
+
+export function useLogSubmit(issued: (reset: IssuedReset) => void) {
   const ticket = useTicket();
   const code = useField();
   const revokeBox = useRef<HTMLInputElement>(null);
@@ -63,13 +91,14 @@ export function useLogSubmit(issued: (ownerKey: string) => void) {
   const run = useCallback(async () => {
     const signal = ticket.take();
     code.fail(null);
-    const result = await resetOwnerKey(code.value, revokeBox.current?.checked === true, signal);
+    const revokeTokens = revokeBox.current?.checked === true;
+    const result = await resetOwnerKey(code.value.trim(), revokeTokens, signal);
 
     if (signal.aborted) return;
 
     if (result.kind === "ok") {
       code.clear();
-      issued(result.ownerKey);
+      issued({ ownerKey: result.ownerKey, activateBy: result.activateBy, revokeTokens });
     } else if (result.kind === "no-owner") {
       window.location.replace(LIBRARY_PATH);
     } else {
