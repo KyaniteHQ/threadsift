@@ -1,6 +1,12 @@
 import { createRoute } from "@hono/zod-openapi";
 
 import {
+  LOG_RESET_ACTIVATION_WINDOW_MS,
+  LOG_RESET_CODE_LABEL,
+  LOG_RESET_CODE_LIFETIME_MS,
+  LOG_RESET_CODE_WINDOW_MS,
+} from "../../../core/contract/access-contract.ts";
+import {
   ActivateOwnerKeyRequestSchema,
   CallerScopesResponseSchema,
   ChangeBudgetRequestSchema,
@@ -9,6 +15,8 @@ import {
   CreatedTokenResponseSchema,
   LoginRequestSchema,
   OwnerKeyResponseSchema,
+  ResetCodeWrittenResponseSchema,
+  ResetKeyResponseSchema,
   ResetOwnerKeyRequestSchema,
   RevokeTokensRequestSchema,
   SessionStateSchema,
@@ -35,6 +43,8 @@ import { IdParamSchema } from "../../../http/route-input.ts";
 
 const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
 
+const ACTIVATION_MINUTES = String(LOG_RESET_ACTIVATION_WINDOW_MS / 60_000);
+
 const OWNER = access("owner");
 
 const READER = access("read");
@@ -52,7 +62,7 @@ export const sessionRoute = createRoute({
   responses: {
     200: jsonBody(
       SessionStateSchema,
-      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`needsOwnerKey\` indicating that the operator must reset the owner key, or \`signed-in\` with \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
+      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`needsOwnerKey\` indicating that the operator must reset the owner key and \`resetWay\` naming how a reset proves the operator's control (\`log\` for a container whose reset code is written to its log, \`environment\` for the other container installs and \`secret\` for Cloudflare), or \`signed-in\` with \`spentResetCodeIn\`, which names where a configured reset code that a reset already spent still sits (\`environment\` or \`secret\`) or is null, and \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
     ),
   },
 });
@@ -102,7 +112,9 @@ export const activateOwnerKeyRoute = createRoute({
   request: { body: jsonRequest(ActivateOwnerKeyRequestSchema) },
   responses: {
     204: noContent("The owner key is active and the response sets the session cookie."),
-    409: errorBody("The owner key is no longer waiting to be activated."),
+    409: errorBody(
+      `The owner key is no longer waiting to be activated (\`owner-key-changed\`), or a reset code from the log made it and the ${ACTIVATION_MINUTES} minutes to activate it have passed (\`reset-expired\`).`,
+    ),
   },
 });
 
@@ -120,15 +132,27 @@ export const changeOwnerKeyRoute = createRoute({
   },
 });
 
+export const writeResetCodeRoute = createRoute({
+  ...PUBLIC_KEY_ISSUE,
+  path: "/api/owner-key/reset-code",
+  responses: {
+    200: jsonBody(
+      ResetCodeWrittenResponseSchema,
+      `Registered only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`. On every other Instance the path is unrouted and answers as any unrouted path does: 401 without credentials and 404 for a signed-in owner. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\` and ends with \`written\` and the time of the write (\`issuedAt\`, in milliseconds) in UTC. It is false when the newest code is less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds old: \`issuedAt\` is then the time of the newest code that has not been used, or null when every live code was used. \`nextAt\` is the time a call can write a new code. \`useWithinMs\` is the time left in which the code of \`issuedAt\` can start a reset, or null when \`issuedAt\` is null. A code works once and can start a reset for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, whichever line of the log holds it. The key that reset makes can be activated for ${ACTIVATION_MINUTES} minutes after the reset.`,
+    ),
+  },
+});
+
 export const resetOwnerKeyRoute = createRoute({
   ...PUBLIC_KEY_ISSUE,
   path: "/api/owner-key/reset",
   request: { body: jsonRequest(ResetOwnerKeyRequestSchema) },
   responses: {
-    200: issuedKey(
-      "The pending owner key. Activating it spends the reset code and replaces the current key and sessions.",
+    200: jsonBody(
+      ResetKeyResponseSchema,
+      `The pending owner key. Activating it spends the reset code and replaces the current key and sessions. For a reset code from the log, the key can be activated for ${ACTIVATION_MINUTES} minutes after this reset, and \`activateWithinMs\` is the time left of that when the answer is sent. A configured reset code has no such limit and no such field.`,
     ),
-    403: errorBody("The reset code is wrong."),
+    403: errorBody("The reset code is wrong or expired."),
     409: errorBody(
       "The code was used already, the Instance has no owner, or the owner key changed.",
     ),

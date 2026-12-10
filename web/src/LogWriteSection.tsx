@@ -1,0 +1,75 @@
+import { CODE_TIME, RESET } from "./access-text.ts";
+import { AssertiveNote } from "./Alert.tsx";
+import { Command } from "./Command.tsx";
+import { CountdownLine } from "./Countdown.tsx";
+import { logStatusText } from "./reset-messages.ts";
+import type { LogStatus } from "./reset-messages.ts";
+import { StampedText } from "./ResetParts.tsx";
+import { SwapButton } from "./SwapButton.tsx";
+import { useCountdown } from "./use-countdown.ts";
+import type { Countdown } from "./use-countdown.ts";
+import type { LogWrite } from "./use-log-reset.ts";
+import { useSayOnce } from "./use-say-once.ts";
+import type { SpokenLine } from "./use-say-once.ts";
+
+function spokenLines(status: LogStatus | null, countdown: Countdown | null): Array<SpokenLine> {
+  if (status === null || status.kind === "history") return [];
+
+  const written = logStatusText(status);
+  if (status.kind === "spent" || countdown === null) return [{ event: status, text: written }];
+
+  if (countdown.phase === "running") {
+    return [{ event: status, text: `${written} ${countdown.text}` }];
+  }
+
+  const text = countdown.phase === "ended" ? RESET.codeExpired : countdown.text;
+
+  return [
+    { event: status, text: written },
+    { event: `${String(status.issuedAt)}:${countdown.phase}`, text },
+  ];
+}
+
+export function LogWriteSection({ write, timeId }: Readonly<{ write: LogWrite; timeId: string }>) {
+  const { status, writing, failed } = write;
+  const deadline = status === null || status.kind === "spent" ? null : status.deadline;
+  const countdown = useCountdown(deadline, CODE_TIME);
+  const expired = countdown?.phase === "ended";
+  useSayOnce(spokenLines(status, countdown));
+
+  return (
+    <>
+      <p>{RESET.introLog}</p>
+      <SwapButton
+        type="button"
+        secondary
+        label={RESET.writeLog}
+        busyLabel={RESET.writingLog}
+        busy={writing}
+        onClick={write.write}
+      />
+      <AssertiveNote className={failed ? "fld-err" : "vh"}>
+        {failed ? RESET.writeFailed : null}
+      </AssertiveNote>
+      {expired ? (
+        <p id={timeId} className="fld-err">
+          {RESET.codeExpired}
+        </p>
+      ) : null}
+      {status === null ? null : (
+        <>
+          {expired ? null : (
+            <>
+              <p>
+                <StampedText text={logStatusText(status)} />
+              </p>
+              <CountdownLine id={timeId} countdown={countdown} />
+            </>
+          )}
+          <p>{RESET.logWhere}</p>
+          <Command text={RESET.logCommand} />
+        </>
+      )}
+    </>
+  );
+}

@@ -29,7 +29,7 @@ app.use("*", answerAfterBody);
 
 const node = await startNode(database.db, environment);
 
-app.route("/", createApp(node.ports));
+app.route("/", createApp(node.ports, node.logRecovery));
 
 app.route("/", webRoutes(join(REPOSITORY_ROOT, "dist", "web")));
 

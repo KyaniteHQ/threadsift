@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 interface FieldVoice {
   readonly surface: HTMLElement | null;
@@ -8,3 +8,11 @@ interface FieldVoice {
 }
 
 export const FieldVoiceContext = createContext<FieldVoice | null>(null);
+
+export function useAnnounceWhile(active: boolean, text: string) {
+  const announce = useContext(FieldVoiceContext)?.announce;
+
+  useEffect(() => {
+    if (active) announce?.(text);
+  }, [active, announce, text]);
+}

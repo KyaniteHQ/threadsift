@@ -34,6 +34,7 @@ const REFUSALS = {
     error: `The reset code is shorter than ${RESET_CODE_MIN} characters, so it is not used`,
   },
   "reset-used": { status: 409, error: "The reset code was used already" },
+  "reset-expired": { status: 409, error: "The time to activate the key of this reset ran out" },
   "no-owner": { status: 409, error: "This Instance has no owner yet" },
 } as const satisfies Readonly<Record<RefusalCode, RefusalText>>;
 

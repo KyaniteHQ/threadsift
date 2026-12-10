@@ -1,3 +1,4 @@
+import type { ResetWay } from "../../src/core/contract/access-contract.ts";
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
 import {
@@ -37,7 +38,7 @@ export type ScreenState =
   | Named<"loading">
   | Named<"unreachable">
   | { readonly name: "login"; readonly needsOwnerKey: boolean }
-  | Named<"reset">
+  | { readonly name: "reset"; readonly way: ResetWay }
   | Named<"settings">
   | Named<"highlights">
   | Named<"import">
@@ -98,7 +99,7 @@ export function screenOf(view: View, path: string): ScreenState {
       return { name: "setup", problem: view.code === "set" ? null : view.code };
     case "signed-out":
       return path === RESET_PATH
-        ? { name: "reset" }
+        ? { name: "reset", way: view.resetWay }
         : { name: "login", needsOwnerKey: view.needsOwnerKey };
     case "demo":
       return isOwnerOnlyPath(path) ? { name: "library" } : signedInScreen(path);

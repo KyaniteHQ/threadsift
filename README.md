@@ -100,10 +100,10 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
 1. Create the secret key. The command stops without changing a file that already exists.
 
    ```sh
-   (set -Ceu; umask 077; key=$(openssl rand -hex 32); printf 'THREADSIFT_SECRET_KEY=%s\n' "$key" > "$HOME/threadsift.env")
+   (set -Ceu; umask 077; key=$(openssl rand -hex 32); printf 'THREADSIFT_SECRET_KEY=%s\nTHREADSIFT_RESET_CODE_IN_LOG=true\n' "$key" > "$HOME/threadsift.env")
    ```
 
-   Back up `~/threadsift.env`. Threadsift uses the key in this file to encrypt the keys you save in Settings. [Keep the secret key](docs/guides/self-hosting.md#keep-the-secret-key) says what happens if you lose it.
+   Back up `~/threadsift.env`. Threadsift uses the key in this file to encrypt the keys you save in Settings. [Keep the secret key](docs/guides/self-hosting.md#keep-the-secret-key) says what happens if you lose it. The second line lets the **Reset owner key** screen write a reset code to the container’s log if you lose the owner key. [Reset a lost owner key](docs/guides/self-hosting.md#reset-a-lost-owner-key) says when to remove it.
 
 2. Start the Instance:
 

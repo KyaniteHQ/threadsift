@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import { shortOperatorCodes } from "../../core/contract/setup-code.ts";
-import { settingVariablesOf } from "../shared/settings.ts";
+import { FlagSchema, settingVariablesOf } from "../shared/settings.ts";
 import type { SettingVariables } from "../shared/settings.ts";
 import type { OperatorCodeOptions } from "./operator-code.ts";
 
@@ -14,6 +14,7 @@ const ProcessSchema = z.object({
   HOST: z.union([z.ipv4(), z.ipv6()]).optional(),
   DATA_DIR: z.string().default(join(REPOSITORY_ROOT, ".data")),
   PATH: z.string().default(""),
+  THREADSIFT_RESET_CODE_IN_LOG: FlagSchema.default("false"),
 });
 
 export interface NodeEnvironment {
@@ -21,6 +22,7 @@ export interface NodeEnvironment {
   readonly host: string | undefined;
   readonly dataDir: string;
   readonly variables: SettingVariables;
+  readonly resetCodeInLog: boolean;
   readonly operator: OperatorCodeOptions;
 }
 
@@ -30,7 +32,13 @@ function withoutEmpty(source: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.Proc
 
 export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeEnvironment {
   const source = withoutEmpty(environment);
-  const { PORT: port, HOST: host, DATA_DIR: dataDir, PATH: path } = ProcessSchema.parse(source);
+  const {
+    PORT: port,
+    HOST: host,
+    DATA_DIR: dataDir,
+    PATH: path,
+    THREADSIFT_RESET_CODE_IN_LOG: resetCodeInLog,
+  } = ProcessSchema.parse(source);
 
   const variables = settingVariablesOf(environment);
   const [problem] = shortOperatorCodes(variables);
@@ -41,6 +49,7 @@ export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeE
     host,
     dataDir,
     variables,
+    resetCodeInLog: resetCodeInLog === "true",
     operator: {
       fetchers: source["THREADSIFT_FETCHERS"],
       claude: {

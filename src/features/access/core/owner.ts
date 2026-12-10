@@ -1,9 +1,14 @@
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { OWNER_KEY_PATTERN } from "../../../core/contract/access-contract.ts";
-import type { SetupCodeStatus } from "../../../core/contract/access-contract.ts";
-import { digestMatches } from "../../../core/contract/encoding.ts";
+import type {
+  ConfigHome,
+  ResetWay,
+  SetupCodeStatus,
+} from "../../../core/contract/access-contract.ts";
+import { digestMatches, digestOf } from "../../../core/contract/encoding.ts";
 import {
+  RESET_CODE_MIN,
   SETUP_CODE_MIN,
   checkConfiguredCode,
   codeProof,
@@ -16,9 +21,11 @@ import {
   databaseIdentity,
   items,
   owner,
+  spentResetCodes,
 } from "../../../core/kernel/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
+import type { LiveLogCode, LogRecovery } from "./log-recovery.ts";
 import { prepareSession, sessionWrites } from "./sessions.ts";
 import type { StartedSession } from "./sessions.ts";
 
@@ -54,17 +61,47 @@ export async function hasOwner(db: Database): Promise<boolean> {
   return (await ownerKeyState(db)).kind !== "no-owner";
 }
 
+function configHomeOf({ installTarget }: Ports["config"]): ConfigHome {
+  return installTarget === "cloudflare" ? "secret" : "environment";
+}
+
+function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
+  return recovery === null ? configHomeOf(ports.config) : "log";
+}
+
 export async function anonymousState(
   ports: Ports,
+  recovery: LogRecovery | null,
 ): Promise<
-  | { readonly state: "signed-out"; readonly needsOwnerKey: boolean }
+  | {
+      readonly state: "signed-out";
+      readonly needsOwnerKey: boolean;
+      readonly resetWay: ResetWay;
+    }
   | { readonly state: "setup"; readonly code: SetupCodeStatus }
 > {
   const state = await ownerKeyState(ports.db);
 
   return state.kind === "no-owner"
     ? { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status }
-    : { state: "signed-out", needsOwnerKey: state.kind === "needs-reset" };
+    : {
+        state: "signed-out",
+        needsOwnerKey: state.kind === "needs-reset",
+        resetWay: resetWayOf(ports, recovery),
+      };
+}
+
+export async function spentResetCodeIn(ports: Ports): Promise<ConfigHome | null> {
+  const configured = checkConfiguredCode(ports.config.resetCode, RESET_CODE_MIN);
+
+  if (configured.status !== "set") return null;
+
+  const [spent] = await ports.db
+    .select({ digest: spentResetCodes.digest })
+    .from(spentResetCodes)
+    .where(eq(spentResetCodes.digest, digestOf(ports.crypto, configured.code)));
+
+  return spent === undefined ? null : configHomeOf(ports.config);
 }
 
 export async function librarySession<State extends "signed-in" | "demo">(
@@ -130,4 +167,23 @@ export async function login(
   const started = await guardedBatch(db, keyDigestIs(verified.digest), sessionWrites(db, session));
 
   return started ? { kind: "signed-in", session } : refused("owner-key-changed");
+}
+
+export async function newestUnspentLogCode(
+  ports: Ports,
+  recovery: LogRecovery,
+): Promise<LiveLogCode | null> {
+  const live = recovery.live();
+  const spent = await ports.db
+    .select({ digest: spentResetCodes.digest })
+    .from(spentResetCodes)
+    .where(
+      inArray(
+        spentResetCodes.digest,
+        live.map(({ proofDigest }) => proofDigest),
+      ),
+    );
+  const used = new Set(spent.map(({ digest }) => digest));
+
+  return live.findLast(({ proofDigest }) => !used.has(proofDigest)) ?? null;
 }

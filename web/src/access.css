@@ -56,6 +56,12 @@
   line-height: var(--lh-title);
   text-wrap: balance;
 }
+.stamp {
+  white-space: nowrap;
+}
+.stack .countdown {
+  min-block-size: 2lh;
+}
 .stack {
   display: flex;
   flex-direction: column;

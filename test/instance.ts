@@ -25,6 +25,7 @@ interface StartOptions {
   readonly fetchers?: string | undefined;
   readonly secretKey?: string | undefined;
   readonly resetCode?: string | undefined;
+  readonly resetCodeInLog?: boolean;
   readonly xApiOrigin?: string;
 }
 
@@ -103,6 +104,7 @@ export class Instance {
     fetchers,
     secretKey,
     resetCode,
+    resetCodeInLog,
     xApiOrigin = UNSENT_X_API_ORIGIN,
   }: StartOptions = {}): Promise<Instance> {
     const template = fresh ? undefined : await templateDatabase();
@@ -114,6 +116,7 @@ export class Instance {
       THREADSIFT_DEMO_MODE: demo === true ? "true" : undefined,
       SETUP_CODE,
       OWNER_RESET_CODE: resetCode,
+      THREADSIFT_RESET_CODE_IN_LOG: resetCodeInLog === true ? "true" : undefined,
       THREADSIFT_SECRET_KEY: secretKey,
       THREADSIFT_PUBLIC_ORIGIN: publicOrigin,
       THREADSIFT_FETCHERS: fetchers,
@@ -123,7 +126,7 @@ export class Instance {
 
     const node = await startNode(database.db, environment);
     cleanup.defer(() => node.stop());
-    const app = createApp(node.ports);
+    const app = createApp(node.ports, node.logRecovery);
     const resources = cleanup.move();
     return new Instance(app, node.ports, database.file, !fresh, () => resources.disposeAsync());
   }

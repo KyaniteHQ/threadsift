@@ -202,7 +202,7 @@ The palette is near-white surfaces with almost no colour, ink-dark text, and a s
 Dark and Sepia redefine every neutral and the accent's lightness and chroma in `design/system/tokens.css`. The Style sets the hue and chroma of the Light and Dark neutrals (`--nh`, `--nc`; 180 and 0.005 in Library and Broadsheet, with chroma 0 in Workbench), so List and Grid share one neutral world, and Sepia ignores them. Tags take one of eight hues at a fixed chroma (`--tag-c`), shown as a square before the name.
 
 ### Named Rules
-**The One Accent Rule.** The accent is the one colour that marks selection, action and state. The tag hues, the paste card's status tones, the `warn` colour of field errors, delete buttons and the failure mark on an Item row, and the accent swatches in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area, such as the open row, takes the soft tint.
+**The One Accent Rule.** The accent is the one colour that marks selection, action and state. The tag hues, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the accent swatches in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area, such as the open row, takes the soft tint.
 
 **The Theme Owns Lightness Rule.** An accent sets hue only. Each theme sets the accent's lightness and chroma (`--acc-l`, `--acc-c`, `--acc-ink`), so every accent meets the contrast floor in every theme without its own per-theme values.
 

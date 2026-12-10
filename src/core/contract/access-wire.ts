@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { OWNER_KEY_PATTERN, SETUP_CODE_STATUSES } from "./access-contract.ts";
+import {
+  CONFIG_HOMES,
+  OWNER_KEY_PATTERN,
+  RESET_WAYS,
+  SETUP_CODE_STATUSES,
+} from "./access-contract.ts";
 import {
   DEFAULT_SCOPES,
   DailyBudgetSchema,
@@ -13,8 +18,15 @@ const LibrarySessionSchema = z.object({ database: z.string().min(1), noItems: z.
 export const SessionStateSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("setup"), code: z.enum(SETUP_CODE_STATUSES) }),
   LibrarySessionSchema.extend({ state: z.literal("demo") }),
-  z.object({ state: z.literal("signed-out"), needsOwnerKey: z.boolean() }),
-  LibrarySessionSchema.extend({ state: z.literal("signed-in") }),
+  z.object({
+    state: z.literal("signed-out"),
+    needsOwnerKey: z.boolean(),
+    resetWay: z.enum(RESET_WAYS),
+  }),
+  LibrarySessionSchema.extend({
+    state: z.literal("signed-in"),
+    spentResetCodeIn: z.enum(CONFIG_HOMES).nullable(),
+  }),
 ]);
 
 export const SetupCodeRequestSchema = z.object({ code: z.string() });
@@ -33,7 +45,29 @@ export const ResetOwnerKeyRequestSchema = z.object({
     ),
 });
 
+const LeftMsSchema = z.number().int().nonnegative();
+
+export const ResetCodeWrittenResponseSchema = z.union([
+  z.object({
+    written: z.boolean(),
+    issuedAt: z.number().int(),
+    nextAt: z.number().int(),
+    useWithinMs: LeftMsSchema,
+  }),
+  z.object({
+    written: z.literal(false),
+    issuedAt: z.null(),
+    nextAt: z.number().int(),
+    useWithinMs: z.null(),
+  }),
+]);
+
 export const OwnerKeyResponseSchema = z.object({ ownerKey: z.string().regex(OWNER_KEY_PATTERN) });
+
+export const ResetKeyResponseSchema = z.union([
+  OwnerKeyResponseSchema.extend({ activateWithinMs: LeftMsSchema }),
+  z.strictObject(OwnerKeyResponseSchema.shape),
+]);
 
 export const ActivateOwnerKeyRequestSchema = z.object({
   key: z.string().regex(OWNER_KEY_PATTERN),

@@ -1,60 +1,100 @@
-import { useId } from "react";
+import { useCallback, useState } from "react";
 
+import type { ConfigHome, ResetWay } from "../../src/core/contract/access-contract.ts";
 import { OWNER_KEY, RESET } from "./access-text.ts";
 import { AuthShell } from "./AuthShell.tsx";
-import { FormField } from "./FormField.tsx";
-import { InternalLink } from "./InternalLink.tsx";
+import { ConfiguredResetForm } from "./ConfiguredResetForm.tsx";
+import { LogResetForm } from "./LogResetForm.tsx";
+import { useNavigate } from "./navigate-context.ts";
 import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
-import { ResetInstructions } from "./ResetInstructions.tsx";
+import type { KeyExpiry } from "./OwnerKeyReveal.tsx";
+import { forgetResetCodes } from "./reset-code-memory.ts";
 import { LIBRARY_PATH } from "./routing.ts";
-import { SwapButton } from "./SwapButton.tsx";
-import { useReset } from "./use-reset.ts";
+import { useLogWrite } from "./use-log-reset.ts";
+import type { IssuedReset } from "./use-log-reset.ts";
 
-const CODE_INPUT = {
-  name: "reset-code",
-  type: "text",
-  required: true,
-  autoComplete: "one-time-code",
-  mono: true,
-} as const;
+function ResetReveal({
+  ownerKey,
+  done,
+  patient = false,
+  expiry,
+}: Readonly<{ ownerKey: string; done: () => void; patient?: boolean; expiry?: KeyExpiry }>) {
+  return (
+    <OwnerKeyReveal
+      value={ownerKey}
+      title={OWNER_KEY.changed}
+      heading="h1"
+      className="auth-title"
+      label={RESET.done}
+      done={done}
+      patient={patient}
+      expiry={expiry}
+    />
+  );
+}
 
-export function ResetScreen({ signedIn }: Readonly<{ signedIn: () => void }>) {
-  const { revokeBox, code, ownerKey, done, busy, onSubmit } = useReset(signedIn);
-  const titleId = useId();
+function LogReset({ done }: Readonly<{ done: () => void }>) {
+  const write = useLogWrite();
+  const { restart } = write;
+  const [issued, setIssued] = useState<IssuedReset | null>(null);
+  const [revokeTokens, setRevokeTokens] = useState(false);
+  const [restarted, setRestarted] = useState(false);
+  const accept = useCallback((reset: IssuedReset) => {
+    setRevokeTokens(reset.revokeTokens);
+    setIssued(reset);
+  }, []);
+  const startAgain = useCallback(() => {
+    setIssued(null);
+    setRestarted(true);
+    restart();
+  }, [restart]);
+
+  if (issued === null) {
+    return (
+      <LogResetForm
+        write={write}
+        revokeTokens={revokeTokens}
+        restarted={restarted}
+        issued={accept}
+      />
+    );
+  }
+
+  const { ownerKey, deadline } = issued;
+
+  return (
+    <ResetReveal
+      ownerKey={ownerKey}
+      done={done}
+      {...(deadline === null ? {} : { expiry: { deadline, restart: startAgain } })}
+    />
+  );
+}
+
+function ConfiguredReset({ way, done }: Readonly<{ way: ConfigHome; done: () => void }>) {
+  const [ownerKey, setOwnerKey] = useState<string | null>(null);
+
+  return ownerKey === null ? (
+    <ConfiguredResetForm way={way} issued={setOwnerKey} />
+  ) : (
+    <ResetReveal ownerKey={ownerKey} done={done} patient={way === "secret"} />
+  );
+}
+
+export function ResetScreen({ way, signedIn }: Readonly<{ way: ResetWay; signedIn: () => void }>) {
+  const navigate = useNavigate();
+  const done = useCallback(() => {
+    forgetResetCodes();
+    navigate(LIBRARY_PATH);
+    signedIn();
+  }, [navigate, signedIn]);
 
   return (
     <AuthShell>
-      {ownerKey === null ? (
-        <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-          <h1 id={titleId} className="auth-title">
-            {RESET.heading}
-          </h1>
-          <ResetInstructions />
-          <FormField field={code} label={RESET.codeLabel} kind={CODE_INPUT} />
-          <label className="tok-scope-name">
-            <input type="checkbox" ref={revokeBox} disabled={busy} />
-            {RESET.resetRevoke}
-          </label>
-          <SwapButton label={RESET.button} busyLabel={RESET.resetting} busy={busy} />
-          {busy ? (
-            <button type="button" className="btn btn-plain btn-flush" disabled>
-              {RESET.back}
-            </button>
-          ) : (
-            <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
-              {RESET.back}
-            </InternalLink>
-          )}
-        </form>
+      {way === "log" ? (
+        <LogReset done={done} />
       ) : (
-        <OwnerKeyReveal
-          value={ownerKey}
-          title={OWNER_KEY.changed}
-          heading="h1"
-          className="auth-title"
-          label={RESET.done}
-          done={done}
-        />
+        <ConfiguredReset key={way} way={way} done={done} />
       )}
     </AuthShell>
   );

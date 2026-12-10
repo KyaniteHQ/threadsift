@@ -1,6 +1,7 @@
 import type { Database } from "../../core/kernel/database.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
+import type { LogRecovery } from "../../features/access/core/log-recovery.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingsOf } from "../shared/settings.ts";
 import type { NodeEnvironment } from "./environment.ts";
@@ -9,17 +10,18 @@ import { JobLoop } from "./job-loop.ts";
 import { nodeNetwork } from "./network.ts";
 import { startOperatorCode } from "./operator-code.ts";
 import { threadPageReader } from "./page-reader.ts";
-import { setupCodeOf } from "./setup-code.ts";
+import { logRecoveryOf, setupCodeOf } from "./setup-code.ts";
 import { vaultFolder } from "./vault-folder.ts";
 
 interface NodeRuntime {
   readonly ports: Ports;
+  readonly logRecovery: LogRecovery | null;
   readonly stop: () => Promise<void>;
 }
 
 export async function startNode(
   db: Database,
-  { dataDir, variables, operator: operatorOptions }: Readonly<NodeEnvironment>,
+  { dataDir, variables, resetCodeInLog, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
   const settings = settingsOf(variables);
   if (settings.demoMode) report("demo-mode", {});
@@ -34,6 +36,7 @@ export async function startNode(
       setupCode: settings.demoMode ? undefined : await setupCodeOf(db, settings.setupCode),
     },
     {
+      installTarget: "container",
       db,
       files,
       network: nodeNetwork,
@@ -49,6 +52,7 @@ export async function startNode(
 
   return {
     ports,
+    logRecovery: logRecoveryOf(resetCodeInLog && !settings.demoMode),
     stop: async () => {
       const drained = loop.stop();
 

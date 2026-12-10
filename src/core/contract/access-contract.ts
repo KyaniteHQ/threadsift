@@ -1,3 +1,25 @@
+export const INSTALL_TARGETS = ["container", "cloudflare"] as const;
+
+export type InstallTarget = (typeof INSTALL_TARGETS)[number];
+
+export const CONFIG_HOMES = ["environment", "secret"] as const;
+
+export type ConfigHome = (typeof CONFIG_HOMES)[number];
+
+export const RESET_WAYS = ["log", ...CONFIG_HOMES] as const;
+
+export type ResetWay = (typeof RESET_WAYS)[number];
+
+export const LOG_RESET_CODE_BYTES = 32;
+export const LOG_RESET_CODE_LIFETIME_MS = 15 * 60_000;
+export const LOG_RESET_CODE_WINDOW_MS = 60_000;
+export const LOG_RESET_ACTIVATION_WINDOW_MS = 10 * 60_000;
+export const LOG_RESET_CODE_LABEL = "Owner reset code:";
+
+export function logResetStamp(issuedAt: number): string {
+  return `${new Date(issuedAt).toISOString().slice(0, 19)}Z`;
+}
+
 export const SETUP_CODE_STATUSES = ["missing", "short", "set"] as const;
 
 export type SetupCodeStatus = (typeof SETUP_CODE_STATUSES)[number];
@@ -22,6 +44,7 @@ export const REFUSAL_CODES = [
   "reset-missing",
   "reset-short",
   "reset-used",
+  "reset-expired",
   "no-owner",
 ] as const;
 
