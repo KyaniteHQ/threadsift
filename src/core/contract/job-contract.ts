@@ -37,7 +37,6 @@ export const WAIT_REASONS = [
   GROK_BOT_WAIT,
   REDDIT_WAIT,
   "x-verify",
-  "x-reread",
   "x-api-budget",
   "x-api-rate",
 ] as const;

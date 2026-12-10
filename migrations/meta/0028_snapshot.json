@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e5bdd95c-3528-49b0-8dd7-d74d410d99bc",
+  "id": "5b762a2a-3103-4e66-a5a0-220cf11b4c32",
   "prevId": "146660e7-0f3e-4545-b61b-db057b92611f",
   "tables": {
     "agent_tokens": {
@@ -4458,13 +4458,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "cli_attempts": {
-          "name": "cli_attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "digest": {

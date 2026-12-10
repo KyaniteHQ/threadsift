@@ -126,11 +126,6 @@ export const WAITING = {
     until: "X isn’t answering or is limiting requests. Threadsift will try again {when}.",
     due: "X isn’t answering or is limiting requests. Threadsift will try again.",
   },
-  "x-reread": {
-    title: "Waiting for X…",
-    until: "Threadsift couldn’t read this X post. It will try again {when}.",
-    due: "Threadsift couldn’t read this X post. It will try again.",
-  },
   "x-api-budget": {
     title: "Waiting for the next UTC day…",
     until:
