@@ -73,10 +73,11 @@ export function preflightResultOf(verdict: ToolsVerdict | "probe-acted"): Prefli
   return verdict === "tools-unreadable" ? { kind: "inconclusive" } : { kind: "judged", verdict };
 }
 
-type RunCheck =
-  | { readonly kind: "surface-held" }
+export type EndedRun =
   | { readonly kind: "barred"; readonly verdict: "extra-tools" }
   | { readonly kind: "discard" | "reprove" | "keep"; readonly refusal: Refused };
+
+export type RunCheck = { readonly kind: "surface-held" } | EndedRun;
 
 export function exitedCleanly({ end }: Readonly<RunRecord>): boolean {
   return end.kind === "exited" && end.code === 0;

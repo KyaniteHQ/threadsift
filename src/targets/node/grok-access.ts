@@ -9,6 +9,7 @@ import { type Refused, SURFACE_REFUSAL, internal } from "./grok-answer.ts";
 import type { BinaryIdentity } from "./grok-folders.ts";
 import type { GrokCli } from "./grok-process.ts";
 import {
+  type EndedRun,
   type Proof,
   UNPROVEN,
   afterPreflight,
@@ -68,26 +69,22 @@ export class GrokAccess {
     }
   }
 
-  async gate(
-    binary: Readonly<BinaryIdentity>,
-    signal: AbortSignal,
-    listed = false,
-  ): Promise<Refused | null> {
+  async gate(binary: Readonly<BinaryIdentity>, signal: AbortSignal): Promise<Refused | null> {
     if (this.proving !== null) {
       await this.proving;
 
-      return this.gate(binary, signal, listed);
+      return this.gate(binary, signal);
     }
 
     const decision = permission(this.proof, binary);
 
     switch (decision) {
       case "allowed":
-        return listed ? null : this.listTools(binary, signal);
+        return this.listTools(binary, signal);
       case "refused":
         return SURFACE_REFUSAL;
       case "preflight":
-        return (await this.proveOnce(binary, signal)) ?? this.gate(binary, signal, true);
+        return (await this.proveOnce(binary, signal)) ?? this.unlessBarred(binary);
       default: {
         const exhaustive: never = decision;
 
@@ -100,6 +97,27 @@ export class GrokAccess {
     this.proof = afterRun(this.proof, binary, next);
   }
 
+  refusedAfter(binary: Readonly<BinaryIdentity>, check: Readonly<EndedRun>): Refused {
+    switch (check.kind) {
+      case "barred":
+        this.ranWith(binary, { kind: "refused", binary, verdict: check.verdict });
+
+        return SURFACE_REFUSAL;
+      case "discard":
+      case "reprove":
+        this.ranWith(binary, UNPROVEN);
+
+        return check.refusal;
+      case "keep":
+        return check.refusal;
+      default: {
+        const exhaustive: never = check;
+
+        return exhaustive;
+      }
+    }
+  }
+
   installed(binary: Readonly<BinaryIdentity> | null): void {
     this.proof = binary === null ? UNPROVEN : { kind: "proven", binary };
   }
@@ -108,13 +126,15 @@ export class GrokAccess {
     binary: Readonly<BinaryIdentity>,
     signal: AbortSignal,
   ): Promise<Refused | null> {
-    const trial = await listingRun(this.cli, signal);
+    const listing = await listingRun(this.cli, signal);
 
-    if (trial === null) return null;
+    return listing.kind === "clean"
+      ? this.unlessBarred(binary)
+      : this.refusedAfter(binary, listing);
+  }
 
-    this.proof = keptBar(this.proof, binary, afterPreflight(binary, trial.result));
-
-    return trial.failure ?? SURFACE_REFUSAL;
+  private unlessBarred(binary: Readonly<BinaryIdentity>): Refused | null {
+    return this.barred(binary) ? SURFACE_REFUSAL : null;
   }
 
   private async everySlot(

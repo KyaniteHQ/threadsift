@@ -10,7 +10,10 @@ import type { RunFolders } from "./grok-folders.ts";
 
 const OWNER_ONLY = 0o600;
 
-const LoginSchema = z.record(z.string(), z.unknown());
+const LoginSchema = z.record(
+  z.string(),
+  z.looseObject({ key: z.string(), refresh_token: z.string(), expires_at: z.string() }),
+);
 
 function givenOf({ root }: Readonly<Pick<RunFolders, "root">>): string {
   return join(root, "auth.given");
@@ -45,6 +48,8 @@ export async function keepRenewedLogin(
   if (now === null || given === null || now === given) return;
 
   if (parsedJson(LoginSchema, now) === null) return;
+
+  if ((await readFile(authFile, "utf8").catch(() => null)) !== given) return;
 
   const staged = `${authFile}.${randomBytes(6).toString("hex")}.tmp`;
 

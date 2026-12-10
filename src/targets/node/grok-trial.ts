@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { errnoCodeOf, report } from "../../core/kernel/failure-log.ts";
 import { within } from "./cli-process.ts";
 import { type Refused, refusalOf } from "./grok-answer.ts";
+import { runChecked } from "./grok-checked-run.ts";
 import { type RunFolders, inRunFolders } from "./grok-folders.ts";
 import type { GrokCli } from "./grok-process.ts";
 import {
+  type EndedRun,
   type PreflightResult,
-  checkedRun,
   exitedCleanly,
   preflightResultOf,
 } from "./grok-proof.ts";
@@ -31,17 +32,27 @@ function judged(verdict: Parameters<typeof preflightResultOf>[0]): Trial {
   return { result: preflightResultOf(verdict), failure: null };
 }
 
-export function listingRun(cli: GrokCli, signal: AbortSignal): Promise<Trial | null> {
+export type Listing = { readonly kind: "clean" } | EndedRun;
+
+const CLEAN: Listing = { kind: "clean" };
+
+export function listingRun(cli: GrokCli, signal: AbortSignal): Promise<Listing> {
   return inRunFolders(async (folders) => {
-    const run = await cli.run(folders, PREFLIGHT_PROMPT, within(signal, TEST_RUN_MS));
-    const check = checkedRun(run);
+    const { run, check } = await runChecked(
+      cli,
+      folders,
+      PREFLIGHT_PROMPT,
+      within(signal, TEST_RUN_MS),
+    );
 
-    if (check.kind === "barred") return judged(check.verdict);
+    if (check.kind !== "surface-held") return check;
 
-    if (check.kind === "surface-held" && exitedCleanly(run)) return null;
-
-    return inconclusive(check.kind === "surface-held" ? refusalOf(run.end) : check.refusal);
+    return exitedCleanly(run) ? CLEAN : { kind: "keep", refusal: refusalOf(run.end) };
   });
+}
+
+function listedTrial(listing: Readonly<EndedRun>): Trial {
+  return listing.kind === "barred" ? judged(listing.verdict) : inconclusive(listing.refusal);
 }
 
 function probeTargets({ root, home }: Readonly<RunFolders>): ProbeTargets {
@@ -103,7 +114,8 @@ function probeRun(cli: GrokCli, signal: AbortSignal): Promise<Trial> {
 }
 
 export async function trialOf(cli: GrokCli, signal: AbortSignal): Promise<Trial> {
-  const trial = (await listingRun(cli, signal)) ?? (await probeRun(cli, signal));
+  const listing = await listingRun(cli, signal);
+  const trial = listing.kind === "clean" ? await probeRun(cli, signal) : listedTrial(listing);
   const { result } = trial;
 
   report("grok-trial", { verdict: result.kind === "judged" ? result.verdict : result.kind });
