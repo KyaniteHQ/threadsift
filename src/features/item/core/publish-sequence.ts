@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestAfterFetch, digestCurrent } from "../../../core/kernel/digest-opening.ts";
+import { digestAfterFetch } from "../../../core/kernel/digest-opening.ts";
 import type {
   AnchoredOutcome,
   JobFiles,
@@ -66,7 +66,7 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
       ...afterParts,
-      ...(unchanged ? digestReusedWrites(db, owner, digestCurrent()) : []),
+      ...(unchanged ? digestReusedWrites(db, owner) : []),
       ...(replaces ? digestAfterFetch(db, { itemId: owner.id, address, unchanged }) : []),
       ...(fields.fetch === "ok" ? STALE.itemChanged(db, where) : []),
     ],

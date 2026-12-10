@@ -3,6 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { REDDIT_KINDS, type ThreadSource } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { digestCurrent } from "../../../core/kernel/digest-opening.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { listed } from "../../../core/kernel/schema-checks.ts";
 import {
@@ -162,11 +163,11 @@ export function digestCoversThread(itemId: number | Readonly<SQLWrapper>): SQL {
 export function digestReusedWrites(
   db: Database,
   owner: Readonly<Owner>,
-  digestCurrent: Readonly<SQLWrapper>,
 ): readonly BatchItem<"sqlite">[] {
-  const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and ${digestCurrent} and (select ${digests.generation} from ${digests} where ${digests.itemId} = ${items.id}) = ${items.generation} - 1)`;
+  const covered = sql`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${items.id})`;
+  const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and ${digestCurrent()} and ${covered} < ${items.generation})`;
   const published = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${owner.id} and ${digests.generation} = (${owner.generation}))`;
-  const kept = sql`coalesce((select earlier.kept from ${threadComments} as earlier where earlier.item_id = ${threadComments.itemId} and earlier.id = ${threadComments.id} and earlier.generation = ${threadComments.generation} - 1), 0)`;
+  const kept = sql`coalesce((select earlier.kept from ${threadComments} as earlier where earlier.item_id = ${threadComments.itemId} and earlier.id = ${threadComments.id} and earlier.generation = (select ${digests.generation} from ${digests} where ${digests.itemId} = ${threadComments.itemId})), 0)`;
 
   return [
     db
