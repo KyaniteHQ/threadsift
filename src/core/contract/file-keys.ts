@@ -81,13 +81,13 @@ const OWNER_ID_ONLY = new RegExp(`^${OWNER_ID}$`, "u");
 
 export const FILE_ROUTE = "/api/files/";
 
-const IMAGE_ROUTE_ATTEMPT = new RegExp(
-  `(${FILE_ROUTE}${ITEM_FILES_ROOT}${OWNER_ID}/${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})\\b)`,
-  "gu",
-);
+export function withoutImageAttempts(text: string, itemId: number): string {
+  const ownRoute = new RegExp(
+    `(?<=\\]\\()(${FILE_ROUTE}${itemFilesPrefix(itemId)}${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})[ )])`,
+    "gu",
+  );
 
-export function withoutImageAttempts(text: string): string {
-  return text.replaceAll(IMAGE_ROUTE_ATTEMPT, "$1");
+  return text.replaceAll(ownRoute, "$1");
 }
 
 export function itemFilesPrefix(itemId: number | string): string {

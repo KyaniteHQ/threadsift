@@ -2,11 +2,7 @@ import { and, eq, notExists, or, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
-import {
-  digestStillOwed,
-  isReadableDigest,
-  readStoredDigest,
-} from "../../../core/kernel/digest-stored.ts";
+import { digestStillOwed, unreadableDigestOf } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -28,14 +24,11 @@ async function answered(ports: Ports, id: number): Promise<DigestRetry> {
 }
 
 async function unreadableDigest(ports: Ports, id: number) {
-  const [stored] = await ports.db
-    .select({ digest: digests.digest })
-    .from(digests)
-    .where(eq(digests.itemId, id));
+  const stored = await unreadableDigestOf(ports.db, id);
 
-  return stored === undefined || isReadableDigest(readStoredDigest(stored.digest))
+  return stored === null
     ? sql`0`
-    : sql`exists (select 1 from ${digests} where ${digests.itemId} = ${id} and ${digests.digest} = ${stored.digest})`;
+    : sql`exists (select 1 from ${digests} where ${digests.itemId} = ${id} and ${digests.digest} = ${stored})`;
 }
 
 async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {

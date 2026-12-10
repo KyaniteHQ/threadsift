@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, isNotNull, not, or, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, eq, isNotNull, not, or, sql } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
@@ -31,6 +31,17 @@ export function readStoredDigest(stored: string): StoredDigestRead {
 
 export function isReadableDigest(read: Readonly<StoredDigestRead>) {
   return read.kind === "readable";
+}
+
+export async function unreadableDigestOf(db: Database, itemId: number): Promise<string | null> {
+  const [stored] = await db
+    .select({ digest: digests.digest })
+    .from(digests)
+    .where(eq(digests.itemId, itemId));
+
+  return stored === undefined || isReadableDigest(readStoredDigest(stored.digest))
+    ? null
+    : stored.digest;
 }
 
 function isJson(stored: Readonly<SQLWrapper>): SQL {
