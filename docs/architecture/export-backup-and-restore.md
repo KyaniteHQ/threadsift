@@ -87,6 +87,7 @@ Restore accepts only a zip made at the same database migration, also when that m
 - The check and the write both read a duplicate JSON member the way `JSON.parse` does (the last one wins), because the write binds the re-serialized row.
 - D1 lets a bound string hold 2,000,000 bytes, so `RESTORE_BIND_BYTES` is 1,900,000.
 - The check refuses a Highlight row with an `exact` that shows no character, because `anchorIn` never ended on it, and one with a `prefix` or `suffix` above `CONTEXT_CODE_POINTS` code points, because the anchor job rescans both once for each place the `exact` occurs.
+- The check refuses a manifest counter, and an integer primary key cell, above `RESTORE_ID_LIMIT` (2^48). The last slice raises each `AUTOINCREMENT` counter to the largest value of the zip, so a counter of 2^53-1 made the next insert take 2^53, which is no safe integer: on the Node target the next save answered 500 (local run, 2026-12-10), and nothing lowers `sqlite_sequence` again. The limit still leaves room for about 8.7 x 10^15 later rows.
 - A row that repeats a key is dropped and counted, not refused. Refusing it would need a staging table that holds every key of a library of millions of rows.
 - A Cancel keeps `catalog_version` and `log_start`, so the seeded catalog counter stays and the Log keeps its start date.
 

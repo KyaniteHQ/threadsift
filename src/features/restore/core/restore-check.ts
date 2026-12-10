@@ -1,4 +1,7 @@
-import { RESTORE_MANIFEST_BYTES } from "../../../core/contract/restore-contract.ts";
+import {
+  RESTORE_ID_LIMIT,
+  RESTORE_MANIFEST_BYTES,
+} from "../../../core/contract/restore-contract.ts";
 import {
   type Manifest,
   ManifestSchema,
@@ -48,6 +51,10 @@ function checkedManifest(manifest: Readonly<Manifest>): void {
       "unknown-table",
       "The manifest names a table this release does not restore",
     );
+  }
+
+  if (Object.values(manifest.sequences).some((sequence) => sequence > RESTORE_ID_LIMIT)) {
+    throw new RestoreRefused("format", "The manifest holds an id counter that is too large");
   }
 
   for (const [table, { files }] of Object.entries(manifest.tables)) {

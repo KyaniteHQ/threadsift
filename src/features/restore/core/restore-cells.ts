@@ -6,6 +6,7 @@ import {
   DigestFailureSchema,
   ReadingProgressSchema,
 } from "../../../core/contract/item-wire.ts";
+import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import * as schema from "../../../core/kernel/schema.ts";
 
 function isJson(text: string): boolean {
@@ -20,10 +21,13 @@ function isJson(text: string): boolean {
 
 const Names = z.array(z.string()).optional();
 
-function valueOf(name: string, columnType: string, values: readonly string[]): z.ZodType {
+function valueOf(
+  { name, columnType, primary }: Readonly<{ name: string; columnType: string; primary: boolean }>,
+  values: readonly string[],
+): z.ZodType {
   switch (columnType) {
     case "SQLiteInteger":
-      return z.number().int();
+      return primary ? z.number().int().max(RESTORE_ID_LIMIT) : z.number().int();
     case "SQLiteBoolean":
       return z.union([z.literal(0), z.literal(1)]);
     case "SQLiteTextJson":
@@ -46,11 +50,17 @@ const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType
 
 export function cellOf(
   table: string,
-  column: Readonly<{ name: string; columnType: string; notNull: boolean; enumValues: unknown }>,
+  column: Readonly<{
+    name: string;
+    columnType: string;
+    primary: boolean;
+    notNull: boolean;
+    enumValues: unknown;
+  }>,
 ) {
   const cell =
     CELL_OVERRIDES.get(`${table}.${column.name}`) ??
-    valueOf(column.name, column.columnType, Names.parse(column.enumValues) ?? []);
+    valueOf(column, Names.parse(column.enumValues) ?? []);
 
   return column.notNull ? cell : cell.nullable();
 }
