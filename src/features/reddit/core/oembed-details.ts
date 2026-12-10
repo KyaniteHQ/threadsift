@@ -1,4 +1,3 @@
-import { parseHTML } from "linkedom";
 import { z } from "zod";
 
 import { collapsed } from "../../../core/contract/format.ts";
@@ -16,7 +15,8 @@ const OembedSchema = z.object({
   html: z.string().optional(),
 });
 
-function subredditOf(html: string): string | null {
+async function subredditOf(html: string): Promise<string | null> {
+  const { parseHTML } = await import("linkedom");
   const { document } = parseHTML(html);
 
   for (const anchor of document.querySelectorAll("a[href]")) {
@@ -30,7 +30,7 @@ function subredditOf(html: string): string | null {
   return null;
 }
 
-function detailsOfOembed(text: string): Concluded {
+async function detailsOfOembed(text: string): Promise<Concluded> {
   const answer = parsedJson(OembedSchema, text);
 
   if (answer === null) {
@@ -48,7 +48,7 @@ function detailsOfOembed(text: string): Concluded {
     found: {
       title,
       author: answer.author_name ?? null,
-      community: subredditOf(answer.html ?? ""),
+      community: await subredditOf(answer.html ?? ""),
       content: null,
     },
   };

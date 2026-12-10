@@ -1,4 +1,3 @@
-import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 
@@ -27,9 +26,6 @@ const PublishedSchema = z.union([
   z.iso.datetime({ offset: true }).transform((value) => Date.parse(value)),
   z.iso.date().transform((value) => Date.parse(`${value}T00:00:00Z`)),
 ]);
-
-const refuseRequests: typeof globalThis.fetch = () =>
-  Promise.reject(new Error("an extractor may not make requests"));
 
 function postedAtOf(published: string): number | null {
   const parsed = PublishedSchema.safeParse(published);
@@ -108,12 +104,8 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
 
   const pageTitle = titleIn(document);
   const linked = replaceMedia(document, baseOf(document, url));
-
-  const result = await Defuddle(document, url, {
-    separateMarkdown: true,
-    useAsync: false,
-    fetch: refuseRequests,
-  });
+  const { extractArticle } = await import("./article-extractor.ts");
+  const result = await extractArticle(document, url);
 
   return assembled({
     title: pageTitle === "" ? collapsed(result.title) : pageTitle,

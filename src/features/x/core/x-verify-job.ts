@@ -8,13 +8,13 @@ import { ended, withdrawn } from "./x-verify-publish.ts";
 import { type Verification, verificationOf } from "./x-verify-read.ts";
 import { progressOf } from "./x-verify-state.ts";
 import { savedProgress, unreadableWrites } from "./x-verify-store.ts";
-import { askedSlice } from "./x-verify.ts";
 
 async function slice(
   ports: JobPorts,
   job: Readonly<ClaimedJob>,
   row: Readonly<Verification>,
 ): Promise<JobOutcome> {
+  const { askedSlice } = await import("./x-verify.ts");
   const asked = await askedSlice(
     ports.network,
     row.thread,

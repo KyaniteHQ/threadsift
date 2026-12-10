@@ -9,6 +9,7 @@ The workflows build, publish and check Threadsift, and one keeps a Cloudflare co
 - A push that reuses a matching pull request gate trusts that run's dependency audit and container smoke results, whatever the run's age. The next full gate checks current advisories and runs container smoke with the layers available then.
 - The `check` job's limit leaves room for setup and the steps before the core tests plus the test runner's 10-minute shard deadline, so a hung shard fails with its name instead of a cancelled job.
 - The core tests share the `check` job with the build, audit and design check. Container smoke finished last among the jobs that `gate` waits for in each of three hosted runs on 2026-11-21, so a separate core test job would not shorten the gate.
+- The `check` job profiles Worker startup as part of `ci:build`. The [startup measurements](decisions-and-evidence.md#worker-startup) explain the budget and why the check uses a local profile.
 
 The hosted runs on 2026-11-21 measured these wall times, in seconds. The core test task is part of `check`.
 
@@ -112,7 +113,7 @@ A migration that copies a table, such as the thread-table migration that copies 
 
 ### Names and variables
 
-- The live Worker's environment `env.live` names every binding again, because an environment inherits `main`, `assets`, `triggers`, `limits` and `alias`, but not bindings or variables ([Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/), [configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)). It carries no `database_id`, because `wrangler d1 migrations apply --remote` looks the database up by `database_name` through the Cloudflare API.
+- The live Worker's environment `env.live` inherits `main`, `build`, `no_bundle`, `find_additional_modules`, `rules`, `assets`, `triggers` and `limits`. It names its own bindings and variables. It carries no `database_id`, because `wrangler d1 migrations apply --remote` looks the database up by `database_name` through the Cloudflare API. [Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/) and [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/#inheritable-keys)
 - `THREADSIFT_PUBLIC_ORIGIN` is a variable of the live Worker, set outside the configuration to its own `https://` origin. The deploy passes `--keep-vars`, because a deploy without the flag deletes every variable the configuration does not name ([wrangler deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/)). A deploy never deletes secrets. Never replace `THREADSIFT_SECRET_KEY` against existing encrypted data.
 - Recovery. For a missing Worker, restore `threadsift-live` with its original `THREADSIFT_SECRET_KEY` before deploying. For a missing database, restore its data from a backup. For a missing Queue, recreate `threadsift-live-jobs` and its consumer binding. These are manual operations, because a deploy cannot decide which lost data or queued work is recoverable.
 
