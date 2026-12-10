@@ -3,7 +3,7 @@ import { type SQL, type SQLWrapper, and, eq, isNotNull, sql } from "drizzle-orm"
 import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, opening } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { items, jobs, topicPages } from "../../../core/kernel/schema.ts";
@@ -31,17 +31,24 @@ export function departingOverview(db: Database, itemId: number, nextTopic: SQL) 
   const topic = topicOf(itemId);
   const leaving = sql`${topic} is not ${nextTopic}`;
   const remaining = overviewOwner(topic, sql`member.id <> ${itemId}`);
+  const pageLeft = and(eq(topicPages.topicId, topic), leaving);
 
   return [
+    db.delete(topicPages).where(and(pageLeft, sql`${remaining} is null`)),
     db
-      .delete(topicPages)
-      .where(and(eq(topicPages.topicId, topic), leaving, sql`${remaining} is null`)),
+      .update(topicPages)
+      .set({ overview: null, revision: sql`${topicPages.revision} + 1` })
+      .where(and(pageLeft, isNotNull(topicPages.overview))),
     openingOverview(
       db,
       remaining,
       sql`${leaving} and (${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)})) and ${openOverviewJob(topic, itemId)} is null`,
     ),
   ] as const;
+}
+
+export function departedJobRows(results: readonly unknown[], departure: readonly unknown[]) {
+  return openedRows(results, departure.length - 1, 1);
 }
 
 export async function enqueueDepartedOverviews(ports: JobPorts, itemId: number): Promise<void> {

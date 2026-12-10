@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { Instance } from "./instance.ts";
-import { until } from "./library-fixtures.ts";
-import { digestOf } from "./x-intake-bodies.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { saveProvider, until } from "./library-fixtures.ts";
 import { xAddressOf, insertedXItem, latestFetchJob } from "./x-intake-fixtures.ts";
 import { commentCount, itemRow, verificationRow, verifyJobStates } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
@@ -14,6 +13,7 @@ import {
   valueOf,
   withOneReply,
 } from "./x-verify-job-fixtures.ts";
+import { WITHDRAWN_DIGEST, withdrawalTopic } from "./x-withdraw-fixtures.ts";
 
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
@@ -30,29 +30,58 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("shows the replies that were judged, without the one that was rejected, publishes the Digest that came with the thread, ends with the row for the replies that are missing, and forgets the stored thread", async () => {
-    const itemId = insertedXItem(instance, FRESH);
+  it("publishes the verified thread and its Digest, then clears its Topic overview when X reports the post gone", async () => {
+    await using cleanup = new AsyncDisposableStack();
+    const verified = await Instance.start({ secretKey: SECRET_KEY });
+    cleanup.defer(() => verified.close());
+    await verified.setUp();
+
+    const itemId = insertedXItem(verified, FRESH);
     const value = valueOf(FRESH);
     const [first] = value.replies;
-
-    await storedForVerification(instance, itemId, FRESH, value, {
+    await storedForVerification(verified, itemId, FRESH, value, {
       judged: allJudged(value, { [first?.id ?? ""]: "rejected" }),
-      digest: JSON.stringify(digestOf()),
+      digest: JSON.stringify(WITHDRAWN_DIGEST),
     });
 
     const detail = await until(
       `Item ${String(itemId)} has a Digest title`,
-      () => instance.detail(itemId),
+      () => verified.detail(itemId),
       ({ digestTitle }) => digestTitle !== null,
     );
 
-    const item = itemRow(instance, itemId);
+    const item = itemRow(verified, itemId);
 
     assert.deepEqual([item.fetch_result, item.reason], ["ok", null]);
-    assert.equal(detail.digestTitle, digestOf().title);
+    assert.equal(detail.digestTitle, WITHDRAWN_DIGEST.title);
     assert.equal(detail.comments.received, value.replies.length - 1);
     assert.equal(detail.comments.nodes.at(-1)?.kind, "more");
-    assert.equal(verificationRow(instance, itemId), undefined);
+    assert.equal(verificationRow(verified, itemId), undefined);
+
+    const text = `About the X Item [${String(itemId)}]`;
+    const { kept, readPage, revision, withdraw } = await withdrawalTopic(verified, text);
+    const beforeWithdrawal = await readPage();
+    const previousRevision = revision();
+
+    assert.equal(beforeWithdrawal.overview.text, text);
+    assert.equal(beforeWithdrawal.overview.state, "idle");
+    await saveProvider(verified);
+    assert.deepEqual(await withdraw(FRESH), { kind: "applied", removed: 1, refreshed: 0 });
+
+    const page = await until(
+      "the old coverage is cleared",
+      readPage,
+      ({ overview }) => overview.builtFrom === 0,
+    );
+    assert.deepEqual(
+      page.items.map(({ id }) => id),
+      [kept],
+    );
+    assert.equal(page.overview.text, null);
+    assert.equal(page.overview.provider, true);
+    assert.equal(page.overview.state, "pending");
+    assert.equal(revision(), previousRevision + 2);
+    assert.equal((await verified.detail(itemId)).xNote, "x-post-absent");
   });
 
   it("offers Try again on a Link-only Item when X rejects a root with no CLI attempt count", async () => {

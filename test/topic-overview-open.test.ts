@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
+import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
+import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { lines } from "./log-fixtures.ts";
 import { failureOf, overviewJobs, queueOverview, storePage } from "./overview-gap-fixtures.ts";
 
 describe("a published Digest opens the Topic overview run when a Provider is saved", () => {
@@ -29,15 +30,14 @@ describe("a published Digest opens the Topic overview run when a Provider is sav
 
 const TOPIC = "Removals";
 
-const TOPIC_PATH = "/api/topics/removals";
+const TOPIC_PATH = topicApiPath(catalogKey(TOPIC));
 
 const topicPage = (instance: Instance) => instance.read("GET", TOPIC_PATH, TopicPageSchema);
 
 const saveAndPublish = (instance: Instance, slug: string) =>
   paste(instance, slug, { title: slug, topic: TOPIC });
 
-async function deleteWithProvider(instance: Instance, id: number): Promise<void> {
-  await saveProvider(instance);
+async function deleteItem(instance: Instance, id: number): Promise<void> {
   assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
 }
 
@@ -51,19 +51,7 @@ function summary({ overview, topic }: Awaited<ReturnType<typeof topicPage>>) {
   };
 }
 
-async function removeAndWrite(instance: Instance, id: number) {
-  await deleteWithProvider(instance, id);
-
-  return summary(
-    await until(
-      "the overview leaves pending",
-      () => topicPage(instance),
-      (page) => page.overview.state !== "pending",
-    ),
-  );
-}
-
-describe("a removed Item leaves the overview without a model call when nothing was added", () => {
+describe("deleting an Item with no Provider saved", () => {
   let instance: Instance;
 
   before(async () => {
@@ -73,7 +61,7 @@ describe("a removed Item leaves the overview without a model call when nothing w
 
   after(() => instance.close());
 
-  it("keeps the text when no line cites the removed Item", async () => {
+  it("clears the overview and removes the stored page when the last Item leaves", async () => {
     const kept = await saveAndPublish(instance, "kept");
     const removed = await saveAndPublish(instance, "removed");
 
@@ -82,21 +70,25 @@ describe("a removed Item leaves the overview without a model call when nothing w
       overview: `Only one Item matters [${String(kept)}]`,
     });
 
-    assert.deepEqual(await removeAndWrite(instance, removed), {
-      state: "idle",
-      failure: null,
-      text: `Only one Item matters [${String(kept)}]`,
-      builtFrom: 1,
-      items: 1,
-    });
+    await deleteItem(instance, removed);
+
+    const { overview, items } = await topicPage(instance);
     assert.deepEqual(
-      (await lines(instance)).filter((line) => line.startsWith("overview |")),
-      ["overview | Removals | 0 added, 1 removed"],
+      items.map(({ id }) => id),
+      [kept],
     );
+    assert.equal(overview.provider, false);
+    assert.equal(overview.state, "idle");
+    assert.equal(overview.text, null);
+
+    await deleteItem(instance, kept);
+
+    assert.equal((await topicPage(instance)).topic.itemCount, 0);
+    assert.equal(failureOf(instance, TOPIC), undefined);
   });
 });
 
-describe("a removed Item that lines cite leaves those lines, without a model call", () => {
+describe("a caller-sent Digest that moves an Item to another Topic", () => {
   let instance: Instance;
 
   before(async () => {
@@ -106,29 +98,53 @@ describe("a removed Item that lines cite leaves those lines, without a model cal
 
   after(() => instance.close());
 
-  it("drops its id from shared lines and drops the lines it alone supports", async () => {
+  it("clears the old overview and queues a run only when a Provider is saved", async () => {
     const first = await saveAndPublish(instance, "first");
-    const second = await saveAndPublish(instance, "second");
-    const removed = await saveAndPublish(instance, "removed");
-
-    const [one, two, gone] = [first, second, removed].map(String);
-
+    const moved = await saveAndPublish(instance, "moved");
     storePage(instance, TOPIC, {
       builtFrom: "all",
-      overview: `About the first [${one}]\nAbout both [${two}][${gone}]\nAbout the removed one [${gone}]`,
+      overview: `About both [${String(first)}][${String(moved)}]`,
     });
 
-    assert.deepEqual(await removeAndWrite(instance, removed), {
-      state: "idle",
-      failure: null,
-      text: `About the first [${one}]\nAbout both [${two}]`,
-      builtFrom: 2,
-      items: 2,
+    const destination = "Destination";
+    const remaining = await paste(instance, "remaining", {
+      title: "Remaining",
+      topic: destination,
     });
+    await paste(instance, "moved", { title: "Moved", topic: destination });
+
+    const { overview, items } = await topicPage(instance);
+    assert.deepEqual(
+      items.map(({ id }) => id),
+      [first],
+    );
+    assert.equal(overview.provider, false);
+    assert.equal(overview.state, "idle");
+    assert.equal(overview.text, null);
+
+    storePage(instance, destination, {
+      builtFrom: "all",
+      overview: `About the moved Item [${String(moved)}]`,
+    });
+    await saveProvider(instance);
+    await paste(instance, "moved", { title: "Moved back", topic: TOPIC });
+
+    const destinationPage = await instance.read(
+      "GET",
+      topicApiPath(catalogKey(destination)),
+      TopicPageSchema,
+    );
+    assert.deepEqual(
+      destinationPage.items.map(({ id }) => id),
+      [remaining],
+    );
+    assert.equal(destinationPage.overview.provider, true);
+    assert.equal(destinationPage.overview.state, "pending");
+    assert.equal(destinationPage.overview.text, null);
   });
 });
 
-describe("a removal that leaves no overview line sends the remaining Items to the model", () => {
+describe("deleting an Item with a Provider saved", () => {
   let instance: Instance;
 
   before(async () => {
@@ -141,12 +157,13 @@ describe("a removal that leaves no overview line sends the remaining Items to th
   it("counts them as not covered and keeps the Topic waiting for an overview", async () => {
     const cited = await saveAndPublish(instance, "cited");
 
-    await saveAndPublish(instance, "other");
+    const other = await saveAndPublish(instance, "other");
     storePage(instance, TOPIC, {
       builtFrom: "all",
-      overview: `About the cited one [${String(cited)}]`,
+      overview: `About the cited one [${String(cited)}]\nAbout the other [${String(other)}]`,
     });
-    await deleteWithProvider(instance, cited);
+    await saveProvider(instance);
+    await deleteItem(instance, cited);
 
     const page = await until(
       "the overview is built from no Item",

@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 
-import { departingOverview } from "../../features/wiki/core/topic-departure.ts";
+import { departedJobRows, departingOverview } from "../../features/wiki/core/topic-departure.ts";
 import { itemFilesPrefix } from "../contract/file-keys.ts";
 import { logFailure } from "../kernel/failure-log.ts";
 import { listedKeys } from "../kernel/file-pages.ts";
 import type { FileStore } from "../kernel/file-store.ts";
-import { enqueueRows, openedRows } from "../kernel/job-rows.ts";
+import { enqueueRows } from "../kernel/job-rows.ts";
 import { wokenBotWaits } from "../kernel/job-waiting.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { items } from "../kernel/schema.ts";
@@ -41,7 +41,7 @@ export async function deleteItem(
   const deleted = results.at(-1);
   if (!Array.isArray(deleted) || deleted.length === 0) return false;
 
-  await enqueueRows(ports, openedRows(results, departure.length - 1, 1));
+  await enqueueRows(ports, departedJobRows(results, departure));
   await deleteFilesQuietly(files, id);
 
   return true;
