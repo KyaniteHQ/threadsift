@@ -49,7 +49,7 @@ export function enterDatabase(database: string, askedAt: number): void {
   try {
     const entered = enteredBefore();
 
-    if (entered !== null && entered.database !== database && entered.askedAt > askedAt) return;
+    if (entered !== null && entered.database !== database && entered.askedAt >= askedAt) return;
 
     localStorage.setItem(
       ENTERED,
