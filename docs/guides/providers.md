@@ -139,9 +139,9 @@ Installing or removing the CLI needs a restart. A signed-out CLI leaves a Link-o
 
 ### Cost and risk
 
-Every fetch is one run on the owner's Grok plan and counts against its usage. At most 2 fetches run at once. Each check of a new or changed binary adds 2 runs.
+Every fetch is two runs on the owner's Grok plan and counts against its usage: a short run that only lists the tools the CLI offers, then the fetch itself. At most 2 fetches run at once. Each check of a new or changed binary adds 2 runs.
 
-A fetch run can reach xAI's web search and page-open tools, which grok 1.0.77 cannot turn off without losing the X tools. A hostile reply could make the run open a public web page, which sends public post text and the Grok account's saved rules to that page. Use a Grok account kept for this server, with no private rules saved in it. The run reaches no tool of the server, and the app never reads or copies the login file. [Fetchers](../architecture/fetchers.md) holds the isolation rule.
+A fetch run can reach xAI's web search and page-open tools, which grok 1.0.77 cannot turn off without losing the X tools. A hostile reply could make the run open a public web page, which sends public post text and the Grok account's saved rules to that page. Use a Grok account kept for this server, with no private rules saved in it. The run reaches no tool of the server. Each run gets a copy of the login file in a folder of its own, so no run holds the path of the real `/data/grok/auth.json`. [Fetchers](../architecture/fetchers.md) holds the isolation rule.
 
 ### When the app refuses the grok CLI
 

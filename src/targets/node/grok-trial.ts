@@ -31,7 +31,7 @@ function judged(verdict: Parameters<typeof preflightResultOf>[0]): Trial {
   return { result: preflightResultOf(verdict), failure: null };
 }
 
-function testRun(cli: GrokCli, signal: AbortSignal): Promise<Trial | null> {
+export function listingRun(cli: GrokCli, signal: AbortSignal): Promise<Trial | null> {
   return inRunFolders(async (folders) => {
     const run = await cli.run(folders, PREFLIGHT_PROMPT, within(signal, TEST_RUN_MS));
     const check = checkedRun(run);
@@ -103,7 +103,7 @@ function probeRun(cli: GrokCli, signal: AbortSignal): Promise<Trial> {
 }
 
 export async function trialOf(cli: GrokCli, signal: AbortSignal): Promise<Trial> {
-  const trial = (await testRun(cli, signal)) ?? (await probeRun(cli, signal));
+  const trial = (await listingRun(cli, signal)) ?? (await probeRun(cli, signal));
   const { result } = trial;
 
   report("grok-trial", { verdict: result.kind === "judged" ? result.verdict : result.kind });

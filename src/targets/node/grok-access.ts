@@ -16,7 +16,7 @@ import {
   keptBar,
   permission,
 } from "./grok-proof.ts";
-import { trialOf } from "./grok-trial.ts";
+import { listingRun, trialOf } from "./grok-trial.ts";
 import { Slots, inSlot } from "./slots.ts";
 
 type Release = NonNullable<Awaited<ReturnType<Slots["acquire"]>>>;
@@ -68,22 +68,26 @@ export class GrokAccess {
     }
   }
 
-  async gate(binary: Readonly<BinaryIdentity>, signal: AbortSignal): Promise<Refused | null> {
+  async gate(
+    binary: Readonly<BinaryIdentity>,
+    signal: AbortSignal,
+    listed = false,
+  ): Promise<Refused | null> {
     if (this.proving !== null) {
       await this.proving;
 
-      return this.gate(binary, signal);
+      return this.gate(binary, signal, listed);
     }
 
     const decision = permission(this.proof, binary);
 
     switch (decision) {
       case "allowed":
-        return null;
+        return listed ? null : this.listed(binary, signal);
       case "refused":
         return SURFACE_REFUSAL;
       case "preflight":
-        return (await this.proveOnce(binary, signal)) ?? this.gate(binary, signal);
+        return (await this.proveOnce(binary, signal)) ?? this.gate(binary, signal, true);
       default: {
         const exhaustive: never = decision;
 
@@ -98,6 +102,19 @@ export class GrokAccess {
 
   installed(binary: Readonly<BinaryIdentity> | null): void {
     this.proof = binary === null ? UNPROVEN : { kind: "proven", binary };
+  }
+
+  private async listed(
+    binary: Readonly<BinaryIdentity>,
+    signal: AbortSignal,
+  ): Promise<Refused | null> {
+    const trial = await listingRun(this.cli, signal);
+
+    if (trial === null) return null;
+
+    this.proof = keptBar(this.proof, binary, afterPreflight(binary, trial.result));
+
+    return trial.failure ?? SURFACE_REFUSAL;
   }
 
   private async everySlot(

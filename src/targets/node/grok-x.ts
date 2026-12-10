@@ -1,3 +1,4 @@
+import { bestEffort } from "../../core/kernel/failure-log.ts";
 import type { XFetch, XFetcher, XFetcherStatus } from "../../core/kernel/x-fetcher-port.ts";
 import { findBinary } from "./cli-process.ts";
 import { GrokAccess } from "./grok-access.ts";
@@ -97,7 +98,18 @@ class GrokXFetcher implements StoppableXFetcher {
     prompt: string,
     signal: AbortSignal,
   ): Promise<Outcome> {
-    const run = await inRunFolders((folders) => this.cli.run(folders, prompt, signal));
+    const run = await inRunFolders(async (folders) => {
+      const record = await this.cli.run(folders, prompt, signal);
+
+      if (checkedRun(record).kind === "surface-held") {
+        await bestEffort({ event: "grok-login-not-kept", fields: {} }, () =>
+          this.cli.keepRenewedLogin(folders),
+        );
+      }
+
+      return record;
+    });
+
     const check = checkedRun(run);
 
     switch (check.kind) {

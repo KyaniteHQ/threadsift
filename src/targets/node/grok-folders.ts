@@ -1,14 +1,18 @@
 import { mkdir, readFile, readdir, rmdir, stat, unlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 
+import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
 import { type ChildFolders, inChildFolders } from "./cli-process.ts";
 import { type ToolList, localToolNames } from "./grok-surface.ts";
 
 const CHILD_TEMP_FOLDER = "/tmp";
 
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
 export interface RunFolders extends ChildFolders {
   readonly grokHome: string;
   readonly promptFile: string;
+  readonly authFile: string;
 }
 
 export interface FileStamp {
@@ -39,13 +43,16 @@ export function authFileOf(grokHome: string | undefined, dataDir: string): strin
 
 export function inRunFolders<Result>(work: (folders: RunFolders) => Promise<Result>) {
   return inChildFolders(async (folders) => {
+    const grokHome = join(folders.root, "grok");
+
     const grokFolders = {
       ...folders,
-      grokHome: join(folders.root, "grok"),
+      grokHome,
       promptFile: join(folders.root, "prompt.txt"),
+      authFile: join(grokHome, "auth.json"),
     };
 
-    await mkdir(grokFolders.grokHome);
+    await mkdir(grokHome);
 
     return work(grokFolders);
   });
@@ -61,23 +68,57 @@ export async function identityOf(path: string): Promise<BinaryIdentity | null> {
   }
 }
 
-async function sessionFolders(grokHome: string): Promise<readonly string[]> {
-  const sessions = join(grokHome, "sessions");
-  const projects = await readdir(sessions).catch(() => []);
+interface Listing {
+  readonly directories: readonly string[];
+  readonly unexpected: boolean;
+}
 
-  const folders = await Promise.all(
-    projects.map(async (project) =>
-      (await readdir(join(sessions, project)).catch(() => []))
-        .filter((name) => !name.includes("."))
-        .map((name) => join(sessions, project, name)),
-    ),
+interface Sessions {
+  readonly folders: readonly string[];
+  readonly unexpected: boolean;
+}
+
+async function listingOf(folder: string): Promise<Listing> {
+  try {
+    const entries = await readdir(folder, { withFileTypes: true });
+
+    return {
+      directories: entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name),
+      unexpected: entries.some((entry) => !entry.isDirectory() && !entry.isFile()),
+    };
+  } catch (cause) {
+    return { directories: [], unexpected: errnoCodeOf(cause) !== "ENOENT" };
+  }
+}
+
+async function sessionFolders(grokHome: string): Promise<Sessions> {
+  const sessions = join(grokHome, "sessions");
+  const groups = await listingOf(sessions);
+
+  const inGroups = await Promise.all(
+    groups.directories.map(async (group) => ({
+      group,
+      listing: await listingOf(join(sessions, group)),
+    })),
   );
 
-  return folders.flat();
+  const named = inGroups.flatMap(({ group, listing }) =>
+    listing.directories.map((name) => ({ name, path: join(sessions, group, name) })),
+  );
+
+  return {
+    folders: named.filter(({ name }) => SESSION_ID.test(name)).map(({ path }) => path),
+    unexpected:
+      groups.unexpected ||
+      inGroups.some(({ listing }) => listing.unexpected) ||
+      named.some(({ name }) => !SESSION_ID.test(name)),
+  };
 }
 
 export async function toolListOf(grokHome: string): Promise<ToolList> {
-  const folders = await sessionFolders(grokHome);
+  const { folders, unexpected } = await sessionFolders(grokHome);
+
+  if (unexpected) return { kind: "unreadable" };
 
   if (folders.length === 0) return { kind: "absent" };
 
@@ -95,7 +136,7 @@ export async function toolListOf(grokHome: string): Promise<ToolList> {
 }
 
 export async function sweepGrokTemp({ grokHome, root }: RunFolders): Promise<void> {
-  const ids = (await sessionFolders(grokHome)).map((folder) => basename(folder));
+  const ids = (await sessionFolders(grokHome)).folders.map((folder) => basename(folder));
 
   await Promise.all(
     ids.map((id) => rmdir(join(CHILD_TEMP_FOLDER, "sessions", id)).catch(() => null)),

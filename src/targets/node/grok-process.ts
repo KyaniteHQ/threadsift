@@ -6,6 +6,7 @@ import { CliVersionSchema } from "../../core/contract/x-settings-contract.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import { type ProcessEnd, runProcess } from "./cli-process.ts";
 import { type SignIn, signInFrom } from "./cli-sign-in.ts";
+import { copyAuthInto, keepRenewedLogin } from "./grok-auth-copy.ts";
 import { type RunFolders, sweepGrokTemp, toolListOf } from "./grok-folders.ts";
 import { signInOf } from "./grok-sign-in.ts";
 import { type ToolList, runArguments } from "./grok-surface.ts";
@@ -28,6 +29,7 @@ export interface GrokCli {
   readonly version: (folders: RunFolders, signal: AbortSignal) => Promise<Versioned>;
   readonly signIn: (folders: RunFolders, signal: AbortSignal) => Promise<SignIn>;
   readonly run: (folders: RunFolders, prompt: string, signal: AbortSignal) => Promise<RunRecord>;
+  readonly keepRenewedLogin: (folders: RunFolders) => Promise<void>;
 }
 
 type Spawn = (
@@ -74,11 +76,13 @@ async function signInWith(spawn: Spawn, folders: RunFolders, signal: AbortSignal
 
 async function runWith(
   spawn: Spawn,
+  authFile: string,
   folders: RunFolders,
   prompt: string,
   signal: AbortSignal,
 ): Promise<RunRecord> {
   await writeFile(folders.promptFile, prompt);
+  await copyAuthInto(authFile, folders);
 
   const end = await spawn(
     folders,
@@ -102,11 +106,19 @@ export function grokCli(binary: string, authFile: string): GrokCli {
     ...QUIET,
   }));
 
+  const spawnRun = spawnerOf(binary, ({ home, grokHome, authFile: copy }) => ({
+    HOME: home,
+    GROK_HOME: grokHome,
+    GROK_AUTH_PATH: copy,
+    ...QUIET,
+  }));
+
   return {
     path: binary,
     version: (folders, signal) => versionWith(spawn, folders, signal),
     signIn: (folders, signal) => signInWith(spawn, folders, signal),
-    run: (folders, prompt, signal) => runWith(spawn, folders, prompt, signal),
+    run: (folders, prompt, signal) => runWith(spawnRun, authFile, folders, prompt, signal),
+    keepRenewedLogin: (folders) => keepRenewedLogin(authFile, folders),
   };
 }
 
