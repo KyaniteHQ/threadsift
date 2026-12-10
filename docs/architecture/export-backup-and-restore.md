@@ -67,6 +67,7 @@ A retry of a stalled part can land after Start. So `storePart` keeps a part whil
 ### Start and check
 
 - Start deletes the AI tasks that no Digest names (`deletedUndigestedTasks`). A Restore insert that repeats a key is dropped, so a task left on the Instance would take a zip task's id, and the restored Digest would name the wrong row.
+- The directory read refuses a zip in which an entry's data reaches the local header of the next entry or the central directory, because each stored entry becomes a file of its own. In a local run, 500 media rows named 500 entries of 1 MiB that shared one block of a zip of 1.3 MB, and the Restore stored 500 MiB of files.
 - The check is its own phase and reads one region of about 8.25 MiB per job (`RESTORE_CHECK_BYTES`), so the Worker never reads a whole zip in one request.
 
 ### Schema version

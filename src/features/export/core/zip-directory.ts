@@ -248,6 +248,18 @@ function sameRoot(entries: readonly ZipEntry[]): string {
   return root ?? "";
 }
 
+function checkedDisjoint(entries: readonly ZipEntry[], directoryOffset: number): void {
+  const placed = entries.toSorted((left, right) => left.headerOffset - right.headerOffset);
+
+  placed.forEach((entry, at) => {
+    checkedEnd(
+      placed[at + 1]?.headerOffset ?? directoryOffset,
+      entry.headerOffset + LOCAL_HEADER_BYTES + utf8Length(entry.name),
+      entry.size,
+    );
+  });
+}
+
 export async function readDirectory(
   source: Readonly<ZipSource>,
   directoryBytes: number,
@@ -264,13 +276,7 @@ export async function readDirectory(
     throw new ZipRefused("bad-name", "The zip holds two entries of one name");
   }
 
-  for (const entry of entries) {
-    checkedEnd(
-      placement.offset,
-      entry.headerOffset + LOCAL_HEADER_BYTES + utf8Length(entry.name),
-      entry.size,
-    );
-  }
+  checkedDisjoint(entries, placement.offset);
 
   return { entries, offset: placement.offset, root: entries.length === 0 ? "" : sameRoot(entries) };
 }
