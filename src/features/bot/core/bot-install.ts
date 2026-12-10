@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { DEFAULT_TOKEN_BUDGET } from "../../../core/contract/agent-token-contract.ts";
 import {
   BOT_TOKEN_NAME,
   botTokenScopes,
@@ -12,7 +11,7 @@ import {
 } from "../../../core/contract/bot-install-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { AUTO_INSTALL_DEFAULT, agentTokens, threadsiftBot } from "../../../core/kernel/schema.ts";
-import { createToken } from "../../access/core/tokens.ts";
+import { createTokenAlongside } from "../../access/core/tokens.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 
 type BotInstallPorts = Pick<Ports, "db">;
@@ -77,23 +76,16 @@ export function createBotToken(
   ports: Ports,
   sessionId: string,
   read: boolean,
-): ReturnType<typeof createToken> {
-  return createToken(
-    ports,
-    sessionId,
-    BOT_TOKEN_NAME,
-    botTokenScopes(read),
-    DEFAULT_TOKEN_BUDGET,
-    (digest) => [
-      ports.db
-        .insert(threadsiftBot)
-        .values({
-          id: 1,
-          tokenId: sql`(select ${agentTokens.id} from ${agentTokens} where ${agentTokens.digest} = ${digest})`,
-        })
-        .onConflictDoUpdate({ target: threadsiftBot.id, set: { tokenId: sql`excluded.token_id` } }),
-    ],
-  );
+): ReturnType<typeof createTokenAlongside> {
+  return createTokenAlongside(ports, sessionId, BOT_TOKEN_NAME, botTokenScopes(read), (digest) => [
+    ports.db
+      .insert(threadsiftBot)
+      .values({
+        id: 1,
+        tokenId: sql`(select ${agentTokens.id} from ${agentTokens} where ${agentTokens.digest} = ${digest})`,
+      })
+      .onConflictDoUpdate({ target: threadsiftBot.id, set: { tokenId: sql`excluded.token_id` } }),
+  ]);
 }
 
 export async function reportBotInstall(
