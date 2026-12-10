@@ -138,9 +138,9 @@ async function answerOf(
 
     if (refusal !== undefined) return refusal;
 
-    const unknown = await credentialed(c, plan);
+    const credentialRefusal = await credentialed(c, plan);
 
-    if (unknown !== undefined) return unknown;
+    if (credentialRefusal !== undefined) return credentialRefusal;
 
     const capped = await cap(c, next);
 

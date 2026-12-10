@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ContextSchema, ExactSchema } from "../../../core/contract/highlight-contract.ts";
+import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
 import {
   ArticleWordsSchema,
   DigestFailureSchema,
@@ -44,8 +44,8 @@ const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType
   [`items.${schema.items.digestFailure.name}`, DigestFailureSchema],
   [`items.${schema.items.readingProgress.name}`, ReadingProgressSchema],
   [`highlights.${schema.highlights.exact.name}`, ExactSchema],
-  [`highlights.${schema.highlights.prefix.name}`, ContextSchema],
-  [`highlights.${schema.highlights.suffix.name}`, ContextSchema],
+  [`highlights.${schema.highlights.prefix.name}`, HighlightContextSchema],
+  [`highlights.${schema.highlights.suffix.name}`, HighlightContextSchema],
 ]);
 
 export function cellOf(

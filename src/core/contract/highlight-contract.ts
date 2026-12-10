@@ -19,7 +19,7 @@ export const ExactSchema = z
   .refine((quote) => quote.trim() !== "", "a quote holds a character that shows")
   .refine((quote) => quote.isWellFormed(), "a quote is well-formed Unicode");
 
-export const ContextSchema = z
+export const HighlightContextSchema = z
   .string()
   .refine(
     (context) =>

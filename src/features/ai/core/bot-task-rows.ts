@@ -134,7 +134,7 @@ export async function timedOutTask(
   return (await guardHolds(db, holding(job))) ? "changed" : "claim-lost";
 }
 
-function abandoned(db: Database, ...unless: readonly (SQL | undefined)[]) {
+function abandoned(db: Database, ...unless: readonly SQL[]) {
   return db
     .update(aiTasks)
     .set({ state: "failed", result: null, refusal: ABANDONED_REFUSAL, status: null })
