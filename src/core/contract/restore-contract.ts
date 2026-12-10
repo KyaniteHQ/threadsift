@@ -82,7 +82,14 @@ export const RESTORE_ANCHOR_BYTES = 256 * 1024;
 
 export const RESTORE_MANIFEST_BYTES = 4 * 1024 * 1024;
 
-export const RESTORE_DIRECTORY_BYTES = 256 * 1024 * 1024;
+const RESTORE_DIRECTORY_BYTES = 256 * 1024 * 1024;
+
+const RESTORE_DIRECTORY_ENTRIES = 2_000_000;
+
+export const RESTORE_DIRECTORY_LIMITS = {
+  bytes: RESTORE_DIRECTORY_BYTES,
+  entries: RESTORE_DIRECTORY_ENTRIES,
+} as const;
 
 export const RESTORE_REFUSALS = [
   "incomplete-upload",

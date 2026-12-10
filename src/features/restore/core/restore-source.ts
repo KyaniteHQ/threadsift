@@ -1,5 +1,5 @@
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
-import { RESTORE_DIRECTORY_BYTES, partLength } from "../../../core/contract/restore-contract.ts";
+import { RESTORE_DIRECTORY_LIMITS, partLength } from "../../../core/contract/restore-contract.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
 import { readDirectory } from "../../export/core/zip-directory.ts";
@@ -72,5 +72,5 @@ export function partSource(files: Pick<FileStore, "get">, zip: Readonly<Uploaded
 }
 
 export function readRestoreDirectory(source: Readonly<ZipSource>): Promise<ZipDirectory> {
-  return readDirectory(source, RESTORE_DIRECTORY_BYTES);
+  return readDirectory(source, RESTORE_DIRECTORY_LIMITS);
 }

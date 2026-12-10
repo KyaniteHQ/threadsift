@@ -29,6 +29,11 @@ const END_SEARCH_BYTES = 0xff_ff + END_BYTES;
 
 const NAMES = new TextDecoder("utf-8", { fatal: true });
 
+export interface DirectoryLimits {
+  readonly bytes: number;
+  readonly entries: number;
+}
+
 interface Placement {
   readonly count: number;
   readonly size: number;
@@ -262,12 +267,16 @@ function checkedDisjoint(entries: readonly ZipEntry[], directoryOffset: number):
 
 export async function readDirectory(
   source: Readonly<ZipSource>,
-  directoryBytes: number,
+  limits: Readonly<DirectoryLimits>,
 ): Promise<ZipDirectory> {
   const placement = await placementOf(source);
 
-  if (placement.size > directoryBytes || placement.offset + placement.size > source.size) {
+  if (placement.size > limits.bytes || placement.offset + placement.size > source.size) {
     throw new ZipRefused("malformed", "The central directory is outside the zip or too large");
+  }
+
+  if (placement.count > limits.entries) {
+    throw new ZipRefused("malformed", "The central directory lists too many entries");
   }
 
   const entries = await recordsOf(source, placement);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { RESTORE_DIRECTORY_BYTES } from "../src/core/contract/restore-contract.ts";
+import { RESTORE_DIRECTORY_LIMITS } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
 import { type ZipSource, entryBytes } from "../src/features/export/core/zip-read.ts";
 import { endOfArchive, packFiles } from "../src/features/export/core/zip.ts";
@@ -77,7 +77,7 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
       },
     };
 
-    const directory = await readDirectory(source, RESTORE_DIRECTORY_BYTES);
+    const directory = await readDirectory(source, RESTORE_DIRECTORY_LIMITS);
     const [entry] = directory.entries;
 
     assert.ok(entry !== undefined);
@@ -105,8 +105,14 @@ describe("the zip reader lists a multibyte entry name and refuses input it canno
 
 describe("the zip reader refuses a directory larger than the limit it is given", () => {
   it("answers malformed for a directory of one entry read under a limit of 10 bytes", async () => {
-    await assert.rejects(readDirectory(sourceOf(zipOfFiles([fileOf("root/a.txt")])), 10), {
-      fault: "malformed",
-    });
+    await assert.rejects(
+      readDirectory(sourceOf(zipOfFiles([fileOf("root/a.txt")])), {
+        ...RESTORE_DIRECTORY_LIMITS,
+        bytes: 10,
+      }),
+      {
+        fault: "malformed",
+      },
+    );
   });
 });

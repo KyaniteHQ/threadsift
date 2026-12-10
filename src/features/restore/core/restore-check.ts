@@ -87,8 +87,10 @@ function checkedEntries(manifest: Readonly<Manifest>, directory: Readonly<ZipDir
     }
   }
 
+  const held = new Set(directory.entries.map(({ name }) => name));
+
   for (const name of listed) {
-    if (!directory.entries.some((entry) => entry.name === name)) {
+    if (!held.has(name)) {
       throw new RestoreRefused("format", "The manifest lists a record file the zip does not hold");
     }
   }
