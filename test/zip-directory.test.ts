@@ -105,7 +105,7 @@ describe("the zip reader lists a multibyte entry name and refuses input it canno
 });
 
 describe("the zip reader refuses a directory larger than the limit it is given", () => {
-  it("answers malformed for a directory of one entry read under a limit of 10 bytes or of 0 entries, and for a directory of 200 records under an end record of 1 after reading 2 chunks", async () => {
+  it("answers malformed when a directory exceeds the byte or entry limit or its end record undercounts", async () => {
     const source = sourceOf(zipOfFiles([fileOf("root/a.txt")]));
 
     await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, bytes: 10 }), {

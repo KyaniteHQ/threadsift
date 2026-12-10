@@ -68,7 +68,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
   after(() => world.close());
 
-  it("answers check with ok for a token that reads or only adds, and unauthorized, unreachable or failed for the other outcomes, and hints at a missing scope or at the Bot setup token only for the refusal that names it", async () => {
+  it("answers check by outcome and prints a hint only for the refusal that names it", async () => {
     const addOnly = await world.tokenWith("add-only", ["add"]);
 
     assert.equal(await run(["check"]), "ok");
@@ -87,7 +87,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     assert.equal(refused.word, "forbidden");
     assert.match(refused.reasons, /lacks the read scope, which topics needs/u);
-    writeFileSync(join(world.folder.path, "VERSION"), "bot-v21\n");
+    writeFileSync(join(world.folder.path, "VERSION"), `bot-v${botFile("VERSION").text.trim()}\n`);
     const readOnly = world.env(world.address, await world.tokenWith("read-only", ["read"]));
     const lacksAdd = await world.folder.run(["update"], readOnly);
     const notBotSetup = await world.folder.run(["update"], world.env(world.address, addOnly));
