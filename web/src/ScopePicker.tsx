@@ -13,6 +13,10 @@ export const SCOPE_LABELS = {
   reddit: SETTINGS.scopeReddit,
 } as const satisfies Readonly<Record<Scope, string>>;
 
+export function scopeList(scopes: readonly Scope[]): string {
+  return scopes.map((scope) => SCOPE_LABELS[scope]).join(", ");
+}
+
 const SCOPE_HINTS = {
   read: SETTINGS.scopeHintRead,
   add: SETTINGS.scopeHintAdd,

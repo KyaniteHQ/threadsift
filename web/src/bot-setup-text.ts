@@ -25,7 +25,7 @@ export const BOT_SETUP_TEXT = {
     "When the bot asks, enter this instance’s address in chat, then in its first secret card. Press Create token and paste the token into the second secret card. The token shows once and never goes in chat.",
   addressLabel: "Instance address",
   addressHelp:
-    "The bot runs in Grok’s cloud and needs a public HTTPS address. If you reach this instance at another public HTTPS address, enter that one in chat.",
+    "The bot runs in Grok’s cloud and needs a public HTTPS address. To use another address, change THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then restart.",
   addressUnset:
     "THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then restart.",
   addressUnusable:
@@ -33,7 +33,8 @@ export const BOT_SETUP_TEXT = {
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenName: BOT_TOKEN_NAME,
-  tokenHelp: "Creates a token named “Threadsift bot” with the Add scope.",
+  tokenHelp: (read: boolean) =>
+    `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Pressing Create token again makes the new token the only one the instance accepts the bot’s release reports from. The earlier token stays valid until you revoke it.`,
   tokenRead: "Let the bot read the library",
   tokenReadHelp:
     "Adds the Read scope, which the bot needs to search and to sync X bookmarks. Anyone who gets the token can then read every item, so leave it off unless you use those.",

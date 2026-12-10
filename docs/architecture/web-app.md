@@ -208,7 +208,9 @@ The prefilled link to GitHub's new fine-grained token page omits `target_name`, 
 
 - The Instance address comes from the configured public origin and never from the browser's address. The owner may sit on a LAN or `http` address, which the bot refuses, because it runs in Grok's cloud.
 - A failed Create token answer proves nothing, so the page reads the token list before and after the press.
-- Create token makes a token with `add` only. The box "Let the bot read the library" adds `read`, which chat search and X bookmark sync need, and the owner sees that a leaked token then reads every Item. The page never sends scopes: the server picks them from the box ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)).
+- Create token makes a token with `add` only. The box "Let the bot read the library" adds `read`, which chat search and X bookmark sync need, and the owner sees that a leaked token then reads every Item. The page never sends scopes: the server picks them from the box ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)). The box stays disabled while the request runs, the help line follows the box, and the token's reveal shows the scopes the server stored.
+- Pressing Create token again makes the new token the one whose install report the Instance accepts. The earlier token stays valid until the owner revokes it, and the help line says so.
+- The address help names `THREADSIFT_PUBLIC_ORIGIN` as the way to use another address, because the address shown comes from that setting on both targets and never from the browser's address.
 
 ## Installable app and share arrivals
 

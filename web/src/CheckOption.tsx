@@ -7,6 +7,7 @@ export function CheckOption({
   onChange,
   name,
   value,
+  disabled = false,
 }: Readonly<{
   label: string;
   hint: string;
@@ -14,6 +15,7 @@ export function CheckOption({
   onChange: (checked: boolean) => void;
   name?: string;
   value?: string;
+  disabled?: boolean;
 }>) {
   const id = useId();
   const hintId = useId();
@@ -34,6 +36,7 @@ export function CheckOption({
           name={name}
           value={value}
           checked={checked}
+          disabled={disabled}
           aria-describedby={hintId}
           onChange={change}
         />

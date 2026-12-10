@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { fetchTokens } from "./access-api.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { createBotToken } from "./bot-update-api.ts";
@@ -24,6 +25,7 @@ const FAILED = { token: BOT_SETUP_TEXT.tokenFailed } as const satisfies Record<A
 interface Revealed {
   readonly name: string;
   readonly value: string;
+  readonly scopes: readonly Scope[];
 }
 
 type Attempt =
@@ -36,7 +38,7 @@ async function attempt(read: boolean): Promise<Attempt> {
   try {
     const { token, value } = await createBotToken(read);
 
-    return { kind: "created", revealed: { name: token.name, value } };
+    return { kind: "created", revealed: { name: token.name, value, scopes: token.scopes } };
   } catch {
     const after = await fetchTokens().catch(() => null);
 
@@ -88,6 +90,7 @@ function useTokenMaking() {
 export function BotSetupToken() {
   const container = useRef<HTMLDivElement>(null);
   const { flow, make, revealed, uncertain, dismiss, read, setRead } = useTokenMaking();
+  const running = runningAction(flow);
 
   const close = useCallback(() => {
     dismiss();
@@ -115,20 +118,19 @@ export function BotSetupToken() {
           label={BOT_SETUP_TEXT.tokenRead}
           hint={BOT_SETUP_TEXT.tokenReadHelp}
           checked={read}
+          disabled={running !== null}
           onChange={setRead}
         />
       </div>
-      <SettingsActions running={runningAction(flow)} buttons={buttons} />
-      <p className="fld-help">{BOT_SETUP_TEXT.tokenHelp}</p>
+      <SettingsActions running={running} buttons={buttons} />
+      <p className="fld-help">{BOT_SETUP_TEXT.tokenHelp(read)}</p>
       <SettingsResult outcome={outcomeOf(flow)} />
       {uncertain ? (
         <InternalLink className="fl-link" to={TOKENS_SETTINGS_PATH}>
           {BOT_SETUP_TEXT.tokenListLink}
         </InternalLink>
       ) : null}
-      {revealed === null ? null : (
-        <TokenReveal name={revealed.name} value={revealed.value} done={close} />
-      )}
+      {revealed === null ? null : <TokenReveal {...revealed} done={close} />}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { SETTINGS } from "./access-text.ts";
 import { BudgetEdit } from "./BudgetEdit.tsx";
 import { filled } from "./filled.ts";
 import { ageLabel } from "./saved-label.ts";
-import { SCOPE_LABELS } from "./ScopePicker.tsx";
+import { scopeList } from "./ScopePicker.tsx";
 import type { RowBudget } from "./token-budget.ts";
 import { useEscape, useFocusOnMount } from "./use-form.ts";
 
@@ -41,9 +41,7 @@ function metaOf(token: Token, now: number): string {
 
   if (token.scopes.length === 0) return `${created} · ${used}`;
 
-  const scopes = filled(SETTINGS.scopesMeta, {
-    scopes: token.scopes.map((scope) => SCOPE_LABELS[scope]).join(", "),
-  });
+  const scopes = filled(SETTINGS.scopesMeta, { scopes: scopeList(token.scopes) });
 
   return `${created} · ${used} · ${scopes}`;
 }
