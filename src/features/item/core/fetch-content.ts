@@ -7,7 +7,7 @@ import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
 import { storeMedia } from "../../media/core/store-media.ts";
 import { placePostText } from "../../thread/core/post-text-files.ts";
-import { readPostText } from "../../thread/core/post-text.ts";
+import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { type FetchedContent, publishFetched } from "./item-publish.ts";
 import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
@@ -23,11 +23,7 @@ async function storedPostText(ports: JobPorts, itemId: number): Promise<string |
     .from(items)
     .where(eq(items.id, itemId));
 
-  if (item === undefined) return null;
-
-  return item.postTextKey === null
-    ? item.postText
-    : readPostText(ports.files, itemId, item.postTextKey);
+  return item === undefined ? null : storedTextOf(ports.files, itemId, item);
 }
 
 async function storedThread(db: Database, itemId: number) {
@@ -57,9 +53,13 @@ async function storedThread(db: Database, itemId: number) {
 }
 
 async function holdsFetched(ports: JobPorts, itemId: number, fresh: Fresh): Promise<boolean> {
-  if ((await storedPostText(ports, itemId)) !== fresh.postText) return false;
+  const [storedText, stored] = await Promise.all([
+    storedPostText(ports, itemId),
+    storedThread(ports.db, itemId),
+  ]);
 
-  const stored = await storedThread(ports.db, itemId);
+  if (storedText !== fresh.postText) return false;
+
   const nodes = fresh.thread?.nodes ?? [];
 
   return (
