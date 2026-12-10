@@ -19,11 +19,18 @@ import {
 import { vaultSettings } from "./vault-tables.ts";
 import { xApiSettings } from "./x-api-tables.ts";
 
-interface Place {
-  readonly column: SQLiteColumn;
-  readonly destination: SQLiteColumn | null;
-  readonly bindingOf: (destination: string | null) => Binding | null;
-}
+type Place =
+  | {
+      readonly kind: "fixed";
+      readonly purpose: Exclude<SealedAs, DestinationSealed>;
+      readonly column: SQLiteColumn;
+    }
+  | {
+      readonly kind: "toward";
+      readonly purpose: DestinationSealed;
+      readonly column: SQLiteColumn;
+      readonly destination: SQLiteColumn;
+    };
 
 interface UnboundRow {
   readonly sealed: string;
@@ -31,7 +38,7 @@ interface UnboundRow {
 }
 
 function fixed(purpose: Exclude<SealedAs, DestinationSealed>, column: SQLiteColumn): Place {
-  return { column, destination: null, bindingOf: () => [purpose] };
+  return { kind: "fixed", purpose, column };
 }
 
 function toward(
@@ -39,14 +46,16 @@ function toward(
   column: SQLiteColumn,
   destination: SQLiteColumn,
 ): Place {
-  return {
-    column,
-    destination,
-    bindingOf: (address) => (address === null ? null : [purpose, address]),
-  };
+  return { kind: "toward", purpose, column, destination };
 }
 
-const PLACES: readonly Place[] = [
+function bindingOf(place: Readonly<Place>, address: string | null): Binding | null {
+  if (place.kind === "fixed") return [place.purpose];
+
+  return address === null ? null : [place.purpose, address];
+}
+
+const PLACES: readonly [Place, ...Place[]] = [
   toward(SEALED_AS.providerKey, settings.sealedKey, settings.baseUrl),
   toward(SEALED_AS.grokBotKey, grokBotSettings.sealedKey, grokBotSettings.webhookUrl),
   fixed(SEALED_AS.githubToken, githubSettings.sealedToken),
@@ -58,11 +67,13 @@ const PLACES: readonly Place[] = [
 
 const UNBOUND = `${LEGACY_SEAL_TAG}.%`;
 
-function unboundIn(db: Database, { column, destination }: Readonly<Place>) {
+function unboundIn(db: Database, place: Readonly<Place>) {
+  const { column } = place;
+
   return db
     .select({
       sealed: sql<string>`${column}`,
-      destination: sql<string | null>`${destination ?? sql`null`}`,
+      destination: sql<string | null>`${place.kind === "toward" ? place.destination : sql`null`}`,
     })
     .from(column.table)
     .where(sql`${column} like ${UNBOUND}`);
@@ -74,7 +85,7 @@ async function resealedValue(
   place: Readonly<Place>,
   { sealed, destination }: Readonly<UnboundRow>,
 ): Promise<void> {
-  const binding = place.bindingOf(destination);
+  const binding = bindingOf(place, destination);
 
   if (binding === null) return;
 
@@ -84,17 +95,11 @@ async function resealedValue(
 
   const { column } = place;
   const unmoved =
-    place.destination === null ? sql.empty() : sql` and ${place.destination} = ${destination}`;
+    place.kind === "fixed" ? sql.empty() : sql` and ${place.destination} = ${destination}`;
 
   await db.run(
     sql`update ${column.table} set ${sql.identifier(column.name)} = ${bound} where ${column} = ${sealed}${unmoved}`,
   );
-}
-
-async function resealedPlace(db: Database, secrets: Sealer, place: Readonly<Place>): Promise<void> {
-  const rows = await unboundIn(db, place);
-
-  await Promise.all(rows.map((row) => resealedValue(db, secrets, place, row)));
 }
 
 async function resealSecrets({
@@ -103,7 +108,19 @@ async function resealSecrets({
 }: Readonly<Pick<Ports, "db" | "secrets">>): Promise<void> {
   if (secrets === null) return;
 
-  await Promise.all(PLACES.map((place) => resealedPlace(db, secrets, place)));
+  const [first, ...rest] = PLACES;
+  const unbound = await db.batch([
+    unboundIn(db, first),
+    ...rest.map((place) => unboundIn(db, place)),
+  ]);
+
+  await Promise.all(
+    unbound.flatMap((rows, at) => {
+      const place = PLACES[at];
+
+      return place === undefined ? [] : rows.map((row) => resealedValue(db, secrets, place, row));
+    }),
+  );
 }
 
 const STARTED = new WeakMap<Database, Promise<void>>();
