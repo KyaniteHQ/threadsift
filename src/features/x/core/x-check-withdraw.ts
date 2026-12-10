@@ -17,7 +17,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
-import { departingOverview } from "../../wiki/core/topic-departure.ts";
+import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
@@ -75,12 +75,12 @@ export async function withdrawnPost(
   now: number,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [row] = await db
+  const [fetchTarget] = await db
     .select({ address: items.originalUrl, normalizedUrl: items.normalizedUrl })
     .from(items)
     .where(eq(items.id, itemId));
 
-  if (row === undefined) return "withdrawn";
+  if (fetchTarget === undefined) return "withdrawn";
 
   const refetch =
     after === "refresh"
@@ -88,8 +88,8 @@ export async function withdrawnPost(
           reopenedFetch(db, eq(items.id, itemId), null),
           openingJob(db, {
             kind: "fetch",
-            address: row.address,
-            normalizedUrl: row.normalizedUrl,
+            address: fetchTarget.address,
+            normalizedUrl: fetchTarget.normalizedUrl,
             now,
           }),
         ]
@@ -107,7 +107,7 @@ export async function withdrawnPost(
   if (results === null) return "held";
 
   await enqueueRows(ports, [
-    ...openedRows(results, departure.length - 1, 1),
+    ...departedJobRows(results, departure),
     ...openedRows(results, writes.length - 1, refetch.length === 0 ? 0 : 1),
   ]);
   await deletedFilesQuietly(ports, itemId);

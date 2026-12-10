@@ -168,6 +168,7 @@
       "x-api-plan.ts",
       "x-api-posts.ts",
       "x-api-spend.ts",
+      "x-check-apply.ts",
       "x-oembed.ts",
       "x-verify-state.ts"
     ],

@@ -16,7 +16,9 @@
 
 When an overview job gives up and no AI task has its id, the failure marker goes to the Topic the job names. A job can give up at its claim, before any attempt.
 
-`departingOverview` clears the stored text before a Provider can replace it, so the Topic page and the next Vault mirror write cannot keep lines about an Item that left. The revision advances so an answer prepared against the old overview cannot restore it.
+### Item departure
+
+The Topic page and the Vault mirror must stop carrying lines about an Item that left, whether or not a Provider is saved. The revision in `departingOverview` prevents an answer prepared against the former overview from restoring those lines.
 
 ## Related Items
 

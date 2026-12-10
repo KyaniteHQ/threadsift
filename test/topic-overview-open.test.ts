@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
+import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
+import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { failureOf, overviewJobs, queueOverview, storePage } from "./overview-gap-fixtures.ts";
@@ -28,7 +30,7 @@ describe("a published Digest opens the Topic overview run when a Provider is sav
 
 const TOPIC = "Removals";
 
-const TOPIC_PATH = "/api/topics/removals";
+const TOPIC_PATH = topicApiPath(catalogKey(TOPIC));
 
 const topicPage = (instance: Instance) => instance.read("GET", TOPIC_PATH, TopicPageSchema);
 
@@ -127,14 +129,18 @@ describe("a caller-sent Digest that moves an Item to another Topic", () => {
     await saveProvider(instance);
     await paste(instance, "moved", { title: "Moved back", topic: TOPIC });
 
-    const old = await instance.read("GET", "/api/topics/destination", TopicPageSchema);
+    const destinationPage = await instance.read(
+      "GET",
+      topicApiPath(catalogKey(destination)),
+      TopicPageSchema,
+    );
     assert.deepEqual(
-      old.items.map(({ id }) => id),
+      destinationPage.items.map(({ id }) => id),
       [remaining],
     );
-    assert.equal(old.overview.provider, true);
-    assert.equal(old.overview.state, "pending");
-    assert.equal(old.overview.text, null);
+    assert.equal(destinationPage.overview.provider, true);
+    assert.equal(destinationPage.overview.state, "pending");
+    assert.equal(destinationPage.overview.text, null);
   });
 });
 
