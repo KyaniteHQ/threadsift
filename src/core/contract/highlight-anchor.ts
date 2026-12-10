@@ -49,6 +49,8 @@ function sharedPrefix(stored: string, text: string, from: number): number {
 }
 
 function occurrences(text: string, exact: string): number[] {
+  if (exact === "") return [];
+
   const starts: number[] = [];
 
   for (let at = text.indexOf(exact); at !== -1; at = text.indexOf(exact, at + 1)) starts.push(at);

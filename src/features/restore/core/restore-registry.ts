@@ -4,16 +4,12 @@ import { z } from "zod";
 
 import { isImageRouteOf, isItemFile } from "../../../core/contract/file-keys.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
-import {
-  ArticleWordsSchema,
-  DigestFailureSchema,
-  ReadingProgressSchema,
-} from "../../../core/contract/item-wire.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
+import { cellOf } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 
 type LeftOutColumnDefault = string | number | null;
@@ -43,50 +39,6 @@ export interface TableSpec {
 type TablesByName = Readonly<ReadonlyMap<string, SQLiteTable>>;
 
 const Literal = z.union([z.number(), z.string(), z.boolean().transform((flag) => (flag ? 1 : 0))]);
-
-function isJson(text: string): boolean {
-  try {
-    JSON.parse(text);
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const Names = z.array(z.string()).optional();
-
-function valueOf(name: string, columnType: string, values: readonly string[]): z.ZodType {
-  switch (columnType) {
-    case "SQLiteInteger":
-      return z.number().int();
-    case "SQLiteBoolean":
-      return z.union([z.literal(0), z.literal(1)]);
-    case "SQLiteTextJson":
-      return z.string().refine((text) => isJson(text));
-    case "SQLiteText":
-      return values.length === 0 ? z.string() : z.string().refine((text) => values.includes(text));
-    default:
-      throw new Error(`Column ${name} has the type ${columnType}, which a restore does not read`);
-  }
-}
-
-const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
-  [`items.${schema.items.articleWords.name}`, ArticleWordsSchema],
-  [`items.${schema.items.digestFailure.name}`, DigestFailureSchema],
-  [`items.${schema.items.readingProgress.name}`, ReadingProgressSchema],
-]);
-
-function cellOf(
-  table: string,
-  column: Readonly<{ name: string; columnType: string; notNull: boolean; enumValues: unknown }>,
-) {
-  const cell =
-    CELL_OVERRIDES.get(`${table}.${column.name}`) ??
-    valueOf(column.name, column.columnType, Names.parse(column.enumValues) ?? []);
-
-  return column.notNull ? cell : cell.nullable();
-}
 
 function tablesByName(): TablesByName {
   const found = new Map<string, SQLiteTable>();

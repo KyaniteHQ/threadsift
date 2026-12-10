@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { codePointCount } from "./code-points.ts";
 import { CommentId } from "./comment-id.ts";
+import { CONTEXT_CODE_POINTS } from "./highlight-anchor.ts";
 import { WholeCount } from "./whole-count.ts";
 
 const HIGHLIGHT_REASONS = ["gone", "ambiguous"] as const;
@@ -12,10 +14,18 @@ const HighlightTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("comment"), commentId: CommentId }),
 ]);
 
-const ExactSchema = z
+export const ExactSchema = z
   .string()
   .refine((quote) => quote.trim() !== "", "a quote holds a character that shows")
   .refine((quote) => quote.isWellFormed(), "a quote is well-formed Unicode");
+
+export const ContextSchema = z
+  .string()
+  .refine(
+    (context) =>
+      context.length <= 2 * CONTEXT_CODE_POINTS && codePointCount(context) <= CONTEXT_CODE_POINTS,
+    `a context holds at most ${String(CONTEXT_CODE_POINTS)} code points`,
+  );
 
 const SelectorSchema = z.object({
   exact: z.string(),
