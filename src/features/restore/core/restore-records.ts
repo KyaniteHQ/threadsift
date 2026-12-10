@@ -27,39 +27,33 @@ interface Opened {
   readonly line: number;
 }
 
-interface RecordIndex {
-  readonly files: readonly Readonly<{ table: string; name: string }>[];
-  readonly entries: ReadonlyMap<string, ZipEntry>;
+interface RecordFile {
+  readonly table: string;
+  readonly entry: ZipEntry;
 }
 
-const INDEXES = new WeakMap<Readonly<Release>, RecordIndex>();
+function recordFiles({ directory, manifest }: Readonly<Release>): readonly RecordFile[] {
+  const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
 
-function indexOf(release: Readonly<Release>): RecordIndex {
-  const held = INDEXES.get(release);
+  return RESTORE_ORDER.flatMap((table) => {
+    const listed = manifest.tables[table];
 
-  if (held !== undefined) return held;
+    return listed === undefined || listed.rows === 0
+      ? []
+      : listed.files.map((file) => {
+          const entry = entries.get(`${directory.root}/${file}`);
 
-  const { directory, manifest } = release;
-  const index = {
-    files: RESTORE_ORDER.flatMap((table) => {
-      const listed = manifest.tables[table];
+          if (entry === undefined) throw new Error("A record file of the zip is missing");
 
-      return listed === undefined || listed.rows === 0
-        ? []
-        : listed.files.map((file) => ({ table, name: `${directory.root}/${file}` }));
-    }),
-    entries: new Map(directory.entries.map((entry) => [entry.name, entry])),
-  };
-
-  INDEXES.set(release, index);
-
-  return index;
+          return { table, entry };
+        });
+  });
 }
 
 async function opened(
   source: Readonly<ZipSource>,
   cursor: Readonly<Cursor>,
-  release: Readonly<Release>,
+  files: readonly RecordFile[],
 ): Promise<Opened | null> {
   const { entry } = cursor;
 
@@ -67,28 +61,22 @@ async function opened(
     return { file: cursor.file, entry, offset: cursor.offset, line: cursor.line };
   }
 
-  const file = entry === null ? cursor.file : cursor.file + 1;
-  const index = indexOf(release);
-  const listed = index.files[file];
+  const from = entry === null ? cursor.file : cursor.file + 1;
+  const file = files.findIndex((listed, at) => at >= from && listed.entry.size > 0);
+  const listed = files[file];
 
   if (listed === undefined) return null;
 
-  const found = index.entries.get(listed.name);
-
-  if (found === undefined) throw new Error("A record file of the zip is missing");
-
-  const next = {
+  return {
     file,
     entry: {
       table: listed.table,
-      start: (await entrySpan(source, found)).start,
-      size: found.size,
+      start: (await entrySpan(source, listed.entry)).start,
+      size: listed.entry.size,
     },
     offset: 0,
     line: 0,
   };
-
-  return found.size === 0 ? opened(source, next, release) : next;
 }
 
 async function windowLines(
@@ -120,7 +108,7 @@ export async function tablesUnit(
   release: Readonly<Release>,
 ): Promise<JobOutcome> {
   const { db } = ports;
-  const at = await opened(source, CursorSchema.parse(JSON.parse(run.cursor)), release);
+  const at = await opened(source, CursorSchema.parse(JSON.parse(run.cursor)), recordFiles(release));
 
   if (at === null) {
     return steppedUnit(db, run, entering("files"));

@@ -109,7 +109,6 @@ function finished(
 }
 
 function dataIn(
-  env: Readonly<Env>,
   region: Readonly<ZipRegion>,
   entry: Readonly<ZipEntry>,
   offset: number,
@@ -133,7 +132,7 @@ function walk(
     entry !== undefined;
     entry = env.directory.entries[at.entry]
   ) {
-    const data = dataIn(env, region, entry, at.offset);
+    const data = dataIn(region, entry, at.offset);
 
     if (data === null) break;
 
