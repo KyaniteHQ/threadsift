@@ -98,20 +98,25 @@ async function runWith(
   return { end, tools };
 }
 
-export function grokCli(binary: string, authFile: string): GrokCli {
-  const spawn = spawnerOf(binary, ({ home, grokHome }) => ({
-    HOME: home,
-    GROK_HOME: grokHome,
-    GROK_AUTH_PATH: authFile,
+function authEnv(authPath: (folders: Readonly<RunFolders>) => string) {
+  return (folders: Readonly<RunFolders>) => ({
+    HOME: folders.home,
+    GROK_HOME: folders.grokHome,
+    GROK_AUTH_PATH: authPath(folders),
     ...QUIET,
-  }));
+  });
+}
 
-  const spawnRun = spawnerOf(binary, ({ home, grokHome, authFile: copy }) => ({
-    HOME: home,
-    GROK_HOME: grokHome,
-    GROK_AUTH_PATH: copy,
-    ...QUIET,
-  }));
+export function grokCli(binary: string, authFile: string): GrokCli {
+  const spawn = spawnerOf(
+    binary,
+    authEnv(() => authFile),
+  );
+
+  const spawnRun = spawnerOf(
+    binary,
+    authEnv((folders) => folders.authFile),
+  );
 
   return {
     path: binary,
