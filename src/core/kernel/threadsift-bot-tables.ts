@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import { agentTokens } from "./access-tables.ts";
+
 export const AUTO_INSTALL_DEFAULT = true;
 
 export const threadsiftBot = sqliteTable(
@@ -14,6 +16,7 @@ export const threadsiftBot = sqliteTable(
     skillVersion: text("skill_version"),
     refused: text("refused"),
     reportedAt: integer("reported_at"),
+    tokenId: integer("token_id").references(() => agentTokens.id, { onDelete: "set null" }),
   },
   (table) => [
     check("threadsift_bot_is_one_row", sql`${table.id} = 1`),

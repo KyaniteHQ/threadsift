@@ -1,47 +1,74 @@
 import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
-import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 
+import { CreatedTokenResponseSchema } from "../../../core/contract/access-wire.ts";
 import {
+  BOT_TOKEN_NAME,
   BotInstallAnswerSchema,
   BotInstallReportSchema,
+  BotTokenRequestSchema,
   BotUpdateInputSchema,
   BotUpdateViewSchema,
+  botTokenScopes,
 } from "../../../core/contract/bot-install-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, jsonRequest, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import { signInRequired } from "../../../http/bearer.ts";
+import {
+  accessNote,
+  accessRefusals,
+  codeList,
+  jsonBody,
+  jsonRequest,
+} from "../../../http/openapi.ts";
+import { sessionIdOf } from "../../../http/session-cookie.ts";
 import { callerOf } from "../../../http/token-scopes.ts";
-import { readBotUpdate, reportBotInstall, saveBotUpdate } from "../core/bot-install.ts";
+import {
+  createBotToken,
+  readBotUpdate,
+  reportBotInstall,
+  saveBotUpdate,
+} from "../core/bot-install.ts";
 
 const OWNER = access("owner");
 
 const BOT = access("add");
 
-const ONLY_AGENT_TOKENS_REPORT = "Only an agent token reports the bot's install";
+const ONLY_BOT_TOKEN_REPORTS =
+  "Only the agent token that Bot setup created reports the bot's install";
 
 const VIEW_TEXT =
   "The bot release this Instance expects (`expected`), whether the bot installs it by itself (`autoInstall`, `true` when the owner never chose), and the bot's last report with its time in milliseconds since the epoch (`reportedAt`): `unreported`, `current` (it runs the expected release), `waits` (it runs an older release), `ahead` (it runs a newer release, which it keeps), `skill-waits` (it installed the expected release's files and its skill is still the one of `skill`) or `refused` (the files of the expected release did not match its hashes, so the bot installed nothing).";
 
-const agentOnly = createMiddleware(async (c, next) => {
-  if (callerOf(c).kind !== "token") {
-    throw new HTTPException(403, { message: `${ONLY_AGENT_TOKENS_REPORT}.` });
-  }
-
-  await next();
-});
-
 const reportRoute = createRoute({
   method: "put",
   path: "/api/bot/install",
-  middleware: [BOT, agentOnly],
+  middleware: BOT,
   description: accessNote(BOT),
   request: { body: jsonRequest(BotInstallReportSchema) },
   responses: {
-    ...accessRefusals(BOT, ` ${ONLY_AGENT_TOKENS_REPORT}, so the owner's session is refused too.`),
+    ...accessRefusals(
+      BOT,
+      ` ${ONLY_BOT_TOKEN_REPORTS}, so the owner's session and every other token are refused too.`,
+    ),
     200: jsonBody(
       BotInstallAnswerSchema,
       "The Threadsift bot reports the release of its files (`version`), of its skill (`skill`) and the release it refused because a hash did not match (`refused`), and gets back the release this Instance expects: its tag, the SHA-256 of its `RELEASE.sha256`, which lists the SHA-256 of every file the release installs, and whether the owner lets the bot install it by itself. The report replaces the last one and records its time.",
+    ),
+  },
+});
+
+const tokenRoute = createRoute({
+  method: "post",
+  path: "/api/settings/bot-token",
+  middleware: OWNER,
+  description: accessNote(OWNER),
+  request: { body: jsonRequest(BotTokenRequestSchema) },
+  responses: {
+    ...accessRefusals(OWNER),
+    201: jsonBody(
+      CreatedTokenResponseSchema,
+      `A new agent token named ${BOT_TOKEN_NAME} with the scopes ${codeList(botTokenScopes(false))}, or ${codeList(botTokenScopes(true))} when \`read\` is \`true\`, and its value, which is never shown again. The Instance records it, in the same write, as the one token whose install report it accepts, in place of an earlier one. The earlier token stays valid for everything else, so revoke it under Agent tokens in Settings once the bot uses the new one. The token's daily budget is the default.`,
     ),
   },
 });
@@ -70,9 +97,23 @@ const saveRoute = createRoute({
 });
 
 export function registerBotInstallRoutes(app: OpenAPIHono, ports: Ports): void {
-  app.openapi(reportRoute, async (c) =>
-    c.json(await reportBotInstall(ports, c.req.valid("json"), Date.now()), 200),
-  );
+  app.openapi(reportRoute, async (c) => {
+    const caller = callerOf(c);
+
+    const answer =
+      caller.kind === "token"
+        ? await reportBotInstall(ports, caller.id, c.req.valid("json"), Date.now())
+        : null;
+
+    if (answer === null) throw new HTTPException(403, { message: `${ONLY_BOT_TOKEN_REPORTS}.` });
+
+    return c.json(answer, 200);
+  });
+  app.openapi(tokenRoute, async (c) => {
+    const created = await createBotToken(ports, sessionIdOf(c) ?? "", c.req.valid("json").read);
+
+    return created === null ? signInRequired(c) : c.json(created, 201);
+  });
   app.openapi(readRoute, async (c) => c.json(await readBotUpdate(ports), 200));
   app.openapi(saveRoute, async (c) =>
     c.json(await saveBotUpdate(ports, c.req.valid("json").autoInstall), 200),

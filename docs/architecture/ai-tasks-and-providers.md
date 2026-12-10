@@ -93,6 +93,7 @@ The Grok CLI is not a Provider. The container uses it only as an X fetcher under
 ### The send and the states
 
 - **The send.** The webhook body carries no library text, no instructions and no address to call back, so a fetched page cannot send the callback credential elsewhere. Delivery is at-least-once, so a retried send after a lost answer can wake the routine twice, and the first run's callback then finds a failed task (409).
+- **A replaced bot.** A Save that changes the address or the key, and Remove, fail every running task as `abandoned` and make the jobs that wait for them due, the X link tasks and the release verification included. A task's callback credential is otherwise valid until its deadline, so the party at the old address could still read the task and answer it. A Save that changes neither leaves the tasks running.
 - **One task per call.** Sending several tasks in one webhook call is not built, because it would change the task lifecycle that every kind shares. The bot of the live Worker used about 0.77 M tokens per task (estimate: 94 M tokens over 122 tasks, chat turns included).
 - **Guards per kind.** Only model executors run the Digest's catalog check. On the bot a refusal would send the task again and cost another bot run, so a Digest that names a new spelling adds a near-duplicate, and the weekly check can suggest merging the pair.
 - **Schema dialect.** The `schema` in the payload is JSON Schema 2020-12. Which dialect the bot accepts is unverified.
@@ -102,6 +103,11 @@ The Grok CLI is not a Provider. The container uses it only as an X fetcher under
 - **Deadline and caps.** A Grok Bot task gets one hour, because the bot wakes in seconds to tens of seconds by its own estimate. xAI limits webhook runs to 200 per hour for one routine and 300 per hour across the owner's routines ([Skills and routines](https://docs.x.ai/grok-bot/skills-routines-and-automations), read 2026-11-18).
 
 ## The task kinds
+
+### When a Digest opens
+
+- **After a fetch.** A fetch that stores the same post text (the route of each of the Item's own stored images, written as a Markdown image, compared without the job and attempt that name it), and the same comment ids, parents, kinds, bodies, eligibility and linked address as the thread the Item's Digest covers, opens no Digest when the Item has a Digest that reads and has not failed, and no caller Digest waits. Without the rule, an agent token with the `add` scope bills the Provider on every Paste of a known link, because a known link counts against no Daily budget. The title and the catalog are not compared. A Paste that sends its own thread always opens one. A Provider change therefore does not digest a refreshed Item again. The Reader shows the refreshed scores and posted dates of the comments, because the stored Digest moves to the refreshed thread together with its Kept comments, from the thread generation the compare read. The move waits while a Digest job is open for the Item, because that job digests the refreshed thread and a moved Digest would hide the comments that are new in it. A refresh that finds no Provider leaves the failure note of a current Digest unset. A page whose text changes on every fetch still costs one Digest per refresh, which only revoking the token stops.
+- **Try again.** `POST /api/items/{id}/digest` queues a Digest only when the Item has none, its stored Digest cannot be read, or its last Digest failed, because the `digest` scope would otherwise bill the Provider on every call. The web app offers the button only for a failed Digest.
 
 ### Measured Digest input budget
 

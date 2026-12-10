@@ -28,7 +28,8 @@
       "caller.ts",
       "own-origin.ts",
       "owner.ts",
-      "sessions.ts"
+      "sessions.ts",
+      "tokens.ts"
     ],
     "ai": [
       "ai-kind-publish.ts",

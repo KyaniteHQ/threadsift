@@ -1,3 +1,4 @@
+import { BOT_TOKEN_NAME } from "../../src/core/contract/bot-install-contract.ts";
 import {
   GROK_BOT_IN_FLIGHT,
   type GrokBotTaskResult,
@@ -8,6 +9,8 @@ import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { filled } from "./filled.ts";
 import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
+
+const APPLY = "recreate the container or deploy the Worker";
 
 const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT_IN_FLIGHT) };
 
@@ -23,16 +26,17 @@ export const BOT_SETUP_TEXT = {
   step2Body:
     "When the bot asks, enter this instance’s address in chat, then in its first secret card. Press Create token and paste the token into the second secret card. The token shows once and never goes in chat.",
   addressLabel: "Instance address",
-  addressHelp:
-    "The bot runs in Grok’s cloud and needs a public HTTPS address. If you reach this instance at another public HTTPS address, enter that one in chat.",
-  addressUnset:
-    "THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then restart.",
-  addressUnusable:
-    "The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then restart.",
+  addressHelp: `The bot runs in Grok’s cloud and needs a public HTTPS address. To use another address, change THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then ${APPLY}.`,
+  addressUnset: `THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then ${APPLY}.`,
+  addressUnusable: `The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then ${APPLY}.`,
   createToken: "Create token",
   creatingToken: "Creating…",
-  tokenName: "Threadsift bot",
-  tokenHelp: "Creates a token named “Threadsift bot” with the Read and Add scopes.",
+  tokenName: BOT_TOKEN_NAME,
+  tokenHelp: (read: boolean) =>
+    `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. The earlier token keeps working for everything else until you revoke it.`,
+  tokenRead: "Let the bot read the library",
+  tokenReadHelp:
+    "Adds the Read scope, which the bot needs to search and to sync X bookmarks. Anyone who gets the token can then read every item, so leave it off unless you use those.",
   tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
   tokenUncertain:
     "Couldn’t confirm whether the token was created. If a “Threadsift bot” token appears under Agent tokens in Settings, revoke it because its value can’t be shown again, then create a new one.",

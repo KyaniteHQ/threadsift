@@ -9,6 +9,7 @@
   "no_bundle": true,
   "find_additional_modules": true,
   "rules": [{ "type": "ESModule", "globs": ["**/*.mjs"] }],
+  "preview_urls": false,
   "compatibility_date": "2026-11-19",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -34,6 +35,7 @@
   "env": {
     "live": {
       "workers_dev": true,
+      "preview_urls": false,
       "d1_databases": [{ "binding": "DB", "database_name": "threadsift-live" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "threadsift-live-files" }],
       "ai": { "binding": "AI" },

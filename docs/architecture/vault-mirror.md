@@ -25,7 +25,7 @@ Verify cannot prove Contents write permission or the right to push to a protecte
 ## Wikilinks
 
 - A wikilink uses Obsidian's full vault-relative path, such as `[[Threadsift/topics/topic-12|Build tools]]`, so two notes with the same title stay distinct.
-- Obsidian 1.15.1 renders brackets, pipes and ampersands literally in the label. An invisible word joiner separates consecutive brackets and keeps a final closing bracket inside the label.
+- Obsidian 1.15.1 renders brackets, pipes and ampersands literally in the label. An invisible word joiner separates consecutive brackets and keeps a final closing bracket inside the label. It also follows each `<`, each `!` before `[` and each `%` before `%`, because GitHub renders a title or Topic name in a label as Markdown, where it would add HTML, an image or a comment.
 - No path or link depends on an alias or a plugin.
 - The Log keeps historical names as plain text, so a Topic merge leaves no dangling link in the history.
 

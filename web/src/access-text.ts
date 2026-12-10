@@ -60,7 +60,7 @@ export const RESET = {
   heading: "Reset owner key",
   intro:
     "Set a one-time code in this Instance’s configuration, then enter it to get a new owner key.",
-  container: `For a container, set OWNER_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then restart the container.`,
+  container: `For a container, set OWNER_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then recreate the container.`,
   worker: `On Cloudflare, run this command and enter a code of at least ${RESET_CODE_MIN} characters.`,
   generate: "Run this command to generate a random code.",
   remove: "After the reset, remove OWNER_RESET_CODE from this Instance’s configuration.",
@@ -95,8 +95,7 @@ export const SETTINGS = {
   scopeReddit: "Reddit",
   scopeHintRead:
     "Searches and opens items, topic pages, the Index, the Log, the Proposals page, the Highlights page and stored images.",
-  scopeHintAdd:
-    "Saves one link or a batch of links. Reports the Threadsift bot’s version to this instance.",
+  scopeHintAdd: "Saves one link or a batch of links.",
   scopeHintDigest:
     "Queues a digest or topic page overview again. With Add, a token can also send its own digest with a link.",
   scopeHintDelete: "Removes an item.",
@@ -111,6 +110,7 @@ export const SETTINGS = {
   tokenCreateFailed: "Couldn’t create the token. Try again.",
   tokensLoadFailed: "Couldn’t load agent tokens. Reload the page to try again.",
   revealTitleNamed: "New token: {name}",
+  revealScopes: "This token has these scopes: {scopes}.",
   revealPaste: "This token won’t be shown again. Copy and paste it into the program’s settings.",
   tokenValue: "Token value",
   copy: "Copy",

@@ -20,6 +20,7 @@ import {
   type GithubAuth,
   type TokenPorts,
   loadGithubAuth,
+  sealedGithubToken,
   withCurrentCredential,
 } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
@@ -65,7 +66,7 @@ export async function saveGithubToken(
 
   if (secrets === null) return refusedGithub("secret-missing");
 
-  const row = { id: 1, sealedToken: await secrets.seal(token) };
+  const row = { id: 1, sealedToken: await sealedGithubToken(secrets, token) };
 
   await writeEndingCooldown(
     ports,

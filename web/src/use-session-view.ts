@@ -3,7 +3,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
 import { useSessionDatabase } from "./database-context.ts";
-import { enterDatabase } from "./database-storage.ts";
+import { enterDatabase, forgetLibraryEntries } from "./database-storage.ts";
 import { UNREACHABLE, type SessionEvent, reduceSession, startSession } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
 
@@ -79,6 +79,7 @@ export function useSessionView() {
     (notice?: string) => {
       setLoginNotice(notice);
       begin(live, send, "logged-out");
+      forgetLibraryEntries();
     },
     [send],
   );

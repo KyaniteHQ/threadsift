@@ -191,18 +191,39 @@ function quotesThatPost(expanded: string | undefined, quotedId: string | null): 
   return quotedId !== null && STATUS_LINK.exec(expanded ?? "")?.[1] === quotedId;
 }
 
+function urlAt(text: string, at: number, urls: readonly string[]): string | undefined {
+  return urls.find((candidate) => text.startsWith(candidate, at));
+}
+
+function replacedOnce(text: string, shown: Readonly<ReadonlyMap<string, string>>): string {
+  const urls = [...shown.keys()].toSorted((a, b) => b.length - a.length);
+  let replaced = "";
+  let at = 0;
+
+  while (at < text.length) {
+    const url = urlAt(text, at, urls);
+    replaced += url === undefined ? text.charAt(at) : (shown.get(url) ?? "");
+    at += url === undefined ? 1 : url.length;
+  }
+
+  return replaced;
+}
+
 export function shownText(post: ApiPost, quoteShown: boolean): string {
   const quotedId = quoteShown ? referenced(post, "quoted") : null;
   const links = [...(post.note_tweet?.entities?.urls ?? []), ...(post.entities?.urls ?? [])];
+  const shown = new Map<string, string>();
 
-  const linked = links.reduce((text, { url, expanded_url: expanded, media_key: media }) => {
-    const shown =
-      media !== undefined || quotesThatPost(expanded, quotedId) ? "" : (expanded ?? url);
+  for (const { url, expanded_url: expanded, media_key: media } of links) {
+    if (url === "" || shown.has(url)) continue;
 
-    return text.replaceAll(url, shown);
-  }, post.note_tweet?.text ?? post.text);
+    shown.set(
+      url,
+      media !== undefined || quotesThatPost(expanded, quotedId) ? "" : (expanded ?? url),
+    );
+  }
 
-  return decoded(linked).trimEnd();
+  return decoded(replacedOnce(post.note_tweet?.text ?? post.text, shown)).trimEnd();
 }
 
 export function postedAtOf(post: ApiPost): number | null {

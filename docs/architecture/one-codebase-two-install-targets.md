@@ -78,7 +78,7 @@ Cloudflare supports deploy buttons for Workers in public repositories on github.
 ### Secrets and variables
 
 - The button reads the secret descriptions from the `release` branch, so a changed description appears after the next release ([Cloudflare support for variables and secrets](https://developers.cloudflare.com/changelog/post/2025-07-01-workers-deploy-button-supports-environment-variables-and-secrets/)).
-- The Worker configuration does not hold `THREADSIFT_PUBLIC_ORIGIN`, because the origin differs for each deployment and an absent value means no public origin.
+- The Worker configuration does not hold `THREADSIFT_PUBLIC_ORIGIN`, because the origin differs for each deployment and an absent value means no public origin. With the value set, the Worker answers 403 to a request on any other host for the API, `/share`, `/mcp` and page addresses that name no file. The static files of the web app still load, because `run_worker_first` in the Worker configuration lists only `/api/*`, `/share` and `/mcp`. Without the value the Worker answers on every host.
 
 ### The CLI deploy
 

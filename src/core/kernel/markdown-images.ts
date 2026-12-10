@@ -7,11 +7,13 @@ import { GFM_PLUGINS } from "../contract/gfm-markdown.ts";
 import { escapeInline } from "./markdown-escape.ts";
 
 interface Offset {
+  readonly line?: number | undefined;
   readonly offset?: number | undefined;
 }
 
-interface MarkdownNode {
+export interface MarkdownNode {
   readonly type: string;
+  readonly value?: string | undefined;
   readonly position?: { readonly start: Offset; readonly end: Offset } | undefined;
   readonly children?: readonly MarkdownNode[] | undefined;
   readonly url?: string | undefined;
@@ -64,7 +66,7 @@ function definitionsOf(nodes: readonly MarkdownNode[]): Definition {
   return (identifier) => definitions.get(identifier);
 }
 
-function destinationOf(
+export function destinationOf(
   node: Readonly<MarkdownNode>,
   definition: Definition,
   direct: string,

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { RESTORE_DIRECTORY_BYTES } from "../src/core/contract/restore-contract.ts";
+import { joinedBytes } from "../src/core/contract/encoding.ts";
+import { RESTORE_DIRECTORY_LIMITS } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
 import { type ZipSource, entryBytes } from "../src/features/export/core/zip-read.ts";
 import { endOfArchive, packFiles } from "../src/features/export/core/zip.ts";
@@ -77,12 +78,12 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
       },
     };
 
-    const directory = await readDirectory(source, RESTORE_DIRECTORY_BYTES);
+    const directory = await readDirectory(source, RESTORE_DIRECTORY_LIMITS);
     const [entry] = directory.entries;
 
     assert.ok(entry !== undefined);
     assert.equal(entry.headerOffset, FAR_OFFSET);
-    assert.equal(new TextDecoder().decode(await entryBytes(source, directory, entry)), "far away");
+    assert.equal(new TextDecoder().decode(await entryBytes(source, entry)), "far away");
   });
 });
 
@@ -104,9 +105,46 @@ describe("the zip reader lists a multibyte entry name and refuses input it canno
 });
 
 describe("the zip reader refuses a directory larger than the limit it is given", () => {
-  it("answers malformed for a directory of one entry read under a limit of 10 bytes", async () => {
-    await assert.rejects(readDirectory(sourceOf(zipOfFiles([fileOf("root/a.txt")])), 10), {
+  it("answers malformed when a directory exceeds the byte or entry limit or its end record undercounts", async () => {
+    const source = sourceOf(zipOfFiles([fileOf("root/a.txt")]));
+
+    await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, bytes: 10 }), {
       fault: "malformed",
     });
+    await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, entries: 0 }), {
+      fault: "malformed",
+    });
+
+    const packed = packFiles(
+      Array.from({ length: 200 }, (_, at) => fileOf(`root/${String(at)}`)),
+      { offset: 0, dos: ZIP_DOS },
+    );
+    const zip = joinedBytes([
+      packed.data,
+      packed.directory,
+      endOfArchive({
+        entries: 1,
+        directoryOffset: packed.data.length,
+        directorySize: packed.directory.length,
+      }),
+    ]);
+    let directoryChunks = 0;
+    const chunked: ZipSource = {
+      size: zip.length,
+      read: async function* read(offset, length) {
+        function* chunks() {
+          for (let at = offset; at < offset + length; at += 64) {
+            if (offset === packed.data.length) directoryChunks += 1;
+
+            yield zip.subarray(at, Math.min(at + 64, offset + length));
+          }
+        }
+
+        yield* await Promise.resolve(chunks());
+      },
+    };
+
+    await assert.rejects(readDirectory(chunked, RESTORE_DIRECTORY_LIMITS), { fault: "malformed" });
+    assert.equal(directoryChunks, 2);
   });
 });

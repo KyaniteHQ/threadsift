@@ -3,16 +3,16 @@ import { findBinary } from "./cli-process.ts";
 import { GrokAccess } from "./grok-access.ts";
 import {
   type Outcome,
-  SURFACE_REFUSAL,
   SURFACE_UNCONFIRMED,
   internal,
   logged,
   outcomeOf,
   refused,
 } from "./grok-answer.ts";
+import { runChecked } from "./grok-checked-run.ts";
 import { type BinaryIdentity, authFileOf, identityOf, inRunFolders } from "./grok-folders.ts";
 import { type GrokCli, grokCli } from "./grok-process.ts";
-import { UNPROVEN, checkedRun, sameBinary } from "./grok-proof.ts";
+import { sameBinary } from "./grok-proof.ts";
 import { sharedReading } from "./grok-status.ts";
 import { fetchPrompt } from "./grok-surface.ts";
 import { NO_UPDATES, type Updates, grokUpdates } from "./grok-update.ts";
@@ -97,33 +97,13 @@ class GrokXFetcher implements StoppableXFetcher {
     prompt: string,
     signal: AbortSignal,
   ): Promise<Outcome> {
-    const run = await inRunFolders((folders) => this.cli.run(folders, prompt, signal));
-    const check = checkedRun(run);
+    const { run, check } = await inRunFolders((folders) =>
+      runChecked(this.cli, folders, prompt, signal),
+    );
 
-    switch (check.kind) {
-      case "surface-held":
-        return outcomeOf(run.end);
-      case "barred":
-        this.access.ranWith(identity, {
-          kind: "refused",
-          binary: identity,
-          verdict: check.verdict,
-        });
-
-        return SURFACE_REFUSAL;
-      case "discard":
-      case "reprove":
-        this.access.ranWith(identity, UNPROVEN);
-
-        return check.refusal;
-      case "keep":
-        return check.refusal;
-      default: {
-        const exhaustive: never = check;
-
-        return exhaustive;
-      }
-    }
+    return check.kind === "surface-held"
+      ? outcomeOf(run.end)
+      : this.access.refusedAfter(identity, check);
   }
 }
 

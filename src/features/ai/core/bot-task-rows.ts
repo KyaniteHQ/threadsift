@@ -2,6 +2,7 @@ import { type SQL, type SQLWrapper, and, desc, eq, lte, ne, sql } from "drizzle-
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { BOT_RELEASE_PREFIX, verifyContext } from "../../../core/contract/bot-install-contract.ts";
+import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import {
   type AiTaskRow,
   BOT_ERROR_REFUSAL,
@@ -17,7 +18,7 @@ import {
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
-import { wokenJob } from "../../../core/kernel/job-waiting.ts";
+import { waitingFor, wokenJob, wokenJobs } from "../../../core/kernel/job-waiting.ts";
 import { type JobRow, aiTasks } from "../../../core/kernel/schema.ts";
 
 type Held = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>;
@@ -133,18 +134,23 @@ export async function timedOutTask(
   return (await guardHolds(db, holding(job))) ? "changed" : "claim-lost";
 }
 
-export function abandonedTasks(db: Database, keeping: string) {
+function abandoned(db: Database, ...unless: readonly SQL[]) {
   return db
     .update(aiTasks)
     .set({ state: "failed", result: null, refusal: ABANDONED_REFUSAL, status: null })
-    .where(
-      and(
-        eq(aiTasks.executor, GROK_BOT_EXECUTOR),
-        RUNNING,
-        ne(aiTasks.kind, keeping),
-        sql`coalesce(${aiTasks.context}, '') not glob ${verifyContext(BOT_RELEASE_PREFIX + "*")}`,
-      ),
-    );
+    .where(and(eq(aiTasks.executor, GROK_BOT_EXECUTOR), RUNNING, ...unless));
+}
+
+export function abandonedTasks(db: Database, keeping: string) {
+  return abandoned(
+    db,
+    ne(aiTasks.kind, keeping),
+    sql`coalesce(${aiTasks.context}, '') not glob ${verifyContext(BOT_RELEASE_PREFIX + "*")}`,
+  );
+}
+
+export function replacedBotWrites(db: Database, now: number): readonly BatchItem<"sqlite">[] {
+  return [abandoned(db), wokenJobs(db, now, waitingFor(GROK_BOT_WAIT))];
 }
 
 export async function rejectedAnswer(db: Database, taskId: number): Promise<void> {

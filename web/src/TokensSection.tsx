@@ -40,7 +40,12 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<readonly T
         reread={reread}
       />
       {revealed === null ? null : (
-        <TokenReveal name={revealed.name} value={revealed.value} done={dismiss} />
+        <TokenReveal
+          name={revealed.name}
+          value={revealed.value}
+          scopes={revealed.scopes}
+          done={dismiss}
+        />
       )}
       <Alert text={failed ? SETTINGS.tokensLoadFailed : null} />
       <TokenList

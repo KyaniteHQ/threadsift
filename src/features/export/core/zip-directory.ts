@@ -29,6 +29,11 @@ const END_SEARCH_BYTES = 0xff_ff + END_BYTES;
 
 const NAMES = new TextDecoder("utf-8", { fatal: true });
 
+export interface DirectoryLimits {
+  readonly bytes: number;
+  readonly entries: number;
+}
+
 interface Placement {
   readonly count: number;
   readonly size: number;
@@ -161,14 +166,20 @@ function decoded(bytes: Uint8Array): string {
   }
 }
 
+type Recorded = Omit<ZipEntry, "limit">;
+
 interface Parsed {
-  readonly entries: readonly ZipEntry[];
+  readonly entries: readonly Recorded[];
   readonly rest: Uint8Array;
 }
 
-function parsedRecords(pending: Uint8Array): Parsed {
+function directoryMismatch(): ZipRefused {
+  return new ZipRefused("malformed", "The central directory does not match the end record");
+}
+
+function parsedRecords(pending: Uint8Array, allowance: number): Parsed {
   const view = viewOf(pending);
-  const entries: ZipEntry[] = [];
+  const entries: Recorded[] = [];
   let at = 0;
 
   while (at + CENTRAL_RECORD_BYTES <= pending.length) {
@@ -181,6 +192,8 @@ function parsedRecords(pending: Uint8Array): Parsed {
     const next = at + CENTRAL_RECORD_BYTES + nameBytes + extraBytes + view.getUint16(at + 32, true);
 
     if (next > pending.length) break;
+
+    if (entries.length === allowance) throw directoryMismatch();
 
     if (view.getUint16(at + 10, true) !== STORE_METHOD) {
       throw new ZipRefused("unsupported-method", "An entry of the zip is not stored");
@@ -214,27 +227,25 @@ function parsedRecords(pending: Uint8Array): Parsed {
 async function recordsOf(
   source: Readonly<ZipSource>,
   { count, size, offset }: Readonly<Placement>,
-): Promise<ZipEntry[]> {
-  const entries: ZipEntry[] = [];
+): Promise<Recorded[]> {
+  const entries: Recorded[] = [];
   let pending: Uint8Array = new Uint8Array(0);
 
   for await (const chunk of source.read(offset, size)) {
     pending = pending.length === 0 ? chunk : joinedBytes([pending, chunk]);
 
-    const parsed = parsedRecords(pending);
+    const parsed = parsedRecords(pending, count - entries.length);
 
-    entries.push(...parsed.entries);
+    for (const entry of parsed.entries) entries.push(entry);
     pending = parsed.rest;
   }
 
-  if (pending.length > 0 || entries.length !== count) {
-    throw new ZipRefused("malformed", "The central directory does not match the end record");
-  }
+  if (pending.length > 0 || entries.length !== count) throw directoryMismatch();
 
   return entries;
 }
 
-function sameRoot(entries: readonly ZipEntry[]): string {
+function sameRoot(entries: readonly Recorded[]): string {
   const roots = new Set(
     entries.map(({ name }) => (name.includes("/") ? (segmentsOf(name)[0] ?? "") : "")),
   );
@@ -248,29 +259,42 @@ function sameRoot(entries: readonly ZipEntry[]): string {
   return root ?? "";
 }
 
+function limited(entries: readonly Recorded[], directoryOffset: number): ZipEntry[] {
+  const placed = entries.toSorted((left, right) => left.headerOffset - right.headerOffset);
+  const limits = new Map(
+    placed.map((entry, at) => [entry, placed[at + 1]?.headerOffset ?? directoryOffset] as const),
+  );
+
+  return entries.map((entry) => {
+    const limit = limits.get(entry) ?? directoryOffset;
+
+    checkedEnd(limit, entry.headerOffset + LOCAL_HEADER_BYTES + utf8Length(entry.name), entry.size);
+
+    return { ...entry, limit };
+  });
+}
+
 export async function readDirectory(
   source: Readonly<ZipSource>,
-  directoryBytes: number,
+  limits: Readonly<DirectoryLimits>,
 ): Promise<ZipDirectory> {
   const placement = await placementOf(source);
 
-  if (placement.size > directoryBytes || placement.offset + placement.size > source.size) {
+  if (placement.size > limits.bytes || placement.offset + placement.size > source.size) {
     throw new ZipRefused("malformed", "The central directory is outside the zip or too large");
   }
 
-  const entries = await recordsOf(source, placement);
+  if (placement.count > limits.entries) {
+    throw new ZipRefused("malformed", "The central directory lists too many entries");
+  }
 
-  if (new Set(entries.map(({ name }) => name)).size !== entries.length) {
+  const recorded = await recordsOf(source, placement);
+
+  if (new Set(recorded.map(({ name }) => name)).size !== recorded.length) {
     throw new ZipRefused("bad-name", "The zip holds two entries of one name");
   }
 
-  for (const entry of entries) {
-    checkedEnd(
-      placement.offset,
-      entry.headerOffset + LOCAL_HEADER_BYTES + utf8Length(entry.name),
-      entry.size,
-    );
-  }
+  const entries = limited(recorded, placement.offset);
 
   return { entries, offset: placement.offset, root: entries.length === 0 ? "" : sameRoot(entries) };
 }

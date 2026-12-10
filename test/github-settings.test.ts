@@ -9,7 +9,7 @@ import {
   GithubVerifyResultSchema,
 } from "../src/core/contract/github-contract.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { lockedWriter } from "./locked-writer.ts";
 import { seedGithubCooldown } from "./one-hop-fixtures.ts";
@@ -88,7 +88,7 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
 
     assert.equal(sealedTokens(instance).length, 1);
     assert.ok(sealed !== undefined && !sealed.includes(TOKEN));
-    assert.equal(await sealer.open(sealed), TOKEN);
+    assert.equal(await sealer.open(sealed, SEALED_AS.githubToken), TOKEN);
     assert.ok(!saved.body.includes(TOKEN));
     assert.ok(!(await instance.send("GET", SETTINGS)).body.includes(TOKEN));
     assert.deepEqual(await settingsOf(instance), { token: "saved", secretReady: true });
@@ -102,7 +102,7 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
 
     assert.deepEqual(others, []);
     assert.ok(replaced !== undefined);
-    assert.equal(await sealer.open(replaced), NEXT_TOKEN);
+    assert.equal(await sealer.open(replaced, SEALED_AS.githubToken), NEXT_TOKEN);
 
     assert.deepEqual(await removed(instance), {
       token: "none",
@@ -143,7 +143,7 @@ describe("a GitHub token the Instance cannot open is reported, does not block a 
 
     assert.ok(other !== null);
 
-    foreignSeal = await other.seal(TOKEN);
+    foreignSeal = await other.seal(TOKEN, SEALED_AS.githubToken);
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });

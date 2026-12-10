@@ -45,6 +45,8 @@ route_of() {
   esac
 }
 
+refused_with() { py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != sys.argv[2])' "$response" "$1" 2> /dev/null; }
+
 word_of() {
   case "$command:$1" in
     check:200|topics:200|search:200|task-open:200|bookmarks-cursor:200|bookmarks-send:200|update:200) echo ok ;;
@@ -53,8 +55,10 @@ word_of() {
     bookmarks-cursor:404) echo none ;;
     *:400) echo invalid ;;
     *:401) echo unauthorized ;;
-    save:403)
-      if py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != "This agent token lacks the delete scope")' "$response" 2>/dev/null; then echo saved-copy-kept; else echo forbidden; fi ;;
+    check:403) if refused_with "This agent token lacks the read scope"; then echo ok; else echo forbidden; fi ;;
+    topics:403|search:403|bookmarks-cursor:403) ! refused_with "This agent token lacks the read scope" || echo "this agent token lacks the read scope, which $command needs" >&2; echo forbidden ;;
+    update:403) ! refused_with "Only the agent token that Bot setup created reports the bot's install." || echo "only the agent token that Bot setup made reports the install" >&2; echo forbidden ;;
+    save:403) if refused_with "This agent token lacks the delete scope"; then echo saved-copy-kept; else echo forbidden; fi ;;
     *:403) echo forbidden ;;
     *:409) echo closed ;;
     *:413) echo too-large ;;
@@ -745,7 +749,7 @@ sys.exit(0 if ok else 1)
 ' "$response" "$command" "$request" 2> /dev/null
 }
 
-if [[ "$word" == ok && ( "$method" == GET || "$command" == bookmarks-send || "$command" == update ) ]] && ! shaped; then word=failed; fi
+if [[ "$word" == ok && "$status" == 200 && ( "$method" == GET || "$command" == bookmarks-send || "$command" == update ) ]] && ! shaped; then word=failed; fi
 
 fetched() {
   local status
@@ -903,15 +907,7 @@ followed() {
   esac
 }
 
-expected_of() {
-  py -c '
-import json, sys
-
-body = json.load(open(sys.argv[1]))
-expected = body["expected"]
-print(expected["tag"], expected["manifestSha256"], "on" if body["autoInstall"] else "off")
-' "$1" 2> /dev/null
-}
+expected_of() { py -c 'import json,sys; body = json.load(open(sys.argv[1])); expected = body["expected"]; print(expected["tag"], expected["manifestSha256"], "on" if body["autoInstall"] else "off")' "$1" 2> /dev/null; }
 
 if [[ "$command" == save && ( "$word" == ok || "$word" == duplicate ) ]]; then
   saved_id="$(py -c '

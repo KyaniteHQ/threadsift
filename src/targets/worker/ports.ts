@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { batchesOf } from "../../core/kernel/batches.ts";
+import type { Database } from "../../core/kernel/database.ts";
 import { originFetch } from "../../core/kernel/origin-fetch.ts";
 import type { TargetAdapters } from "../shared/ports.ts";
 import type { SettingVariables } from "../shared/settings.ts";
@@ -28,9 +29,23 @@ export interface Env extends SettingVariables {
   readonly AI?: AiBinding;
 }
 
+const DATABASES = new WeakMap<Env["DB"], Database>();
+
+function databaseOf(binding: Env["DB"]): Database {
+  const known = DATABASES.get(binding);
+
+  if (known !== undefined) return known;
+
+  const created: Database = drizzle(binding);
+
+  DATABASES.set(binding, created);
+
+  return created;
+}
+
 export function workerAdapters(env: Env): TargetAdapters {
   return {
-    db: drizzle(env.DB),
+    db: databaseOf(env.DB),
     files: r2FileStore(env.FILES),
     network: workerNetwork,
     vaultFolder: null,

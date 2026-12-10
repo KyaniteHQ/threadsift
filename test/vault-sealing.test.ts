@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { VaultResultSchema } from "../src/core/contract/vault-contract.ts";
-import { sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { Instance } from "./instance.ts";
 
 const VERIFY = "/api/settings/obsidian/verify";
@@ -22,7 +22,7 @@ describe("a GitHub Vault mirror sealed under another key", () => {
       "insert into vault_settings (id, mode, repository, branch, sealed_token) values (1, 'github', ?, ?, ?)",
       TARGET.repository,
       TARGET.branch,
-      await other.seal("github_pat_saved"),
+      await other.seal("github_pat_saved", SEALED_AS.vaultToken),
     );
   });
 

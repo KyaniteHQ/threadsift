@@ -67,7 +67,7 @@ const retryDigestRoute = createRoute({
     ...accessRefusals(RETRY_DIGEST),
     200: jsonBody(
       ItemResponseSchema,
-      "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open or no text exists.",
+      "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a readable Digest that has not failed.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
     503: restoringResponse("no Digest is queued."),

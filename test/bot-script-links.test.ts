@@ -68,12 +68,32 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
   after(() => world.close());
 
-  it("answers check with ok for a token that reads, and unauthorized, forbidden, unreachable or failed for the other outcomes", async () => {
+  it("answers check by outcome and prints a hint only for the refusal that names it", async () => {
     const addOnly = await world.tokenWith("add-only", ["add"]);
 
     assert.equal(await run(["check"]), "ok");
     assert.equal(await run(["check"], world.env(world.address, "wrong")), "unauthorized");
-    assert.equal(await run(["check"], world.env(world.address, addOnly)), "forbidden");
+    assert.equal(await run(["check"], world.env(world.address, addOnly)), "ok");
+    assert.equal(
+      await run(["search", link("query", "backup")], world.env(world.address, addOnly)),
+      "forbidden",
+    );
+
+    const { word: delimiter } = await world.folder.run(["mark"], {});
+    const refused = await world.folder.run(
+      ["topics", delimiter.slice("TS_".length)],
+      world.env(world.address, addOnly),
+    );
+
+    assert.equal(refused.word, "forbidden");
+    assert.match(refused.reasons, /lacks the read scope, which topics needs/u);
+    writeFileSync(join(world.folder.path, "VERSION"), `bot-v${botFile("VERSION").text.trim()}\n`);
+    const readOnly = world.env(world.address, await world.tokenWith("read-only", ["read"]));
+    const lacksAdd = await world.folder.run(["update"], readOnly);
+    const notBotSetup = await world.folder.run(["update"], world.env(world.address, addOnly));
+    assert.deepEqual([lacksAdd.word, notBotSetup.word], ["forbidden", "forbidden"]);
+    assert.doesNotMatch(lacksAdd.reasons, /Bot setup/u);
+    assert.match(notBotSetup.reasons, /Bot setup made reports the install/u);
     assert.equal(await run(["check"], world.env("http://127.0.0.1:1")), "unreachable");
     assert.equal(await run(["check"], world.env(world.failingAddress)), "failed");
   });

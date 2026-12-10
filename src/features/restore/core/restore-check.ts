@@ -1,4 +1,7 @@
-import { RESTORE_MANIFEST_BYTES } from "../../../core/contract/restore-contract.ts";
+import {
+  RESTORE_ID_LIMIT,
+  RESTORE_MANIFEST_BYTES,
+} from "../../../core/contract/restore-contract.ts";
 import {
   type Manifest,
   ManifestSchema,
@@ -31,7 +34,7 @@ export async function readManifest(
   if (entry.size > RESTORE_MANIFEST_BYTES)
     throw new RestoreRefused("format", "The manifest is too large");
 
-  return manifestOf(await entryBytes(source, directory, entry));
+  return manifestOf(await entryBytes(source, entry));
 }
 
 function known(name: string): boolean {
@@ -48,6 +51,10 @@ function checkedManifest(manifest: Readonly<Manifest>): void {
       "unknown-table",
       "The manifest names a table this release does not restore",
     );
+  }
+
+  if (Object.values(manifest.sequences).some((sequence) => sequence > RESTORE_ID_LIMIT)) {
+    throw new RestoreRefused("format", "The manifest holds an id counter that is too large");
   }
 
   for (const [table, { files }] of Object.entries(manifest.tables)) {
@@ -87,8 +94,10 @@ function checkedEntries(manifest: Readonly<Manifest>, directory: Readonly<ZipDir
     }
   }
 
+  const held = new Set(directory.entries.map(({ name }) => name));
+
   for (const name of listed) {
-    if (!directory.entries.some((entry) => entry.name === name)) {
+    if (!held.has(name)) {
       throw new RestoreRefused("format", "The manifest lists a record file the zip does not hold");
     }
   }

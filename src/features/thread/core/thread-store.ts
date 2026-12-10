@@ -3,7 +3,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { REDDIT_KINDS, type ThreadSource } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { digestCurrent } from "../../../core/kernel/digest-opening.ts";
+import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { listed } from "../../../core/kernel/schema-checks.ts";
 import {
   digests,
@@ -47,7 +50,7 @@ export function ownerOf(normalizedUrl: string): Owner {
 }
 
 function supersededDeletes(db: Database, owner: Readonly<Owner>) {
-  const published = sql`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${owner.id})`;
+  const published = digestGeneration(owner.id);
 
   return [
     db
@@ -152,11 +155,56 @@ export function threadWrites(
 }
 
 function publishedGeneration(itemId: number | Readonly<SQLWrapper>) {
-  return sql`select ${threads.generation} from ${threads} join ${digests} on ${digests.itemId} = ${threads.itemId} and ${digests.generation} = ${threads.generation} where ${threads.itemId} = ${itemId}`;
+  return sql`select ${threads.generation} from ${threads} where ${threads.itemId} = ${itemId} and ${threads.generation} = ${digestGeneration(itemId)}`;
 }
 
 export function digestCoversThread(itemId: number | Readonly<SQLWrapper>): SQL {
   return sql`exists (${publishedGeneration(itemId)})`;
+}
+
+export function digestReusedWrites(
+  db: Database,
+  owner: Readonly<Owner>,
+  comparedAt: number,
+): readonly BatchItem<"sqlite">[] {
+  const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and ${digestCurrent()} and not exists ${hasOpenJob("digest")} and ${digestGeneration(items.id)} = ${comparedAt} and ${comparedAt} < ${items.generation})`;
+  const published = sql`${digestGeneration(owner.id)} = (${owner.generation})`;
+  const kept = sql`coalesce((select earlier.kept from ${threadComments} as earlier where earlier.item_id = ${threadComments.itemId} and earlier.id = ${threadComments.id} and earlier.generation = ${digestGeneration(threadComments.itemId)}), 0)`;
+
+  return [
+    db
+      .update(threadComments)
+      .set({ kept: sql<boolean>`${kept}` })
+      .where(
+        and(
+          eq(threadComments.itemId, owner.id),
+          sql`${threadComments.generation} = (${owner.generation})`,
+          reused,
+        ),
+      ),
+    db
+      .update(digests)
+      .set({ generation: sql<number>`(${owner.generation})` })
+      .where(and(eq(digests.itemId, owner.id), reused)),
+    db
+      .delete(threadComments)
+      .where(
+        and(
+          eq(threadComments.itemId, owner.id),
+          sql`${threadComments.generation} <> (${owner.generation})`,
+          published,
+        ),
+      ),
+    db
+      .delete(threads)
+      .where(
+        and(
+          eq(threads.itemId, owner.id),
+          sql`${threads.generation} <> (${owner.generation})`,
+          published,
+        ),
+      ),
+  ];
 }
 
 export function readGeneration(itemId: number | Readonly<SQLWrapper>) {

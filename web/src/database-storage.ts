@@ -12,7 +12,7 @@ const PREFIXES: readonly StoragePrefix[] = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, M
 
 const ENTERED = "threadsift.database";
 
-const EnteredSchema = z.object({ database: z.string().min(1), askedAt: z.number() });
+const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt: z.number() });
 
 const WHOLE_ID = /^\d+$/u;
 
@@ -31,6 +31,12 @@ function databaseOfKey(key: string): string | null | undefined {
   return database ?? null;
 }
 
+function removeEntriesWhere(removes: (key: string) => boolean): void {
+  for (const key of Object.keys(localStorage)) {
+    if (removes(key)) localStorage.removeItem(key);
+  }
+}
+
 function enteredBefore(): z.infer<typeof EnteredSchema> | null {
   try {
     return EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null"));
@@ -43,18 +49,25 @@ export function enterDatabase(database: string, askedAt: number): void {
   try {
     const entered = enteredBefore();
 
-    if (entered !== null && entered.database !== database && entered.askedAt > askedAt) return;
+    if (entered !== null && entered.database !== database && entered.askedAt >= askedAt) return;
 
     localStorage.setItem(
       ENTERED,
       JSON.stringify({ database, askedAt: Math.max(askedAt, entered?.askedAt ?? askedAt) }),
     );
 
-    for (const key of Object.keys(localStorage)) {
+    removeEntriesWhere((key) => {
       const owner = databaseOfKey(key);
 
-      if (owner !== undefined && owner !== database) localStorage.removeItem(key);
-    }
+      return owner !== undefined && owner !== database;
+    });
+  } catch {}
+}
+
+export function forgetLibraryEntries(): void {
+  try {
+    localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
+    removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
   } catch {}
 }
 
@@ -72,6 +85,8 @@ export function readEntry(prefix: StoragePrefix, database: string, id: number): 
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
   try {
+    if (enteredBefore()?.database !== database) return;
+
     localStorage.setItem(keyOf(prefix, database, id), text);
   } catch {}
 }

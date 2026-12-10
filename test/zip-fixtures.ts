@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import { joinedBytes, utf8Length } from "../src/core/contract/encoding.ts";
-import { RESTORE_DIRECTORY_BYTES } from "../src/core/contract/restore-contract.ts";
+import { RESTORE_DIRECTORY_LIMITS } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
 import {
   type ZipDirectory,
@@ -44,7 +44,7 @@ export function sourceOf(bytes: Uint8Array): ZipSource {
 }
 
 export function directoryOf(bytes: Uint8Array) {
-  return readDirectory(sourceOf(bytes), RESTORE_DIRECTORY_BYTES);
+  return readDirectory(sourceOf(bytes), RESTORE_DIRECTORY_LIMITS);
 }
 
 export const dataStartOf = (entry: Readonly<ZipEntry>): number =>
@@ -85,9 +85,7 @@ export async function entriesOf(bytes: Uint8Array): Promise<Entries> {
   const directory = await directoryOf(bytes);
 
   const read = await Promise.all(
-    directory.entries.map(
-      async (entry) => [entry.name, await entryBytes(source, directory, entry)] as const,
-    ),
+    directory.entries.map(async (entry) => [entry.name, await entryBytes(source, entry)] as const),
   );
 
   return new Map(read);

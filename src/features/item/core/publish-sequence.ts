@@ -11,7 +11,7 @@ import type {
 import { type ItemRow, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import type { Owner } from "../../thread/core/thread-store.ts";
+import { type Owner, digestReusedWrites } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
@@ -26,6 +26,7 @@ interface Sequence {
   readonly fields: Readonly<Settled> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
   readonly postText: string | null | undefined;
   readonly pendingDigest: typeof items.pendingDigest | string | null;
+  readonly unchangedAt: number | null;
   readonly nodes: StoredThread["nodes"] | undefined;
   readonly closing: readonly BatchItem<"sqlite">[];
   readonly beforeParts: readonly BatchItem<"sqlite">[];
@@ -36,7 +37,16 @@ interface Sequence {
 function sequenced(
   db: Database,
   { where, owner, address }: Readonly<ItemAt>,
-  { fields, postText, pendingDigest, closing, beforeParts, afterParts, files }: Readonly<Sequence>,
+  {
+    fields,
+    postText,
+    pendingDigest,
+    unchangedAt,
+    closing,
+    beforeParts,
+    afterParts,
+    files,
+  }: Readonly<Sequence>,
 ): SettledOutcome {
   const { title } = fields;
   const replaces = postText !== undefined;
@@ -56,7 +66,10 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
       ...afterParts,
-      ...(replaces ? digestAfterFetch(db, { itemId: owner.id, address }) : []),
+      ...(unchangedAt === null ? [] : digestReusedWrites(db, owner, unchangedAt)),
+      ...(replaces
+        ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
+        : []),
       ...(fields.fetch === "ok" ? STALE.itemChanged(db, where) : []),
     ],
     files,

@@ -1,12 +1,13 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, notExists, or, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
+import { digestStillOwed, unreadableDigestOf } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { type Closed, heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { digests, items } from "../../../core/kernel/schema.ts";
 import {
   LISTED_COLUMNS,
   type ListedItemRow,
@@ -20,6 +21,14 @@ async function answered(ports: Ports, id: number): Promise<DigestRetry> {
   const item = await getListedItem(ports.db, id);
 
   return item === undefined ? undefined : { kind: "answered", item };
+}
+
+async function unreadableDigest(ports: Ports, id: number) {
+  const stored = await unreadableDigestOf(ports.db, id);
+
+  return stored === null
+    ? sql`0`
+    : sql`exists (select 1 from ${digests} where ${digests.itemId} = ${id} and ${digests.digest} = ${stored})`;
 }
 
 async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
@@ -36,7 +45,9 @@ async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
 
   if (known.failed) return answered(ports, id);
 
-  const live = and(eq(items.id, id), NOT_FAILED) ?? sql`0`;
+  const live =
+    and(eq(items.id, id), NOT_FAILED, or(digestStillOwed(), await unreadableDigest(ports, id))) ??
+    sql`0`;
 
   const written = await heldBatch(
     ports.db,

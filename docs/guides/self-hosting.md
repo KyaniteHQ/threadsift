@@ -48,6 +48,8 @@ A variable that Threadsift reads and that is set to the empty string counts as u
 
 Follow these steps after you set up the owner, when a Cloudflare Access application guards your host and an Allow policy on that application lists email addresses. Cloudflare Access decides who reaches the app. A person you add reaches the sign-in screen. Opening the library still requires the owner key.
 
+Access guards only the host you put it on, and a Worker also answers on its `workers.dev` address. The Worker configuration turns Version URLs off (`preview_urls` is `false`). In the Cloudflare dashboard, open the Worker, then Settings, then Variables and Secrets, and add a plain-text variable named `THREADSIFT_PUBLIC_ORIGIN` whose value is the `https://` origin of your host. The Worker then answers 403 to the API, `/share`, `/mcp` and page addresses that name no file, when the request's `Host` is any other name, `workers.dev` included. The static files of the web app are served before the Worker runs, so they still load on every host. Without that variable the `workers.dev` address still reaches the whole app, and Access does not guard it. A proxy in front of the Worker must pass the original `Host` header unchanged.
+
 The commands call the Cloudflare API with your account's [Global API key](https://developers.cloudflare.com/fundamentals/api/get-started/keys/), which can change everything in the account, and they need `curl` and `jq`. Run every command in one shell, from one folder.
 
 1. Create a file named `cf.headers` with three lines: `X-Auth-Email: <your Cloudflare login email>`, `X-Auth-Key: <your Global API key>` and `Content-Type: application/json`. The key then never appears in a command.

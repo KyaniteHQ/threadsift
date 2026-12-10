@@ -12,7 +12,7 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { type RestoreRow, restoreRuns } from "../../../core/kernel/schema.ts";
-import { type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
+import { type ZipEntry, type ZipSource, bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import { type Lines, rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
@@ -27,13 +27,26 @@ interface Opened {
   readonly line: number;
 }
 
-function recordFiles({ directory, manifest }: Readonly<Release>) {
+interface RecordFile {
+  readonly table: string;
+  readonly entry: ZipEntry;
+}
+
+function recordFiles({ directory, manifest }: Readonly<Release>): readonly RecordFile[] {
+  const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
+
   return RESTORE_ORDER.flatMap((table) => {
     const listed = manifest.tables[table];
 
     return listed === undefined || listed.rows === 0
       ? []
-      : listed.files.map((file) => ({ table, name: `${directory.root}/${file}` }));
+      : listed.files.map((file) => {
+          const entry = entries.get(`${directory.root}/${file}`);
+
+          if (entry === undefined) throw new Error("A record file of the zip is missing");
+
+          return { table, entry };
+        });
   });
 }
 
@@ -48,28 +61,23 @@ async function opened(
     return { file: cursor.file, entry, offset: cursor.offset, line: cursor.line };
   }
 
-  const file = entry === null ? cursor.file : cursor.file + 1;
-  const { directory } = release;
-  const listed = recordFiles(release)[file];
+  const files = recordFiles(release);
+  const from = entry === null ? cursor.file : cursor.file + 1;
+  const file = files.findIndex((listed, at) => at >= from && listed.entry.size > 0);
+  const listed = files[file];
 
   if (listed === undefined) return null;
 
-  const found = directory.entries.find(({ name }) => name === listed.name);
-
-  if (found === undefined) throw new Error("A record file of the zip is missing");
-
-  const next = {
+  return {
     file,
     entry: {
       table: listed.table,
-      start: (await entrySpan(source, directory, found)).start,
-      size: found.size,
+      start: (await entrySpan(source, listed.entry)).start,
+      size: listed.entry.size,
     },
     offset: 0,
     line: 0,
   };
-
-  return found.size === 0 ? opened(source, next, release) : next;
 }
 
 async function windowLines(

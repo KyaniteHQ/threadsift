@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import { withoutImageAttempts } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
@@ -7,9 +8,38 @@ import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
 import { storeMedia } from "../../media/core/store-media.ts";
 import { placePostText } from "../../thread/core/post-text-files.ts";
+import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import { digestHoldsThread } from "../../thread/core/thread-read.ts";
 import { type FetchedContent, publishFetched } from "./item-publish.ts";
 import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
+
+type Fresh = Readonly<{
+  postText: string | null;
+  thread: Readonly<Pick<StoredThread, "nodes" | "linkedUrl">> | null;
+}>;
+
+async function storedPostText(ports: JobPorts, itemId: number): Promise<string | null> {
+  const [item] = await ports.db
+    .select({ postText: items.postText, postTextKey: items.postTextKey })
+    .from(items)
+    .where(eq(items.id, itemId));
+
+  return item === undefined ? null : storedTextOf(ports.files, itemId, item);
+}
+
+function stableText(text: string | null, itemId: number): string | null {
+  return text === null ? null : withoutImageAttempts(text, itemId);
+}
+
+async function unchangedAt(ports: JobPorts, itemId: number, fresh: Fresh): Promise<number | null> {
+  const [storedText, digestAt] = await Promise.all([
+    storedPostText(ports, itemId),
+    digestHoldsThread(ports.db, itemId, fresh.thread),
+  ]);
+
+  return stableText(storedText, itemId) === stableText(fresh.postText, itemId) ? digestAt : null;
+}
 
 async function settledContent(
   ports: JobPorts,
@@ -21,10 +51,17 @@ async function settledContent(
 ): Promise<FetchedContent> {
   const stored = await storeMedia(ports, job, fetched, deadline);
   const postText = postTextOf(stored.fetched);
+  const content = stored.fetched.status === "ok" ? stored.fetched.found.content : null;
 
-  const [placed, replacedMedia] = await Promise.all([
+  const [placed, replacedMedia, comparedAt] = await Promise.all([
     placePostText(ports, job, postText),
     postText === undefined ? [] : mediaKeysOf(ports.db, job.itemId),
+    postText === undefined
+      ? null
+      : unchangedAt(ports, job.itemId, {
+          postText,
+          thread: content?.kind === "thread" ? content.thread : null,
+        }),
   ]);
 
   return {
@@ -37,6 +74,7 @@ async function settledContent(
       superseded: [...placed.files.superseded, ...replacedMedia],
     },
     suppliedDigest,
+    unchangedAt: comparedAt,
   };
 }
 

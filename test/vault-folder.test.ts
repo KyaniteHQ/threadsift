@@ -74,7 +74,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     instance = await Instance.start();
     await instance.setUp();
     conflicted = await paste(instance, "conflicted", { title: "Conflicted", topic: "Reading" });
-    const postText = "**a** ![b](c) costs $5 at 50% off!";
+    const postText = "**a** ![b](https://example.com/c.png) costs $5 at 50% off!";
     mirrored = await paste(instance, "mirrored", { title: "Mirrored", postText });
   });
 
@@ -191,7 +191,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       'url: "https://example.com/related/mirrored"',
       "## Summary",
       "A short summary.",
-      "**a** [b](<c>) costs $5 at 50% off!",
+      "**a** [b](<https://example.com/c.png>) costs $5 at 50% off!",
     ]) {
       assert.ok(note.includes(line), line);
     }

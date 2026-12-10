@@ -2,6 +2,7 @@ import { type SQL, eq, sql } from "drizzle-orm";
 
 import { githubSettings } from "../../../core/kernel/github-tables.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 
 export type TokenPorts = Pick<Ports, "db" | "secrets">;
 
@@ -24,13 +25,20 @@ export function credentialCurrent(auth: Readonly<GithubAuth>): SQL {
     : sql`EXISTS (SELECT 1 FROM ${githubSettings} WHERE ${githubSettings.id} = 1 AND ${githubSettings.sealedToken} = ${auth.sealed})`;
 }
 
+export function sealedGithubToken(
+  secrets: NonNullable<TokenPorts["secrets"]>,
+  token: string,
+): Promise<string> {
+  return secrets.seal(token, SEALED_AS.githubToken);
+}
+
 export async function loadGithubAuth({ db, secrets }: Readonly<TokenPorts>): Promise<GithubAuth> {
   const [row] = await db.select().from(githubSettings).where(eq(githubSettings.id, 1));
 
   if (row === undefined) return ANONYMOUS;
 
   const { sealedToken: sealed } = row;
-  const token = secrets === null ? null : await secrets.open(sealed);
+  const token = secrets === null ? null : await secrets.open(sealed, SEALED_AS.githubToken);
 
   return token === null ? { kind: "unreadable", sealed } : { kind: "token", token, sealed };
 }

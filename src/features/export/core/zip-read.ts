@@ -22,6 +22,7 @@ export interface ZipEntry {
   readonly size: number;
   readonly crc: number;
   readonly headerOffset: number;
+  readonly limit: number;
 }
 
 export interface ZipDirectory {
@@ -117,7 +118,6 @@ export interface ZipRegion {
 
 export async function entrySpan(
   source: Readonly<ZipSource>,
-  directory: Readonly<ZipDirectory>,
   entry: Readonly<ZipEntry>,
 ): Promise<ZipSpan> {
   const headerBytes = LOCAL_HEADER_BYTES + utf8Length(entry.name);
@@ -125,14 +125,13 @@ export async function entrySpan(
   const start = localDataStart(bytes, 0, entry);
   const dataStart = start === null ? null : entry.headerOffset + start;
 
-  checkedEnd(directory.offset, dataStart, entry.size);
+  checkedEnd(entry.limit, dataStart, entry.size);
 
   return { start: dataStart, end: dataStart + entry.size };
 }
 
 export function spanIn(
   { bytes, base }: Readonly<ZipRegion>,
-  directory: Readonly<ZipDirectory>,
   entry: Readonly<ZipEntry>,
   consumed: number,
 ): ZipSpan | null {
@@ -140,7 +139,7 @@ export function spanIn(
 
   if (header === null) return null;
 
-  checkedEnd(directory.offset, base + header, entry.size - consumed);
+  checkedEnd(entry.limit, base + header, entry.size - consumed);
 
   return header > bytes.length
     ? null
@@ -149,14 +148,9 @@ export function spanIn(
 
 export async function entryBytes(
   source: Readonly<ZipSource>,
-  directory: Readonly<ZipDirectory>,
   entry: Readonly<ZipEntry>,
 ): Promise<Uint8Array> {
-  const bytes = await bytesAt(
-    source,
-    (await entrySpan(source, directory, entry)).start,
-    entry.size,
-  );
+  const bytes = await bytesAt(source, (await entrySpan(source, entry)).start, entry.size);
 
   checkedCrc(entry, crc32(bytes));
 
@@ -186,12 +180,8 @@ export function extentWith(
     : { from: Math.min(extent.from, entry.headerOffset), to: Math.max(extent.to, to) };
 }
 
-function sliceOf(
-  region: Readonly<ZipRegion>,
-  directory: Readonly<ZipDirectory>,
-  entry: Readonly<ZipEntry>,
-): Uint8Array | null {
-  const span = spanIn(region, directory, entry, 0);
+function sliceOf(region: Readonly<ZipRegion>, entry: Readonly<ZipEntry>): Uint8Array | null {
+  const span = spanIn(region, entry, 0);
 
   if (span === null || span.end > region.base + region.bytes.length) return null;
 
@@ -223,7 +213,7 @@ export async function entriesBytes(
   return Promise.all(
     entries.map(async (entry) => ({
       entry,
-      bytes: sliceOf(region, directory, entry) ?? (await entryBytes(source, directory, entry)),
+      bytes: sliceOf(region, entry) ?? (await entryBytes(source, entry)),
     })),
   );
 }

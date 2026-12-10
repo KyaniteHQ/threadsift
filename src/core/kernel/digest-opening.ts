@@ -1,4 +1,5 @@
 import {
+  type SQL,
   type SQLWrapper,
   and,
   asc,
@@ -16,7 +17,7 @@ import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { Database } from "./database.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
-import { hasDigest } from "./digest-stored.ts";
+import { digestGeneration, digestStillOwed, hasDigest } from "./digest-stored.ts";
 import { NOT_FAILED } from "./item-status.ts";
 import { hasOpenJob, opening } from "./job-rows.ts";
 import { wokenBotWaits } from "./job-waiting.ts";
@@ -52,12 +53,23 @@ export function owedDigest(db: Database, job: Readonly<Pick<JobRow, "itemId" | "
   });
 }
 
+export function digestCurrent(): SQL {
+  return and(not(digestStillOwed()), isNull(items.pendingDigest)) ?? sql`0`;
+}
+
 export function digestAfterFetch(
   db: Database,
-  job: Readonly<{ itemId: number | Readonly<SQLWrapper>; address: string }>,
+  job: Readonly<{
+    itemId: number | Readonly<SQLWrapper>;
+    address: string;
+    unchanged: boolean;
+  }>,
 ) {
   const configured = or(isNotNull(items.pendingDigest), providerSet()) ?? sql`0`;
   const now = Date.now();
+
+  const reused = and(digestCurrent(), eq(digestGeneration(items.id), items.generation)) ?? sql`0`;
+  const worthDigesting = job.unchanged ? not(reused) : sql`1`;
 
   return [
     db
@@ -65,7 +77,7 @@ export function digestAfterFetch(
       .set({ pendingDigest: null })
       .where(and(eq(items.id, job.itemId), not(hasDigestSource()))),
     openingDigest(db, {
-      scope: and(eq(items.id, job.itemId), configured) ?? sql`0`,
+      scope: and(eq(items.id, job.itemId), configured, worthDigesting) ?? sql`0`,
       address: job.address,
       now,
     }),
@@ -74,7 +86,7 @@ export function digestAfterFetch(
       db,
       job.itemId,
       sql<DigestFailure>`case when ${hasDigestSource()} then 'provider-unset' else 'text-empty' end`,
-      or(sql`not (${configured})`, not(hasDigestSource())) ?? sql`0`,
+      or(and(sql`not (${configured})`, worthDigesting), not(hasDigestSource())) ?? sql`0`,
     ),
   ];
 }

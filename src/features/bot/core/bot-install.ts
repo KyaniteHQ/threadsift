@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import {
+  BOT_TOKEN_NAME,
+  botTokenScopes,
   releaseNumber,
   type BotInstallAnswer,
   type BotInstallReport,
@@ -8,7 +10,8 @@ import {
   type BotUpdateView,
 } from "../../../core/contract/bot-install-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { AUTO_INSTALL_DEFAULT, threadsiftBot } from "../../../core/kernel/schema.ts";
+import { AUTO_INSTALL_DEFAULT, agentTokens, threadsiftBot } from "../../../core/kernel/schema.ts";
+import { createToken } from "../../access/core/tokens.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 
 type BotInstallPorts = Pick<Ports, "db">;
@@ -69,18 +72,39 @@ export async function saveBotUpdate(
   return viewOf(row);
 }
 
+export function createBotToken(
+  ports: Ports,
+  sessionId: string,
+  read: boolean,
+): ReturnType<typeof createToken> {
+  return createToken(ports, sessionId, {
+    name: BOT_TOKEN_NAME,
+    scopes: botTokenScopes(read),
+    alongside: (digest) => [
+      ports.db
+        .insert(threadsiftBot)
+        .values({
+          id: 1,
+          tokenId: sql`(select ${agentTokens.id} from ${agentTokens} where ${agentTokens.digest} = ${digest})`,
+        })
+        .onConflictDoUpdate({ target: threadsiftBot.id, set: { tokenId: sql`excluded.token_id` } }),
+    ],
+  });
+}
+
 export async function reportBotInstall(
   { db }: Readonly<BotInstallPorts>,
+  tokenId: number,
   { version, skill, refused }: Readonly<BotInstallReport>,
   reportedAt: number,
-): Promise<BotInstallAnswer> {
-  const reported = { version, skillVersion: skill, refused, reportedAt };
-
+): Promise<BotInstallAnswer | null> {
   const [row] = await db
-    .insert(threadsiftBot)
-    .values({ id: 1, ...reported })
-    .onConflictDoUpdate({ target: threadsiftBot.id, set: reported })
+    .update(threadsiftBot)
+    .set({ version, skillVersion: skill, refused, reportedAt })
+    .where(and(eq(threadsiftBot.id, 1), eq(threadsiftBot.tokenId, tokenId)))
     .returning({ autoInstall: threadsiftBot.autoInstall });
 
-  return { expected: EXPECTED_BOT_RELEASE, autoInstall: row?.autoInstall ?? AUTO_INSTALL_DEFAULT };
+  return row === undefined
+    ? null
+    : { expected: EXPECTED_BOT_RELEASE, autoInstall: row.autoInstall };
 }

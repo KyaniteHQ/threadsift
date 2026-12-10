@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
+import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
 import { type Answer, Instance, type Json } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import {
@@ -76,9 +77,11 @@ describe("the owner connects and disconnects a Reddit account", () => {
     assert.equal(rest.length, 0);
     assert.ok(row);
     assert.equal(row.state, "connected");
-    assert.match(row.sealed_session, /^v1\./u);
+    assert.match(row.sealed_session, /^v2\./u);
     assert.ok(!row.sealed_session.includes(expected));
-    assert.ok((await instance.core.secrets?.open(row.sealed_session)) === expected);
+    assert.ok(
+      (await instance.core.secrets?.open(row.sealed_session, SEALED_AS.redditSession)) === expected,
+    );
   };
 
   it("stores a value sealed, with or without the cookie name in front, and says connected", async () => {

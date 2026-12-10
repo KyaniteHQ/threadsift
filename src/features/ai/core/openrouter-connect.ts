@@ -11,7 +11,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { openrouterConnectTransactions, sessions } from "../../../core/kernel/schema.ts";
-import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, type Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { DATABASE_NOW } from "../../../core/kernel/sql-expressions.ts";
 import { type Sender, sentByOwnPage } from "../../access/core/own-origin.ts";
 import { sessionIsLive } from "../../access/core/sessions.ts";
@@ -59,7 +59,7 @@ async function sealedAttempt(
   const row = {
     stateDigest: digestOf(crypto, state),
     sessionDigest: digestOf(crypto, sessionId),
-    sealedVerifier: await sealer.seal(verifier),
+    sealedVerifier: await sealer.seal(verifier, SEALED_AS.openRouterVerifier),
     model,
     expectedRevision: revision,
     publicOrigin: origin,

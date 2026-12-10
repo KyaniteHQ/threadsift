@@ -2,6 +2,7 @@ import { pause } from "../../../core/contract/pause.ts";
 import { VAULT_DEADLINE_MS, VAULT_NOTE_LIMIT } from "../../../core/contract/vault-contract.ts";
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { dueVaultNotes, type PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import { VaultFileConflict, type VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { VaultFailure, vaultFailure } from "./vault-failure.ts";
@@ -81,7 +82,7 @@ async function targetFor(ports: JobPorts, lease: Readonly<VaultLease>, signal: A
     if (ports.vaultFolder === null) throw vaultFailure("folder-unavailable");
     return ports.vaultFolder(target.folder, signal);
   }
-  const token = await ports.secrets?.open(target.sealedToken);
+  const token = await ports.secrets?.open(target.sealedToken, SEALED_AS.vaultToken);
   if (token === null || token === undefined) throw vaultFailure("secret-missing");
   return vaultGithub(
     ports.network,

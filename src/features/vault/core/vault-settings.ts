@@ -10,7 +10,7 @@ import {
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, type Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import {
   mirrorFiles,
@@ -56,7 +56,8 @@ export async function readVaultSettings({
     };
 
   const github = target?.mode === "github" ? target : null;
-  const opened = github === null ? null : await secrets?.open(github.sealedToken);
+  const opened =
+    github === null ? null : await secrets?.open(github.sealedToken, SEALED_AS.vaultToken);
   return {
     mode: "github",
     folderAvailable,
@@ -91,7 +92,7 @@ async function settingRow({ secrets, vaultFolder }: VaultPorts, input: Readonly<
     folder: null,
     repository: input.repository,
     branch: input.branch,
-    sealedToken: await secrets.seal(input.token),
+    sealedToken: await secrets.seal(input.token, SEALED_AS.vaultToken),
   };
 }
 
@@ -149,7 +150,7 @@ async function savedToken(
     saved.branch !== input.branch
   )
     return null;
-  return (await secrets.open(saved.sealedToken)) ?? "unreadable";
+  return (await secrets.open(saved.sealedToken, SEALED_AS.vaultToken)) ?? "unreadable";
 }
 
 async function verifyGithub(

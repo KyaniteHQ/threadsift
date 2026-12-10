@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, eq, isNotNull, not, or, sql } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
@@ -33,6 +33,17 @@ export function isReadableDigest(read: Readonly<StoredDigestRead>) {
   return read.kind === "readable";
 }
 
+export async function unreadableDigestOf(db: Database, itemId: number): Promise<string | null> {
+  const [stored] = await db
+    .select({ digest: digests.digest })
+    .from(digests)
+    .where(eq(digests.itemId, itemId));
+
+  return stored === undefined || isReadableDigest(readStoredDigest(stored.digest))
+    ? null
+    : stored.digest;
+}
+
 function isJson(stored: Readonly<SQLWrapper>): SQL {
   return sql`json_valid(${stored})`;
 }
@@ -64,6 +75,16 @@ export function holdsTitleAndSummary(): SQL {
 
 export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
+}
+
+export function digestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
+  return sql<
+    number | null
+  >`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${itemId})`;
+}
+
+export function digestStillOwed(): SQL {
+  return or(not(hasDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
 }
 
 export function storedTaskIs(itemId: Readonly<SQLWrapper>, taskId: Readonly<SQLWrapper>): SQL {

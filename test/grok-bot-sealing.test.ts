@@ -6,6 +6,7 @@ import {
   GrokBotTestSchema,
   GrokBotViewSchema,
 } from "../src/core/contract/grok-bot-contract.ts";
+import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { ADDRESS, KEY, NEW_KEY, PATH, saved, tested, view } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
@@ -90,6 +91,10 @@ describe("Test sends nothing when there is nothing to send to", () => {
   it("answers `refused` for each saved address the rule now refuses, inside HTTP 200 and with nothing sent", async () => {
     await instance.send("PUT", PATH, { webhookUrl: ADDRESS, key: KEY });
 
+    const sealer = await sealedSecrets(SECRET_KEY);
+
+    assert.ok(sealer !== null);
+
     await inOrder(
       [
         "http://example.com/hook",
@@ -103,7 +108,11 @@ describe("Test sends nothing when there is nothing to send to", () => {
         "https://user:pass@example.com/hook",
       ],
       async (address) => {
-        instance.database.exec("update grok_bot_settings set webhook_url = ?", address);
+        instance.database.exec(
+          "update grok_bot_settings set webhook_url = ?, sealed_key = ?",
+          address,
+          await sealer.seal(KEY, SEALED_AS.grokBotKey, address),
+        );
 
         const answer = await instance.send("POST", `${PATH}/test`);
 

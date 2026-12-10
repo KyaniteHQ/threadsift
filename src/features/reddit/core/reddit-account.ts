@@ -16,6 +16,7 @@ import {
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import {
   type AccountSession,
   type AnswerOf,
@@ -70,7 +71,9 @@ export function openedSession(
   secrets: AccountPorts["secrets"],
   row: Readonly<AccountRow> | null,
 ): Promise<string | null> {
-  return row === null || secrets === null ? Promise.resolve(null) : secrets.open(row.sealedSession);
+  return row === null || secrets === null
+    ? Promise.resolve(null)
+    : secrets.open(row.sealedSession, SEALED_AS.redditSession);
 }
 
 export async function redditAccountState({
@@ -115,7 +118,11 @@ export async function connectRedditAccount(
 
   if (ports.secrets === null) return { kind: "refused", reason: "secret-missing" };
 
-  await connectAccount(ports, await ports.secrets.seal(session), Date.now());
+  await connectAccount(
+    ports,
+    await ports.secrets.seal(session, SEALED_AS.redditSession),
+    Date.now(),
+  );
 
   return { kind: "connected", view: await redditAccountState(ports) };
 }

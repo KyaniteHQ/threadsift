@@ -67,8 +67,10 @@ const POST_TEXT = new RegExp(
   "u",
 );
 
+const IMAGE_EXTENSION_NAMES = Object.values(IMAGE_EXTENSIONS).join("|");
+
 const IMAGE = new RegExp(
-  `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${IMAGE_STEM}${JOB_ID}-[0-9]+-[0-9]+\\.(?:${Object.values(IMAGE_EXTENSIONS).join("|")})$`,
+  `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${IMAGE_STEM}${JOB_ID}-[0-9]+-[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})$`,
   "u",
 );
 
@@ -77,6 +79,15 @@ const PREFIX = new RegExp(`^(?<root>${ROOT_NAMES})/(?:(?<ownerId>${OWNER_ID})/)?
 const OWNER_ID_ONLY = new RegExp(`^${OWNER_ID}$`, "u");
 
 export const FILE_ROUTE = "/api/files/";
+
+export function withoutImageAttempts(text: string, itemId: number): string {
+  const ownRoute = new RegExp(
+    `(!\\[(?:[^\\]\\\\]|\\\\.)*\\]\\(${FILE_ROUTE}${itemFilesPrefix(itemId)}${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})[ )])`,
+    "gu",
+  );
+
+  return text.replaceAll(ownRoute, "$1");
+}
 
 export function itemFilesPrefix(itemId: number | string): string {
   return `${ITEM_FILES_ROOT}${itemId}/`;
@@ -109,21 +120,29 @@ function itemFileMatching(
   key: string,
   pattern: Readonly<RegExp>,
   kind: ItemFile["kind"],
+  ceiling: number,
 ): ItemFile | null {
   const groups = pattern.exec(key)?.groups;
   const itemId = groups?.["itemId"];
+  const jobId = Number(groups?.["jobId"]);
 
-  return itemId !== undefined && Number.isSafeInteger(Number(groups?.["jobId"]))
-    ? { kind, itemId }
-    : null;
+  return itemId !== undefined && jobId <= ceiling ? { kind, itemId } : null;
 }
 
-export function itemFileOf(key: string): ItemFile | null {
-  return itemFileMatching(key, POST_TEXT, "post-text") ?? itemFileMatching(key, IMAGE, "image");
+export function itemFileOf(key: string, ceiling = Number.MAX_SAFE_INTEGER): ItemFile | null {
+  return (
+    itemFileMatching(key, POST_TEXT, "post-text", ceiling) ??
+    itemFileMatching(key, IMAGE, "image", ceiling)
+  );
 }
 
-export function isItemFile(key: string, kind: ItemFile["kind"], itemId: string): boolean {
-  const file = itemFileOf(key);
+export function isItemFile(
+  key: string,
+  kind: ItemFile["kind"],
+  itemId: string,
+  ceiling = Number.MAX_SAFE_INTEGER,
+): boolean {
+  const file = itemFileOf(key, ceiling);
   return file?.kind === kind && file.itemId === itemId;
 }
 

@@ -12,6 +12,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 
 - `database_identity` gets a new value when a Restore finishes, so the web app drops the browser entries it kept for the ids of the earlier library.
 - A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the migration that renamed the thread tables still holds `t1_` ids.
+- The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
 - A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
 - The Export reads the tables in slices, so a `proposals` row and its subject row can land in the zip apart. Restore drops a subject row with no parent, and its finishing slice deletes each `proposals` row left with no subject (`proposalsWithoutSubject`).
@@ -41,6 +42,13 @@ Local figures set `EXPORT_SLICE_BYTES` and `EXPORT_ENTRY_BYTES` (Measured runs).
 
 The front matter has no `title` key, and `JSON.stringify` writes every front matter string, so a hostile title or author cannot add a key.
 
+`noteMarkdown` writes saved post text and comments as Markdown that other people's text controls, so it keeps nothing a viewer would act on:
+
+- A link keeps its destination only when `isReadableUrl` accepts it, the same filter as the Reader: `http:`, `https:`, `mailto:`, `#` and stored files. A `#` destination stays because it points inside the same note and acts on nothing outside it. Any other link is written as its label in plain text. An image that is not stored is written as a link when `isReadableUrl` accepts its destination (`http:`, `https:`, `mailto:`, `#`), and only an image outside those schemes becomes its alt text, with block markers escaped. One click on an `obsidian://new` link overwrites or appends to another note of the vault with no prompt ([Obsidian URI](https://help.obsidian.md/Extending+Obsidian/Obsidian+URI)).
+- A link reference definition whose destination `isReadableUrl` refuses is written as escaped text, because the post text and each comment are written apart and then joined, so a definition in one part would otherwise resolve a reference in another. A definition with an accepted destination stays, and a reference in another part may use it.
+- Raw HTML is written as escaped text, block markers included, so escaping a block cannot turn its later lines into a list or a quote.
+- A tab in the indentation of a line outside code content is written as spaces, in every saved text, also one with no link or HTML. A tab inside the content of a fenced or indented code block stays, whichever line break the text uses (`\n`, `\r\n` or `\r`). A comment body sits under one `> ` per depth, and a tab stop moves with that prefix, so a body that is indented code alone becomes a raw HTML block under it (two of three depths in a CommonMark renderer, all three in Obsidian 1.15.1 Live Preview). Spaces give a CommonMark renderer the same structure under any prefix.
+
 ### Items that change during the export
 
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.
@@ -67,6 +75,8 @@ A retry of a stalled part can land after Start. So `storePart` keeps a part whil
 ### Start and check
 
 - Start deletes the AI tasks that no Digest names (`deletedUndigestedTasks`). A Restore insert that repeats a key is dropped, so a task left on the Instance would take a zip task's id, and the restored Digest would name the wrong row.
+- The directory read refuses a zip in which an entry's data reaches the local header of the next entry or the central directory, because each stored entry becomes a file of its own. Only the local header holds the length of its extra field, so the read of an entry adds that length and applies the same limit. In a local run, 500 media rows named 500 entries of 1 MiB that shared one block of a zip of 1.3 MB, and the Restore stored 500 MiB of files.
+- The check refuses a zip whose central directory lists more than `RESTORE_DIRECTORY_LIMITS.entries` entries. The limit, 2,000,000, is our choice and no measurement supports it: every unit reads the whole directory again, and the byte limit alone would let a directory hold more entries than a library needs. The check looks up each record file the manifest lists in a set of the entry names. A scan of all entries for each listed name stalled the Node event loop for 55.8 s in one step with 10,000 listed files and 200,000 entries (local run, 2026-12-10).
 - The check is its own phase and reads one region of about 8.25 MiB per job (`RESTORE_CHECK_BYTES`), so the Worker never reads a whole zip in one request.
 
 ### Schema version
@@ -77,6 +87,8 @@ Restore accepts only a zip made at the same database migration, also when that m
 
 - The check and the write both read a duplicate JSON member the way `JSON.parse` does (the last one wins), because the write binds the re-serialized row.
 - D1 lets a bound string hold 2,000,000 bytes, so `RESTORE_BIND_BYTES` is 1,900,000.
+- The check refuses a Highlight row with an `exact` that shows no character, because `anchorIn` never ended on it, and one with a `prefix` or `suffix` above `CONTEXT_CODE_POINTS` code points, because the anchor job rescans both once for each place the `exact` occurs.
+- The check refuses a manifest counter, and an integer primary key cell, above `RESTORE_ID_LIMIT` (2^48). The last slice raises each `AUTOINCREMENT` counter to the largest value of the zip, so a counter of 2^53-1 made the next insert take 2^53, which is no safe integer: on the Node target the next save answered 500 (local run, 2026-12-10), and nothing lowers `sqlite_sequence` again. The limit still leaves room for about 8.7 x 10^15 later rows. The last slice writes a manifest counter at most `RESTORE_SEQUENCE_WRITE_LIMIT` (2^47), because a counter written at the limit gives the next row an id above it, and the Export of that library then fails its own Restore with `format` (local run, 2026-12-10). A counter of a real library is far below 2^47, so the cap changes none, and the restored rows still raise each counter to their largest id. A row id above 2^47 leaves the same edge, and only an edited zip holds one.
 - A row that repeats a key is dropped and counted, not refused. Refusing it would need a staging table that holds every key of a library of millions of rows.
 - A Cancel keeps `catalog_version` and `log_start`, so the seeded catalog counter stays and the Log keeps its start date.
 
@@ -92,7 +104,7 @@ Restore accepts only a zip made at the same database migration, also when that m
 
 ### Job ids in keys
 
-A file key holds the id of the job that stored it, and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id in the restored keys. Without that, a later fetch could write a key a restored Item names and then delete the restored object as superseded.
+A file key holds the id of the job that stored it, and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id in the restored keys. Without that, a later fetch could write a key a restored Item names and then delete the restored object as superseded. A key with a job id above `RESTORE_ID_LIMIT` is no Item file key for a Restore (`restorableFileOf`), so the check refuses a row that names one, as a post text key, a media key or an X profile picture route, and the post text replacement and the files unit skip a zip entry that holds one. Otherwise the `jobs` counter would pass the limit the way a manifest counter does. Outside a Restore, `itemFileOf` accepts every safe job id, because the counter can stand at the limit after a Restore and the keys of the next job must still count as Item files for the sweep, the Note export and the Vault path check. A key at the limit leaves the same edge as a row id above 2^47: the next job names an id above it, and the Export of that library fails its own Restore. Only an edited zip holds such a key, the check cannot tell it from a real one, and a Restore never renumbers keys.
 
 ### Search
 

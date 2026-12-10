@@ -101,7 +101,7 @@ Run no `codex` command in that home before step 2. A command that loads Codex's 
 
 Threadsift hands X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
 
-The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address and restart the Instance. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
+The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
 
 In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot, X API (paid), or the grok CLI on the container. The Auto line names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the grok CLI when the CLI is installed, signed in or not. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With none of them, the link stays a Link-only Item. Auto never moves on to the X API after the CLI fails.
 
@@ -139,9 +139,9 @@ Installing or removing the CLI needs a restart. A signed-out CLI leaves a Link-o
 
 ### Cost and risk
 
-Every fetch is one run on the owner's Grok plan and counts against its usage. At most 2 fetches run at once. Each check of a new or changed binary adds 2 runs.
+Every fetch is two runs on the owner's Grok plan and counts against its usage: a short run that only lists the tools the CLI offers, then the fetch itself. At most 2 fetches run at once. The first fetch after the app starts, and the first fetch on a binary that something other than the app's own update replaced, is three runs, because the check adds a probe run to the listing run. A downloaded update is checked with two runs before it replaces the binary, so the first fetch on it is two runs.
 
-A fetch run can reach xAI's web search and page-open tools, which grok 1.0.77 cannot turn off without losing the X tools. A hostile reply could make the run open a public web page, which sends public post text and the Grok account's saved rules to that page. Use a Grok account kept for this server, with no private rules saved in it. The run reaches no tool of the server, and the app never reads or copies the login file. [Fetchers](../architecture/fetchers.md) holds the isolation rule.
+A fetch run can reach xAI's web search and page-open tools, which grok 1.0.77 cannot turn off without losing the X tools. A hostile reply could make the run open a public web page, which sends public post text and the Grok account's saved rules to that page. Use a Grok account kept for this server, with no private rules saved in it. The run reaches no tool of the server. Each fetch run and each check run gets a copy of the login file in a folder of its own, so none of them holds the path of the real `/data/grok/auth.json`. The two status reads of Settings (the version and the sign-in state) use the real file. [Fetchers](../architecture/fetchers.md) holds the isolation rule.
 
 ### When the app refuses the grok CLI
 

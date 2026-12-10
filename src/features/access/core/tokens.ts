@@ -1,4 +1,5 @@
 import { and, desc, eq, sql, isNull, lte, or } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import {
   ScopeListSchema,
@@ -63,27 +64,44 @@ function summaries(ports: Ports, now: number) {
     .from(agentTokens);
 }
 
+type CreatedToken = { readonly token: TokenSummary; readonly value: string } | null;
+
 export async function createToken(
   ports: Ports,
   sessionId: string,
-  name: string,
-  scopes: readonly Scope[],
-  dailyBudget: number | null = DEFAULT_TOKEN_BUDGET,
-): Promise<{ readonly token: TokenSummary; readonly value: string } | null> {
+  {
+    name,
+    scopes,
+    dailyBudget = DEFAULT_TOKEN_BUDGET,
+    alongside = () => [],
+  }: Readonly<{
+    name: string;
+    scopes: readonly Scope[];
+    dailyBudget?: number | null | undefined;
+    alongside?: (digest: string) => readonly BatchItem<"sqlite">[];
+  }>,
+): Promise<CreatedToken> {
   const value = `${TOKEN_PREFIX}${randomSecret(ports.crypto, TOKEN_BYTES)}`;
+
+  const digest = digestOf(ports.crypto, value);
 
   const insert = ports.db
     .insert(agentTokens)
     .values({
       name,
-      digest: digestOf(ports.crypto, value),
+      digest,
       createdAt: Date.now(),
       scopes: JSON.stringify([...new Set(scopes)]),
       dailyBudget,
     })
     .returning(summary);
 
-  const stored = await guardedWrite(ports.db, sessionIsLive(ports.crypto, sessionId), insert, []);
+  const stored = await guardedWrite(
+    ports.db,
+    sessionIsLive(ports.crypto, sessionId),
+    insert,
+    alongside(digest),
+  );
   if (stored === null) return null;
   const [token] = stored;
 
