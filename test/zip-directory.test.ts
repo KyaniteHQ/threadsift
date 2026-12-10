@@ -82,7 +82,7 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
 
     assert.ok(entry !== undefined);
     assert.equal(entry.headerOffset, FAR_OFFSET);
-    assert.equal(new TextDecoder().decode(await entryBytes(source, directory, entry)), "far away");
+    assert.equal(new TextDecoder().decode(await entryBytes(source, entry)), "far away");
   });
 });
 
@@ -104,15 +104,14 @@ describe("the zip reader lists a multibyte entry name and refuses input it canno
 });
 
 describe("the zip reader refuses a directory larger than the limit it is given", () => {
-  it("answers malformed for a directory of one entry read under a limit of 10 bytes", async () => {
-    await assert.rejects(
-      readDirectory(sourceOf(zipOfFiles([fileOf("root/a.txt")])), {
-        ...RESTORE_DIRECTORY_LIMITS,
-        bytes: 10,
-      }),
-      {
-        fault: "malformed",
-      },
-    );
+  it("answers malformed for a directory of one entry read under a limit of 10 bytes or of 0 entries", async () => {
+    const source = sourceOf(zipOfFiles([fileOf("root/a.txt")]));
+
+    await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, bytes: 10 }), {
+      fault: "malformed",
+    });
+    await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, entries: 0 }), {
+      fault: "malformed",
+    });
   });
 });

@@ -34,7 +34,7 @@ export async function readManifest(
   if (entry.size > RESTORE_MANIFEST_BYTES)
     throw new RestoreRefused("format", "The manifest is too large");
 
-  return manifestOf(await entryBytes(source, directory, entry));
+  return manifestOf(await entryBytes(source, entry));
 }
 
 function known(name: string): boolean {

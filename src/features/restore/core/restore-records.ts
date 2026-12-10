@@ -62,7 +62,7 @@ async function opened(
     file,
     entry: {
       table: listed.table,
-      start: (await entrySpan(source, directory, found)).start,
+      start: (await entrySpan(source, found)).start,
       size: found.size,
     },
     offset: 0,

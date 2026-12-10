@@ -85,9 +85,7 @@ export async function entriesOf(bytes: Uint8Array): Promise<Entries> {
   const directory = await directoryOf(bytes);
 
   const read = await Promise.all(
-    directory.entries.map(
-      async (entry) => [entry.name, await entryBytes(source, directory, entry)] as const,
-    ),
+    directory.entries.map(async (entry) => [entry.name, await entryBytes(source, entry)] as const),
   );
 
   return new Map(read);

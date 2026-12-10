@@ -114,7 +114,7 @@ function dataIn(
   entry: Readonly<ZipEntry>,
   offset: number,
 ): Uint8Array | null {
-  const span = spanIn(region, env.directory, entry, offset);
+  const span = spanIn(region, entry, offset);
 
   return span === null
     ? null
@@ -156,9 +156,7 @@ export async function advance(env: Readonly<Env>, at: Readonly<CheckCursor>): Pr
   if (first === undefined) return at;
 
   const base =
-    at.offset === 0
-      ? first.headerOffset
-      : (await entrySpan(env.source, env.directory, first)).start + at.offset;
+    at.offset === 0 ? first.headerOffset : (await entrySpan(env.source, first)).start + at.offset;
 
   const bytes = await bytesAt(
     env.source,
