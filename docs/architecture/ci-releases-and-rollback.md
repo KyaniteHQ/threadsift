@@ -87,38 +87,22 @@ Setup for a repository that uses this workflow:
 
 ### A migration that copies a table
 
-A migration that copies a table, such as the thread-table migration that copies `reddit_comments` into `thread_comments`, drops the old table at its end, so the database holds two copies of every row until the file commits. A rename in place (`ALTER TABLE ... RENAME TO`) would avoid the copy, but it keeps the old CHECK constraint names, such as `reddit_threads_source_check`, so the schema would differ from a database built fresh from the migrations ([SQLite ALTER TABLE](https://www.sqlite.org/lang_altertable.html)).
+A migration that copies a table drops the old table at its end, so the database holds two copies of every row until the file commits. A rename in place (`ALTER TABLE ... RENAME TO`) would avoid the copy, but it keeps the old CHECK constraint names, so the schema would differ from a database built fresh from the migrations ([SQLite ALTER TABLE](https://www.sqlite.org/lang_altertable.html)).
 
-- Room. A migration that copies a table needs free room of about the size of that table with its indexes. In a local run with 500,000 comments, those took 224 MB, 1.3 times the bytes that `sum(length(body))` counts, and the database file grew from 224 MB to 445 MB on `node:sqlite` and on local D1. A D1 database holds at most 10 GB on Workers Paid and 500 MB on Free ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)), so the size that `wrangler d1 info threadsift-live` reports plus the size of the copied table must stay below the plan's limit. A container needs the same free room on the volume of its database.
-- Time. D1 gives a query 30 seconds, and its docs say that a query that changes hundreds of thousands of rows will exceed its limits ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). Local D1 applied the file to the same 500,000 comments in about 6 s, against about 2 s for a run with nothing to apply.
-- Ids that collide. On a database that has not applied it, the thread-table migration removes `t1_` from each comment id, and the unique index `thread_comments_id` refuses two comments of one Item and generation that end with the same id, such as `t1_ab` and `ab`. The app never writes both forms, so only a hand-built Restore can hold them. A collision stops the migration and leaves the database as it was: the deploy stops before `wrangler deploy`, and the container exits at every start until the rows are fixed with the previous image running. Before a database that has not applied the migration updates, list the colliding ids:
-
-  ```sh
-  pnpm exec wrangler d1 execute DB --env live --remote --command "select item_id, generation, group_concat(id) as ids from reddit_comments group by item_id, generation, case when id glob '[tT]1_[A-Za-z0-9]*' and substr(id, 4) not glob '*[^A-Za-z0-9]*' and length(id) <= 32 then substr(id, 4) else id end having count(*) > 1"
-  ```
-
-  For a container, run the same `select` on a copy of its database file. For each row it returns, take an Export, delete that Item in the Reader (its Highlights and Note go with it), deploy, and Paste its link again.
+- Room. A migration that copies a table needs free room of about the size of that table with its indexes. In a local run that copied 500,000 thread comments, those took 224 MB, 1.3 times the bytes that `sum(length(body))` counts, and the database file grew from 224 MB to 445 MB on `node:sqlite` and on local D1. A D1 database holds at most 10 GB on Workers Paid and 500 MB on Free ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)), so the size that `wrangler d1 info threadsift-live` reports plus the size of the copied table must stay below the plan's limit. A container needs the same free room on the volume of its database.
+- Time. D1 gives a query 30 seconds, and its docs say that a query that changes hundreds of thousands of rows will exceed its limits ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). Local D1 applied that file to the same 500,000 comments in about 6 s, against about 2 s for a run with nothing to apply.
 
 ### Dry run of a migration
 
 `node tools/migration-dry-run.ts` applies the pending migrations to a copy of a database and, with `--rollback`, checks that a rollback file gives the copy back.
 
-- `--seed` takes the newest file of the migration folder as the migration under test. To test an older migration, pass `--migrations` with a folder that holds the files up to that one.
+- `--seed` takes the newest file of the migration folder as the migration under test. To test an older migration, pass `--migrations` with a folder that holds the files up to that one. With the baseline as the only file, there is no earlier schema to seed, so `--seed` needs a second migration.
 - Equal results prove nothing about the files an Item stores.
 - A container's database file is a valid source. D1 has none: `wrangler d1 export` refuses a database that holds FTS5 tables, and an export of single tables leaves out their indexes. On D1, check a rollback file with `wrangler d1 execute DB --local --file <sql file>` on a local database that applied the same migrations. D1 runs a file as one unit, so a failed statement leaves the database as it was.
 
-### The reason of a failed Digest
+### The column digest_failed
 
-- **Why `digest_failed` stays.** Migration 0024 adds `items.digest_failure` and keeps `digest_failed`, which the current build does not read, because the release before 0024 selects that column on every read. A probe of that release on a database without the column answered 500 for the Item list, the Reader read and the Item status with no job open. With the column kept, the probe answered 200 for the three routes.
-- **Pending: drop `digest_failed`.** A later migration drops `items.digest_failed` and removes `digest_failed` from `leftOut` of `BACKUP_TABLES.items`. Write it in a release after every Worker and every Export that names the column is gone: the lowest build that still reads it is the one that shipped before migration 0024.
-- **Rollback.** The rollback file sets `digest_failed` on every Item from its reason, because the new build never writes `digest_failed`, so an Item flagged before 0024 whose Digest later succeeded still holds 1.
-
-### The dropped column cli_attempts
-
-- **Why 0028 drops it at once.** The release before 0028 selects `x_verifications.cli_attempts` on every read and writes it on every insert, so the rule of `digest_failed` above (drop a column only after no release reads it) would keep the column for one more release. Migration 0028 drops it in the same release. Before v1 the owner keeps no compatibility branch, and a kept column would sit unused in two databases, the container's SQLite file and the Worker's D1 database, until a later migration removed it. The cost is the window below, and a rollback that needs the schema undo ([Rollback](#rollback)).
-- **The window on Cloudflare.** `tools/live-deploy.sh` and `tools/deploy-worker.ts` apply the migrations before they publish the Worker. Until the new Worker serves, the previous Worker runs against a database without the column, and each of its statements on `x_verifications` fails with `no such column`.
-- **X verification jobs.** Each failed attempt is logged as `job-attempt-failed` and queued again after 30 s and after 120 s (`RETRY_DELAYS_MS`). A retry that the new Worker runs succeeds. A third failed attempt ends the Item unreadable with the note `x-unconfirmed`, and the Item offers Try again.
-- **Grok Bot answers.** The previous Worker answers an X link task (`POST /api/ai-tasks/{id}/intake`) with 500, because the batch that stores the thread fails. D1 runs a batch as one transaction, so the task stays open, and the Item's fetch job keeps waiting for it with the wait reason `grok-bot`. The bot's script prints `failed` for the 500, and the bot skill ends the run with that word. It names a second send only for `invalid`. The task ends as failed with the refusal `timeout` when its deadline of 1 hour (`BOT_TASK_DEADLINE_MS`) passes, and the fetch job then runs again on the new Worker with the reader the owner chose. An X link that the bot answers in the window therefore waits up to an hour.
+`items.digest_failed` (`legacyDigestFailed` in the schema) stays in the baseline, and no build reads it. A migration that drops it also removes `digest_failed` from `leftOut` of `BACKUP_TABLES.items`. Write that migration in a release whose previous release no longer selects the column, because a probe of a release that selected a column its database had lost answered 500 for the Item list, the Reader read and the Item status with no job open, and 200 with the column kept.
 
 ### Names and variables
 
@@ -220,24 +204,51 @@ The daily status run fails when a store's public version is not the tag's versio
 
 The root changelog holds the release notes, written by hand under `## Unreleased` as each change lands. A release's notes open with two or three plain sentences, then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects), then Added, Changed, Fixed and Security. Changes to the bot's files also go into the bot changelog, which the bot's own release cuts.
 
+## Moving a database onto the baseline
+
+`migrations/0000_baseline.sql` replaces the 29 migrations `0000_schema.sql` to `0028_x_reader_grok_cli_removed.sql`. A database built from it and a database built from the 29 files hold the same schema and the same seed rows. On 2026-12-10, on `node:sqlite` and on local D1, the query of step 2 returned the same 133 rows for both, 130 objects with the same SQL text and 3 sequence names, and every table held equal rows apart from `database_identity.value` and `log_start.started_at`, which each database generates when it is created.
+
+A database that applied the 29 files already holds that schema, so it needs no migration and only its `d1_migrations` ledger changes. With the old ledger, the first start applies the baseline and fails at its first statement with `table "agent_tokens" already exists`: the container exits, and `wrangler d1 migrations apply` fails, so the deploy stops before it publishes the Worker. The baseline has the name `0000_baseline.sql` and not `0000_schema.sql` so that no old ledger row can match it.
+
+Do these steps before the new build runs on the database. For a container, finish them before the new image starts. For Cloudflare, finish them before the deploy that carries the baseline: the live demo's `deploy` job applies the migrations on each push to `main` that holds more than docs, so it moves before the baseline merges.
+
+1. **Check the precondition.** The ledger lists exactly the 29 old names. `SELECT count(*), min(name), max(name) FROM d1_migrations` returns `29`, `0000_schema.sql` and `0028_x_reader_grok_cli_removed.sql`, and the names equal the output of `git ls-tree --name-only "$(git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql)^:migrations/" | grep '\.sql$'`. A database that lists fewer names runs an older release. Update it to the last commit before the one that adds `migrations/0000_baseline.sql`, so the 29 files apply, and then start here.
+2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <folder>`. Read both databases with this query and compare the output; the outputs must be equal.
+
+   ```sh
+   QUERY="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations' UNION ALL SELECT 'sequence', name, name, NULL FROM sqlite_sequence WHERE name <> 'd1_migrations' ORDER BY 1, 2"
+   ```
+
+   For a container, run `diff <(sqlite3 baseline.sqlite "$QUERY") <(sqlite3 <copy of the database file> "$QUERY")`. For D1, run `pnpm exec wrangler d1 execute DB --json --command "$QUERY" | jq -S '.[0].results'` once with `--local --persist-to <folder>` and once with `--env live --remote`, and `diff` the two outputs.
+3. **Back it up.** For a container, stop it, then run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`. For D1, run `pnpm exec wrangler d1 time-travel info DB --env live` and write down the bookmark ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)). Then read the row counts with `SELECT (SELECT count(*) FROM items) AS items, (SELECT count(*) FROM digests) AS digests, (SELECT count(*) FROM highlights) AS highlights` and write them down.
+4. **Replace the ledger rows with the baseline name.** Stop every writer first. Save these two statements as `baseline-ledger.sql`:
+
+   ```sql
+   UPDATE d1_migrations SET name = '0000_baseline.sql' WHERE name = '0028_x_reader_grok_cli_removed.sql';
+   DELETE FROM d1_migrations WHERE name <> '0000_baseline.sql';
+   ```
+
+   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `pnpm exec wrangler d1 execute DB --env live --remote --file baseline-ledger.sql`. The `UPDATE` renames the newest row and keeps its `applied_at`, so the rule in [Rollback](#rollback) that the live deploy rolls back only to a deployment after the newest D1 migration still holds.
+5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3, unless a writer ran between the two reads. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `pnpm exec wrangler d1 migrations list DB --env live --remote` prints `No migrations to apply!`.
+6. **Start the new build.**
+
+A build from before the baseline lists the 29 files, so on a moved database it applies `0000_schema.sql` and fails the same way. To run one again, restore the backup of step 3: copy the backup file over the database file, or run `pnpm exec wrangler d1 time-travel restore DB --env live --bookmark <bookmark>`. Writes made after the move are lost.
+
 ## Rollback
 
 The container can run an older image tag. Cloudflare can restore an older Worker version with `wrangler rollback`. Neither undoes a migration.
 
 - The live deploy rolls back only to a deployment that postdates the newest D1 migration. D1 records whole seconds, so a deployment in the same second cannot qualify.
 - Dashboard and CLI deploys bypass the `live-deploy` concurrency group. Keep manual deploys out of the period from the deploy job's final history check until `wrangler rollback` finishes, because Wrangler cannot make its write conditional on the current deployment.
+- A build from before the baseline does not run on a database moved onto it ([Moving a database onto the baseline](#moving-a-database-onto-the-baseline)).
 
 An older build cannot write the rows of a table whose migration added a `NOT NULL` column or a key. After such a migration, a rollback needs data from before it:
 
 - Worker. Use D1 Time Travel to a minute before the migration ([Export, backup and restore](export-backup-and-restore.md)). Writes after that minute are lost.
 - Container. Copy the database file before the upgrade.
 
-The migration that added `source` to the thread tables is one such migration. The migration that renamed the thread tables needs the same rollback, because a build from before it reads the old table names. The migration that dropped the trigger `items_restoring` and the column `restores.writing` is another: an older Worker then refuses no Paste during a Restore and fails every Restore slice. Roll back across it only while no Restore holds the library, or use Time Travel as above. After migration 0015, an older build does not know the reader `x-api`: with `x_settings.reader` set to `x-api`, its Settings page and its X reads fail. Roll back across 0015 only while `x_settings.reader` is not `x-api`, or set the row to `auto` first. After migration 0028, a container from before it still lists the reader `grok-cli`, and saving that choice fails the new CHECK with a database error, so the row stays. A Worker from before it offers no `grok-cli` and answers 400 before it writes. Both kinds of build select and write `x_verifications.cli_attempts` in every X verification, which 0028 drops, so each X verification of such a build fails with `no such column` until the column is back. A rollback across 0028 therefore needs the schema undo `tools/migration-rollback-0028.sql`, which adds the column and widens the CHECK again and deletes the migration's row from `d1_migrations`; it keeps the library. The data changes stay: each saved `grok-cli` became `auto`, the Item notes that named the CLI are cleared, open jobs lost the wait reason `x-reread`, and the column's old values are gone. Restore on either build refuses an Export of the other build's migration with `other-release`, so no mapping of `grok-cli` exists.
+A migration that renames or drops a table, column or trigger that an older build uses needs the same rollback, because that build fails on each read or write of it. A migration that narrows a CHECK constraint needs a schema undo, because an older build can save a value the new CHECK refuses; the data changes of such a migration stay.
 
 To undo the schema of a migration that has a rollback file, stop every writer first. On a container, run the file in one transaction with `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`; on D1, run `wrangler d1 execute DB --remote --file <rollback file>`. A schema undo by hand must also delete the migration's row from `d1_migrations`, or the next update does not apply the migration again. [Dry run of a migration](#dry-run-of-a-migration) checks a rollback file.
 
-- Across the migration that added `jobs.topic_id`, an older build may open a second overview job for an Item that already has one, because the open-job index no longer covers that kind.
-- Across migration 0022, an older build leaves a stale `article_words` when it replaces an Article's text, and fails the column's CHECK when it changes an Article to Other. Drop the column, or set it to null, before such a build runs. An Export taken after the column is dropped names 0021, and Restore on 0022 refuses it with `other-release`. An Export that the older build makes while 0022 stays applied lacks `article_words`, and Restore on the newer build refuses it with `missing-column`. Take a new Export once the newer build serves again.
-- Across migration 0026, the schema rollback preserves the owner and library. It cannot recover the removed sign-in credential or failure counts. To restore the earlier credential, use a pre-upgrade database backup. To keep post-upgrade library writes, undo the schema and use the earlier build's operator reset.
 - Across the first start on a build that seals secrets as `v2`, an older build cannot open the re-sealed values, so each saved secret reads as unreadable. Save each secret again in Settings, or restore the database from before that start.
-- Across migration 0023, first cancel the X compliance job in `x_checks.job_id` of row 1 with `DELETE /2/compliance/jobs/<id>`. X keeps a running job's slot for up to 36 hours, so the next start of a `tweets` job meets a 409. The new build adopts such a job, and an older build does not know it.

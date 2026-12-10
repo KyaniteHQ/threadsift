@@ -1,2 +1,0 @@
-ALTER TABLE `threadsift_bot` ADD `token_id` integer REFERENCES agent_tokens(id) ON DELETE set null;--> statement-breakpoint
-INSERT INTO `threadsift_bot` (`id`, `token_id`) SELECT 1, `id` FROM `agent_tokens` WHERE `name` = 'Threadsift bot' ORDER BY `created_at` DESC, `id` DESC LIMIT 1 ON CONFLICT (`id`) DO UPDATE SET `token_id` = excluded.`token_id`;
