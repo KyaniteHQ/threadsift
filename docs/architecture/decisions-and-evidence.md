@@ -298,9 +298,20 @@ The same two commands with `--candidate` set to an entry that builds the ports f
 
 ## Worker startup
 
-Cloudflare gives a Worker one second to parse and run its global scope. Wrangler bundles dynamic imports into the entry by default, so that build still pays to parse the libraries during startup. The custom build preserves the module graph. The first event in each isolate initializes the schemas and tables when it imports the handlers. The first request or job that needs the HTTP executor, MCP server or article extractor pays to load its modules. [Worker startup limit](https://developers.cloudflare.com/workers/platform/limits/#worker-startup-time) and [Wrangler bundling](https://developers.cloudflare.com/workers/wrangler/bundling/)
+Cloudflare gives a Worker one second to parse and run its global scope. Wrangler's default bundling puts dynamic imports in the entry, so deferring evaluation still leaves compilation at startup. The custom build preserves the module graph. The first event in each isolate initializes the schemas and tables when it imports the handlers. The first request or job that needs a deferred library pays its load cost within that invocation's CPU limit. [Worker startup limit](https://developers.cloudflare.com/workers/platform/limits/#worker-startup-time) and [Wrangler bundling](https://developers.cloudflare.com/workers/wrangler/bundling/)
 
-`pnpm run build:worker` runs in the gate's `check` job through `ci:build`. It checks the median of five `Active` readings from `wrangler check startup` against an 80 ms local budget. `Active` includes garbage collection. The median reduces the effect of a slow sample on a shared runner. Cloudflare measures startup separately during a version upload. [Wrangler startup profiler](https://developers.cloudflare.com/workers/wrangler/commands/workers/#startup)
+On 2026-12-10, Wrangler 4.169.0 measured ten runs per revision on each runtime. Every upload succeeded. A failed upload counts as a failed measurement.
+
+| Runtime and metric | `81fff151` median (range) | `5d327932` median (range) |
+|---|---:|---:|
+| Local workerd, `Active` | 595.75 ms (405.2 to 1,357.8 ms) | 6.95 ms (0.0 to 36.5 ms) |
+| Cloudflare, `Worker Startup Time` | 352.5 ms (249 to 968 ms) | 0 ms (0 to 0 ms) |
+
+For the local series, alternate revisions and run `WRANGLER_SEND_METRICS=false pnpm exec wrangler check startup --outfile <profile>` after building the web assets on each revision. Read `Active`, which includes garbage collection. A reading of 0.0 ms means the profiler recorded no active sample. The local numbers vary with load on the workstation. [Wrangler startup profiler](https://developers.cloudflare.com/workers/wrangler/commands/workers/#startup)
+
+For the Cloudflare series, run `devenv tasks run web:build` on each revision. Take each reading with `pnpm exec wrangler versions upload --env live --message "startup measurement <phase> <sha> run <n>"`. The uploads create versions without changing traffic. Cloudflare reports `Worker Startup Time` in whole milliseconds. The uncompressed upload measured 8,736.85 KiB on `81fff151` and 8,124.32 KiB on `5d327932`. [Wrangler versions upload](https://developers.cloudflare.com/workers/wrangler/commands/workers/#versions-upload)
+
+`pnpm run build:worker` runs in the gate's `check` job through `ci:build`. It profiles the same dry-run bundle five times with `wrangler check startup --worker` and fails when the median `Active` reading exceeds 80 ms. The budget is more than twice the highest local reading for the split build and leaves room for runner load. Every local and Cloudflare measurement of the split build stayed under 80 ms. The gate uses the local reading, since Cloudflare reports its own measurement only on upload.
 
 ## CPU of a login and a fetch job
 
