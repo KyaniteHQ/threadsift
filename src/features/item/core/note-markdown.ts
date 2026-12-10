@@ -1,4 +1,4 @@
-import { collapsed } from "../../../core/contract/format.ts";
+import { collapsed, splitLines } from "../../../core/contract/format.ts";
 import { isReadableUrl } from "../../../core/contract/reader-url.ts";
 import {
   joinNoteParts,
@@ -45,7 +45,7 @@ function literalLines(source: string): ReadonlyMap<number, string> {
     if (type !== "code" || line === undefined || offset === undefined) continue;
 
     const first = /[`~]/u.test(source.charAt(offset)) ? line + 1 : line;
-    for (const [at, text] of (value ?? "").split("\n").entries()) literal.set(first + at, text);
+    for (const [at, text] of splitLines(value ?? "").entries()) literal.set(first + at, text);
   }
 
   return literal;

@@ -20,8 +20,6 @@ const LINE_BREAK = /(\r\n|\r|\n)/u;
 
 type LiteralLines = Readonly<ReadonlyMap<number, string>>;
 
-const NO_LITERAL: LiteralLines = new Map();
-
 function spaced(run: string): string {
   let column = 0;
   let out = "";
@@ -47,7 +45,7 @@ function spacedLine(line: string, literal: string | undefined): string {
   return line.slice(0, cut).replace(INDENT_RUN, spaced) + line.slice(cut);
 }
 
-export function spacedIndents(text: string, literal: LiteralLines = NO_LITERAL): string {
+export function spacedIndents(text: string, literal: LiteralLines): string {
   return text
     .split(LINE_BREAK)
     .map((piece, at) => (at % 2 === 1 ? piece : spacedLine(piece, literal.get(at / 2 + 1))))
