@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { settings } from "./ai-settings-tables.ts";
 import type { Database } from "./database.ts";
@@ -8,52 +8,93 @@ import { grokBotSettings } from "./grok-bot-tables.ts";
 import { openrouterConnectTransactions } from "./openrouter-tables.ts";
 import type { Ports } from "./ports.ts";
 import { redditAccount } from "./reddit-account-tables.ts";
-import { LEGACY_SEAL_TAG, SEALED_AS, type SealedAs, type Sealer } from "./sealed-secret.ts";
+import {
+  LEGACY_SEAL_TAG,
+  SEALED_AS,
+  type Binding,
+  type DestinationSealed,
+  type SealedAs,
+  type Sealer,
+} from "./sealed-secret.ts";
 import { vaultSettings } from "./vault-tables.ts";
 import { xApiSettings } from "./x-api-tables.ts";
 
 interface Place {
-  readonly purpose: SealedAs;
-  readonly table: SQLiteTable;
   readonly column: SQLiteColumn;
+  readonly destination: SQLiteColumn | null;
+  readonly bindingOf: (destination: string | null) => Binding | null;
 }
 
-const PLACES: readonly [Place, ...Place[]] = [
-  { purpose: SEALED_AS.providerKey, table: settings, column: settings.sealedKey },
-  { purpose: SEALED_AS.grokBotKey, table: grokBotSettings, column: grokBotSettings.sealedKey },
-  { purpose: SEALED_AS.githubToken, table: githubSettings, column: githubSettings.sealedToken },
-  { purpose: SEALED_AS.vaultToken, table: vaultSettings, column: vaultSettings.sealedToken },
-  { purpose: SEALED_AS.xApiToken, table: xApiSettings, column: xApiSettings.sealedToken },
-  { purpose: SEALED_AS.redditSession, table: redditAccount, column: redditAccount.sealedSession },
-  {
-    purpose: SEALED_AS.openRouterVerifier,
-    table: openrouterConnectTransactions,
-    column: openrouterConnectTransactions.sealedVerifier,
-  },
+interface UnboundRow {
+  readonly sealed: string;
+  readonly destination: string | null;
+}
+
+function fixed(purpose: Exclude<SealedAs, DestinationSealed>, column: SQLiteColumn): Place {
+  return { column, destination: null, bindingOf: () => [purpose] };
+}
+
+function toward(
+  purpose: DestinationSealed,
+  column: SQLiteColumn,
+  destination: SQLiteColumn,
+): Place {
+  return {
+    column,
+    destination,
+    bindingOf: (address) => (address === null ? null : [purpose, address]),
+  };
+}
+
+const PLACES: readonly Place[] = [
+  toward(SEALED_AS.providerKey, settings.sealedKey, settings.baseUrl),
+  toward(SEALED_AS.grokBotKey, grokBotSettings.sealedKey, grokBotSettings.webhookUrl),
+  fixed(SEALED_AS.githubToken, githubSettings.sealedToken),
+  fixed(SEALED_AS.vaultToken, vaultSettings.sealedToken),
+  fixed(SEALED_AS.xApiToken, xApiSettings.sealedToken),
+  fixed(SEALED_AS.redditSession, redditAccount.sealedSession),
+  fixed(SEALED_AS.openRouterVerifier, openrouterConnectTransactions.sealedVerifier),
 ];
 
 const UNBOUND = `${LEGACY_SEAL_TAG}.%`;
 
-function unboundIn(db: Database, { table, column }: Readonly<Place>) {
+function unboundIn(db: Database, { column, destination }: Readonly<Place>) {
   return db
-    .select({ sealed: sql<string>`${column}` })
-    .from(table)
+    .select({
+      sealed: sql<string>`${column}`,
+      destination: sql<string | null>`${destination ?? sql`null`}`,
+    })
+    .from(column.table)
     .where(sql`${column} like ${UNBOUND}`);
 }
 
 async function resealedValue(
   db: Database,
   secrets: Sealer,
-  { purpose, table, column }: Readonly<Place>,
-  sealed: string,
+  place: Readonly<Place>,
+  { sealed, destination }: Readonly<UnboundRow>,
 ): Promise<void> {
-  const bound = await secrets.resealed(sealed, purpose);
+  const binding = place.bindingOf(destination);
+
+  if (binding === null) return;
+
+  const bound = await secrets.resealed(sealed, ...binding);
 
   if (bound === null) return;
 
+  const { column } = place;
+  const unmoved =
+    place.destination === null ? sql.empty() : sql` and ${place.destination} = ${destination}`;
+
   await db.run(
-    sql`update ${table} set ${sql.identifier(column.name)} = ${bound} where ${column} = ${sealed}`,
+    sql`update ${column.table} set ${sql.identifier(column.name)} = ${bound} where ${column} = ${sealed}${unmoved}`,
   );
+}
+
+async function resealedPlace(db: Database, secrets: Sealer, place: Readonly<Place>): Promise<void> {
+  const rows = await unboundIn(db, place);
+
+  await Promise.all(rows.map((row) => resealedValue(db, secrets, place, row)));
 }
 
 async function resealSecrets({
@@ -62,21 +103,7 @@ async function resealSecrets({
 }: Readonly<Pick<Ports, "db" | "secrets">>): Promise<void> {
   if (secrets === null) return;
 
-  const [first, ...rest] = PLACES;
-  const unbound = await db.batch([
-    unboundIn(db, first),
-    ...rest.map((place) => unboundIn(db, place)),
-  ]);
-
-  await Promise.all(
-    unbound.flatMap((rows, at) => {
-      const place = PLACES[at];
-
-      return place === undefined
-        ? []
-        : rows.map(({ sealed }) => resealedValue(db, secrets, place, sealed));
-    }),
-  );
+  await Promise.all(PLACES.map((place) => resealedPlace(db, secrets, place)));
 }
 
 const STARTED = new WeakMap<Database, Promise<void>>();

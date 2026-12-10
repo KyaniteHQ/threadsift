@@ -120,7 +120,10 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
 
     assert.deepEqual(others, []);
     assert.equal(second?.webhook_url, OTHER_ADDRESS);
-    assert.equal(await opener.open(second?.sealed_key ?? "", SEALED_AS.grokBotKey), NEW_KEY);
+    assert.equal(
+      await opener.open(second?.sealed_key ?? "", SEALED_AS.grokBotKey, OTHER_ADDRESS),
+      NEW_KEY,
+    );
   });
 
   it("removes the row and answers 200 with the view each time", async () => {

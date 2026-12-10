@@ -19,6 +19,12 @@ export const SEALED_AS = {
 
 export type SealedAs = (typeof SEALED_AS)[keyof typeof SEALED_AS];
 
+export type DestinationSealed = typeof SEALED_AS.providerKey | typeof SEALED_AS.grokBotKey;
+
+export type Binding =
+  | readonly [purpose: Exclude<SealedAs, DestinationSealed>]
+  | readonly [purpose: DestinationSealed, destination: string];
+
 function sealingKey(configured: string | undefined): Promise<CryptoKey | null> {
   if (configured === undefined || !SECRET_KEY_PATTERN.test(configured)) {
     return Promise.resolve(null);
@@ -31,8 +37,8 @@ function sealingKey(configured: string | undefined): Promise<CryptoKey | null> {
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-function boundTo(purpose: SealedAs): Uint8Array<ArrayBuffer> {
-  return new TextEncoder().encode(`threadsift/sealed/${purpose}`);
+function boundTo(binding: Binding): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(["threadsift/sealed", ...binding].join("/"));
 }
 
 function partsOf(value: string, version: typeof LEGACY_SEAL_TAG | typeof BOUND_SEAL_TAG) {
@@ -53,16 +59,20 @@ export async function sealedSecrets(configured: string | undefined) {
 
   if (key === null) return null;
 
-  const decrypted = async (value: string, purpose: SealedAs | null): Promise<string | null> => {
+  const decrypted = async (
+    value: string,
+    version: typeof LEGACY_SEAL_TAG | typeof BOUND_SEAL_TAG,
+    additionalData: Uint8Array<ArrayBuffer> | null,
+  ): Promise<string | null> => {
     try {
-      const parts = partsOf(value, purpose === null ? LEGACY_SEAL_TAG : BOUND_SEAL_TAG);
+      const parts = partsOf(value, version);
 
       if (parts === null) return null;
 
       const algorithm =
-        purpose === null
+        additionalData === null
           ? { name: "AES-GCM", iv: parts.iv }
-          : { name: "AES-GCM", iv: parts.iv, additionalData: boundTo(purpose) };
+          : { name: "AES-GCM", iv: parts.iv, additionalData };
 
       return new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, parts.encrypted));
     } catch {
@@ -70,11 +80,11 @@ export async function sealedSecrets(configured: string | undefined) {
     }
   };
 
-  const seal = async (value: string, purpose: SealedAs): Promise<string> => {
+  const seal = async (value: string, ...binding: Binding): Promise<string> => {
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
 
     const encrypted = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv, additionalData: boundTo(purpose) },
+      { name: "AES-GCM", iv, additionalData: boundTo(binding) },
       key,
       new TextEncoder().encode(value),
     );
@@ -84,11 +94,12 @@ export async function sealedSecrets(configured: string | undefined) {
 
   return {
     seal,
-    open: (value: string, purpose: SealedAs): Promise<string | null> => decrypted(value, purpose),
-    resealed: async (value: string, purpose: SealedAs): Promise<string | null> => {
-      const plain = await decrypted(value, null);
+    open: (value: string, ...binding: Binding): Promise<string | null> =>
+      decrypted(value, BOUND_SEAL_TAG, boundTo(binding)),
+    resealed: async (value: string, ...binding: Binding): Promise<string | null> => {
+      const plain = await decrypted(value, LEGACY_SEAL_TAG, null);
 
-      return plain === null ? null : seal(plain, purpose);
+      return plain === null ? null : seal(plain, ...binding);
     },
   } as const;
 }

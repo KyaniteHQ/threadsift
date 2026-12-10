@@ -77,7 +77,7 @@ const HttpRowSchema = z
         const key =
           sealedKey === null
             ? ""
-            : ((await sealer?.open(sealedKey, SEALED_AS.providerKey)) ?? null);
+            : ((await sealer?.open(sealedKey, SEALED_AS.providerKey, row.baseUrl)) ?? null);
 
         return key === null
           ? { state: "secret-missing" }

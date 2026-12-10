@@ -52,8 +52,10 @@ async function nextCliSettings(
 async function nextSealedKey(
   sealer: Sealer | null,
   input: Readonly<Extract<ModelSettingsInput, { provider: ProviderOf<"http"> }>>,
-  sealed: string | null,
+  scope: Readonly<{ sealed: string | null; baseUrl: string }>,
 ): Promise<{ sealedKey: string } | AiRefused> {
+  const { sealed, baseUrl } = scope;
+
   if (keyOptional(input.provider) && input.key === undefined && sealed === null)
     return { sealedKey: "" };
 
@@ -62,11 +64,12 @@ async function nextSealedKey(
   if (input.key === undefined && sealed === null) return refusedAi("key-needed");
 
   const key =
-    input.key ?? (sealed === null ? null : await sealer.open(sealed, SEALED_AS.providerKey));
+    input.key ??
+    (sealed === null ? null : await sealer.open(sealed, SEALED_AS.providerKey, baseUrl));
 
   return key === null
     ? refusedAi("secret-missing")
-    : { sealedKey: await sealer.seal(key, SEALED_AS.providerKey) };
+    : { sealedKey: await sealer.seal(key, SEALED_AS.providerKey, baseUrl) };
 }
 
 export async function nextSettings(
@@ -86,7 +89,7 @@ export async function nextSettings(
 
   const sealed = sealedKeyFor(saved, { provider: input.provider, baseUrl });
 
-  const credential = await nextSealedKey(sealer, input, sealed);
+  const credential = await nextSealedKey(sealer, input, { sealed, baseUrl });
 
   if ("kind" in credential) return credential;
 

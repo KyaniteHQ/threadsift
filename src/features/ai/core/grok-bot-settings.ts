@@ -34,7 +34,10 @@ export async function openedGrokBot(
 
   return {
     row,
-    key: secrets === null ? null : await secrets.open(row.sealedKey, SEALED_AS.grokBotKey),
+    key:
+      secrets === null
+        ? null
+        : await secrets.open(row.sealedKey, SEALED_AS.grokBotKey, row.webhookUrl),
   };
 }
 
@@ -102,7 +105,7 @@ export async function saveGrokBot(
   const row = {
     id: 1,
     webhookUrl,
-    sealedKey: await secrets.seal(input.key, SEALED_AS.grokBotKey),
+    sealedKey: await secrets.seal(input.key, SEALED_AS.grokBotKey, webhookUrl),
     updatedAt: now,
   };
 

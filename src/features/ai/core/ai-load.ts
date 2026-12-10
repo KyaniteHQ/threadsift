@@ -92,5 +92,5 @@ export async function loadSavedKey(
 
   if (sealed === null || sealer === null) return undefined;
 
-  return (await sealer.open(sealed, SEALED_AS.providerKey)) ?? undefined;
+  return (await sealer.open(sealed, SEALED_AS.providerKey, scope.baseUrl)) ?? undefined;
 }
