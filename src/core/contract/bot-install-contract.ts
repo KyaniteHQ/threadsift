@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Scope } from "./agent-token-contract.ts";
+import { DEFAULT_SCOPES, type Scope } from "./agent-token-contract.ts";
 
 export const BOT_RELEASE_PREFIX = "bot-v";
 
@@ -43,7 +43,7 @@ export const BOT_TOKEN_NAME = "Threadsift bot";
 export const BotTokenRequestSchema = z.object({ read: z.boolean().default(false) });
 
 export function botTokenScopes(read: boolean): readonly Scope[] {
-  return read ? ["read", "add"] : ["add"];
+  return read ? DEFAULT_SCOPES : ["add"];
 }
 
 export const BotInstallReportSchema = z.object({
