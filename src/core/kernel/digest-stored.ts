@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, isNotNull, not, or, sql } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import { type Digest, parseStoredDigest } from "../contract/digest-schema.ts";
@@ -64,6 +64,10 @@ export function holdsTitleAndSummary(): SQL {
 
 export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
+}
+
+export function lacksUsableDigest(): SQL {
+  return or(not(hasDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
 }
 
 export function storedTaskIs(itemId: Readonly<SQLWrapper>, taskId: Readonly<SQLWrapper>): SQL {
