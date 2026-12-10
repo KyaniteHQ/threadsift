@@ -104,7 +104,7 @@ Restore accepts only a zip made at the same database migration, also when that m
 
 ### Job ids in keys
 
-A file key holds the id of the job that stored it, and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id in the restored keys. Without that, a later fetch could write a key a restored Item names and then delete the restored object as superseded.
+A file key holds the id of the job that stored it, and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id in the restored keys. Without that, a later fetch could write a key a restored Item names and then delete the restored object as superseded. A key with a job id above `RESTORE_ID_LIMIT` is no Item file key (`itemFileOf`), so the check refuses a row that names one and the post text replacement skips a zip entry that holds one. Otherwise the `jobs` counter would pass the limit the way a manifest counter does.
 
 ### Search
 
