@@ -11,16 +11,15 @@ import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import {
   digestStates,
   digestedTopic,
-  itemIdle,
   overviewText,
-  pasteAndSettle,
   pasteStep,
   readTopicPage,
   relatedOf,
 } from "./live-reads.ts";
+import { itemStatus, savedItem } from "./saved-item.ts";
 import { type LiveOwner, savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 
-const SECOND_ARTICLE_LINK = "https://www.sqlite.org/wal.html";
+const SECOND_ARTICLE_LINK = "https://www.sqlite.org/about.html";
 
 const STEP_WAIT_MS = 300_000;
 
@@ -151,9 +150,27 @@ async function waitForWikiWork(
       .not.toBeNull();
   });
 
+  await test.step("wait for the first article's Digest", async () => {
+    await expect
+      .poll(() => digestStates(request, [first]), {
+        message: "the first article holds a Digest",
+        timeout: STEP_WAIT_MS,
+        intervals: [2000, 5000],
+      })
+      .toContain("digest");
+  });
+
   const second =
     await test.step("Paste a second article on the same subject and wait for its Digest", async () => {
-      const id = await pasteAndSettle(request, { url: SECOND_ARTICLE_LINK });
+      const id = await savedItem(request, { url: SECOND_ARTICLE_LINK });
+
+      await expect
+        .poll(async () => (await itemStatus(request, id)).fetch, {
+          message: `${SECOND_ARTICLE_LINK} is read`,
+          timeout: STEP_WAIT_MS,
+          intervals: [2000, 5000],
+        })
+        .toBe("ok");
 
       await expect
         .poll(() => digestStates(request, [id]), {
@@ -166,26 +183,14 @@ async function waitForWikiWork(
       return id;
     });
 
-  await test.step("write the first article's Digest again and wait for the second article as its Related Item", async () => {
+  await test.step("wait for the first article as the second article's Related Item", async () => {
     await expect
-      .poll(() => itemIdle(request, first), {
-        message: "the first article has no open job",
+      .poll(() => relatedOf(request, second), {
+        message: "the second article lists the first article as a Related Item",
         timeout: STEP_WAIT_MS,
         intervals: [2000, 5000],
       })
-      .toBe(true);
-
-    const queued = await request.post(`/api/items/${String(first)}/digest`, { data: {} });
-
-    expect(queued.status()).toBe(200);
-
-    await expect
-      .poll(() => relatedOf(request, first), {
-        message: "the first article lists the second article as a Related Item",
-        timeout: STEP_WAIT_MS,
-        intervals: [2000, 5000],
-      })
-      .toContain(second);
+      .toContain(first);
   });
 }
 
