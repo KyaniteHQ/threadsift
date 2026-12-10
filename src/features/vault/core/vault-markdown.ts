@@ -12,7 +12,9 @@ import { vaultNotePath } from "./vault-paths.ts";
 export function wikiLink(subject: VaultSubject, label: string | null): string {
   const path = vaultNotePath(subject).slice(0, -".md".length);
   const text =
-    label?.replaceAll(/\p{Cc}/gu, " ").replaceAll(/(\[(?=\[)|\](?=\]|$))/gu, "$1\u2060") ?? "";
+    label
+      ?.replaceAll(/\p{Cc}/gu, " ")
+      .replaceAll(/<|!(?=\[)|%(?=%)|\[(?=\[)|\](?=\]|$)/gu, "$&\u2060") ?? "";
 
   return text === "" ? `[[${path}]]` : `[[${path}|${text}]]`;
 }
