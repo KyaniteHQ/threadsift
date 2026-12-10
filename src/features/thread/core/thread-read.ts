@@ -9,10 +9,12 @@ import {
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
+import { unreadableDigestOf } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import type { StoredThread } from "./stored-thread.ts";
 import { commentReadable, digestCoversThread, readGeneration } from "./thread-store.ts";
 
 export function readableBody(
@@ -124,4 +126,63 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
     rows.map((row) => readableWhenKept(row)),
     ...rest,
   ).nodes;
+}
+
+type FreshThread = Readonly<Pick<StoredThread, "nodes" | "linkedUrl">>;
+
+async function storedThread(db: Database, itemId: number) {
+  const read = readGeneration(itemId);
+
+  const [nodes, [header], [digest]] = await db.batch([
+    db
+      .select({
+        id: threadComments.id,
+        parentId: threadComments.parentId,
+        kind: threadComments.kind,
+        body: threadComments.body,
+        eligible: threadComments.eligible,
+      })
+      .from(threadComments)
+      .where(and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${read}`))
+      .orderBy(asc(threadComments.position)),
+    db
+      .select({ linkedUrl: threads.linkedUrl })
+      .from(threads)
+      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${read}`)),
+    db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
+  ]);
+
+  return { nodes, linkedUrl: header?.linkedUrl ?? null, digestAt: digest?.generation ?? null };
+}
+
+export async function digestHoldsThread(
+  db: Database,
+  itemId: number,
+  fresh: Readonly<FreshThread> | null,
+): Promise<number | null> {
+  const [stored, unreadable] = await Promise.all([
+    storedThread(db, itemId),
+    unreadableDigestOf(db, itemId),
+  ]);
+
+  const nodes = fresh?.nodes ?? [];
+
+  const same =
+    unreadable === null &&
+    stored.linkedUrl === (fresh?.linkedUrl ?? null) &&
+    stored.nodes.length === nodes.length &&
+    stored.nodes.every((node, at) => {
+      const next = nodes[at];
+
+      return (
+        next !== undefined &&
+        node.id === next.id &&
+        node.parentId === next.parentId &&
+        node.kind === next.kind &&
+        node.body === next.body &&
+        node.eligible === next.eligible
+      );
+    });
+
+  return same ? stored.digestAt : null;
 }

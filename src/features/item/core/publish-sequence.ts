@@ -26,7 +26,7 @@ interface Sequence {
   readonly fields: Readonly<Settled> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
   readonly postText: string | null | undefined;
   readonly pendingDigest: typeof items.pendingDigest | string | null;
-  readonly unchanged: boolean;
+  readonly unchangedAt: number | null;
   readonly nodes: StoredThread["nodes"] | undefined;
   readonly closing: readonly BatchItem<"sqlite">[];
   readonly beforeParts: readonly BatchItem<"sqlite">[];
@@ -41,7 +41,7 @@ function sequenced(
     fields,
     postText,
     pendingDigest,
-    unchanged,
+    unchangedAt,
     closing,
     beforeParts,
     afterParts,
@@ -66,8 +66,10 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
       ...afterParts,
-      ...(unchanged ? digestReusedWrites(db, owner) : []),
-      ...(replaces ? digestAfterFetch(db, { itemId: owner.id, address, unchanged }) : []),
+      ...(unchangedAt === null ? [] : digestReusedWrites(db, owner, unchangedAt)),
+      ...(replaces
+        ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
+        : []),
       ...(fields.fetch === "ok" ? STALE.itemChanged(db, where) : []),
     ],
     files,

@@ -26,7 +26,7 @@ export interface FetchedContent {
   readonly images: readonly MediaRowValue[];
   readonly files: JobFiles;
   readonly suppliedDigest: string | null;
-  readonly unchanged: boolean;
+  readonly unchangedAt: number | null;
 }
 
 function archivedOf(concluded: Readonly<Concluded>) {
@@ -55,7 +55,15 @@ function fetchedRows(
 export function publishFetched(
   db: Database,
   job: Readonly<{ itemId: number; address: string }>,
-  { concluded, title, columns, images, files, suppliedDigest, unchanged }: Readonly<FetchedContent>,
+  {
+    concluded,
+    title,
+    columns,
+    images,
+    files,
+    suppliedDigest,
+    unchangedAt,
+  }: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
   const { postText, ...settled } = settle(concluded, title, Date.now());
   const archived = archivedOf(concluded);
@@ -71,7 +79,7 @@ export function publishFetched(
     fields: { ...settled, ...columns },
     postText,
     pendingDigest: storesText ? (suppliedDigest ?? items.pendingDigest) : null,
-    unchanged,
+    unchangedAt,
     nodes: archived?.thread.nodes,
     closing: [],
     beforeParts: [],
@@ -101,7 +109,7 @@ export function publishSupplied(
     fields: { ...settle(fetchedThread(thread), null, Date.now()), postTextKey: null },
     postText: thread.postText,
     pendingDigest,
-    unchanged: false,
+    unchangedAt: null,
     nodes: thread.nodes,
     closing: [...closeItemJobs(db, owner.id), db.delete(media).where(eq(media.itemId, owner.id))],
     beforeParts: threadWrites(db, owner, thread, null),

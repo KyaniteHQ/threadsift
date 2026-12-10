@@ -77,6 +77,12 @@ export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
 }
 
+export function digestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
+  return sql<
+    number | null
+  >`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${itemId})`;
+}
+
 export function digestStillOwed(): SQL {
   return or(not(hasDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
 }
