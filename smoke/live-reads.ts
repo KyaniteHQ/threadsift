@@ -54,10 +54,6 @@ export async function relatedOf(
   return (await itemDetail(request, id)).related.map((entry) => entry.id);
 }
 
-export async function itemIdle(request: APIRequestContext, id: number): Promise<boolean> {
-  return (await itemStatus(request, id)).status !== "processing";
-}
-
 export async function pasteAndSettle(
   request: APIRequestContext,
   input: Readonly<SaveItemInput>,
