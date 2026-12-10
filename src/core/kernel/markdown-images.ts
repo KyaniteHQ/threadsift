@@ -7,6 +7,7 @@ import { GFM_PLUGINS } from "../contract/gfm-markdown.ts";
 import { escapeInline } from "./markdown-escape.ts";
 
 interface Offset {
+  readonly line?: number | undefined;
   readonly offset?: number | undefined;
 }
 

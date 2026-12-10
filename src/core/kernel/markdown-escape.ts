@@ -14,7 +14,13 @@ export function escapeInline(text: string): string {
   return text.replaceAll(INLINE_SPECIALS, "\\$&");
 }
 
-const INDENT_RUN = /^(?:[\t >]|[-+*](?=[\t ])|\d{1,9}[.)](?=[\t ]))+/gmu;
+const INDENT_RUN = /^(?:[\t >]|[-+*](?=[\t ])|\d{1,9}[.)](?=[\t ]))+/u;
+
+const LINE_BREAK = /(\r\n|\r|\n)/u;
+
+type LiteralLines = Readonly<ReadonlyMap<number, string>>;
+
+const NO_LITERAL: LiteralLines = new Map();
 
 function spaced(run: string): string {
   let column = 0;
@@ -32,8 +38,20 @@ function spaced(run: string): string {
   return out;
 }
 
-export function spacedIndents(text: string): string {
-  return text.includes("\t") ? text.replaceAll(INDENT_RUN, spaced) : text;
+function spacedLine(line: string, literal: string | undefined): string {
+  const cut =
+    literal !== undefined && literal !== "" && line.endsWith(literal)
+      ? line.length - literal.length
+      : line.length;
+
+  return line.slice(0, cut).replace(INDENT_RUN, spaced) + line.slice(cut);
+}
+
+export function spacedIndents(text: string, literal: LiteralLines = NO_LITERAL): string {
+  return text
+    .split(LINE_BREAK)
+    .map((piece, at) => (at % 2 === 1 ? piece : spacedLine(piece, literal.get(at / 2 + 1))))
+    .join("");
 }
 
 export function joinNoteParts(parts: readonly string[]): string {

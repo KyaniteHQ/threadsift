@@ -22,7 +22,7 @@ function noteImage(image: Readonly<MarkdownImage>, beside: BesideNote): string {
   const name = beside(image.destination);
   if (name === null) return "";
   if (name !== undefined) return inlineImage(image, name);
-  if (!isReadableUrl(image.destination)) return noteSyntax(altText(image.alt));
+  if (!isReadableUrl(image.destination)) return plainMarkdown(collapsed(image.alt));
 
   const url = image.destination
     .replaceAll("&", "&amp;")
@@ -36,10 +36,25 @@ function labelText({ value, alt, children, type }: Readonly<MarkdownNode>): stri
   return value ?? alt ?? (children ?? []).map((child) => labelText(child)).join("");
 }
 
-export function noteMarkdown(source: string, beside: BesideNote): string {
-  if (!/[<[]|%%/u.test(source)) return source;
+function literalLines(source: string): ReadonlyMap<number, string> {
+  const literal = new Map<number, string>();
 
-  const markdown = spacedIndents(source);
+  for (const { type, value, position } of markdownTree(source).nodes) {
+    const line = position?.start.line;
+    const offset = position?.start.offset;
+    if (type !== "code" || line === undefined || offset === undefined) continue;
+
+    const first = /[`~]/u.test(source.charAt(offset)) ? line + 1 : line;
+    for (const [at, text] of (value ?? "").split("\n").entries()) literal.set(first + at, text);
+  }
+
+  return literal;
+}
+
+export function noteMarkdown(source: string, beside: BesideNote): string {
+  if (!/[<[\t]|%%/u.test(source)) return source;
+
+  const markdown = source.includes("\t") ? spacedIndents(source, literalLines(source)) : source;
   const { nodes, definition } = markdownTree(markdown);
   const parts: string[] = [];
   let cursor = 0;
@@ -59,6 +74,9 @@ export function noteMarkdown(source: string, beside: BesideNote): string {
     } else if (node.type === "link" || node.type === "linkReference") {
       if (isReadableUrl(destinationOf(node, definition, "link") ?? "")) continue;
       replacement = plainMarkdown(collapsed(labelText(node)));
+    } else if (node.type === "definition") {
+      if (isReadableUrl(node.url ?? "")) continue;
+      replacement = plainMarkdown(raw);
     } else if (node.type === "html") {
       replacement = plainMarkdown(raw);
     } else if (node.type === "text") {
