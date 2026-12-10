@@ -4,7 +4,7 @@
 
 ## bot-v21
 
-- The bot's agent token needs only the Add scope. `search`, `topics` and `bookmarks-cursor` print `forbidden` with an error line when the token has no Read, and the skill tells the owner how to get a token with Read. `check` answers `ok` for a token without Read. The Instance accepts the install report only from the token that Bot setup created, so a token made under Agent tokens in Settings gets `forbidden` from `update`. A bot that holds the token Bot setup made earlier keeps reporting. A bot with another token needs Create token in step 2 of Bot setup and “set up threadsift” to enter the new token; `update` prints a line that says so.
+- The bot's agent token needs only the Add scope. `search`, `topics` and `bookmarks-cursor` print `forbidden` with an error line when the token has no Read, and the skill tells the owner how to get a token with Read. `check` answers `ok` for a token without Read. The Instance accepts the install report only from the token that Bot setup created, so a token made under Agent tokens in Settings gets `forbidden` from `update`. A bot that holds the token Bot setup made earlier keeps reporting. A bot with another token needs Create token in step 2 of Bot setup and “set up threadsift” to enter the new token; `update` prints a line that says so, and the bot sends the owner to Create token only after that line. After a `forbidden` without it, the bot tells the owner to check the address and the Add scope.
 
 ## bot-v20
 
