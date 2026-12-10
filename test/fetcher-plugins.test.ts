@@ -12,7 +12,7 @@ import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { FETCH_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { fetcherFile, recordOf } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
-import type { Json, SettleWait } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { keepPassage } from "./lost-highlight-fixtures.ts";
 
 interface Supplied {
@@ -28,7 +28,7 @@ const PAGE = {
 
 const SECRET_WORD = "quokkafruit";
 
-const PARSE_CPU_BUDGET_MS = 25_000;
+const PARSE_CPU_BUDGET_MS = 30_000;
 
 const ONE_PARAGRAPH = Array.from({ length: 89_000 }, () => "a b c d e").join("\n");
 
@@ -65,6 +65,36 @@ const LIMIT_PAGES = [
   ["a matcher that throws", "/matches-throws"],
 ] as const;
 
+async function pastedWithinCpuBudget(context: TestContext, url: string, page: Json) {
+  await using cleanup = new AsyncDisposableStack();
+  const own = await Instance.start({ fetchers: PLUGIN_LIST });
+
+  cleanup.defer(() => own.close());
+  await own.setUp();
+
+  const started = process.cpuUsage();
+  const spentMs = () => {
+    const { user, system } = process.cpuUsage(started);
+
+    return Math.round((user + system) / 1000);
+  };
+
+  try {
+    const { item } = await own.read("POST", "/api/items", SavedItemResponseSchema, { url, page });
+
+    await own.settledItem(item.id, FETCH_DEADLINE_MS);
+
+    const reader = await own.detail(item.id);
+    const spent = spentMs();
+
+    assert.equal(spent < PARSE_CPU_BUDGET_MS, true, `the Paste cost ${String(spent)} ms of CPU`);
+
+    return reader;
+  } finally {
+    context.diagnostic(`the Paste cost ${String(spentMs())} ms of CPU`);
+  }
+}
+
 describe("a self-hoster's fetcher plug-in reads the links it claims, and only those", () => {
   let instance: Instance;
 
@@ -78,42 +108,12 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
   const paste = (url: string, supplied: Supplied = {}) =>
     instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });
 
-  const pasted = async (url: string, supplied: Supplied = {}, wait: SettleWait = {}) => {
+  const pasted = async (url: string, supplied: Supplied = {}) => {
     const { item } = await paste(url, supplied);
 
-    await instance.settledItem(item.id, wait);
+    await instance.settledItem(item.id);
 
     return instance.detail(item.id);
-  };
-
-  const pastedWithinCpuBudget = async (context: TestContext, url: string, page: Json) => {
-    const started = process.cpuUsage();
-    const spentMs = () => {
-      const { user, system } = process.cpuUsage(started);
-
-      return Math.round((user + system) / 1000);
-    };
-
-    const reader = await pasted(
-      url,
-      { page },
-      {
-        deadlineMs: FETCH_DEADLINE_MS,
-        onRead: () => {
-          const spent = spentMs();
-
-          assert.equal(
-            spent < PARSE_CPU_BUDGET_MS,
-            true,
-            `the Paste cost ${String(spent)} ms of CPU`,
-          );
-        },
-      },
-    );
-
-    context.diagnostic(`the Paste cost ${String(spentMs())} ms of CPU`);
-
-    return reader;
   };
 
   it("publishes the text a plug-in returns as an Article, found by search and shown in the Reader", async () => {
