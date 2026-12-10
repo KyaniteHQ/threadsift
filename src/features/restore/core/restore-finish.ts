@@ -7,9 +7,7 @@ import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
   type RestoreRow,
-  aiTasks,
   databaseIdentity,
-  digests,
   hasSubject,
   proposals,
   restoreRuns,
@@ -103,7 +101,7 @@ export function finishUnit(
     ...jobKeyWrites(db),
     ...singletonResets(db, manifest),
     ...proposalsWithoutSubject(db, run),
-    supersededTasks(db, sql`${aiTasks.id} in (select ${digests.taskId} from ${digests})`),
+    supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY }),
   ];
 
