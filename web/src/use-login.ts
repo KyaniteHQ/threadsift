@@ -31,7 +31,7 @@ export function useLogin(signedIn: () => void) {
     if (result.kind === "owner-key-required") {
       setResetRequired(true);
     } else {
-      fail(LOGIN_ERRORS[result.kind] ?? LOGIN.unreachable);
+      fail(LOGIN_ERRORS[result.kind] ?? LOGIN.failed);
     }
   }, [clear, fail, hide, signedIn, value]);
 

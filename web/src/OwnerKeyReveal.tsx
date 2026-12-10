@@ -27,10 +27,18 @@ type RevealProps = Readonly<{
   title: string;
   label: string;
   heading: "h1" | "h3";
+  className: string;
   done: () => void;
 }>;
 
-export function OwnerKeyReveal({ value, title, label, heading: Heading, done }: RevealProps) {
+export function OwnerKeyReveal({
+  value,
+  title,
+  label,
+  heading: Heading,
+  className,
+  done,
+}: RevealProps) {
   const titleId = useId();
   const helpId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -46,12 +54,7 @@ export function OwnerKeyReveal({ value, title, label, heading: Heading, done }: 
 
   return (
     <form className="stack" method="post" aria-labelledby={titleId} onSubmit={finish}>
-      <Heading
-        id={titleId}
-        ref={heading}
-        tabIndex={-1}
-        className={Heading === "h1" ? "auth-title" : "reveal-title"}
-      >
+      <Heading id={titleId} ref={heading} tabIndex={-1} className={className}>
         {title}
       </Heading>
       <p id={helpId} className="fld-help">

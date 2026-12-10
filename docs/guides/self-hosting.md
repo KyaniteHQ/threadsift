@@ -192,6 +192,12 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
 
 6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file and save the owner key shown on the setup page. Back up the file, so the Instance can still read its saved keys after a redeploy.
 
+## Update to owner-key sign-in
+
+Rename `PASSWORD_RESET_CODE` to `OWNER_RESET_CODE` if you have it configured. When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and the Cloudflare deploy command refuses it.
+
+The previous owner password can no longer sign in. [Reset the owner key](#reset-a-lost-owner-key) to get a new key. Sessions expire 30 days after sign-in.
+
 ## Update a Cloudflare copy
 
 1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, and that build fails: Cloudflare requires a `previews` block for a preview, and the copy has none. A preview of this Worker also cannot run its Queue consumer or its cron schedule ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).

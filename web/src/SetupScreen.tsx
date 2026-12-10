@@ -66,6 +66,7 @@ export function SetupScreen({ problem, refresh, signedIn }: SetupScreenProps) {
         <OwnerKeyReveal
           value={step.value}
           heading="h1"
+          className="auth-title"
           title={SETUP.keyTitle}
           label={SETUP.continue}
           done={showStart}

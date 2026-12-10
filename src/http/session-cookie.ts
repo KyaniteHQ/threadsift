@@ -26,8 +26,12 @@ export function clearSession(c: Context): void {
   deleteCookie(c, COOKIE_NAME, ATTRIBUTES);
 }
 
-export function ownerHasSession(c: Context, ports: Ports): Promise<boolean> {
+export async function ownerHasSession(c: Context, ports: Ports): Promise<boolean> {
   const id = sessionIdOf(c);
 
-  return id === undefined ? Promise.resolve(false) : checkSession(ports, id);
+  if (id === undefined) {
+    return false;
+  }
+
+  return (await checkSession(ports, id)).valid;
 }

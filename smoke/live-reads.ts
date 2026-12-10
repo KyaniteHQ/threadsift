@@ -32,15 +32,19 @@ export async function digestedTopic(
   return topic;
 }
 
-export async function overviewText(
-  request: APIRequestContext,
-  topic: string,
-): Promise<string | null> {
+export async function readTopicPage(request: APIRequestContext, topic: string) {
   const answer = await request.get(topicApiPath(catalogKey(topic)));
 
   expect(answer.status(), `the Topic page of ${topic}`).toBe(200);
 
-  return TopicPageSchema.parse(await answer.json()).overview.text;
+  return TopicPageSchema.parse(await answer.json());
+}
+
+export async function overviewText(
+  request: APIRequestContext,
+  topic: string,
+): Promise<string | null> {
+  return (await readTopicPage(request, topic)).overview.text;
 }
 
 export async function relatedOf(

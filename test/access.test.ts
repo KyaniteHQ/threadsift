@@ -6,11 +6,9 @@ import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import { ConnectStartResponseSchema } from "../src/core/contract/openrouter-contract.ts";
 import { Instance, SETUP_CODE, SECRET_KEY } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
-import { databaseNameOf } from "./session-fixtures.ts";
+import { WRONG_KEY, databaseNameOf } from "./session-fixtures.ts";
 
 const WRONG_SETUP_CODE = "a-wrong-setup-code";
-
-const WRONG_KEY = "tso_" + "x".repeat(43);
 
 describe("the owner takes a new Instance from first run to a signed-in session with the setup code", () => {
   let instance: Instance;

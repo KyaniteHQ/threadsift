@@ -30,8 +30,8 @@ export const LOGIN = {
   signingIn: "Signing in…",
   wrong: "That owner key is wrong.",
   changed: "The owner key changed. Sign in with the new key.",
-  needsKey: "This instance needs an owner key. Set OWNER_RESET_CODE to get one.",
-  unreachable: "Couldn’t sign in. Try again.",
+  needsKey: "This Instance needs an owner key. Set OWNER_RESET_CODE to get one.",
+  failed: "Couldn’t sign in. Try again.",
   lost: "Reset owner key",
   signOutAllExpired:
     "This browser’s session had already ended, so other browsers may still be signed in. Sign in and press Sign out of every browser again.",
@@ -55,11 +55,11 @@ export const OWNER_KEY = {
 export const RESET = {
   heading: "Reset owner key",
   intro:
-    "Set a one-time code in this instance’s configuration, then enter it to get a new owner key.",
+    "Set a one-time code in this Instance’s configuration, then enter it to get a new owner key.",
   container: `For a container, set OWNER_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then restart the container.`,
   worker: `On Cloudflare, run this command and enter a code of at least ${RESET_CODE_MIN} characters.`,
   generate: "Run this command to generate a random code.",
-  remove: "After the reset, remove OWNER_RESET_CODE from this instance’s configuration.",
+  remove: "After the reset, remove OWNER_RESET_CODE from this Instance’s configuration.",
   workerCommand: "wrangler secret put OWNER_RESET_CODE",
   generateCommand: "openssl rand -base64 24",
   codeLabel: "Reset code",
@@ -69,9 +69,9 @@ export const RESET = {
   back: "Back to sign in",
   done: "Open library",
   codeWrong: "That reset code is wrong.",
-  missing: "This instance has no reset code. Set OWNER_RESET_CODE first.",
-  short: `This instance’s reset code is shorter than ${RESET_CODE_MIN} characters. Set a longer one.`,
-  used: "That reset code was already used. Set a new one in this instance’s configuration.",
+  missing: "This Instance has no reset code. Set OWNER_RESET_CODE first.",
+  short: `This Instance’s reset code is shorter than ${RESET_CODE_MIN} characters. Set a longer one.`,
+  used: "That reset code was already used. Set a new one in this Instance’s configuration.",
   failed: "Couldn’t confirm the reset. If the code was used, set a new one and try again.",
 } as const;
 

@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import {
-  OwnerKeyResponseSchema,
-  TokenListResponseSchema,
-} from "../src/core/contract/access-wire.ts";
+import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { Instance, type Json, SETUP_CODE } from "./instance.ts";
+import { Instance, type Json } from "./instance.ts";
 import {
   type AgentToken,
   type Agents,
@@ -32,9 +29,7 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
 
   before(async () => {
     instance = await Instance.start({ fresh: true });
-    ({ ownerKey } = await instance.read("POST", "/api/setup", OwnerKeyResponseSchema, {
-      code: SETUP_CODE,
-    }));
+    ownerKey = await instance.setUp();
     token = await createAgentToken(instance, "mcp access");
   });
 
@@ -69,11 +64,14 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
     );
   });
 
-  it("answers 401 to an unknown token, even with the owner's cookie", async () => {
+  it("answers 401 to an unknown token or the owner key, even with the owner's cookie", async () => {
     const unknown = { authorization: "Bearer tsa_unknownunknownunknownunknownunknown" };
 
     assert.equal(await status(unknown), 401);
     assert.equal(await status({ ...unknown, ...cookie() }), 401);
+    const ownerBearer = { authorization: `Bearer ${ownerKey}` };
+    assert.equal(await status(ownerBearer), 401);
+    assert.equal(await status({ ...ownerBearer, ...cookie() }), 401);
   });
 
   it("takes no credential from the query string or from a cookie", async () => {
@@ -119,11 +117,6 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
     );
 
     assert.equal(await status({ ...bearer(revocable), ...cookie() }), 401);
-    assert.equal(await status(bearer(token)), 200);
-  });
-
-  it("refuses the owner key as a bearer credential while an agent token works", async () => {
-    assert.equal(await status({ authorization: `Bearer ${ownerKey}` }), 401);
     assert.equal(await status(bearer(token)), 200);
   });
 });

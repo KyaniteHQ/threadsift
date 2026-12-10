@@ -3,7 +3,6 @@ import type { Context } from "hono";
 
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { signInRequired } from "../../../http/bearer.ts";
-import { turnedAway } from "../../../http/refusals.ts";
 import {
   clearSession,
   ownerHasSession,
@@ -66,12 +65,12 @@ function registerSetupRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(setupCodeRoute, async (c) => {
     const block = await checkSetupCode(ports, c.req.valid("json").code);
 
-    return block === null ? c.body(null, 204) : turnedAway(c, block);
+    return block === null ? c.body(null, 204) : c.json(block.body, block.status);
   });
 
   app.openapi(setupRoute, async (c) => {
     const result = await setUpOwner(ports, c.req.valid("json").code);
-    return result.kind === "issued" ? issuedKey(c, result) : turnedAway(c, result);
+    return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
 }
 
@@ -79,7 +78,7 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(loginRoute, async (c) => {
     const result = await login(ports, c.req.valid("json").key);
 
-    if (result.kind === "refused") return turnedAway(c, result);
+    if (result.kind === "refused") return c.json(result.body, result.status);
 
     sendSession(c, result.session);
     return c.body(null, 204);
@@ -109,13 +108,13 @@ function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(changeOwnerKeyRoute, async (c) => {
     const { currentKey } = c.req.valid("json");
     const result = await changeOwnerKey(ports, sessionIdOf(c) ?? "", currentKey);
-    return result.kind === "issued" ? issuedKey(c, result) : turnedAway(c, result);
+    return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
 
   app.openapi(resetOwnerKeyRoute, async (c) => {
     const { code, revokeTokens } = c.req.valid("json");
     const result = await resetOwnerKey(ports, code, revokeTokens ?? false);
-    return result.kind === "issued" ? issuedKey(c, result) : turnedAway(c, result);
+    return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
 }
 

@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
-import { Instance, ORIGIN, SETUP_CODE } from "./instance.ts";
+import { Instance, ORIGIN } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
+import { WRONG_KEY } from "./session-fixtures.ts";
 
 const RESET_CODE = "r".repeat(32);
-const WRONG_KEY = "tso_" + "x".repeat(43);
 
 const refusalCode = (body: string) => ErrorResponseSchema.parse(JSON.parse(body)).code;
 
@@ -22,10 +22,7 @@ const withResetInstance = async (run: (instance: Instance, key: string) => Promi
   const instance = await Instance.start({ fresh: true, resetCode: RESET_CODE });
 
   try {
-    const { ownerKey } = await instance.read("POST", "/api/setup", OwnerKeyResponseSchema, {
-      code: SETUP_CODE,
-    });
-    await run(instance, ownerKey);
+    await run(instance, await instance.setUp());
   } finally {
     await instance.close();
   }
@@ -76,13 +73,8 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       assert.equal(await signIn(instance, await resetKey(instance)), 204);
     }));
 
-  it("starts a fresh session on reset after repeated refusals", () =>
+  it("starts a fresh session when reset succeeds", () =>
     withResetInstance(async (instance) => {
-      const wrong = await Promise.all(
-        Array.from({ length: 10 }, () => instance.send("POST", "/api/login", { key: WRONG_KEY })),
-      );
-      assert.equal(wrong.filter(({ status }) => status === 403).length, 10);
-
       const response = await reset(instance, RESET_CODE);
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("cache-control"), "no-store");
@@ -136,9 +128,7 @@ describe("a reset requires a usable reset code", () => {
     const instance = await Instance.start({ fresh: true });
 
     try {
-      const { ownerKey } = await instance.read("POST", "/api/setup", OwnerKeyResponseSchema, {
-        code: SETUP_CODE,
-      });
+      const ownerKey = await instance.setUp();
       const refused = await reset(instance, RESET_CODE);
 
       assert.equal(refused.status, 503);
@@ -147,11 +137,5 @@ describe("a reset requires a usable reset code", () => {
     } finally {
       await instance.close();
     }
-  });
-
-  it("refuses startup with a reset code below 32 characters", async () => {
-    await assert.rejects(Instance.start({ fresh: true, resetCode: RESET_CODE.slice(1) }), {
-      message: "OWNER_RESET_CODE must be at least 32 characters",
-    });
   });
 });

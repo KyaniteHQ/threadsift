@@ -70,6 +70,7 @@ export function OwnerKeySection() {
           value={ownerKey}
           title={OWNER_KEY.changed}
           heading="h3"
+          className="reveal-title"
           label={SETTINGS.done}
           done={close}
         />

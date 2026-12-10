@@ -64,13 +64,19 @@ export const setupCodeRoute = createRoute({
   responses: { 204: noContent("The setup code is right."), ...SETUP_ERRORS },
 });
 
-export const setupRoute = createRoute({
+const PUBLIC_KEY_ISSUE = {
   method: "post",
-  path: "/api/setup",
   middleware: access("anyone", { cache: "no-store" }),
+} as const;
+
+const issuedKey = (description: string) => jsonBody(OwnerKeyResponseSchema, description);
+
+export const setupRoute = createRoute({
+  ...PUBLIC_KEY_ISSUE,
+  path: "/api/setup",
   request: { body: jsonRequest(SetupCodeRequestSchema) },
   responses: {
-    200: jsonBody(OwnerKeyResponseSchema, "The generated owner key. Sets the session cookie."),
+    200: issuedKey("The generated owner key. Sets the session cookie."),
     ...SETUP_ERRORS,
   },
 });
@@ -97,23 +103,18 @@ export const changeOwnerKeyRoute = createRoute({
   request: { body: jsonRequest(ChangeOwnerKeyRequestSchema) },
   responses: {
     ...accessRefusals(KEY_OWNER),
-    200: jsonBody(
-      OwnerKeyResponseSchema,
-      "The new owner key. Ends existing sessions and sets a new session cookie.",
-    ),
+    200: issuedKey("The new owner key. Ends existing sessions and sets a new session cookie."),
     403: errorBody("The owner key proof failed, or the caller used an agent token."),
     409: errorBody("The owner key or this session changed while the call ran."),
   },
 });
 
 export const resetOwnerKeyRoute = createRoute({
-  method: "post",
+  ...PUBLIC_KEY_ISSUE,
   path: "/api/owner-key/reset",
-  middleware: access("anyone", { cache: "no-store" }),
   request: { body: jsonRequest(ResetOwnerKeyRequestSchema) },
   responses: {
-    200: jsonBody(
-      OwnerKeyResponseSchema,
+    200: issuedKey(
       "The new owner key. Spends the reset code, ends existing sessions and sets a new session cookie.",
     ),
     403: errorBody("The reset code is wrong."),

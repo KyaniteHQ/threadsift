@@ -109,16 +109,18 @@ export async function setUpLiveOwner(
   return OwnerKeyResponseSchema.parse(await created.json()).ownerKey;
 }
 
-async function signedIn(
-  request: APIRequestContext,
-  { key, setupCode }: Readonly<{ key: string | undefined; setupCode: string }>,
-): Promise<void> {
-  if (key === undefined) {
-    await setUpLiveOwner(request, setupCode);
-  } else {
-    const login = await request.post("/api/login", { data: { key } });
-    expect(login.status(), "the owner of the live check").toBe(204);
+export type LiveOwner =
+  | { readonly kind: "uninitialized"; readonly setupCode: string }
+  | { readonly kind: "created"; readonly key: string };
+
+async function signedIn(request: APIRequestContext, owner: LiveOwner): Promise<void> {
+  if (owner.kind === "uninitialized") {
+    await setUpLiveOwner(request, owner.setupCode);
+    return;
   }
+
+  const login = await request.post("/api/login", { data: { key: owner.key } });
+  expect(login.status(), "the owner of the live check").toBe(204);
 }
 
 async function savedThroughIntake(request: APIRequestContext): Promise<void> {
@@ -170,7 +172,7 @@ async function savedThroughIntake(request: APIRequestContext): Promise<void> {
 
 export function savedXThreadThroughIntake(
   request: APIRequestContext,
-  owner: Readonly<{ key: string | undefined; setupCode: string }>,
+  owner: LiveOwner,
 ): Promise<void> {
   return test.step("save a real public X thread through the Grok Bot intake", async () => {
     await signedIn(request, owner);

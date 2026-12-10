@@ -4,7 +4,6 @@ import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { sessions } from "../../../core/kernel/schema.ts";
 
@@ -34,13 +33,19 @@ export function prepareSession(crypto: Crypto): PreparedSession {
   };
 }
 
-export function sessionWrites(db: Database, session: Readonly<PreparedSession>, mode?: "replace") {
+function insertSession(db: Database, session: Readonly<PreparedSession>) {
+  return db.insert(sessions).values({ digest: session.digest, expiresAt: session.expiresAt });
+}
+
+export function sessionWrites(db: Database, session: Readonly<PreparedSession>) {
   return [
-    mode === "replace"
-      ? endAllSessions(db)
-      : db.delete(sessions).where(lt(sessions.expiresAt, Date.now())),
-    db.insert(sessions).values({ digest: session.digest, expiresAt: session.expiresAt }),
+    db.delete(sessions).where(lt(sessions.expiresAt, Date.now())),
+    insertSession(db, session),
   ] as const;
+}
+
+export function replaceSessionWrites(db: Database, session: Readonly<PreparedSession>) {
+  return [endAllSessions(db), insertSession(db, session)] as const;
 }
 
 export function sessionIsLive(
@@ -55,8 +60,24 @@ export function endAllSessions(db: Database) {
   return db.delete(sessions);
 }
 
-export function checkSession(ports: Ports, id: string): Promise<boolean> {
-  return guardHolds(ports.db, sessionIsLive(ports.crypto, id));
+type SessionCheck = { readonly valid: boolean };
+
+export async function checkSession(ports: Ports, id: string): Promise<SessionCheck> {
+  const now = Date.now();
+  const digest = digestOf(ports.crypto, id);
+  const [row] = await ports.db.select().from(sessions).where(eq(sessions.digest, digest));
+
+  if (row === undefined) {
+    return { valid: false };
+  }
+
+  if (row.expiresAt <= now) {
+    await ports.db.delete(sessions).where(eq(sessions.digest, digest));
+
+    return { valid: false };
+  }
+
+  return { valid: true };
 }
 
 export async function endSession(ports: Ports, id: string): Promise<void> {

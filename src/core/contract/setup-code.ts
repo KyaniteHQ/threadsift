@@ -5,6 +5,23 @@ export const SETUP_CODE_MIN = 32;
 
 export const RESET_CODE_MIN = 32;
 
+const OPERATOR_CODES = [
+  ["SETUP_CODE", SETUP_CODE_MIN],
+  ["OWNER_RESET_CODE", RESET_CODE_MIN],
+] as const;
+
+type OperatorCodeName = (typeof OPERATOR_CODES)[number][0];
+
+export function shortOperatorCodes(
+  variables: Readonly<Partial<Record<OperatorCodeName, string | undefined>>>,
+): readonly string[] {
+  return OPERATOR_CODES.flatMap(([name, minimum]) =>
+    checkConfiguredCode(variables[name], minimum).status === "short"
+      ? [`${name} must be at least ${minimum} characters`]
+      : [],
+  );
+}
+
 export type SetupCodeProblem = Exclude<SetupCodeStatus, "set">;
 
 type SetupCodeCheck =

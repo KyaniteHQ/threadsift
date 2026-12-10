@@ -45,6 +45,7 @@ export function ResetScreen({ signedIn }: Readonly<{ signedIn: () => void }>) {
           value={ownerKey}
           title={OWNER_KEY.changed}
           heading="h1"
+          className="auth-title"
           label={RESET.done}
           done={done}
         />

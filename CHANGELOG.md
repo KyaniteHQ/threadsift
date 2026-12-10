@@ -12,6 +12,8 @@
 - Migration 0025 adds the column `items.reading_progress`. It changes no row, and the previous Worker keeps answering during a Cloudflare deploy. An Export that it makes then carries no reading progress, and Restore reads that as none.
 - Let a running Export finish before you update. An Export that the update finds stopped inside an Item ends `failed` with "The export stopped because this instance was updated while it ran.", and you start a new one.
 
+- Migration 0026 changes owner sign-in. Rename `PASSWORD_RESET_CODE` to `OWNER_RESET_CODE` if you have it configured. Each configured `SETUP_CODE` and `OWNER_RESET_CODE` needs at least 32 characters. A shorter code stops the container at startup and the deploy command refuses it. Your previous owner password can no longer sign in. [Reset the owner key](docs/guides/self-hosting.md#reset-a-lost-owner-key) to get a new key. Sessions expire 30 days after sign-in.
+
 ### Added
 
 - A List row and a Grid card show a 2px accent line along their bottom edge when you have read into the Item, as wide as how far down the Reader you scrolled. The Instance keeps the progress, so a second browser shows the same line. An Item you never scrolled in shows none, and scrolling back to the top clears it. The line does not change the Item's Read state. An Export carries the progress and a Restore writes it back, and the daily check of X posts clears it when it removes an Item's X content.
@@ -20,6 +22,10 @@
 - Settings has a Threadsift bot section. It shows the bot release this Instance expects beside the release the bot runs and when the bot last reported, and it holds the choice to install bot updates automatically, which is the default, or when asked. A Threadsift bot of bot-v14 or later reports its version after it answers a webhook task and when a bookmark sync reads its cursor, and with automatic install on it installs the expected release when that is newer than its own. A bot from before bot-v14 follows the Instance after you say "update threadsift" once in its chat. The bot's agent token needs the Add scope to report.
 - Anthropic, xAI and OpenRouter get an Effort list in the AI settings, under Model, with the levels the Provider's own model list reports for the chosen model. A level you choose goes with every AI task in the Provider's documented parameter, and Model default sends none. OpenAI and a compatible URL report no levels, so they show none. OpenRouter's Connect does not save an Effort.
 - Each release attaches the Extension's Chrome zip, Firefox zip and source archive, and each stable release is submitted to the Chrome Web Store and Firefox Add-ons. The Chrome upload is a CRX signed with a key that lives outside the owner's Google account, and the item is opted in to the store's Verified CRX uploads, so the store takes no update that this key did not sign. A daily check reports when a store rejects, takes down or warns the Extension, or still shows an older version 21 days after a release.
+
+### Changed
+
+- Sign in with an owner key. Setup, reset and **Change owner key** show the new key once. Changing or resetting it ends the owner's other sessions.
 
 ### Fixed
 

@@ -30,17 +30,25 @@ async function refusalOf(response: Response): Promise<Refusal> {
   return { kind: parsed.success ? (parsed.data.code ?? "failed") : "failed" };
 }
 
-async function issueKey(path: string, json: JsonBody, signsOut: boolean): Promise<KeyAttempt> {
+async function postAccess<Result>(
+  path: string,
+  json: JsonBody,
+  accepted: (response: Response) => Result | Promise<Result>,
+  signsOut = false,
+): Promise<Result | Refusal> {
   try {
     const response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json, signsOut });
 
-    if (!response.ok) return await refusalOf(response);
-
-    const { ownerKey } = OwnerKeyResponseSchema.parse(await response.json());
-    return { kind: "ok", ownerKey };
+    return response.ok ? await accepted(response) : await refusalOf(response);
   } catch {
     return { kind: "failed" };
   }
+}
+
+async function issuedKey(response: Response) {
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await response.json());
+
+  return { kind: "ok", ownerKey } as const;
 }
 
 export function fetchSession(signal: AbortSignal): Promise<Session> {
@@ -48,28 +56,21 @@ export function fetchSession(signal: AbortSignal): Promise<Session> {
 }
 
 export function setUp(code: string): Promise<KeyAttempt> {
-  return issueKey("/api/setup", { code }, false);
+  return postAccess("/api/setup", { code }, issuedKey);
 }
 
-export async function logIn(key: string): Promise<{ readonly kind: "ok" } | Refusal> {
-  try {
-    const response = await call(post(DATABASE_WRITE_DEADLINE_MS), "/api/login", {
-      json: { key },
-      signsOut: false,
-    });
-
-    return response.status === NO_CONTENT ? { kind: "ok" } : await refusalOf(response);
-  } catch {
-    return { kind: "failed" };
-  }
+export function logIn(key: string): Promise<{ readonly kind: "ok" } | Refusal> {
+  return postAccess<{ readonly kind: "ok" } | Refusal>("/api/login", { key }, (response) =>
+    response.status === NO_CONTENT ? { kind: "ok" } : refusalOf(response),
+  );
 }
 
 export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
-  return issueKey("/api/owner-key", { currentKey }, true);
+  return postAccess("/api/owner-key", { currentKey }, issuedKey, true);
 }
 
 export function resetOwnerKey(code: string, revokeTokens: boolean): Promise<KeyAttempt> {
-  return issueKey("/api/owner-key/reset", { code, revokeTokens }, false);
+  return postAccess("/api/owner-key/reset", { code, revokeTokens }, issuedKey);
 }
 
 export async function logOut(): Promise<void> {

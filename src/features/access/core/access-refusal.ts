@@ -37,7 +37,7 @@ const REFUSALS = {
   "no-owner": { status: 409, error: "This Instance has no owner yet" },
 } as const satisfies Readonly<Record<RefusalCode, RefusalText>>;
 
-export type RefusalName = keyof typeof REFUSALS;
+type RefusalName = keyof typeof REFUSALS;
 
 export interface Refused<Name extends RefusalName> {
   readonly kind: "refused";

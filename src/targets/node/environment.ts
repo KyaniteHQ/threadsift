@@ -2,11 +2,7 @@ import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
-import {
-  RESET_CODE_MIN,
-  SETUP_CODE_MIN,
-  checkConfiguredCode,
-} from "../../core/contract/setup-code.ts";
+import { shortOperatorCodes } from "../../core/contract/setup-code.ts";
 import { FlagSchema, type SettingVariables, settingVariablesOf } from "../shared/settings.ts";
 import type { OperatorCodeOptions } from "./operator-code.ts";
 
@@ -43,14 +39,8 @@ export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeE
   } = ProcessSchema.parse(source);
 
   const variables = settingVariablesOf(environment);
-  for (const [name, minimum] of [
-    ["SETUP_CODE", SETUP_CODE_MIN],
-    ["OWNER_RESET_CODE", RESET_CODE_MIN],
-  ] as const) {
-    if (checkConfiguredCode(variables[name], minimum).status === "short") {
-      throw new Error(`${name} must be at least ${minimum} characters`);
-    }
-  }
+  const [problem] = shortOperatorCodes(variables);
+  if (problem !== undefined) throw new Error(problem);
 
   return {
     port,

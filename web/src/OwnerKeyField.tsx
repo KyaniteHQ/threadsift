@@ -58,16 +58,23 @@ const SHOWN_INPUT = { ...KEY_INPUT, type: "text" } as const;
 export function OwnerKeyField({
   field,
   label,
+  descriptionId,
   shown,
   toggle,
 }: Readonly<{
   field: FieldState;
   label: string;
+  descriptionId?: string | undefined;
   shown: boolean;
   toggle: () => void;
 }>) {
   return (
-    <FormField field={field} label={label} kind={shown ? SHOWN_INPUT : KEY_INPUT}>
+    <FormField
+      field={field}
+      label={label}
+      descriptionId={descriptionId}
+      kind={shown ? SHOWN_INPUT : KEY_INPUT}
+    >
       <ShowToggle shown={shown} toggle={toggle} />
     </FormField>
   );

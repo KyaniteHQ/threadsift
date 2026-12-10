@@ -6,7 +6,6 @@ import type { JSONParsed } from "hono/utils/types";
 import { NOT_FOUND } from "../core/contract/error-wire.ts";
 import { RESTORING_REFUSAL } from "../core/contract/restore-contract.ts";
 import { logFailure } from "../core/kernel/failure-log.ts";
-import type { RefusalName, Refused } from "../features/access/core/access-refusal.ts";
 import type { AdmissionRefusal, Refusal } from "../features/paste/core/paste-refusal.ts";
 import { challengeOf } from "./bearer.ts";
 
@@ -53,10 +52,6 @@ export function failedRequest(path: string, cause: unknown): Response {
   logRequestFailure(path, cause);
 
   return Response.json({ error: INTERNAL_ERROR }, { status: 500 });
-}
-
-export function turnedAway<Name extends RefusalName>(c: Context, refusal: Readonly<Refused<Name>>) {
-  return c.json(refusal.body, refusal.status);
 }
 
 type Answer<Status extends Refusal["status"]> = Response &

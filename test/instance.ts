@@ -33,9 +33,14 @@ const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
 
 const UNSENT_BOT_RELEASE_ORIGIN = "https://bot-release.invalid";
 
-let ownerTemplate: Promise<Uint8Array> | undefined;
+interface OwnerTemplate {
+  readonly snapshot: Uint8Array;
+  readonly key: string;
+}
 
-function templateDatabase(): Promise<Uint8Array> {
+let ownerTemplate: Promise<OwnerTemplate> | undefined;
+
+function templateDatabase(): Promise<OwnerTemplate> {
   ownerTemplate ??= buildOwnerTemplate().catch((cause: unknown) => {
     ownerTemplate = undefined;
     throw cause;
@@ -119,7 +124,7 @@ export class Instance {
   }: StartOptions = {}): Promise<Instance> {
     const template = fresh ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
-    const database = cleanup.use(instanceDatabase(template));
+    const database = cleanup.use(instanceDatabase(template?.snapshot));
 
     const environment = nodeEnvironment({
       DATA_DIR: database.dataDir,
@@ -242,7 +247,7 @@ export class Instance {
     return schema.parse(JSON.parse(answer.body));
   }
 
-  async setUp(): Promise<void> {
+  async setUp(): Promise<string> {
     if (this.needsOwnerSession) {
       const { crypto, db } = this.ports;
       if (!(await hasOwner(db))) throw new Error("The copied database has no owner");
@@ -250,10 +255,14 @@ export class Instance {
       await db.batch(sessionWrites(db, session));
       this.cookie = `${SESSION_COOKIE}=${session.id}`;
       this.needsOwnerSession = false;
-      return;
+      return (await templateDatabase()).key;
     }
 
-    await this.read("POST", "/api/setup", OwnerKeyResponseSchema, { code: SETUP_CODE });
+    const { ownerKey } = await this.read("POST", "/api/setup", OwnerKeyResponseSchema, {
+      code: SETUP_CODE,
+    });
+
+    return ownerKey;
   }
 
   async settledItem(id: number) {
@@ -277,15 +286,15 @@ export class Instance {
   }
 }
 
-async function buildOwnerTemplate(): Promise<Uint8Array> {
+async function buildOwnerTemplate(): Promise<OwnerTemplate> {
   await using cleanup = new AsyncDisposableStack();
   const seed = await Instance.start({ fresh: true });
   cleanup.defer(() => seed.close());
-  await seed.setUp();
+  const key = await seed.setUp();
 
   if ((await seed.send("POST", "/api/logout")).status !== 204) {
     throw new Error("Owner setup did not produce a signed-in owner");
   }
 
-  return await snapshotDatabase(seed.databaseFile);
+  return { snapshot: await snapshotDatabase(seed.databaseFile), key };
 }
