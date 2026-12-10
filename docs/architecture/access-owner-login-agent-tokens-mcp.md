@@ -18,7 +18,7 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 
 ### Keeping the owner key
 
-The 2026-12-10 setup check uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
+The 2026-12-10 setup check at `eeaaac18` uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
 
 - Chromium 158.0.8127.107 shows the password manager’s key icon in the address bar after **Continue** on the setup reveal. No save prompt opens automatically.
 - Firefox 161.0.1, with `signon.rememberSignons` set to `true`, shows no save prompt or key icon after a trusted click on **Continue**. In Firefox, use **Copy** before **Continue** to keep the owner key.
@@ -38,7 +38,11 @@ A wrong key or code answers 403. RFC 9110 §15.5.2 requires a `WWW-Authenticate`
 
 ## Change and reset the owner key
 
-- A reset replaces every session. Revoking agent tokens is optional because programs may need to keep running during recovery.
+Setup, reset and Settings issue a pending key. The browser keeps it in the reveal until the Instance confirms activation. An interrupted issuance can be repeated with the original proof. Each flow has one pending slot, keyed by the flow. Issuance replaces that slot and the Instance stores the candidate's digest. The slots are local access state and stay outside Exports. Setup and reset bind the pending key to the configured code, and Settings binds it to the session that requests the key. Activating any key clears the pending slots.
+
+Activation closes setup or replaces the active key and sessions. A reset spends its code at activation. A retry with the active key signs the browser in and preserves other sessions. The owner can therefore repeat activation if its response is lost.
+
+- Activating a reset replaces every session. Revoking agent tokens is optional because programs may need to keep running during recovery.
 - The reset code is an operator credential with no expiry. OWASP advises expiring reset codes. Generate this one at random, use it once, and remove it from the Instance's configuration. [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html#user-resets-password).
 - On Cloudflare, `wrangler secret put` deploys a secret at once and `wrangler secret delete` removes it. A second `put` replaces the reset code. [Wrangler secrets](https://developers.cloudflare.com/workers/wrangler/commands/workers/#secret).
 

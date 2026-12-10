@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import { listed } from "./schema-checks.ts";
+
+const OWNER_KEY_FLOWS = ["setup", "reset", "change"] as const;
+
 export const owner = sqliteTable(
   "owner",
   {
@@ -31,6 +35,23 @@ export const spentResetCodes = sqliteTable("spent_reset_codes", {
   digest: text("digest").primaryKey(),
   spentAt: integer("spent_at").notNull(),
 });
+
+export const pendingOwnerKeys = sqliteTable(
+  "pending_owner_keys",
+  {
+    flow: text("flow", { enum: OWNER_KEY_FLOWS }).primaryKey(),
+    keyDigest: text("key_digest").notNull().unique(),
+    proofDigest: text("proof_digest").notNull(),
+    revokeTokens: integer("revoke_tokens", { mode: "boolean" }).notNull(),
+  },
+  (table) => [
+    check("pending_owner_key_flow", sql`${table.flow} in (${listed(OWNER_KEY_FLOWS)})`),
+    check(
+      "pending_owner_key_revoke",
+      sql`${table.revokeTokens} in (0, 1) and (${table.flow} = 'reset' or ${table.revokeTokens} = 0)`,
+    ),
+  ],
+);
 
 export const agentTokens = sqliteTable("agent_tokens", {
   id: integer("id").primaryKey({ autoIncrement: true }),

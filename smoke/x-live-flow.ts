@@ -106,7 +106,10 @@ export async function setUpLiveOwner(
 ): Promise<string> {
   const created = await request.post("/api/setup", { data: { code: setupCode } });
   expect(created.status(), "the owner of the live check").toBe(200);
-  return OwnerKeyResponseSchema.parse(await created.json()).ownerKey;
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await created.json());
+  const activated = await request.post("/api/owner-key/activate", { data: { key: ownerKey } });
+  expect(activated.status(), "the owner key of the live check").toBe(204);
+  return ownerKey;
 }
 
 export type LiveOwner =

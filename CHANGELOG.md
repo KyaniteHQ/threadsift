@@ -25,7 +25,7 @@
 
 ### Changed
 
-- Sign in with an owner key. Setup, reset and **Change owner key** show the new key once. Changing or resetting it ends the owner's other sessions.
+- Sign in with an owner key. Setup, reset and **Change owner key** show a pending key for you to save and activate. If the reveal fails to load, you can request another key with the same code or current key. Activating a change or reset ends your other sessions.
 
 ### Fixed
 

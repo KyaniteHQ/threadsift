@@ -31,10 +31,25 @@ const withResetInstance = async (run: (instance: Instance, key: string) => Promi
 const signIn = async (instance: Instance, key: string) =>
   (await instance.send("POST", "/api/login", { key })).status;
 
-async function resetKey(instance: Instance): Promise<string> {
-  const response = await reset(instance, RESET_CODE);
+function activate(instance: Instance, key: string) {
+  return instance.fetch("/api/owner-key/activate", {
+    method: "POST",
+    headers: { origin: ORIGIN, "content-type": "application/json" },
+    body: JSON.stringify({ key }),
+  });
+}
+
+async function issueResetKey(instance: Instance, revokeTokens?: boolean): Promise<string> {
+  const response = await reset(instance, RESET_CODE, revokeTokens);
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
   return OwnerKeyResponseSchema.parse(await response.json()).ownerKey;
+}
+
+async function resetKey(instance: Instance): Promise<string> {
+  const key = await issueResetKey(instance);
+  assert.equal((await activate(instance, key)).status, 204);
+  return key;
 }
 
 describe("a one-use reset code replaces the owner key, ends old sessions and keeps agent tokens by default", () => {
@@ -42,7 +57,9 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
     withResetInstance(async (instance) => {
       const first = await createAgentToken(instance, "library reader", ["read"]);
       const second = await createAgentToken(instance, "reading companion", ["read"]);
-      assert.equal((await reset(instance, RESET_CODE, true)).status, 200);
+      const key = await issueResetKey(instance, true);
+      assert.equal((await instance.sendWithToken(first.value, "GET", "/api/items")).status, 200);
+      assert.equal((await activate(instance, key)).status, 204);
       const replies = await Promise.all(
         [first, second].map((token) => instance.sendWithToken(token.value, "GET", "/api/items")),
       );
@@ -75,10 +92,11 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
 
   it("starts a fresh session when reset succeeds", () =>
     withResetInstance(async (instance) => {
-      const response = await reset(instance, RESET_CODE);
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get("cache-control"), "no-store");
-      const [fresh] = response.headers.getSetCookie();
+      const key = await issueResetKey(instance);
+      assert.equal((await activate(instance, key)).status, 204);
+      const retry = await activate(instance, key);
+      assert.equal(retry.status, 204);
+      const [fresh] = retry.headers.getSetCookie();
       assert.notEqual(fresh, undefined);
       assert.equal(
         (await instance.fetch("/api/items", { headers: { cookie: fresh?.split(";")[0] ?? "" } }))
@@ -103,7 +121,10 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
 
   it("signs in with the new owner key only", () =>
     withResetInstance(async (instance, key) => {
-      const nextKey = await resetKey(instance);
+      const nextKey = await issueResetKey(instance);
+      assert.equal(await signIn(instance, nextKey), 403);
+      assert.equal(await signIn(instance, key), 204);
+      assert.equal((await activate(instance, nextKey)).status, 204);
       const old = await instance.send("POST", "/api/login", { key });
 
       assert.equal(old.status, 403);

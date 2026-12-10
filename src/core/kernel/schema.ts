@@ -5,6 +5,7 @@ export {
   databaseIdentity,
   instanceLook,
   owner,
+  pendingOwnerKeys,
   sessions,
   spentResetCodes,
 } from "./access-tables.ts";

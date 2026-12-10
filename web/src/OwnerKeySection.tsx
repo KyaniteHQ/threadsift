@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { changeOwnerKey } from "./access-api.ts";
-import { LOGIN, OWNER_KEY, SETTINGS } from "./access-text.ts";
+import { LOGIN, OWNER_KEY } from "./access-text.ts";
 import { SignOutAll } from "./AccessActions.tsx";
 import { CodeText } from "./CodeText.tsx";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "./OwnerKeyField.tsx";
@@ -71,7 +71,7 @@ export function OwnerKeySection() {
           title={OWNER_KEY.changed}
           heading="h3"
           className="reveal-title"
-          label={SETTINGS.done}
+          label={OWNER_KEY.activate}
           done={close}
         />
       )}

@@ -29,7 +29,7 @@ If an upgrade asks for an owner key at sign-in, use the same reset steps. The up
 
 1. Generate a code of at least 32 characters with `openssl rand -base64 24`.
 2. For a container, add `OWNER_RESET_CODE=<code>` to `~/threadsift.env` and recreate the container. On Cloudflare, run `npx wrangler secret put OWNER_RESET_CODE --name <your Worker>` and enter the code at the prompt.
-3. Choose **Reset owner key** on the sign-in screen and enter the code. Save the key shown after the reset. The reset signs out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
+3. Choose **Reset owner key** on the sign-in screen and enter the code. Save the key, then choose **Open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
 4. Remove the spent code. For a container, delete the line and recreate the container. On Cloudflare, run `npx wrangler secret delete OWNER_RESET_CODE --name <your Worker>`.
 
 ## Reach it from other devices
@@ -190,7 +190,7 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm run deploy --secrets-file "$HOME/threadsift-secrets.json"
    ```
 
-6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file and save the owner key shown on the setup page. Back up the file, so the Instance can still read its saved keys after a redeploy.
+6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file, save the owner key and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
 
 ## Update to owner-key sign-in
 

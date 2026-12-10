@@ -53,7 +53,14 @@ export function sessionIsLive(
   id: string,
   now: number | Readonly<SQLWrapper> = Date.now(),
 ) {
-  return sql`exists (select 1 from ${sessions} where ${sessions.digest} = ${digestOf(crypto, id)} and ${sessions.expiresAt} > ${now})`;
+  return sessionDigestIsLive(digestOf(crypto, id), now);
+}
+
+export function sessionDigestIsLive(
+  digest: string,
+  now: number | Readonly<SQLWrapper> = Date.now(),
+) {
+  return sql`exists (select 1 from ${sessions} where ${sessions.digest} = ${digest} and ${sessions.expiresAt} > ${now})`;
 }
 
 export function endAllSessions(db: Database) {

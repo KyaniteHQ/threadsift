@@ -36,9 +36,15 @@ export function ResetScreen({ signedIn }: Readonly<{ signedIn: () => void }>) {
             {RESET.resetRevoke}
           </label>
           <SwapButton label={RESET.button} busyLabel={RESET.resetting} busy={busy} />
-          <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
-            {RESET.back}
-          </InternalLink>
+          {busy ? (
+            <button type="button" className="btn btn-plain btn-flush" disabled>
+              {RESET.back}
+            </button>
+          ) : (
+            <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
+              {RESET.back}
+            </InternalLink>
+          )}
         </form>
       ) : (
         <OwnerKeyReveal

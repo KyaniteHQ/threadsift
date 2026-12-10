@@ -19,7 +19,7 @@ Where the agent's AI comes from: an API key, OpenRouter, Workers AI, a CLI signe
 _Avoid_: Model, backend, LLM
 
 **Owner key**:
-The generated credential the owner saves to sign in to one Instance. Setup, reset and a change in Settings show the new key once. The Instance keeps only its digest.
+The generated credential the owner saves to sign in to one Instance. Setup, reset and a change in Settings show a pending key once. The owner activates it from the reveal. The Instance keeps only its digest.
 _Avoid_: Secret key, Provider key, agent token
 
 ### Saving

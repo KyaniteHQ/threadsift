@@ -12,14 +12,12 @@ import {
 import { heldScopes } from "../../../http/token-scopes.ts";
 import {
   type IssuedKey,
-  anonymousState,
+  activateOwnerKey,
   changeOwnerKey,
-  checkSetupCode,
-  librarySession,
-  login,
   resetOwnerKey,
   setUpOwner,
-} from "../core/owner.ts";
+} from "../core/owner-keys.ts";
+import { anonymousState, checkSetupCode, librarySession, login } from "../core/owner.ts";
 import { endAllSessions, endSession } from "../core/sessions.ts";
 import {
   changeBudget,
@@ -29,6 +27,7 @@ import {
   revokeToken,
 } from "../core/tokens.ts";
 import {
+  activateOwnerKeyRoute,
   callerScopesRoute,
   changeOwnerKeyRoute,
   changeBudgetRoute,
@@ -45,8 +44,7 @@ import {
   setupRoute,
 } from "./access-contract.ts";
 
-function issuedKey(c: Context, { ownerKey, session }: IssuedKey) {
-  sendSession(c, session);
+function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
 }
 
@@ -105,6 +103,15 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
 }
 
 function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
+  app.openapi(activateOwnerKeyRoute, async (c) => {
+    const result = await activateOwnerKey(ports, c.req.valid("json").key);
+
+    if (result.kind === "refused") return c.json(result.body, result.status);
+
+    sendSession(c, result.session);
+    return c.body(null, 204);
+  });
+
   app.openapi(changeOwnerKeyRoute, async (c) => {
     const { currentKey } = c.req.valid("json");
     const result = await changeOwnerKey(ports, sessionIdOf(c) ?? "", currentKey);

@@ -20,6 +20,8 @@ type Refusal = { readonly kind: RefusalCode | "failed" };
 
 export type KeyAttempt = { readonly kind: "ok"; readonly ownerKey: string } | Refusal;
 
+type SessionAttempt = { readonly kind: "ok" } | Refusal;
+
 const NO_CONTENT = 204;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
@@ -59,10 +61,16 @@ export function setUp(code: string): Promise<KeyAttempt> {
   return postAccess("/api/setup", { code }, issuedKey);
 }
 
-export function logIn(key: string): Promise<{ readonly kind: "ok" } | Refusal> {
-  return postAccess<{ readonly kind: "ok" } | Refusal>("/api/login", { key }, (response) =>
-    response.status === NO_CONTENT ? { kind: "ok" } : refusalOf(response),
-  );
+function sessionAnswer(response: Response): SessionAttempt | Promise<Refusal> {
+  return response.status === NO_CONTENT ? { kind: "ok" } : refusalOf(response);
+}
+
+export function logIn(key: string): Promise<SessionAttempt> {
+  return postAccess("/api/login", { key }, sessionAnswer);
+}
+
+export function activateOwnerKey(key: string): Promise<SessionAttempt> {
+  return postAccess("/api/owner-key/activate", { key }, sessionAnswer);
 }
 
 export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {

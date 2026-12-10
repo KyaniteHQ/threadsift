@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ce074f46-17d2-4bd6-a24b-07f8fefaeb15",
+  "id": "056141f0-1b1e-468e-8276-35d5181e1d37",
   "prevId": "1fcf72bd-204d-4997-af9d-fb309babdb77",
   "tables": {
     "agent_tokens": {
@@ -2321,6 +2321,59 @@
         "owner_is_one_row": {
           "name": "owner_is_one_row",
           "value": "\"owner\".\"id\" = 1"
+        }
+      }
+    },
+    "pending_owner_keys": {
+      "name": "pending_owner_keys",
+      "columns": {
+        "flow": {
+          "name": "flow",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_digest": {
+          "name": "key_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "proof_digest": {
+          "name": "proof_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revoke_tokens": {
+          "name": "revoke_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "pending_owner_keys_key_digest_unique": {
+          "name": "pending_owner_keys_key_digest_unique",
+          "columns": ["key_digest"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pending_owner_key_flow": {
+          "name": "pending_owner_key_flow",
+          "value": "\"pending_owner_keys\".\"flow\" in ('setup', 'reset', 'change')"
+        },
+        "pending_owner_key_revoke": {
+          "name": "pending_owner_key_revoke",
+          "value": "\"pending_owner_keys\".\"revoke_tokens\" in (0, 1) and (\"pending_owner_keys\".\"flow\" = 'reset' or \"pending_owner_keys\".\"revoke_tokens\" = 0)"
         }
       }
     },

@@ -1,3 +1,4 @@
+DROP TABLE `pending_owner_keys`;
 ALTER TABLE `owner` RENAME TO `owner_before_rollback`;
 CREATE TABLE `owner` (
 	`id` integer PRIMARY KEY NOT NULL,

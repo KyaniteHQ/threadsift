@@ -46,9 +46,13 @@ export const OWNER_KEY = {
   changing: "Changing…",
   changed: "New owner key",
   currentWrong: "That owner key is wrong.",
-  failed: "Couldn’t confirm the change. Try again or reset your owner key.",
+  failed: "Couldn’t create a new owner key. Try again.",
   resetAfterSignOut: "Sign out to open the reset page.",
   save: "Save this key to sign in again. It’s shown only once.",
+  activate: "Activate key",
+  activating: "Activating…",
+  activationFailed: "Couldn’t confirm activation. Try again.",
+  activationChanged: "This key can’t be activated. Reload the page to start again.",
   copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 

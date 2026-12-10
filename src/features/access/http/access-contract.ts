@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 
 import {
+  ActivateOwnerKeyRequestSchema,
   CallerScopesResponseSchema,
   ChangeBudgetRequestSchema,
   ChangeOwnerKeyRequestSchema,
@@ -76,7 +77,7 @@ export const setupRoute = createRoute({
   path: "/api/setup",
   request: { body: jsonRequest(SetupCodeRequestSchema) },
   responses: {
-    200: issuedKey("The generated owner key. Sets the session cookie."),
+    200: issuedKey("The pending owner key. Activate it to set up the owner and start a session."),
     ...SETUP_ERRORS,
   },
 });
@@ -95,6 +96,16 @@ export const loginRoute = createRoute({
 
 const KEY_OWNER = access("owner", { cache: "no-store" });
 
+export const activateOwnerKeyRoute = createRoute({
+  ...PUBLIC_KEY_ISSUE,
+  path: "/api/owner-key/activate",
+  request: { body: jsonRequest(ActivateOwnerKeyRequestSchema) },
+  responses: {
+    204: noContent("The owner key is active and the response sets the session cookie."),
+    409: errorBody("The owner key is no longer waiting to be activated."),
+  },
+});
+
 export const changeOwnerKeyRoute = createRoute({
   method: "post",
   path: "/api/owner-key",
@@ -103,7 +114,7 @@ export const changeOwnerKeyRoute = createRoute({
   request: { body: jsonRequest(ChangeOwnerKeyRequestSchema) },
   responses: {
     ...accessRefusals(KEY_OWNER),
-    200: issuedKey("The new owner key. Ends existing sessions and sets a new session cookie."),
+    200: issuedKey("The pending owner key. Activating it replaces the current key and sessions."),
     403: errorBody("The owner key proof failed, or the caller used an agent token."),
     409: errorBody("The owner key or this session changed while the call ran."),
   },
@@ -115,7 +126,7 @@ export const resetOwnerKeyRoute = createRoute({
   request: { body: jsonRequest(ResetOwnerKeyRequestSchema) },
   responses: {
     200: issuedKey(
-      "The new owner key. Spends the reset code, ends existing sessions and sets a new session cookie.",
+      "The pending owner key. Activating it spends the reset code and replaces the current key and sessions.",
     ),
     403: errorBody("The reset code is wrong."),
     409: errorBody(

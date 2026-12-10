@@ -1,9 +1,12 @@
-import { type SubmitEvent, useCallback, useId, useRef } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
+import { activateOwnerKey } from "./access-api.ts";
 import { OWNER_KEY } from "./access-text.ts";
+import { AssertiveNote } from "./Alert.tsx";
 import { CopyableSecret } from "./CopyableSecret.tsx";
 import { UsernameHint } from "./OwnerKeyField.tsx";
-import { useFocusOnMount } from "./use-form.ts";
+import { SwapButton } from "./SwapButton.tsx";
+import { useFocusOnMount, useSubmit } from "./use-form.ts";
 
 function NewOwnerKeyFields({ value }: Readonly<{ value: string }>) {
   return (
@@ -31,6 +34,29 @@ type RevealProps = Readonly<{
   done: () => void;
 }>;
 
+function useKeyActivation(value: string, done: () => void) {
+  const [failure, setFailure] = useState<"retry" | "changed" | null>(null);
+  const activate = useCallback(async () => {
+    setFailure(null);
+    const result = await activateOwnerKey(value);
+
+    if (result.kind === "ok") {
+      done();
+      return;
+    }
+
+    setFailure(result.kind === "owner-key-changed" ? "changed" : "retry");
+  }, [done, value]);
+  const blocked = failure === "changed";
+  const error = blocked
+    ? OWNER_KEY.activationChanged
+    : failure === "retry"
+      ? OWNER_KEY.activationFailed
+      : null;
+
+  return { ...useSubmit(activate, blocked), blocked, error };
+}
+
 export function OwnerKeyReveal({
   value,
   title,
@@ -41,19 +67,13 @@ export function OwnerKeyReveal({
 }: RevealProps) {
   const titleId = useId();
   const helpId = useId();
+  const errorId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useFocusOnMount(heading);
-
-  const finish = useCallback(
-    (event: SubmitEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      done();
-    },
-    [done],
-  );
+  const { busy, blocked, onSubmit, error } = useKeyActivation(value, done);
 
   return (
-    <form className="stack" method="post" aria-labelledby={titleId} onSubmit={finish}>
+    <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
       <Heading id={titleId} ref={heading} tabIndex={-1} className={className}>
         {title}
       </Heading>
@@ -67,9 +87,16 @@ export function OwnerKeyReveal({
         helpId={helpId}
         copyError={OWNER_KEY.copyFailed}
       />
-      <button type="submit" className="btn btn-acc">
-        {label}
-      </button>
+      <AssertiveNote id={errorId} className={error === null ? "vh" : "fld-err"}>
+        {error}
+      </AssertiveNote>
+      <SwapButton
+        label={label}
+        busyLabel={OWNER_KEY.activating}
+        busy={busy}
+        blocked={blocked}
+        describedBy={error === null ? undefined : errorId}
+      />
     </form>
   );
 }

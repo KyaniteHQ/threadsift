@@ -30,7 +30,6 @@ interface StartOptions {
 }
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
-
 const UNSENT_BOT_RELEASE_ORIGIN = "https://bot-release.invalid";
 
 interface OwnerTemplate {
@@ -50,7 +49,6 @@ function templateDatabase(): Promise<OwnerTemplate> {
 }
 
 export const ORIGIN = "http://localhost";
-
 export const SECRET_KEY = "0".repeat(64);
 
 const SESSION_COOKIE = "__Host-threadsift_session";
@@ -261,7 +259,9 @@ export class Instance {
     const { ownerKey } = await this.read("POST", "/api/setup", OwnerKeyResponseSchema, {
       code: SETUP_CODE,
     });
-
+    const activated = await this.send("POST", "/api/owner-key/activate", { key: ownerKey });
+    if (activated.status !== 204)
+      throw new Error(`Activation answered ${String(activated.status)}`);
     return ownerKey;
   }
 

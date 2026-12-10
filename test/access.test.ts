@@ -46,13 +46,18 @@ describe("the owner takes a new Instance from first run to a signed-in session w
     assert.equal(await sessionState(), "setup");
   });
 
-  it("creates the owner with the right setup code and signs the owner in", async () => {
-    const created = await instance.send("POST", "/api/setup", {
-      code: SETUP_CODE,
-    });
+  it("keeps setup open until the latest owner key is activated", async () => {
+    const first = await instance.send("POST", "/api/setup", { code: SETUP_CODE });
+    assert.equal(first.status, 200);
+    const superseded = OwnerKeyResponseSchema.parse(JSON.parse(first.body)).ownerKey;
+    assert.equal(await sessionState(), "setup");
+    assert.equal((await instance.send("POST", "/api/login", { key: superseded })).status, 403);
 
-    assert.equal(created.status, 200);
-    key = OwnerKeyResponseSchema.parse(JSON.parse(created.body)).ownerKey;
+    key = (await instance.read("POST", "/api/setup", OwnerKeyResponseSchema, { code: SETUP_CODE }))
+      .ownerKey;
+    const refused = await instance.send("POST", "/api/owner-key/activate", { key: superseded });
+    assert.equal(refused.status, 409);
+    assert.equal((await instance.send("POST", "/api/owner-key/activate", { key })).status, 204);
     assert.equal(await sessionState(), "signed-in");
     assert.equal((await instance.send("GET", "/api/items")).status, 200);
 

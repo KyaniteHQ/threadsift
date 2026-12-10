@@ -35,6 +35,10 @@ export const ResetOwnerKeyRequestSchema = z.object({
 
 export const OwnerKeyResponseSchema = z.object({ ownerKey: z.string().regex(OWNER_KEY_PATTERN) });
 
+export const ActivateOwnerKeyRequestSchema = z.object({
+  key: z.string().regex(OWNER_KEY_PATTERN),
+});
+
 export const TOKEN_NAME_MAX = 80;
 
 const TokenNameSchema = z.string().trim().min(1).max(TOKEN_NAME_MAX);
