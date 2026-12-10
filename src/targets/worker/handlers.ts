@@ -16,8 +16,12 @@ interface JobMessage {
   readonly ack: () => void;
 }
 
-interface JobBatch {
+export interface JobBatch {
   readonly messages: readonly JobMessage[];
+}
+
+export interface ScheduledController {
+  readonly cron: string;
 }
 
 const JobBodySchema = z.object({ jobId: z.number().int() });
@@ -76,7 +80,7 @@ export default {
   queue: async (batch: Readonly<JobBatch>, env: Env): Promise<void> => {
     await Promise.all(batch.messages.map((message) => runMessage(env, message)));
   },
-  scheduled: async (_controller: Readonly<{ cron: string }>, env: Env): Promise<void> => {
+  scheduled: async (_controller: ScheduledController, env: Env): Promise<void> => {
     const ports = await build(env);
     await (ports.config.demoMode ? demoTick(ports) : tick(ports));
   },

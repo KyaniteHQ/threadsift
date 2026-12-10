@@ -1,11 +1,11 @@
-import type handlers from "./handlers.ts";
+import type { JobBatch, ScheduledController } from "./handlers.ts";
 import type { Env } from "./ports.ts";
 
+const loaded = () => import("./handlers.ts");
+
 export default {
-  fetch: async (request: Request, env: Env) =>
-    (await import("./handlers.ts")).default.fetch(request, env),
-  queue: async (batch: Parameters<typeof handlers.queue>[0], env: Env) =>
-    (await import("./handlers.ts")).default.queue(batch, env),
-  scheduled: async (controller: Parameters<typeof handlers.scheduled>[0], env: Env) =>
-    (await import("./handlers.ts")).default.scheduled(controller, env),
+  fetch: async (request: Request, env: Env) => (await loaded()).default.fetch(request, env),
+  queue: async (batch: JobBatch, env: Env) => (await loaded()).default.queue(batch, env),
+  scheduled: async (controller: ScheduledController, env: Env) =>
+    (await loaded()).default.scheduled(controller, env),
 };
