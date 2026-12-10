@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
-import {
-  type XReaderChoice,
-  XSettingsViewSchema,
-} from "../src/core/contract/x-settings-contract.ts";
+import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
+import type { XReaderChoice } from "../src/core/contract/x-settings-contract.ts";
 import { saveBot } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 

@@ -7,7 +7,8 @@ import type { XReaderChoice, XBotState } from "../../../core/contract/x-settings
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import type { ApiRead } from "./x-api-read.ts";
-import { type XApiSaved, loadXApi, tokenStateOf } from "./x-api-token.ts";
+import { loadXApi, tokenStateOf } from "./x-api-token.ts";
+import type { XApiSaved } from "./x-api-token.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
 import { autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
 import type { XReaders } from "./x-settings.ts";

@@ -15,8 +15,8 @@ export interface OperatorCodeOptions {
 }
 
 interface OperatorCode {
-  readonly fetchers: readonly LoadedFetcher[];
-  readonly cli: readonly CliRunner[];
+  readonly fetchers: ReadonlyArray<LoadedFetcher>;
+  readonly cli: ReadonlyArray<CliRunner>;
   readonly stop: () => void;
 }
 

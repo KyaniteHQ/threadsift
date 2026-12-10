@@ -9,7 +9,8 @@ import type { Concluded } from "../../media/core/details.ts";
 import { fetchedWithThread } from "../../reddit/core/reddit-fetch.ts";
 import { holdsNoThread } from "../../thread/core/thread-store.ts";
 import { fetchedByXApi } from "../../x/core/x-api-read.ts";
-import { type XRead, type XRoute, noted, xRouteOf } from "../../x/core/x-reader.ts";
+import { noted, xRouteOf } from "../../x/core/x-reader.ts";
+import type { XRead, XRoute } from "../../x/core/x-reader.ts";
 import { fetchedOfRoute, linkRouteOf, suppliedDetails } from "./fetch-link.ts";
 import { pluginPage } from "./plugin-fetch.ts";
 

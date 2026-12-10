@@ -2,11 +2,12 @@ import { eq } from "drizzle-orm";
 
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import type { XApiTokenState } from "../../../core/contract/x-api-contract.ts";
-import {
-  X_READER_BOT,
-  type XReaderChoice,
-  type XBotState,
-  type XSettingsView,
+import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
+import type {
+  AutoReason,
+  XReaderChoice,
+  XBotState,
+  XSettingsView,
 } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xSettings } from "../../../core/kernel/schema.ts";

@@ -21,7 +21,7 @@ export interface Ports {
   readonly secrets: Sealer | null;
   readonly config: InstanceConfig;
   readonly ai: AiRuntime;
-  readonly fetchers: readonly LoadedFetcher[];
+  readonly fetchers: ReadonlyArray<LoadedFetcher>;
 }
 
 export type AiPorts = Pick<Ports, "db" | "ai" | "secrets">;

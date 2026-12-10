@@ -9,9 +9,12 @@ import {
   repliesOf,
 } from "../../thread/core/thread-store.ts";
 import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
-import { type Verification, verificationOf } from "./x-verify-read.ts";
-import { type Progress, progressOf } from "./x-verify-state.ts";
-import { type WithdrawnNote, guarded, reopened, unreadableWrites } from "./x-verify-store.ts";
+import { verificationOf } from "./x-verify-read.ts";
+import type { Verification } from "./x-verify-read.ts";
+import { progressOf } from "./x-verify-state.ts";
+import type { Progress } from "./x-verify-state.ts";
+import { guarded, reopened, unreadableWrites } from "./x-verify-store.ts";
+import type { WithdrawnNote } from "./x-verify-store.ts";
 import { publishableThread } from "./x-verify-thread.ts";
 
 type Ending = Exclude<Progress, { kind: "asking" }> | { readonly kind: "gave-up" };

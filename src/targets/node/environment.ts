@@ -3,7 +3,8 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import { shortOperatorCodes } from "../../core/contract/setup-code.ts";
-import { type SettingVariables, settingVariablesOf } from "../shared/settings.ts";
+import { settingVariablesOf } from "../shared/settings.ts";
+import type { SettingVariables } from "../shared/settings.ts";
 import type { OperatorCodeOptions } from "./operator-code.ts";
 
 export const REPOSITORY_ROOT = resolve(import.meta.dirname, "../../..");

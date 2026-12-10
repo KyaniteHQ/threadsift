@@ -1,8 +1,6 @@
 import { maxSpendBefore } from "../../src/core/contract/x-api-contract.ts";
-import {
-  X_READER_CHOICES,
-  type XReaderChoice,
-} from "../../src/core/contract/x-settings-contract.ts";
+import { X_READER_CHOICES } from "../../src/core/contract/x-settings-contract.ts";
+import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
 import { filled } from "./filled.ts";
 import { RadioChoice } from "./RadioChoice.tsx";
 import { X_API_TEXT as copy, spendText, xAmount } from "./x-api-text.ts";

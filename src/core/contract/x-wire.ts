@@ -137,5 +137,5 @@ export type XReadReply = XReply & { readonly replies?: number | null };
 
 export interface XReadThread {
   readonly post: XPost;
-  readonly replies: readonly XReadReply[];
+  readonly replies: ReadonlyArray<XReadReply>;
 }

@@ -1,12 +1,7 @@
 import { X_QUOTES_MAX } from "../../../core/contract/limits.ts";
 import { isXProfileImage, onlyXImages } from "../../../core/contract/x-images.ts";
-import {
-  XHandle,
-  xDisplayName,
-  type XReadReply,
-  type XReadThread,
-  type XQuoted,
-} from "../../../core/contract/x-wire.ts";
+import { XHandle, xDisplayName } from "../../../core/contract/x-wire.ts";
+import type { XReadReply, XReadThread, XQuoted } from "../../../core/contract/x-wire.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";
 import type { ApiPost, Includes, Lookup, SearchPage } from "./x-api-posts.ts";
