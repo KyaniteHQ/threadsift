@@ -1,3 +1,4 @@
+import { BOT_TOKEN_NAME } from "../../src/core/contract/bot-install-contract.ts";
 import {
   GROK_BOT_IN_FLIGHT,
   type GrokBotTaskResult,
@@ -31,8 +32,11 @@ export const BOT_SETUP_TEXT = {
     "The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then restart.",
   createToken: "Create token",
   creatingToken: "Creating…",
-  tokenName: "Threadsift bot",
-  tokenHelp: "Creates a token named “Threadsift bot” with the Read and Add scopes.",
+  tokenName: BOT_TOKEN_NAME,
+  tokenHelp: "Creates a token named “Threadsift bot” with the Add scope.",
+  tokenRead: "Let the bot read the library",
+  tokenReadHelp:
+    "Adds the Read scope, which the bot needs to search and to sync X bookmarks. Anyone who gets the token can then read every item, so leave it off unless you use those.",
   tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
   tokenUncertain:
     "Couldn’t confirm whether the token was created. If a “Threadsift bot” token appears under Agent tokens in Settings, revoke it because its value can’t be shown again, then create a new one.",

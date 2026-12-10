@@ -45,6 +45,10 @@ route_of() {
   esac
 }
 
+lacks_scope() {
+  py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != "This agent token lacks the " + sys.argv[2] + " scope")' "$response" "$1" 2> /dev/null
+}
+
 word_of() {
   case "$command:$1" in
     check:200|topics:200|search:200|task-open:200|bookmarks-cursor:200|bookmarks-send:200|update:200) echo ok ;;
@@ -53,8 +57,8 @@ word_of() {
     bookmarks-cursor:404) echo none ;;
     *:400) echo invalid ;;
     *:401) echo unauthorized ;;
-    save:403)
-      if py -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("error") != "This agent token lacks the delete scope")' "$response" 2>/dev/null; then echo saved-copy-kept; else echo forbidden; fi ;;
+    check:403) if lacks_scope read; then echo ok; else echo forbidden; fi ;;
+    save:403) if lacks_scope delete; then echo saved-copy-kept; else echo forbidden; fi ;;
     *:403) echo forbidden ;;
     *:409) echo closed ;;
     *:413) echo too-large ;;
@@ -706,6 +710,14 @@ if wait "$!"; then status="$(< "$work/status")"; else status=000; fi
 
 word="$(word_of "$status")"
 
+if [[ "$word" == forbidden && "$credential" == agent ]]; then
+  if lacks_scope read; then
+    echo "this agent token lacks the read scope, which $command needs" >&2
+  elif [[ "$command" == update ]]; then
+    echo "only the agent token that Bot setup made reports the install" >&2
+  fi
+fi
+
 if [[ "$word" == invalid ]]; then
   if [[ -n "$folder" && -d "$folder" ]]; then stored_file "$response" "$folder/errors.txt"; else cat "$response" >&2; fi
 fi
@@ -745,7 +757,7 @@ sys.exit(0 if ok else 1)
 ' "$response" "$command" "$request" 2> /dev/null
 }
 
-if [[ "$word" == ok && ( "$method" == GET || "$command" == bookmarks-send || "$command" == update ) ]] && ! shaped; then word=failed; fi
+if [[ "$word" == ok && "$status" == 200 && ( "$method" == GET || "$command" == bookmarks-send || "$command" == update ) ]] && ! shaped; then word=failed; fi
 
 fetched() {
   local status

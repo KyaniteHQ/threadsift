@@ -68,12 +68,12 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
   after(() => world.close());
 
-  it("answers check with ok for a token that reads, and unauthorized, forbidden, unreachable or failed for the other outcomes", async () => {
+  it("answers check with ok for a token that reads or only adds, and unauthorized, unreachable or failed for the other outcomes", async () => {
     const addOnly = await world.tokenWith("add-only", ["add"]);
 
     assert.equal(await run(["check"]), "ok");
     assert.equal(await run(["check"], world.env(world.address, "wrong")), "unauthorized");
-    assert.equal(await run(["check"], world.env(world.address, addOnly)), "forbidden");
+    assert.equal(await run(["check"], world.env(world.address, addOnly)), "ok");
     assert.equal(await run(["check"], world.env("http://127.0.0.1:1")), "unreachable");
     assert.equal(await run(["check"], world.env(world.failingAddress)), "failed");
   });

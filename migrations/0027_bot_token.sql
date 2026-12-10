@@ -1,0 +1,1 @@
+ALTER TABLE `threadsift_bot` ADD `token_id` integer REFERENCES agent_tokens(id) ON DELETE set null;

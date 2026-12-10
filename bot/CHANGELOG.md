@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## bot-v21
+
+- The bot's agent token needs only the Add scope. `search`, `topics` and `bookmarks-cursor` print `forbidden` with an error line when the token has no Read, and the skill tells the owner how to get a token with Read. `check` answers `ok` for a token without Read. The Instance accepts the install report only from the token that Bot setup created, so a token made under Agent tokens in Settings gets `forbidden` from `update`.
+
 ## bot-v20
 
 - Tightened the wording of the bot’s chat messages, update alerts and secret-request card descriptions in `setup.md`, `update.md` and the `threadsift` skill.

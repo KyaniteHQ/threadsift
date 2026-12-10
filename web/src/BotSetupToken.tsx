@@ -1,11 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, useCallback, useId, useMemo, useRef, useState } from "react";
 
-import {
-  DEFAULT_SCOPES,
-  DEFAULT_TOKEN_BUDGET,
-} from "../../src/core/contract/agent-token-contract.ts";
-import { createToken, fetchTokens } from "./access-api.ts";
+import { fetchTokens } from "./access-api.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
+import { createBotToken } from "./bot-update-api.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { TOKENS_SETTINGS_PATH } from "./routing.ts";
 import { SettingsActions, SettingsResult } from "./SettingsForm.tsx";
@@ -32,15 +29,11 @@ type Attempt =
   | { readonly kind: "created"; readonly revealed: Revealed }
   | { readonly kind: "failed"; readonly uncertain: boolean };
 
-async function attempt(): Promise<Attempt> {
+async function attempt(read: boolean): Promise<Attempt> {
   const before = await fetchTokens();
 
   try {
-    const { token, value } = await createToken(
-      BOT_SETUP_TEXT.tokenName,
-      DEFAULT_SCOPES,
-      DEFAULT_TOKEN_BUDGET,
-    );
+    const { token, value } = await createBotToken(read);
 
     return { kind: "created", revealed: { name: token.name, value } };
   } catch {
@@ -61,12 +54,13 @@ async function attempt(): Promise<Attempt> {
 function useTokenMaking() {
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  const [read, setRead] = useState(false);
   const { flow, run } = useActionFlow<Action>(FAILED);
 
   const task = useCallback<Task>(async () => {
     setUncertain(false);
 
-    const made = await attempt();
+    const made = await attempt(read);
 
     if (made.kind === "created") {
       setRevealed(made.revealed);
@@ -80,19 +74,52 @@ function useTokenMaking() {
       kind: "error",
       text: made.uncertain ? BOT_SETUP_TEXT.tokenUncertain : BOT_SETUP_TEXT.tokenFailed,
     };
-  }, []);
+  }, [read]);
 
   const make = useAction({ run, action: "token", task });
   const dismiss = useCallback(() => {
     setRevealed(null);
   }, []);
 
-  return { flow, make, revealed, uncertain, dismiss };
+  return { flow, make, revealed, uncertain, dismiss, read, setRead };
+}
+
+function ReadOption({
+  checked,
+  toggle,
+}: Readonly<{ checked: boolean; toggle: (checked: boolean) => void }>) {
+  const id = useId();
+  const helpId = useId();
+
+  const change = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      toggle(event.currentTarget.checked);
+    },
+    [toggle],
+  );
+
+  return (
+    <div className="tok-scope">
+      <label className="tok-scope-name" htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          aria-describedby={helpId}
+          onChange={change}
+        />
+        {BOT_SETUP_TEXT.tokenRead}
+      </label>
+      <p id={helpId} className="fld-help">
+        {BOT_SETUP_TEXT.tokenReadHelp}
+      </p>
+    </div>
+  );
 }
 
 export function BotSetupToken() {
   const container = useRef<HTMLDivElement>(null);
-  const { flow, make, revealed, uncertain, dismiss } = useTokenMaking();
+  const { flow, make, revealed, uncertain, dismiss, read, setRead } = useTokenMaking();
 
   const close = useCallback(() => {
     dismiss();
@@ -115,6 +142,7 @@ export function BotSetupToken() {
 
   return (
     <div className="bs-token" ref={container}>
+      <ReadOption checked={read} toggle={setRead} />
       <SettingsActions running={runningAction(flow)} buttons={buttons} />
       <p className="fld-help">{BOT_SETUP_TEXT.tokenHelp}</p>
       <SettingsResult outcome={outcomeOf(flow)} />
