@@ -1,15 +1,84 @@
-import { eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
 import { storeMedia } from "../../media/core/store-media.ts";
 import { placePostText } from "../../thread/core/post-text-files.ts";
+import { readPostText } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { type FetchedContent, publishFetched } from "./item-publish.ts";
 import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
+
+type Fresh = Readonly<{
+  postText: string | null;
+  thread: Readonly<Pick<StoredThread, "nodes" | "linkedUrl">> | null;
+}>;
+
+async function storedPostText(ports: JobPorts, itemId: number): Promise<string | null> {
+  const [item] = await ports.db
+    .select({ postText: items.postText, postTextKey: items.postTextKey })
+    .from(items)
+    .where(eq(items.id, itemId));
+
+  if (item === undefined) return null;
+
+  return item.postTextKey === null
+    ? item.postText
+    : readPostText(ports.files, itemId, item.postTextKey);
+}
+
+async function storedThread(db: Database, itemId: number) {
+  const newest = sql`(select max(${threadComments.generation}) from ${threadComments} where ${threadComments.itemId} = ${itemId})`;
+
+  const [nodes, [header]] = await db.batch([
+    db
+      .select({
+        id: threadComments.id,
+        parentId: threadComments.parentId,
+        kind: threadComments.kind,
+        body: threadComments.body,
+        eligible: threadComments.eligible,
+      })
+      .from(threadComments)
+      .where(and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${newest}`))
+      .orderBy(asc(threadComments.position)),
+    db
+      .select({ linkedUrl: threads.linkedUrl })
+      .from(threads)
+      .where(eq(threads.itemId, itemId))
+      .orderBy(desc(threads.generation))
+      .limit(1),
+  ]);
+
+  return { nodes, linkedUrl: header?.linkedUrl ?? null };
+}
+
+async function holdsFetched(ports: JobPorts, itemId: number, fresh: Fresh): Promise<boolean> {
+  if ((await storedPostText(ports, itemId)) !== fresh.postText) return false;
+
+  const stored = await storedThread(ports.db, itemId);
+  const nodes = fresh.thread?.nodes ?? [];
+
+  return (
+    stored.linkedUrl === (fresh.thread?.linkedUrl ?? null) &&
+    stored.nodes.length === nodes.length &&
+    stored.nodes.every((node, at) => {
+      const next = nodes[at];
+
+      return (
+        next !== undefined &&
+        node.id === next.id &&
+        node.parentId === next.parentId &&
+        node.kind === next.kind &&
+        node.body === next.body &&
+        node.eligible === next.eligible
+      );
+    })
+  );
+}
 
 async function settledContent(
   ports: JobPorts,
@@ -21,10 +90,17 @@ async function settledContent(
 ): Promise<FetchedContent> {
   const stored = await storeMedia(ports, job, fetched, deadline);
   const postText = postTextOf(stored.fetched);
+  const content = stored.fetched.status === "ok" ? stored.fetched.found.content : null;
 
-  const [placed, replacedMedia] = await Promise.all([
+  const [placed, replacedMedia, unchanged] = await Promise.all([
     placePostText(ports, job, postText),
     postText === undefined ? [] : mediaKeysOf(ports.db, job.itemId),
+    postText === undefined
+      ? false
+      : holdsFetched(ports, job.itemId, {
+          postText,
+          thread: content?.kind === "thread" ? content.thread : null,
+        }),
   ]);
 
   return {
@@ -37,6 +113,7 @@ async function settledContent(
       superseded: [...placed.files.superseded, ...replacedMedia],
     },
     suppliedDigest,
+    unchanged,
   };
 }
 

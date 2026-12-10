@@ -1,7 +1,8 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, isNotNull, not, notExists, or, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
+import { hasDigest } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -36,7 +37,12 @@ async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
 
   if (known.failed) return answered(ports, id);
 
-  const live = and(eq(items.id, id), NOT_FAILED) ?? sql`0`;
+  const live =
+    and(
+      eq(items.id, id),
+      NOT_FAILED,
+      or(not(hasDigest(items.id)), isNotNull(items.digestFailure)),
+    ) ?? sql`0`;
 
   const written = await heldBatch(
     ports.db,

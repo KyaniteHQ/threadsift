@@ -112,6 +112,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
         id,
       );
 
+    instance.database.exec("update items set digest_failure = 'gave-up' where id = ?", id);
     assert.equal((await instance.send("POST", `/api/items/${String(id)}/digest`)).status, 200);
     dueNow(instance, job.id);
     await runJob(instance.core, job.id);

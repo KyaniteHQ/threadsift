@@ -54,10 +54,22 @@ export function owedDigest(db: Database, job: Readonly<Pick<JobRow, "itemId" | "
 
 export function digestAfterFetch(
   db: Database,
-  job: Readonly<{ itemId: number | Readonly<SQLWrapper>; address: string }>,
+  job: Readonly<{
+    itemId: number | Readonly<SQLWrapper>;
+    address: string;
+    unchanged: boolean;
+  }>,
 ) {
   const configured = or(isNotNull(items.pendingDigest), providerSet()) ?? sql`0`;
   const now = Date.now();
+
+  const worthDigesting = job.unchanged
+    ? (or(
+        not(hasDigest(items.id)),
+        isNotNull(items.digestFailure),
+        isNotNull(items.pendingDigest),
+      ) ?? sql`0`)
+    : sql`1`;
 
   return [
     db
@@ -65,7 +77,7 @@ export function digestAfterFetch(
       .set({ pendingDigest: null })
       .where(and(eq(items.id, job.itemId), not(hasDigestSource()))),
     openingDigest(db, {
-      scope: and(eq(items.id, job.itemId), configured) ?? sql`0`,
+      scope: and(eq(items.id, job.itemId), configured, worthDigesting) ?? sql`0`,
       address: job.address,
       now,
     }),

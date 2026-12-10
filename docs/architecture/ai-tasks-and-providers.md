@@ -104,6 +104,11 @@ The Grok CLI is not a Provider. The container uses it only as an X fetcher under
 
 ## The task kinds
 
+### When a Digest opens
+
+- **After a fetch.** A fetch that stores the same post text, comment ids, parents, kinds, bodies and eligibility, and the same linked address as the Item already holds opens no Digest when the Item has a Digest that has not failed and no caller Digest waits. Without the rule, an agent token with the `add` scope bills the Provider on every Paste of a known link, because a known link counts against no Daily budget. The title and the catalog are not compared. A Paste that sends its own thread always opens one. A Provider change therefore does not digest a refreshed Item again, and Try again does. A page whose text changes on every fetch still costs one Digest per refresh, which only revoking the token stops.
+- **Try again.** `POST /api/items/{id}/digest` queues a Digest only when the Item has none or its last Digest failed, because the `digest` scope would otherwise bill the Provider on every call. The web app offers the button only for a failed Digest.
+
 ### Measured Digest input budget
 
 - **Output allowance.** The allowance grows with the bytes of the submitted id array, up to 8,192, because a full selection of long ids can need more than a fixed 2,048.
