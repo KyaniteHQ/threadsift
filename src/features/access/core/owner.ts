@@ -25,7 +25,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
-import type { LogRecovery } from "./log-recovery.ts";
+import type { LiveLogCode, LogRecovery } from "./log-recovery.ts";
 import { prepareSession, sessionWrites } from "./sessions.ts";
 import type { StartedSession } from "./sessions.ts";
 
@@ -172,9 +172,8 @@ export async function login(
 export async function newestUnspentLogCode(
   ports: Ports,
   recovery: LogRecovery,
-  now: number,
-): Promise<number | null> {
-  const live = recovery.live(now);
+): Promise<LiveLogCode | null> {
+  const live = recovery.live();
   const spent = await ports.db
     .select({ digest: spentResetCodes.digest })
     .from(spentResetCodes)
@@ -186,5 +185,5 @@ export async function newestUnspentLogCode(
     );
   const used = new Set(spent.map(({ digest }) => digest));
 
-  return live.findLast(({ proofDigest }) => !used.has(proofDigest))?.issuedAt ?? null;
+  return live.findLast(({ proofDigest }) => !used.has(proofDigest)) ?? null;
 }

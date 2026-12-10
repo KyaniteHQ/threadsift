@@ -1,73 +1,97 @@
 import { useCallback, useState } from "react";
 
 import { KEY_TIME, OWNER_KEY, RESET } from "./access-text.ts";
+import type { Deadline } from "./clock-deadline.ts";
 import { useAnnounceWhile } from "./field-voice-context.ts";
 import { activateWhenSaved } from "./reset-retry.ts";
 import { useCountdown } from "./use-countdown.ts";
+import type { Countdown } from "./use-countdown.ts";
 import { useSubmit } from "./use-form.ts";
+import { useSayOnce } from "./use-say-once.ts";
+import type { SpokenLine } from "./use-say-once.ts";
 import { useTicket } from "./use-ticket.ts";
 
-type ActivationFailure = "retry" | "changed" | "expired";
+type Activation = "ready" | "sending" | "waiting" | "unconfirmed" | "changed" | "expired";
 
-function failureOf(kind: string): ActivationFailure {
+function activationAfter(kind: string): Activation {
   if (kind === "reset-expired") return "expired";
 
-  return kind === "owner-key-changed" ? "changed" : "retry";
+  return kind === "owner-key-changed" ? "changed" : "unconfirmed";
 }
 
-function errorOf(failure: ActivationFailure | null, late: boolean): string | null {
-  if (failure === null) return null;
-
-  if (failure !== "retry") return OWNER_KEY.activationChanged;
-
-  return late ? OWNER_KEY.activationUnconfirmed : OWNER_KEY.activationFailed;
-}
-
-export function useKeyActivation({
-  value,
-  done,
-  patient,
-  activateBy,
-}: Readonly<{
-  value: string;
-  done: () => void;
-  patient: boolean;
-  activateBy: number | null;
-}>) {
+function useActivation(value: string, done: () => void, patient: boolean) {
   const ticket = useTicket();
-  const [failure, setFailure] = useState<ActivationFailure | null>(null);
-  const [waiting, setWaiting] = useState(false);
+  const [activation, setActivation] = useState<Activation>("ready");
   const activate = useCallback(async () => {
     const signal = ticket.take();
-    setFailure(null);
-    setWaiting(false);
+    setActivation("sending");
     const result = await activateWhenSaved({
       key: value,
       signal,
       patient,
       waiting: () => {
-        setWaiting(true);
+        setActivation("waiting");
       },
     });
 
     if (result === "stopped" || signal.aborted) return;
-
-    setWaiting(false);
 
     if (result.kind === "ok") {
       done();
       return;
     }
 
-    setFailure(failureOf(result.kind));
+    setActivation(activationAfter(result.kind));
   }, [done, patient, ticket, value]);
-  const blocked = failure === "changed" || failure === "expired";
-  const submission = useSubmit(activate, blocked);
-  const countdown = useCountdown(activateBy, KEY_TIME);
+  const blocked = activation === "changed" || activation === "expired";
+
+  return { activation, blocked, onSubmit: useSubmit(activate, blocked).onSubmit };
+}
+
+function errorOf(activation: Activation, late: boolean): string | null {
+  if (activation === "unconfirmed") {
+    return late ? OWNER_KEY.activationUnconfirmed : OWNER_KEY.activationFailed;
+  }
+
+  return activation === "changed" || activation === "expired" ? OWNER_KEY.activationChanged : null;
+}
+
+function endingOf(activation: Activation, late: boolean): string | null {
+  if (activation === "changed") return OWNER_KEY.refused;
+
+  return activation === "expired" || (activation === "ready" && late) ? OWNER_KEY.expired : null;
+}
+
+function spokenLines(ending: string | null, countdown: Countdown | null): Array<SpokenLine> {
+  if (ending !== null) return [{ event: "ending", text: ending }];
+
+  return countdown?.phase === "warning" || countdown?.phase === "unknown"
+    ? [{ event: countdown.phase, text: countdown.text }]
+    : [];
+}
+
+export function useKeyActivation(
+  value: string,
+  done: () => void,
+  patient: boolean,
+  deadline: Deadline | null,
+) {
+  const { activation, blocked, onSubmit } = useActivation(value, done, patient);
+  const countdown = useCountdown(deadline, KEY_TIME);
   const late = countdown?.phase === "ended";
-  const ranOut = failure === "expired" || (late && failure === null && !submission.busy);
+  const ending = deadline === null ? null : endingOf(activation, late);
+  const waiting = activation === "waiting";
 
   useAnnounceWhile(waiting, RESET.secretWaiting);
+  useSayOnce(spokenLines(ending, countdown));
 
-  return { ...submission, countdown, ranOut, blocked, error: errorOf(failure, late), waiting };
+  return {
+    onSubmit,
+    blocked,
+    waiting,
+    countdown,
+    ending,
+    busy: waiting || activation === "sending",
+    error: errorOf(activation, late),
+  };
 }

@@ -60,13 +60,13 @@ function LogReset({ done }: Readonly<{ done: () => void }>) {
     );
   }
 
-  const { ownerKey, activateBy } = issued;
+  const { ownerKey, deadline } = issued;
 
   return (
     <ResetReveal
       ownerKey={ownerKey}
       done={done}
-      {...(activateBy === null ? {} : { expiry: { activateBy, restart: startAgain } })}
+      {...(deadline === null ? {} : { expiry: { deadline, restart: startAgain } })}
     />
   );
 }

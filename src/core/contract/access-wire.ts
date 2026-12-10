@@ -45,26 +45,29 @@ export const ResetOwnerKeyRequestSchema = z.object({
     ),
 });
 
-export const ResetCodeWrittenResponseSchema = z.discriminatedUnion("written", [
+const LeftMsSchema = z.number().int().nonnegative();
+
+export const ResetCodeWrittenResponseSchema = z.union([
   z.object({
-    written: z.literal(true),
+    written: z.boolean(),
     issuedAt: z.number().int(),
     nextAt: z.number().int(),
-    useWithinMs: z.number().int().nonnegative(),
+    useWithinMs: LeftMsSchema,
   }),
   z.object({
     written: z.literal(false),
-    issuedAt: z.number().int().nullable(),
+    issuedAt: z.null(),
     nextAt: z.number().int(),
-    useWithinMs: z.number().int().nonnegative().nullable(),
+    useWithinMs: z.null(),
   }),
 ]);
 
 export const OwnerKeyResponseSchema = z.object({ ownerKey: z.string().regex(OWNER_KEY_PATTERN) });
 
-export const ResetKeyResponseSchema = OwnerKeyResponseSchema.extend({
-  activateWithinMs: z.number().int().nonnegative().optional(),
-});
+export const ResetKeyResponseSchema = z.union([
+  OwnerKeyResponseSchema.extend({ activateWithinMs: LeftMsSchema }),
+  z.strictObject(OwnerKeyResponseSchema.shape),
+]);
 
 export const ActivateOwnerKeyRequestSchema = z.object({
   key: z.string().regex(OWNER_KEY_PATTERN),

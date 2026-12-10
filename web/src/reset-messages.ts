@@ -1,7 +1,7 @@
 import { logResetStamp } from "../../src/core/contract/access-contract.ts";
 import type { ConfigHome, RefusalCode } from "../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
-import type { WrittenResetCode } from "./reset-code-memory.ts";
+import type { Deadline } from "./clock-deadline.ts";
 
 export type ResetFailure = RefusalCode | "failed";
 
@@ -11,7 +11,11 @@ export const NOT_YET: ReadonlySet<string> = new Set<ResetFailure>([
 ]);
 
 export type LogStatus =
-  | ({ readonly kind: "history" | "written" | "recent" } & WrittenResetCode)
+  | {
+      readonly kind: "history" | "written" | "recent";
+      readonly issuedAt: number;
+      readonly deadline: Deadline;
+    }
   | { readonly kind: "spent"; readonly nextAt: number };
 
 const CODE_STATUS = {

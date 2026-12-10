@@ -56,15 +56,17 @@ export const OWNER_KEY = {
   activationChanged: "This key can’t be activated. Reload the page to start again.",
   activationUnconfirmed:
     "Couldn’t confirm activation, and the time ran out. Try again to check whether this key is active.",
-  expiredTitle: "Key not activated",
+  overTitle: "Key not activated",
   expired:
-    "The time to activate this key ran out, so it won’t work. Nothing on this instance changed. If you saved the key, delete it from your password manager.",
+    "The time to activate this key ran out, so it won’t work. If you saved the key, delete it from your password manager.",
+  refused:
+    "This instance refused the key, so it won’t work. Another reset or a restart can cause this. If you saved the key, delete it from your password manager.",
   copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 
 export const RESET = {
   heading: "Reset owner key",
-  introLog: `Threadsift writes a one-time reset code to this instance’s log. A code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes.`,
+  introLog: `Threadsift writes a one-time reset code to this instance’s log. A reset code can start a reset for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes.`,
   introEnvironment: "To confirm you run this instance, add a one-time code to its configuration.",
   introSecret: "To confirm you run this instance, save a one-time code as a secret in Cloudflare.",
   writeLog: "Write reset code to log",
@@ -76,7 +78,7 @@ export const RESET = {
   logSpent: "The last reset code was used. You can write a new one after {next}.",
   logHistory:
     "Copy the code from the log line that ends “written {stamp}”, unless you already used it.",
-  codeExpired: "This reset code expired. Write a new one.",
+  codeExpired: "This reset code expired.",
   writeNew: "Write a new reset code",
   logWhere: "Open the container in your container tool and choose Logs, or run this in a terminal:",
   logCommand: "podman logs threadsift",
@@ -126,11 +128,13 @@ export const TIME_LEFT = {
 export const KEY_TIME = {
   running: "{left} left to activate this key.",
   warning: "{left} left. Activate the key before then, or it won’t work.",
+  unknown: "The time left to activate this key isn’t known.",
 } as const;
 
 export const CODE_TIME = {
   running: "{left} left to use this code.",
   warning: "{left} left. Reset the owner key before then.",
+  unknown: "The time left to use this code isn’t known.",
 } as const;
 
 export const SPENT_RESET_CODE = {

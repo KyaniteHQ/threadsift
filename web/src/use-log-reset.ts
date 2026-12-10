@@ -1,38 +1,29 @@
-import { useCallback, useContext, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
-import { resetOwnerKey, writeResetCode } from "./access-api.ts";
+import { resetWithLogCode, writeResetCode } from "./access-api.ts";
 import type { ResetCodeAttempt } from "./access-api.ts";
-import { CODE_TIME } from "./access-text.ts";
-import { FieldVoiceContext } from "./field-voice-context.ts";
-import { rememberWrittenResetCode, writtenResetCode } from "./reset-code-memory.ts";
-import { logFailureText, logStatusText } from "./reset-messages.ts";
+import { UNKNOWN_DEADLINE, deadlineIn } from "./clock-deadline.ts";
+import type { Deadline } from "./clock-deadline.ts";
+import { rememberWrittenResetCode, writtenResetCodeAt } from "./reset-code-memory.ts";
+import { logFailureText } from "./reset-messages.ts";
 import type { LogStatus } from "./reset-messages.ts";
 import { LIBRARY_PATH } from "./routing.ts";
-import { timeLeftText } from "./use-countdown.ts";
 import { useField, useGuard, useSubmit } from "./use-form.ts";
 import { useTicket } from "./use-ticket.ts";
 
 function earlierWrite(): LogStatus | null {
-  const kept = writtenResetCode(Date.now());
+  const issuedAt = writtenResetCodeAt();
 
-  return kept === null ? null : { kind: "history", ...kept };
+  return issuedAt === null ? null : { kind: "history", issuedAt, deadline: UNKNOWN_DEADLINE };
 }
 
 function statusOf(result: Readonly<Extract<ResetCodeAttempt, { kind: "ok" }>>): LogStatus {
-  const { issuedAt, useWithinMs, nextAt } = result;
+  if (result.issuedAt === null) return { kind: "spent", nextAt: result.nextAt };
 
-  if (issuedAt === null || useWithinMs === null) return { kind: "spent", nextAt };
+  const { written, issuedAt, useWithinMs } = result;
+  if (written) rememberWrittenResetCode(issuedAt);
 
-  const useBy = Date.now() + useWithinMs;
-  if (result.written) rememberWrittenResetCode({ issuedAt, useBy });
-
-  return { kind: result.written ? "written" : "recent", issuedAt, useBy };
-}
-
-function spokenStatus(status: Readonly<LogStatus>): string {
-  const written = logStatusText(status);
-
-  return status.kind === "spent" ? written : `${written} ${timeLeftText(status.useBy, CODE_TIME)}`;
+  return { kind: written ? "written" : "recent", issuedAt, deadline: deadlineIn(useWithinMs) };
 }
 
 export interface LogWrite {
@@ -44,7 +35,6 @@ export interface LogWrite {
 }
 
 export function useLogWrite(): LogWrite {
-  const announce = useContext(FieldVoiceContext)?.announce;
   const ticket = useTicket();
   const [status, setStatus] = useState<LogStatus | null>(earlierWrite);
   const [failed, setFailed] = useState(false);
@@ -63,11 +53,9 @@ export function useLogWrite(): LogWrite {
         return;
       }
 
-      const next = statusOf(result);
-      setStatus(next);
-      announce?.(spokenStatus(next));
+      setStatus(statusOf(result));
     });
-  }, [announce, guard, ticket]);
+  }, [guard, ticket]);
 
   const restart = useCallback(() => {
     setStatus(null);
@@ -79,7 +67,7 @@ export function useLogWrite(): LogWrite {
 
 export interface IssuedReset {
   readonly ownerKey: string;
-  readonly activateBy: number | null;
+  readonly deadline: Deadline | null;
   readonly revokeTokens: boolean;
 }
 
@@ -92,13 +80,15 @@ export function useLogSubmit(issued: (reset: IssuedReset) => void) {
     const signal = ticket.take();
     code.fail(null);
     const revokeTokens = revokeBox.current?.checked === true;
-    const result = await resetOwnerKey(code.value.trim(), revokeTokens, signal);
+    const result = await resetWithLogCode(code.value.trim(), revokeTokens, signal);
 
     if (signal.aborted) return;
 
     if (result.kind === "ok") {
       code.clear();
-      issued({ ownerKey: result.ownerKey, activateBy: result.activateBy, revokeTokens });
+      const { ownerKey, activateWithinMs } = result;
+      const deadline = activateWithinMs === null ? null : deadlineIn(activateWithinMs);
+      issued({ ownerKey, deadline, revokeTokens });
     } else if (result.kind === "no-owner") {
       window.location.replace(LIBRARY_PATH);
     } else {

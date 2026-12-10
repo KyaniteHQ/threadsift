@@ -2,8 +2,9 @@ import { useId, useRef } from "react";
 
 import { OWNER_KEY, RESET } from "./access-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
+import type { Deadline } from "./clock-deadline.ts";
 import { CopyableSecret } from "./CopyableSecret.tsx";
-import { ActivationEnded, CountdownLine } from "./Countdown.tsx";
+import { CountdownLine, KeyNotActivated } from "./Countdown.tsx";
 import { UsernameHint } from "./OwnerKeyField.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
@@ -46,7 +47,7 @@ function ShownKey({ value }: Readonly<{ value: string }>) {
 }
 
 export interface KeyExpiry {
-  readonly activateBy: number;
+  readonly deadline: Deadline;
   readonly restart: () => void;
 }
 
@@ -76,15 +77,13 @@ export function OwnerKeyReveal({
   const timeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useFocusOnMount(heading);
-  const { busy, blocked, onSubmit, error, waiting, countdown, ranOut } = useKeyActivation({
-    value,
-    done,
-    patient,
-    activateBy: expiry?.activateBy ?? null,
-  });
+  const activation = useKeyActivation(value, done, patient, expiry?.deadline ?? null);
+  const { busy, blocked, onSubmit, error, waiting, countdown, ending } = activation;
 
-  if (expiry !== undefined && ranOut) {
-    return <ActivationEnded heading={Heading} className={className} restart={expiry.restart} />;
+  if (expiry !== undefined && ending !== null) {
+    const shown = { heading: Heading, className, reason: ending, restart: expiry.restart };
+
+    return <KeyNotActivated {...shown} />;
   }
 
   return (

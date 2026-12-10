@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
 import {
   CreatedTokenResponseSchema,
+  OwnerKeyResponseSchema,
   ResetCodeWrittenResponseSchema,
   ResetKeyResponseSchema,
   SessionStateSchema,
@@ -20,9 +21,7 @@ export type Session = z.infer<typeof SessionStateSchema>;
 
 type Refusal = { readonly kind: RefusalCode | "failed" };
 
-export type KeyAttempt =
-  | { readonly kind: "ok"; readonly ownerKey: string; readonly activateBy: number | null }
-  | Refusal;
+export type KeyAttempt = { readonly kind: "ok"; readonly ownerKey: string } | Refusal;
 
 type SessionAttempt = { readonly kind: "ok" } | Refusal;
 
@@ -53,10 +52,16 @@ async function postAccess<Result>(
 }
 
 async function issuedKey(response: Response) {
-  const { ownerKey, activateWithinMs } = ResetKeyResponseSchema.parse(await response.json());
-  const activateBy = activateWithinMs === undefined ? null : Date.now() + activateWithinMs;
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await response.json());
 
-  return { kind: "ok", ownerKey, activateBy } as const;
+  return { kind: "ok", ownerKey } as const;
+}
+
+async function issuedResetKey(response: Response) {
+  const body = ResetKeyResponseSchema.parse(await response.json());
+  const activateWithinMs = "activateWithinMs" in body ? body.activateWithinMs : null;
+
+  return { kind: "ok", ownerKey: body.ownerKey, activateWithinMs } as const;
 }
 
 export function fetchSession(signal: AbortSignal): Promise<Session> {
@@ -83,13 +88,14 @@ export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
   return postAccess("/api/owner-key", { currentKey }, issuedKey, true);
 }
 
-export function resetOwnerKey(
-  code: string,
-  revokeTokens: boolean,
-  signal: AbortSignal,
-): Promise<KeyAttempt> {
-  return postAccess("/api/owner-key/reset", { code, revokeTokens }, issuedKey, false, signal);
+function postReset<Result>(accepted: (response: Response) => Promise<Result>) {
+  return (code: string, revokeTokens: boolean, signal: AbortSignal) =>
+    postAccess("/api/owner-key/reset", { code, revokeTokens }, accepted, false, signal);
 }
+
+export const resetOwnerKey = postReset(issuedKey);
+
+export const resetWithLogCode = postReset(issuedResetKey);
 
 export type ResetCodeAttempt =
   | ({ readonly kind: "ok" } & z.infer<typeof ResetCodeWrittenResponseSchema>)

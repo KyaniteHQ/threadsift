@@ -10,7 +10,6 @@ import {
   sendSession,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
-import { codeTimeLeftMs } from "../core/log-recovery.ts";
 import type { LogRecovery } from "../core/log-recovery.ts";
 import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../core/owner-keys.ts";
 import type { IssuedKey } from "../core/owner-keys.ts";
@@ -49,11 +48,8 @@ import {
   writeResetCodeRoute,
 } from "./access-contract.ts";
 
-function issuedKey(c: Context, { ownerKey, activateWithinMs }: IssuedKey) {
-  return c.json(
-    activateWithinMs === undefined ? { ownerKey } : { ownerKey, activateWithinMs },
-    200,
-  );
+function issuedKey(c: Context, { ownerKey }: IssuedKey) {
+  return c.json({ ownerKey }, 200);
 }
 
 async function signedInSession(ports: Ports) {
@@ -142,32 +138,30 @@ function registerOwnerKeyRoutes(
   app.openapi(resetOwnerKeyRoute, async (c) => {
     const { code, revokeTokens } = c.req.valid("json");
     const result = await resetOwnerKey(ports, code, revokeTokens ?? false, recovery);
-    return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
+    if (result.kind === "refused") return c.json(result.body, result.status);
+
+    return result.kind === "issued"
+      ? issuedKey(c, result)
+      : c.json({ ownerKey: result.ownerKey, activateWithinMs: result.activateWithinMs }, 200);
   });
 }
 
 function registerResetCodeRoute(app: OpenAPIHono, ports: Ports, recovery: LogRecovery): void {
   app.openapi(writeResetCodeRoute, async (c) => {
-    const now = Date.now();
-    const request = recovery.request(now);
+    const request = recovery.request();
+    const { nextAt } = request;
 
     if (request.kind === "written") {
-      const { issuedAt, nextAt } = request;
-      return c.json(
-        { written: true, issuedAt, nextAt, useWithinMs: codeTimeLeftMs(issuedAt, Date.now()) },
-        200,
-      );
+      const { issuedAt, leftMs } = request;
+      return c.json({ written: true, issuedAt, nextAt, useWithinMs: leftMs }, 200);
     }
 
-    const issuedAt = await newestUnspentLogCode(ports, recovery, now);
+    const code = await newestUnspentLogCode(ports, recovery);
 
     return c.json(
-      {
-        written: false,
-        issuedAt,
-        nextAt: request.nextAt,
-        useWithinMs: issuedAt === null ? null : codeTimeLeftMs(issuedAt, Date.now()),
-      },
+      code === null
+        ? { written: false, issuedAt: null, nextAt, useWithinMs: null }
+        : { written: false, issuedAt: code.issuedAt, nextAt, useWithinMs: code.leftMs },
       200,
     );
   });
