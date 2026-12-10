@@ -11,13 +11,7 @@ import {
 import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 import { type Verification, verificationOf } from "./x-verify-read.ts";
 import { type Progress, progressOf } from "./x-verify-state.ts";
-import {
-  type WithdrawnNote,
-  guarded,
-  reopened,
-  afterRefusedRoot,
-  unreadableWrites,
-} from "./x-verify-store.ts";
+import { type WithdrawnNote, guarded, reopened, unreadableWrites } from "./x-verify-store.ts";
 import { publishableThread } from "./x-verify-thread.ts";
 
 type Ending = Exclude<Progress, { kind: "asking" }> | { readonly kind: "gave-up" };
@@ -117,7 +111,7 @@ export function ended(
     case "refused":
       report("x-verify-refused", { reason: "root" });
 
-      return Promise.resolve({ writes: afterRefusedRoot(ports.db, job, row) });
+      return Promise.resolve(withdrawn(ports, job, row.revision, "x-unconfirmed"));
     case "gave-up":
       report("x-verify-refused", { reason: "unavailable" });
 

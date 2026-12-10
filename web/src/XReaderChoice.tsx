@@ -64,11 +64,7 @@ export function ReaderChoice({
       {spend.today.micros > maxSpendBefore(spend.dayLimitMicros, spend.itemLimitMicros) ? (
         <p className="fld-help">{copy.readsWait}</p>
       ) : null}
-      {view.reader === "auto" ? null : (
-        <p className="fld-help">
-          {view.reader === "x-api" ? copy.apiOnly : READER_HELP[view.reader]}
-        </p>
-      )}
+      {view.reader === "auto" ? null : <p className="fld-help">{READER_HELP[view.reader]}</p>}
     </div>
   );
 }

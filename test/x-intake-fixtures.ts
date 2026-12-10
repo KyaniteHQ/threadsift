@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 
-import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
-import { jobs } from "../src/core/kernel/schema.ts";
 import { botStep } from "../src/features/ai/core/bot-step.ts";
 import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
@@ -49,19 +47,6 @@ export function insertedXItem(instance: Instance, statusId: string): number {
   if (row === undefined) throw new Error("the Item was not stored");
 
   return row.id;
-}
-
-export async function latestFetchJob(instance: Instance, itemId: number) {
-  const [job] = await instance.core.db
-    .select()
-    .from(jobs)
-    .where(and(eq(jobs.itemId, itemId), eq(jobs.kind, "fetch")))
-    .orderBy(desc(jobs.id))
-    .limit(1);
-
-  if (job === undefined) throw new Error("the job was not stored");
-
-  return job;
 }
 
 export async function failedIntake(instance: Instance): Promise<IntakeTask> {

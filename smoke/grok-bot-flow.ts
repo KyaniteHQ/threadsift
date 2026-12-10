@@ -10,12 +10,14 @@ import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
 import { BOT_SETUP_NAME } from "../web/src/text.ts";
 import {
+  atPhoneWidth,
   expectFitsPhone,
+  expectNoSidewaysScroll,
   openInstanceSettings,
   openOwnerMenu,
   shownText,
 } from "./screen-checks.ts";
-import { expectCopy, expectCurrentSection } from "./settings-rail-flow.ts";
+import { expectCommandsFit, expectCopy, expectCurrentSection } from "./settings-rail-flow.ts";
 
 const ADDRESS = "https://api2.cursor.sh/automations/webhook/00000000-0000-4000-8000-000000000000";
 
@@ -107,5 +109,9 @@ async function botSetupFlow(page: Page): Promise<void> {
   const send = page.getByRole("button", { name: BOT_SETUP_TEXT.sendTask, exact: true });
   await expect(send).toHaveAttribute("aria-disabled", "true");
   await expect(send).toHaveAccessibleDescription(GROK_BOT_TEXT.resultNotConfigured);
-  await expectFitsPhone(page);
+  await expectCommandsFit(page);
+  await atPhoneWidth(page, async () => {
+    await expectNoSidewaysScroll(page);
+    await expectCommandsFit(page);
+  });
 }

@@ -9,7 +9,7 @@ export const X_READER_CHOICES = ["auto", X_READER_BOT, X_READER_API] as const;
 
 export type XReaderChoice = (typeof X_READER_CHOICES)[number];
 
-const X_BOT_STATES = ["ready", ...GROK_BOT_UNREADY] as const;
+export const X_BOT_STATES = ["ready", ...GROK_BOT_UNREADY] as const;
 
 export const AUTO_REASONS = ["bot-ready", "api-token-saved", "no-reader"] as const;
 

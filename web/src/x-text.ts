@@ -20,7 +20,8 @@ export const READER_LABELS = {
 
 export const READER_HELP = {
   "grok-bot": "Only Grok Bot reads X links. If it’s unavailable, an X item stays link-only.",
-} as const satisfies Readonly<Record<Exclude<XReaderChoice, "auto" | "x-api">, string>>;
+  "x-api": X_API_TEXT.apiOnly,
+} as const satisfies Readonly<Record<Exclude<XReaderChoice, "auto">, string>>;
 
 export const BOT_STATES = {
   ready: "ready",
@@ -51,7 +52,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "x-unconfirmed":
     "Threadsift couldn’t check this post on X, or the fetched post didn’t match what X shows.",
   "x-answer-refused":
-    "Couldn’t read this X post. The answer was for another post, or a thread that failed Threadsift’s checks.",
+    "Couldn’t read this X post. The Grok Bot’s answer was for another post, or a thread that failed Threadsift’s checks.",
   "x-fewer-replies":
     "Reading this X post again found fewer replies, so Threadsift kept the saved copy.",
   "x-post-absent": "X doesn’t show this post. It may have been deleted or may not exist.",

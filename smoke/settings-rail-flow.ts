@@ -54,7 +54,9 @@ async function expectScopesAndStates(page: Page): Promise<void> {
 
 const copyButton = (box: Locator) => box.getByRole("button", { name: /^(Copy|Copied)$/u });
 
-async function expectCommandsFit(page: Page): Promise<void> {
+export async function expectCommandsFit(page: Page): Promise<void> {
+  await expect(page.locator(".cmd-box").first()).toBeVisible();
+
   const boxes = await page.locator(".cmd-box").all();
 
   await Promise.all(
@@ -220,7 +222,6 @@ export async function railFlow(page: Page): Promise<void> {
   expect(railWidth.box).toBe(pixelsOf(railWidth.token));
 
   await expectScopesAndStates(page);
-  await expectCommandsFit(page);
   await obsidian.click();
   await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeFocused();
   await expectCurrentSection(page, "Obsidian");
@@ -228,7 +229,6 @@ export async function railFlow(page: Page): Promise<void> {
   await atPhoneWidth(page, async () => {
     await jumpMenuOnAPhone(page);
     await jumpMenuClosesWhenTheWindowGrows(page);
-    await expectCommandsFit(page);
   });
   await addressesOpenTheirSection(page);
   await aRailLinkPressedWhileLoading(page);

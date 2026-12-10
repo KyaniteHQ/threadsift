@@ -1,13 +1,23 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
+import { X_API_TOKEN_STATES } from "../../../core/contract/x-api-contract.ts";
 import {
+  AUTO_REASONS,
+  X_BOT_STATES,
+  X_READER_CHOICES,
   XReaderInputSchema,
   XSettingsViewSchema,
 } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, jsonRequest, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import {
+  accessNote,
+  accessRefusals,
+  codeList,
+  jsonBody,
+  jsonRequest,
+} from "../../../http/openapi.ts";
 import { chooseXReader, readXSettings } from "../core/x-settings.ts";
 
 const OWNER = access("owner");
@@ -21,7 +31,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       XSettingsViewSchema,
-      "Which reader the owner chose for X links (`reader`: `auto`, `grok-bot` or `x-api`), the state of the Grok Bot (`bot`: `ready`, `not-configured`, `secret-missing` or `refused`), whether an X API Bearer token is saved (`api`: `none`, `saved` or `unreadable`), and which reader `auto` uses now and why (`auto.reader` and `auto.because`: `bot-ready`, `api-token-saved` or `no-reader`). With `auto`, a ready Grok Bot reads X links, otherwise the X API when its token is saved, otherwise the link stays Link-only. The X API spends the owner's X credit.",
+      `Which reader the owner chose for X links (\`reader\`: ${codeList(X_READER_CHOICES)}), the state of the Grok Bot (\`bot\`: ${codeList(X_BOT_STATES)}), whether an X API Bearer token is saved (\`api\`: ${codeList(X_API_TOKEN_STATES)}), and which reader \`auto\` uses now and why (\`auto.reader\` and \`auto.because\`: ${codeList(AUTO_REASONS)}). With \`auto\`, a ready Grok Bot reads X links, otherwise the X API when its token is saved, otherwise the link stays Link-only. The X API spends the owner's X credit.`,
     ),
   },
 });

@@ -169,7 +169,6 @@ Not verified:
 - Effort, the model lists. The shape of each model list entry is read from the documentation pages and ran only against local servers that follow them. A real list answer per Provider shows whether the parsers read it. Whether an OpenRouter model with `supported_efforts: null` takes every level stays open, and Threadsift offers none for it.
 - Effort, the refusal. The wording of each vendor's 400 for a refused level is unverified, because no real Provider refused a level. The mapping looks for the effort parameter's name in the message, and a refusal worded otherwise ends as `no-json`. Verify sends one level and never reads the model list, so a successful Verify shows no refusal wording.
 - Workers AI binding: a Reddit thread's Kept comments, Verify through the binding, JSON Mode schema failures, capacity (`3040`), the daily allocation (`3036`), `3042`, `3007` and `3008`, timeouts and cancellation, and the deployed version metadata. Which JSON-mode models other than `@cf/meta/llama-3.3-70b-instruct-fp8-fast` return the Digest schema is unknown.
-- `grok` with a real Digest prompt, lease expiry under a slow model, and Preact compat with the app's libraries.
 
 ### Claude Code executor (container, version 2.1.319)
 

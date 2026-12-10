@@ -98,7 +98,7 @@ Every reader keeps the most important replies by the 80/20 rule the owner chose.
 
 ### Quoted posts
 
-- The cap is 5 (`X_QUOTES_MAX`), because each level costs the check against X one oEmbed and one `t.co` request, and the X API reader one more lookup.
+- The cap is 5 (`X_QUOTES_MAX`), because each level costs the check against X one oEmbed and one `t.co` request, and each level past the first costs the X API reader one more lookup.
 - A quoting post's oEmbed paragraph ends with the quote's own `t.co` link, which the stored text does not hold, so the check follows that link to tell which post is quoted. A cut post shows no quote link.
 - The Digest takes the first bytes of the post text up to the AI input cap ([AI tasks and Providers](ai-tasks-and-providers.md#measured-digest-input-budget)), so a long post and thread lose the end of the thread before a quoted post.
 - A refresh whose read lacks a quoted post that the Item held saves the not-saved line in its place. There is no stored count to compare, as there is for replies, so the owner pastes the link again.

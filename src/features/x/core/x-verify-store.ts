@@ -81,14 +81,6 @@ export function unreadableWrites(
   return [withdrawnFetch(db, itemId, "unreadable", xNote), forgotten(db, itemId, revision)];
 }
 
-export function afterRefusedRoot(
-  db: Database,
-  { itemId }: Readonly<{ itemId: number }>,
-  { revision }: Readonly<{ revision: number }>,
-): JobWrites {
-  return unreadableWrites(db, itemId, revision, "x-unconfirmed");
-}
-
 export function guarded(
   db: Database,
   address: Readonly<{ itemId: number; revision: number }>,

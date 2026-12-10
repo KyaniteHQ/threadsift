@@ -79,11 +79,9 @@ The container read X links with the Grok CLI until 2026-12-10. The reader drove 
 
 - On a signed-in Grok Build 2.0.15, grok's own X search tool (`x_search`) answered "X search is not available for this account." The account had no SuperGrok or X Premium+ plan.
 - Grok Build 2.x refuses `--json-schema`: "outputSchema (--json-schema) does not apply to Cursor-managed inference".
-- The only route that read X from grok 2.x was the X API through the account's X connector (`GetDynamicTools` and `CallDynamicTool`). That spends X API credit outside the Instance's X API limits and counter, and the same session ran Shell and `curl` after X text arrived. The X API reader already has its own limits and counter.
+- The only route that read X from grok 2.x was the X API through the account's X connector (`GetDynamicTools` and `CallDynamicTool`). A Grok Build 2.x TUI session of 2026-12-10, read from its transcript and its session database, called the connector's `get_posts_by_id` and `search_posts_all` through `CallDynamicTool` and then ran Shell (`jq`, and `curl` on the post's `t.co` links). That spends X API credit outside the Instance's X API limits and counter. The X API reader already has its own limits and counter.
 
-The owner decided to remove the reader, with no port to 2.x, no fallback, no compatibility branch and no version detection. Migration 0028 narrows the `x_settings.reader` CHECK to `auto`, `grok-bot` and `x-api` and turns a saved `grok-cli` into `auto`. It drops the column `x_verifications.cli_attempts`, which only the CLI path wrote, and sets the wait reason `x-reread` of jobs to none, which is what an ordinary retry stores. It also clears the seven Item notes that named the CLI (`cli-not-installed`, `cli-signed-out`, `cli-not-proven`, `cli-unconfirmed`, `cli-usage-limit`, `cli-unreachable`, `cli-failed`), because the Reader's response schema refuses a note it does not know. Restore accepts only a zip of the same migration ([Export, backup and restore](export-backup-and-restore.md#schema-version)), so an older Export holding `grok-cli` is refused with `other-release` and needs no mapping.
-
-- The fetch job's claim is `FETCH_DEADLINE_MS` (120 s), the longest wait of the readers that remain.
+The owner decided to remove the reader, with no port to 2.x, no fallback, no compatibility branch and no version detection. Migration 0028 narrows the `x_settings.reader` CHECK to `auto`, `grok-bot` and `x-api` and turns a saved `grok-cli` into `auto`. It drops the column `x_verifications.cli_attempts`, of which only the CLI path wrote a value, and sets the wait reason `x-reread` of jobs to none, which is what an ordinary retry stores. It also clears the seven Item notes that named the CLI (`cli-not-installed`, `cli-signed-out`, `cli-not-proven`, `cli-unconfirmed`, `cli-usage-limit`, `cli-unreachable`, `cli-failed`), because the Reader's response schema refuses a note it does not know. No Export holds the reader choice, so the migration alone converts it. Restore accepts only a zip of the same migration ([Export, backup and restore](export-backup-and-restore.md#schema-version)), so an older Export that holds the old Item notes is refused with `other-release` and needs no mapping. The fetch job's deadline is `FETCH_DEADLINE_MS` (120 s) for every reader, and its stored claim adds the job engine's margin, as for every job kind.
 
 ## X developer terms
 
@@ -179,7 +177,7 @@ Local `wrangler dev` does not enforce the 128 MB limit, so each number is the pe
 
 ## X replies kept
 
-The reply cut in [Fetchers](fetchers.md) keeps at least `X_REPLIES_MIN` and at most `X_REPLIES_KEPT_MAX` replies. Both numbers are our choice. For the DeepSeek post (`https://x.com/deepseek_ai/status/2121247896918253875`, 465 replies reported) the 80% likes rule alone kept 6 replies, so the minimum brought in the next ones down to the 20th.
+The reply cut in [Fetchers](fetchers.md) aims at keeping at least `X_REPLIES_MIN` and at most `X_REPLIES_KEPT_MAX` replies, and [Replies kept](fetchers.md#replies-kept) says where the stored count overrides it. Both numbers are our choice. For the DeepSeek post (`https://x.com/deepseek_ai/status/2121247896918253875`, 465 replies reported) the 80% likes rule alone kept 6 replies, so the minimum brought in the next ones down to the 20th.
 
 ## Parse time of a page
 

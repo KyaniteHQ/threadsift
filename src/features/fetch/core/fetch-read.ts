@@ -2,13 +2,14 @@ import type { LinkRoute } from "../../../core/contract/links.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import { SuppliedPageSchema } from "../../../core/contract/supplied-page.ts";
+import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { fetchedWithThread } from "../../reddit/core/reddit-fetch.ts";
 import { holdsNoThread } from "../../thread/core/thread-store.ts";
-import { fetchedByReader, noted, xRouteOf } from "../../x/core/x-reader.ts";
-import type { XRead, XRoute } from "../../x/core/x-reader.ts";
+import { fetchedByXApi } from "../../x/core/x-api-read.ts";
+import { type XRead, type XRoute, noted, xRouteOf } from "../../x/core/x-reader.ts";
 import { fetchedOfRoute, linkRouteOf, suppliedDetails } from "./fetch-link.ts";
 import { pluginPage } from "./plugin-fetch.ts";
 
@@ -57,11 +58,9 @@ async function fetchedByRoute(
   if (route.kind === "reddit") return fetchedWithThread(ports, job, route, deadline);
 
   if (route.kind === "x") {
-    const read = await fetchedByReader(ports, reader, job, deadline);
-
-    return (
-      read ?? noted(await fetchedOfRoute(ports, route, job.address, job.attempts, deadline), reader)
-    );
+    return reader.kind === X_READER_API
+      ? fetchedByXApi(ports, job, reader, deadline)
+      : noted(await fetchedOfRoute(ports, route, job.address, job.attempts, deadline), reader);
   }
 
   return fetchedOfRoute(ports, route, job.address, job.attempts, deadline);
@@ -82,8 +81,9 @@ async function fetchedByLink(
 }
 
 export async function readJob(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<JobRead> {
+  const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
+
   if (job.page !== null) {
-    const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
     const page = SuppliedPageSchema.parse(JSON.parse(job.page));
 
     return {
@@ -96,8 +96,6 @@ export async function readJob(ports: JobPorts, job: Readonly<ClaimedJob>): Promi
   const reader = await xRouteOf(ports, job);
 
   if (reader.kind === X_READER_BOT) return BOT_READ;
-
-  const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
 
   return { kind: "fetched", fetched: await fetchedByLink(ports, job, reader, deadline), deadline };
 }

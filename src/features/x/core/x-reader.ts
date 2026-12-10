@@ -6,7 +6,7 @@ import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { XReaderChoice, XBotState } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "../../media/core/details.ts";
-import { type ApiRead, fetchedByXApi } from "./x-api-read.ts";
+import type { ApiRead } from "./x-api-read.ts";
 import { type XApiSaved, loadXApi, tokenStateOf } from "./x-api-token.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
 import { autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
@@ -108,13 +108,4 @@ export function noted(fetched: Readonly<Fetched>, route: Readonly<XRoute>): Fetc
   if (route.kind !== "none" || route.note === null || fetched.status === "waiting") return fetched;
 
   return { ...fetched, note: route.note };
-}
-
-export function fetchedByReader(
-  ports: Readonly<Pick<Ports, "db" | "secrets" | "config" | "network">>,
-  route: Readonly<XRoute>,
-  job: Readonly<{ itemId: number; address: string; attempts: number }>,
-  deadline: AbortSignal,
-): Promise<XRead> | null {
-  return route.kind === X_READER_API ? fetchedByXApi(ports, job, route, deadline) : null;
 }

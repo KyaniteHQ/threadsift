@@ -40,7 +40,7 @@ describe("the sign-in state read from a finished probe of a CLI", () => {
     assert.deepEqual(
       [
         codexStatus(finished(null, "Not logged in\n")),
-        codexStatus(finished(null, "", "Logged in using ChatGPT\n")),
+        signInFrom(finished(null, "", '{"loggedIn":true}'), () => "signed-in"),
       ],
       ["unknown", "unknown"],
     );

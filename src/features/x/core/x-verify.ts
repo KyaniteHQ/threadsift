@@ -54,18 +54,6 @@ async function answerFor(network: Network, id: string, signal: AbortSignal): Pro
     : UNAVAILABLE;
 }
 
-export async function shownOnX(
-  network: Network,
-  id: string,
-  signal: AbortSignal,
-): Promise<"shown" | "absent" | "unavailable"> {
-  const { kind } = await answerFor(network, id, signal);
-
-  if (kind === "absent") return "absent";
-
-  return kind === "post" ? "shown" : "unavailable";
-}
-
 function isShortLink(href: string): boolean {
   return (
     URL.canParse(href) &&

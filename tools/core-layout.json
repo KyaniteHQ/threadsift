@@ -109,6 +109,7 @@
     "vault": ["vault-failure.ts", "vault-mirror.ts", "vault-paths.ts", "vault-state.ts"],
     "x": [
       "x-api-publish.ts",
+      "x-api-read.ts",
       "x-api-usage.ts",
       "x-check.ts",
       "x-intake-answer.ts",

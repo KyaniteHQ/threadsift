@@ -43,10 +43,23 @@ describe("the X settings report the reader of X links and let the owner choose i
     });
   });
 
-  it("reports the Grok Bot as ready once its settings are saved", async () => {
+  it("lets auto take the X API once a token is saved and the Grok Bot once it is ready", async () => {
+    const saved = await instance.send("PUT", "/api/settings/x-api", {
+      token: "synthetic-bearer-token",
+    });
+
+    assert.equal(saved.status, 200);
+    assert.deepEqual((await instance.read("GET", PATH, XSettingsViewSchema)).auto, {
+      reader: "x-api",
+      because: "api-token-saved",
+    });
+
     await saveBot(instance);
 
-    assert.equal((await instance.read("GET", PATH, XSettingsViewSchema)).bot, "ready");
+    const view = await instance.read("GET", PATH, XSettingsViewSchema);
+
+    assert.equal(view.bot, "ready");
+    assert.deepEqual(view.auto, { reader: "grok-bot", because: "bot-ready" });
   });
 
   it("saves each choice, reads it back, and returns to auto", async () => {
