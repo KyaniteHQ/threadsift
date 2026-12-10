@@ -4,11 +4,11 @@ import { runJob } from "../../core/compose/jobs.ts";
 import { tick, demoTick } from "../../core/compose/tick.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { createApp } from "../../http/app.ts";
-import { isDocumentPath, isServerPath } from "../../http/document-path.ts";
+import { isServerPath } from "../../http/document-path.ts";
 import { failedRequest } from "../../http/refusals.ts";
-import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingVariablesOf, settingsOf } from "../shared/settings.ts";
+import { refusedHost, serveDocument, unindexed } from "./own-answers.ts";
 import { type Env, workerAdapters } from "./ports.ts";
 
 interface JobMessage {
@@ -30,29 +30,14 @@ function build(env: Env): Promise<Ports> {
   return portsOf(settingsOf(settingVariablesOf(env)), workerAdapters(env));
 }
 
-function serveDocument(request: Request, env: Env): Response | Promise<Response> {
-  const { pathname } = new URL(request.url);
-  const readsPage = request.method === "GET" || request.method === "HEAD";
-
-  if (readsPage && isDocumentPath(pathname)) {
-    return env.ASSETS.fetch(new Request(new URL("/", request.url), request));
-  }
-
-  return new Response("404 Not Found", { status: 404 });
-}
-
-function unindexed(response: Response): Response {
-  const answer = new Response(response.body, response);
-
-  for (const [name, value] of Object.entries(NO_INDEX_HEADERS)) answer.headers.set(name, value);
-
-  return answer;
-}
-
 async function answerRequest(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
 
   try {
+    const refusal = refusedHost(request, env);
+
+    if (refusal !== null) return refusal;
+
     return await (isServerPath(pathname)
       ? createApp(await build(env)).fetch(request)
       : serveDocument(request, env));
