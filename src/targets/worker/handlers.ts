@@ -31,10 +31,11 @@ function build(env: Env): Promise<Ports> {
 }
 
 async function answerRequest(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   try {
-    const refusal = refusedHost(request, env);
+    const refusal = refusedHost(request, env, url.host);
 
     if (refusal !== null) return refusal;
 

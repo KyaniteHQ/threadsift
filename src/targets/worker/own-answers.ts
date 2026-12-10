@@ -1,19 +1,37 @@
-import { originPolicyOf, unlistedPart } from "../../features/access/core/own-origin.ts";
+import {
+  type OriginPolicy,
+  originPolicyOf,
+  unlistedPart,
+} from "../../features/access/core/own-origin.ts";
 import { isDocumentPath } from "../../http/document-path.ts";
 import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
 import { publicOriginOf } from "../shared/public-origin.ts";
 import { settingVariablesOf } from "../shared/settings.ts";
 import type { Env } from "./ports.ts";
 
-export function refusedHost(request: Request, env: Env): Response | null {
-  const policy = originPolicyOf(publicOriginOf(settingVariablesOf(env).THREADSIFT_PUBLIC_ORIGIN));
+const POLICIES = new WeakMap<Env, OriginPolicy>();
+
+function policyOf(env: Env): OriginPolicy {
+  const known = POLICIES.get(env);
+
+  if (known !== undefined) return known;
+
+  const created = originPolicyOf(publicOriginOf(settingVariablesOf(env).THREADSIFT_PUBLIC_ORIGIN));
+
+  POLICIES.set(env, created);
+
+  return created;
+}
+
+export function refusedHost(request: Request, env: Env, urlHost: string): Response | null {
+  const policy = policyOf(env);
 
   const other =
     policy.publicOrigin !== null &&
     unlistedPart(policy, {
       origin: undefined,
       fetchSite: undefined,
-      urlHost: new URL(request.url).host,
+      urlHost,
       headerHost: request.headers.get("host") ?? undefined,
     }) === "host";
 
