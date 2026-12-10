@@ -66,6 +66,7 @@ export function enterDatabase(database: string, askedAt: number): void {
 
 export function forgetLibraryEntries(): void {
   try {
+    localStorage.removeItem(ENTERED);
     removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
   } catch {}
 }
@@ -84,6 +85,8 @@ export function readEntry(prefix: StoragePrefix, database: string, id: number): 
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
   try {
+    if (enteredBefore()?.database !== database) return;
+
     localStorage.setItem(keyOf(prefix, database, id), text);
   } catch {}
 }
