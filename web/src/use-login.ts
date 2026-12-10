@@ -1,48 +1,39 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
-import { type Attempt, logIn } from "./access-api.ts";
+import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
+import { logIn } from "./access-api.ts";
 import { LOGIN } from "./access-text.ts";
-import { usePasswordVisibility } from "./PasswordField.tsx";
+import { useOwnerKeyVisibility } from "./OwnerKeyField.tsx";
 import { useField, useSubmit } from "./use-form.ts";
-import { useLock } from "./use-lock.ts";
-import { useOutcome } from "./use-outcome.ts";
+
+const LOGIN_ERRORS: Readonly<Partial<Record<RefusalCode | "failed", string>>> = {
+  "wrong-owner-key": LOGIN.wrong,
+  "owner-key-changed": LOGIN.changed,
+};
 
 export function useLogin(signedIn: () => void) {
-  const password = useField();
-  const lock = useLock();
-  const visibility = usePasswordVisibility();
+  const key = useField();
+  const visibility = useOwnerKeyVisibility();
   const { hide } = visibility;
-  const { fail, clear, value } = password;
-  const { start, dismiss } = lock;
-
-  const failed = useCallback(() => {
-    clear();
-    hide();
-    fail(LOGIN.unreachable);
-  }, [clear, fail, hide]);
-
-  const refuse = useOutcome({ locked: start, failed });
-
-  const settle = useCallback(
-    (result: Attempt) => {
-      if (result.kind === "ok") {
-        signedIn();
-      } else if (result.kind === "wrong-password") {
-        clear();
-        hide();
-        fail(LOGIN.wrong);
-      } else {
-        refuse(result);
-      }
-    },
-    [clear, fail, hide, refuse, signedIn],
-  );
+  const { fail, clear, value } = key;
+  const [resetRequired, setResetRequired] = useState(false);
 
   const run = useCallback(async () => {
-    dismiss();
     fail(null);
-    settle(await logIn(value));
-  }, [dismiss, fail, settle, value]);
+    const result = await logIn(value);
+    if (result.kind === "ok") {
+      signedIn();
+      return;
+    }
 
-  return { password, lock, visibility, ...useSubmit(run, lock.locked) };
+    clear();
+    hide();
+    if (result.kind === "owner-key-required") {
+      setResetRequired(true);
+    } else {
+      fail(LOGIN_ERRORS[result.kind] ?? LOGIN.unreachable);
+    }
+  }, [clear, fail, hide, signedIn, value]);
+
+  return { key, visibility, resetRequired, ...useSubmit(run) };
 }

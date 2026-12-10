@@ -85,11 +85,11 @@ const SessionCookieSchema = z.string().regex(/^[^=;\s]+=[^;\s]+$/u);
 async function ownerCookie(origin: string, setupCode: string): Promise<string> {
   const setup = await answered(`${origin}/api/setup`, "", {
     method: "POST",
-    body: JSON.stringify({ code: setupCode, password: freshSecret() }),
+    body: JSON.stringify({ code: setupCode }),
   });
   const cookie = SessionCookieSchema.safeParse(setup.headers.getSetCookie()[0]?.split(";")[0]);
 
-  if (setup.status !== 204 || !cookie.success)
+  if (setup.status !== 200 || !cookie.success)
     throw new Error(`the owner setup answered ${String(setup.status)}`);
   return cookie.data;
 }

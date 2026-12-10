@@ -19,9 +19,9 @@ import {
   pasteStep,
   relatedOf,
 } from "./live-reads.ts";
-import { savedXThreadThroughIntake } from "./x-live-flow.ts";
+import { savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 
-const PASSWORD = "a live check password of fifteen or more";
+let ownerKey: string | undefined;
 
 const SECOND_ARTICLE_LINK = "https://www.sqlite.org/wal.html";
 
@@ -31,7 +31,7 @@ const CLAUDE_MODEL = "claude-haiku-5-5";
 
 const TARGET = z.enum(["worker", "container"]).parse(process.env["THREADSIFT_TARGET"]);
 
-const SETUP_CODE = z.string().min(16).parse(process.env["SETUP_CODE"]);
+const SETUP_CODE = z.string().parse(process.env["SETUP_CODE"]);
 
 const GITHUB_TOKEN = z.string().optional().parse(process.env["GITHUB_TOKEN"]);
 
@@ -70,13 +70,7 @@ const REPOSITORY = {
 };
 
 async function setUpOwner(request: APIRequestContext): Promise<void> {
-  await test.step("set up the owner", async () => {
-    const created = await request.post("/api/setup", {
-      data: { code: SETUP_CODE, password: PASSWORD },
-    });
-
-    expect(created.status()).toBe(204);
-  });
+  ownerKey = await test.step("set up the owner", () => setUpLiveOwner(request, SETUP_CODE));
 
   await test.step("save the GitHub token so the anonymous rate limit does not apply", async () => {
     if (GITHUB_TOKEN === undefined || GITHUB_TOKEN === "") return;
@@ -230,5 +224,5 @@ if (TARGET === "worker") {
 test("a real public X thread saved through the Grok Bot intake is shown after X confirms its posts", async ({
   request,
 }) => {
-  await savedXThreadThroughIntake(request, { password: PASSWORD, setupCode: SETUP_CODE });
+  await savedXThreadThroughIntake(request, { key: ownerKey, setupCode: SETUP_CODE });
 });

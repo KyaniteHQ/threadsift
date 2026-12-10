@@ -4,21 +4,15 @@ import type { HTTPResponseError } from "hono/types";
 import type { JSONParsed } from "hono/utils/types";
 
 import { NOT_FOUND } from "../core/contract/error-wire.ts";
-import { groupedNumber } from "../core/contract/format.ts";
-import { PASSWORD_MAX, PASSWORD_MIN } from "../core/contract/passwords.ts";
 import { RESTORING_REFUSAL } from "../core/contract/restore-contract.ts";
 import { logFailure } from "../core/kernel/failure-log.ts";
-import type { LockedOut, RefusalName, Refused } from "../features/access/core/access-refusal.ts";
+import type { RefusalName, Refused } from "../features/access/core/access-refusal.ts";
 import type { AdmissionRefusal, Refusal } from "../features/paste/core/paste-refusal.ts";
 import { challengeOf } from "./bearer.ts";
-
-type AccessRefusal = Refused<RefusalName> | LockedOut;
 
 export const INTERNAL_ERROR = "Internal error";
 
 const METHOD_NOT_ALLOWED = "Method not allowed";
-
-export const PASSWORD_RULE = `The password is shorter than ${PASSWORD_MIN} or longer than ${groupedNumber(PASSWORD_MAX)} characters.`;
 
 export function notFound(c: Context) {
   return c.json({ error: NOT_FOUND }, 404);
@@ -61,9 +55,7 @@ export function failedRequest(path: string, cause: unknown): Response {
   return Response.json({ error: INTERNAL_ERROR }, { status: 500 });
 }
 
-export function turnedAway(c: Context, refusal: Readonly<AccessRefusal>): Response {
-  if ("retryAfter" in refusal) c.header("Retry-After", String(refusal.retryAfter));
-
+export function turnedAway<Name extends RefusalName>(c: Context, refusal: Readonly<Refused<Name>>) {
   return c.json(refusal.body, refusal.status);
 }
 

@@ -341,9 +341,9 @@ The 80 ms budget is 8% of Cloudflare's 1,000 ms limit and more than twice the hi
 
 The current guard rejects the baseline. Copy `tools/check-worker-build.ts` into a checkout of `81fff151`, build its assets with `pnpm run build`, and run `node tools/check-worker-build.ts` there. On 2026-12-10 it exited 1 with a median of 406 ms against the 80 ms budget.
 
-## CPU of a login and a fetch job
+## CPU of a fetch job
 
-Measured on a throwaway pull request copy of the Worker (2026-11-07). A login with scrypt at N=2^15, r=8, p=3 and `maxmem` of 64 MiB used 198 to 211 ms of CPU and 531 to 905 ms of wall time. A fetch job on four pages used 36 to 4,457 ms of CPU. The spread within a page was as large as the spread between pages, so the figures do not isolate Defuddle's share. The largest total is 1.5 % of the Worker's `limits.cpu_ms`.
+Measured on a throwaway pull request copy of the Worker (2026-11-07). A fetch job on four pages used 36 to 4,457 ms of CPU. The spread within a page was as large as the spread between pages, so the figures do not isolate Defuddle's share. The largest total is 1.5 % of the Worker's `limits.cpu_ms`.
 
 ## Aborted list reads
 

@@ -183,6 +183,13 @@
       "when": 1796568356761,
       "tag": "0025_reading_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796871597106,
+      "tag": "0026_owner_key",
+      "breakpoints": true
     }
   ]
 }

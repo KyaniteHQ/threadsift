@@ -3,15 +3,15 @@ import { createRoute } from "@hono/zod-openapi";
 import {
   CallerScopesResponseSchema,
   ChangeBudgetRequestSchema,
-  ChangePasswordRequestSchema,
+  ChangeOwnerKeyRequestSchema,
   CreateTokenRequestSchema,
   CreatedTokenResponseSchema,
   LoginRequestSchema,
-  ResetPasswordRequestSchema,
+  OwnerKeyResponseSchema,
+  ResetOwnerKeyRequestSchema,
   RevokeTokensRequestSchema,
   SessionStateSchema,
   SetupCodeRequestSchema,
-  SetupRequestSchema,
   TokenListResponseSchema,
   TokenSummaryResponseSchema,
 } from "../../../core/contract/access-wire.ts";
@@ -30,7 +30,6 @@ import {
   jsonRequest,
   noContent,
 } from "../../../http/openapi.ts";
-import { PASSWORD_RULE } from "../../../http/refusals.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 
 const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
@@ -39,12 +38,9 @@ const OWNER = access("owner");
 
 const READER = access("read");
 
-const TOO_MANY = errorBody("Too many wrong tries; `Retry-After` gives the seconds to wait.");
-
 const SETUP_ERRORS = {
   403: errorBody("The setup code is wrong; `code` is `wrong-setup-code`."),
   409: errorBody("An owner exists already."),
-  429: TOO_MANY,
   503: errorBody("The Instance has no usable setup code; `code` says why."),
 };
 
@@ -55,7 +51,7 @@ export const sessionRoute = createRoute({
   responses: {
     200: jsonBody(
       SessionStateSchema,
-      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\`, or \`signed-in\` with \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
+      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`needsOwnerKey\` indicating that the operator must reset the owner key, or \`signed-in\` with \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
     ),
   },
 });
@@ -71,15 +67,11 @@ export const setupCodeRoute = createRoute({
 export const setupRoute = createRoute({
   method: "post",
   path: "/api/setup",
-  middleware: access("anyone"),
-  request: { body: jsonRequest(SetupRequestSchema) },
+  middleware: access("anyone", { cache: "no-store" }),
+  request: { body: jsonRequest(SetupCodeRequestSchema) },
   responses: {
-    204: noContent("The owner exists and the response sets the session cookie."),
-    400: errorBody(PASSWORD_RULE),
+    200: jsonBody(OwnerKeyResponseSchema, "The generated owner key. Sets the session cookie."),
     ...SETUP_ERRORS,
-    409: errorBody(
-      "An owner exists already, or the password changed while the call ran and no session started; `code` says which.",
-    ),
   },
 });
 
@@ -89,51 +81,46 @@ export const loginRoute = createRoute({
   middleware: access("anyone"),
   request: { body: jsonRequest(LoginRequestSchema) },
   responses: {
-    204: noContent("The password is right and the response sets the session cookie."),
-    403: errorBody("The password is wrong; `code` is `wrong-password`."),
-    409: errorBody("The password changed while this call ran, so nothing was done."),
-    429: TOO_MANY,
+    204: noContent("The owner key is right and the response sets the session cookie."),
+    403: errorBody("The owner key is wrong or an operator reset is required. The code says which."),
+    409: errorBody("The owner key changed while this call ran."),
   },
 });
 
-export const changePasswordRoute = createRoute({
+const KEY_OWNER = access("owner", { cache: "no-store" });
+
+export const changeOwnerKeyRoute = createRoute({
   method: "post",
-  path: "/api/password",
-  middleware: OWNER,
-  description: accessNote(OWNER),
-  request: { body: jsonRequest(ChangePasswordRequestSchema) },
+  path: "/api/owner-key",
+  middleware: KEY_OWNER,
+  description: accessNote(KEY_OWNER),
+  request: { body: jsonRequest(ChangeOwnerKeyRequestSchema) },
   responses: {
-    ...accessRefusals(OWNER),
-    204: noContent(
-      "The password is changed, every session ended and the response sets this caller a new session cookie. Agent tokens keep working.",
+    ...accessRefusals(KEY_OWNER),
+    200: jsonBody(
+      OwnerKeyResponseSchema,
+      "The new owner key. Ends existing sessions and sets a new session cookie.",
     ),
-    400: errorBody(PASSWORD_RULE),
-    403: errorBody(
-      "The current password is wrong and `code` is `wrong-current-password`, or an agent token was sent and the answer has no `code`.",
-    ),
-    409: errorBody(
-      "The password or this session changed while the call ran, so nothing was changed.",
-    ),
-    429: TOO_MANY,
+    403: errorBody("The owner key proof failed, or the caller used an agent token."),
+    409: errorBody("The owner key or this session changed while the call ran."),
   },
 });
 
-export const resetPasswordRoute = createRoute({
+export const resetOwnerKeyRoute = createRoute({
   method: "post",
-  path: "/api/password/reset",
-  middleware: access("anyone"),
-  request: { body: jsonRequest(ResetPasswordRequestSchema) },
+  path: "/api/owner-key/reset",
+  middleware: access("anyone", { cache: "no-store" }),
+  request: { body: jsonRequest(ResetOwnerKeyRequestSchema) },
   responses: {
-    204: noContent(
-      "The password is set, the code is spent and every session ended. The response sets no cookie. Agent tokens keep working unless `revokeTokens` is true.",
+    200: jsonBody(
+      OwnerKeyResponseSchema,
+      "The new owner key. Spends the reset code, ends existing sessions and sets a new session cookie.",
     ),
-    400: errorBody(PASSWORD_RULE),
-    403: errorBody("The reset code is wrong; `code` is `wrong-reset-code`."),
+    403: errorBody("The reset code is wrong."),
     409: errorBody(
-      "The code was used already, the Instance has no owner, or the password changed while the call ran; `code` says which.",
+      "The code was used already, the Instance has no owner, or the owner key changed.",
     ),
-    429: TOO_MANY,
-    503: errorBody("The Instance has no usable reset code; `code` says why."),
+    503: errorBody("The Instance has no usable reset code. The code says why."),
   },
 });
 

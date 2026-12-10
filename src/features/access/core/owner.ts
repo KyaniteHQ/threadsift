@@ -1,62 +1,78 @@
 import { eq, sql } from "drizzle-orm";
 
-import type { SetupCodeStatus } from "../../../core/contract/access-contract.ts";
-import { hashPassword, passwordLength, passwordMatches } from "../../../core/contract/passwords.ts";
 import {
+  OWNER_KEY_PATTERN,
+  OWNER_KEY_PREFIX,
+  type SetupCodeStatus,
+} from "../../../core/contract/access-contract.ts";
+import type { Crypto } from "../../../core/contract/crypto.ts";
+import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
+import {
+  RESET_CODE_MIN,
   SETUP_CODE_MIN,
   checkConfiguredCode,
   codeProof,
 } from "../../../core/contract/setup-code.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedBatch } from "../../../core/kernel/guards.ts";
+import {
+  answeringRefusal,
+  guardHolds,
+  guardedBatch,
+  insertGuard,
+} from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   UninitializedDatabase,
   databaseIdentity,
   items,
   owner,
+  spentResetCodes,
 } from "../../../core/kernel/schema.ts";
-import { type LockedOut, type Refused, badPassword, refused } from "./access-refusal.ts";
-import { type StartedSession, prepareSession, sessionWrites } from "./sessions.ts";
-import { type Attempt, settleAttempt } from "./throttle.ts";
+import { type Refused, refused } from "./access-refusal.ts";
+import { type StartedSession, prepareSession, sessionIsLive, sessionWrites } from "./sessions.ts";
+import { revokeAllTokens } from "./tokens.ts";
 
-type SetupRefusal =
-  | Refused<"owner-exists" | "setup-missing" | "setup-short" | "wrong-setup-code">
-  | LockedOut;
+const OWNER_KEY_BYTES = 32;
 
-type SetupResult =
-  | { readonly kind: "created"; readonly session: StartedSession }
-  | SetupRefusal
-  | ReturnType<typeof badPassword>
-  | Refused<"password-changed">;
+type SetupRefusal = Refused<"owner-exists" | "setup-missing" | "setup-short" | "wrong-setup-code">;
 
-type LoginResult =
-  | { readonly kind: "signed-in"; readonly session: StartedSession }
-  | Refused<"wrong-password" | "password-changed">
-  | LockedOut;
+export type IssuedKey = {
+  readonly kind: "issued";
+  readonly ownerKey: string;
+  readonly session: StartedSession;
+};
 
-export async function passwordHashOf(db: Database): Promise<string | undefined> {
-  const [row] = await db.select({ hash: owner.passwordHash }).from(owner).limit(1);
+function issueOwnerKey(crypto: Crypto) {
+  const ownerKey = OWNER_KEY_PREFIX + randomSecret(crypto, OWNER_KEY_BYTES);
 
-  return row?.hash;
+  return { ownerKey, keyDigest: digestOf(crypto, ownerKey), session: prepareSession(crypto) };
 }
 
-export function passwordHashIs(hash: string) {
-  return sql`exists (select 1 from ${owner} where ${owner.id} = 1 and ${owner.passwordHash} = ${hash})`;
+async function keyDigestOf(db: Database): Promise<string | null | undefined> {
+  const [row] = await db.select({ digest: owner.keyDigest }).from(owner).limit(1);
+
+  return row?.digest;
 }
 
-export async function hasOwner(db: Database): Promise<boolean> {
-  return (await passwordHashOf(db)) !== undefined;
+function keyDigestIs(digest: string | null) {
+  return sql`exists (select 1 from ${owner} where ${owner.id} = 1 and ${owner.keyDigest} is ${digest})`;
+}
+
+export function hasOwner(db: Database): Promise<boolean> {
+  return guardHolds(db, sql`exists (select 1 from ${owner})`);
 }
 
 export async function anonymousState(
   ports: Ports,
 ): Promise<
-  { readonly state: "signed-out" } | { readonly state: "setup"; readonly code: SetupCodeStatus }
+  | { readonly state: "signed-out"; readonly needsOwnerKey: boolean }
+  | { readonly state: "setup"; readonly code: SetupCodeStatus }
 > {
-  return (await hasOwner(ports.db))
-    ? { state: "signed-out" }
-    : { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status };
+  const digest = await keyDigestOf(ports.db);
+
+  return digest === undefined
+    ? { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status }
+    : { state: "signed-out", needsOwnerKey: digest === null };
 }
 
 export async function librarySession<State extends "signed-in" | "demo">(
@@ -77,103 +93,142 @@ export async function librarySession<State extends "signed-in" | "demo">(
 }
 
 export async function checkSetupCode(ports: Ports, code: string): Promise<SetupRefusal | null> {
-  if (await hasOwner(ports.db)) {
-    return refused("owner-exists");
-  }
+  if (await hasOwner(ports.db)) return refused("owner-exists");
 
   const configured = checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN);
 
-  if (configured.status !== "set") {
-    return refused(`setup-${configured.status}`);
-  }
+  if (configured.status !== "set") return refused(`setup-${configured.status}`);
 
-  const outcome = await settleAttempt(
-    ports.db,
-    "setup",
-    () => codeProof(ports.crypto, code, configured.code),
-    "wrong-setup-code",
-  );
-
-  return outcome.kind === "ok" ? null : outcome;
+  return codeProof(ports.crypto, code, configured.code) ? null : refused("wrong-setup-code");
 }
 
-async function startedWhile(ports: Ports, passwordHash: string): Promise<StartedSession | null> {
-  const session = prepareSession(ports.crypto);
-
-  const committed = await guardedBatch(
-    ports.db,
-    passwordHashIs(passwordHash),
-    sessionWrites(ports.db, session),
-  );
-
-  return committed ? session : null;
-}
-
-export async function setUpOwner(
-  ports: Ports,
-  code: string,
-  password: string,
-): Promise<SetupResult> {
+export async function setUpOwner(ports: Ports, code: string): Promise<IssuedKey | SetupRefusal> {
   const block = await checkSetupCode(ports, code);
 
-  if (block !== null) {
-    return block;
-  }
+  if (block !== null) return block;
 
-  const length = passwordLength(password);
+  const { db, crypto } = ports;
+  const { ownerKey, keyDigest, session } = issueOwnerKey(crypto);
+  const created = await guardedBatch(db, sql`not exists (select 1 from ${owner})`, [
+    db.insert(owner).values({ id: 1, keyDigest, createdAt: Date.now() }),
+    ...sessionWrites(db, session),
+  ]);
 
-  if (length !== "ok") {
-    return badPassword(length);
-  }
-
-  const passwordHash = await hashPassword(ports.crypto, password);
-
-  const created = await ports.db
-    .insert(owner)
-    .values({ id: 1, passwordHash, createdAt: Date.now() })
-    .onConflictDoNothing()
-    .returning({ id: owner.id });
-
-  if (created.length === 0) {
-    return refused("owner-exists");
-  }
-
-  const session = await startedWhile(ports, passwordHash);
-
-  return session === null ? refused("password-changed") : { kind: "created", session };
+  return created ? { kind: "issued", ownerKey, session } : refused("owner-exists");
 }
 
-export function verifyOwnerPassword<Wrong extends "wrong-password" | "wrong-current-password">(
+async function verifyOwnerKey<Wrong extends "wrong-owner-key" | "wrong-current-key">(
   ports: Ports,
-  password: string,
+  submitted: string,
   wrong: Wrong,
-): Promise<Attempt<string, Wrong>> {
-  return settleAttempt(
-    ports.db,
-    "login",
-    async () => {
-      const stored = await passwordHashOf(ports.db);
+): Promise<
+  { readonly kind: "verified"; readonly digest: string } | Refused<Wrong | "owner-key-required">
+> {
+  const stored = await keyDigestOf(ports.db);
+  if (stored === null) return refused("owner-key-required");
 
-      return stored !== undefined && (await passwordMatches(ports.crypto, password, stored))
-        ? stored
-        : null;
-    },
-    wrong,
+  const key = submitted.trim();
+
+  return stored !== undefined &&
+    OWNER_KEY_PATTERN.test(key) &&
+    ports.crypto.equal(ports.crypto.sha256(key), Uint8Array.fromHex(stored))
+    ? { kind: "verified", digest: stored }
+    : refused(wrong);
+}
+
+export async function login(
+  ports: Ports,
+  key: string,
+): Promise<
+  | { readonly kind: "signed-in"; readonly session: StartedSession }
+  | Refused<"wrong-owner-key" | "owner-key-required" | "owner-key-changed">
+> {
+  const verified = await verifyOwnerKey(ports, key, "wrong-owner-key");
+
+  if (verified.kind === "refused") return verified;
+
+  const { db, crypto } = ports;
+  const session = prepareSession(crypto);
+  const started = await guardedBatch(db, keyDigestIs(verified.digest), sessionWrites(db, session));
+
+  return started ? { kind: "signed-in", session } : refused("owner-key-changed");
+}
+
+function replacementWrites(
+  db: Database,
+  digest: string,
+  session: ReturnType<typeof prepareSession>,
+) {
+  return [
+    db.update(owner).set({ keyDigest: digest }).where(eq(owner.id, 1)),
+    ...sessionWrites(db, session, "replace"),
+  ] as const;
+}
+
+export async function changeOwnerKey(
+  ports: Ports,
+  sessionId: string,
+  currentKey: string,
+): Promise<IssuedKey | Refused<"wrong-current-key" | "owner-key-required" | "owner-key-changed">> {
+  const verified = await verifyOwnerKey(ports, currentKey, "wrong-current-key");
+
+  if (verified.kind === "refused") return verified;
+
+  const { db, crypto } = ports;
+  const { ownerKey, keyDigest, session } = issueOwnerKey(crypto);
+  const committed = await guardedBatch(
+    db,
+    sql`${keyDigestIs(verified.digest)} and ${sessionIsLive(crypto, sessionId)}`,
+    replacementWrites(db, keyDigest, session),
   );
+
+  return committed ? { kind: "issued", ownerKey, session } : refused("owner-key-changed");
 }
 
-export async function login(ports: Ports, password: string): Promise<LoginResult> {
-  const verified = await verifyOwnerPassword(ports, password, "wrong-password");
+export async function resetOwnerKey(
+  ports: Ports,
+  code: string,
+  revokeTokens: boolean,
+): Promise<
+  | IssuedKey
+  | Refused<
+      | "no-owner"
+      | "reset-missing"
+      | "reset-short"
+      | "wrong-reset-code"
+      | "reset-used"
+      | "owner-key-changed"
+    >
+> {
+  const { db, crypto } = ports;
+  const observed = await keyDigestOf(db);
 
-  if (verified.kind !== "ok") {
-    return verified;
-  }
+  if (observed === undefined) return refused("no-owner");
 
-  const session = await startedWhile(ports, verified.proof);
+  const configured = checkConfiguredCode(ports.config.resetCode, RESET_CODE_MIN);
 
-  return session === null ? refused("password-changed") : { kind: "signed-in", session };
-}
+  if (configured.status !== "set") return refused(`reset-${configured.status}`);
+  if (!codeProof(crypto, code, configured.code)) return refused("wrong-reset-code");
 
-export function setPasswordHash(db: Database, passwordHash: string) {
-  return db.update(owner).set({ passwordHash }).where(eq(owner.id, 1));
+  const digest = digestOf(crypto, configured.code);
+  const { ownerKey, keyDigest, session } = issueOwnerKey(crypto);
+  const committed = await answeringRefusal(
+    "outcome",
+    () =>
+      guardedBatch(
+        db,
+        sql`not exists (select 1 from ${spentResetCodes} where ${spentResetCodes.digest} = ${digest})`,
+        [
+          insertGuard(db, keyDigestIs(observed), "outcome"),
+          db.insert(spentResetCodes).values({ digest, spentAt: Date.now() }),
+          ...replacementWrites(db, keyDigest, session),
+          ...(revokeTokens ? [revokeAllTokens(db)] : []),
+        ],
+      ),
+    null,
+  );
+
+  if (committed === null) return refused("owner-key-changed");
+
+  return committed ? { kind: "issued", ownerKey, session } : refused("reset-used");
 }

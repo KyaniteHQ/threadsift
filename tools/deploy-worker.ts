@@ -47,8 +47,8 @@ function unusableSecrets(secrets: Readonly<z.infer<typeof SecretsSchema>>): read
     ...(checkConfiguredCode(set.SETUP_CODE, SETUP_CODE_MIN).status === "short"
       ? [`SETUP_CODE must be at least ${SETUP_CODE_MIN} characters`]
       : []),
-    ...(checkConfiguredCode(set.PASSWORD_RESET_CODE, RESET_CODE_MIN).status === "short"
-      ? [`PASSWORD_RESET_CODE must be at least ${RESET_CODE_MIN} characters`]
+    ...(checkConfiguredCode(set.OWNER_RESET_CODE, RESET_CODE_MIN).status === "short"
+      ? [`OWNER_RESET_CODE must be at least ${RESET_CODE_MIN} characters`]
       : []),
     ...flags.flatMap((name) =>
       set[name] === undefined || FlagSchema.safeParse(set[name]).success

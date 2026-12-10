@@ -111,16 +111,16 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
   };
 }
 
-async function ownerCookie(base: string, code: string, password: string): Promise<string> {
+async function ownerCookie(base: string, code: string): Promise<string> {
   const setup = await fetch(`${base}/api/setup`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
-    body: JSON.stringify({ code, password }),
+    body: JSON.stringify({ code }),
   });
 
   const [first] = setup.headers.getSetCookie();
 
-  if (setup.status !== 204 || first === undefined) {
+  if (setup.status !== 200 || first === undefined) {
     throw new Error(`Setup answered ${String(setup.status)} with no session cookie.`);
   }
 
@@ -173,7 +173,7 @@ export async function startInstance(
   held: Resources,
 ): Promise<Instance> {
   const { base, code } = await startNewInstance(root, scratch, held);
-  const cookie = await ownerCookie(base, code, randomBytes(16).toString("hex"));
+  const cookie = await ownerCookie(base, code);
 
   return { base, cookie, send: (method, path, body) => call(base, cookie, method, path, body) };
 }

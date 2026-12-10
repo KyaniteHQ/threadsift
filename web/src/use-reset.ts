@@ -1,75 +1,44 @@
 import { useCallback, useRef, useState } from "react";
 
-import { type Attempt, type Refusal, resetPassword } from "./access-api.ts";
+import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
+import { resetOwnerKey } from "./access-api.ts";
 import { RESET } from "./access-text.ts";
-import { LENGTH_PROBLEM, checkNewPassword } from "./password-length.ts";
-import { usePasswordVisibility } from "./PasswordField.tsx";
+import { useNavigate } from "./navigate-context.ts";
 import { LIBRARY_PATH } from "./routing.ts";
 import { useField, useFocusOnMount, useSubmit } from "./use-form.ts";
-import { useLock } from "./use-lock.ts";
 
-function codeMessage(result: Readonly<Refusal>): string | null {
-  if (result.kind === "wrong-reset-code") {
-    return RESET.codeWrong;
-  }
+const RESET_ERRORS: Readonly<Partial<Record<RefusalCode | "failed", string>>> = {
+  "wrong-reset-code": RESET.codeWrong,
+  "reset-used": RESET.used,
+  "reset-missing": RESET.missing,
+  "reset-short": RESET.short,
+};
 
-  if (result.kind === "used") {
-    return RESET.used;
-  }
-
-  if (result.kind === "unavailable") {
-    return result.reason === "missing" ? RESET.missing : RESET.short;
-  }
-
-  return null;
-}
-
-export function useReset(done: () => void) {
+export function useReset(signedIn: () => void) {
+  const navigate = useNavigate();
   const revokeBox = useRef<HTMLInputElement>(null);
   const code = useField();
   useFocusOnMount(code.ref);
-  const password = useField();
-  const confirm = useField();
-  const lock = useLock();
-  const visibility = usePasswordVisibility();
-  const [alert, setAlert] = useState<string | null>(null);
-
-  const settle = useCallback(
-    (result: Attempt) => {
-      if (result.kind === "ok") {
-        done();
-      } else if (result.kind === "no-owner") {
-        window.location.replace(LIBRARY_PATH);
-      } else if (result.kind === "locked") {
-        lock.start(result.retryAfter);
-      } else if (result.kind === "password") {
-        password.fail(LENGTH_PROBLEM[result.length]);
-      } else {
-        const message = codeMessage(result);
-
-        if (message === null) setAlert(RESET.failed);
-        else code.fail(message);
-      }
-    },
-    [code, done, lock, password],
-  );
+  const [ownerKey, setOwnerKey] = useState<string | null>(null);
 
   const run = useCallback(async () => {
     code.fail(null);
-    const usable = checkNewPassword(password, confirm);
-    setAlert(null);
-    lock.dismiss();
+    const result = await resetOwnerKey(code.value, revokeBox.current?.checked === true);
 
-    if (usable) {
-      settle(await resetPassword(code.value, password.value, revokeBox.current?.checked === true));
+    if (result.kind === "ok") {
+      code.clear();
+      setOwnerKey(result.ownerKey);
+    } else if (result.kind === "no-owner") {
+      window.location.replace(LIBRARY_PATH);
+    } else {
+      code.fail(RESET_ERRORS[result.kind] ?? RESET.failed);
     }
-  }, [code, confirm, lock, password, settle]);
+  }, [code]);
 
-  return {
-    fields: { revokeBox, code, password, confirm },
-    lock,
-    visibility,
-    alert,
-    ...useSubmit(run, lock.locked),
-  };
+  const done = useCallback(() => {
+    navigate(LIBRARY_PATH);
+    signedIn();
+  }, [navigate, signedIn]);
+
+  return { revokeBox, code, ownerKey, done, ...useSubmit(run) };
 }

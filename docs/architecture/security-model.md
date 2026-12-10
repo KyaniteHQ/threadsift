@@ -5,7 +5,7 @@ This page is the threat model of one Instance on either install target: the asse
 ## What an Instance protects
 
 1. **The library and its Export.** Saved links, post text, comments, images, Highlights, Notes, Digests and the wiki show what the owner reads. An Export holds every library record and file.
-2. **Credentials and the owner's authority.** The owner's password, the session cookie, the setup code and the reset code, agent tokens, task callback credentials, the secrets saved in the database, and the secret key of the Instance, which seals those secrets. On the container, also the sign-in state of the CLIs, which the operator keeps on the host.
+2. **Credentials and the owner's authority.** The owner key, the session cookie, the setup code and the reset code, agent tokens, task callback credentials, the secrets saved in the database, and the secret key of the Instance, which seals those secrets. On the container, also the sign-in state of the CLIs, which the operator keeps on the host.
 3. **The host and its private network.** A fetch that the Instance makes for a pasted link must not reach a service on the host or on its private network.
 4. **Job capacity and the Provider's spend.** Each new Item costs fetch work and one Digest call.
 
@@ -36,14 +36,14 @@ This page is the threat model of one Instance on either install target: the asse
 A security review ranks a finding higher when it touches a critical asset and an attacker in scope reaches it.
 
 - **Critical.** The library and its Export, the credentials and the owner's authority, and the host and its private network. The fourth asset, job capacity and the Provider's spend, is protected but not critical.
-- **Attackers in scope.** An anonymous caller on the network (public reading is intentional in demo mode), a caller who uses a stolen agent token or task callback credential, a caller who holds a stolen owner session or the owner's password, a hostile site, redirect or author of saved content, and a compromised integration. A compromised upstream release pipeline and a hostile or compromised operator are in scope too. The app cannot stop an operator who holds the secrets, the stored data and the host, so a review reports what such an operator or a bad release can do and names the findings that have no fix inside the app.
+- **Attackers in scope.** An anonymous caller on the network (public reading is intentional in demo mode), a caller who uses a stolen agent token or task callback credential, a caller who holds a stolen owner session or the owner key, a hostile site, redirect or author of saved content, and a compromised integration. A compromised upstream release pipeline and a hostile or compromised operator are in scope too. The app cannot stop an operator who holds the secrets, the stored data and the host, so a review reports what such an operator or a bad release can do and names the findings that have no fix inside the app.
 - **Accepted risk.** The owner accepts the limits under [Known limits](#known-limits) and no other risk.
 
 ## Known limits
 
 Other sections record these limits, and the owner accepts each one.
 
-- Anyone who can reach the Instance can lock first-run setup, sign-in or an enabled password reset for up to an hour at a time. The sign-in lock also blocks the signed-in owner from changing the password. See [Throttle](access-owner-login-agent-tokens-mcp.md#throttle) and [operator recovery](../guides/self-hosting.md#clear-a-password-or-setup-lock).
+- An owner key can be phished. Setup, sign-in and reset have no failure lock, so an operator who chooses a guessable code gives up protection against online guessing. [Access](access-owner-login-agent-tokens-mcp.md#owner-login-and-sessions).
 - A plug-in runs without isolation ([Fetchers](fetchers.md#deadline)).
 - A public address that NAT or a floating address routes back to the host stays reachable when no interface visible to the container holds it ([Fetchers](fetchers.md#private-addresses)).
 - The Worker cannot check the address that a public name resolves to, and the local Worker has no name check ([Open items and unverified claims](open-items-and-unverified-claims.md#fetching-links)).

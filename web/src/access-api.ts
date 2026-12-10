@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
 import {
   CreatedTokenResponseSchema,
+  OwnerKeyResponseSchema,
   SessionStateSchema,
   TokenListResponseSchema,
   TokenSummaryResponseSchema,
@@ -10,76 +11,33 @@ import {
 } from "../../src/core/contract/access-wire.ts";
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema } from "../../src/core/contract/error-wire.ts";
-import type { PasswordProblem } from "../../src/core/contract/passwords.ts";
-import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
-import { SECOND_MS, wholeMillisecondsOf } from "../../src/core/contract/time-units.ts";
 import { type JsonBody, call, callOk, del, parsedFrom, patch, post } from "./calls.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 export type Session = z.infer<typeof SessionStateSchema>;
 
-export type Refusal =
-  | { readonly kind: "wrong-setup-code" }
-  | { readonly kind: "wrong-password" }
-  | { readonly kind: "wrong-current-password" }
-  | { readonly kind: "wrong-reset-code" }
-  | { readonly kind: "locked"; readonly retryAfter: number }
-  | { readonly kind: "unavailable"; readonly reason: SetupCodeProblem }
-  | { readonly kind: "owner-exists" }
-  | { readonly kind: "password"; readonly length: PasswordProblem }
-  | { readonly kind: "used" }
-  | { readonly kind: "no-owner" }
-  | { readonly kind: "failed" };
+type Refusal = { readonly kind: RefusalCode | "failed" };
 
-export type Attempt = { readonly kind: "ok" } | Refusal;
+export type KeyAttempt = { readonly kind: "ok"; readonly ownerKey: string } | Refusal;
 
-const DEFAULT_RETRY_SECONDS = 60;
 const NO_CONTENT = 204;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 
-const REFUSALS = {
-  "wrong-setup-code": { kind: "wrong-setup-code" },
-  "wrong-password": { kind: "wrong-password" },
-  "wrong-current-password": { kind: "wrong-current-password" },
-  "wrong-reset-code": { kind: "wrong-reset-code" },
-  "owner-exists": { kind: "owner-exists" },
-  "setup-missing": { kind: "unavailable", reason: "missing" },
-  "setup-short": { kind: "unavailable", reason: "short" },
-  "password-short": { kind: "password", length: "short" },
-  "password-long": { kind: "password", length: "long" },
-  "password-changed": { kind: "failed" },
-  "reset-missing": { kind: "unavailable", reason: "missing" },
-  "reset-short": { kind: "unavailable", reason: "short" },
-  "reset-used": { kind: "used" },
-  "no-owner": { kind: "no-owner" },
-} as const satisfies Record<Exclude<RefusalCode, "locked">, Refusal>;
-
 async function refusalOf(response: Response): Promise<Refusal> {
   const parsed = ErrorResponseSchema.safeParse(await response.json().catch(() => null));
-  const code = parsed.success ? parsed.data.code : undefined;
 
-  if (code === undefined) {
-    return { kind: "failed" };
-  }
-
-  if (code === "locked") {
-    const wait = wholeMillisecondsOf(response.headers.get("retry-after"));
-
-    return {
-      kind: "locked",
-      retryAfter: wait !== null && wait > 0 ? wait / SECOND_MS : DEFAULT_RETRY_SECONDS,
-    };
-  }
-
-  return REFUSALS[code];
+  return { kind: parsed.success ? (parsed.data.code ?? "failed") : "failed" };
 }
 
-async function attempt(path: string, json: JsonBody, signsOut = false): Promise<Attempt> {
+async function issueKey(path: string, json: JsonBody, signsOut: boolean): Promise<KeyAttempt> {
   try {
     const response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json, signsOut });
 
-    return response.status === NO_CONTENT ? { kind: "ok" } : await refusalOf(response);
+    if (!response.ok) return await refusalOf(response);
+
+    const { ownerKey } = OwnerKeyResponseSchema.parse(await response.json());
+    return { kind: "ok", ownerKey };
   } catch {
     return { kind: "failed" };
   }
@@ -89,28 +47,29 @@ export function fetchSession(signal: AbortSignal): Promise<Session> {
   return parsedFrom("GET", "/api/session", SessionStateSchema, { signsOut: false, signal });
 }
 
-export function checkSetupCode(code: string): Promise<Attempt> {
-  return attempt("/api/setup/code", { code });
+export function setUp(code: string): Promise<KeyAttempt> {
+  return issueKey("/api/setup", { code }, false);
 }
 
-export function setUp(code: string, password: string): Promise<Attempt> {
-  return attempt("/api/setup", { code, password });
+export async function logIn(key: string): Promise<{ readonly kind: "ok" } | Refusal> {
+  try {
+    const response = await call(post(DATABASE_WRITE_DEADLINE_MS), "/api/login", {
+      json: { key },
+      signsOut: false,
+    });
+
+    return response.status === NO_CONTENT ? { kind: "ok" } : await refusalOf(response);
+  } catch {
+    return { kind: "failed" };
+  }
 }
 
-export function logIn(password: string): Promise<Attempt> {
-  return attempt("/api/login", { password });
+export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
+  return issueKey("/api/owner-key", { currentKey }, true);
 }
 
-export function changePassword(current: string, password: string): Promise<Attempt> {
-  return attempt("/api/password", { current, password }, true);
-}
-
-export function resetPassword(
-  code: string,
-  password: string,
-  revokeTokens: boolean,
-): Promise<Attempt> {
-  return attempt("/api/password/reset", { code, password, revokeTokens });
+export function resetOwnerKey(code: string, revokeTokens: boolean): Promise<KeyAttempt> {
+  return issueKey("/api/owner-key/reset", { code, revokeTokens }, false);
 }
 
 export async function logOut(): Promise<void> {

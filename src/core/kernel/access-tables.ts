@@ -1,15 +1,11 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-const THROTTLE_KINDS = ["setup", "login", "reset"] as const;
-
-export type ThrottleKind = (typeof THROTTLE_KINDS)[number];
-
 export const owner = sqliteTable(
   "owner",
   {
     id: integer("id").primaryKey(),
-    passwordHash: text("password_hash").notNull(),
+    keyDigest: text("key_digest"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [check("owner_is_one_row", sql`${table.id} = 1`)],
@@ -44,12 +40,6 @@ export const agentTokens = sqliteTable("agent_tokens", {
   lastUsedAt: integer("last_used_at"),
   scopes: text("scopes").notNull(),
   dailyBudget: integer("daily_budget"),
-});
-
-export const throttles = sqliteTable("throttles", {
-  kind: text("kind", { enum: THROTTLE_KINDS }).primaryKey(),
-  failures: integer("failures").notNull(),
-  lockedUntil: integer("locked_until").notNull(),
 });
 
 export const instanceLook = sqliteTable("instance_look", {

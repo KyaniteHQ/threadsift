@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
+import {
+  OwnerKeyResponseSchema,
+  TokenListResponseSchema,
+} from "../src/core/contract/access-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { Instance, type Json, PASSWORD } from "./instance.ts";
+import { Instance, type Json, SETUP_CODE } from "./instance.ts";
 import {
   type AgentToken,
   type Agents,
@@ -15,15 +18,12 @@ import {
 } from "./mcp-client.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
 
-const WRONG_PASSWORD = "not the password of the owner";
-
-const LOGIN_ATTEMPTS_BEFORE_LOCK = 10;
-
 const MALFORMED = ["", "Bearer", "Basic dXNlcjpwYXNz", "Bearer two words"];
 
 describe("/mcp admits only a valid agent token sent in the Authorization header, and checks it on every request", () => {
   let instance: Instance;
   let token: AgentToken;
+  let ownerKey: string;
 
   const status = async (headers: Readonly<Record<string, string>>, url?: string) =>
     (await mcpRequest(instance, url === undefined ? { headers } : { headers, url })).status;
@@ -31,8 +31,10 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
   const cookie = () => ({ cookie: instance.ownerCookie });
 
   before(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
+    instance = await Instance.start({ fresh: true });
+    ({ ownerKey } = await instance.read("POST", "/api/setup", OwnerKeyResponseSchema, {
+      code: SETUP_CODE,
+    }));
     token = await createAgentToken(instance, "mcp access");
   });
 
@@ -120,14 +122,8 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
     assert.equal(await status(bearer(token)), 200);
   });
 
-  it("keeps serving agent tokens while the login is locked", async () => {
-    await Promise.all(
-      Array.from({ length: LOGIN_ATTEMPTS_BEFORE_LOCK }, () =>
-        instance.send("POST", "/api/login", { password: WRONG_PASSWORD }),
-      ),
-    );
-
-    assert.equal((await instance.send("POST", "/api/login", { password: PASSWORD })).status, 429);
+  it("refuses the owner key as a bearer credential while an agent token works", async () => {
+    assert.equal(await status({ authorization: `Bearer ${ownerKey}` }), 401);
     assert.equal(await status(bearer(token)), 200);
   });
 });

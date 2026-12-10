@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { SETUP } from "./access-text.ts";
@@ -7,10 +7,15 @@ import { AuthShell } from "./AuthShell.tsx";
 import { CodeStep } from "./CodeStep.tsx";
 import { Command } from "./Command.tsx";
 import { useNavigate } from "./navigate-context.ts";
-import { PasswordStep } from "./PasswordStep.tsx";
+import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
 import { BACKUP_SETTINGS_PATH, LIBRARY_PATH } from "./routing.ts";
-import type { SetupStep } from "./setup-step.ts";
 import { StartStep } from "./StartStep.tsx";
+
+type SetupStep =
+  | { readonly name: "code" }
+  | { readonly name: "key"; readonly value: string }
+  | { readonly name: "start" }
+  | { readonly name: "unavailable"; readonly reason: SetupCodeProblem };
 
 function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
   return (
@@ -22,51 +27,27 @@ function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
   );
 }
 
-interface Exits {
-  readonly refresh: () => void;
-  readonly created: () => void;
-  readonly startEmpty: () => void;
-  readonly startRestore: () => void;
-}
-
-function StepView({
-  step,
-  go,
-  exits,
-}: Readonly<{ step: SetupStep; go: (step: SetupStep) => void; exits: Exits }>) {
-  switch (step.name) {
-    case "code":
-    case "code-wrong":
-      return <CodeStep wrong={step.name === "code-wrong"} go={go} exists={exits.refresh} />;
-    case "password":
-      return <PasswordStep code={step.code} go={go} exists={exits.refresh} done={exits.created} />;
-    case "start":
-      return <StartStep startEmpty={exits.startEmpty} startRestore={exits.startRestore} />;
-    case "unavailable":
-      return <UnavailableBlock reason={step.reason} />;
-    default:
-      return step satisfies never;
-  }
-}
-
-export function SetupScreen({
-  problem,
-  refresh,
-  signedIn,
-}: Readonly<{
+type SetupScreenProps = Readonly<{
   problem: SetupCodeProblem | null;
   refresh: () => void;
   signedIn: () => void;
-}>) {
+}>;
+
+export function SetupScreen({ problem, refresh, signedIn }: SetupScreenProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState<SetupStep>(
     problem === null ? { name: "code" } : { name: "unavailable", reason: problem },
   );
 
-  const created = useCallback(() => {
+  const created = useCallback((value: string) => {
+    setStep({ name: "key", value });
+  }, []);
+  const unavailable = useCallback((reason: SetupCodeProblem) => {
+    setStep({ name: "unavailable", reason });
+  }, []);
+  const showStart = useCallback(() => {
     setStep({ name: "start" });
   }, []);
-
   const leaveTo = useCallback(
     (address: string) => () => {
       navigate(address);
@@ -75,19 +56,27 @@ export function SetupScreen({
     [navigate, signedIn],
   );
 
-  const exits = useMemo<Exits>(
-    () => ({
-      refresh,
-      created,
-      startEmpty: leaveTo(LIBRARY_PATH),
-      startRestore: leaveTo(BACKUP_SETTINGS_PATH),
-    }),
-    [refresh, created, leaveTo],
-  );
-
   return (
     <AuthShell>
-      <StepView step={step} go={setStep} exits={exits} />
+      {step.name === "code" ? (
+        <CodeStep created={created} unavailable={unavailable} exists={refresh} />
+      ) : null}
+      {step.name === "unavailable" ? <UnavailableBlock reason={step.reason} /> : null}
+      {step.name === "key" ? (
+        <OwnerKeyReveal
+          value={step.value}
+          heading="h1"
+          title={SETUP.keyTitle}
+          label={SETUP.continue}
+          done={showStart}
+        />
+      ) : null}
+      {step.name === "start" ? (
+        <StartStep
+          startEmpty={leaveTo(LIBRARY_PATH)}
+          startRestore={leaveTo(BACKUP_SETTINGS_PATH)}
+        />
+      ) : null}
     </AuthShell>
   );
 }

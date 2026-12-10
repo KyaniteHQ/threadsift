@@ -6,6 +6,7 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 
+import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { itemDetail, savedItem } from "./saved-item.ts";
 
 const RELAY = "https://webhook.site";
@@ -99,17 +100,25 @@ async function shownThread(): Promise<string> {
   });
 }
 
+export async function setUpLiveOwner(
+  request: APIRequestContext,
+  setupCode: string,
+): Promise<string> {
+  const created = await request.post("/api/setup", { data: { code: setupCode } });
+  expect(created.status(), "the owner of the live check").toBe(200);
+  return OwnerKeyResponseSchema.parse(await created.json()).ownerKey;
+}
+
 async function signedIn(
   request: APIRequestContext,
-  { password, setupCode }: Readonly<{ password: string; setupCode: string }>,
+  { key, setupCode }: Readonly<{ key: string | undefined; setupCode: string }>,
 ): Promise<void> {
-  const login = await request.post("/api/login", { data: { password } });
-
-  if (login.status() === 204) return;
-
-  const created = await request.post("/api/setup", { data: { code: setupCode, password } });
-
-  expect(created.status(), "the owner of the live check").toBe(204);
+  if (key === undefined) {
+    await setUpLiveOwner(request, setupCode);
+  } else {
+    const login = await request.post("/api/login", { data: { key } });
+    expect(login.status(), "the owner of the live check").toBe(204);
+  }
 }
 
 async function savedThroughIntake(request: APIRequestContext): Promise<void> {
@@ -161,7 +170,7 @@ async function savedThroughIntake(request: APIRequestContext): Promise<void> {
 
 export function savedXThreadThroughIntake(
   request: APIRequestContext,
-  owner: Readonly<{ password: string; setupCode: string }>,
+  owner: Readonly<{ key: string | undefined; setupCode: string }>,
 ): Promise<void> {
   return test.step("save a real public X thread through the Grok Bot intake", async () => {
     await signedIn(request, owner);

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import { tick } from "../src/core/compose/tick.ts";
+import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import {
   ItemDetailResponseSchema,
   ItemListResponseSchema,
@@ -14,9 +15,7 @@ import { startNode } from "../src/targets/node/ports.ts";
 import { databaseOf, instanceDatabase, snapshotDatabase } from "./instance-database.ts";
 import { until } from "./library-fixtures.ts";
 
-export const SETUP_CODE = "a-setup-code-of-sixteen-or-more";
-
-export const PASSWORD = "an owner password of fifteen or more";
+export const SETUP_CODE = "s".repeat(32);
 
 type Ports = Parameters<typeof createApp>[0];
 
@@ -126,7 +125,7 @@ export class Instance {
       DATA_DIR: database.dataDir,
       THREADSIFT_DEMO_MODE: demo === true ? "true" : undefined,
       SETUP_CODE,
-      PASSWORD_RESET_CODE: resetCode,
+      OWNER_RESET_CODE: resetCode,
       THREADSIFT_SECRET_KEY: secretKey,
       THREADSIFT_PUBLIC_ORIGIN: publicOrigin,
       THREADSIFT_FETCHERS: fetchers,
@@ -254,7 +253,7 @@ export class Instance {
       return;
     }
 
-    await this.send("POST", "/api/setup", { code: SETUP_CODE, password: PASSWORD });
+    await this.read("POST", "/api/setup", OwnerKeyResponseSchema, { code: SETUP_CODE });
   }
 
   async settledItem(id: number) {

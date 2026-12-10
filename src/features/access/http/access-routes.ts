@@ -1,4 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
 
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { signInRequired } from "../../../http/bearer.ts";
@@ -7,14 +8,17 @@ import {
   clearSession,
   ownerHasSession,
   sessionIdOf,
-  startedSession,
+  sendSession,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
 import {
+  type IssuedKey,
   anonymousState,
+  changeOwnerKey,
   checkSetupCode,
   librarySession,
   login,
+  resetOwnerKey,
   setUpOwner,
 } from "../core/owner.ts";
 import { endAllSessions, endSession } from "../core/sessions.ts";
@@ -27,19 +31,25 @@ import {
 } from "../core/tokens.ts";
 import {
   callerScopesRoute,
+  changeOwnerKeyRoute,
   changeBudgetRoute,
   createTokenRoute,
   listTokensRoute,
   loginRoute,
   logoutAllRoute,
   logoutRoute,
+  resetOwnerKeyRoute,
   revokeAllTokensRoute,
   revokeTokenRoute,
   sessionRoute,
   setupCodeRoute,
   setupRoute,
 } from "./access-contract.ts";
-import { registerPasswordRoutes } from "./password-routes.ts";
+
+function issuedKey(c: Context, { ownerKey, session }: IssuedKey) {
+  sendSession(c, session);
+  return c.json({ ownerKey }, 200);
+}
 
 function registerSetupRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(sessionRoute, async (c) =>
@@ -60,18 +70,19 @@ function registerSetupRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 
   app.openapi(setupRoute, async (c) => {
-    const { code, password } = c.req.valid("json");
-    const result = await setUpOwner(ports, code, password);
-
-    return result.kind === "created" ? startedSession(c, result.session) : turnedAway(c, result);
+    const result = await setUpOwner(ports, c.req.valid("json").code);
+    return result.kind === "issued" ? issuedKey(c, result) : turnedAway(c, result);
   });
 }
 
 function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(loginRoute, async (c) => {
-    const result = await login(ports, c.req.valid("json").password);
+    const result = await login(ports, c.req.valid("json").key);
 
-    return result.kind === "signed-in" ? startedSession(c, result.session) : turnedAway(c, result);
+    if (result.kind === "refused") return turnedAway(c, result);
+
+    sendSession(c, result.session);
+    return c.body(null, 204);
   });
 
   app.openapi(logoutAllRoute, async (c) => {
@@ -91,6 +102,20 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
     clearSession(c);
 
     return c.body(null, 204);
+  });
+}
+
+function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
+  app.openapi(changeOwnerKeyRoute, async (c) => {
+    const { currentKey } = c.req.valid("json");
+    const result = await changeOwnerKey(ports, sessionIdOf(c) ?? "", currentKey);
+    return result.kind === "issued" ? issuedKey(c, result) : turnedAway(c, result);
+  });
+
+  app.openapi(resetOwnerKeyRoute, async (c) => {
+    const { code, revokeTokens } = c.req.valid("json");
+    const result = await resetOwnerKey(ports, code, revokeTokens ?? false);
+    return result.kind === "issued" ? issuedKey(c, result) : turnedAway(c, result);
   });
 }
 
@@ -131,6 +156,6 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
 export function registerAccessRoutes(app: OpenAPIHono, ports: Ports): void {
   registerSetupRoutes(app, ports);
   registerSessionRoutes(app, ports);
-  registerPasswordRoutes(app, ports);
+  registerOwnerKeyRoutes(app, ports);
   registerTokenRoutes(app, ports);
 }

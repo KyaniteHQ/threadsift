@@ -1,7 +1,7 @@
 import type { SetupCodeStatus } from "./access-contract.ts";
 import type { Crypto } from "./crypto.ts";
 
-export const SETUP_CODE_MIN = 16;
+export const SETUP_CODE_MIN = 32;
 
 export const RESET_CODE_MIN = 32;
 

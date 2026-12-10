@@ -1,5 +1,6 @@
 import { and, desc, eq, sql, isNull, lte, or } from "drizzle-orm";
 
+import { OWNER_KEY_PREFIX } from "../../../core/contract/access-contract.ts";
 import {
   ScopeListSchema,
   type Scope,
@@ -157,6 +158,8 @@ export interface VerifiedToken {
 }
 
 export async function verifyToken(ports: Ports, value: string): Promise<VerifiedToken | undefined> {
+  if (value.startsWith(OWNER_KEY_PREFIX)) return undefined;
+
   const now = Date.now();
   const staleBefore = now - LAST_USE_STEP_MS;
 

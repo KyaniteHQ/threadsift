@@ -7,7 +7,6 @@ export {
   owner,
   sessions,
   spentResetCodes,
-  throttles,
 } from "./access-tables.ts";
 
 export { settings } from "./ai-settings-tables.ts";

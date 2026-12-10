@@ -2,18 +2,19 @@ export const SETUP_CODE_STATUSES = ["missing", "short", "set"] as const;
 
 export type SetupCodeStatus = (typeof SETUP_CODE_STATUSES)[number];
 
+export const OWNER_KEY_PREFIX = "tso_";
+export const OWNER_KEY_PATTERN = new RegExp(`^${OWNER_KEY_PREFIX}[A-Za-z0-9_-]{43}$`, "u");
+
 export const REFUSAL_CODES = [
   "wrong-setup-code",
-  "wrong-password",
-  "wrong-current-password",
+  "wrong-owner-key",
+  "wrong-current-key",
   "wrong-reset-code",
   "owner-exists",
-  "locked",
   "setup-missing",
   "setup-short",
-  "password-short",
-  "password-long",
-  "password-changed",
+  "owner-key-changed",
+  "owner-key-required",
   "reset-missing",
   "reset-short",
   "reset-used",

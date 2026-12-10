@@ -18,6 +18,10 @@ _Avoid_: Server, deployment, workspace
 Where the agent's AI comes from: an API key, OpenRouter, Workers AI, a CLI signed in on the server, or Grok Bot.
 _Avoid_: Model, backend, LLM
 
+**Owner key**:
+The generated credential the owner saves to sign in to one Instance. Setup, reset and a change in Settings show the new key once. The Instance keeps only its digest.
+_Avoid_: Secret key, Provider key, agent token
+
 ### Saving
 
 **Item**:
@@ -193,7 +197,7 @@ The section at the end of Settings where the owner starts an Export, follows it,
 _Avoid_: Export section, Backups page
 
 **Restore**:
-The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, password or agent tokens, so the owner enters those again. A Restore preserves the destination Instance's Theme and shared Look settings. It is not an Import, which adds links.
+The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, owner key or agent tokens. The destination Instance has its own owner key. A Restore preserves the destination Instance's Theme and shared Look settings. It is not an Import, which adds links.
 _Avoid_: Import (of a zip), recovery, migration
 
 ### Settings

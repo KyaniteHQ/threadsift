@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
 
-import { FIELDS } from "./access-text.ts";
+import { OWNER_KEY } from "./access-text.ts";
 import { FormField } from "./FormField.tsx";
 import { Icon } from "./Icon.tsx";
 import type { FieldState } from "./use-form.ts";
 
-export function usePasswordVisibility() {
+export function useOwnerKeyVisibility() {
   const [shown, setShown] = useState(false);
 
   const toggle = useCallback(() => {
@@ -28,24 +28,9 @@ export function UsernameHint() {
       autoComplete="username"
       tabIndex={-1}
       aria-hidden="true"
-      value="owner"
-      readOnly
+      defaultValue="Threadsift"
     />
   );
-}
-
-function passwordInput({
-  name,
-  autoComplete,
-  shown,
-  required,
-}: Readonly<{ name: string; autoComplete: string; shown: boolean; required: boolean }>) {
-  return {
-    name,
-    type: shown ? "text" : "password",
-    autoComplete,
-    required,
-  } as const;
 }
 
 function ShowToggle({ shown, toggle }: Readonly<{ shown: boolean; toggle: () => void }>) {
@@ -53,7 +38,7 @@ function ShowToggle({ shown, toggle }: Readonly<{ shown: boolean; toggle: () => 
     <button
       type="button"
       className="btn btn-plain btn-icon"
-      aria-label={FIELDS.showPassword}
+      aria-label={OWNER_KEY.show}
       aria-pressed={shown}
       onClick={toggle}
     >
@@ -62,33 +47,28 @@ function ShowToggle({ shown, toggle }: Readonly<{ shown: boolean; toggle: () => 
   );
 }
 
-export function PasswordField({
+const KEY_INPUT = {
+  name: "owner-key",
+  type: "password",
+  autoComplete: "current-password",
+  required: true,
+} as const;
+const SHOWN_INPUT = { ...KEY_INPUT, type: "text" } as const;
+
+export function OwnerKeyField({
   field,
   label,
-  name,
-  autoComplete,
-  required = false,
-  help,
   shown,
   toggle,
 }: Readonly<{
   field: FieldState;
   label: string;
-  name: string;
-  autoComplete: "new-password" | "current-password";
-  required?: boolean;
-  help?: string | undefined;
   shown: boolean;
-  toggle?: (() => void) | undefined;
+  toggle: () => void;
 }>) {
   return (
-    <FormField
-      field={field}
-      label={label}
-      kind={passwordInput({ name, autoComplete, shown, required })}
-      help={help}
-    >
-      {toggle === undefined ? null : <ShowToggle shown={shown} toggle={toggle} />}
+    <FormField field={field} label={label} kind={shown ? SHOWN_INPUT : KEY_INPUT}>
+      <ShowToggle shown={shown} toggle={toggle} />
     </FormField>
   );
 }

@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect } from "@playwright/test";
-import { z } from "zod";
 
-import { FIELDS, LOGIN, SETTINGS, SETUP } from "../web/src/access-text.ts";
+import { OWNER_KEY_PATTERN } from "../src/core/contract/access-contract.ts";
+import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
@@ -19,35 +19,36 @@ import {
   pickLayout,
 } from "./screen-checks.ts";
 
-const PASSWORD = "a smoke password of fifteen or more";
-
-const SETUP_CODE = z.string().min(16).parse(process.env["SETUP_CODE"]);
+const SETUP_CODE = process.env["SETUP_CODE"];
 
 export const libraryHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Threadsift" });
 
-const passwordField = (page: Page) =>
-  page.getByLabel(FIELDS.password, { exact: true }).and(page.locator("input"));
+const ownerKeyField = (page: Page) => page.getByLabel(OWNER_KEY.title, { exact: true });
 
-export async function setUp(page: Page): Promise<void> {
+export async function setUp(page: Page): Promise<string> {
+  if (SETUP_CODE === undefined) throw new Error("SETUP_CODE is missing");
   await page.goto("/");
   await page.getByLabel(SETUP.codeLabel, { exact: true }).fill(SETUP_CODE);
-  await page.getByRole("button", { name: SETUP.continue }).click();
-  await passwordField(page).fill(PASSWORD);
-  await page.getByLabel(FIELDS.confirmPassword).fill(PASSWORD);
   await page.getByRole("button", { name: SETUP.create }).click();
+  const reveal = ownerKeyField(page);
+  await expect(reveal).toHaveValue(OWNER_KEY_PATTERN);
+  const key = await reveal.inputValue();
+  await page.getByRole("button", { name: SETUP.continue }).click();
+  await expect(reveal).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: SETUP.startTitle })).toBeVisible();
   await expect(page.getByRole("button", { name: SETUP.startRestore })).toBeVisible();
   await page.getByRole("button", { name: SETUP.startEmpty }).click();
   await expect(libraryHeading(page)).toBeVisible();
+  return key;
 }
 
-export async function signOutAndIn(page: Page): Promise<void> {
+export async function signOutAndIn(page: Page, key: string): Promise<void> {
   await openOwnerMenu(page);
   await page.getByRole("button", { name: SETTINGS.signOut, exact: true }).click();
   await expect(page).toHaveTitle("Sign in to Threadsift");
   expect((await page.request.get("/api/items")).status()).toBe(401);
-  await passwordField(page).fill(PASSWORD);
+  await ownerKeyField(page).fill(key);
   await page.getByRole("button", { name: LOGIN.signIn }).click();
   await expect(libraryHeading(page)).toBeVisible();
 }
