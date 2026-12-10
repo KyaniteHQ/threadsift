@@ -153,19 +153,19 @@ function configuredCodeMatches(
 }
 
 function activationProof(ports: Ports, { flow, proofDigest }: PendingOwnerKey) {
-  switch (flow) {
-    case "setup":
-      return configuredCodeMatches(ports, ports.config.setupCode, SETUP_CODE_MIN, proofDigest)
-        ? OWNER_ABSENT
-        : null;
-    case "reset":
-      return configuredCodeMatches(ports, ports.config.resetCode, RESET_CODE_MIN, proofDigest)
-        ? sql`${OWNER_PRESENT} and ${unusedResetCode(proofDigest)}`
-        : null;
-    case "change":
-      return sql`${OWNER_PRESENT} and ${sessionDigestIsLive(proofDigest)}`;
+  if (flow === "setup") {
+    return configuredCodeMatches(ports, ports.config.setupCode, SETUP_CODE_MIN, proofDigest)
+      ? OWNER_ABSENT
+      : null;
   }
-  return null;
+
+  if (flow === "reset") {
+    return configuredCodeMatches(ports, ports.config.resetCode, RESET_CODE_MIN, proofDigest)
+      ? sql`${OWNER_PRESENT} and ${unusedResetCode(proofDigest)}`
+      : null;
+  }
+
+  return sql`${OWNER_PRESENT} and ${sessionDigestIsLive(proofDigest)}`;
 }
 
 function activationWrites(

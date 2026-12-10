@@ -18,9 +18,9 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 
 ### Keeping the owner key
 
-The 2026-12-10 setup check at `eeaaac18` uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
+The 2026-12-10 setup check uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
 
-- Chromium 158.0.8127.107 shows the password manager’s key icon in the address bar after **Continue** on the setup reveal. No save prompt opens automatically.
+- Chromium 158.0.8127.107 opens its **Save password?** prompt automatically after **Continue** on the setup reveal. The prompt fills in the username `Threadsift` and the owner key.
 - Firefox 161.0.1, with `signon.rememberSignons` set to `true`, shows no save prompt or key icon after a trusted click on **Continue**. In Firefox, use **Copy** before **Continue** to keep the owner key.
 
 ## Owner login and sessions
