@@ -68,7 +68,7 @@ const tokenRoute = createRoute({
     ...accessRefusals(OWNER),
     201: jsonBody(
       CreatedTokenResponseSchema,
-      `A new agent token named ${BOT_TOKEN_NAME} with the scopes ${codeList(botTokenScopes(false))}, or ${codeList(botTokenScopes(true))} when \`read\` is \`true\`, and its value, which is never shown again. The Instance records it as the one token whose install report it accepts, in place of an earlier one. The token's daily budget is the default.`,
+      `A new agent token named ${BOT_TOKEN_NAME} with the scopes ${codeList(botTokenScopes(false))}, or ${codeList(botTokenScopes(true))} when \`read\` is \`true\`, and its value, which is never shown again. The Instance records it, in the same write, as the one token whose install report it accepts, in place of an earlier one. The earlier token stays valid for everything else, so revoke it under Agent tokens in Settings once the bot uses the new one. The token's daily budget is the default.`,
     ),
   },
 });
