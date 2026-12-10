@@ -132,7 +132,7 @@ export const writeResetCodeRoute = createRoute({
   responses: {
     200: jsonBody(
       ResetCodeWrittenResponseSchema,
-      `Present only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`; every other Instance answers 404. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\`, and false when the last code was written less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds ago, which the call answers with that code's time. \`issuedAt\` is the time of the newest code, in milliseconds. The response sets a cookie that binds the code to this browser; the code works for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, in that browser only, and once.`,
+      `Present only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`; every other Instance answers 404. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\`, and false when the last code was written less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds ago, which the call answers with that code's time. \`issuedAt\` is the time of the newest code, in milliseconds. Any code in the log that is younger than ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes works, once; the newest is the one to use.`,
     ),
   },
 });
@@ -145,7 +145,7 @@ export const resetOwnerKeyRoute = createRoute({
     200: issuedKey(
       "The pending owner key. Activating it spends the reset code and replaces the current key and sessions.",
     ),
-    403: errorBody("The reset code is wrong, expired, or written for another browser."),
+    403: errorBody("The reset code is wrong or expired."),
     409: errorBody(
       "The code was used already, the Instance has no owner, or the owner key changed.",
     ),

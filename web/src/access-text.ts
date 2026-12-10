@@ -1,7 +1,6 @@
 import {
   LOG_RESET_CODE_LABEL,
   LOG_RESET_CODE_LIFETIME_MS,
-  LOG_RESET_CODE_WINDOW_MS,
 } from "../../src/core/contract/access-contract.ts";
 import { RESET_CODE_MIN, SETUP_CODE_MIN } from "../../src/core/contract/setup-code.ts";
 
@@ -63,15 +62,18 @@ export const OWNER_KEY = {
 
 export const RESET = {
   heading: "Reset owner key",
-  introLog: `Threadsift writes a one-time reset code to this instance’s log. The code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, in this browser only.`,
+  introLog: `Threadsift writes a one-time reset code to this instance’s log. The code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes.`,
   introEnvironment: "To confirm you run this instance, add a one-time code to its configuration.",
   introSecret: "To confirm you run this instance, save a one-time code as a secret in Cloudflare.",
   writeLog: "Write reset code to log",
   writingLog: "Writing…",
   writeFailed: "Couldn’t write a reset code. Try again.",
   logWritten: "Reset code written at {time}. It works until {until}.",
-  logRecent: `The last reset code was written at {time} and works until {until}. A new one can be written after ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds.`,
+  logRecent:
+    "A reset code was written at {time} and works until {until}. Use the newest code in the log.",
   logWhere: `Open the container in your container tool, choose Logs, and copy the code from the newest line that starts with “${LOG_RESET_CODE_LABEL}”.`,
+  logTerminal: "Or run this in a terminal:",
+  logCommand: "podman logs threadsift",
   environmentStep:
     "Copy this line, add it to the container’s environment, and recreate the container.",
   thenReset: "Then choose Reset owner key.",
@@ -82,7 +84,8 @@ export const RESET = {
   secretAdd:
     "Under Runtime variables and secrets, choose Add variable. Enter OWNER_RESET_CODE as the Key, paste the code as the Value, and check Secret.",
   secretDeploy: "Choose Add 1 variable and deploy, then choose Reset owner key.",
-  secretRemove: "After the reset, delete the secret OWNER_RESET_CODE in the same place.",
+  secretRemove:
+    "After the reset, delete OWNER_RESET_CODE in the same place: choose Delete next to it, then Delete & Deploy.",
   secretWaiting: "Waiting for Cloudflare to apply the secret…",
   effect:
     "Resetting signs out every other browser. Agent tokens keep working unless you revoke them.",
@@ -106,7 +109,7 @@ export const RESET = {
 
 export const SPENT_RESET_CODE = {
   secret:
-    "OWNER_RESET_CODE still holds a reset code that was already used. Delete it under Runtime variables and secrets in the Cloudflare dashboard, then deploy.",
+    "OWNER_RESET_CODE still holds a reset code that was already used. In the Cloudflare dashboard, open the Worker’s Settings, find OWNER_RESET_CODE under Runtime variables and secrets, choose Delete, then choose Delete & Deploy.",
   environment:
     "OWNER_RESET_CODE still holds a reset code that was already used. Delete it from the container’s environment and recreate the container.",
 } as const;

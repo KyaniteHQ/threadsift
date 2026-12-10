@@ -45,7 +45,6 @@ import {
   setupRoute,
   writeResetCodeRoute,
 } from "./access-contract.ts";
-import { resetBrowserOf, sendResetBrowser } from "./reset-browser-cookie.ts";
 
 function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
@@ -110,7 +109,7 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
 
 function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(activateOwnerKeyRoute, async (c) => {
-    const result = await activateOwnerKey(ports, c.req.valid("json").key, resetBrowserOf(c));
+    const result = await activateOwnerKey(ports, c.req.valid("json").key);
 
     if (result.kind === "refused") return c.json(result.body, result.status);
 
@@ -126,7 +125,7 @@ function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
 
   app.openapi(resetOwnerKeyRoute, async (c) => {
     const { code, revokeTokens } = c.req.valid("json");
-    const result = await resetOwnerKey(ports, code, revokeTokens ?? false, resetBrowserOf(c));
+    const result = await resetOwnerKey(ports, code, revokeTokens ?? false);
     return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
 
@@ -134,9 +133,7 @@ function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
 
   if (logResetCodes !== null) {
     app.openapi(writeResetCodeRoute, (c) => {
-      const request = logResetCodes.request(resetBrowserOf(c), Date.now());
-
-      if (request.kind === "written") sendResetBrowser(c, request.browser);
+      const request = logResetCodes.request(Date.now());
 
       return c.json({ issuedAt: request.issuedAt, written: request.kind === "written" }, 200);
     });

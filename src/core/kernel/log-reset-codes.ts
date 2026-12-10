@@ -5,21 +5,21 @@ import {
   LOG_RESET_CODE_WINDOW_MS,
 } from "../contract/access-contract.ts";
 import type { Crypto } from "../contract/crypto.ts";
-import { digestMatches, digestOf, randomSecret } from "../contract/encoding.ts";
+import { digestOf, randomSecret } from "../contract/encoding.ts";
 
 interface IssuedCode {
   readonly proofDigest: string;
-  readonly browserDigest: string;
   readonly issuedAt: number;
 }
 
-export type LogResetCodeRequest =
-  | { readonly kind: "written"; readonly issuedAt: number; readonly browser: string }
-  | { readonly kind: "recent"; readonly issuedAt: number };
+export interface LogResetCodeRequest {
+  readonly kind: "written" | "recent";
+  readonly issuedAt: number;
+}
 
 export interface LogResetCodes {
-  readonly request: (browser: string | undefined, now: number) => LogResetCodeRequest;
-  readonly admits: (proofDigest: string, browser: string | undefined, now: number) => boolean;
+  readonly request: (now: number) => LogResetCodeRequest;
+  readonly admits: (proofDigest: string, now: number) => boolean;
 }
 
 export function logResetCodes(crypto: Crypto, announce: (line: string) => void): LogResetCodes {
@@ -29,34 +29,23 @@ export function logResetCodes(crypto: Crypto, announce: (line: string) => void):
     issued.filter(({ issuedAt }) => now - issuedAt < LOG_RESET_CODE_LIFETIME_MS);
 
   return {
-    request: (browser, now) => {
+    request: (now) => {
       issued = live(now);
 
-      const last = issued.at(-1);
-      if (last !== undefined && now - last.issuedAt < LOG_RESET_CODE_WINDOW_MS) {
-        return { kind: "recent", issuedAt: last.issuedAt };
+      const newest = issued.at(-1);
+      if (newest !== undefined && now - newest.issuedAt < LOG_RESET_CODE_WINDOW_MS) {
+        return { kind: "recent", issuedAt: newest.issuedAt };
       }
 
       const code = randomSecret(crypto, LOG_RESET_CODE_BYTES);
-      const bound = browser ?? randomSecret(crypto, LOG_RESET_CODE_BYTES);
-      issued = [
-        ...issued,
-        {
-          proofDigest: digestOf(crypto, code),
-          browserDigest: digestOf(crypto, bound),
-          issuedAt: now,
-        },
-      ];
+      issued = [...issued, { proofDigest: digestOf(crypto, code), issuedAt: now }];
       announce(`${LOG_RESET_CODE_LABEL} ${code}`);
 
-      return { kind: "written", issuedAt: now, browser: bound };
+      return { kind: "written", issuedAt: now };
     },
-    admits: (proofDigest, browser, now) =>
-      browser !== undefined &&
-      live(now).some(
-        (code) =>
-          crypto.equal(Uint8Array.fromHex(code.proofDigest), Uint8Array.fromHex(proofDigest)) &&
-          digestMatches(crypto, browser, code.browserDigest),
+    admits: (proofDigest, now) =>
+      live(now).some((code) =>
+        crypto.equal(Uint8Array.fromHex(code.proofDigest), Uint8Array.fromHex(proofDigest)),
       ),
   };
 }

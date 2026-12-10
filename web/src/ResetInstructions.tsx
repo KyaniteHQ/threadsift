@@ -33,6 +33,8 @@ function LogInstructions({
         <>
           <p>{logStatusOf(log)}</p>
           <p>{RESET.logWhere}</p>
+          <p>{RESET.logTerminal}</p>
+          <Command text={RESET.logCommand} />
         </>
       )}
     </>

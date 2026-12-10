@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import type { ResetWay } from "../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
-import { Alert } from "./Alert.tsx";
+import { AssertiveNote } from "./Alert.tsx";
 import { FormField } from "./FormField.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { ResetInstructions } from "./ResetInstructions.tsx";
@@ -63,7 +63,6 @@ export function ResetForm({ way, reset }: Readonly<{ way: ResetWay; reset: Reset
         <FormField field={reset.code} label={RESET.codeLabel} kind={CODE_INPUT} />
       ) : null}
       {ready ? <ResetChoices reset={reset} /> : null}
-      <Alert text={reset.notice} />
       {ready ? (
         <SwapButton
           label={RESET.button}
@@ -71,6 +70,9 @@ export function ResetForm({ way, reset }: Readonly<{ way: ResetWay; reset: Reset
           busy={reset.busy}
         />
       ) : null}
+      <AssertiveNote className={reset.notice === null ? "vh" : "fld-err"}>
+        {reset.notice}
+      </AssertiveNote>
       <BackLink disabled={reset.busy && !reset.waiting} />
     </form>
   );
