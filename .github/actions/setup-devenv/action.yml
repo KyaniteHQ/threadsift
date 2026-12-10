@@ -2,8 +2,8 @@ name: Set up devenv
 description: Install Nix and devenv, and cache the pnpm store and the Nix fetch cache between runs.
 inputs:
   cache-nix:
-    description: Restore and save the Nix fetch cache (~/.cache/nix). A job that holds a secret or a write token sets this to "false", because a cache is not signed and any default-branch run can write it.
-    default: "true"
+    description: Restore and save the Nix fetch cache (~/.cache/nix). Off by default, because a cache is not signed and any default-branch run can write it. Only a job that holds no secret and no write token sets this to "true".
+    default: "false"
   cache-pnpm:
     description: Cache the pnpm store, keyed on pnpm-lock.yaml.
     default: "true"
