@@ -26,6 +26,7 @@
       "agent-token-budget.ts",
       "bearer.ts",
       "caller.ts",
+      "log-recovery.ts",
       "own-origin.ts",
       "owner.ts",
       "sessions.ts",

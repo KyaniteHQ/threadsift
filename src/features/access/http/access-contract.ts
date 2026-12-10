@@ -58,7 +58,7 @@ export const sessionRoute = createRoute({
   responses: {
     200: jsonBody(
       SessionStateSchema,
-      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`needsOwnerKey\` indicating that the operator must reset the owner key, or \`signed-in\` with \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
+      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`needsOwnerKey\` indicating that the operator must reset the owner key and \`resetWay\` naming how a reset proves the operator's control (\`log\` for a container whose reset code is written to its log, \`environment\` for the other container installs and \`secret\` for Cloudflare), or \`signed-in\` with \`spentResetCodeIn\`, which names where a configured reset code that a reset already spent still sits (\`environment\` or \`secret\`) or is null, and \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
     ),
   },
 });
@@ -132,7 +132,7 @@ export const writeResetCodeRoute = createRoute({
   responses: {
     200: jsonBody(
       ResetCodeWrittenResponseSchema,
-      `Present only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`; every other Instance answers 404. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\`, and false when the last code was written less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds ago, which the call answers with that code's time. \`issuedAt\` is the time of the newest code, in milliseconds. Any code in the log that is younger than ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes works, once; the newest is the one to use.`,
+      `Registered only on a container whose \`THREADSIFT_RESET_CODE_IN_LOG\` is \`true\`. On every other Instance the path is unrouted and answers as any unrouted path does: 401 without credentials and 404 for a signed-in owner. \`written\` is true when this call wrote a new reset code to the container's log as a line that starts with \`${LOG_RESET_CODE_LABEL}\` and ends with \`written\` and the time of the write (\`issuedAt\`, in milliseconds) in UTC. It is false when the newest code is less than ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds old: \`issuedAt\` is then the time of the newest code that has not been used, or null when every live code was used. \`nextAt\` is the time a call can write a new code. A code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, whichever line of the log holds it.`,
     ),
   },
 });

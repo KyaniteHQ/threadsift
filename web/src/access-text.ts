@@ -1,7 +1,4 @@
-import {
-  LOG_RESET_CODE_LABEL,
-  LOG_RESET_CODE_LIFETIME_MS,
-} from "../../src/core/contract/access-contract.ts";
+import { LOG_RESET_CODE_LIFETIME_MS } from "../../src/core/contract/access-contract.ts";
 import { RESET_CODE_MIN, SETUP_CODE_MIN } from "../../src/core/contract/setup-code.ts";
 
 export const SETUP = {
@@ -62,31 +59,35 @@ export const OWNER_KEY = {
 
 export const RESET = {
   heading: "Reset owner key",
-  introLog: `Threadsift writes a one-time reset code to this instance’s log. The code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes.`,
+  introLog: `Threadsift writes a one-time reset code to this instance’s log. A code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes.`,
   introEnvironment: "To confirm you run this instance, add a one-time code to its configuration.",
   introSecret: "To confirm you run this instance, save a one-time code as a secret in Cloudflare.",
   writeLog: "Write reset code to log",
   writingLog: "Writing…",
   writeFailed: "Couldn’t write a reset code. Try again.",
-  logWritten: "Reset code written at {time}. It works until {until}.",
+  logWritten:
+    "Reset code written. Copy the code from the log line that ends “written {stamp}”. It works until {until}.",
   logRecent:
-    "A reset code was written at {time} and works until {until}. Use the newest code in the log.",
-  logWhere: `Open the container in your container tool, choose Logs, and copy the code from the newest line that starts with “${LOG_RESET_CODE_LABEL}”.`,
-  logTerminal: "Or run this in a terminal:",
+    "A reset code is already in the log. Copy the code from the line that ends “written {stamp}”. It works until {until}.",
+  logSpent: "The last reset code was used. You can write a new one after {next}.",
+  logHistory: "This tab wrote a reset code at {stamp}. It may have expired or been used.",
+  logWhere: "Open the container in your container tool and choose Logs, or run this in a terminal:",
   logCommand: "podman logs threadsift",
   environmentStep:
     "Copy this line, add it to the container’s environment, and recreate the container.",
-  thenReset: "Then choose Reset owner key.",
   environmentRemove: "After the reset, remove that line and recreate the container.",
   secretCopy: "Copy this code.",
   secretOpen:
     "In the Cloudflare dashboard, open Workers & Pages under Compute and select this Worker, then Settings.",
   secretAdd:
     "Under Runtime variables and secrets, choose Add variable. Enter OWNER_RESET_CODE as the Key, paste the code as the Value, and check Secret.",
-  secretDeploy: "Choose Add 1 variable and deploy, then choose Reset owner key.",
+  secretDeploy: "Choose Add 1 variable and deploy.",
   secretRemove:
     "After the reset, delete OWNER_RESET_CODE in the same place: choose Delete next to it, then Delete & Deploy.",
   secretWaiting: "Waiting for Cloudflare to apply the secret…",
+  enterOwn: "Use a code you already set",
+  leaveOwn: "Use the code made for you",
+  ownHelp: "Enter the reset code that this instance already has in OWNER_RESET_CODE.",
   effect:
     "Resetting signs out every other browser. Agent tokens keep working unless you revoke them.",
   codeLabel: "Reset code",
@@ -102,7 +103,9 @@ export const RESET = {
     "This instance does not have that code. Check that the line is in the container’s environment and that the container was recreated.",
   notYetSecret:
     "This instance does not have that code yet. Check that the secret is saved and deployed, then try again.",
+  notYetOwn: "This instance does not have that code. Check OWNER_RESET_CODE and try again.",
   usedAutomatic: "That reset code was already used. This page made a new one.",
+  usedOwn: "That reset code was already used. Set a new one or use the code made for you.",
   short: `This instance’s reset code is shorter than ${String(RESET_CODE_MIN)} characters. Use a longer one.`,
   failed: "Couldn’t confirm the reset. Try again.",
 } as const;

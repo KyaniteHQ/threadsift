@@ -1,7 +1,7 @@
 import { randomSecret } from "../../core/contract/encoding.ts";
 import type { Database } from "../../core/kernel/database.ts";
-import { logResetCodes } from "../../core/kernel/log-reset-codes.ts";
-import type { LogResetCodes } from "../../core/kernel/log-reset-codes.ts";
+import { logRecovery } from "../../features/access/core/log-recovery.ts";
+import type { LogRecovery } from "../../features/access/core/log-recovery.ts";
 import { hasOwner } from "../../features/access/core/owner.ts";
 import { nodeCrypto } from "../shared/crypto.ts";
 
@@ -22,9 +22,9 @@ export async function setupCodeOf(db: Database, configured: string | undefined) 
   return (await hasOwner(db)) ? undefined : printGeneratedCode();
 }
 
-export function resetCodesInLog(enabled: boolean): LogResetCodes | null {
+export function logRecoveryOf(enabled: boolean): LogRecovery | null {
   return enabled
-    ? logResetCodes(nodeCrypto, (line) => {
+    ? logRecovery(nodeCrypto, (line) => {
         console.log(line);
       })
     : null;

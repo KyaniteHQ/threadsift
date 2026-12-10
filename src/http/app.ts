@@ -2,6 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 
 import { reasonsOf } from "../core/contract/zod-reasons.ts";
 import type { Ports } from "../core/kernel/ports.ts";
+import type { LogRecovery } from "../features/access/core/log-recovery.ts";
 import { access, unrouted, withPorts } from "./access.ts";
 import { describeDerivedRefusals } from "./derived-refusals.ts";
 import { registerMcpRoute } from "./mcp-route.ts";
@@ -11,7 +12,7 @@ import { answerFailure, notFound } from "./refusals.ts";
 import { registerRoutes } from "./routes.ts";
 import { servedDocument } from "./served-document.ts";
 
-export function createApp(ports: Ports): OpenAPIHono {
+export function createApp(ports: Ports, logRecovery: LogRecovery | null = null): OpenAPIHono {
   const app = new OpenAPIHono({
     defaultHook: (result, c) =>
       result.success ? undefined : c.json({ error: reasonsOf(result.error) }, 400),
@@ -19,7 +20,7 @@ export function createApp(ports: Ports): OpenAPIHono {
 
   app.use("/*", withPorts(ports));
 
-  registerRoutes(app, ports);
+  registerRoutes(app, ports, logRecovery);
 
   describeDerivedRefusals(app);
 

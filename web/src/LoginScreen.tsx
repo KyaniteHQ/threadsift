@@ -1,5 +1,3 @@
-import { useId } from "react";
-
 import { LOGIN, OWNER_KEY } from "./access-text.ts";
 import { AuthShell } from "./AuthShell.tsx";
 import { InternalLink } from "./InternalLink.tsx";
@@ -19,7 +17,6 @@ export function LoginScreen({
   needsOwnerKey: boolean;
 }>) {
   const { key, visibility, resetRequired, busy, onSubmit } = useLogin(signedIn);
-  const resetNote = useId();
   const needsKey = needsOwnerKey || resetRequired;
   useFocusOnMount(key.ref, !needsKey);
 
@@ -29,7 +26,7 @@ export function LoginScreen({
         <h1 className="auth-title">{LOGIN.heading}</h1>
         {notice === undefined ? null : <output>{notice}</output>}
         {needsKey ? (
-          <p id={resetNote} aria-live="polite" aria-atomic="true">
+          <p aria-live="polite" aria-atomic="true">
             {LOGIN.needsKey}
           </p>
         ) : (

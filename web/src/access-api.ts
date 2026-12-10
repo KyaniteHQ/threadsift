@@ -39,9 +39,10 @@ async function postAccess<Result>(
   json: JsonBody,
   accepted: (response: Response) => Result | Promise<Result>,
   signsOut = false,
+  signal?: AbortSignal,
 ): Promise<Result | Refusal> {
   try {
-    const response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json, signsOut });
+    const response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json, signsOut, signal });
 
     return response.ok ? await accepted(response) : await refusalOf(response);
   } catch {
@@ -79,19 +80,29 @@ export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
   return postAccess("/api/owner-key", { currentKey }, issuedKey, true);
 }
 
-export function resetOwnerKey(code: string, revokeTokens: boolean): Promise<KeyAttempt> {
-  return postAccess("/api/owner-key/reset", { code, revokeTokens }, issuedKey);
+export function resetOwnerKey(
+  code: string,
+  revokeTokens: boolean,
+  signal: AbortSignal,
+): Promise<KeyAttempt> {
+  return postAccess("/api/owner-key/reset", { code, revokeTokens }, issuedKey, false, signal);
 }
 
 export type ResetCodeAttempt =
-  | { readonly kind: "ok"; readonly issuedAt: number; readonly written: boolean }
+  | ({ readonly kind: "ok" } & z.infer<typeof ResetCodeWrittenResponseSchema>)
   | Refusal;
 
-export function writeResetCode(): Promise<ResetCodeAttempt> {
-  return postAccess("/api/owner-key/reset-code", {}, async (response) => ({
-    kind: "ok" as const,
-    ...ResetCodeWrittenResponseSchema.parse(await response.json()),
-  }));
+export function writeResetCode(signal: AbortSignal): Promise<ResetCodeAttempt> {
+  return postAccess(
+    "/api/owner-key/reset-code",
+    {},
+    async (response) => ({
+      kind: "ok" as const,
+      ...ResetCodeWrittenResponseSchema.parse(await response.json()),
+    }),
+    false,
+    signal,
+  );
 }
 
 export async function logOut(): Promise<void> {

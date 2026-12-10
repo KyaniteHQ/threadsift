@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { OWNER_KEY_PATTERN } from "../../../core/contract/access-contract.ts";
 import type {
@@ -25,6 +25,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
+import type { LogRecovery } from "./log-recovery.ts";
 import { prepareSession, sessionWrites } from "./sessions.ts";
 import type { StartedSession } from "./sessions.ts";
 
@@ -64,11 +65,14 @@ function configHomeOf({ installTarget }: Ports["config"]): ConfigHome {
   return installTarget === "cloudflare" ? "secret" : "environment";
 }
 
-function resetWayOf(ports: Ports): ResetWay {
-  return ports.logResetCodes === null ? configHomeOf(ports.config) : "log";
+function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
+  return recovery === null ? configHomeOf(ports.config) : "log";
 }
 
-export async function anonymousState(ports: Ports): Promise<
+export async function anonymousState(
+  ports: Ports,
+  recovery: LogRecovery | null,
+): Promise<
   | {
       readonly state: "signed-out";
       readonly needsOwnerKey: boolean;
@@ -83,7 +87,7 @@ export async function anonymousState(ports: Ports): Promise<
     : {
         state: "signed-out",
         needsOwnerKey: state.kind === "needs-reset",
-        resetWay: resetWayOf(ports),
+        resetWay: resetWayOf(ports, recovery),
       };
 }
 
@@ -163,4 +167,24 @@ export async function login(
   const started = await guardedBatch(db, keyDigestIs(verified.digest), sessionWrites(db, session));
 
   return started ? { kind: "signed-in", session } : refused("owner-key-changed");
+}
+
+export async function newestUnspentLogCode(
+  ports: Ports,
+  recovery: LogRecovery,
+  now: number,
+): Promise<number | null> {
+  const live = recovery.live(now);
+  const spent = await ports.db
+    .select({ digest: spentResetCodes.digest })
+    .from(spentResetCodes)
+    .where(
+      inArray(
+        spentResetCodes.digest,
+        live.map(({ proofDigest }) => proofDigest),
+      ),
+    );
+  const used = new Set(spent.map(({ digest }) => digest));
+
+  return live.findLast(({ proofDigest }) => !used.has(proofDigest))?.issuedAt ?? null;
 }

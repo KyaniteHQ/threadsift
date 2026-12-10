@@ -15,6 +15,10 @@ export const LOG_RESET_CODE_LIFETIME_MS = 15 * 60_000;
 export const LOG_RESET_CODE_WINDOW_MS = 60_000;
 export const LOG_RESET_CODE_LABEL = "Owner reset code:";
 
+export function logResetStamp(issuedAt: number): string {
+  return `${new Date(issuedAt).toISOString().slice(0, 19)}Z`;
+}
+
 export const SETUP_CODE_STATUSES = ["missing", "short", "set"] as const;
 
 export type SetupCodeStatus = (typeof SETUP_CODE_STATUSES)[number];

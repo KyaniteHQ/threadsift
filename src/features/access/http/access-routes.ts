@@ -10,6 +10,7 @@ import {
   sendSession,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
+import type { LogRecovery } from "../core/log-recovery.ts";
 import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../core/owner-keys.ts";
 import type { IssuedKey } from "../core/owner-keys.ts";
 import {
@@ -17,6 +18,7 @@ import {
   checkSetupCode,
   librarySession,
   login,
+  newestUnspentLogCode,
   spentResetCodeIn,
 } from "../core/owner.ts";
 import { endAllSessions, endSession } from "../core/sessions.ts";
@@ -50,17 +52,23 @@ function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
 }
 
-function registerSetupRoutes(app: OpenAPIHono, ports: Ports): void {
+async function signedInSession(ports: Ports) {
+  const [session, spentIn] = await Promise.all([
+    librarySession(ports.db, "signed-in"),
+    spentResetCodeIn(ports),
+  ]);
+
+  return { ...session, spentResetCodeIn: spentIn };
+}
+
+function registerSetupRoutes(app: OpenAPIHono, ports: Ports, recovery: LogRecovery | null): void {
   app.openapi(sessionRoute, async (c) =>
     c.json(
       ports.config.demoMode
         ? await librarySession(ports.db, "demo")
         : (await ownerHasSession(c, ports))
-          ? {
-              ...(await librarySession(ports.db, "signed-in")),
-              spentResetCodeIn: await spentResetCodeIn(ports),
-            }
-          : await anonymousState(ports),
+          ? await signedInSession(ports)
+          : await anonymousState(ports, recovery),
       200,
     ),
   );
@@ -107,9 +115,13 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 }
 
-function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
+function registerOwnerKeyRoutes(
+  app: OpenAPIHono,
+  ports: Ports,
+  recovery: LogRecovery | null,
+): void {
   app.openapi(activateOwnerKeyRoute, async (c) => {
-    const result = await activateOwnerKey(ports, c.req.valid("json").key);
+    const result = await activateOwnerKey(ports, c.req.valid("json").key, recovery);
 
     if (result.kind === "refused") return c.json(result.body, result.status);
 
@@ -125,17 +137,27 @@ function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
 
   app.openapi(resetOwnerKeyRoute, async (c) => {
     const { code, revokeTokens } = c.req.valid("json");
-    const result = await resetOwnerKey(ports, code, revokeTokens ?? false);
+    const result = await resetOwnerKey(ports, code, revokeTokens ?? false, recovery);
     return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
 
-  const { logResetCodes } = ports;
+  if (recovery !== null) {
+    app.openapi(writeResetCodeRoute, async (c) => {
+      const now = Date.now();
+      const request = recovery.request(now);
 
-  if (logResetCodes !== null) {
-    app.openapi(writeResetCodeRoute, (c) => {
-      const request = logResetCodes.request(Date.now());
+      if (request.kind === "written") {
+        return c.json({ written: true, issuedAt: request.issuedAt, nextAt: request.nextAt }, 200);
+      }
 
-      return c.json({ issuedAt: request.issuedAt, written: request.kind === "written" }, 200);
+      return c.json(
+        {
+          written: false,
+          issuedAt: await newestUnspentLogCode(ports, recovery, now),
+          nextAt: request.nextAt,
+        },
+        200,
+      );
     });
   }
 }
@@ -174,9 +196,13 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
   );
 }
 
-export function registerAccessRoutes(app: OpenAPIHono, ports: Ports): void {
-  registerSetupRoutes(app, ports);
+export function registerAccessRoutes(
+  app: OpenAPIHono,
+  ports: Ports,
+  recovery: LogRecovery | null,
+): void {
+  registerSetupRoutes(app, ports, recovery);
   registerSessionRoutes(app, ports);
-  registerOwnerKeyRoutes(app, ports);
+  registerOwnerKeyRoutes(app, ports, recovery);
   registerTokenRoutes(app, ports);
 }

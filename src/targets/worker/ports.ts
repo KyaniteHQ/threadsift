@@ -48,7 +48,6 @@ function databaseOf(binding: Env["DB"]): Database {
 export function workerAdapters(env: Env): TargetAdapters {
   return {
     installTarget: "cloudflare",
-    logResetCodes: null,
     db: databaseOf(env.DB),
     files: r2FileStore(env.FILES),
     network: workerNetwork,

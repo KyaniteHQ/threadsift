@@ -45,10 +45,14 @@ export const ResetOwnerKeyRequestSchema = z.object({
     ),
 });
 
-export const ResetCodeWrittenResponseSchema = z.object({
-  issuedAt: z.number().int(),
-  written: z.boolean(),
-});
+export const ResetCodeWrittenResponseSchema = z.discriminatedUnion("written", [
+  z.object({ written: z.literal(true), issuedAt: z.number().int(), nextAt: z.number().int() }),
+  z.object({
+    written: z.literal(false),
+    issuedAt: z.number().int().nullable(),
+    nextAt: z.number().int(),
+  }),
+]);
 
 export const OwnerKeyResponseSchema = z.object({ ownerKey: z.string().regex(OWNER_KEY_PATTERN) });
 

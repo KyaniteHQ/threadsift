@@ -1,0 +1,40 @@
+import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
+import { RESET } from "./access-text.ts";
+import { FormField } from "./FormField.tsx";
+import { GeneratedCodeInstructions } from "./ResetInstructions.tsx";
+import { CODE_INPUT, ResetChoices, ResetFrame, ResetSubmit } from "./ResetParts.tsx";
+import { useConfiguredReset } from "./use-configured-reset.ts";
+import { useFocusOnMount } from "./use-form.ts";
+
+export function ConfiguredResetForm({
+  way,
+  issued,
+}: Readonly<{ way: ConfigHome; issued: (ownerKey: string) => void }>) {
+  const reset = useConfiguredReset(way, issued);
+  const { attempt, ownCode, own } = reset;
+  useFocusOnMount(own.ref, ownCode);
+
+  return (
+    <ResetFrame onSubmit={reset.onSubmit}>
+      {ownCode ? (
+        <FormField field={own} label={RESET.codeLabel} help={RESET.ownHelp} kind={CODE_INPUT} />
+      ) : (
+        <GeneratedCodeInstructions way={way} resetCode={reset.generated} />
+      )}
+      <button
+        type="button"
+        className="btn btn-plain btn-flush"
+        disabled={attempt.kind !== "idle"}
+        onClick={reset.toggleOwn}
+      >
+        {ownCode ? RESET.leaveOwn : RESET.enterOwn}
+      </button>
+      <ResetChoices revokeBox={reset.revokeBox} disabled={attempt.kind !== "idle"} />
+      <ResetSubmit
+        notice={attempt.kind === "idle" ? attempt.notice : null}
+        busy={attempt.kind !== "idle"}
+        busyLabel={attempt.kind === "waiting" ? RESET.secretWaiting : RESET.resetting}
+      />
+    </ResetFrame>
+  );
+}

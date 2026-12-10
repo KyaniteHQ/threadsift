@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import type { Ports } from "../core/kernel/ports.ts";
+import type { LogRecovery } from "../features/access/core/log-recovery.ts";
 import { registerAccessRoutes } from "../features/access/http/access-routes.ts";
 import { registerLookRoutes } from "../features/access/http/look-routes.ts";
 import { registerAiRoutes } from "../features/ai/http/ai-routes.ts";
@@ -33,9 +34,14 @@ import { registerTopicRoutes } from "../features/wiki/http/topic-routes.ts";
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
 import { registerXRoutes } from "../features/x/http/x-routes.ts";
 
-export function registerRoutes(app: OpenAPIHono, ports: Ports): void {
+export function registerRoutes(
+  app: OpenAPIHono,
+  ports: Ports,
+  logRecovery: LogRecovery | null,
+): void {
+  registerAccessRoutes(app, ports, logRecovery);
+
   for (const register of [
-    registerAccessRoutes,
     registerLookRoutes,
     registerSaveRoute,
     registerItemRoutes,
