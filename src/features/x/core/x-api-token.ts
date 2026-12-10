@@ -16,6 +16,7 @@ import {
 } from "../../../core/contract/x-api-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xApiSettings } from "../../../core/kernel/schema.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
@@ -60,7 +61,7 @@ export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XA
 
   if (row.sealedToken === null) return { auth: NONE, limits };
 
-  const token = secrets === null ? null : await secrets.open(row.sealedToken);
+  const token = secrets === null ? null : await secrets.open(row.sealedToken, SEALED_AS.xApiToken);
 
   return { auth: token === null ? { kind: "unreadable" } : { kind: "token", token }, limits };
 }
@@ -108,7 +109,7 @@ export async function saveXApiToken(
 ): Promise<XApiSettingsView | XApiRefused> {
   if (ports.secrets === null) return refusedXApi("secret-missing");
 
-  const sealedToken = await ports.secrets.seal(token);
+  const sealedToken = await ports.secrets.seal(token, SEALED_AS.xApiToken);
 
   await ports.db
     .insert(xApiSettings)

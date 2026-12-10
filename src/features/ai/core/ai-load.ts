@@ -10,6 +10,7 @@ import { readRevision } from "../../../core/kernel/ai-settings-revision.ts";
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import type { AiPorts, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { UninitializedDatabase, settings } from "../../../core/kernel/schema.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
 import { type Stored, StoredSettingsSchema } from "./provider-row.ts";
@@ -91,5 +92,5 @@ export async function loadSavedKey(
 
   if (sealed === null || sealer === null) return undefined;
 
-  return (await sealer.open(sealed)) ?? undefined;
+  return (await sealer.open(sealed, SEALED_AS.providerKey)) ?? undefined;
 }

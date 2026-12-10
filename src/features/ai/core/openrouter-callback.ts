@@ -4,6 +4,7 @@ import type { ConnectNotice } from "../../../core/contract/openrouter-contract.t
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { SECRET_INPUT_MAX } from "../../../core/contract/secret-input.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { claim, refusalBeforeExchange } from "./openrouter-claim.ts";
 import { exchangeOpenRouterCode } from "./openrouter-exchange.ts";
 import { saveConnectedKey } from "./openrouter-save.ts";
@@ -42,7 +43,7 @@ export async function completeOpenRouterConnect(
 
   if (claimed === undefined) return refusalBeforeExchange(ports, { sessionId, state });
 
-  const verifier = await sealer.open(claimed.sealedVerifier);
+  const verifier = await sealer.open(claimed.sealedVerifier, SEALED_AS.openRouterVerifier);
 
   if (verifier === null) return "incomplete";
 

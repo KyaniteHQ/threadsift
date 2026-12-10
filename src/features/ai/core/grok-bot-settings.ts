@@ -8,6 +8,7 @@ import {
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { replacedBotWrites } from "./bot-task-rows.ts";
 
 export type GrokBotPorts = Pick<Ports, "db" | "secrets">;
@@ -31,7 +32,10 @@ export async function openedGrokBot(
 ): Promise<OpenedGrokBot | null> {
   if (row === undefined) return null;
 
-  return { row, key: secrets === null ? null : await secrets.open(row.sealedKey) };
+  return {
+    row,
+    key: secrets === null ? null : await secrets.open(row.sealedKey, SEALED_AS.grokBotKey),
+  };
 }
 
 export async function loadGrokBot(ports: Readonly<GrokBotPorts>): Promise<OpenedGrokBot | null> {
@@ -98,7 +102,7 @@ export async function saveGrokBot(
   const row = {
     id: 1,
     webhookUrl,
-    sealedKey: await secrets.seal(input.key),
+    sealedKey: await secrets.seal(input.key, SEALED_AS.grokBotKey),
     updatedAt: now,
   };
 

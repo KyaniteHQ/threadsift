@@ -10,7 +10,7 @@ import {
   GrokBotViewSchema,
   KEY_NEEDED,
 } from "../src/core/contract/grok-bot-contract.ts";
-import { sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { ADDRESS, KEY, NEW_KEY, OTHER_ADDRESS, PATH, saved, view } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
@@ -36,7 +36,7 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
     });
     assert.ok(!answer.body.includes(KEY));
     assert.equal(row?.webhook_url, ADDRESS);
-    assert.ok(row !== undefined && row.sealed_key !== KEY && row.sealed_key.startsWith("v1."));
+    assert.ok(row !== undefined && row.sealed_key !== KEY && row.sealed_key.startsWith("v2."));
   });
 
   it("holds the key in no database file and in no read of the view", async () => {
@@ -120,7 +120,7 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
 
     assert.deepEqual(others, []);
     assert.equal(second?.webhook_url, OTHER_ADDRESS);
-    assert.equal(await opener.open(second?.sealed_key ?? ""), NEW_KEY);
+    assert.equal(await opener.open(second?.sealed_key ?? "", SEALED_AS.grokBotKey), NEW_KEY);
   });
 
   it("removes the row and answers 200 with the view each time", async () => {

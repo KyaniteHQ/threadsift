@@ -1,5 +1,6 @@
 import type { AiRuntime } from "../../core/kernel/ai-runtime.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
+import { resealedOnce } from "../../core/kernel/sealed-reseal.ts";
 import { sealedSecrets } from "../../core/kernel/sealed-secret.ts";
 import { nodeCrypto } from "./crypto.ts";
 import { botReleaseOriginOf, publicOriginOf, xApiOriginOf } from "./public-origin.ts";
@@ -20,7 +21,7 @@ export async function portsOf(
   }: Readonly<Settings>,
   adapters: Readonly<TargetAdapters>,
 ): Promise<Ports> {
-  return {
+  const ports: Ports = {
     ...adapters,
     ai: {
       ...adapters.ai,
@@ -36,4 +37,8 @@ export async function portsOf(
       botReleaseOrigin: botReleaseOriginOf(botReleaseOrigin),
     },
   };
+
+  if (!ports.config.demoMode) await resealedOnce(ports);
+
+  return ports;
 }

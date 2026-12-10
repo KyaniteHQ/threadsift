@@ -88,6 +88,8 @@ A short link whose alias ends at a Reddit share link counts as possibly new, wha
 - The Grok Bot webhook address goes only to the owner's session, because the bot's docs call the address partly secret.
 - A Save without a key keeps the stored key only when the Provider and the address are unchanged, so a mistyped address never receives the old key.
 - The Reddit session cookie never goes into a job row, a task input, an error or a log, and no redirect is followed with it.
+- **A sealed value belongs to its column.** `seal` and `open` take a purpose from `SEALED_AS` and pass it to AES-GCM as additional data, so a ciphertext that someone with write access to the database copies into another sealed column does not open there. Without the binding, copying the GitHub token into the Provider key column and setting `base_url` to another host made the Instance send the token to that host.
+- **The re-seal.** `v1` values carry no purpose. `portsOf` re-seals each one it finds to `v2` when a target starts (once for each Node process, and once for each Worker isolate), and `open` refuses `v1`. A `v1` value under another key stays `v1` and reads as unreadable. Re-sealing a GitHub Vault token fires the trigger that queues every Item for the mirror again, so that mirror runs once more. While the re-seal stays in the code, someone who writes the database can plant a `v1` value copied from another column, and the next start re-seals it under the column it sits in. The binding holds in full only after `resealedOnce` and `resealed` are deleted, which waits until every Instance has started once on a build that seals `v2`.
 
 ## Request limits
 

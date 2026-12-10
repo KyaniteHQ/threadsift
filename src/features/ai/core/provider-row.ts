@@ -10,7 +10,7 @@ import {
   CliProviderSchema,
   HttpProviderSchema,
 } from "../../../core/contract/provider-families.ts";
-import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, type Sealer } from "../../../core/kernel/sealed-secret.ts";
 
 const BindingRowSchema = z
   .object({
@@ -74,7 +74,10 @@ const HttpRowSchema = z
       ...row,
       sealedKey,
       connect: async (sealer: Readonly<Sealer> | null): Promise<ModelAi> => {
-        const key = sealedKey === null ? "" : ((await sealer?.open(sealedKey)) ?? null);
+        const key =
+          sealedKey === null
+            ? ""
+            : ((await sealer?.open(sealedKey, SEALED_AS.providerKey)) ?? null);
 
         return key === null
           ? { state: "secret-missing" }
