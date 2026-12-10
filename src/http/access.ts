@@ -115,23 +115,16 @@ async function lookup(c: Ctx) {
   }
 }
 
-async function proceed(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<void> {
-  if (plan.after === "next") {
-    await next();
-
-    return;
-  }
+async function credentialed(c: Ctx, plan: Readonly<Plan>): Promise<Response | undefined> {
+  if (plan.after === "next") return undefined;
 
   const task = await lookup(c);
 
-  if (task instanceof Response) {
-    c.res = task;
-
-    return;
-  }
+  if (task instanceof Response) return task;
 
   c.set("callbackTask", task);
-  await next();
+
+  return undefined;
 }
 
 async function answerOf(
@@ -145,7 +138,11 @@ async function answerOf(
 
     if (refusal !== undefined) return refusal;
 
-    const capped = await cap(c, () => proceed(c, plan, next));
+    const unknown = await credentialed(c, plan);
+
+    if (unknown !== undefined) return unknown;
+
+    const capped = await cap(c, next);
 
     return capped instanceof Response ? capped : undefined;
   } catch (error) {
