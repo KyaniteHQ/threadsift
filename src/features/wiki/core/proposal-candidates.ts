@@ -1,5 +1,7 @@
 export const MERGE_PAIRS_PER_RUN = 20;
 
+const TAGS_PER_LOOSE_KEY = 4 * MERGE_PAIRS_PER_RUN;
+
 export interface Candidate {
   readonly id: number;
   readonly key: string;
@@ -49,16 +51,30 @@ function orderedPair(first: Readonly<Candidate>, second: Readonly<Candidate>): C
   return { low: low.id, high: high.id, weight: first.items + second.items };
 }
 
+function byItemsThenId(first: Readonly<Candidate>, second: Readonly<Candidate>): number {
+  return second.items - first.items || first.id - second.id;
+}
+
 function byLooseKey(tags: readonly Readonly<Candidate>[]) {
   const groups = new Map<string, Candidate[]>();
 
   for (const tag of tags) {
     const loose = looseKey(tag.key);
 
-    if (loose !== "") groups.set(loose, [...(groups.get(loose) ?? []), tag]);
+    if (loose === "") continue;
+
+    const group = groups.get(loose);
+
+    if (group === undefined) groups.set(loose, [tag]);
+    else group.push(tag);
   }
 
-  return groups;
+  return new Map(
+    [...groups].map(([loose, group]) => [
+      loose,
+      group.toSorted(byItemsThenId).slice(0, TAGS_PER_LOOSE_KEY),
+    ]),
+  );
 }
 
 function* sameKeyPairs(groups: Readonly<ReadonlyMap<string, readonly Readonly<Candidate>[]>>) {
