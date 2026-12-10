@@ -3,6 +3,7 @@ import { useCallback, useId } from "react";
 import { SCOPES, type Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "./access-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
+import { CheckOption } from "./CheckOption.tsx";
 
 export const SCOPE_LABELS = {
   read: SETTINGS.scopeRead,
@@ -25,30 +26,20 @@ function ScopeOption({
   checked,
   toggle,
 }: Readonly<{ scope: Scope; checked: boolean; toggle: (scope: Scope) => void }>) {
-  const id = useId();
-  const hintId = useId();
-
   const change = useCallback(() => {
     toggle(scope);
   }, [toggle, scope]);
 
   return (
     <li className="tok-scope">
-      <label className="tok-scope-name" htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          name="token-scope"
-          value={scope}
-          checked={checked}
-          aria-describedby={hintId}
-          onChange={change}
-        />
-        {SCOPE_LABELS[scope]}
-      </label>
-      <p id={hintId} className="fld-help">
-        {SCOPE_HINTS[scope]}
-      </p>
+      <CheckOption
+        label={SCOPE_LABELS[scope]}
+        hint={SCOPE_HINTS[scope]}
+        checked={checked}
+        onChange={change}
+        name="token-scope"
+        value={scope}
+      />
     </li>
   );
 }

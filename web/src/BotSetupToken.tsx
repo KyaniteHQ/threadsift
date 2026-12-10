@@ -1,8 +1,9 @@
-import { type ChangeEvent, useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { fetchTokens } from "./access-api.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { createBotToken } from "./bot-update-api.ts";
+import { CheckOption } from "./CheckOption.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { TOKENS_SETTINGS_PATH } from "./routing.ts";
 import { SettingsActions, SettingsResult } from "./SettingsForm.tsx";
@@ -84,39 +85,6 @@ function useTokenMaking() {
   return { flow, make, revealed, uncertain, dismiss, read, setRead };
 }
 
-function ReadOption({
-  checked,
-  toggle,
-}: Readonly<{ checked: boolean; toggle: (checked: boolean) => void }>) {
-  const id = useId();
-  const helpId = useId();
-
-  const change = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      toggle(event.currentTarget.checked);
-    },
-    [toggle],
-  );
-
-  return (
-    <div className="tok-scope">
-      <label className="tok-scope-name" htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          checked={checked}
-          aria-describedby={helpId}
-          onChange={change}
-        />
-        {BOT_SETUP_TEXT.tokenRead}
-      </label>
-      <p id={helpId} className="fld-help">
-        {BOT_SETUP_TEXT.tokenReadHelp}
-      </p>
-    </div>
-  );
-}
-
 export function BotSetupToken() {
   const container = useRef<HTMLDivElement>(null);
   const { flow, make, revealed, uncertain, dismiss, read, setRead } = useTokenMaking();
@@ -142,7 +110,14 @@ export function BotSetupToken() {
 
   return (
     <div className="bs-token" ref={container}>
-      <ReadOption checked={read} toggle={setRead} />
+      <div className="tok-scope">
+        <CheckOption
+          label={BOT_SETUP_TEXT.tokenRead}
+          hint={BOT_SETUP_TEXT.tokenReadHelp}
+          checked={read}
+          onChange={setRead}
+        />
+      </div>
       <SettingsActions running={runningAction(flow)} buttons={buttons} />
       <p className="fld-help">{BOT_SETUP_TEXT.tokenHelp}</p>
       <SettingsResult outcome={outcomeOf(flow)} />
