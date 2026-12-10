@@ -31,6 +31,12 @@ function databaseOfKey(key: string): string | null | undefined {
   return database ?? null;
 }
 
+function removeEntriesWhere(removes: (key: string) => boolean): void {
+  for (const key of Object.keys(localStorage)) {
+    if (removes(key)) localStorage.removeItem(key);
+  }
+}
+
 function enteredBefore(): z.infer<typeof EnteredSchema> | null {
   try {
     return EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null"));
@@ -50,11 +56,17 @@ export function enterDatabase(database: string, askedAt: number): void {
       JSON.stringify({ database, askedAt: Math.max(askedAt, entered?.askedAt ?? askedAt) }),
     );
 
-    for (const key of Object.keys(localStorage)) {
+    removeEntriesWhere((key) => {
       const owner = databaseOfKey(key);
 
-      if (owner !== undefined && owner !== database) localStorage.removeItem(key);
-    }
+      return owner !== undefined && owner !== database;
+    });
+  } catch {}
+}
+
+export function forgetLibraryEntries(): void {
+  try {
+    removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
   } catch {}
 }
 

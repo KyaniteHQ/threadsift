@@ -22,7 +22,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 [Proposals](../wiki.md#proposals) in the library wiki owns their behaviour. These storage rules have reasons the schema does not show:
 
 - `unit_revision` is the guard token of the merge units, because the cursor can go back to 0.
-- `from_digest` and `into_digest` of `items_disagree_proposals` have no foreign key, because a refresh replaces a Digest row.
+- `from_digest` and `into_digest` of `items_disagree_proposals` have no foreign key, because a new Digest replaces the Digest row of its Item.
 - A subject row references `proposals` with no `ON DELETE cascade`, so deleting a `proposals` row that still has a subject row fails. A cascade in that direction would close a loop through the five `<table>_gone` triggers, and D1 refuses a statement whose trigger programs nest more than 10 levels (Trigger depth on D1 in [Decisions and evidence](decisions-and-evidence.md)). Code that removes a Proposal deletes its subject row.
 
 ## Highlights
@@ -49,7 +49,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 
 - A Note holds at most 10,000 code points (`NOTE_MAX_CODE_POINTS`). That is at most 40,000 UTF-8 bytes, far under D1's 2,000,000 bytes per row ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). The 64 KiB request cap still holds a body of 10,000 control characters escaped as `\u00XX`.
 - `exceedsNoteLimit` counts code points, as the Instance does, because a field's `maxLength` counts UTF-16 units.
-- The Reader keys a Note draft in browser storage by the `database` value of `GET /api/session`. Browser storage belongs to the origin, and a new database at the same origin starts its ids at 1 again. A Restore gives the database a new value for the same reason, so an old draft cannot meet a restored Item with the same id.
+- The Reader keys a Note draft in browser storage by the `database` value of `GET /api/session`. Browser storage belongs to the origin, and a new database at the same origin starts its ids at 1 again. A Restore gives the database a new value for the same reason, so an old draft cannot meet a restored Item with the same id. Sign out removes every browser entry kept per database (Note drafts, Restore fingerprints and model layouts), because a draft is the owner's own text and the next person at the browser must not read it. A session that ends by expiry keeps them, so the owner finds a draft again after signing in.
 
 ## Item identity
 
