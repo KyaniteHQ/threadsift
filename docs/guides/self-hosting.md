@@ -21,7 +21,7 @@ When `THREADSIFT_SECRET_KEY` changes or is lost, the app cannot read the secrets
 - Put the original key back. The secrets saved under it become readable again.
 - Set a new key of 32 random bytes written as 64 hex characters, such as the output of `openssl rand -hex 32`, and back it up. Then save each secret again in Settings. Each new save replaces the unreadable one. A secret saved under a replacement key opens only with that key, so after you put the original key back, enter those secrets again.
 
-On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, then **Variables and Secrets**, set the secret `THREADSIFT_SECRET_KEY` to the original value, and choose **Deploy** ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
+On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the original key back, run `npx wrangler secret put THREADSIFT_SECRET_KEY --name <your Worker>` and enter the original value at the prompt. You can also open your Worker in the Cloudflare dashboard, choose **Settings**, find the secret `THREADSIFT_SECRET_KEY` under **Runtime variables and secrets**, set it to the original value, and deploy ([Cloudflare's secrets page](https://developers.cloudflare.com/workers/configuration/secrets/)).
 
 ## Use long operator codes
 
@@ -29,12 +29,15 @@ When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 character
 
 ## Reset a lost owner key
 
-If an upgrade asks for an owner key at sign-in, use the same reset steps. The upgrade keeps your library and the owner account.
+If an upgrade asks for an owner key at sign-in, use the same reset. The upgrade keeps your library and the owner account.
 
-1. Generate a code of at least 32 characters with `openssl rand -base64 24`.
-2. For a container, add `OWNER_RESET_CODE=<code>` to `~/threadsift.env` and recreate the container. On Cloudflare, run `npx wrangler secret put OWNER_RESET_CODE --name <your Worker>` and enter the code at the prompt.
-3. Choose **Reset owner key** on the sign-in screen and enter the code. Save the key, then choose **Open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
-4. Remove the spent code. For a container, delete the line and recreate the container. On Cloudflare, run `npx wrangler secret delete OWNER_RESET_CODE --name <your Worker>`.
+Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, then choose **Activate key and open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
+
+- **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the newest line that starts with `Owner reset code:`. The code works once, for 15 minutes, in the browser that asked for it. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.
+- **Container without it.** The screen shows an `OWNER_RESET_CODE=<code>` line with a code that your browser made. Add the line to `~/threadsift.env`, recreate the container, and choose **Reset owner key**. Afterwards delete the line and recreate the container. Settings reminds you until you do.
+- **Cloudflare.** The screen shows a code that your browser made and the dashboard steps: open **Workers & Pages** under **Compute**, select the Worker, choose **Settings**, and under **Runtime variables and secrets** choose **Add variable**. Enter `OWNER_RESET_CODE` as the **Key**, paste the code as the **Value**, check **Secret**, and choose **Add 1 variable and deploy**. The screen waits up to 30 seconds for the Worker to pick the secret up. Afterwards delete the secret. Settings reminds you until you do.
+
+On either target you can set `OWNER_RESET_CODE` yourself to a code of at least 32 characters instead, for example the output of `openssl rand -base64 24`, and enter that code on the reset screen where one is asked for.
 
 ## Reach it from other devices
 

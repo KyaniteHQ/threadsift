@@ -2,7 +2,6 @@ import { useId } from "react";
 
 import { LOGIN, OWNER_KEY } from "./access-text.ts";
 import { AuthShell } from "./AuthShell.tsx";
-import { CodeText } from "./CodeText.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "./OwnerKeyField.tsx";
 import { RESET_PATH } from "./routing.ts";
@@ -30,22 +29,25 @@ export function LoginScreen({
         <h1 className="auth-title">{LOGIN.heading}</h1>
         {notice === undefined ? null : <output>{notice}</output>}
         {needsKey ? (
-          <p id={resetNote} className="fld-help" aria-live="polite" aria-atomic="true">
-            <CodeText text={LOGIN.needsKey} />
+          <p id={resetNote} aria-live="polite" aria-atomic="true">
+            {LOGIN.needsKey}
           </p>
-        ) : null}
-        <form className="stack" method="post" onSubmit={onSubmit}>
-          <UsernameHint />
-          <OwnerKeyField
-            field={key}
-            label={OWNER_KEY.title}
-            descriptionId={needsKey ? resetNote : undefined}
-            shown={visibility.shown}
-            toggle={visibility.toggle}
-          />
-          <SwapButton label={LOGIN.signIn} busyLabel={LOGIN.signingIn} busy={busy} />
-        </form>
-        <InternalLink className="btn btn-plain btn-flush" to={RESET_PATH}>
+        ) : (
+          <form className="stack" method="post" onSubmit={onSubmit}>
+            <UsernameHint />
+            <OwnerKeyField
+              field={key}
+              label={OWNER_KEY.title}
+              shown={visibility.shown}
+              toggle={visibility.toggle}
+            />
+            <SwapButton label={LOGIN.signIn} busyLabel={LOGIN.signingIn} busy={busy} />
+          </form>
+        )}
+        <InternalLink
+          className={needsKey ? "btn btn-acc" : "btn btn-plain btn-flush"}
+          to={RESET_PATH}
+        >
           {LOGIN.lost}
         </InternalLink>
       </div>

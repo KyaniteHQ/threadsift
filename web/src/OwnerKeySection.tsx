@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react";
 
 import { changeOwnerKey } from "./access-api.ts";
-import { LOGIN, OWNER_KEY } from "./access-text.ts";
+import { OWNER_KEY, SPENT_RESET_CODE } from "./access-text.ts";
 import { SignOutAll } from "./AccessActions.tsx";
-import { CodeText } from "./CodeText.tsx";
+import { useLibraryDatabase } from "./database-context.ts";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "./OwnerKeyField.tsx";
 import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
@@ -38,10 +38,8 @@ function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) => void
 
   return needsReset ? (
     <div className="stack">
-      <output className="fld-help">
-        <CodeText text={LOGIN.needsKey} />
-      </output>
-      <p className="fld-help">{OWNER_KEY.resetAfterSignOut}</p>
+      <output>{OWNER_KEY.needsReset}</output>
+      <p>{OWNER_KEY.resetAfterSignOut}</p>
     </div>
   ) : (
     <form className="stack" method="post" onSubmit={onSubmit}>
@@ -53,6 +51,7 @@ function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) => void
 }
 
 export function OwnerKeySection() {
+  const { spentResetCodeIn } = useLibraryDatabase();
   const [ownerKey, setOwnerKey] = useState<string | null>(null);
   const close = useCallback(() => {
     setOwnerKey(null);
@@ -62,6 +61,7 @@ export function OwnerKeySection() {
     <SettingsSection id={OWNER_KEY_LINK.id} title={OWNER_KEY.title} intro={OWNER_KEY.note}>
       {ownerKey === null ? (
         <>
+          {spentResetCodeIn === null ? null : <p>{SPENT_RESET_CODE[spentResetCodeIn]}</p>}
           <ChangeOwnerKeyForm issued={setOwnerKey} />
           <SignOutAll />
         </>

@@ -100,6 +100,7 @@ export async function resetOwnerKey(
   ports: Ports,
   code: string,
   revokeTokens: boolean,
+  browser: string | undefined,
 ): Promise<
   | IssuedKey
   | Refused<
@@ -116,12 +117,18 @@ export async function resetOwnerKey(
   if (observed.kind === "no-owner") return refused("no-owner");
 
   const configured = checkConfiguredCode(ports.config.resetCode, RESET_CODE_MIN);
+  const proofDigest = digestOf(ports.crypto, code);
+  const proven =
+    (configured.status === "set" && codeProof(ports.crypto, code, configured.code) !== null) ||
+    logCodeAdmits(ports, proofDigest, browser);
 
-  if (configured.status !== "set") return refused(`reset-${configured.status}`);
-  if (!codeProof(ports.crypto, code, configured.code)) return refused("wrong-reset-code");
+  if (!proven) {
+    return configured.status === "set" || ports.logResetCodes !== null
+      ? refused("wrong-reset-code")
+      : refused(`reset-${configured.status}`);
+  }
 
   const currentDigest = observed.kind === "has-key" ? observed.digest : null;
-  const proofDigest = digestOf(ports.crypto, configured.code);
   const issued = await answeringRefusal(
     "outcome",
     () =>
@@ -147,7 +154,15 @@ function configuredCodeMatches(
   return configured.status === "set" && digestMatches(ports.crypto, configured.code, digest);
 }
 
-function activationProof(ports: Ports, { flow, proofDigest }: PendingOwnerKey) {
+function logCodeAdmits(ports: Ports, proofDigest: string, browser: string | undefined): boolean {
+  return ports.logResetCodes?.admits(proofDigest, browser, Date.now()) === true;
+}
+
+function activationProof(
+  ports: Ports,
+  { flow, proofDigest }: PendingOwnerKey,
+  browser: string | undefined,
+) {
   if (flow === "setup") {
     return configuredCodeMatches(ports, ports.config.setupCode, SETUP_CODE_MIN, proofDigest)
       ? OWNER_ABSENT
@@ -155,7 +170,8 @@ function activationProof(ports: Ports, { flow, proofDigest }: PendingOwnerKey) {
   }
 
   if (flow === "reset") {
-    return configuredCodeMatches(ports, ports.config.resetCode, RESET_CODE_MIN, proofDigest)
+    return configuredCodeMatches(ports, ports.config.resetCode, RESET_CODE_MIN, proofDigest) ||
+      logCodeAdmits(ports, proofDigest, browser)
       ? sql`${OWNER_PRESENT} and ${unusedResetCode(proofDigest)}`
       : null;
   }
@@ -185,8 +201,12 @@ function activationWrites(
   ];
 }
 
-async function activatePending(ports: Ports, pending: PendingOwnerKey): Promise<SignedIn | null> {
-  const proof = activationProof(ports, pending);
+async function activatePending(
+  ports: Ports,
+  pending: PendingOwnerKey,
+  browser: string | undefined,
+): Promise<SignedIn | null> {
+  const proof = activationProof(ports, pending, browser);
   if (proof === null) return null;
 
   const { crypto, db } = ports;
@@ -204,6 +224,7 @@ async function activatePending(ports: Ports, pending: PendingOwnerKey): Promise<
 export async function activateOwnerKey(
   ports: Ports,
   key: string,
+  browser: string | undefined,
 ): Promise<SignedIn | Refused<"owner-key-changed">> {
   const digest = digestOf(ports.crypto, key);
   const [pending] = await ports.db
@@ -212,7 +233,7 @@ export async function activateOwnerKey(
     .where(eq(pendingOwnerKeys.keyDigest, digest));
 
   if (pending !== undefined) {
-    const activated = await activatePending(ports, pending);
+    const activated = await activatePending(ports, pending, browser);
     if (activated !== null) return activated;
   }
 

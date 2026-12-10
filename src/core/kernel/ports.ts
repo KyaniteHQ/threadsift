@@ -5,6 +5,7 @@ import type { Database } from "./database.ts";
 import type { LoadedFetcher } from "./fetcher.ts";
 import type { FileStore } from "./file-store.ts";
 import type { JobQueue } from "./job-queue.ts";
+import type { LogResetCodes } from "./log-reset-codes.ts";
 import type { Network } from "./network.ts";
 import type { PageReader } from "./page-reader.ts";
 import type { Sealer } from "./sealed-secret.ts";
@@ -22,6 +23,7 @@ export interface Ports {
   readonly config: InstanceConfig;
   readonly ai: AiRuntime;
   readonly fetchers: ReadonlyArray<LoadedFetcher>;
+  readonly logResetCodes: LogResetCodes | null;
 }
 
 export type AiPorts = Pick<Ports, "db" | "ai" | "secrets">;

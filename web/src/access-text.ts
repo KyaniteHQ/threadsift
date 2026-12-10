@@ -1,3 +1,8 @@
+import {
+  LOG_RESET_CODE_LABEL,
+  LOG_RESET_CODE_LIFETIME_MS,
+  LOG_RESET_CODE_WINDOW_MS,
+} from "../../src/core/contract/access-contract.ts";
 import { RESET_CODE_MIN, SETUP_CODE_MIN } from "../../src/core/contract/setup-code.ts";
 
 export const SETUP = {
@@ -10,8 +15,7 @@ export const SETUP = {
   creating: "Creating…",
   codeWrong: "That setup code is wrong.",
   missingTitle: "No setup code set",
-  missingHelp: "Run this command to add the Worker secret, then reload this page.",
-  missingCommand: "wrangler secret put SETUP_CODE",
+  missingHelp: `In the Cloudflare dashboard, open Workers & Pages under Compute and select this Worker, then Settings. Under Runtime variables and secrets, choose Add variable. Enter SETUP_CODE as the Key, enter a code of at least ${String(SETUP_CODE_MIN)} characters as the Value, check Secret, and choose Add 1 variable and deploy. Then reload this page.`,
   shortTitle: "Setup code is too short",
   shortHelp: `The setup code must be at least ${SETUP_CODE_MIN} characters. Set a longer one, then reload this page.`,
   keyTitle: "Step 2 of 3: save your owner key",
@@ -30,7 +34,7 @@ export const LOGIN = {
   signingIn: "Signing in…",
   wrong: "That owner key is wrong.",
   changed: "The owner key changed. Sign in with the new key.",
-  needsKey: "This Instance needs an owner key. Set OWNER_RESET_CODE to get one.",
+  needsKey: "This instance needs a new owner key before you sign in. Your library is unchanged.",
   failed: "Couldn’t sign in. Try again.",
   lost: "Reset owner key",
   signOutAllExpired:
@@ -47,8 +51,9 @@ export const OWNER_KEY = {
   changed: "New owner key",
   currentWrong: "That owner key is wrong.",
   failed: "Couldn’t create a new owner key. Try again.",
+  needsReset: "This instance needs a new owner key.",
   resetAfterSignOut: "Sign out to open the reset page.",
-  save: "Save this key to sign in again. It’s shown only once.",
+  save: "Save this key in your password manager to sign in again. It’s shown only once.",
   activate: "Activate key",
   activating: "Activating…",
   activationFailed: "Couldn’t confirm activation. Try again.",
@@ -58,25 +63,52 @@ export const OWNER_KEY = {
 
 export const RESET = {
   heading: "Reset owner key",
-  intro:
-    "Set a one-time code in this Instance’s configuration, then enter it to get a new owner key.",
-  container: `For a container, set OWNER_RESET_CODE to a code of at least ${RESET_CODE_MIN} characters, then recreate the container.`,
-  worker: `On Cloudflare, run this command and enter a code of at least ${RESET_CODE_MIN} characters.`,
-  generate: "Run this command to generate a random code.",
-  remove: "After the reset, remove OWNER_RESET_CODE from this Instance’s configuration.",
-  workerCommand: "wrangler secret put OWNER_RESET_CODE",
-  generateCommand: "openssl rand -base64 24",
+  introLog: `Threadsift writes a one-time reset code to this instance’s log. The code works once, for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes, in this browser only.`,
+  introEnvironment: "To confirm you run this instance, add a one-time code to its configuration.",
+  introSecret: "To confirm you run this instance, save a one-time code as a secret in Cloudflare.",
+  writeLog: "Write reset code to log",
+  writingLog: "Writing…",
+  writeFailed: "Couldn’t write a reset code. Try again.",
+  logWritten: "Reset code written at {time}. It works until {until}.",
+  logRecent: `The last reset code was written at {time} and works until {until}. A new one can be written after ${String(LOG_RESET_CODE_WINDOW_MS / 1000)} seconds.`,
+  logWhere: `Open the container in your container tool, choose Logs, and copy the code from the newest line that starts with “${LOG_RESET_CODE_LABEL}”.`,
+  environmentStep:
+    "Copy this line, add it to the container’s environment, and recreate the container.",
+  thenReset: "Then choose Reset owner key.",
+  environmentRemove: "After the reset, remove that line and recreate the container.",
+  secretCopy: "Copy this code.",
+  secretOpen:
+    "In the Cloudflare dashboard, open Workers & Pages under Compute and select this Worker, then Settings.",
+  secretAdd:
+    "Under Runtime variables and secrets, choose Add variable. Enter OWNER_RESET_CODE as the Key, paste the code as the Value, and check Secret.",
+  secretDeploy: "Choose Add 1 variable and deploy, then choose Reset owner key.",
+  secretRemove: "After the reset, delete the secret OWNER_RESET_CODE in the same place.",
+  secretWaiting: "Waiting for Cloudflare to apply the secret…",
+  effect:
+    "Resetting signs out every other browser. Agent tokens keep working unless you revoke them.",
   codeLabel: "Reset code",
+  copyFailed: "The browser blocked copying. Copy the selected code from the field.",
   button: "Reset owner key",
   resetRevoke: "Also revoke every agent token",
   resetting: "Resetting…",
   back: "Back to sign in",
-  done: "Open library",
-  codeWrong: "That reset code is wrong.",
-  missing: "This Instance has no reset code. Set OWNER_RESET_CODE first.",
-  short: `This Instance’s reset code is shorter than ${RESET_CODE_MIN} characters. Set a longer one.`,
-  used: "That reset code was already used. Set a new one in this Instance’s configuration.",
-  failed: "Couldn’t confirm the reset. If the code was used, set a new one and try again.",
+  done: "Activate key and open library",
+  codeWrongLog: "That reset code is wrong or expired. Write a new one to the log.",
+  usedLog: "That reset code was already used. Write a new one to the log.",
+  notYetEnvironment:
+    "This instance does not have that code. Check that the line is in the container’s environment and that the container was recreated.",
+  notYetSecret:
+    "This instance does not have that code yet. Check that the secret is saved and deployed, then try again.",
+  usedAutomatic: "That reset code was already used. This page made a new one.",
+  short: `This instance’s reset code is shorter than ${String(RESET_CODE_MIN)} characters. Use a longer one.`,
+  failed: "Couldn’t confirm the reset. Try again.",
+} as const;
+
+export const SPENT_RESET_CODE = {
+  secret:
+    "OWNER_RESET_CODE still holds a reset code that was already used. Delete it under Runtime variables and secrets in the Cloudflare dashboard, then deploy.",
+  environment:
+    "OWNER_RESET_CODE still holds a reset code that was already used. Delete it from the container’s environment and recreate the container.",
 } as const;
 
 export const SETTINGS = {

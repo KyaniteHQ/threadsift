@@ -4,6 +4,7 @@ import type { RefusalCode } from "../../src/core/contract/access-contract.ts";
 import {
   CreatedTokenResponseSchema,
   OwnerKeyResponseSchema,
+  ResetCodeWrittenResponseSchema,
   SessionStateSchema,
   TokenListResponseSchema,
   TokenSummaryResponseSchema,
@@ -80,6 +81,17 @@ export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
 
 export function resetOwnerKey(code: string, revokeTokens: boolean): Promise<KeyAttempt> {
   return postAccess("/api/owner-key/reset", { code, revokeTokens }, issuedKey);
+}
+
+export type ResetCodeAttempt =
+  | { readonly kind: "ok"; readonly issuedAt: number; readonly written: boolean }
+  | Refusal;
+
+export function writeResetCode(): Promise<ResetCodeAttempt> {
+  return postAccess("/api/owner-key/reset-code", {}, async (response) => ({
+    kind: "ok" as const,
+    ...ResetCodeWrittenResponseSchema.parse(await response.json()),
+  }));
 }
 
 export async function logOut(): Promise<void> {

@@ -9,7 +9,7 @@ import { JobLoop } from "./job-loop.ts";
 import { nodeNetwork } from "./network.ts";
 import { startOperatorCode } from "./operator-code.ts";
 import { threadPageReader } from "./page-reader.ts";
-import { setupCodeOf } from "./setup-code.ts";
+import { resetCodesInLog, setupCodeOf } from "./setup-code.ts";
 import { vaultFolder } from "./vault-folder.ts";
 
 interface NodeRuntime {
@@ -19,7 +19,7 @@ interface NodeRuntime {
 
 export async function startNode(
   db: Database,
-  { dataDir, variables, operator: operatorOptions }: Readonly<NodeEnvironment>,
+  { dataDir, variables, resetCodeInLog, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
   const settings = settingsOf(variables);
   if (settings.demoMode) report("demo-mode", {});
@@ -34,6 +34,8 @@ export async function startNode(
       setupCode: settings.demoMode ? undefined : await setupCodeOf(db, settings.setupCode),
     },
     {
+      installTarget: "container",
+      logResetCodes: resetCodesInLog(resetCodeInLog && !settings.demoMode),
       db,
       files,
       network: nodeNetwork,

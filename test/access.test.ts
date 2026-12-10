@@ -107,7 +107,11 @@ describe("the owner takes a new Instance from first run to a signed-in session w
       [owner.headers.get("cache-control"), anyone.headers.get("cache-control")],
       ["no-store", "no-store"],
     );
-    assert.deepEqual(await anyone.json(), { state: "signed-out", needsOwnerKey: false });
+    assert.deepEqual(await anyone.json(), {
+      state: "signed-out",
+      needsOwnerKey: false,
+      resetWay: "environment",
+    });
   });
 });
 

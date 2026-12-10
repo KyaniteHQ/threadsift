@@ -59,7 +59,7 @@ function ScreenContent({
         />
       );
     case "reset":
-      return <ResetScreen signedIn={signedIn} />;
+      return <ResetScreen way={screen.way} signedIn={signedIn} />;
     case "unreachable":
       return <Unreachable retry={refresh} />;
     case "loading":

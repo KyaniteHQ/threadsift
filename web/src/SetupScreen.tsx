@@ -5,7 +5,6 @@ import { SETUP } from "./access-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { AuthShell } from "./AuthShell.tsx";
 import { CodeStep } from "./CodeStep.tsx";
-import { Command } from "./Command.tsx";
 import { useNavigate } from "./navigate-context.ts";
 import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
 import { BACKUP_SETTINGS_PATH, LIBRARY_PATH } from "./routing.ts";
@@ -22,7 +21,6 @@ function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
     <AssertiveNote as="div" className="stack">
       <h1 className="auth-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
       <p>{reason === "missing" ? SETUP.missingHelp : SETUP.shortHelp}</p>
-      {reason === "missing" ? <Command text={SETUP.missingCommand} /> : null}
     </AssertiveNote>
   );
 }

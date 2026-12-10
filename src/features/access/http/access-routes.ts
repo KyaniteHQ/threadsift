@@ -12,7 +12,13 @@ import {
 import { heldScopes } from "../../../http/token-scopes.ts";
 import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../core/owner-keys.ts";
 import type { IssuedKey } from "../core/owner-keys.ts";
-import { anonymousState, checkSetupCode, librarySession, login } from "../core/owner.ts";
+import {
+  anonymousState,
+  checkSetupCode,
+  librarySession,
+  login,
+  spentResetCodeIn,
+} from "../core/owner.ts";
 import { endAllSessions, endSession } from "../core/sessions.ts";
 import {
   changeBudget,
@@ -37,7 +43,9 @@ import {
   sessionRoute,
   setupCodeRoute,
   setupRoute,
+  writeResetCodeRoute,
 } from "./access-contract.ts";
+import { resetBrowserOf, sendResetBrowser } from "./reset-browser-cookie.ts";
 
 function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
@@ -49,7 +57,10 @@ function registerSetupRoutes(app: OpenAPIHono, ports: Ports): void {
       ports.config.demoMode
         ? await librarySession(ports.db, "demo")
         : (await ownerHasSession(c, ports))
-          ? await librarySession(ports.db, "signed-in")
+          ? {
+              ...(await librarySession(ports.db, "signed-in")),
+              spentResetCodeIn: await spentResetCodeIn(ports),
+            }
           : await anonymousState(ports),
       200,
     ),
@@ -99,7 +110,7 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
 
 function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(activateOwnerKeyRoute, async (c) => {
-    const result = await activateOwnerKey(ports, c.req.valid("json").key);
+    const result = await activateOwnerKey(ports, c.req.valid("json").key, resetBrowserOf(c));
 
     if (result.kind === "refused") return c.json(result.body, result.status);
 
@@ -115,9 +126,21 @@ function registerOwnerKeyRoutes(app: OpenAPIHono, ports: Ports): void {
 
   app.openapi(resetOwnerKeyRoute, async (c) => {
     const { code, revokeTokens } = c.req.valid("json");
-    const result = await resetOwnerKey(ports, code, revokeTokens ?? false);
+    const result = await resetOwnerKey(ports, code, revokeTokens ?? false, resetBrowserOf(c));
     return result.kind === "issued" ? issuedKey(c, result) : c.json(result.body, result.status);
   });
+
+  const { logResetCodes } = ports;
+
+  if (logResetCodes !== null) {
+    app.openapi(writeResetCodeRoute, (c) => {
+      const request = logResetCodes.request(resetBrowserOf(c), Date.now());
+
+      if (request.kind === "written") sendResetBrowser(c, request.browser);
+
+      return c.json({ issuedAt: request.issuedAt, written: request.kind === "written" }, 200);
+    });
+  }
 }
 
 function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
