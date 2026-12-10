@@ -22,6 +22,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-devenv
         with:
+          cache-nix: "false"
           unprivileged-userns: "true"
       - env:
           GITHUB_TOKEN: ${{ github.token }}

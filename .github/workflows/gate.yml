@@ -171,6 +171,8 @@ jobs:
         uses: ./.github/actions/main-head
       - if: steps.head.outputs.current == 'true'
         uses: ./.github/actions/setup-devenv
+        with:
+          cache-nix: "false"
       - if: steps.head.outputs.current == 'true'
         run: devenv tasks run web:build
       - if: steps.head.outputs.current == 'true'
@@ -221,6 +223,7 @@ jobs:
       - if: steps.mode.outputs.current == 'true'
         uses: ./.github/actions/setup-devenv
         with:
+          cache-nix: "false"
           cache-pnpm: "false"
           unprivileged-userns: "true"
       - if: steps.mode.outputs.current == 'true' && env.PUBLISH == 'true'

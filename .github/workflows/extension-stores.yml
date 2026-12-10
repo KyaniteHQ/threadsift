@@ -43,6 +43,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-devenv
+        with:
+          cache-nix: "false"
       - name: Install the store client
         run: devenv tasks run ci:install
       - id: google
