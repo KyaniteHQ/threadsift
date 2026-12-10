@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isItemFile, itemFileOf } from "../../../core/contract/file-keys.ts";
 import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
 import {
   ArticleWordsSchema,
@@ -18,6 +19,13 @@ function isJson(text: string): boolean {
     return false;
   }
 }
+
+export const restorableFileOf = (key: string) => itemFileOf(key, RESTORE_ID_LIMIT);
+
+export const isRestorableFile = (key: string, kind: ItemFileKind, itemId: string) =>
+  isItemFile(key, kind, itemId, RESTORE_ID_LIMIT);
+
+type ItemFileKind = Parameters<typeof isItemFile>[1];
 
 const Names = z.array(z.string()).optional();
 

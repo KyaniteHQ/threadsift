@@ -1,6 +1,5 @@
 import { CANONICAL_NUMBER_SOURCE } from "./canonical-number.ts";
 import { IMAGE_EXTENSIONS } from "./image-type.ts";
-import { RESTORE_ID_LIMIT } from "./restore-contract.ts";
 
 export const FILE_LIST_LIMIT = 1000;
 
@@ -121,23 +120,29 @@ function itemFileMatching(
   key: string,
   pattern: Readonly<RegExp>,
   kind: ItemFile["kind"],
+  ceiling: number,
 ): ItemFile | null {
   const groups = pattern.exec(key)?.groups;
   const itemId = groups?.["itemId"];
-
   const jobId = Number(groups?.["jobId"]);
 
-  return itemId !== undefined && Number.isSafeInteger(jobId) && jobId <= RESTORE_ID_LIMIT
-    ? { kind, itemId }
-    : null;
+  return itemId !== undefined && jobId <= ceiling ? { kind, itemId } : null;
 }
 
-export function itemFileOf(key: string): ItemFile | null {
-  return itemFileMatching(key, POST_TEXT, "post-text") ?? itemFileMatching(key, IMAGE, "image");
+export function itemFileOf(key: string, ceiling = Number.MAX_SAFE_INTEGER): ItemFile | null {
+  return (
+    itemFileMatching(key, POST_TEXT, "post-text", ceiling) ??
+    itemFileMatching(key, IMAGE, "image", ceiling)
+  );
 }
 
-export function isItemFile(key: string, kind: ItemFile["kind"], itemId: string): boolean {
-  const file = itemFileOf(key);
+export function isItemFile(
+  key: string,
+  kind: ItemFile["kind"],
+  itemId: string,
+  ceiling = Number.MAX_SAFE_INTEGER,
+): boolean {
+  const file = itemFileOf(key, ceiling);
   return file?.kind === kind && file.itemId === itemId;
 }
 

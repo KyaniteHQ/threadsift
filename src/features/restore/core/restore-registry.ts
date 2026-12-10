@@ -2,14 +2,14 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import { isImageRouteOf, isItemFile } from "../../../core/contract/file-keys.ts";
+import { isImageRouteOf } from "../../../core/contract/file-keys.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { BACKUP_TABLES, type Singleton, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
-import { cellOf } from "./restore-cells.ts";
+import { cellOf, isRestorableFile } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 
 type LeftOutColumnDefault = string | number | null;
@@ -223,7 +223,7 @@ function validFileReference(table: string, row: Readonly<Row>): boolean {
   const value = row[key];
   if (value === null) return true;
   const parsed = z.string().safeParse(value);
-  return parsed.success && isItemFile(parsed.data, kind, String(row[owner]));
+  return parsed.success && isRestorableFile(parsed.data, kind, String(row[owner]));
 }
 
 const ItemKind = z.enum(KINDS);
