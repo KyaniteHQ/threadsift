@@ -20,9 +20,14 @@ function spaced(run: string): string {
   let column = 0;
   let out = "";
   for (const char of run) {
-    const width = char === "\t" ? 4 - (column % 4) : 1;
-    out += char === "\t" ? " ".repeat(width) : char;
-    column += width;
+    if (char === "\t") {
+      const width = 4 - (column % 4);
+      out += " ".repeat(width);
+      column += width;
+    } else {
+      out += char;
+      column += 1;
+    }
   }
   return out;
 }
