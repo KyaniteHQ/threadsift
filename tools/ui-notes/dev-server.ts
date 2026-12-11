@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import { createServer } from "vite";
@@ -57,7 +58,10 @@ export async function startDevServer(
     createServer({
       configFile: join(root, "vite.config.ts"),
       root: join(root, "web"),
-      define: { "import.meta.env.VITE_UI_NOTES_ENDPOINT": JSON.stringify(NOTES_PATH) },
+      define: {
+        "import.meta.env.VITE_UI_NOTES_ENDPOINT": JSON.stringify(NOTES_PATH),
+        "import.meta.env.VITE_UI_NOTES_RUN": JSON.stringify(randomUUID()),
+      },
       server: {
         host: "127.0.0.1",
         port: APP_PORT,

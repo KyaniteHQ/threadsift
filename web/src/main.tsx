@@ -52,8 +52,10 @@ createRoot(container).render(
 
 const uiNotesPath = import.meta.env.VITE_UI_NOTES_ENDPOINT;
 
-if (import.meta.env.DEV && uiNotesPath !== undefined) {
+const uiNotesRun = import.meta.env.VITE_UI_NOTES_RUN;
+
+if (import.meta.env.DEV && uiNotesPath !== undefined && uiNotesRun !== undefined) {
   const { mountUiNotes } = await import("./ui-notes.tsx");
 
-  mountUiNotes(uiNotesPath);
+  mountUiNotes(uiNotesPath, uiNotesRun);
 }

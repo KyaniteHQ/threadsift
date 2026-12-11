@@ -2,6 +2,8 @@ import { Agentation } from "agentation";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { uploadAgainOnNewRun } from "./ui-notes-storage.ts";
+
 function topmostModal(): HTMLElement {
   return [...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? document.body;
 }
@@ -40,7 +42,9 @@ function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   );
 }
 
-export function mountUiNotes(path: string): void {
+export function mountUiNotes(path: string, run: string): void {
+  uploadAgainOnNewRun(run);
+
   const host = document.createElement("div");
 
   document.body.append(host);

@@ -1,6 +1,6 @@
 # UI notes
 
-Read this page when the owner says "take my UI notes". A UI note is a comment that the owner wrote on an element or an area of a running copy of the app. The notes live in a note server that the owner's launcher runs ([UI notes](../architecture/development-environment.md#ui-notes)), and the `ui-notes` MCP server of `.mcp.json` and `.codex/config.toml` reads them.
+Read this page when the owner says "take my UI notes". A UI note is a comment that the owner wrote on an element or an area of a running copy of the app. The notes live in a note server that the owner's launcher runs ([UI notes](../architecture/development-environment.md#ui-notes)), and the `ui-notes` MCP server of `.mcp.json` and `.codex/config.toml` reads them. Codex runs its tools without asking, because `.codex/config.toml` sets `default_tools_approval_mode = "approve"` for `ui-notes`, and `codex exec` cancels every tool call without it.
 
 When the `agentation_*` tools are missing, or answer with a connection error, the launcher is not running. Stop and say so in the reply.
 
