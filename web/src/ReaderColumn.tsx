@@ -8,7 +8,7 @@ import { keyed } from "./keyed.ts";
 import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
-import { savedLabel } from "./saved-label.ts";
+import { isValidDate, savedLabel } from "./saved-label.ts";
 import { SharedTitle } from "./SharedItem.tsx";
 import type { RetryOpened } from "./use-list-actions.ts";
 
@@ -18,10 +18,7 @@ function ReaderMeta({
   now,
 }: Readonly<{ item: Item; postedAt: number | null; now: number }>) {
   const { parts, author } = readerStrip(item);
-  const posted =
-    postedAt === null || Number.isNaN(new Date(postedAt).getTime())
-      ? null
-      : postedLabel(postedAt, now);
+  const posted = postedAt === null || !isValidDate(postedAt) ? null : postedLabel(postedAt, now);
 
   return (
     <p className="rd-meta">

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { RefObject, SyntheticEvent } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
+import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
@@ -159,6 +160,7 @@ function RowTitle({
 
 export const ItemRow = memo(function ItemRow({
   item,
+  sort,
   now,
   cardImages,
   layout,
@@ -170,6 +172,7 @@ export const ItemRow = memo(function ItemRow({
   open,
 }: Readonly<{
   item: ListItem;
+  sort: ItemSort;
   now: number;
   layout: Settings["layout"];
   cardImages: boolean;
@@ -200,7 +203,7 @@ export const ItemRow = memo(function ItemRow({
       ) : (
         <CardImage key={image.url} image={image} eager={eager} broke={setBroken} />
       )}
-      <Status item={item} now={now} ids={ids} tryAgain={tryAgain} />
+      <Status item={item} sort={sort} now={now} ids={ids} tryAgain={tryAgain} />
     </article>
   );
 });

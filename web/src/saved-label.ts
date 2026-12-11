@@ -18,6 +18,10 @@ function isSameYear(at: number, now: number): boolean {
   return new Date(at).getFullYear() === new Date(now).getFullYear();
 }
 
+export function isValidDate(at: number): boolean {
+  return !Number.isNaN(new Date(at).getTime());
+}
+
 export function dateLabel(at: number, now: number): string {
   const sameYear = isSameYear(at, now);
 

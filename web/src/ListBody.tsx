@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
+import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { useDemoMode } from "./database-context.ts";
 import { EmptyState } from "./EmptyState.tsx";
@@ -112,13 +113,21 @@ interface RowProps {
 
 function ListedRow({
   item,
+  sort,
   eager,
   loadedAt,
   shared,
-}: Readonly<{ item: ListItem; eager: boolean; loadedAt: number; shared: Readonly<RowProps> }>) {
+}: Readonly<{
+  item: ListItem;
+  sort: ItemSort;
+  eager: boolean;
+  loadedAt: number;
+  shared: Readonly<RowProps>;
+}>) {
   const row = (
     <ItemRow
       item={item}
+      sort={sort}
       now={loadedAt}
       cardImages={shared.cardImages}
       layout={shared.layout}
@@ -142,12 +151,14 @@ function ListedRow({
 
 function ItemList({
   items,
+  sort,
   loadedAt,
   loadingMore,
   rows,
   shared,
 }: Readonly<{
   items: ReadonlyArray<ListItem>;
+  sort: ItemSort;
   loadedAt: number;
   loadingMore: boolean;
   rows: RefObject<HTMLOListElement | null>;
@@ -157,7 +168,13 @@ function ItemList({
     <ol ref={rows} role="list" className="items" aria-labelledby={RESULTS_ID}>
       {items.map((item, index) => (
         <li key={item.id}>
-          <ListedRow item={item} eager={index < EAGER_ROWS} loadedAt={loadedAt} shared={shared} />
+          <ListedRow
+            item={item}
+            sort={sort}
+            eager={index < EAGER_ROWS}
+            loadedAt={loadedAt}
+            shared={shared}
+          />
         </li>
       ))}
       {loadingMore ? <GhostItems /> : null}
@@ -214,6 +231,7 @@ function LoadedList({
       {bare && !loadingMore ? null : (
         <ItemList
           items={list.items}
+          sort={list.filters.sort}
           loadedAt={list.loadedAt}
           loadingMore={loadingMore}
           rows={rows}
