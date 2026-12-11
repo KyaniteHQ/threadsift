@@ -19,3 +19,4 @@ args = [
   "http://127.0.0.1:4747",
 ]
 default_tools_approval_mode = "approve"
+tool_timeout_sec = 400

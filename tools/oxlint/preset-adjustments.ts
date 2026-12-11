@@ -55,7 +55,6 @@ const LOG_OUTPUT_FILES = [
   "src/targets/node/setup-code.ts",
   "extension/lib/log.ts",
   "test/one-hop-fixtures.ts",
-  "web/src/ui-notes-storage.ts",
   "tools/**",
 ];
 

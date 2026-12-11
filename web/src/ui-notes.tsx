@@ -1,8 +1,6 @@
 import { Agentation } from "agentation";
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-
-import { uploadAgainOnNewRun } from "./ui-notes-storage.ts";
 
 function topmostModal(): HTMLElement {
   return [...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? document.body;
@@ -31,11 +29,26 @@ function useTopmostModal(): HTMLElement {
   return container;
 }
 
+function subscribeToRoute(notify: () => void): () => void {
+  navigation.addEventListener("currententrychange", notify);
+
+  return () => {
+    navigation.removeEventListener("currententrychange", notify);
+  };
+}
+
+function committedRoute(): string {
+  return location.pathname + location.hash;
+}
+
 function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   const portalContainer = useTopmostModal();
+  const route = useSyncExternalStore(subscribeToRoute, committedRoute);
 
   return (
     <Agentation
+      key={route}
+      useHashLocation
       endpoint={endpoint}
       appName="Threadsift"
       copyToClipboard={false}
@@ -44,15 +57,7 @@ function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   );
 }
 
-export interface UiNotesConfig {
-  readonly endpoint: string;
-  readonly run: string;
-  readonly closed: ReadonlyArray<string>;
-}
-
-export function mountUiNotes({ endpoint, run, closed }: Readonly<UiNotesConfig>): void {
-  uploadAgainOnNewRun(run, closed);
-
+export function mountUiNotes(endpoint: string): void {
   const host = document.createElement("div");
 
   document.body.append(host);
