@@ -1,4 +1,3 @@
-import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -22,6 +21,9 @@ const StatSchema = z.object({
 });
 
 const RuntimeFailureSchema = z.object({ cause: z.instanceof(Error) });
+
+const WARM_PATH = "/api/startup-warm";
+export const PROBE_ANSWER = "startup-probe ";
 
 function deadline(milliseconds: number, what: string): AbortSignal {
   const controller = new AbortController();
@@ -108,11 +110,37 @@ function localWorker(entrypoint: string) {
   };
 }
 
+type FailureEvent = Readonly<Error> | Readonly<{ cause: Readonly<Error> }>;
+
+type ProbeResponse = Readonly<{
+  ok: boolean;
+  status: number;
+  text: () => Promise<string>;
+}>;
+
+function probe(
+  fetchFrom: (url: URL, signal: AbortSignal) => Promise<ProbeResponse>,
+  origin: URL,
+  signal: AbortSignal,
+) {
+  return async (requested: string): Promise<void> => {
+    const url = new URL(requested, origin);
+    const response = await within(fetchFrom(url, signal), signal);
+    const body = await within(response.text(), signal);
+
+    if (!response.ok || body !== `${PROBE_ANSWER}${url.pathname}`) {
+      throw new Error(
+        `The startup probe ${requested} answered ${String(response.status)}, not the entry's answer: ${body.slice(0, 200)}`,
+      );
+    }
+  };
+}
+
 async function ticksOfRequest(
   send: (path: string) => Promise<void>,
   path: string,
 ): Promise<number> {
-  await send("/");
+  await send(WARM_PATH);
 
   const pids = runtimePids();
 
@@ -136,30 +164,37 @@ async function ticksOfRequest(
 }
 
 export function requestCpuTicks(entrypoint: string, path: string): Promise<number> {
-  process.env["CLOUDFLARE_CF_FETCH_ENABLED"] = "false";
-
   const signal = deadline(RUN_DEADLINE_MS, "A startup run");
   const runtime = new DevEnv();
   const start = async () => {
+    const ready = Promise.withResolvers<void>();
+    const onReady = (): void => {
+      ready.resolve();
+    };
+    const onFailure = (event: FailureEvent): void => {
+      ready.reject(event);
+    };
+
+    runtime.once("reloadComplete", onReady);
+    runtime.once("buildFailed", onFailure);
+    runtime.once("error", onFailure);
+
     try {
       const [, worker] = await Promise.all([
-        once(runtime, "reloadComplete"),
+        ready.promise,
         runtime.startWorker(localWorker(entrypoint)),
       ]);
       const origin = await worker.url;
 
-      return async (requested: string) => {
-        const response = await within(worker.fetch(new URL(requested, origin), { signal }), signal);
-        const body = await within(response.text(), signal);
-
-        if (!response.ok) {
-          throw new Error(`The startup probe answered ${String(response.status)}: ${body}`);
-        }
-      };
+      return probe((url, aborted) => worker.fetch(url, { signal: aborted }), origin, signal);
     } catch (error) {
       const failure = RuntimeFailureSchema.safeParse(error);
 
       throw failure.success ? failure.data.cause : error;
+    } finally {
+      runtime.off("reloadComplete", onReady);
+      runtime.off("buildFailed", onFailure);
+      runtime.off("error", onFailure);
     }
   };
   const stop = async () => {

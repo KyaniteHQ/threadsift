@@ -13,7 +13,7 @@ import { stripVTControlCharacters } from "node:util";
 
 import { z } from "zod";
 
-import { killRuntimes, requestCpuTicks } from "./worker-request-cpu.ts";
+import { killRuntimes, PROBE_ANSWER, requestCpuTicks } from "./worker-request-cpu.ts";
 
 const LIMIT_MIB = 64;
 const STARTUP_LIMIT_MS = 80;
@@ -24,7 +24,7 @@ const BYTES_PER_UNIT = { B: 1, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3 };
 const BYTES_PER_MIB = 1024 ** 2;
 const TOTAL_UPLOAD = /Total Upload: (?<amount>\d+(?:\.\d+)?) (?<unit>B|KiB|MiB|GiB)/u;
 const SCRATCH_PREFIX = "dist/startup-";
-const IMPORT_PATH = "/import";
+const IMPORT_PATH = "/api/startup-import";
 const STARTUP_MAIN = "startup-main.mjs";
 const SIGNALS = ["SIGINT", "SIGTERM"] as const;
 const NOT_A_MODULE = /\.map$/u;
@@ -41,7 +41,12 @@ const TicksSchema = z.coerce.number().int().positive();
 function wrangler(args: ReadonlyArray<string>) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     encoding: "utf8",
-    env: { ...process.env, WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false" },
+    env: {
+      ...process.env,
+      WRANGLER_HIDE_BANNER: "true",
+      WRANGLER_SEND_ERROR_REPORTS: "false",
+      WRANGLER_SEND_METRICS: "false",
+    },
   });
 
   const output = stripVTControlCharacters(`${result.stdout ?? ""}${result.stderr ?? ""}`);
@@ -90,6 +95,8 @@ async function mainModule(): Promise<string> {
 
 let scratch: string | undefined;
 
+process.env["CLOUDFLARE_CF_FETCH_ENABLED"] = "false";
+
 async function startupCheck(): Promise<string | null> {
   const main = await mainModule();
   const tickMs =
@@ -107,8 +114,11 @@ async function startupCheck(): Promise<string | null> {
     entrypoint,
     `export default {
   async fetch(request) {
-    if (new URL(request.url).pathname === "${IMPORT_PATH}") await import("./${STARTUP_MAIN}");
-    return new Response("ok");
+    const { pathname } = new URL(request.url);
+
+    if (pathname === "${IMPORT_PATH}") await import("./${STARTUP_MAIN}");
+
+    return new Response("${PROBE_ANSWER}" + pathname);
   },
 };
 `,
