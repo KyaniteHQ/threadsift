@@ -190,16 +190,33 @@ export function tableSpec(name: string): TableSpec | undefined {
 
 type LineVerdict = "valid" | "unknown-column" | "missing-column" | "format";
 
-const LEFT_OUT_BY_EARLIER_BUILD = `items.${schema.items.readingProgress.name}`;
+const COLUMNS_OF_ANOTHER_BUILD = {
+  missing: new Set([`items.${schema.items.readingProgress.name}`]),
+  extra: new Set(["items.read_state"]),
+};
+
+function isOfAnotherBuild(
+  kind: keyof typeof COLUMNS_OF_ANOTHER_BUILD,
+  table: string,
+  column: string,
+): boolean {
+  return COLUMNS_OF_ANOTHER_BUILD[kind].has(`${table}.${column}`);
+}
 
 function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
   const held = new Set(spec.columns.map(({ name }) => name));
 
-  if (Object.keys(row).some((column) => !held.has(column))) return "unknown-column";
+  if (
+    Object.keys(row).some(
+      (column) => !held.has(column) && !isOfAnotherBuild("extra", spec.name, column),
+    )
+  ) {
+    return "unknown-column";
+  }
 
   const missing = spec.columns.filter(({ name }) => !Object.hasOwn(row, name));
 
-  return missing.every(({ name }) => `${spec.name}.${name}` === LEFT_OUT_BY_EARLIER_BUILD)
+  return missing.every(({ name }) => isOfAnotherBuild("missing", spec.name, name))
     ? "valid"
     : "missing-column";
 }
