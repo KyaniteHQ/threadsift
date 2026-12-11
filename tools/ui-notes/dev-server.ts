@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 
-import { createServer } from "vite";
+import { createServer, resolveConfig } from "vite";
 import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
 import type { UiNotesConfig } from "../../web/src/ui-notes.tsx";
@@ -11,6 +12,16 @@ import type { Stoppable } from "./stop-deadline.ts";
 export const APP_PORT = 5174;
 
 const NOTES_PATH = "/__ui-notes";
+
+const PROXIED_PATHS = ["/api", "/share", NOTES_PATH];
+
+const SIGN_OUT_PATHS: ReadonlySet<string> = new Set(["/api/logout", "/api/logout/all"]);
+
+const PRIVATE_PATHS = [
+  "**/docs/private/**",
+  "**/design/prototype/data.json",
+  "**/design/prototype/img/**",
+];
 
 const ENTRY = "/src/ui-notes.tsx";
 
@@ -27,6 +38,36 @@ mountUiNotes(${JSON.stringify(config).replaceAll("<", String.raw`\u003c`)});`;
   };
 }
 
+function fromOtherOrigin(
+  headers: Readonly<Pick<IncomingHttpHeaders, "origin" | "host" | "sec-fetch-site">>,
+): boolean {
+  const site = headers["sec-fetch-site"];
+
+  return (
+    site === "cross-site" ||
+    site === "same-site" ||
+    (headers.origin !== undefined && URL.parse(headers.origin)?.host !== headers.host)
+  );
+}
+
+function proxyGuard(): Plugin {
+  return {
+    name: "ui-notes-proxy-guard",
+    apply: "serve",
+    configureServer: ({ middlewares }) => {
+      middlewares.use((request, response, next) => {
+        const path = URL.parse(request.url ?? "", "http://launcher")?.pathname ?? "";
+
+        if (!PROXIED_PATHS.some((prefix) => path.startsWith(prefix))) next();
+        else if (fromOtherOrigin(request.headers)) {
+          response.writeHead(403).end("Request from another origin.");
+        } else if (SIGN_OUT_PATHS.has(path.replace(/\/+$/u, ""))) response.writeHead(204).end();
+        else next();
+      });
+    },
+  };
+}
+
 function instanceProxy(base: string, cookie: string): ProxyOptions {
   return {
     target: base,
@@ -35,6 +76,9 @@ function instanceProxy(base: string, cookie: string): ProxyOptions {
       proxy.on("proxyReq", (request) => {
         request.setHeader("cookie", cookie);
         request.setHeader("origin", base);
+      });
+      proxy.on("proxyRes", (response) => {
+        delete response.headers["set-cookie"];
       });
     },
   };
@@ -54,22 +98,30 @@ async function withoutExitHook(create: () => Promise<ViteDevServer>): Promise<Vi
   return server;
 }
 
+async function denied(root: string): Promise<ReadonlyArray<string>> {
+  const { server } = await resolveConfig({ configFile: false, root, logLevel: "silent" }, "serve");
+
+  return [...server.fs.deny, ...PRIVATE_PATHS];
+}
+
 export async function startDevServer(
   root: string,
   instance: { readonly base: string; readonly cookie: string },
   allowedHost: string,
   closed: ReadonlyArray<string>,
 ): Promise<Stoppable> {
+  const deny = [...(await denied(join(root, "web")))];
   const server = await withoutExitHook(() =>
     createServer({
       configFile: join(root, "vite.config.ts"),
       root: join(root, "web"),
-      plugins: [uiNotesEntry({ endpoint: NOTES_PATH, run: randomUUID(), closed })],
+      plugins: [uiNotesEntry({ endpoint: NOTES_PATH, run: randomUUID(), closed }), proxyGuard()],
       server: {
         host: "127.0.0.1",
         port: APP_PORT,
         strictPort: true,
         allowedHosts: [allowedHost],
+        fs: { deny },
         proxy: {
           "/api": instanceProxy(instance.base, instance.cookie),
           "/share": instanceProxy(instance.base, instance.cookie),

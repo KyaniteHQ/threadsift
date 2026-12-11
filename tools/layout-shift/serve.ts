@@ -53,7 +53,7 @@ await inScratch("threadsift-layout-shift-", async (scratch, held) => {
     kind === "new" ? await startNewInstance(ROOT, scratch, held) : await seededInfo(scratch, held);
 
   rmSync(infoFile, { force: true });
-  held.own(infoFile, (written) => {
+  held.own(infoFile, "info file", (written) => {
     rmSync(written, { force: true });
 
     return Promise.resolve();

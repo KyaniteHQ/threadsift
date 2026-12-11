@@ -122,7 +122,7 @@ function renderCard(rig: Readonly<Rig>, parts: AppParts): Promise<Buffer> {
 buildApp(ROOT);
 
 await inScratch("threadsift-social-preview-", async (scratch, held) => {
-  const { rig } = held.own(await launchRig(scratch), (launched) => launched.close());
+  const { rig } = held.own(await launchRig(scratch), "browser", (launched) => launched.close());
   const card = await renderCard(rig, await captureApp(rig, await seeded(ROOT, rig, held)));
 
   if (card.byteLength >= GITHUB_BYTE_LIMIT) {

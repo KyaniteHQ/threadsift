@@ -8,7 +8,11 @@ const ANNOTATIONS_PREFIX = "feedback-annotations-";
 
 const StoredSchema = z.array(z.looseObject({ id: z.string().optional() }));
 
-function remainingNotes(stored: string, isClosed: (id: string) => boolean): string | null {
+function remainingNotes(
+  key: string,
+  stored: string,
+  isClosed: (id: string) => boolean,
+): string | null {
   try {
     return JSON.stringify(
       StoredSchema.parse(JSON.parse(stored))
@@ -16,6 +20,8 @@ function remainingNotes(stored: string, isClosed: (id: string) => boolean): stri
         .map(({ _syncedTo, ...rest }) => rest),
     );
   } catch {
+    console.warn(`The notes stored under ${key} did not parse, so they are not uploaded.`);
+
     return null;
   }
 }
@@ -29,7 +35,7 @@ export function uploadAgainOnNewRun(run: string, closed: ReadonlyArray<string>):
     if (key.startsWith(SESSION_PREFIX)) {
       localStorage.removeItem(key);
     } else if (key.startsWith(ANNOTATIONS_PREFIX)) {
-      const notes = remainingNotes(localStorage.getItem(key) ?? "", (id) => closedIds.has(id));
+      const notes = remainingNotes(key, localStorage.getItem(key) ?? "", (id) => closedIds.has(id));
 
       if (notes !== null) localStorage.setItem(key, notes);
     }

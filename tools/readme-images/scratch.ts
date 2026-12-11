@@ -44,7 +44,7 @@ export async function inScratch(
   }
 
   try {
-    const scratch = held.own(mkdtempSync(join(tmpdir(), prefix)), (folder) => {
+    const scratch = held.own(mkdtempSync(join(tmpdir(), prefix)), "scratch folder", (folder) => {
       rmSync(folder, { recursive: true, force: true });
 
       return Promise.resolve();

@@ -32,12 +32,14 @@ function useTopmostModal(): HTMLElement {
 }
 
 function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
+  const portalContainer = useTopmostModal();
+
   return (
     <Agentation
       endpoint={endpoint}
       appName="Threadsift"
       copyToClipboard={false}
-      portalContainer={useTopmostModal()}
+      portalContainer={portalContainer}
     />
   );
 }

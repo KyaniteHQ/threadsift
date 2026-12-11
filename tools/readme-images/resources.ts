@@ -1,29 +1,34 @@
 export interface Resources {
-  readonly own: <Held>(held: Held, release: (held: Held) => Promise<void>) => Held;
+  readonly own: <Held>(held: Held, label: string, release: (held: Held) => Promise<void>) => Held;
   readonly releaseAll: () => Promise<void>;
 }
 
-async function releaseInOrder(releases: ReadonlyArray<() => Promise<void>>): Promise<void> {
-  const [next, ...rest] = releases;
+interface Owned {
+  readonly label: string;
+  readonly release: () => Promise<void>;
+}
+
+async function releaseInOrder(owned: ReadonlyArray<Owned>): Promise<void> {
+  const [next, ...rest] = owned;
 
   if (next === undefined) return;
   try {
-    await next();
+    await next.release();
   } catch (error) {
-    process.stderr.write(`Cleanup failed: ${String(error).slice(0, 300)}\n`);
+    process.stderr.write(`Cleanup of ${next.label} failed: ${String(error).slice(0, 300)}\n`);
   }
   await releaseInOrder(rest);
 }
 
 export function resources(): Resources {
-  const releases: Array<() => Promise<void>> = [];
+  const owned: Array<Owned> = [];
 
   return {
-    own: (held, release) => {
-      releases.push(() => release(held));
+    own: (held, label, release) => {
+      owned.push({ label, release: () => release(held) });
 
       return held;
     },
-    releaseAll: () => releaseInOrder(releases.toReversed()),
+    releaseAll: () => releaseInOrder(owned.toReversed()),
   };
 }
