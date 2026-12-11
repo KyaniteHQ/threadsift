@@ -7,17 +7,7 @@
     "ui-notes": {
       "type": "stdio",
       "command": "pnpm",
-      "args": [
-        "--silent",
-        "--filter",
-        "threadsift-ui-notes",
-        "exec",
-        "agentation-mcp",
-        "server",
-        "--mcp-only",
-        "--http-url",
-        "http://127.0.0.1:4747"
-      ]
+      "args": ["--silent", "--filter", "threadsift-ui-notes", "exec", "agentation-mcp", "server"]
     }
   }
 }

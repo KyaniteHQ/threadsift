@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 
@@ -108,14 +107,13 @@ export async function startDevServer(
   root: string,
   instance: { readonly base: string; readonly cookie: string },
   allowedHost: string,
-  closed: ReadonlyArray<string>,
 ): Promise<Stoppable> {
   const deny = [...(await denied(join(root, "web")))];
   const server = await withoutExitHook(() =>
     createServer({
       configFile: join(root, "vite.config.ts"),
       root: join(root, "web"),
-      plugins: [uiNotesEntry({ endpoint: NOTES_PATH, run: randomUUID(), closed }), proxyGuard()],
+      plugins: [uiNotesEntry({ endpoint: NOTES_PATH }), proxyGuard()],
       server: {
         host: "127.0.0.1",
         port: APP_PORT,

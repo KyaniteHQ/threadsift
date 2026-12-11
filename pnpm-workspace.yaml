@@ -7,7 +7,7 @@ catalog:
 overrides:
   "@esbuild-kit/core-utils@3.3.2>esbuild": 0.28.2
 allowBuilds:
-  better-sqlite3: false
+  better-sqlite3: true
   esbuild: true
   workerd: true
 minimumReleaseAge: 4320
