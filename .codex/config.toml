@@ -9,6 +9,8 @@ enabled_tools = ["search_x", "query_docs_filesystem_x"]
 command = "pnpm"
 args = [
   "--silent",
+  "--filter",
+  "threadsift-ui-notes",
   "exec",
   "agentation-mcp",
   "server",
