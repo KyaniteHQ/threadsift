@@ -1,5 +1,5 @@
 import { Agentation } from "agentation";
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 
 function topmostModal(): HTMLElement {
@@ -29,11 +29,26 @@ function useTopmostModal(): HTMLElement {
   return container;
 }
 
+function subscribeToRoute(notify: () => void): () => void {
+  navigation.addEventListener("currententrychange", notify);
+
+  return () => {
+    navigation.removeEventListener("currententrychange", notify);
+  };
+}
+
+function committedRoute(): string {
+  return location.pathname + location.hash;
+}
+
 function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   const portalContainer = useTopmostModal();
+  const route = useSyncExternalStore(subscribeToRoute, committedRoute);
 
   return (
     <Agentation
+      key={route}
+      useHashLocation
       endpoint={endpoint}
       appName="Threadsift"
       copyToClipboard={false}
@@ -42,11 +57,7 @@ function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   );
 }
 
-export interface UiNotesConfig {
-  readonly endpoint: string;
-}
-
-export function mountUiNotes({ endpoint }: Readonly<UiNotesConfig>): void {
+export function mountUiNotes(endpoint: string): void {
   const host = document.createElement("div");
 
   document.body.append(host);

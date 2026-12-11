@@ -7,5 +7,16 @@ enabled_tools = ["search_x", "query_docs_filesystem_x"]
 
 [mcp_servers.ui-notes]
 command = "pnpm"
-args = ["--silent", "--filter", "threadsift-ui-notes", "exec", "agentation-mcp", "server"]
+args = [
+  "--silent",
+  "--filter",
+  "threadsift-ui-notes",
+  "exec",
+  "agentation-mcp",
+  "server",
+  "--mcp-only",
+  "--http-url",
+  "http://127.0.0.1:4747",
+]
 default_tools_approval_mode = "approve"
+tool_timeout_sec = 400

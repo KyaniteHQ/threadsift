@@ -1,87 +1,59 @@
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import type { Server } from "node:http";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { startHttpServer } from "agentation-mcp";
-import { z } from "zod";
 
-import { errnoCodeOf, readOrAssume } from "../../src/core/kernel/failure-log.ts";
+import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
 import type { Stoppable } from "./stop-deadline.ts";
 
 const NOTE_PORT = 4747;
 
-const WATCH_MS = 5000;
-
-const HEALTH_MS = 2000;
-
 export const NOTE_ADDRESS = `http://127.0.0.1:${String(NOTE_PORT)}`;
 
-const HealthSchema = z.object({ status: z.literal("ok"), mode: z.string() });
+const SQLITE_BUILD = `PNPM_CONFIG_ALLOW_BUILDS='{"better-sqlite3":true}' pnpm rebuild better-sqlite3`;
 
-async function answersAsNoteServer(): Promise<boolean> {
-  try {
-    const response = await fetch(`${NOTE_ADDRESS}/health`, {
-      signal: AbortSignal.timeout(HEALTH_MS),
-    });
+const LOAD_SQLITE = 'new (require("better-sqlite3"))(":memory:").close()';
 
-    return response.ok && HealthSchema.safeParse(await response.json()).success;
-  } catch {
-    return false;
-  }
-}
-
-async function serveUnlessServed(): Promise<Server | undefined> {
-  if (await answersAsNoteServer()) return undefined;
-
-  const server = startHttpServer(NOTE_PORT, undefined, { host: "127.0.0.1" });
+function requireSqlite(): void {
+  const cwd = dirname(fileURLToPath(import.meta.resolve("agentation-mcp")));
 
   try {
-    await once(server, "listening");
-
-    return server;
+    execFileSync(process.execPath, ["-e", LOAD_SQLITE], { cwd, stdio: "pipe" });
   } catch (cause) {
-    if (errnoCodeOf(cause) !== "EADDRINUSE") throw cause;
-
-    if (await answersAsNoteServer()) return undefined;
-
     throw new Error(
-      `Port ${String(NOTE_PORT)} is held by a process that does not answer as an Agentation server.`,
+      `better-sqlite3 does not load for agentation-mcp, which would keep the notes in memory. Build it once with: ${SQLITE_BUILD}`,
       { cause },
     );
   }
 }
 
 export async function startNoteServer(): Promise<Stoppable> {
-  let own = await serveUnlessServed();
-  let taking: Promise<void> | undefined;
+  requireSqlite();
 
-  const watch = setInterval(() => {
-    if (own !== undefined || taking !== undefined) return;
+  const server = startHttpServer(NOTE_PORT, undefined, { host: "127.0.0.1" });
 
-    taking = (async () => {
-      own = await readOrAssume(
-        undefined,
-        { event: "ui-notes-takeover-failed", fields: {} },
-        serveUnlessServed,
+  try {
+    await once(server, "listening");
+  } catch (cause) {
+    if (errnoCodeOf(cause) === "EADDRINUSE") {
+      throw new Error(
+        `Port ${String(NOTE_PORT)} is in use. Stop the other UI notes launcher or note server first.`,
+        { cause },
       );
-      taking = undefined;
-    })();
-  }, WATCH_MS);
+    }
+
+    throw cause;
+  }
 
   return {
-    stop: async () => {
-      clearInterval(watch);
-      await taking;
-
-      const server = own;
-
-      if (server === undefined) return;
-
-      await new Promise<void>((stopped) => {
+    stop: () =>
+      new Promise<void>((stopped) => {
         server.close(() => {
           stopped();
         });
         server.closeAllConnections();
-      });
-    },
+      }),
   };
 }

@@ -1,18 +1,32 @@
+import { once } from "node:events";
 import type { IncomingHttpHeaders } from "node:http";
+import { createServer as createSocketServer } from "node:net";
 import { join } from "node:path";
 
 import { createServer, resolveConfig } from "vite";
 import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
-import type { UiNotesConfig } from "../../web/src/ui-notes.tsx";
+import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
 import { NOTE_ADDRESS } from "./note-server.ts";
 import type { Stoppable } from "./stop-deadline.ts";
 
 export const APP_PORT = 5174;
 
+const APP_HOST = "127.0.0.1";
+
 const NOTES_PATH = "/__ui-notes";
 
 const PROXIED_PATHS = ["/api", "/share", NOTES_PATH];
+
+const TOOLBAR_CALLS: ReadonlyArray<readonly [method: string, path: RegExp]> = [
+  ["GET", /^\/health$/u],
+  ["POST", /^\/sessions$/u],
+  ["GET", /^\/sessions\/[\w-]+$/u],
+  ["POST", /^\/sessions\/[\w-]+\/annotations$/u],
+  ["GET", /^\/sessions\/[\w-]+\/events$/u],
+  ["PATCH", /^\/annotations\/[\w-]+$/u],
+  ["DELETE", /^\/annotations\/[\w-]+$/u],
+];
 
 const SIGN_OUT_PATHS: ReadonlySet<string> = new Set(["/api/logout", "/api/logout/all"]);
 
@@ -24,9 +38,9 @@ const PRIVATE_PATHS = [
 
 const ENTRY = "/src/ui-notes.tsx";
 
-function uiNotesEntry(config: Readonly<UiNotesConfig>): Plugin {
+function uiNotesEntry(endpoint: string): Plugin {
   const script = `import { mountUiNotes } from ${JSON.stringify(ENTRY)};
-mountUiNotes(${JSON.stringify(config).replaceAll("<", String.raw`\u003c`)});`;
+mountUiNotes(${JSON.stringify(endpoint).replaceAll("<", String.raw`\u003c`)});`;
 
   return {
     name: "ui-notes-entry",
@@ -49,6 +63,10 @@ function fromOtherOrigin(
   );
 }
 
+function isToolbarCall(method: string | undefined, path: string): boolean {
+  return TOOLBAR_CALLS.some(([allowed, pattern]) => allowed === method && pattern.test(path));
+}
+
 function proxyGuard(): Plugin {
   return {
     name: "ui-notes-proxy-guard",
@@ -60,6 +78,11 @@ function proxyGuard(): Plugin {
         if (!PROXIED_PATHS.some((prefix) => path.startsWith(prefix))) next();
         else if (fromOtherOrigin(request.headers)) {
           response.writeHead(403).end("Request from another origin.");
+        } else if (
+          path.startsWith(NOTES_PATH) &&
+          !isToolbarCall(request.method, path.slice(NOTES_PATH.length))
+        ) {
+          response.writeHead(403).end("Not a call of the toolbar.");
         } else if (SIGN_OUT_PATHS.has(path.replace(/\/+$/u, ""))) response.writeHead(204).end();
         else next();
       });
@@ -103,6 +126,32 @@ async function denied(root: string): Promise<ReadonlyArray<string>> {
   return [...server.fs.deny, ...PRIVATE_PATHS];
 }
 
+export async function requireAppPort(): Promise<void> {
+  const probe = createSocketServer();
+
+  try {
+    probe.listen(APP_PORT, APP_HOST);
+    await once(probe, "listening");
+  } catch (cause) {
+    if (errnoCodeOf(cause) === "EADDRINUSE") {
+      throw new Error(
+        `Port ${String(APP_PORT)} is in use. Stop the other UI notes launcher first.`,
+        {
+          cause,
+        },
+      );
+    }
+
+    throw cause;
+  }
+
+  await new Promise<void>((closed) => {
+    probe.close(() => {
+      closed();
+    });
+  });
+}
+
 export async function startDevServer(
   root: string,
   instance: { readonly base: string; readonly cookie: string },
@@ -113,9 +162,9 @@ export async function startDevServer(
     createServer({
       configFile: join(root, "vite.config.ts"),
       root: join(root, "web"),
-      plugins: [uiNotesEntry({ endpoint: NOTES_PATH }), proxyGuard()],
+      plugins: [uiNotesEntry(NOTES_PATH), proxyGuard()],
       server: {
-        host: "127.0.0.1",
+        host: APP_HOST,
         port: APP_PORT,
         strictPort: true,
         allowedHosts: [allowedHost],

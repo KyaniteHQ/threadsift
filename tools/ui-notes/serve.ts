@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { buildApp, inScratch, untilStopped } from "../readme-images/scratch.ts";
 import { seededInstance } from "../readme-images/seeded.ts";
-import { APP_PORT, startDevServer } from "./dev-server.ts";
+import { APP_PORT, requireAppPort, startDevServer } from "./dev-server.ts";
 import { applyLook, readLook } from "./look-file.ts";
 import { startNoteServer } from "./note-server.ts";
 import { showPort, tailnetHost } from "./show-link.ts";
@@ -17,6 +17,8 @@ await inScratch("threadsift-ui-notes-", async (scratch, owned) => {
   const host = await tailnetHost();
 
   held.own(await startNoteServer(), "note server", (server) => server.stop());
+
+  await requireAppPort();
 
   buildApp(ROOT);
 
