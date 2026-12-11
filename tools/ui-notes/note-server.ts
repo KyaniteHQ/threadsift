@@ -2,7 +2,8 @@ import { once } from "node:events";
 
 import { startHttpServer } from "agentation-mcp";
 
-import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
+import { bestEffort, errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
+import { saveClosedIds } from "./closed-notes.ts";
 
 export const NOTE_PORT = 4747;
 
@@ -31,12 +32,16 @@ export async function startNoteServer(): Promise<NoteServer> {
   }
 
   return {
-    stop: () =>
-      new Promise((stopped) => {
+    stop: async () => {
+      await bestEffort({ event: "ui-notes-closed-not-saved", fields: {} }, () =>
+        saveClosedIds(NOTE_ADDRESS),
+      );
+      await new Promise<void>((stopped) => {
         server.close(() => {
           stopped();
         });
         server.closeAllConnections();
-      }),
+      });
+    },
   };
 }

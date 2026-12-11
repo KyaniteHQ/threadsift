@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
@@ -18,7 +19,7 @@ export interface DevServer {
   readonly stop: () => Promise<void>;
 }
 
-export function tailnetHost(status: string): string {
+function tailnetHost(status: string): string {
   return StatusSchema.parse(JSON.parse(status)).Self.DNSName.replace(/\.$/u, "");
 }
 
@@ -52,8 +53,11 @@ async function withoutExitHook(create: () => Promise<ViteDevServer>): Promise<Vi
 export async function startDevServer(
   root: string,
   instance: { readonly base: string; readonly cookie: string },
-  allowedHost: string,
+  closedIds: ReadonlyArray<string>,
 ): Promise<DevServer> {
+  const allowedHost = tailnetHost(
+    execFileSync("tailscale", ["status", "--json"], { encoding: "utf8" }),
+  );
   const server = await withoutExitHook(() =>
     createServer({
       configFile: join(root, "vite.config.ts"),
@@ -61,6 +65,7 @@ export async function startDevServer(
       define: {
         "import.meta.env.VITE_UI_NOTES_ENDPOINT": JSON.stringify(NOTES_PATH),
         "import.meta.env.VITE_UI_NOTES_RUN": JSON.stringify(randomUUID()),
+        "import.meta.env.VITE_UI_NOTES_CLOSED": JSON.stringify(JSON.stringify(closedIds)),
       },
       server: {
         host: "127.0.0.1",

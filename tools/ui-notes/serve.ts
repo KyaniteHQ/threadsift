@@ -1,11 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildApp, inScratch } from "../readme-images/scratch.ts";
 import { seededInstance } from "../readme-images/seeded.ts";
 import { STOP_MS, bounded } from "./bounded.ts";
-import { APP_PORT, startDevServer, tailnetHost } from "./dev-server.ts";
+import { readClosedIds } from "./closed-notes.ts";
+import { APP_PORT, startDevServer } from "./dev-server.ts";
 import { applyLook } from "./look-file.ts";
 import { startNoteServer } from "./note-server.ts";
 import { showPort } from "./show-link.ts";
@@ -13,6 +13,8 @@ import { showPort } from "./show-link.ts";
 const ROOT = join(import.meta.dirname, "..", "..");
 
 await inScratch("threadsift-ui-notes-", async (scratch, held) => {
+  const closed = readClosedIds();
+
   held.own(await startNoteServer(), (server) => bounded(STOP_MS, server.stop));
 
   buildApp(ROOT);
@@ -23,9 +25,7 @@ await inScratch("threadsift-ui-notes-", async (scratch, held) => {
 
   writeFileSync(keyFile, instance.ownerKey, { flag: "wx", mode: 0o600 });
 
-  const host = tailnetHost(execFileSync("tailscale", ["status", "--json"], { encoding: "utf8" }));
-
-  held.own(await startDevServer(ROOT, instance, host), (dev) => dev.stop());
+  held.own(await startDevServer(ROOT, instance, closed), (dev) => dev.stop());
 
   const shown = held.own(await showPort(APP_PORT), (link) => bounded(STOP_MS, link.stop));
 

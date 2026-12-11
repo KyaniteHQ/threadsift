@@ -42,8 +42,8 @@ function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   );
 }
 
-export function mountUiNotes(path: string, run: string): void {
-  uploadAgainOnNewRun(run);
+export function mountUiNotes(path: string, run: string, closed: string): void {
+  uploadAgainOnNewRun(run, closed);
 
   const host = document.createElement("div");
 

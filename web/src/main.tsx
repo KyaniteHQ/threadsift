@@ -54,8 +54,15 @@ const uiNotesPath = import.meta.env.VITE_UI_NOTES_ENDPOINT;
 
 const uiNotesRun = import.meta.env.VITE_UI_NOTES_RUN;
 
-if (import.meta.env.DEV && uiNotesPath !== undefined && uiNotesRun !== undefined) {
+const uiNotesClosed = import.meta.env.VITE_UI_NOTES_CLOSED;
+
+if (
+  import.meta.env.DEV &&
+  uiNotesPath !== undefined &&
+  uiNotesRun !== undefined &&
+  uiNotesClosed !== undefined
+) {
   const { mountUiNotes } = await import("./ui-notes.tsx");
 
-  mountUiNotes(uiNotesPath, uiNotesRun);
+  mountUiNotes(uiNotesPath, uiNotesRun, uiNotesClosed);
 }
