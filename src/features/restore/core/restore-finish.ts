@@ -105,7 +105,7 @@ export function finishUnit(
     ...singletonResets(db, manifest),
     ...proposalsWithoutSubject(db, run),
     supersededTasks(db, sql`true`),
-    db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY }),
+    db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),
   ];
 
   return endedUnit(

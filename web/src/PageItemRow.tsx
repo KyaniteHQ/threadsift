@@ -1,17 +1,25 @@
 import { memo, useId } from "react";
 
+import type { Source } from "../../src/core/contract/item-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import { UNTITLED } from "../../src/core/contract/reader-text.ts";
-import type { TodayItem } from "../../src/core/contract/today-contract.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { SavedTime } from "./SavedTime.tsx";
 import { SOURCE_LABELS } from "./text.ts";
+
+export interface PageItem {
+  readonly id: number;
+  readonly source: Source;
+  readonly title: string | null;
+  readonly summary: string | null;
+  readonly savedAt: number;
+}
 
 export const PageItemRow = memo(function PageItemRow({
   item,
   now,
   note = null,
-}: Readonly<{ item: TodayItem; now: number; note?: string | null }>) {
+}: Readonly<{ item: PageItem; now: number; note?: string | null }>) {
   const summaryId = `${useId()}-sum`;
 
   return (
@@ -21,7 +29,7 @@ export const PageItemRow = memo(function PageItemRow({
           <span className="src">{SOURCE_LABELS[item.source]}</span>
           <SavedTime savedAt={item.savedAt} now={now} />
         </p>
-        <h2 dir="auto" className="rl-title">
+        <h3 dir="auto" className="rl-title">
           <InternalLink
             className="rl-open"
             to={itemPath(item.id)}
@@ -29,7 +37,7 @@ export const PageItemRow = memo(function PageItemRow({
           >
             {item.title ?? UNTITLED}
           </InternalLink>
-        </h2>
+        </h3>
         {item.summary === null ? null : (
           <p id={summaryId} className="rl-sum tp-sum" dir="auto">
             {item.summary}

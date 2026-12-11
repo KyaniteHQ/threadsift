@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "62a6096f-8d34-4102-bc78-fe1ff840c334",
+  "id": "69180e19-386d-46ac-8a4f-23999e61f590",
   "prevId": "d25c615b-1354-413e-a97d-e30e0d31d84a",
   "tables": {
     "agent_tokens": {
@@ -325,6 +325,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "no_older_on": {
+          "name": "no_older_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
@@ -1285,7 +1292,7 @@
         },
         "resurfaced_on": {
           "name": "resurfaced_on",
-          "type": "integer",
+          "type": "integer constraint items_resurfaced_on_check check (resurfaced_on is null or (typeof(resurfaced_on) = 'integer' and resurfaced_on % 86400000 = 0))",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

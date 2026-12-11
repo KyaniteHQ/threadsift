@@ -10,10 +10,11 @@ export const TODAY_PAGE = {
   savedEmptyHeading: "Nothing saved today",
   savedEmptyLine: "Items saved since 00:00 UTC appear here.",
   olderHeading: "One older item",
-  olderNote: "Not read to the end",
+  olderNote: "Picked for today",
   olderEmptyHeading: "No older item to show",
   olderEmptyLine:
-    "An item saved before today, with its text stored and not read to the end, appears here, one a day.",
+    "An item saved before today, with fetched content and not read to the end, appears here, one a day.",
+  olderRestoringLine: "None is picked while a restore runs.",
 } as const;
 
 export function savedTodayLabel(count: number): string {

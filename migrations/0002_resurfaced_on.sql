@@ -1,2 +1,3 @@
-ALTER TABLE `items` ADD `resurfaced_on` integer;--> statement-breakpoint
+ALTER TABLE `database_identity` ADD `no_older_on` integer;--> statement-breakpoint
+ALTER TABLE `items` ADD `resurfaced_on` integer constraint items_resurfaced_on_check check (resurfaced_on is null or (typeof(resurfaced_on) = 'integer' and resurfaced_on % 86400000 = 0));--> statement-breakpoint
 CREATE INDEX `items_resurfaced_on` ON `items` (`resurfaced_on`,`saved_at`,`id`) WHERE "items"."resurfaced_on" is not null;

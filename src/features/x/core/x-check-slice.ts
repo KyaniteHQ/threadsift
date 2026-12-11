@@ -1,4 +1,4 @@
-import { DAY_MS, HOUR_MS } from "../../../core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { EVERY_ID, snowflakeBefore } from "./x-check-ids.ts";
 import type { IdScope } from "./x-check-ids.ts";
@@ -36,5 +36,5 @@ export function due(row: Readonly<CheckRow> | undefined, now: number): boolean {
 
   if (row.state === "failed") return (row.endedAt ?? 0) <= now - RETRY_AFTER_FAILURE_MS;
 
-  return row.slice === "old" || row.startedAt < Math.floor(now / DAY_MS) * DAY_MS;
+  return row.slice === "old" || row.startedAt < startOfUtcDay(now);
 }

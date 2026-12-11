@@ -22,7 +22,7 @@ function Body({
   writeRefused,
 }: Readonly<{
   state: TopicState;
-  loadMore: () => void;
+  loadMore: () => boolean;
   write: () => void;
   writeRefused: boolean;
 }>) {

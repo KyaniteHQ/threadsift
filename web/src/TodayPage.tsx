@@ -1,14 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import type { ReactNode } from "react";
 
-import type { TodayItem } from "../../src/core/contract/today-contract.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { Skeleton } from "./ListBody.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { PageItemRow } from "./PageItemRow.tsx";
+import type { PageItem } from "./PageItemRow.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { TODAY_PAGE, savedTodayLabel } from "./today-text.ts";
+import { useLoadMoreFocus } from "./use-load-more-focus.ts";
 import { useTodayPage } from "./use-today-page.ts";
 import type { TodayReady, TodayState } from "./use-today-page.ts";
 
@@ -28,9 +29,18 @@ function Section({
   );
 }
 
-function OlderItem({ older, now }: Readonly<{ older: TodayItem | null; now: number }>) {
+function OlderItem({
+  older,
+  restoring,
+  now,
+}: Readonly<{ older: PageItem | null; restoring: boolean; now: number }>) {
   if (older === null) {
-    return <EmptyState heading={TODAY_PAGE.olderEmptyHeading} line={TODAY_PAGE.olderEmptyLine} />;
+    return (
+      <EmptyState
+        heading={TODAY_PAGE.olderEmptyHeading}
+        line={restoring ? TODAY_PAGE.olderRestoringLine : TODAY_PAGE.olderEmptyLine}
+      />
+    );
   }
 
   return (
@@ -42,11 +52,12 @@ function OlderItem({ older, now }: Readonly<{ older: TodayItem | null; now: numb
   );
 }
 
-function SavedToday({
-  state,
-  now,
-  loadMore,
-}: Readonly<{ state: TodayReady; now: number; loadMore: () => void }>) {
+function SavedToday({ state, loadMore }: Readonly<{ state: TodayReady; loadMore: () => boolean }>) {
+  const { list, more } = useLoadMoreFocus(loadMore, {
+    count: state.items.length,
+    more: state.more,
+  });
+
   if (state.items.length === 0) {
     return (
       <EmptyState
@@ -59,9 +70,9 @@ function SavedToday({
 
   return (
     <Section heading={savedTodayLabel(state.first.saved)} note={TODAY_PAGE.savedSince}>
-      <ol role="list" className="rl-list">
+      <ol ref={list} role="list" className="rl-list">
         {state.items.map((item) => (
-          <PageItemRow key={item.id} item={item} now={now} />
+          <PageItemRow key={item.id} item={item} now={state.readAt} />
         ))}
       </ol>
       {state.next === null ? null : (
@@ -69,16 +80,14 @@ function SavedToday({
           more={state.more}
           failedText={TODAY_PAGE.loadMoreFailed}
           disabled={state.more === "loading"}
-          loadMore={loadMore}
+          loadMore={more}
         />
       )}
     </Section>
   );
 }
 
-function Body({ state, loadMore }: Readonly<{ state: TodayState; loadMore: () => void }>) {
-  const [now] = useState(Date.now);
-
+function Body({ state, loadMore }: Readonly<{ state: TodayState; loadMore: () => boolean }>) {
   switch (state.status) {
     case "loading":
       return <Skeleton label={TODAY_PAGE.loading} row="rl-row" title="rl-title" />;
@@ -87,8 +96,12 @@ function Body({ state, loadMore }: Readonly<{ state: TodayState; loadMore: () =>
     case "ready":
       return (
         <>
-          <OlderItem older={state.first.older} now={now} />
-          <SavedToday state={state} now={now} loadMore={loadMore} />
+          <OlderItem
+            older={state.first.older}
+            restoring={state.first.restoring}
+            now={state.readAt}
+          />
+          <SavedToday state={state} loadMore={loadMore} />
         </>
       );
     default:
@@ -104,10 +117,6 @@ export function TodayPage() {
     void retry();
   }, [retry]);
 
-  const more = useCallback(() => {
-    loadMore();
-  }, [loadMore]);
-
   return (
     <PageFrame title={TODAY_PAGE.title} ready={!loading}>
       <main className="pg-col rl-col" aria-busy={loading}>
@@ -116,7 +125,7 @@ export function TodayPage() {
           text={TODAY_PAGE.loadFailed}
           action={retryLoad}
         />
-        <Body state={state} loadMore={more} />
+        <Body state={state} loadMore={loadMore} />
       </main>
     </PageFrame>
   );
