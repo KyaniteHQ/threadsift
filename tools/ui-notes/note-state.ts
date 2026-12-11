@@ -3,7 +3,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { z } from "zod";
-import type { ZodType } from "zod";
 
 import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
 
@@ -13,17 +12,7 @@ const CLOSED_NAME = "ui-notes-closed.json";
 
 const LINK_NAME = "ui-notes-link";
 
-const FETCH_MS = 2000;
-
 const IdsSchema = z.array(z.string());
-
-const SessionsSchema = z.array(z.object({ id: z.string() }));
-
-const SessionSchema = z.object({
-  annotations: z.array(z.object({ id: z.string(), status: z.string() })),
-});
-
-const CLOSED_STATUSES: ReadonlySet<string> = new Set(["resolved", "dismissed"]);
 
 function statePath(name: string): string {
   return join(STATE_DIR, name);
@@ -54,25 +43,6 @@ function writeState(name: string, text: string): void {
   }
 }
 
-async function parsedFrom<Parsed>(url: string, schema: ZodType<Parsed>): Promise<Parsed> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) });
-
-  if (!response.ok) throw new Error(`GET ${url} answered ${String(response.status)}.`);
-
-  return schema.parse(await response.json());
-}
-
-async function closedOn(address: string): Promise<ReadonlyArray<string>> {
-  const sessions = await parsedFrom(`${address}/sessions`, SessionsSchema);
-  const details = await Promise.all(
-    sessions.map(({ id }) => parsedFrom(`${address}/sessions/${id}`, SessionSchema)),
-  );
-
-  return details.flatMap(({ annotations }) =>
-    annotations.filter(({ status }) => CLOSED_STATUSES.has(status)).map(({ id }) => id),
-  );
-}
-
 export function readClosedIds(): ReadonlyArray<string> {
   const text = readState(CLOSED_NAME);
 
@@ -88,14 +58,12 @@ export function readClosedIds(): ReadonlyArray<string> {
   }
 }
 
-export async function saveClosedIds(address: string): Promise<void> {
-  const closed = await closedOn(address);
+export function addClosedId(id: string): void {
   const known = readClosedIds();
-  const merged = [...new Set([...known, ...closed])];
 
-  if (merged.length === known.length) return;
+  if (known.includes(id)) return;
 
-  writeState(CLOSED_NAME, `${JSON.stringify(merged)}\n`);
+  writeState(CLOSED_NAME, `${JSON.stringify([...known, id])}\n`);
 }
 
 export function rememberLinkOrigin(link: string): string | undefined {

@@ -1,14 +1,13 @@
 import { once } from "node:events";
 
-import { getStore, startHttpServer } from "agentation-mcp";
+import { eventBus, getStore, startHttpServer } from "agentation-mcp";
+import { z } from "zod";
 
 import { bestEffort, errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
-import { saveClosedIds } from "./note-state.ts";
+import { addClosedId } from "./note-state.ts";
 import type { Stoppable } from "./stop-deadline.ts";
 
 const NOTE_PORT = 4747;
-
-const SAVE_MS = 3000;
 
 export const NOTE_ADDRESS = `http://127.0.0.1:${String(NOTE_PORT)}`;
 
@@ -22,25 +21,20 @@ function selectMemoryStore(): void {
   }
 }
 
-function save(): Promise<void> {
-  return bestEffort({ event: "ui-notes-closed-not-saved", fields: {} }, () =>
-    saveClosedIds(NOTE_ADDRESS),
-  );
-}
+const ClosedNoteSchema = z.object({ id: z.string(), status: z.enum(["resolved", "dismissed"]) });
 
-function keepClosedIdsSaved(): Stoppable {
-  let saving: Promise<void> = Promise.resolve();
-  const timer = setInterval(() => {
-    saving = saving.then(save);
-  }, SAVE_MS);
+function keepClosedId(event: Readonly<{ type: string; payload: unknown }>): void {
+  if (event.type !== "annotation.updated") return;
 
-  return {
-    stop: async () => {
-      clearInterval(timer);
-      await saving;
-      await save();
-    },
-  };
+  const closed = ClosedNoteSchema.safeParse(event.payload);
+
+  if (closed.success) {
+    void bestEffort({ event: "ui-notes-closed-not-saved", fields: {} }, () => {
+      addClosedId(closed.data.id);
+
+      return Promise.resolve();
+    });
+  }
 }
 
 export async function startNoteServer(): Promise<Stoppable> {
@@ -61,11 +55,11 @@ export async function startNoteServer(): Promise<Stoppable> {
     throw cause;
   }
 
-  const saver = keepClosedIdsSaved();
+  const unsubscribe = eventBus.subscribe(keepClosedId);
 
   return {
     stop: async () => {
-      await saver.stop();
+      unsubscribe();
       await new Promise<void>((stopped) => {
         server.close(() => {
           stopped();
