@@ -95,8 +95,8 @@ for (const style of ["library", "broadsheet", "workbench"])
 
 - The saved pane widths stay out of the settings object, because they are no Look setting and Reset look leaves them.
 - `--rail-w` and `--list-w` are registered with `@property`, because unregistered, `getComputedStyle` returns the text of the clamp and the script would read no width.
-- The maximums stay fixed at every window width, because the Read state control and a list row gain nothing from more room, so a wider window gives the extra to the Reader.
-- On `(pointer: coarse)` the handle's hit area is 31px at the rail and 40px at the list pane, and covers no button, link, input, picture or Read state hit area (Chromium 156, 1080px and 1180px, 2026-11-29).
+- The maximums stay fixed at every window width, because the Source rows and a list row gain nothing from more room, so a wider window gives the extra to the Reader.
+- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers no button, link, input or picture (Chromium 156, 1080px and 1180px, 2026-12-11).
 - The app sets no `dir="rtl"`, so the maths measures every width from the left. A right-to-left layout needs the handles' direction mirrored.
 
 ## Screen chunks
@@ -121,7 +121,7 @@ The Instance may have stored the change, may not have, or may have stopped half 
 
 On Cloudflare, `request.signal` aborts on a client disconnect only for a compatibility date of 2026-11-17 or later or with the `enable_request_signal` flag ([Workers, Request](https://developers.cloudflare.com/workers/runtime-apis/request/)). The Worker's compatibility date is later, so it needs no flag. The abort on a deployed Worker is not verified ([Open items and unverified claims](open-items-and-unverified-claims.md), Deploy and update on Cloudflare).
 
-A Read state write and a token budget save send an absolute value, so one that timed out can still land after a later one and leave the stored value different from the screen until the next read. That needs an Instance that holds one request for more than 20 s and answers the next one first. [Changing code](../agents/changing-code.md) says how a repeated write accepts the answer of its first try.
+A token budget save sends an absolute value, so one that timed out can still land after a later one and leave the stored value different from the screen until the next read. That needs an Instance that holds one request for more than 20 s and answers the next one first. [Changing code](../agents/changing-code.md) says how a repeated write accepts the answer of its first try.
 
 ## Library list
 
@@ -176,7 +176,7 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 - Orca 51.1 can read the Sheet's text on entry before it speaks the live result, so the Paste card's title stays in reading order. See [Orca's dialog speech generator](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/speech_generator.py).
 - Orca can discard a queued live message when focus interrupts speech, so a screen moves focus first and announces after focus settles. See [Orca's presentation manager](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/presentation_manager.py) and [Orca's live region queue](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py).
 - The count lines of the Library list, the Highlights page and the Import screen have no live role, because a live region on them would read every change of the text, such as a typed key or a polling answer. A separate region reads the count once, after `ANNOUNCE_SETTLE_MS` (a chosen bound), when the answer matches the current search and filters.
-- The Reader's announcer stays separate from the count, because marking an Item read changes the count, and a shared region would replace "Marked as read" with that count.
+- The Reader's announcer stays separate from the count, because deleting an Item changes the count, and a shared region would replace "Item deleted" with that count.
 
 ## Settings page
 

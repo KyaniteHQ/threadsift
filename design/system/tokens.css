@@ -12,7 +12,7 @@
    settings table (SETTINGS in design/system/settings-table.ts).
 
    The app's root carries every attribute, built from the settings table:
-   data-layout, data-style, data-theme, data-font, data-size,
+   data-layout, data-sort, data-style, data-theme, data-font, data-size,
    data-width, data-hyphenation, data-justify, data-density, data-accent and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, width and Sheet expansion) and data-bp (every width
@@ -24,17 +24,15 @@
    width the owner chose for a pane, or its default, held between its minimum
    and maximum (--rail-max, --list-max) and to the room the Reader keeps
    (--reader-min). The rail's minimum is not a token: the script measures the
-   Read state control on one line and adds the rail's padding and edge. The
-   item list's minimum is --list-min.
+   widest Source row on one line, with its count at two digits, and adds the
+   rail's padding and edge. The item list's minimum is --list-min.
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
    from the data-tag of a tag or of a List row's Topic tile), --progress
    (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
    --kept (the ratio the kept strip's count reads, shown over total, 0 to 1,
-   inline style on .it-share and .rd-share), --dot-room (the room a row's kept strip
-   keeps above and below its line for the read mark's hit area, set on
-   .it-strip), --fade-to (the colour a sideways-scrolling box fades into,
+   inline style on .it-share and .rd-share), --fade-to (the colour a sideways-scrolling box fades into,
    set on its wrapper), --pop-room (the height a Highlight popover may
    take, set on .hl-pop by script), --pop-end (the masthead Look
    popover's end offset), --pop-shift (a panel popover's shift to the right),

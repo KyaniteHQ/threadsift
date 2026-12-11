@@ -18,7 +18,6 @@ export interface ReaderControls {
   readonly settingsKey: string;
   readonly reloadList: Writes["reloadList"];
   readonly titleFocus: number | null;
-  readonly toggleRead: (item: Item) => void;
   readonly progress: Writes["progress"];
   readonly remove: (item: Item) => Promise<void>;
   readonly forget: (id: number) => void;
@@ -36,7 +35,6 @@ export interface ReaderState {
   readonly close: () => void;
   readonly readerCard: number | null;
   readonly step: (direction: 1 | -1) => void;
-  readonly toggleRead: ReaderControls["toggleRead"];
   readonly controls: ReaderControls;
   readonly steps: Readonly<{ previous: boolean; next: boolean }>;
   readonly hintInBar: boolean;
@@ -47,7 +45,6 @@ function useControls({
   look,
   navigation: { close, titleFocus },
   writes,
-  toggleRead,
   remove,
   announce,
   hintPlaced,
@@ -55,7 +52,6 @@ function useControls({
   look: Look;
   navigation: Readonly<Pick<ReturnType<typeof useNavigation>, "close" | "titleFocus">>;
   writes: Pick<Writes, "reloadList" | "forget" | "progress">;
-  toggleRead: ReaderControls["toggleRead"];
   remove: ReaderControls["remove"];
   announce: ReaderControls["announce"];
   hintPlaced: ReaderControls["hintPlaced"];
@@ -70,7 +66,6 @@ function useControls({
       settingsKey,
       reloadList,
       titleFocus,
-      toggleRead,
       progress,
       remove,
       forget,
@@ -89,7 +84,6 @@ function useControls({
       remove,
       settingsKey,
       titleFocus,
-      toggleRead,
     ],
   );
 }
@@ -110,7 +104,7 @@ export function useReaderControls({
   dom: LibraryDom;
 }>): ReaderState {
   const [hintInBar, setHintInBar] = useState(false);
-  const { announcement, announce, toggleRead } = useAnnouncement(writes.setRead);
+  const { announcement, announce } = useAnnouncement();
   const remove = useDeletion({ route, attend, announce, appOf: dom.appOf, remove: writes.remove });
 
   const navigation = useNavigation({
@@ -124,7 +118,6 @@ export function useReaderControls({
   const controls = useControls({
     look,
     navigation,
-    toggleRead,
     remove,
     writes,
     announce,
@@ -136,7 +129,6 @@ export function useReaderControls({
     close: navigation.close,
     readerCard: navigation.readerCard,
     step: navigation.step,
-    toggleRead,
     controls,
     steps: navigation.steps,
     hintInBar,

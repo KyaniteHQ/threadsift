@@ -26,14 +26,13 @@ interface Segment<Key extends string> {
   readonly count: number;
 }
 
-export type SegmentsKind = "chips" | "segments" | "rows";
+export type SegmentsKind = "chips" | "rows";
 
 const KIND: Readonly<
   Record<SegmentsKind, Readonly<{ group: string; button: string; labelInside: boolean }>>
 > = {
   chips: { group: "fl-g", button: "fl-chip", labelInside: true },
-  segments: { group: "fl-seg", button: "fl-seg-b", labelInside: false },
-  rows: { group: "fl-rows", button: "fl-row", labelInside: false },
+  rows: { group: "fl-rows fl-src", button: "fl-row", labelInside: false },
 };
 
 function FilterButton<Key extends string>({

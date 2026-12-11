@@ -2,7 +2,7 @@ import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { keyOfFileRoute } from "../../../core/contract/file-keys.ts";
 import { collapsed, splitLines } from "../../../core/contract/format.ts";
-import type { Kind, ReadState, Source } from "../../../core/contract/item-contract.ts";
+import type { Kind, Source } from "../../../core/contract/item-contract.ts";
 import {
   COMMENTS_TITLE,
   CONTEXT_LABEL,
@@ -50,7 +50,6 @@ export interface ItemNoteInput {
   readonly fetchedAt: number | null;
   readonly topic: string | null;
   readonly tags: ReadonlyArray<string>;
-  readonly readState: ReadState;
   readonly title: string | null;
   readonly summary: string | null;
   readonly keyPoints: ReadonlyArray<string>;
@@ -83,7 +82,6 @@ function frontMatter(input: Readonly<ItemNoteInput>): string {
     `fetched: ${moment(input.fetchedAt)}`,
     `topic: ${yamlScalar(input.topic)}`,
     `tags: [${input.tags.map((tag) => yamlScalar(tag)).join(", ")}]`,
-    `read: ${yamlScalar(input.readState)}`,
     "---",
   ].join("\n");
 }

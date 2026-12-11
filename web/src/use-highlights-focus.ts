@@ -14,13 +14,11 @@ function focusSearch(): void {
 
 export function useEntryKeys(list: RefObject<HTMLOListElement | null>): void {
   useLibraryKeys({
-    openId: null,
     covered: false,
     arrows: false,
     step: (direction) => {
       focusNeighbour(list.current, direction, ENTRIES);
     },
-    toggle: NOTHING,
     close: NOTHING,
     focusSearch,
     jump: () => false,

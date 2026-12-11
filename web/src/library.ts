@@ -2,12 +2,13 @@ import { useCallback, useMemo, useState } from "react";
 import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import type { ReadState } from "../../src/core/contract/item-contract.ts";
+import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { putReadState, putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
+import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
 import { useDemoMode } from "./database-context.ts";
-import { useFilters } from "./filters.ts";
+import { queryOf, useFilters } from "./filters.ts";
+import type { ListQuery } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
 import { useReads } from "./list-reads.ts";
 import type { Reads } from "./list-reads.ts";
@@ -17,7 +18,6 @@ import {
   survivorOf,
   withKnown,
   withRead,
-  withReadState,
   withReadingProgress,
   withoutItem,
 } from "./list-state.ts";
@@ -28,7 +28,6 @@ import { useLatest } from "./use-latest.ts";
 
 export interface Writes {
   readonly reloadList: () => void;
-  readonly setRead: (id: number, state: ReadState) => Promise<void>;
   readonly progress: ProgressSender;
   readonly forget: (id: number) => void;
   readonly remove: (
@@ -94,23 +93,6 @@ function useSave(reads: Reads, setList: SetList) {
   );
 }
 
-function useSetRead(setList: SetList, upkeep: Readonly<Upkeep>) {
-  const { reads } = upkeep;
-
-  return useCallback(
-    async (id: number, readState: ReadState): Promise<void> => {
-      const answered = await putReadState(id, readState);
-
-      flushSync(() => {
-        setList((current) => withReadState(current, id, answered.readState));
-      });
-
-      reads.reload();
-    },
-    [reads, setList],
-  );
-}
-
 function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): ProgressSender {
   const demo = useDemoMode();
   const sender = useMemo(
@@ -149,14 +131,14 @@ function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {
   );
 }
 
-export function useLibrary() {
+export function useLibrary(sort: ItemSort) {
   const [list, setList] = useState<ListState>({ status: "loading", known: [] });
-  const { filters, ...changes } = useFilters();
+  const { filters: chosen, ...changes } = useFilters();
+  const filters = useMemo<ListQuery>(() => ({ ...chosen, sort }), [chosen, sort]);
   const latest = useLatest(list);
   const reads = useReads(setList, filters, latest);
   const upkeep = { reads, latest };
   const save = useSave(reads, setList);
-  const setRead = useSetRead(setList, upkeep);
   const progress = useKeepProgress(setList, upkeep);
   const remove = useRemove(setList, upkeep);
   const forget = useForget(setList, reads);
@@ -175,7 +157,6 @@ export function useLibrary() {
     list,
     filters,
     save,
-    setRead,
     progress,
     remove,
     forget,
@@ -184,5 +165,6 @@ export function useLibrary() {
     reloadList: reads.reload,
     more: reads.more,
     ...changes,
+    query: queryOf(filters),
   };
 }

@@ -1,28 +1,30 @@
 import { useCallback, useState } from "react";
 
-import type { ReadState, Source } from "../../src/core/contract/item-contract.ts";
+import type { ItemSort, Source } from "../../src/core/contract/item-contract.ts";
 import { searchTerms } from "../../src/core/contract/search-terms.ts";
 import { useAfter } from "./use-form.ts";
 
 export interface Filters {
   readonly q: string;
   readonly source: Source | null;
-  readonly read: ReadState | null;
   readonly topic: string | null;
   readonly tag: string | null;
 }
 
+export interface ListQuery extends Filters {
+  readonly sort: ItemSort;
+}
+
 export type Choice =
   | { readonly facet: "source"; readonly value: Source | null }
-  | { readonly facet: "read"; readonly value: ReadState | null }
   | { readonly facet: "topic" | "tag"; readonly value: string | null };
 
 const SEARCH_PAUSE_MS = 200;
 
-const NO_FILTERS: Filters = { q: "", source: null, read: null, topic: null, tag: null };
+const NO_FILTERS: Filters = { q: "", source: null, topic: null, tag: null };
 
-export function chosenCount({ source, read, topic, tag }: Readonly<Filters>): number {
-  return [source, read, topic, tag].filter((value) => value !== null).length;
+export function chosenCount({ source, topic, tag }: Readonly<Filters>): number {
+  return [source, topic, tag].filter((value) => value !== null).length;
 }
 
 export function isSearching({ q }: Readonly<Filters>): boolean {
@@ -41,8 +43,6 @@ function withChoice(filters: Readonly<Filters>, choice: Readonly<Choice>): Filte
   switch (choice.facet) {
     case "source":
       return { ...filters, source: choice.value };
-    case "read":
-      return { ...filters, read: choice.value };
     case "topic":
       return { ...filters, topic: choice.value };
     case "tag":
@@ -55,7 +55,10 @@ function withChoice(filters: Readonly<Filters>, choice: Readonly<Choice>): Filte
   }
 }
 
-export function queryOf(filters: Readonly<Filters>, cursor: string | null = null): string {
+export function queryOf(
+  filters: Readonly<Filters | ListQuery>,
+  cursor: string | null = null,
+): string {
   const query = new URLSearchParams();
 
   for (const [name, value] of Object.entries(filters)) {

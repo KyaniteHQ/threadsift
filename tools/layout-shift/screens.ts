@@ -184,7 +184,7 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
 ];
 
 const flows = (item: ItemPath): ReadonlyArray<Screen> => [
-  screen("list", "/", "Read state 99 to 100", thirdCountDigit),
+  screen("list", "/", "Source count 99 to 100", thirdCountDigit),
 
   ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
     screen("list", "/settings", `Model region ${name}`, modelRegionCase(name)),

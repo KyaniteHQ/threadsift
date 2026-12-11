@@ -142,7 +142,7 @@ export async function populatedLibraryShifts(page: Page, browser: Browser): Prom
 
     await phone.goto(await addressOf(phone.locator(".ix-it a").first(), /^\/topics\/./u));
 
-    const topic = await shiftsOn(phone, "Topic page", phone.locator("article.rl-row[data-read]"));
+    const topic = await shiftsOn(phone, "Topic page", phone.locator("article.rl-row"));
 
     await phone.goto("/settings");
 

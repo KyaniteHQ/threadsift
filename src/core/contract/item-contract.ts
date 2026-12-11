@@ -15,7 +15,9 @@ export const REDDIT_KINDS = ["reddit-post", "reddit-comment"] as const;
 
 export const THREAD_SOURCES = ["reddit", "x"] as const satisfies ReadonlyArray<Source>;
 
-export const READ_STATES = ["unread", "read"] as const;
+export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest"] as const;
+
+export const DEFAULT_SORT: ItemSort = "saved-newest";
 
 export const SEARCH_MAX = 200;
 
@@ -35,7 +37,7 @@ export function isThreadSource(source: Source): source is ThreadSource {
 
 export type Kind = (typeof KINDS)[number];
 
-export type ReadState = (typeof READ_STATES)[number];
+export type ItemSort = (typeof ITEM_SORTS)[number];
 
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 

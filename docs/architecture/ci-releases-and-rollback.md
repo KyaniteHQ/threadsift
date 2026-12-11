@@ -100,9 +100,9 @@ A migration that copies a table drops the old table at its end, so the database 
 - Equal results prove nothing about the files an Item stores.
 - A container's database file is a valid source. D1 has none: `wrangler d1 export` refuses a database that holds FTS5 tables, and an export of single tables leaves out their indexes. On D1, check a rollback file with `wrangler d1 execute DB --local --file <sql file>` on a local database that applied the same migrations. D1 runs a file as one unit, so a failed statement leaves the database as it was.
 
-### The column digest_failed
+### The legacy columns digest_failed and read_state
 
-`items.digest_failed` (`legacyDigestFailed` in the schema) stays in the baseline, and no build reads it. A migration that drops it also removes `digest_failed` from `leftOut` of `BACKUP_TABLES.items`. Write that migration in a release whose previous release no longer selects the column, because a probe of a release that selected a column its database had lost answered 500 for the Item list, the Reader read and the Item status with no job open, and 200 with the column kept.
+`items.digest_failed` (`legacyDigestFailed` in the schema) stays in the baseline, and `items.read_state` (`legacyReadState`, `NOT NULL DEFAULT 'unread'`) stays from the release that removed Read state. No build reads either. A migration that drops one also removes its name from `leftOut` of `BACKUP_TABLES.items`. Write that migration in a release whose previous release no longer selects the column, because a probe of a release that selected a column its database had lost answered 500 for the Item list, the Reader read and the Item status with no job open, and 200 with the column kept.
 
 ### Names and variables
 

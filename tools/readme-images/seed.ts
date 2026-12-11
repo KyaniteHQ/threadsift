@@ -139,14 +139,6 @@ export async function seedLibrary(
   const ids = await pasteAll(rig, instance);
   const deadline = Date.now() + WIKI_WAIT_MS;
 
-  await sequence(
-    ITEMS.filter(({ read }) => read === true),
-    async ({ key }) => {
-      await instance.send("PUT", `/api/items/${String(ids[key])}/read-state`, {
-        readState: "read",
-      });
-    },
-  );
   await sequence([...NOTES], async ([key, body]) => {
     await instance.send("PUT", `/api/items/${String(ids[key])}/note`, { body, revision: 0 });
   });

@@ -50,7 +50,6 @@ function LibraryList({
         clearable={readFor(library.list, library.query)}
         open={side.reader.open}
         readerCard={side.reader.readerCard}
-        toggleRead={side.reader.toggleRead}
         more={library.more}
       />
     </main>
@@ -117,6 +116,7 @@ export function ListColumn({
         }
         leave={side.leaveSearch}
         layout={look.settings.layout}
+        sort={look.settings.sort}
         pick={look.pick}
       />
       <LibraryList view={view} look={look} openId={openId} id={panes.ids.list} />

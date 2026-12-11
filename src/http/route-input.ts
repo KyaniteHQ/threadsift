@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CanonicalNumberTextSchema } from "../core/contract/canonical-number.ts";
 import { parseCursor as parseHighlightsCursor } from "../core/contract/highlights-page-contract.ts";
-import { READ_STATES, SEARCH_MAX, SOURCES } from "../core/contract/item-contract.ts";
+import { DEFAULT_SORT, ITEM_SORTS, SEARCH_MAX, SOURCES } from "../core/contract/item-contract.ts";
 import { parseCursor as parseItemCursor } from "../core/contract/item-cursor.ts";
 import { HttpUrlSchema } from "../core/contract/item-wire.ts";
 
@@ -36,16 +36,23 @@ const FILTER_FIELDS = {
   source: z.enum(SOURCES).optional(),
 };
 
-export const ItemQuerySchema = z.object({
-  ...FILTER_FIELDS,
-  q: FILTER_FIELDS.q.meta({
-    description:
-      "Matches Items that hold every word it contains, as the start of a word, in the title, the Digest's title, post text, Kept comments, Summary, Tags, a GitHub repository's description and topics, Highlights or Note.",
-  }),
-  read: z.enum(READ_STATES).optional(),
-  url: HttpUrlSchema.optional(),
-  cursor: cursorParam(parseItemCursor),
-});
+export const ItemQuerySchema = z
+  .object({
+    ...FILTER_FIELDS,
+    q: FILTER_FIELDS.q.meta({
+      description:
+        "Matches Items that hold every word it contains, as the start of a word, in the title, the Digest's title, post text, Kept comments, Summary, Tags, a GitHub repository's description and topics, Highlights or Note.",
+    }),
+    url: HttpUrlSchema.optional(),
+    sort: z.enum(ITEM_SORTS).optional().meta({
+      description: `The order of the list: \`saved-newest\` (the default), \`saved-oldest\` or \`posted-newest\`, which puts Items with no posted date last.`,
+    }),
+    cursor: cursorParam(parseItemCursor),
+  })
+  .refine(({ sort = DEFAULT_SORT, cursor }) => cursor === undefined || cursor.sort === sort, {
+    error: "cursor was issued for another sort; send it with the sort that returned it",
+    path: ["cursor"],
+  });
 
 export const HighlightsQuerySchema = z.object({
   ...FILTER_FIELDS,

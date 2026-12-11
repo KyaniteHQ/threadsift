@@ -25,7 +25,7 @@ export function registerReadTools(server: McpServer, ports: Ports): void {
     "search",
     {
       title: "Search Items",
-      description: `List Items of the library, newest saved first, ${String(PAGE_SIZE)} to a page. Cover fields are \`excerpt\`, \`firstKept\` (author and text), \`description\` and \`language\`. The excerpt or Kept comment text has at most ${String(COVER_CHARACTERS)} Unicode code points. ${HIGHLIGHT_LINE_DESCRIPTION} Every filter is optional. Send \`next\` from the answer as \`cursor\`, with the same filters, to read the following page. \`counts\` is present only without a \`cursor\`. ${PROVIDER_SAVED_DESCRIPTION} Read an Item in full with \`read\`.`,
+      description: `List Items of the library, ${String(PAGE_SIZE)} to a page, newest saved first unless \`sort\` says otherwise: \`saved-oldest\` puts the oldest saved first, and \`posted-newest\` the newest posted date first with Items that have no posted date last. Cover fields are \`excerpt\`, \`firstKept\` (author and text), \`description\` and \`language\`. The excerpt or Kept comment text has at most ${String(COVER_CHARACTERS)} Unicode code points. ${HIGHLIGHT_LINE_DESCRIPTION} Every filter is optional. Send \`next\` from the answer as \`cursor\`, with the same filters and the same \`sort\`, to read the following page. \`counts\` is present only without a \`cursor\`. ${PROVIDER_SAVED_DESCRIPTION} Read an Item in full with \`read\`.`,
       inputSchema: ItemQuerySchema,
       outputSchema: ItemReadResponseSchema,
       annotations: { readOnlyHint: true },

@@ -3,8 +3,8 @@ import type { SQL } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
-import { READ_STATES, SOURCES } from "../../../core/contract/item-contract.ts";
-import type { ReadState, Source } from "../../../core/contract/item-contract.ts";
+import { SOURCES } from "../../../core/contract/item-contract.ts";
+import type { Source } from "../../../core/contract/item-contract.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -18,7 +18,6 @@ import { matching } from "./search.ts";
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
   readonly source: Source | undefined;
-  readonly read: ReadState | undefined;
   readonly topic: string | undefined;
   readonly tag: string | undefined;
   readonly link: Naming | undefined;
@@ -29,13 +28,12 @@ export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match: SQL | und
 interface TypedFilters {
   readonly q?: string | undefined;
   readonly source?: Source | undefined;
-  readonly read?: ReadState | undefined;
   readonly topic?: string | undefined;
   readonly tag?: string | undefined;
   readonly url?: string | undefined;
 }
 
-type Facet = "source" | "read" | "topic" | "tag";
+type Facet = "source" | "topic" | "tag";
 
 function keyOf(typed: string | undefined): string | undefined {
   const key = typed === undefined ? "" : catalogKey(typed);
@@ -50,7 +48,6 @@ export async function itemFilters(
   return {
     terms: searchTerms(typed.q ?? ""),
     source: typed.source,
-    read: typed.read,
     topic: keyOf(typed.topic),
     tag: keyOf(typed.tag),
     link: typed.url === undefined ? undefined : await namingOf(db, typed.url),
@@ -75,11 +72,10 @@ export async function listScope(
 }
 
 function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, SQL | undefined>> {
-  const { source, read, topic, tag } = filters;
+  const { source, topic, tag } = filters;
 
   return {
     source: source === undefined ? undefined : eq(items.source, source),
-    read: read === undefined ? undefined : eq(items.readState, read),
     topic:
       topic === undefined
         ? undefined
@@ -105,18 +101,12 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
 
 type Unit = () => SQL<number>;
 
-function keyCounts<Column extends typeof items.source | typeof items.readState>(
-  db: Database,
-  filters: Readonly<ItemScope>,
-  facet: "source" | "read",
-  column: Column,
-  unit: Unit,
-) {
+function sourceCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return db
-    .select({ key: column, count: unit() })
+    .select({ key: items.source, count: unit() })
     .from(items)
-    .where(itemConditions(filters, facet))
-    .groupBy(column);
+    .where(itemConditions(filters, "source"))
+    .groupBy(items.source);
 }
 
 function topicCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
@@ -152,14 +142,13 @@ function totals(db: Database) {
     .select({
       providerSaved: sql<boolean>`${providerSet()}`.mapWith(Boolean),
       total: count(),
-      unread: sql<number>`coalesce(sum(${items.readState} = 'unread'), 0)`,
     })
     .from(items);
 }
 
 export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return [
-    keyCounts(db, filters, "source", items.source, unit),
+    sourceCounts(db, filters, unit),
     catalogRows(db, "topic"),
     topicCounts(db, filters, unit),
     catalogRows(db, "tag"),
@@ -170,21 +159,12 @@ export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: U
 export function countQueries(db: Database, filters: Readonly<ItemScope>) {
   const [sources, topicList, topicCounted, tagList, tagCounted] = facetQueries(db, filters, count);
 
-  return [
-    totals(db),
-    sources,
-    keyCounts(db, filters, "read", items.readState, count),
-    topicList,
-    topicCounted,
-    tagList,
-    tagCounted,
-  ] as const;
+  return [totals(db), sources, topicList, topicCounted, tagList, tagCounted] as const;
 }
 
 interface Totals {
   readonly providerSaved: boolean;
   readonly total: number;
-  readonly unread: number;
 }
 
 interface KeyCount<Key extends string> {
@@ -206,7 +186,6 @@ interface IdName {
 type CountResults = readonly [
   ReadonlyArray<Totals>,
   ReadonlyArray<KeyCount<Source>>,
-  ReadonlyArray<KeyCount<ReadState>>,
   ReadonlyArray<IdName>,
   ReadonlyArray<IdCount>,
   ReadonlyArray<IdName>,
@@ -250,7 +229,6 @@ export function facetCounts([sources, topicList, topicCounted, tagList, tagCount
 export function filterCounts([
   [library],
   sources,
-  reads,
   topicList,
   topicCounted,
   tagList,
@@ -259,8 +237,6 @@ export function filterCounts([
   return {
     providerSaved: library?.providerSaved ?? false,
     total: library?.total ?? 0,
-    unread: library?.unread ?? 0,
-    reads: tally(READ_STATES, reads),
     ...facetCounts([sources, topicList, topicCounted, tagList, tagCounted]),
   };
 }

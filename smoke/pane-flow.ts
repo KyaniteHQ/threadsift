@@ -25,21 +25,21 @@ const FIRST_THREE_PANES = { width: 1080, height: 800 };
 const LAST_STACKED = { width: 1079, height: 800 };
 const DRAG_PX = 40;
 
-const readStateWrapsAt = (page: Page, width: number): Promise<boolean> =>
+const sourceRowWrapsAt = (page: Page, width: number): Promise<boolean> =>
   page.locator(".app").evaluate((app, wanted) => {
     const before = app.style.getPropertyValue("--rail-w");
 
     app.style.setProperty("--rail-w", `${String(wanted)}px`);
 
-    const rows = new Set(
-      [...document.querySelectorAll(".fl-seg-b")].map((b) =>
-        Math.round(b.getBoundingClientRect().top),
-      ),
-    ).size;
+    const wraps = [...document.querySelectorAll(".lib-side .fl-src .fl-row")].some(
+      (row) =>
+        row.getBoundingClientRect().height >
+        Number(getComputedStyle(row).minHeight.replace("px", "")) + 1,
+    );
 
     app.style.setProperty("--rail-w", before);
 
-    return rows > 1;
+    return wraps;
   }, width);
 
 const atEveryWindow = (page: Page, run: (page: Page) => Promise<void>): Promise<void> =>
@@ -60,8 +60,8 @@ async function reachLimits(page: Page): Promise<void> {
 
   const smallest = (await drawn(page)).rail;
 
-  expect(await readStateWrapsAt(page, smallest)).toBe(false);
-  expect(await readStateWrapsAt(page, smallest - 1)).toBe(true);
+  expect(await sourceRowWrapsAt(page, smallest)).toBe(false);
+  expect(await sourceRowWrapsAt(page, smallest - 1)).toBe(true);
   await expect(railHandle(page)).toHaveAttribute("aria-valuetext", paneWidthText(smallest));
   await press(railHandle(page), "End");
   expect((await drawn(page)).rail).toBe(railLimit(f));

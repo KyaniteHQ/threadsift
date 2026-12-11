@@ -1,14 +1,13 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
-import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
 import type { Item, ListItem } from "../../src/core/contract/item-wire.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { isEmptyResult, isFiltered, queryOf } from "./filters.ts";
-import type { Filters } from "./filters.ts";
+import type { ListQuery } from "./filters.ts";
 import { countedWith } from "./list-counts.ts";
-import { newer } from "./list-paging.ts";
+import { precedes } from "./list-paging.ts";
 import type { More } from "./list-paging.ts";
 import type { Ticket } from "./use-ticket.ts";
 
@@ -25,7 +24,7 @@ export type ListState =
       readonly items: ReadonlyArray<ListItem>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
-      readonly filters: Filters;
+      readonly filters: ListQuery;
       readonly next: string | null;
       readonly more: More | "reload-failed";
     };
@@ -43,7 +42,7 @@ export function readFor(list: Readonly<ListState>, query: string): list is Ready
   return list.status === "ready" && queryOf(list.filters) === query;
 }
 
-export function answeredFilters(list: Readonly<ListState>, asked: Readonly<Filters>): Filters {
+export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQuery>): ListQuery {
   return list.status === "ready" ? list.filters : asked;
 }
 
@@ -65,10 +64,11 @@ function placed(list: Readonly<Ready>, item: Readonly<ListItem>): Array<ListItem
   if (items.some((current) => current.id === item.id)) return replaced(items, item);
 
   const last = items.at(-1);
+  const { sort } = list.filters;
 
-  if (list.next !== null && last !== undefined && newer(last, item)) return [...items];
+  if (list.next !== null && last !== undefined && precedes(sort, last, item)) return [...items];
 
-  const at = items.findIndex((current) => newer(item, current));
+  const at = items.findIndex((current) => precedes(sort, item, current));
 
   return at < 0 ? [...items, item] : [...items.slice(0, at), item, ...items.slice(at)];
 }
@@ -102,6 +102,7 @@ export function withKnown(list: Readonly<ListState>, item: Readonly<Item>): List
     firstKept: null,
     highlightLine: null,
     summary: null,
+    postedAt: null,
     tags: [],
     ...current,
     ...item,
@@ -134,18 +135,6 @@ export function withRead(list: Readonly<ListState>, read: Readonly<Item>): ListS
     : withItem(list, current, { ...current, ...read });
 }
 
-export function withReadState(
-  list: Readonly<ListState>,
-  id: number,
-  readState: ReadState,
-): ListState {
-  const current = list.known.find((item) => item.id === id);
-
-  return current === undefined || current.readState === readState
-    ? list
-    : withItem(list, current, { ...current, readState });
-}
-
 export function withReadingProgress(
   list: Readonly<ListState>,
   id: number,
@@ -167,7 +156,7 @@ export function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
   return JSON.stringify(left) === JSON.stringify({ ...left, ...right });
 }
 
-export type Answer = ItemList & { readonly filters: Filters };
+export type Answer = ItemList & { readonly filters: ListQuery };
 
 export function loaded(current: Readonly<ListState>, answer: Readonly<Answer>): ListState {
   const { items } = answer;

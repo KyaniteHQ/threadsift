@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ITEM_SORTS } from "./item-contract.ts";
+
 const OFF_ON = z.enum(["off", "on"]);
 
 const instanceChoices = z.strictObject({
@@ -16,6 +18,7 @@ const instanceChoices = z.strictObject({
 
 const browserChoices = z.strictObject({
   layout: z.enum(["list", "grid"]),
+  sort: z.enum(ITEM_SORTS),
   size: z.enum(["medium", "small", "large"]),
 });
 

@@ -7,8 +7,8 @@ import { matchedCount } from "./list-counts.ts";
 import { plural } from "./plural.ts";
 
 export const ITEM_HEAD = {
-  one: "1 item, {unread} unread",
-  many: "{total} items, {unread} unread",
+  one: "1 item",
+  many: "{total} items",
   matching: "{shown} of {total} items",
   matchingText: "{shown} of {total} items matching “{text}”",
   matchingOne: "{shown} of 1 item",
@@ -53,17 +53,14 @@ function matchLabel(
 
 export function headLabel(
   words: HeadWords,
-  counts: Readonly<{ total: number; shown: number | null; unread?: number }>,
+  counts: Readonly<{ total: number; shown: number | null }>,
   text: string,
 ): string {
-  const { total, shown, unread = 0 } = counts;
+  const { total, shown } = counts;
 
   if (shown !== null) return matchLabel(words, { total, shown }, text);
 
-  return filled(total === 1 ? words.one : words.many, {
-    total: groupedNumber(total),
-    unread: groupedNumber(unread),
-  });
+  return filled(total === 1 ? words.one : words.many, { total: groupedNumber(total) });
 }
 
 function kindTotals({

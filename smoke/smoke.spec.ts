@@ -9,7 +9,6 @@ import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
 import type { TopicCase } from "./index-flow.ts";
 import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
 import {
-  markReadTwice,
   readXThread,
   readerMotion,
   readerWithoutProvider,
@@ -88,7 +87,7 @@ async function pasteXLink(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-test("a new Instance is set up, signed out of and into again, keeps a pasted X link across a reload and calls it already saved when pasted again, keeps an earlier copy in the Reader through a failed Try again, marks an Item read and unread again with two presses of m, opens a saved page in the Reader, shows the presses a held restore refuses, imports a list of links once and sends no batch for a list another page imported since its check, and opens the Topic pages of a dotted name and of a name made only of dots, lists its Topics on the Index, lists the Digests it published on the Log, and shows no Related Items without a Provider", async ({
+test("a new Instance is set up, signed out of and into again, keeps a pasted X link across a reload and calls it already saved when pasted again, keeps an earlier copy in the Reader through a failed Try again, opens a saved page in the Reader, shows the presses a held restore refuses, imports a list of links once and sends no batch for a list another page imported since its check, and opens the Topic pages of a dotted name and of a name made only of dots, lists its Topics on the Index, lists the Digests it published on the Log, and shows no Related Items without a Provider", async ({
   page,
   browser,
 }) => {
@@ -102,8 +101,6 @@ test("a new Instance is set up, signed out of and into again, keeps a pasted X l
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
     pasteXLink(page));
   await test.step("save an X thread and read its Kept replies", () => readXThread(page));
-  await test.step("press m twice while the list reloads slowly, and send read and then unread", () =>
-    markReadTwice(page));
   await test.step("keep an earlier copy in the Reader through a failed Try again, ignore a second press while it reads, and close the Reader when the Item is gone", () =>
     retryStaleReader(page));
   await test.step("save a page through the API and read its text in the Reader", () =>

@@ -86,7 +86,9 @@ function Listed({
 
   return (
     <>
-      <ListHead label={head} sort={HIGHLIGHTS_PAGE.sort} />
+      <ListHead label={head}>
+        <p className="label">{HIGHLIGHTS_PAGE.sort}</p>
+      </ListHead>
       {isEmptyResult(length, state.next) ? (
         <Notice text={HIGHLIGHTS_PAGE.noResults} action={clearAll} label={CLEAR_ALL} />
       ) : (

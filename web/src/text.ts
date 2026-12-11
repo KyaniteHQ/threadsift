@@ -1,5 +1,5 @@
 import type { FetchFailure } from "../../src/core/contract/fetch-results.ts";
-import type { FailureReason, ReadState, Source } from "../../src/core/contract/item-contract.ts";
+import type { FailureReason, Source } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../src/core/contract/job-contract.ts";
 import type { XReadNote } from "../../src/core/contract/x-read-note.ts";
@@ -199,7 +199,6 @@ export const paneWidthText = (pixels: number): string => `${String(pixels)} pixe
 
 export const FILTER_GROUPS = {
   source: "Source",
-  read: "Read state",
   topic: "Topic",
   tag: "Tag",
 } as const;
@@ -208,13 +207,7 @@ export const ALL_CHOICE = "All";
 
 export const ALL_NAMED = {
   source: { one: "All, 1 item, any source", many: "All, {count} items, any source" },
-  read: { one: "All, 1 item, any read state", many: "All, {count} items, any read state" },
 } as const;
-
-export const READ_LABELS: Readonly<Record<ReadState, string>> = {
-  unread: "Unread",
-  read: "Read",
-};
 
 export const READING_PROGRESS_LABEL = "Reached {percent}%";
 

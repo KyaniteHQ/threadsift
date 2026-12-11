@@ -24,7 +24,7 @@ function ReaderMeta({
       : postedLabel(postedAt, now);
 
   return (
-    <p className={item.readState === "unread" ? "rd-meta unread" : "rd-meta"}>
+    <p className="rd-meta">
       {keyed(parts).map(({ key, text }) => (
         <span key={key} className="rd-part rd-st">
           {text}

@@ -9,7 +9,6 @@ import { ItemCover } from "./ItemCover.tsx";
 import { KeptStrip, RowBars, RowDigest } from "./ItemRowLines.tsx";
 import { Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import type { RowIds } from "./ItemRowParts.tsx";
-import { ReadDot } from "./ReadDot.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
 import { SharedTitle } from "./SharedItem.tsx";
@@ -17,7 +16,6 @@ import { SharedTitle } from "./SharedItem.tsx";
 function rowClasses(item: Readonly<ListItem>, isOpen: boolean): string {
   return [
     "it",
-    ...(item.readState === "unread" ? ["unread"] : []),
     ...(isOpen ? ["open"] : []),
     ...(item.title === null ? ["it-link-only"] : []),
     ...(item.status === "processing" ? ["it-proc"] : []),
@@ -170,7 +168,6 @@ export const ItemRow = memo(function ItemRow({
   attended,
   tryAgain,
   open,
-  toggleRead,
 }: Readonly<{
   item: ListItem;
   now: number;
@@ -182,7 +179,6 @@ export const ItemRow = memo(function ItemRow({
   attended: () => void;
   tryAgain: (item: ListItem) => void;
   open: (id: number) => void;
-  toggleRead: (item: ListItem) => void;
 }>) {
   const row = useRef<HTMLElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
@@ -195,7 +191,6 @@ export const ItemRow = memo(function ItemRow({
     <article ref={row} className={rowClasses(item, isOpen)} data-key={item.id}>
       <RowBars item={item} />
       <div className="it-strip">
-        <ReadDot item={item} ids={ids} toggleRead={toggleRead} />
         <KeptStrip item={item} id={ids.meta} />
       </div>
       <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />

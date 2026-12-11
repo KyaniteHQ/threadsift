@@ -63,8 +63,8 @@ describe("a short link whose alias ends at a Reddit share link is resolved again
       const item = await instance.detail(stale.id);
 
       assert.deepEqual(
-        [item.normalizedUrl, item.source, item.kind, item.readState],
-        [parseLink(address).normalizedUrl, "reddit", kind, "read"],
+        [item.normalizedUrl, item.source, item.kind, item.readingProgress],
+        [parseLink(address).normalizedUrl, "reddit", kind, 40],
       );
       assert.deepEqual(aliasesAt(instance, short), [aliasRow(short, address, stale.id)]);
       assert.deepEqual(

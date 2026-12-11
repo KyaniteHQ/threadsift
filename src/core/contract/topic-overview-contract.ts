@@ -119,7 +119,6 @@ const TopicItemSchema = z
     title: z.string(),
     summary: z.string(),
     savedAt: z.number().int(),
-    read: z.boolean(),
     inOverview: z.boolean(),
   })
   .readonly();

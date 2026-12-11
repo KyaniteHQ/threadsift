@@ -46,11 +46,10 @@ function fitSignature(
   settingsKey: string,
   { beside, contentsShown, commentsListed }: Readonly<SideForm>,
 ): string {
-  const { id, readState, commentCount } = item;
+  const { id, commentCount } = item;
 
   return [
     id,
-    readState,
     commentCount?.shown,
     commentCount?.total,
     mode,

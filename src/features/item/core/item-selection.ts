@@ -1,7 +1,8 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { formatCursor } from "../../../core/contract/item-cursor.ts";
+import type { ItemSort } from "../../../core/contract/item-contract.ts";
+import { cursorAfter, formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { ItemCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -28,7 +29,6 @@ const ITEM_IDENTITY = {
 
 const ITEM_FETCHED = {
   fetchedAt: items.fetchedAt,
-  readState: items.readState,
   readingProgress: items.readingProgress,
   reason: items.reason,
   fetch: items.fetch,
@@ -76,19 +76,36 @@ export async function itemWhere(db: Database, at: SQL): Promise<ListedItemRow | 
   return item;
 }
 
-function pageQuery(
-  db: Database,
-  filters: Readonly<ItemScope>,
-  cursor: Readonly<ItemCursor> | null,
-) {
-  const after =
-    cursor === null
-      ? undefined
-      : sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
+const ORDER = {
+  "saved-newest": [desc(items.savedAt), desc(items.id)],
+  "saved-oldest": [asc(items.savedAt), asc(items.id)],
+  "posted-newest": [desc(items.postedAt), desc(items.id)],
+} as const satisfies Readonly<Record<ItemSort, ReadonlyArray<SQL>>>;
+
+function afterCursor(cursor: Readonly<ItemCursor>): SQL {
+  switch (cursor.sort) {
+    case "saved-newest":
+      return sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
+    case "saved-oldest":
+      return sql`(${items.savedAt}, ${items.id}) > (${cursor.savedAt}, ${cursor.id})`;
+    case "posted-newest":
+      return cursor.postedAt === null
+        ? sql`${items.postedAt} is null and ${items.id} < ${cursor.id}`
+        : sql`((${items.postedAt}, ${items.id}) < (${cursor.postedAt}, ${cursor.id}) or ${items.postedAt} is null)`;
+    default: {
+      const exhaustive: never = cursor;
+
+      return exhaustive;
+    }
+  }
+}
+
+function pageQuery(db: Database, filters: Readonly<ItemScope>, place: Readonly<ItemPlace>) {
+  const { sort, cursor } = place;
 
   return selectItems(db, { ...LISTED_COLUMNS, ...LIST_CARD_COLUMNS })
-    .where(and(itemConditions(filters), after))
-    .orderBy(desc(items.savedAt), desc(items.id))
+    .where(and(itemConditions(filters), cursor === null ? undefined : afterCursor(cursor)))
+    .orderBy(...ORDER[sort])
     .limit(PAGE_SIZE + 1);
 }
 
@@ -102,31 +119,37 @@ function withExcerpt(row: PageRow) {
   };
 }
 
-function itemPage(rows: ReadonlyArray<PageRow>) {
-  const page = pageTail(rows, PAGE_SIZE, formatCursor);
+function itemPage(rows: ReadonlyArray<PageRow>, sort: ItemSort) {
+  const page = pageTail(rows, PAGE_SIZE, (last) => formatCursor(cursorAfter(sort, last)));
   return { items: page.items.map(withExcerpt), next: page.next };
+}
+
+export interface ItemPlace {
+  readonly sort: ItemSort;
+  readonly cursor: ItemCursor | null;
 }
 
 export async function listItems(
   db: Database,
   filters: Readonly<ItemFilters>,
-  cursor: Readonly<ItemCursor> | null,
+  place: Readonly<ItemPlace>,
 ) {
+  const { sort, cursor } = place;
   const scope = await listScope(db, filters, { withCounts: cursor === null });
 
   if (cursor !== null) {
     return {
-      ...itemPage(await pageQuery(db, scope, cursor)),
+      ...itemPage(await pageQuery(db, scope, place), sort),
       counts: null,
     };
   }
 
   const [rows, ...counted] = await db.batch([
-    pageQuery(db, scope, null),
+    pageQuery(db, scope, place),
     ...countQueries(db, scope),
   ]);
 
-  return { ...itemPage(rows), counts: filterCounts(counted) };
+  return { ...itemPage(rows, sort), counts: filterCounts(counted) };
 }
 
 export function getListedItem(db: Database, id: number): Promise<ListedItemRow | undefined> {

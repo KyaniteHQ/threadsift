@@ -43,6 +43,7 @@ export const LIST_CARD_COLUMNS = {
     (value: string) => TagNamesSchema.parse(JSON.parse(value)),
   ),
   articleWords: items.articleWords,
+  postedAt: items.postedAt,
   language: githubRepos.language,
   description: githubRepos.description,
   excerpt: sql<

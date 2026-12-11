@@ -15,7 +15,6 @@ export type RowIds = Readonly<{
   meta: string;
   byline: string;
   open: string;
-  read: string;
   retry: string;
 }>;
 
@@ -25,7 +24,6 @@ export function rowIds(base: string): RowIds {
     meta: `${base}-meta`,
     byline: `${base}-byline`,
     open: `${base}-open`,
-    read: `${base}-read`,
     retry: `${base}-retry`,
   };
 }

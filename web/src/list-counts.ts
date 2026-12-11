@@ -2,29 +2,17 @@ import type { FilterCounts } from "../../src/core/contract/filter-counts-contrac
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { Filters } from "./filters.ts";
 
-function moved<Key extends string>(
-  rows: ReadonlyArray<{ readonly key: Key; readonly count: number }>,
-  from: Key,
-  to: Key,
-) {
-  return rows.map((row) => ({
-    ...row,
-    count: row.count + (row.key === to ? 1 : 0) - (row.key === from ? 1 : 0),
-  }));
-}
-
 export function countedWith(
   counts: Readonly<FilterCounts>,
   before: Readonly<Item>,
   after: Readonly<Item>,
 ): FilterCounts {
-  const wasUnread = before.readState === "unread";
-
   return {
     ...counts,
-    unread: counts.unread + (after.readState === "unread" ? 1 : 0) - (wasUnread ? 1 : 0),
-    sources: moved(counts.sources, before.source, after.source),
-    reads: moved(counts.reads, before.readState, after.readState),
+    sources: counts.sources.map((row) => ({
+      ...row,
+      count: row.count + (row.key === after.source ? 1 : 0) - (row.key === before.source ? 1 : 0),
+    })),
   };
 }
 

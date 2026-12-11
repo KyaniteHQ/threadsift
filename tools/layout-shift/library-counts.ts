@@ -9,24 +9,20 @@ import { button } from "./presses.ts";
 import type { Steps } from "./presses.ts";
 
 export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
-  let unread = 99;
+  let saved = 99;
   await page.route(/\/api\/items(?:\?|$)/u, async (route) => {
     const response = await route.fetch();
     const body = ItemListResponseSchema.parse(await response.json());
     const counts = {
       ...body.counts,
       total: 100,
-      unread,
-      reads: body.counts.reads.map((row) => ({
-        ...row,
-        count: row.key === "unread" ? unread : 100 - unread,
-      })),
+      sources: body.counts.sources.map((row, at) => (at === 0 ? { ...row, count: saved } : row)),
     };
     await route.fulfill({ response, json: { ...body, counts } });
   });
   await page.reload();
   if (phone) await page.locator(".fl-toggle").click();
-  const segments = page.locator(".fl-seg-b");
+  const segments = page.locator(".fl-src .fl-row");
   const widths = () =>
     segments.evaluateAll((buttons) =>
       buttons.map((segment) => segment.getBoundingClientRect().width),
@@ -34,9 +30,9 @@ export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
   await segments.filter({ hasText: "99" }).waitFor();
   await settle();
   const before = await widths();
-  unread = 100;
+  saved = 100;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await segments.filter({ hasText: "Unread 100" }).waitFor();
+  await segments.filter({ hasText: "100" }).first().waitFor();
   await settle();
   process.stdout.write(
     `${JSON.stringify({ count: "99 to 100", width: page.viewportSize()?.width, before, after: await widths() })}\n`,

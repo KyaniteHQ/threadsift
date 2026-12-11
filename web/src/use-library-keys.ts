@@ -12,11 +12,9 @@ const DELETE_DIALOG_OPEN = `dialog.${DELETE_DIALOG_CLASS}[open]`;
 const SIDEWAYS = "pre, .tbl";
 
 interface KeyActions {
-  readonly openId: number | null;
   readonly covered: boolean;
   readonly arrows: boolean;
   readonly step: (direction: 1 | -1) => void;
-  readonly toggle: (id: number) => void;
   readonly close: () => void;
   readonly focusSearch: () => void;
   readonly jump: (shortcut: Shortcut) => boolean;
@@ -25,13 +23,6 @@ interface KeyActions {
 const JUMPS: ReadonlyMap<string, Shortcut> = new Map(
   Object.values(SHORTCUTS).map((shortcut) => [shortcut.toLowerCase(), shortcut]),
 );
-
-function rowIdOf(target: Element | null): number | null {
-  const key = target?.closest<HTMLElement>("article.it")?.dataset["key"];
-  const id = Number(key);
-
-  return key === undefined || Number.isNaN(id) ? null : id;
-}
 
 function inPasteBox(event: KeyboardEvent): boolean {
   return event.composedPath().some((node) => node instanceof Element && node.matches(".paste"));
@@ -59,13 +50,6 @@ function press(event: KeyboardEvent, target: Element | null, actions: KeyActions
   } else if (key === "j" || key === "k") {
     event.preventDefault();
     actions.step(key === "j" ? 1 : -1);
-  } else if (key === "m" || key === "M") {
-    const id = actions.covered ? actions.openId : (rowIdOf(target) ?? actions.openId);
-
-    if (id !== null) {
-      event.preventDefault();
-      actions.toggle(id);
-    }
   } else if (key === "/" && !actions.covered) {
     event.preventDefault();
     actions.focusSearch();

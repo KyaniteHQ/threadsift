@@ -59,9 +59,6 @@
   color: inherit;
   font-weight: 400;
 }
-.rl-row .rl-dot {
-  flex: none;
-}
 .rl-row .it-date,
 .hp-it .it-date {
   margin-inline-start: auto;
@@ -93,9 +90,6 @@
   .hp-open {
     min-block-size: var(--target);
   }
-}
-.rl-row[data-read="false"] .rl-open {
-  font-weight: var(--dw-strong);
 }
 .rl-open::after,
 .hp-open::after {

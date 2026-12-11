@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
@@ -88,13 +88,13 @@ export function Notice({
   );
 }
 
-export function ListHead({ label, sort }: Readonly<{ label: string; sort: string }>) {
+export function ListHead({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <section className="list-head">
       <p id={RESULTS_ID} className="results">
         {label}
       </p>
-      <p className="label">{sort}</p>
+      {children}
     </section>
   );
 }
@@ -108,7 +108,6 @@ interface RowProps {
   readonly tryAgain: (item: ListItem) => void;
   readonly open: (id: number) => void;
   readonly readerCard: number | null;
-  readonly toggleRead: (item: ListItem) => void;
 }
 
 function ListedRow({
@@ -129,7 +128,6 @@ function ListedRow({
       attended={shared.attended}
       tryAgain={shared.tryAgain}
       open={shared.open}
-      toggleRead={shared.toggleRead}
     />
   );
 

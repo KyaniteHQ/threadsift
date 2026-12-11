@@ -17,7 +17,6 @@ export interface SeedItem {
     readonly author: string;
   };
   readonly digest: Digest;
-  readonly read?: boolean;
   readonly accent?: "moss" | "cobalt" | "rust" | "iris" | "teal";
 }
 

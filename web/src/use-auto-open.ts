@@ -30,7 +30,7 @@ export function useAutoOpen({
 
     settled.current = true;
 
-    const first = list.items.find((item) => item.readState === "unread");
+    const first = list.items[0];
 
     if (!wide || openId !== null || first === undefined) return;
 

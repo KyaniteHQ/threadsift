@@ -3,19 +3,19 @@ import type { RefObject } from "react";
 
 import { fetchItemsAfter } from "./api.ts";
 import { queryOf } from "./filters.ts";
-import type { Filters } from "./filters.ts";
+import type { ListQuery } from "./filters.ts";
 import { appended, continues, withMore } from "./list-state.ts";
 import type { ListState, Wiring } from "./list-state.ts";
 import { useLatest } from "./use-latest.ts";
 
 interface MoreWiring extends Wiring {
   readonly latest: Readonly<RefObject<ListState>>;
-  readonly filtersNow: Readonly<RefObject<Filters>>;
+  readonly filtersNow: Readonly<RefObject<ListQuery>>;
 }
 
 async function readNext(
   { setList, ticket }: Readonly<MoreWiring>,
-  asked: Readonly<Filters>,
+  asked: Readonly<ListQuery>,
   query: string,
   cursor: string,
 ): Promise<void> {
@@ -50,7 +50,7 @@ function startNext(paging: Readonly<MoreWiring>): void {
 
 export function useMore(
   { setList, ticket }: Readonly<Wiring>,
-  filters: Readonly<Filters>,
+  filters: Readonly<ListQuery>,
   latest: Readonly<RefObject<ListState>>,
 ) {
   const filtersNow = useLatest(filters);

@@ -408,7 +408,7 @@ Each choice below weighed its cost.
 
 - **The measure is the slot's `scrollTop` over its scrollable room.** It needs no knowledge of the Item's parts, and the Reader already reads `scrollTop` for the place. It counts folded comments and the side column as length, so a long fold moves the number when it opens. A measure by text blocks would ignore folds but would need a block count that changes with every comment selection.
 - **It is where the owner stopped, not the furthest point.** The place and the line then agree, and scrolling back to the top clears both. The furthest point would show a full line for an Item the owner left open at the top again.
-- **It is a column of `items`.** The list already selects the row's columns, so the line costs no join, and an Export carries it as it carries Read state. A table of its own would need a join in every list read and a registry entry for one number.
+- **It is a column of `items`.** The list already selects the row's columns, so the line costs no join, and an Export carries it as it carries every other column of the row. A table of its own would need a join in every list read and a registry entry for one number.
 - **Only the percent is shared.** A second browser shows the line and opens the Item at the top. Restoring a second browser to the percent would be an estimate: the fonts, the folds and the lazily loaded comments change the height that the percent was measured on, and the tab's place already restores to the passage by its text.
 - **The server keeps no write order.** Two requests of one Item that overtake each other on the network could leave the older value, and an order column would need a second column in the Export and the Restore. The sender keeps one write in flight instead.
 

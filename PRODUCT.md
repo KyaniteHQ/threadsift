@@ -56,7 +56,7 @@ These rules hold for every text a person reads in the web app, the browser exten
    - Good: "Search items"
 2. **Name a count, a state or the next action.** A count is a figure. A state says what is true now. An action says what the person can do next.
    - Bad: "Some of these are still new"
-   - Good: "6 items, 2 unread"
+   - Good: "6 items"
 3. **Never cheer, hurry or claim.** No exclamation marks, no emoji, no praise of the reader or of Threadsift, and no "just", "simply", "instantly" or "seamless". Never promise a time or a result Threadsift cannot know.
    - Bad: "Done! Your link is saved in seconds."
    - Good: "Added"
