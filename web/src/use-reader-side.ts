@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import type { RefObject } from "react";
 
-import type { Item } from "../../src/core/contract/item-wire.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { Attention } from "./ItemRow.tsx";
 import { scrollAndFocus } from "./jump-to-comments.ts";
@@ -28,8 +27,6 @@ function jumpTo(root: RefObject<HTMLDivElement | null>, shortcut: Shortcut): boo
 }
 
 function useKeyActions({
-  list,
-  openId,
   covered,
   arrows,
   held,
@@ -37,8 +34,6 @@ function useKeyActions({
   focusSearch,
   root,
 }: Readonly<{
-  list: ListState;
-  openId: number | null;
   covered: boolean;
   arrows: boolean;
   held: boolean;
@@ -47,15 +42,9 @@ function useKeyActions({
   root: RefObject<HTMLDivElement | null>;
 }>) {
   useLibraryKeys({
-    openId: held ? null : openId,
     covered,
     arrows,
     step: held ? NOTHING : reader.step,
-    toggle: (id: number) => {
-      const item = list.known.find((each: Readonly<Item>) => each.id === id);
-
-      if (item !== undefined) reader.toggleRead(item);
-    },
     close: held ? NOTHING : reader.close,
     focusSearch,
     jump: (shortcut) => !held && jumpTo(root, shortcut),
@@ -133,8 +122,6 @@ export function useReaderSide({
   }, [attend, held, openId, root]);
 
   useKeyActions({
-    list,
-    openId,
     covered,
     arrows: look.settings.layout === "grid",
     held,

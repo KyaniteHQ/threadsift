@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
@@ -15,7 +16,6 @@ export type RowIds = Readonly<{
   meta: string;
   byline: string;
   open: string;
-  read: string;
   retry: string;
 }>;
 
@@ -25,7 +25,6 @@ export function rowIds(base: string): RowIds {
     meta: `${base}-meta`,
     byline: `${base}-byline`,
     open: `${base}-open`,
-    read: `${base}-read`,
     retry: `${base}-retry`,
   };
 }
@@ -107,11 +106,18 @@ function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
 
 function StatusLines({
   item,
+  sort,
   now,
   ids,
   tryAgain,
-}: Readonly<{ item: ListItem; now: number; ids: RowIds; tryAgain: (item: ListItem) => void }>) {
-  const byline = <Byline item={item} now={now} id={ids.byline} />;
+}: Readonly<{
+  item: ListItem;
+  sort: ItemSort;
+  now: number;
+  ids: RowIds;
+  tryAgain: (item: ListItem) => void;
+}>) {
+  const byline = <Byline item={item} sort={sort} now={now} id={ids.byline} />;
 
   if (showsSkeleton(item)) {
     return (
@@ -146,7 +152,13 @@ function StatusLines({
 }
 
 export function Status(
-  props: Readonly<{ item: ListItem; now: number; ids: RowIds; tryAgain: (item: ListItem) => void }>,
+  props: Readonly<{
+    item: ListItem;
+    sort: ItemSort;
+    now: number;
+    ids: RowIds;
+    tryAgain: (item: ListItem) => void;
+  }>,
 ) {
   return (
     <>

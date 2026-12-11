@@ -46,7 +46,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     key: "vacuum",
     accent: "cobalt",
     url: "https://sqlite-notes.example/vacuum-into",
-    read: true,
     page: {
       title: "VACUUM INTO as a backup",
       author: "SQLite Notes",
@@ -104,7 +103,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     key: "log",
     accent: "cobalt",
     url: "https://localfirst.example/an-append-only-log",
-    read: true,
     page: {
       title: "Why we replaced the sync engine with a log",
       author: "Local First",

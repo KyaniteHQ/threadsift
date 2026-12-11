@@ -12,7 +12,7 @@ import { useLibraryView } from "./use-library-view.ts";
 import type { LibraryContentProps } from "./use-library-view.ts";
 
 export function Library(props: Omit<LibraryContentProps, "library">) {
-  const library = useLibrary();
+  const library = useLibrary(props.look.settings.sort);
   return props.look.ready ? <LibraryContent {...props} library={library} /> : null;
 }
 

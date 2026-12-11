@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RefObject } from "react";
 
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { fetchItems, fetchItemsAfter } from "./api.ts";
 import { queryOf } from "./filters.ts";
-import type { Filters } from "./filters.ts";
+import type { ListQuery } from "./filters.ts";
 import { useMore } from "./list-more.ts";
-import { reaches } from "./list-paging.ts";
+import { precedes, reaches } from "./list-paging.ts";
 import { failedList, loaded, readFor } from "./list-state.ts";
 import type { ListState, SetList, Wiring } from "./list-state.ts";
 import { readThrough } from "./read-through.ts";
@@ -21,28 +21,36 @@ export interface Reads {
 }
 
 interface Reach {
-  readonly edge: () => Item | undefined;
+  readonly edge: () => ListItem | undefined;
   readonly signal: AbortSignal;
 }
 
-function edgeOf(list: Readonly<ListState>, asked: string): Item | undefined {
+function edgeOf(list: Readonly<ListState>, asked: string): ListItem | undefined {
   return readFor(list, asked) ? list.items.at(-1) : undefined;
 }
 
 function joined(shown: Readonly<ItemList>, added: Readonly<ItemPage>): ItemList {
-  return { ...shown, items: [...shown.items, ...added.items], next: added.next };
+  const later = new Set(added.items.map(({ id }) => id));
+
+  return {
+    ...shown,
+    items: [...shown.items.filter(({ id }) => !later.has(id)), ...added.items],
+    next: added.next,
+  };
 }
 
-async function readItems(filters: Readonly<Filters>, reach: Readonly<Reach>) {
+async function readItems(filters: Readonly<ListQuery>, reach: Readonly<Reach>) {
   return readThrough(await fetchItems(filters, reach.signal), {
     read: (cursor) => fetchItemsAfter(filters, cursor, reach.signal),
     joined,
-    covers: (shown) => reach.signal.aborted || reaches(shown, reach.edge()),
+    covers: (shown) =>
+      reach.signal.aborted ||
+      reaches((left, right) => precedes(filters.sort, left, right), shown, reach.edge()),
   });
 }
 
 function useListRead(
-  query: Readonly<{ filters: Filters; generation: number }>,
+  query: Readonly<{ filters: ListQuery; generation: number }>,
   wiring: Readonly<Wiring>,
   latest: Readonly<RefObject<ListState>>,
 ) {
@@ -71,7 +79,7 @@ function useListRead(
 
 export function useReads(
   setList: SetList,
-  filters: Readonly<Filters>,
+  filters: Readonly<ListQuery>,
   latest: Readonly<RefObject<ListState>>,
 ): Reads {
   const ticket = useTicket();

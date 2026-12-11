@@ -24,8 +24,6 @@ export const readerActions =
             .first()
             .click(),
       ],
-      ["Mark read", () => button(reader, "Mark read").click()],
-      ["Mark unread", () => button(reader, "Mark unread").click()],
       [
         "type a Note",
         async () => {

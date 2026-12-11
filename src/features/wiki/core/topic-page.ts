@@ -1,7 +1,7 @@
 import { and, count, desc, eq, sql } from "drizzle-orm";
 
 import { formatCursor } from "../../../core/contract/item-cursor.ts";
-import type { ItemCursor } from "../../../core/contract/item-cursor.ts";
+import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import { overviewState } from "../../../core/contract/topic-overview-contract.ts";
 import type {
@@ -17,7 +17,7 @@ import { readDisagreements } from "./known-disagreements.ts";
 import { hasOpenOverview, notBuiltFrom } from "./topic-coverage.ts";
 import { citedTitles, topicOfKey } from "./topic-lookup.ts";
 
-function pageQuery(db: Database, topicId: number, cursor: Readonly<ItemCursor> | null) {
+function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition> | null) {
   const after =
     cursor === null
       ? undefined
@@ -28,7 +28,6 @@ function pageQuery(db: Database, topicId: number, cursor: Readonly<ItemCursor> |
       id: items.id,
       source: items.source,
       savedAt: items.savedAt,
-      readState: items.readState,
       title: digests.title,
       summary: listedSummary(digests.digest),
       digest: digests.taskId,
@@ -95,7 +94,7 @@ export async function readTopicOverview(db: Database, topicId: number): Promise<
 export async function readTopicPage(
   db: Database,
   keyText: string,
-  cursor: Readonly<ItemCursor> | null,
+  cursor: Readonly<SavedPosition> | null,
 ): Promise<TopicPage | undefined> {
   const topic = await topicOfKey(db, keyText);
 
@@ -108,7 +107,9 @@ export async function readTopicPage(
   ]);
 
   const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
-  const page = pageTail(rows, PAGE_SIZE, formatCursor);
+  const page = pageTail(rows, PAGE_SIZE, ({ savedAt, id }) =>
+    formatCursor({ sort: "saved-newest", savedAt, id }),
+  );
 
   return {
     topic: { key: topic.key, name: topic.name, itemCount: total },
@@ -120,7 +121,6 @@ export async function readTopicPage(
       title: row.title,
       summary: row.summary,
       savedAt: row.savedAt,
-      read: row.readState === "read",
       inOverview: built.get(row.id) === row.digest,
     })),
     next: page.next,

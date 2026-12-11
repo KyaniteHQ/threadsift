@@ -86,10 +86,6 @@ _Avoid_: Category, folder
 One of up to 3 short labels a Digest sets on an Item; the UI has no direct Tag editor, and an accepted merge of two Tags changes them too. Tags follow the same naming and key rules as Topics.
 _Avoid_: Label, keyword
 
-**Read state**:
-Whether the owner has read an Item; the owner sets it, never the agent.
-_Avoid_: Status, archived, done
-
 ### The library wiki
 
 **Topic page**:
@@ -167,7 +163,7 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Reading progress**:
-How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. The Reader's reading place stays in the browser tab; the progress is shared by every browser. It is not Read state, which the owner sets.
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
 
 ### Keeping
@@ -206,12 +202,16 @@ _Avoid_: Import (of a zip), recovery, migration
 How the library lists Items: List (filters, Item list and Reader as three panes) or Grid (a card grid). The owner switches Layout beside the search field.
 _Avoid_: View mode
 
+**Sort order**:
+How the library orders the Items it lists: Newest saved (the default), Oldest saved or Newest posted, which puts an Item with no posted date last. The owner chooses it at the end of the list head, and each browser keeps its own.
+_Avoid_: Sort by, Ordering
+
 **Sheet**:
 The Reader that opens over the Grid from 1080px wide. Its expand button opens the same Item as a full page. Below 1080px, Grid opens the page directly.
 _Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size and Layout.
+The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size, Layout and Sort order.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -219,5 +219,5 @@ One of three materials for the same components: Library, Broadsheet or Workbench
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Layout and Theme.
+The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Layout, Sort order and Theme.
 _Avoid_: Reset settings, restore defaults

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CommentCountSchema } from "./comment-view.ts";
 import { DigestFailureSchema } from "./digest-failure.ts";
 import { FETCH_RESULTS } from "./fetch-results.ts";
-import { DIGEST_OUTCOMES, KINDS, READ_STATES, SOURCES } from "./item-contract.ts";
+import { DIGEST_OUTCOMES, KINDS, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
 import { ReadingProgressSchema } from "./reading-progress.ts";
@@ -33,6 +33,13 @@ export const ItemBaseSchema = z.object({
   normalizedUrl: HttpUrlSchema,
   originalUrl: HttpUrlSchema,
   savedAt: z.number().int(),
+  postedAt: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      "When the post, comment or article was published, in milliseconds since 1970, or null when the source gave no date. A date before 1970 is negative.",
+    ),
   title: z.string().nullable(),
   digestTitle: z.string().nullable(),
   digestTopic: z.string().nullable(),
@@ -43,7 +50,6 @@ export const ItemBaseSchema = z.object({
   fetchedAt: z.number().int().nullable(),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
-  readState: z.enum(READ_STATES),
   readingProgress: ReadingProgressSchema.nullable(),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),

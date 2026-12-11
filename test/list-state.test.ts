@@ -5,7 +5,7 @@ import type { FilterCounts } from "../src/core/contract/filter-counts-contract.t
 import { ListItemSchema } from "../src/core/contract/item-wire.ts";
 import type { ListItem as Item } from "../src/core/contract/item-wire.ts";
 import { queryOf } from "../web/src/filters.ts";
-import type { Filters } from "../web/src/filters.ts";
+import type { ListQuery } from "../web/src/filters.ts";
 import {
   appended,
   loaded,
@@ -36,7 +36,7 @@ const itemOf = (id: number, savedAt: number): Item =>
     fetchedAt: null,
     fetch: null,
     xNote: null,
-    readState: "unread",
+    postedAt: null,
     language: null,
     description: null,
     excerpt: null,
@@ -62,24 +62,25 @@ const FOUR = itemOf(4, 400);
 const COUNTS: FilterCounts = {
   providerSaved: false,
   total: 3,
-  unread: 2,
   sources: [
     { key: "reddit", count: 2 },
     { key: "x", count: 1 },
-  ],
-  reads: [
-    { key: "unread", count: 2 },
-    { key: "read", count: 1 },
   ],
   topics: [],
   tags: [],
 };
 
-const NO_SEARCH: Filters = { q: "", source: null, read: null, topic: null, tag: null };
+const NO_SEARCH: ListQuery = {
+  q: "",
+  source: null,
+  topic: null,
+  tag: null,
+  sort: "saved-newest",
+};
 
-const SEARCH_A: Filters = { ...NO_SEARCH, q: "a" };
+const SEARCH_A: ListQuery = { ...NO_SEARCH, q: "a" };
 
-const SEARCH_B: Filters = { ...NO_SEARCH, q: "b" };
+const SEARCH_B: ListQuery = { ...NO_SEARCH, q: "b" };
 
 const QUERY_A = queryOf(SEARCH_A);
 
@@ -107,16 +108,35 @@ const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
 
 const moreOf = (list: Readonly<ListState>) => readyOf(list).more;
 
-const placing = (list: Ready, item: Item): ListState =>
-  withRead(withKnown(list, item), { ...item, readState: "read" });
+const OLDEST: ListQuery = { ...NO_SEARCH, sort: "saved-oldest" };
 
-const reading = (list: Ready): ListState => withRead(list, { ...FIVE, readState: "read" });
+const POSTED: ListQuery = { ...NO_SEARCH, sort: "posted-newest" };
+
+const postedOf = (id: number, savedAt: number, postedAt: number | null): Item => ({
+  ...itemOf(id, savedAt),
+  postedAt,
+});
+
+const placing = (list: Ready, item: Item): ListState =>
+  withRead(withKnown(list, item), { ...item, title: "Item, renamed" });
+
+const moving = (list: Ready, item: Item): ListState =>
+  withRead(withKnown(list, item), { ...item, source: "x" });
+
+const renaming = (list: Ready): ListState => withRead(list, { ...FIVE, title: "Item 5, renamed" });
 
 const page = (items: ReadonlyArray<Item>, next: string | null) => ({ items, next });
 
-describe("a read-state change places an Item that the list holds only apart, by its saved date and id", () => {
+describe("a changed Item that the list holds only apart is placed by its saved date and id", () => {
   it("puts it between the rows it sorts between", () => {
     assert.deepEqual(idsOf(placing(ready([FIVE, FOUR], null), itemOf(9, 450))), [5, 9, 4]);
+    assert.deepEqual(idsOf(placing(ready([FOUR, FIVE], null, OLDEST), itemOf(9, 450))), [4, 9, 5]);
+
+    const dated = ready([postedOf(1, 100, 900), postedOf(2, 900, 500)], null, POSTED);
+
+    assert.deepEqual(idsOf(placing(dated, postedOf(3, 50, 700))), [1, 3, 2]);
+    assert.deepEqual(idsOf(placing(dated, postedOf(4, 999, null))), [1, 2, 4]);
+    assert.deepEqual(idsOf(placing(dated, postedOf(5, 10, 0))), [1, 2, 5]);
   });
 
   it("puts it before a row saved in the same millisecond when its id is higher", () => {
@@ -133,6 +153,15 @@ describe("a read-state change places an Item that the list holds only apart, by 
 
   it("leaves an Item older than the last row out when a page that holds it is not read yet", () => {
     assert.deepEqual(idsOf(placing(ready([FIVE, FOUR], "400.4"), itemOf(1, 100))), [5, 4]);
+    assert.deepEqual(
+      idsOf(placing(ready([FOUR, FIVE], "oldest.500.5", OLDEST), itemOf(9, 900))),
+      [4, 5],
+    );
+
+    const dated = ready([postedOf(1, 100, 900), postedOf(2, 900, 500)], "posted.500.2", POSTED);
+
+    assert.deepEqual(idsOf(placing(dated, postedOf(3, 50, 100))), [1, 2]);
+    assert.deepEqual(idsOf(placing(dated, postedOf(4, 999, null))), [1, 2]);
   });
 
   it("still places an Item newer than the last row when a page follows", () => {
@@ -140,32 +169,31 @@ describe("a read-state change places an Item that the list holds only apart, by 
   });
 });
 
-describe("a read-state change keeps the rows and the counts true", () => {
+describe("a changed Item keeps the rows and the counts true", () => {
   it("replaces a listed Item in its place", () => {
-    const list = reading(ready([FIVE, FOUR], null));
+    const list = renaming(ready([FIVE, FOUR], null));
 
     assert.deepEqual(idsOf(list), [5, 4]);
-    assert.equal(readyOf(list).items[0]?.readState, "read");
+    assert.equal(readyOf(list).items[0]?.title, "Item 5, renamed");
   });
 
-  it("moves the unread and read counts of an unfiltered list", () => {
-    const list = reading(ready([FIVE, FOUR], null));
+  it("moves the Source counts of an unfiltered list", () => {
+    const list = withRead(ready([FIVE, FOUR], null), { ...FIVE, source: "x" });
 
-    assert.equal(readyOf(list).counts.unread, 1);
-    assert.deepEqual(readyOf(list).counts.reads, [
-      { key: "unread", count: 1 },
-      { key: "read", count: 2 },
+    assert.deepEqual(readyOf(list).counts.sources, [
+      { key: "reddit", count: 1 },
+      { key: "x", count: 2 },
     ]);
   });
 
   it("leaves the counts of a filtered list to the next read, because the server counts them", () => {
-    const list = reading(ready([FIVE, FOUR], null, SEARCH_A));
+    const list = withRead(ready([FIVE, FOUR], null, SEARCH_A), { ...FIVE, source: "x" });
 
     assert.deepEqual(readyOf(list).counts, COUNTS);
   });
 
   it("keeps an Item outside a filtered result out of its rows", () => {
-    const list = placing(ready([FIVE, FOUR], null, SEARCH_A), itemOf(9, 450));
+    const list = moving(ready([FIVE, FOUR], null, SEARCH_A), itemOf(9, 450));
 
     assert.deepEqual(idsOf(list), [5, 4]);
     assert.deepEqual(readyOf(list).counts, COUNTS);

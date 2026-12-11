@@ -100,9 +100,14 @@ A migration that copies a table drops the old table at its end, so the database 
 - Equal results prove nothing about the files an Item stores.
 - A container's database file is a valid source. D1 has none: `wrangler d1 export` refuses a database that holds FTS5 tables, and an export of single tables leaves out their indexes. On D1, check a rollback file with `wrangler d1 execute DB --local --file <sql file>` on a local database that applied the same migrations. D1 runs a file as one unit, so a failed statement leaves the database as it was.
 
-### The column digest_failed
+### The legacy columns digest_failed and read_state
 
-`items.digest_failed` (`legacyDigestFailed` in the schema) stays in the baseline, and no build reads it. A migration that drops it also removes `digest_failed` from `leftOut` of `BACKUP_TABLES.items`. Write that migration in a release whose previous release no longer selects the column, because a probe of a release that selected a column its database had lost answered 500 for the Item list, the Reader read and the Item status with no job open, and 200 with the column kept.
+`items.digest_failed` and `items.read_state` (`NOT NULL DEFAULT 'unread'`) stay in the database. `legacyDigestFailed` and `legacyReadState` stay in the Drizzle `items` table, so every Item insert names both columns. A release that drops one while the release before it still inserts it fails every Paste with `table items has no column named read_state`, and a release that selected a column its database had lost answered 500 for the Item list, the Reader read and the Item status with no job open. A drop therefore takes two releases:
+
+1. The first release removes the property from `items` in `src/core/kernel/item-tables.ts` and commits no migration. The database keeps the column and its default, so an insert that leaves it out still works. `test/backup-tables.test.ts` checks the migrated database against `columns` and `leftOut` of `BACKUP_TABLES`, so `leftOut` keeps the name in this release and the test passes. The gate does not compare the schema with the migrations. `pnpm exec drizzle-kit generate` runs by hand ([Migrations](database-and-search.md#migrations)), and run after this change it emits the drop, so this release does not run it.
+2. The next release runs `pnpm exec drizzle-kit generate`, which emits the drop, and removes the name from `leftOut` in the same change. Until it does, the same test fails with `is listed but the table has no such column`.
+
+A Restore accepts and ignores an `items.read_state` key in an Item record (`COLUMNS_OF_ANOTHER_BUILD.extra` in `restore-registry.ts`). On Cloudflare the live deploy migrates D1 before it publishes the Worker, so an Export that the previous Worker finishes in that window names the new migration and still carries the key. New Exports leave the column out.
 
 ### Names and variables
 

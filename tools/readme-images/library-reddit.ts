@@ -134,7 +134,6 @@ export const REDDIT_ITEMS: ReadonlyArray<SeedItem> = [
     key: "wal",
     url: "https://www.reddit.com/r/sqlitenotes_and_lockups/comments/q2/wal_mode_and_a_network_drive/",
     content: WAL,
-    read: true,
     digest: {
       title: "WAL mode and a network drive: why the app's database kept locking",
       topic: "Databases",

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
@@ -6,6 +6,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useLibraryDatabase } from "./database-context.ts";
 import type { useLibrary } from "./library.ts";
 import { countsOf } from "./list-state.ts";
+import { scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
 import { useReaderSide } from "./use-reader-side.ts";
@@ -34,11 +35,27 @@ export interface LibraryContentProps {
   readonly library: LibraryView["library"];
 }
 
+function useScrollOnSort(
+  sort: Look["settings"]["sort"],
+  pane: RefObject<HTMLElement | null>,
+): void {
+  const shown = useRef(sort);
+
+  useEffect(() => {
+    if (shown.current === sort) return;
+
+    shown.current = sort;
+
+    if (pane.current !== null) scrollToTop(pane.current);
+  }, [pane, sort]);
+}
+
 export function useLibraryView(props: LibraryContentProps): LibraryView {
   const { look, route, arrived, library } = props;
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  useScrollOnSort(look.settings.sort, listPane);
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
   const { held, reveal } = useStaleSelection(list, route.openId, look.reader === "pane");
@@ -66,7 +83,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     clear();
     searchField.current?.focus();
   }, [clear]);
-
   const counts = countsOf(list);
   const { noItems } = useLibraryDatabase();
 

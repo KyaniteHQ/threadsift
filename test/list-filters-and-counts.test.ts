@@ -11,7 +11,7 @@ import {
 import type { Filters } from "../web/src/filters.ts";
 import { matchedCount } from "../web/src/list-counts.ts";
 
-const NONE: Filters = { q: "", source: null, read: null, topic: null, tag: null };
+const NONE: Filters = { q: "", source: null, topic: null, tag: null };
 
 const requestOf = (query: string) => {
   const url = new URL(`/api/items${query}`, "http://threadsift.test");
@@ -27,14 +27,13 @@ describe("the library's search and filters ask the Item list the way the HTTP in
         queryOf({
           q: "online backup",
           source: "reddit",
-          read: "unread",
           topic: "Databases",
           tag: null,
         }),
       ),
       {
         path: "/api/items",
-        params: { q: "online backup", source: "reddit", read: "unread", topic: "Databases" },
+        params: { q: "online backup", source: "reddit", topic: "Databases" },
       },
     );
     assert.deepEqual(requestOf(queryOf({ ...NONE, tag: "sqlite" }, "1700000000000.42")), {
@@ -44,6 +43,10 @@ describe("the library's search and filters ask the Item list the way the HTTP in
     assert.deepEqual(requestOf(queryOf(NONE, "1700000000000.42")), {
       path: "/api/items",
       params: { cursor: "1700000000000.42" },
+    });
+    assert.deepEqual(requestOf(queryOf({ ...NONE, sort: "posted-newest" }, "posted.none.7")), {
+      path: "/api/items",
+      params: { sort: "posted-newest", cursor: "posted.none.7" },
     });
   });
 
@@ -68,13 +71,13 @@ describe("the library tells a search, a chosen filter and an empty result apart"
   it("counts the chosen filters without the search", () => {
     assert.equal(chosenCount({ ...NONE, q: "sqlite" }), 0);
     assert.equal(chosenCount({ ...NONE, source: "x", topic: "Databases" }), 2);
-    assert.equal(chosenCount({ q: "", source: "x", read: "read", topic: "t", tag: "g" }), 4);
+    assert.equal(chosenCount({ q: "", source: "x", topic: "t", tag: "g" }), 3);
   });
 
   it("counts a search or a chosen filter as filtering", () => {
     assert.equal(isFiltered(NONE), false);
     assert.equal(isFiltered({ ...NONE, q: "sqlite" }), true);
-    assert.equal(isFiltered({ ...NONE, read: "unread" }), true);
+    assert.equal(isFiltered({ ...NONE, tag: "sqlite" }), true);
   });
 
   it("calls a result empty only when no row is loaded and no page follows", () => {

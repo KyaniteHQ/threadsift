@@ -1,7 +1,7 @@
 import { useCallback, useId } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
-import type { ReadState, Source } from "../../src/core/contract/item-contract.ts";
+import type { Source } from "../../src/core/contract/item-contract.ts";
 import { filled } from "./filled.ts";
 import { NamedSelect, RowGroup, Segments, withAll } from "./FilterGroups.tsx";
 import type { SegmentsKind } from "./FilterGroups.tsx";
@@ -9,56 +9,47 @@ import { chosenCount } from "./filters.ts";
 import type { Choice, Filters } from "./filters.ts";
 import { Icon } from "./Icon.tsx";
 import {
-  ALL_NAMED,
+  ALL_SOURCES,
   CLEAR_FILTERS,
   FILTERS_BUTTON,
   FILTERS_BUTTON_ACTIVE,
   FILTER_GROUPS,
-  READ_LABELS,
   SOURCE_LABELS,
 } from "./text.ts";
 import { useToggle } from "./use-toggle.ts";
 
 type Choose = (choice: Choice) => void;
 
-type PanelCounts = Pick<FilterCounts, "sources" | "topics" | "tags"> &
-  Partial<Pick<FilterCounts, "reads">>;
+type PanelCounts = Pick<FilterCounts, "sources" | "topics" | "tags">;
 
 const sourceChoice = (value: Source | null): Choice => ({ facet: "source", value });
-const readChoice = (value: ReadState | null): Choice => ({ facet: "read", value });
 
-function FacetSegments<Key extends string>({
-  facet,
+function SourceFacet({
   kind,
   counts,
-  labels,
   chosen,
-  choice,
   choose,
 }: Readonly<{
-  facet: "source" | "read";
   kind: SegmentsKind;
-  counts: ReadonlyArray<{ readonly key: Key; readonly count: number }>;
-  labels: Readonly<Record<Key, string>>;
-  chosen: Key | null;
-  choice: (value: Key | null) => Choice;
+  counts: PanelCounts["sources"];
+  chosen: Source | null;
   choose: Choose;
 }>) {
   const pick = useCallback(
-    (value: Key | null) => {
-      choose(choice(value));
+    (value: Source | null) => {
+      choose(sourceChoice(value));
     },
-    [choice, choose],
+    [choose],
   );
 
   return (
     <Segments
-      name={FILTER_GROUPS[facet]}
+      name={FILTER_GROUPS.source}
       kind={kind}
       chosen={chosen}
       segments={withAll(
-        counts.map(({ key, count }) => ({ key, label: labels[key], count })),
-        ALL_NAMED[facet],
+        counts.map(({ key, count }) => ({ key, label: SOURCE_LABELS[key], count })),
+        ALL_SOURCES,
       )}
       pick={pick}
     />
@@ -125,32 +116,6 @@ function ClearFilters({
   ) : null;
 }
 
-function ReadFacet({
-  counts,
-  chosen,
-  bar,
-  choose,
-}: Readonly<{
-  counts: PanelCounts["reads"];
-  chosen: ReadState | null;
-  bar: boolean;
-  choose: Choose;
-}>) {
-  if (counts === undefined) return null;
-
-  return (
-    <FacetSegments
-      facet="read"
-      kind={bar ? "chips" : "segments"}
-      counts={counts}
-      labels={READ_LABELS}
-      chosen={chosen}
-      choice={readChoice}
-      choose={choose}
-    />
-  );
-}
-
 function Panel({
   counts,
   filters,
@@ -172,14 +137,10 @@ function Panel({
 }>) {
   return (
     <div id={id} className="fl-panel">
-      <ReadFacet counts={counts.reads} chosen={filters.read} bar={bar} choose={choose} />
-      <FacetSegments
-        facet="source"
+      <SourceFacet
         kind={bar ? "chips" : "rows"}
         counts={counts.sources}
-        labels={SOURCE_LABELS}
         chosen={filters.source}
-        choice={sourceChoice}
         choose={choose}
       />
       <NamedFacets

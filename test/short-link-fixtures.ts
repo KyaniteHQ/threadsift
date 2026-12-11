@@ -102,7 +102,7 @@ export async function stagedStaleAlias(instance: Instance, short: string) {
 
   assert.ok(saved !== null && saved.created, "the share link saves an Item");
   await instance.settledItem(saved.item.id);
-  instance.database.exec("update items set read_state = 'read' where id = ?", saved.item.id);
+  instance.database.exec("update items set reading_progress = 40 where id = ?", saved.item.id);
 
   return { share, id: saved.item.id };
 }
@@ -111,7 +111,7 @@ export async function stillAtShareLink(instance: Instance, id: number, share: st
   const item = await instance.detail(id);
 
   assert.equal(item.normalizedUrl, parseLink(share).normalizedUrl);
-  assert.equal(item.readState, "read");
+  assert.equal(item.readingProgress, 40);
 }
 
 export async function pasteVia(instance: Instance, short: string) {

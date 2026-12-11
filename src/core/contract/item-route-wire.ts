@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { FilterCountsSchema } from "./filter-counts-contract.ts";
-import { READ_STATES } from "./item-contract.ts";
 import { ItemDetailSchema } from "./item-detail-wire.ts";
 import { ListItemSchema, ItemSchema } from "./item-wire.ts";
 import type { ListItem } from "./item-wire.ts";
@@ -14,8 +13,6 @@ export const SavedItemResponseSchema = z.object({
 export const ItemResponseSchema = z.object({ item: ItemSchema });
 
 export const ItemDetailResponseSchema = z.object({ item: ItemDetailSchema });
-
-export const ReadStateRequestSchema = z.object({ readState: z.enum(READ_STATES) });
 
 export const ItemPageResponseSchema = z.object({
   items: z.array(ListItemSchema),

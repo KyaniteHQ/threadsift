@@ -30,6 +30,7 @@ export type VaultLease = Readonly<{
   generation: number;
   scanPending: boolean;
   wikiPending: boolean;
+  itemNoteFormat: number;
   rateFailures: number;
 }>;
 const REPEATED_LIMIT_DOUBLINGS = 5;
@@ -62,7 +63,7 @@ function sameVaultTarget({ target }: VaultLease) {
     : sql`${vaultSettings.mode} = 'github' and ${vaultSettings.sealedToken} = ${target.sealedToken}`;
 }
 
-function vaultHolding(lease: Readonly<VaultLease>) {
+export function vaultHolding(lease: Readonly<VaultLease>) {
   return and(
     eq(vaultSettings.generation, lease.generation),
     sameVaultTarget(lease),
@@ -70,7 +71,7 @@ function vaultHolding(lease: Readonly<VaultLease>) {
   );
 }
 
-function activeVault(lease: VaultLease) {
+export function activeVault(lease: VaultLease) {
   return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)}) and ${VAULT_AVAILABLE}`;
 }
 
@@ -234,8 +235,15 @@ export async function claimVaultLease(
     )
     .returning();
   if (row === undefined) return null;
-  const { generation, scanPending, wikiPending, rateFailures } = row;
-  return { target: vaultDestination(row), generation, scanPending, wikiPending, rateFailures };
+  const { generation, scanPending, wikiPending, itemNoteFormat, rateFailures } = row;
+  return {
+    target: vaultDestination(row),
+    generation,
+    scanPending,
+    wikiPending,
+    itemNoteFormat,
+    rateFailures,
+  };
 }
 
 export async function finishVaultLease(

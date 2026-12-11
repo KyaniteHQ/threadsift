@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { EmptyState } from "./EmptyState.tsx";
 import { LoadMore } from "./LoadMore.tsx";
-import { SORT_LABEL } from "./text.ts";
+import { TOPIC_SORT_LABEL } from "./text.ts";
 import { TOPIC_PAGE, itemsLabel } from "./topic-text.ts";
 import { TopicItemRow } from "./TopicItems.tsx";
 import type { TopicReady } from "./use-topic-page.ts";
@@ -32,7 +32,7 @@ export function TopicItemsSection({
     <section className="rl-items">
       <header className="list-head">
         <h2 className="results">{itemsLabel(state.topic.itemCount)}</h2>
-        <p className="label">{SORT_LABEL}</p>
+        <p className="label">{TOPIC_SORT_LABEL}</p>
       </header>
       <ItemList state={state} />
       {state.next === null ? null : (

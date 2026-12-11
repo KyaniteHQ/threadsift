@@ -1,3 +1,4 @@
+import { DEFAULT_SORT } from "../../src/core/contract/item-contract.ts";
 import type { LookSettings } from "../../src/core/contract/look-contract.ts";
 
 const FONTS = [
@@ -79,6 +80,21 @@ export const LAYOUT = setting({
   ],
 });
 
+export const SORT = setting({
+  key: "sort",
+  panel: "omit",
+  label: "Sort order",
+  attribute: "data-sort",
+  kind: "select",
+  look: false,
+  default: DEFAULT_SORT,
+  options: [
+    { id: "saved-newest", label: "Newest saved" },
+    { id: "saved-oldest", label: "Oldest saved" },
+    { id: "posted-newest", label: "Newest posted" },
+  ],
+});
+
 export const STYLE = setting({
   key: "style",
   panel: "sample",
@@ -97,6 +113,7 @@ export const STYLE = setting({
 
 export const SETTINGS = [
   LAYOUT,
+  SORT,
   STYLE,
   THEME,
   setting({

@@ -56,7 +56,7 @@ These rules hold for every text a person reads in the web app, the browser exten
    - Good: "Search items"
 2. **Name a count, a state or the next action.** A count is a figure. A state says what is true now. An action says what the person can do next.
    - Bad: "Some of these are still new"
-   - Good: "6 items, 2 unread"
+   - Good: "6 items"
 3. **Never cheer, hurry or claim.** No exclamation marks, no emoji, no praise of the reader or of Threadsift, and no "just", "simply", "instantly" or "seamless". Never promise a time or a result Threadsift cannot know.
    - Bad: "Done! Your link is saved in seconds."
    - Good: "Added"
@@ -68,7 +68,7 @@ These rules hold for every text a person reads in the web app, the browser exten
    - Good: "Add", "Clear filters", "Open on Reddit"
 6. **Say each fact once, in the fewest words that keep it.** Do not repeat the heading, the label or the button in the text beside it. Write one idea per sentence.
    - Bad: "Reset look puts the look settings back to their defaults" beside the Reset look button
-   - Good: "Other signed-in browsers get the defaults on their next load. Theme and Layout stay the same."
+   - Good: "Other signed-in browsers get the defaults on their next load. Theme, Layout and Sort order stay the same."
 7. **Threadsift speaks of itself in the third person, and uses "you" only for instructions or to clarify ownership.** Write "Threadsift" only when naming the actor adds clarity, and never write "we" or "I". The Threadsift bot is the one exception: it speaks in chat as itself, so it may say "I" there. Use "you" or "your" when giving an instruction or distinguishing the person's own input or account (such as an owner key or an unsaved note), never as filler on ordinary labels.
    - Bad: "We couldn’t reach your website."
    - Good: "Couldn’t reach the website."

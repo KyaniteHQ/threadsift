@@ -2,14 +2,14 @@ import { pause } from "../../../core/contract/pause.ts";
 import { VAULT_DEADLINE_MS, VAULT_NOTE_LIMIT } from "../../../core/contract/vault-contract.ts";
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { dueVaultNotes } from "../../../core/kernel/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
 import type { VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { VaultFailure, vaultFailure } from "./vault-failure.ts";
 import { vaultFiles } from "./vault-files.ts";
-import { vaultGithub } from "./vault-github.ts";
+import { requeueItemNotes } from "./vault-item-notes.ts";
+import { openVaultTarget } from "./vault-open-target.ts";
 import {
   acknowledgeVault,
   seedVaultInventory,
@@ -85,33 +85,19 @@ async function publishShared(
   await publishShared(input, remaining);
 }
 
-async function targetFor(ports: JobPorts, lease: Readonly<VaultLease>, signal: AbortSignal) {
-  const { target } = lease;
-  if (target.mode === "folder") {
-    if (ports.vaultFolder === null) throw vaultFailure("folder-unavailable");
-    return ports.vaultFolder(target.folder, signal);
-  }
-  const token = await ports.secrets?.open(target.sealedToken, SEALED_AS.vaultToken);
-  if (token === null || token === undefined) throw vaultFailure("secret-missing");
-  return vaultGithub(
-    ports.network,
-    { repository: target.repository, branch: target.branch, token },
-    signal,
-  );
-}
-
 async function drain(
   ports: JobPorts,
   lease: Readonly<VaultLease>,
   signal: AbortSignal,
 ): Promise<void> {
-  const target = await targetFor(ports, lease, signal);
+  const target = await openVaultTarget(ports, lease, signal);
   if (lease.target.mode === "folder") {
     await target.write({ files: [], current: () => currentVaultLease(ports.db, lease) });
   }
   if (lease.scanPending || lease.wikiPending) {
     await seedVaultInventory(ports.db, lease, await target.subjects());
   }
+  await requeueItemNotes(ports.db, lease);
   const input = { ports, lease, target, signal };
   const items = await dueVaultNotes(
     ports.db,

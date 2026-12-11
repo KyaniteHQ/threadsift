@@ -1,5 +1,5 @@
 import type { FetchFailure } from "../../src/core/contract/fetch-results.ts";
-import type { FailureReason, ReadState, Source } from "../../src/core/contract/item-contract.ts";
+import type { FailureReason, Source } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../src/core/contract/job-contract.ts";
 import type { XReadNote } from "../../src/core/contract/x-read-note.ts";
@@ -153,7 +153,7 @@ export function processingTitle({
   return digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 }
 
-export const SORT_LABEL = "Newest saved first";
+export const TOPIC_SORT_LABEL = "Newest saved first";
 export const LOADING_LABEL = "Loading items…";
 
 export const LOAD_MORE = "Load more";
@@ -183,7 +183,7 @@ export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
 export const LOOK_SAMPLE_TEXT =
   "A plain text file still opens 20 years later without the program that wrote it.";
 export const RESET_NOTE =
-  "Other signed-in browsers get the defaults on their next load. Theme and Layout stay the same.";
+  "Other signed-in browsers get the defaults on their next load. Theme, Layout and Sort order stay the same.";
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",
@@ -199,22 +199,16 @@ export const paneWidthText = (pixels: number): string => `${String(pixels)} pixe
 
 export const FILTER_GROUPS = {
   source: "Source",
-  read: "Read state",
   topic: "Topic",
   tag: "Tag",
 } as const;
 
 export const ALL_CHOICE = "All";
 
-export const ALL_NAMED = {
-  source: { one: "All, 1 item, any source", many: "All, {count} items, any source" },
-  read: { one: "All, 1 item, any read state", many: "All, {count} items, any read state" },
+export const ALL_SOURCES = {
+  one: "All, 1 item, any source",
+  many: "All, {count} items, any source",
 } as const;
-
-export const READ_LABELS: Readonly<Record<ReadState, string>> = {
-  unread: "Unread",
-  read: "Read",
-};
 
 export const READING_PROGRESS_LABEL = "Reached {percent}%";
 

@@ -6,7 +6,6 @@ import {
   HighlightsListResponseSchema,
   HighlightsPageResponseSchema,
 } from "../../src/core/contract/highlights-page-wire.ts";
-import type { ReadState } from "../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import {
   ItemDetailResponseSchema,
@@ -35,7 +34,7 @@ import {
   withCursor,
 } from "./calls.ts";
 import { queryOf } from "./filters.ts";
-import type { Filters } from "./filters.ts";
+import type { Filters, ListQuery } from "./filters.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
 import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS, PASTE_DEADLINE_MS } from "./write-deadlines.ts";
@@ -59,19 +58,6 @@ export function fetchItemDetail(id: number): Promise<ItemDetail | "gone"> {
   return parsedOrGone(`/api/items/${id}`, ItemDetailResponseSchema, ({ item }) => item);
 }
 
-export async function putReadState(id: number, readState: ReadState): Promise<Item> {
-  return (
-    await parsedFrom(
-      put(DATABASE_WRITE_DEADLINE_MS),
-      `/api/items/${id}/read-state`,
-      ItemResponseSchema,
-      {
-        json: { readState },
-      },
-    )
-  ).item;
-}
-
 export async function putReadingProgress(
   id: number,
   request: Readonly<ReadingProgressRequest>,
@@ -91,22 +77,22 @@ export async function putReadingProgress(
   return response.status === 409 ? "stale" : (await parsedBody(response, ItemResponseSchema)).item;
 }
 
-function filteredReads<List, Page>(path: string, list: ZodType<List>, page: ZodType<Page>) {
-  return {
-    first: (filters: Readonly<Filters>, signal: AbortSignal): Promise<List> =>
+function filteredReads<Query extends Filters>() {
+  return <List, Page>(path: string, list: ZodType<List>, page: ZodType<Page>) => ({
+    first: (filters: Readonly<Query>, signal: AbortSignal): Promise<List> =>
       parsedFrom("GET", `${path}${queryOf(filters)}`, list, { signal }),
-    after: (filters: Readonly<Filters>, cursor: string, signal: AbortSignal): Promise<Page> =>
+    after: (filters: Readonly<Query>, cursor: string, signal: AbortSignal): Promise<Page> =>
       parsedFrom("GET", `${path}${queryOf(filters, cursor)}`, page, { signal }),
-  };
+  });
 }
 
-export const { first: fetchItems, after: fetchItemsAfter } = filteredReads(
+export const { first: fetchItems, after: fetchItemsAfter } = filteredReads<ListQuery>()(
   "/api/items",
   ItemListResponseSchema,
   ItemPageResponseSchema,
 );
 
-export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredReads(
+export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredReads<Filters>()(
   "/api/highlights",
   HighlightsListResponseSchema,
   HighlightsPageResponseSchema,

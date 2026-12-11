@@ -16,7 +16,6 @@ type NotedItem = Readonly<
     | "savedAt"
     | "fetchedAt"
     | "digestTopic"
-    | "readState"
     | "digestTitle"
     | "title"
     | "digest"
@@ -69,7 +68,6 @@ function noteInputOf(
     fetchedAt: item.fetchedAt,
     topic: item.digestTopic,
     tags: item.digest?.tags ?? [],
-    readState: item.readState,
     title: item.digestTitle ?? item.title,
     summary: item.digest?.summary ?? null,
     keyPoints: item.digest?.keyPoints ?? [],

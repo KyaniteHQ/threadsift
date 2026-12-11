@@ -2,6 +2,9 @@ import { SETTINGS } from "../../design/system/settings-table.ts";
 
 const LOOK_ATTRIBUTES = SETTINGS.map((row) => row.attribute);
 
+const GROUP = ".lib-side .fl-src";
+const ROW = ".fl-row";
+
 function oneLineWidth(control: HTMLElement): number {
   control.style.width = "max-content";
 
@@ -12,12 +15,13 @@ function oneLineWidth(control: HTMLElement): number {
   return width;
 }
 
-function railFloorOf(control: HTMLElement): number {
-  const side = control.closest<HTMLElement>(".lib-side");
-  const room = control.getBoundingClientRect().width;
+function railFloorOf(group: HTMLElement): number {
+  const side = group.closest<HTMLElement>(".lib-side");
+  const room = group.getBoundingClientRect().width;
   const edges = side === null ? 0 : side.getBoundingClientRect().width - room;
+  const rows = [...group.querySelectorAll<HTMLElement>(ROW)].map((row) => oneLineWidth(row));
 
-  return Math.ceil(oneLineWidth(control) + edges);
+  return Math.ceil(Math.max(0, ...rows) + edges);
 }
 
 interface Measured {
@@ -39,7 +43,7 @@ export class RailFloor {
 
   update(lib: HTMLElement, reread: boolean): boolean {
     const before = this.#measured;
-    const control = lib.querySelector<HTMLElement>(".lib-side .fl-seg");
+    const control = lib.querySelector<HTMLElement>(GROUP);
 
     if (control === null) {
       this.#measured = null;
@@ -70,6 +74,7 @@ export function watchRailFloor(
 
   if (side !== null) {
     content.observe(side, { subtree: true, childList: true, characterData: true });
+    looks.observe(side, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
     room.observe(side);
   }
 

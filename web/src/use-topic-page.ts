@@ -8,7 +8,7 @@ import type {
 } from "../../src/core/contract/topic-overview-contract.ts";
 import { fetchTopicPage, retryTopicOverview } from "./api.ts";
 import type { TopicRead } from "./api.ts";
-import { reaches } from "./list-paging.ts";
+import { newerSaved, reaches } from "./list-paging.ts";
 import type { More } from "./list-paging.ts";
 import { readThrough } from "./read-through.ts";
 import type { Route } from "./routing.ts";
@@ -68,7 +68,7 @@ async function freshRead(
     : readThrough(first, {
         read: async (cursor) => foundPage(await fetchTopicPage(key, cursor, signal)),
         joined,
-        covers: (shown) => reaches(shown, last),
+        covers: (shown) => reaches(newerSaved, shown, last),
       });
 }
 

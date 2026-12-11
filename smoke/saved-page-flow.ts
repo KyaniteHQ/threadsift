@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { ADD_LABEL, CLEAR_SEARCH, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
-import { itemDetail, savedItem } from "./saved-item.ts";
+import { savedItem } from "./saved-item.ts";
 
 const NO_MATCH = "no item holds this text";
 
@@ -34,8 +34,6 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   const clear = page.getByRole("button", { name: CLEAR_SEARCH });
   const id = Number(new URL(page.url()).pathname.split("/").at(-1));
   const address = new RegExp(`/items/${String(id)}$`, "u");
-  const readState = async () => (await itemDetail(page.request, id)).readState;
-  const before = await readState();
 
   await expect(title).toHaveText(open.title);
   await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NO_MATCH);
@@ -45,7 +43,6 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await expect(page).toHaveURL(address);
 
   await clear.focus();
-  await page.keyboard.press("m");
   await page.keyboard.press("Escape");
   await expect(page.locator(".reader-ph")).toBeVisible();
   await expect(page).toHaveURL(address);
@@ -53,12 +50,6 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await pasteLink(page, open.link);
   await expect(title).toHaveText(open.title);
   await expect(clear).toBeVisible();
-  expect(await readState()).toBe(before);
-  await page.locator(".reader").focus();
-  await page.keyboard.press("m");
-  await expect.poll(readState).not.toBe(before);
-  await page.keyboard.press("m");
-  await expect.poll(readState).toBe(before);
 
   await clear.click();
   await expect(title).toHaveText(open.title);

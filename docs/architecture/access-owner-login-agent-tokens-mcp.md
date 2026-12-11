@@ -68,7 +68,7 @@ Activation closes setup or replaces the active key and sessions. A reset spends 
 A route added later stays closed to everyone until its `access(...)` gate names its callers. The start-up check finds the gate by reading Hono's `app.routes`.
 
 - A mounted app sets no `onError`, because Hono wraps its handlers and the check would then find no gate.
-- An agent token gets 403 on every `owner` route, because Read state, Highlights, the Note, Settings, Export, Restore and the Proposal decisions are the owner's.
+- An agent token gets 403 on every `owner` route, because Highlights, the Note, Settings, Export, Restore and the Proposal decisions are the owner's.
 - `POST /api/settings/ai/models`, Verify and the Test calls of the Settings sections answer every outcome of the vendor inside HTTP 200, so a 401 from a Provider, the bot or Reddit never signs the owner out. A Restore hold still answers 503.
 
 ### Gate order

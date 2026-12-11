@@ -10,7 +10,8 @@ import type { ListState, Ready } from "./list-state.ts";
 import { ListHead } from "./ListBody.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
-import { SEARCH_LABEL, SEARCH_PLACEHOLDER, SORT_LABEL } from "./text.ts";
+import { SortSelect } from "./SortSelect.tsx";
+import { SEARCH_LABEL, SEARCH_PLACEHOLDER } from "./text.ts";
 
 interface ListToolsProps {
   readonly empty: boolean;
@@ -23,6 +24,7 @@ interface ListToolsProps {
   readonly query: string;
   readonly active: boolean;
   readonly layout: Settings["layout"];
+  readonly sort: Settings["sort"];
   readonly pick: (key: SettingKey, id: string) => void;
 }
 
@@ -46,6 +48,7 @@ function Tools({
   hint,
   leave,
   layout,
+  sort,
   pick,
   head,
 }: Readonly<Omit<ListToolsProps, "query" | "active"> & { head: string }>) {
@@ -77,7 +80,9 @@ function Tools({
       {list.status === "loading" ? (
         <div className="list-head" data-loading aria-hidden="true" />
       ) : (
-        <ListHead label={head} sort={SORT_LABEL} />
+        <ListHead label={head}>
+          <SortSelect sort={sort} pick={pick} />
+        </ListHead>
       )}
     </>
   );

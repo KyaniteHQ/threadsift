@@ -12,7 +12,7 @@
    settings table (SETTINGS in design/system/settings-table.ts).
 
    The app's root carries every attribute, built from the settings table:
-   data-layout, data-style, data-theme, data-font, data-size,
+   data-layout, data-sort, data-style, data-theme, data-font, data-size,
    data-width, data-hyphenation, data-justify, data-density, data-accent and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, width and Sheet expansion) and data-bp (every width
@@ -24,23 +24,21 @@
    width the owner chose for a pane, or its default, held between its minimum
    and maximum (--rail-max, --list-max) and to the room the Reader keeps
    (--reader-min). The rail's minimum is not a token: the script measures the
-   Read state control on one line and adds the rail's padding and edge. The
-   item list's minimum is --list-min.
+   widest Source row on one line, with its count at two digits, and adds the
+   rail's padding and edge. The item list's minimum is --list-min.
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
    from the data-tag of a tag or of a List row's Topic tile), --progress
    (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
    --kept (the ratio the kept strip's count reads, shown over total, 0 to 1,
-   inline style on .it-share and .rd-share), --dot-room (the room a row's kept strip
-   keeps above and below its line for the read mark's hit area, set on
-   .it-strip), --fade-to (the colour a sideways-scrolling box fades into,
-   set on its wrapper), --pop-room (the height a Highlight popover may
-   take, set on .hl-pop by script), --pop-end (the masthead Look
-   popover's end offset), --pop-shift (a panel popover's shift to the right),
-   --pop-fit (the height below its anchor), --pop-least (the height it needs)
-   and --pop-row (its scroll area's least height), set on .st-pop by script,
-   and, on a List pane's resize handle (.split),
+   inline style on .it-share and .rd-share), --fade-to (the colour a
+   sideways-scrolling box fades into, set on its wrapper), --pop-room (the
+   height a Highlight popover may take, set on .hl-pop by script), --pop-end
+   (the masthead Look popover's end offset), --pop-shift (a panel popover's
+   shift to the right), --pop-fit (the height below its anchor), --pop-least
+   (the height it needs) and --pop-row (its scroll area's least height), set
+   on .st-pop by script, and, on a List pane's resize handle (.split),
    --split-back and --split-ahead (how far its hit area reaches back over the pane
    before the divider and ahead over the pane after it), --split-x (where the divider
    sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
@@ -115,7 +113,7 @@
   --look-mark-w: 600; --look-mark-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --dot-hit: 28px; --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
   --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
   --avatar: 40px;
@@ -172,8 +170,7 @@
   --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
   --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
-  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface); --seg-pull: calc(var(--hw-plain) - var(--hw));
-  --seg-on: var(--acc); --seg-on-fg: var(--on-acc); --seg-on-press: var(--acc); --seg-on-ring: inset 0 0 0 1px var(--on-acc);
+  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
   --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
 }
 
@@ -374,7 +371,7 @@
 .app[data-bp~="narrow"] { --grid-columns: 2; }
 .app[data-bp~="phone"] { --grid-columns: 1; }
 .app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --dot-hit: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
+.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
 
 /* Styles -------------------------------------------------------------- */
 [data-style="broadsheet"] {

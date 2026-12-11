@@ -1,8 +1,10 @@
+import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { Icon } from "./Icon.tsx";
 import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
-import { SavedTime } from "./SavedTime.tsx";
+import { isDate } from "./saved-label.ts";
+import { PostedTime, SavedTime } from "./SavedTime.tsx";
 import { Tags } from "./Tags.tsx";
 import { processingTitle, readingProgressName, readingTimeLabel, starsLabel } from "./text.ts";
 
@@ -16,13 +18,28 @@ function Name({ text }: Readonly<{ text: string }>) {
   );
 }
 
-export function Byline({ item, now, id }: Readonly<{ item: ListItem; now: number; id: string }>) {
+function RowDate({ item, sort, now }: Readonly<{ item: ListItem; sort: ItemSort; now: number }>) {
+  const { postedAt } = item;
+
+  return sort === "posted-newest" && isDate(postedAt) ? (
+    <PostedTime postedAt={postedAt} now={now} />
+  ) : (
+    <SavedTime savedAt={item.savedAt} now={now} />
+  );
+}
+
+export function Byline({
+  item,
+  sort,
+  now,
+  id,
+}: Readonly<{ item: ListItem; sort: ItemSort; now: number; id: string }>) {
   const handle = rowStrip(item).author;
 
   return (
     <p id={id} className="it-byline">
       {handle === "" ? null : <Name text={handle} />}
-      <SavedTime savedAt={item.savedAt} now={now} />
+      <RowDate item={item} sort={sort} now={now} />
       {item.articleWords === null ? null : <span>{readingTimeLabel(item.articleWords)}</span>}
       {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
       {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}

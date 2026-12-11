@@ -12,13 +12,6 @@ import { ageLabel, dateLabel } from "./saved-label.ts";
 import { CLOSE_LABEL, digestFailureText } from "./text.ts";
 
 export const READER_PLACEHOLDER = "Select an item";
-export const MARK_READ = "Mark read";
-export const MARK_UNREAD = "Mark unread";
-export const ROW_MARK_READ = "Mark as read";
-export const ROW_MARK_UNREAD = "Mark as unread";
-export const MARKED_READ = "Marked as read";
-export const MARKED_UNREAD = "Marked as unread";
-export const READ_FAILED = "Couldn’t change this item’s read state. Try again.";
 export const DELETE_LABEL = "Delete";
 export const DELETE_TITLE = "Delete this item?";
 
@@ -35,10 +28,10 @@ const BACK_TO_GRID = "Back to grid";
 const BACK_SHORT = "Back";
 export const PREVIOUS_ITEM = "Previous item";
 export const NEXT_ITEM = "Next item";
-export const HINT_LIST = "j k move · Enter open · m read · / search";
-export const HINT_PANE = "j k move · Enter open · m read · n note · / search · Esc close";
+export const HINT_LIST = "j k move · Enter open · / search";
+export const HINT_PANE = "j k move · Enter open · n note · / search · Esc close";
 export const HINT_PANE_CONTENTS =
-  "j k move · Enter open · m read · n note · c contents · / search · Esc close";
+  "j k move · Enter open · n note · c contents · / search · Esc close";
 export const READER_LOADING = "Loading item…";
 export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";

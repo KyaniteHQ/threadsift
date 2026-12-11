@@ -8,6 +8,8 @@ Vault paths use Item and Topic ids, not titles, so a note keeps its path through
 
 `STALE` declares which change makes which notes stale. The lint rule that guards it reads only imports. A writer that changes data a note shows and never calls `STALE` is not refused.
 
+`ITEM_NOTE_FORMAT` in `item-note.ts` names the layout of an Item note, and `vault_settings.item_note_format` holds the layout the Vault last queued. The first drain of a build whose constant is higher queues every Item note and stores the constant in the same batch (`requeueItemNotes`). A migration cannot do this, because the previous Worker, which never reads the column, would drain the queue with the old layout between the migration and the new Worker. Raise the constant in the change that alters the note.
+
 The root `Log.md` links only to published month notes, so its links stay valid while a month is parked.
 
 ## One writer

@@ -288,7 +288,7 @@ export async function readerSideColumn(page: Page): Promise<void> {
     await test.step("a thread's Contents lists Comments with its counts after the Related Items and the bar has no Comments button", () =>
       contentsListsComments(page, thread));
   });
-  await test.step("a focused Contents entry gives focus to the bar's Mark read button when the window narrows", async () => {
+  await test.step("a focused Contents entry gives focus to the bar's first button when the window narrows", async () => {
     await expect(reader(page).locator(".rd-act").first()).toBeFocused();
     await expectOneColumn(page, thread);
   });

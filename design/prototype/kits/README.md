@@ -10,6 +10,8 @@ Serve the prototype folder as [the prototype README](../README.md) says, then op
 
 List, Grid and the Reader open the "Aa" panel from their Aa button, and Components shows the same panel inline. Covers has no panel and always draws its covers, whatever Card images is set to. The panel works: Style, Theme, Accent, Font, Text size, Text width, Density and Card images change the page, and Reset look returns every Look setting to its default.
 
+The kit draws a Read state mark, a Read state filter and a Mark read button, and the app has none of them; [the prototype README](../README.md) says what else differs.
+
 The read marks, the Read state and Source filters, Previous and Next, opening an Item and the Reader bar work on the synthetic Items. The search field, the Topic rows, the paste box, the Open links and Try again are drawings only: they take input and change nothing.
 
 ## Covers
@@ -28,11 +30,11 @@ The kit's tokens hold the custom properties a Style may set: the neutral hue and
 
 The Style tiles of the panel apply the three Styles. Choosing a Style writes its own Font pair and the default Accent, Moss.
 
-The kept strip is the first line of a List row and a Grid card, under the top rule with the bar of Kept comments. In the Reader the header opens with the same rule and the title, and the strip and the unread mark open the line under the title, before the author and the date. The strip is never cut: when a cell is too narrow for it, it wraps between its parts, so the count always shows whole.
+The kept strip is the first line of a List row and a Grid card, under the top rule with the bar of Kept comments. In the Reader the header opens with the same rule and the title, and the strip opens the line under the title, before the author and the date (the kit also draws an unread mark there, which the app does not). The strip is never cut: when a cell is too narrow for it, it wraps between its parts, so the count always shows whole.
 
 ## Interface text
 
-Where the app already has a text for the same state, the kit uses the app's text: the paste box and search field labels, the Read state and Source names, the Reader bar's Back, Previous, Next, Mark read and Open labels, the row mark's name, the Summary and Key points labels, the note above comments a Digest has not filtered, the Context stubs, the section headings, the repository facts and a repository's stars, the Link-only note, the empty filter result, the Item count in the List head, such as "13 items, 7 unread", and the Look setting names. The other texts are mockup text that exists only in the kit; a text that moves into the app is rewritten to follow the Interface voice before it moves ([Changing code](../../../docs/agents/changing-code.md), Interface text):
+Where the app already has a text for the same state, the kit uses the app's text: the paste box and search field labels, the Source names, the Reader bar's Back, Previous, Next and Open labels, the Summary and Key points labels, the note above comments a Digest has not filtered, the Context stubs, the section headings, the repository facts and a repository's stars, the Link-only note, the empty filter result, the Item count in the List head, such as "13 items", and the Look setting names. The other texts are mockup text that exists only in the kit; a text that moves into the app is rewritten to follow the Interface voice before it moves ([Changing code](../../../docs/agents/changing-code.md), Interface text):
 
 - "Link-only Item. No content was fetched." on a Link-only Grid card with Card images Off, and the "Link-only Item" label in the Reader.
 - "Saved" before the date and an Article's reading time, such as "4 min read", on the line under the title.

@@ -4,22 +4,12 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { TopicItem } from "../../src/core/contract/topic-overview-contract.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { SavedTime } from "./SavedTime.tsx";
-import { READ_LABELS, SOURCE_LABELS } from "./text.ts";
+import { SOURCE_LABELS } from "./text.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 
-function TopicItemMeta({
-  item,
-  now,
-  unreadId,
-}: Readonly<{ item: TopicItem; now: number; unreadId: string }>) {
+function TopicItemMeta({ item, now }: Readonly<{ item: TopicItem; now: number }>) {
   return (
     <p className="it-meta">
-      <i className="rl-dot" />
-      {item.read ? null : (
-        <span id={unreadId} className="vh" aria-hidden="true">
-          {READ_LABELS.unread}
-        </span>
-      )}
       <span className="src">{SOURCE_LABELS[item.source]}</span>
       <SavedTime savedAt={item.savedAt} now={now} />
     </p>
@@ -37,18 +27,13 @@ export const TopicItemRow = memo(function TopicItemRow({
 }>) {
   const base = useId();
   const summaryId = `${base}-sum`;
-  const unreadId = `${base}-unread`;
 
   return (
     <li>
-      <article className="rl-row" data-read={item.read}>
-        <TopicItemMeta item={item} now={now} unreadId={unreadId} />
+      <article className="rl-row">
+        <TopicItemMeta item={item} now={now} />
         <h2 dir="auto" className="rl-title">
-          <InternalLink
-            className="rl-open"
-            to={itemPath(item.id)}
-            aria-describedby={item.read ? summaryId : `${unreadId} ${summaryId}`}
-          >
+          <InternalLink className="rl-open" to={itemPath(item.id)} aria-describedby={summaryId}>
             {item.title}
           </InternalLink>
         </h2>

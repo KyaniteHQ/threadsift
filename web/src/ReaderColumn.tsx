@@ -8,23 +8,17 @@ import { keyed } from "./keyed.ts";
 import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
-import { savedLabel } from "./saved-label.ts";
+import { isDate, savedLabel } from "./saved-label.ts";
 import { SharedTitle } from "./SharedItem.tsx";
 import type { RetryOpened } from "./use-list-actions.ts";
 
-function ReaderMeta({
-  item,
-  postedAt,
-  now,
-}: Readonly<{ item: Item; postedAt: number | null; now: number }>) {
+function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
   const { parts, author } = readerStrip(item);
-  const posted =
-    postedAt === null || Number.isNaN(new Date(postedAt).getTime())
-      ? null
-      : postedLabel(postedAt, now);
+  const { postedAt } = item;
+  const posted = isDate(postedAt) ? postedLabel(postedAt, now) : null;
 
   return (
-    <p className={item.readState === "unread" ? "rd-meta unread" : "rd-meta"}>
+    <p className="rd-meta">
       {keyed(parts).map(({ key, text }) => (
         <span key={key} className="rd-part rd-st">
           {text}
@@ -74,7 +68,7 @@ export function ReaderHead({
           {name ?? shownUrl(item.normalizedUrl)}
         </h2>
       </SharedTitle>
-      <ReaderMeta item={item} postedAt={detail?.postedAt ?? null} now={now} />
+      <ReaderMeta item={item} now={now} />
       <ReaderFiled topic={item.digestTopic} digest={detail?.digest ?? null} />
       {link === null ? null : (
         <a className="rd-link" href={link} target="_blank" rel="noopener noreferrer">

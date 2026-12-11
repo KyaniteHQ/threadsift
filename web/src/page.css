@@ -20,15 +20,10 @@ html {
   scroll-padding-block: var(--s2);
 }
 
-fieldset.fl-seg,
 fieldset.fl-rows,
 fieldset.fl-g {
   margin: 0;
   min-inline-size: 0;
-}
-
-fieldset.fl-rows,
-fieldset.fl-g {
   padding: 0;
   border: 0;
 }
@@ -60,7 +55,7 @@ fieldset.fl-g {
 }
 
 .list-head[data-loading] {
-  height: calc(var(--t-meta) * var(--lh-ui));
+  height: var(--row-h);
   box-sizing: content-box;
 }
 

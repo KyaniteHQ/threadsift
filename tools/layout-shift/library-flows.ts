@@ -95,10 +95,8 @@ export const filterAndSearch: Steps = async (page, tools) => {
 
   await inTurn(page, tools, [
     ["Source Article", chip("Source", /^Article/u)],
-    ["Read state Unread", chip("Read state", /^Unread/u)],
     ...narrow,
     ["all Sources", chip("Source", /^All/u)],
-    ["all Read states", chip("Read state", /^All/u)],
     ...widen,
     ...filters,
     ["type a search", () => search.pressSequentially("backup", { delay: 120 })],
