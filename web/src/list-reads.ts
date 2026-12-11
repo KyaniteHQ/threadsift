@@ -30,7 +30,13 @@ function edgeOf(list: Readonly<ListState>, asked: string): ListItem | undefined 
 }
 
 function joined(shown: Readonly<ItemList>, added: Readonly<ItemPage>): ItemList {
-  return { ...shown, items: [...shown.items, ...added.items], next: added.next };
+  const later = new Set(added.items.map(({ id }) => id));
+
+  return {
+    ...shown,
+    items: [...shown.items.filter(({ id }) => !later.has(id)), ...added.items],
+    next: added.next,
+  };
 }
 
 async function readItems(filters: Readonly<ListQuery>, reach: Readonly<Reach>) {

@@ -15,7 +15,6 @@ export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
     const body = ItemListResponseSchema.parse(await response.json());
     const counts = {
       ...body.counts,
-      total: 100,
       sources: body.counts.sources.map((row, at) => (at === 0 ? { ...row, count: saved } : row)),
     };
     await route.fulfill({ response, json: { ...body, counts } });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CanonicalNumberTextSchema } from "./canonical-number.ts";
+import { CANONICAL_NUMBER_SOURCE, CanonicalNumberTextSchema } from "./canonical-number.ts";
 import type { ItemSort } from "./item-contract.ts";
 import { joinCursor, parseCursor as parseFields } from "./paging.ts";
 
@@ -17,29 +17,27 @@ export type ItemCursor =
       readonly id: number;
     };
 
-export type CursorRow = SavedPosition & { readonly postedAt: number | null };
+type CursorRow = SavedPosition & { readonly postedAt: number | null };
 
 const OLDEST = "oldest";
 const POSTED = "posted";
 const UNDATED = "none";
 
-const PostedAtTextSchema = z
-  .string()
-  .regex(/^(?:0|-?[1-9]\d{0,15})$/u)
-  .transform(Number)
-  .pipe(z.int());
+const DATE_TEXT = new RegExp(`^(?:0|-?${CANONICAL_NUMBER_SOURCE})$`, "u");
+
+const DateTextSchema = z.string().regex(DATE_TEXT).transform(Number).pipe(z.int());
 
 const ItemCursorSchema = z.union([
   z
-    .tuple([CanonicalNumberTextSchema, CanonicalNumberTextSchema])
+    .tuple([DateTextSchema, CanonicalNumberTextSchema])
     .transform(([savedAt, id]): ItemCursor => ({ sort: "saved-newest", savedAt, id })),
   z
-    .tuple([z.literal(OLDEST), CanonicalNumberTextSchema, CanonicalNumberTextSchema])
+    .tuple([z.literal(OLDEST), DateTextSchema, CanonicalNumberTextSchema])
     .transform(([, savedAt, id]): ItemCursor => ({ sort: "saved-oldest", savedAt, id })),
   z
     .tuple([
       z.literal(POSTED),
-      z.union([z.literal(UNDATED), PostedAtTextSchema]),
+      z.union([z.literal(UNDATED), DateTextSchema]),
       CanonicalNumberTextSchema,
     ])
     .transform(([, postedAt, id]): ItemCursor => ({

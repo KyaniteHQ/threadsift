@@ -168,7 +168,7 @@ async function handlesStartAt1080(page: Page): Promise<void> {
 }
 
 export async function paneSteps(page: Page): Promise<void> {
-  await test.step("at 1284, 1680, 2560 and 3840px wide, in List the two handles are named separators whose value is the pane's width; Home, End and Enter move the filters pane to the smallest width that keeps the Read state control on one line, to the largest the window allows and to its default, and the item list to its largest, smallest and default width, as the page's layout and tokens compute them", () =>
+  await test.step("at 1284, 1680, 2560 and 3840px wide, in List the two handles are named separators whose value is the pane's width; Home, End and Enter move the filters pane to the smallest width that keeps every Source row on one line, to the largest the window allows and to its default, and the item list to its largest, smallest and default width, as the page's layout and tokens compute them", () =>
     handlesReachTheirLimits(page));
   await test.step("at 1284, 1680, 2560 and 3840px wide, a click on a handle saves no width, Escape during a drag puts the pane back, a drag moves the pane by the pointer's distance and is saved by itself, the width survives a reload and a double press resets it", () =>
     dragSavesOnlyAMove(page));

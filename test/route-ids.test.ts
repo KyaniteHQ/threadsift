@@ -139,9 +139,9 @@ describe("every id in a path and every number in an Item or Highlight cursor rea
     );
   });
 
-  it("answers 400 for an Item cursor and a Highlight cursor that hold a leading zero, a zero or a number past the safe range", async () => {
+  it("answers 400 for an Item cursor and a Highlight cursor that hold a leading zero, a zero id or a number past the safe range, and 200 for an Item cursor with a saved date of 0", async () => {
     const paths = [
-      ...["0016.5", "5.0016", "0.5", "5.0", "9007199254740992.5", "5.9007199254740992"].map(
+      ...["0016.5", "5.0016", "-0.5", "5.0", "9007199254740992.5", "5.9007199254740992"].map(
         (cursor) => `/api/items?cursor=${cursor}`,
       ),
       ...[
@@ -162,5 +162,6 @@ describe("every id in a path and every number in an Item or Highlight cursor rea
       statuses,
       paths.map(() => 400),
     );
+    assert.equal((await instance.send("GET", "/api/items?cursor=0.5")).status, 200);
   });
 });

@@ -18,8 +18,8 @@ function isSameYear(at: number, now: number): boolean {
   return new Date(at).getFullYear() === new Date(now).getFullYear();
 }
 
-export function isValidDate(at: number): boolean {
-  return !Number.isNaN(new Date(at).getTime());
+export function isDate(at: number | null): at is number {
+  return at !== null && !Number.isNaN(new Date(at).getTime());
 }
 
 export function dateLabel(at: number, now: number): string {
@@ -32,11 +32,11 @@ export function ageLabel(savedAt: number, now: number): string {
   const sameYear = isSameYear(savedAt, now);
   const days = daysBetween(savedAt, now);
 
-  if (sameYear && days < 1) {
+  if (sameYear && days === 0) {
     return "today";
   }
 
-  if (sameYear && days < WEEK_DAYS) {
+  if (sameYear && days > 0 && days < WEEK_DAYS) {
     return `${days}d ago`;
   }
 

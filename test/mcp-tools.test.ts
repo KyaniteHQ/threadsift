@@ -129,7 +129,12 @@ describe("an agent searches and reads Items through /mcp with the same answers a
 
   it("refuses a malformed cursor, an unknown filter value and a bad link as the HTTP API does", async () => {
     await Promise.all(
-      [{ cursor: "nope" }, { source: "fax" }, { url: "not a link" }].map(async (args) => {
+      [
+        { cursor: "nope" },
+        { cursor: "oldest.1000.5" },
+        { source: "fax" },
+        { url: "not a link" },
+      ].map(async (args) => {
         const refused = await instance.send(
           "GET",
           "/api/items?" + new URLSearchParams(Object.entries(args)).toString(),

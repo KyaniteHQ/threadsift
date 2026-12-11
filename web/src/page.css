@@ -24,10 +24,6 @@ fieldset.fl-rows,
 fieldset.fl-g {
   margin: 0;
   min-inline-size: 0;
-}
-
-fieldset.fl-rows,
-fieldset.fl-g {
   padding: 0;
   border: 0;
 }

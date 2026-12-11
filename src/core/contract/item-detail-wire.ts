@@ -22,7 +22,6 @@ const RepositorySchema = z.object({
 export const ItemDetailSchema = withShownStatus(
   ItemBaseSchema.extend({
     xAttribution: XAttributionSchema.nullish(),
-    postedAt: z.number().int().nullable(),
     postText: z.string().nullable(),
     digest: ReaderDigestSchema.nullable(),
     repository: RepositorySchema.nullable(),

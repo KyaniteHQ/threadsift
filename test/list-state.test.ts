@@ -108,8 +108,20 @@ const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
 
 const moreOf = (list: Readonly<ListState>) => readyOf(list).more;
 
+const OLDEST: ListQuery = { ...NO_SEARCH, sort: "saved-oldest" };
+
+const POSTED: ListQuery = { ...NO_SEARCH, sort: "posted-newest" };
+
+const postedOf = (id: number, savedAt: number, postedAt: number | null): Item => ({
+  ...itemOf(id, savedAt),
+  postedAt,
+});
+
 const placing = (list: Ready, item: Item): ListState =>
   withRead(withKnown(list, item), { ...item, title: "Item, renamed" });
+
+const moving = (list: Ready, item: Item): ListState =>
+  withRead(withKnown(list, item), { ...item, source: "x" });
 
 const renaming = (list: Ready): ListState => withRead(list, { ...FIVE, title: "Item 5, renamed" });
 
@@ -118,6 +130,13 @@ const page = (items: ReadonlyArray<Item>, next: string | null) => ({ items, next
 describe("a changed Item that the list holds only apart is placed by its saved date and id", () => {
   it("puts it between the rows it sorts between", () => {
     assert.deepEqual(idsOf(placing(ready([FIVE, FOUR], null), itemOf(9, 450))), [5, 9, 4]);
+    assert.deepEqual(idsOf(placing(ready([FOUR, FIVE], null, OLDEST), itemOf(9, 450))), [4, 9, 5]);
+
+    const dated = ready([postedOf(1, 100, 900), postedOf(2, 900, 500)], null, POSTED);
+
+    assert.deepEqual(idsOf(placing(dated, postedOf(3, 50, 700))), [1, 3, 2]);
+    assert.deepEqual(idsOf(placing(dated, postedOf(4, 999, null))), [1, 2, 4]);
+    assert.deepEqual(idsOf(placing(dated, postedOf(5, 10, 0))), [1, 2, 5]);
   });
 
   it("puts it before a row saved in the same millisecond when its id is higher", () => {
@@ -134,6 +153,15 @@ describe("a changed Item that the list holds only apart is placed by its saved d
 
   it("leaves an Item older than the last row out when a page that holds it is not read yet", () => {
     assert.deepEqual(idsOf(placing(ready([FIVE, FOUR], "400.4"), itemOf(1, 100))), [5, 4]);
+    assert.deepEqual(
+      idsOf(placing(ready([FOUR, FIVE], "oldest.500.5", OLDEST), itemOf(9, 900))),
+      [4, 5],
+    );
+
+    const dated = ready([postedOf(1, 100, 900), postedOf(2, 900, 500)], "posted.500.2", POSTED);
+
+    assert.deepEqual(idsOf(placing(dated, postedOf(3, 50, 100))), [1, 2]);
+    assert.deepEqual(idsOf(placing(dated, postedOf(4, 999, null))), [1, 2]);
   });
 
   it("still places an Item newer than the last row when a page follows", () => {
@@ -159,13 +187,13 @@ describe("a changed Item keeps the rows and the counts true", () => {
   });
 
   it("leaves the counts of a filtered list to the next read, because the server counts them", () => {
-    const list = renaming(ready([FIVE, FOUR], null, SEARCH_A));
+    const list = withRead(ready([FIVE, FOUR], null, SEARCH_A), { ...FIVE, source: "x" });
 
     assert.deepEqual(readyOf(list).counts, COUNTS);
   });
 
   it("keeps an Item outside a filtered result out of its rows", () => {
-    const list = placing(ready([FIVE, FOUR], null, SEARCH_A), itemOf(9, 450));
+    const list = moving(ready([FIVE, FOUR], null, SEARCH_A), itemOf(9, 450));
 
     assert.deepEqual(idsOf(list), [5, 4]);
     assert.deepEqual(readyOf(list).counts, COUNTS);

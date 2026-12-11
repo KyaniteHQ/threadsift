@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
+import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
 import type { Attention } from "./ItemRow.tsx";
@@ -55,6 +56,7 @@ function useOpenItem(list: ListState, query: string, { openId }: Route) {
 function useSaveAndShow(
   save: (target: SaveTarget) => Promise<SaveResult>,
   pane: RefObject<HTMLElement | null>,
+  sort: ItemSort,
 ) {
   return useCallback(
     async (target: SaveTarget): Promise<SaveOutcome> => {
@@ -62,7 +64,7 @@ function useSaveAndShow(
 
       if (result.kind !== "saved") return { kind: "notice", notice: result.kind };
 
-      if (!result.known && pane.current !== null) {
+      if (!result.known && sort === "saved-newest" && pane.current !== null) {
         scrollToTop(pane.current);
       }
 
@@ -73,7 +75,7 @@ function useSaveAndShow(
         refreshed: result.refreshed,
       };
     },
-    [pane, save],
+    [pane, save, sort],
   );
 }
 
@@ -115,6 +117,7 @@ export function useListActions(
     retry: () => void;
     know: (item: Readonly<Item>) => void;
     query: string;
+    filters: Readonly<{ sort: ItemSort }>;
   }>,
   pane: RefObject<HTMLElement | null>,
   route: Route,
@@ -123,7 +126,7 @@ export function useListActions(
   const { lookupFailed, lookAgain } = useLookup(list, route, actions.know);
 
   const { queue, retryItem } = usePasteQueue();
-  const saveAndShow = useSaveAndShow(actions.save, pane);
+  const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort);
 
   const tryAgain = useCallback(
     (item: Item) => {

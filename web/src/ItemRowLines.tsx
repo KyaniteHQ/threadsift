@@ -3,7 +3,7 @@ import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { Icon } from "./Icon.tsx";
 import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
-import { isValidDate } from "./saved-label.ts";
+import { isDate } from "./saved-label.ts";
 import { PostedTime, SavedTime } from "./SavedTime.tsx";
 import { Tags } from "./Tags.tsx";
 import { processingTitle, readingProgressName, readingTimeLabel, starsLabel } from "./text.ts";
@@ -21,7 +21,7 @@ function Name({ text }: Readonly<{ text: string }>) {
 function RowDate({ item, sort, now }: Readonly<{ item: ListItem; sort: ItemSort; now: number }>) {
   const { postedAt } = item;
 
-  return sort === "posted-newest" && postedAt !== null && isValidDate(postedAt) ? (
+  return sort === "posted-newest" && isDate(postedAt) ? (
     <PostedTime postedAt={postedAt} now={now} />
   ) : (
     <SavedTime savedAt={item.savedAt} now={now} />

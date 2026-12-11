@@ -22,6 +22,7 @@ const ITEM_IDENTITY = {
   normalizedUrl: items.normalizedUrl,
   originalUrl: items.originalUrl,
   savedAt: items.savedAt,
+  postedAt: items.postedAt,
   title: items.title,
   author: items.author,
   community: items.community,
@@ -41,7 +42,6 @@ export const DETAIL_COLUMNS = {
   ...ITEM_IDENTITY,
   postText: items.postText,
   postTextKey: items.postTextKey,
-  postedAt: items.postedAt,
   ...ITEM_FETCHED,
 };
 
@@ -91,7 +91,7 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
     case "posted-newest":
       return cursor.postedAt === null
         ? sql`${items.postedAt} is null and ${items.id} < ${cursor.id}`
-        : sql`((${items.postedAt}, ${items.id}) < (${cursor.postedAt}, ${cursor.id}) or ${items.postedAt} is null)`;
+        : sql`(${items.postedAt}, ${items.id}) < (${cursor.postedAt}, ${cursor.id})`;
     default: {
       const exhaustive: never = cursor;
 
@@ -100,13 +100,17 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
   }
 }
 
-function pageQuery(db: Database, filters: Readonly<ItemScope>, place: Readonly<ItemPlace>) {
-  const { sort, cursor } = place;
-
+function pageQuery(
+  db: Database,
+  filters: Readonly<ItemScope>,
+  sort: ItemSort,
+  position?: SQL,
+  limit = PAGE_SIZE + 1,
+) {
   return selectItems(db, { ...LISTED_COLUMNS, ...LIST_CARD_COLUMNS })
-    .where(and(itemConditions(filters), cursor === null ? undefined : afterCursor(cursor)))
+    .where(and(itemConditions(filters), position))
     .orderBy(...ORDER[sort])
-    .limit(PAGE_SIZE + 1);
+    .limit(limit);
 }
 
 type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
@@ -124,28 +128,41 @@ function itemPage(rows: ReadonlyArray<PageRow>, sort: ItemSort) {
   return { items: page.items.map(withExcerpt), next: page.next };
 }
 
-export interface ItemPlace {
-  readonly sort: ItemSort;
-  readonly cursor: ItemCursor | null;
+async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
+  const dated = await pageQuery(db, filters, cursor.sort, afterCursor(cursor));
+
+  if (cursor.sort !== "posted-newest" || cursor.postedAt === null || dated.length > PAGE_SIZE) {
+    return dated;
+  }
+
+  const undated = await pageQuery(
+    db,
+    filters,
+    cursor.sort,
+    sql`${items.postedAt} is null`,
+    PAGE_SIZE + 1 - dated.length,
+  );
+
+  return [...dated, ...undated];
 }
+
+export type ItemPlace = ItemCursor | { readonly sort: ItemSort };
 
 export async function listItems(
   db: Database,
   filters: Readonly<ItemFilters>,
   place: Readonly<ItemPlace>,
 ) {
-  const { sort, cursor } = place;
+  const { sort } = place;
+  const cursor = "id" in place ? place : null;
   const scope = await listScope(db, filters, { withCounts: cursor === null });
 
   if (cursor !== null) {
-    return {
-      ...itemPage(await pageQuery(db, scope, place), sort),
-      counts: null,
-    };
+    return { ...itemPage(await rowsAfter(db, scope, cursor), sort), counts: null };
   }
 
   const [rows, ...counted] = await db.batch([
-    pageQuery(db, scope, place),
+    pageQuery(db, scope, sort),
     ...countQueries(db, scope),
   ]);
 

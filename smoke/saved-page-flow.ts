@@ -49,7 +49,7 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
 
   await pasteLink(page, open.link);
   await expect(title).toHaveText(open.title);
-  await expect(clear).toBeEnabled();
+  await expect(clear).toBeVisible();
 
   await clear.click();
   await expect(title).toHaveText(open.title);

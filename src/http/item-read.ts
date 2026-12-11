@@ -16,12 +16,13 @@ export function withCounts<Shown extends object, Counts>(
 }
 
 export async function readItemPage(ports: Ports, query: Readonly<z.infer<typeof ItemQuerySchema>>) {
-  const { cursor = null, sort = DEFAULT_SORT, ...typed } = query;
+  const { cursor, sort = DEFAULT_SORT, ...typed } = query;
 
-  const { items, next, counts } = await listItems(ports.db, await itemFilters(ports.db, typed), {
-    sort,
-    cursor,
-  });
+  const { items, next, counts } = await listItems(
+    ports.db,
+    await itemFilters(ports.db, typed),
+    cursor ?? { sort },
+  );
 
   const shown = { items: items.map((row) => itemView(row, ports.config.demoMode)), next };
 

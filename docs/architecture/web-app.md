@@ -96,7 +96,7 @@ for (const style of ["library", "broadsheet", "workbench"])
 - The saved pane widths stay out of the settings object, because they are no Look setting and Reset look leaves them.
 - `--rail-w` and `--list-w` are registered with `@property`, because unregistered, `getComputedStyle` returns the text of the clamp and the script would read no width.
 - The maximums stay fixed at every window width, because the Source rows and a list row gain nothing from more room, so a wider window gives the extra to the Reader.
-- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers no button, link, input or picture (Chromium 156, 1080px and 1180px, 2026-12-11).
+- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers none of the 54 visible buttons, links, inputs, selects and pictures of the List (Chromium 156, 1080px and 1180px wide, 2026-12-11). A Playwright script on the made-up library of `tools/readme-images/seeded.ts` read the boxes of both `hr.split` handles and of every visible `button`, `a[href]`, `input`, `select`, `textarea` and `img`, and found no overlap.
 - The app sets no `dir="rtl"`, so the maths measures every width from the left. A right-to-left layout needs the handles' direction mirrored.
 
 ## Screen chunks
@@ -129,7 +129,8 @@ An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the me
 
 ### Pages and the cursor
 
-- The cursor stays valid between reads because an Item id is never reused, `saved_at` is written once at insert, and a Restore keeps both. A change to either rule breaks every open cursor.
+- A saved-order cursor stays valid between reads because an Item id is never reused, `saved_at` is written once at insert, and a Restore keeps both. A change to either rule breaks every open cursor.
+- A `posted-newest` cursor holds `posted_at`, which a refresh settles again and the X check can clear. An Item whose posted date changes between two page reads can come on two pages or on none. `joined` in `web/src/list-reads.ts` drops the earlier row of an Item that a later page repeats, and a reload reads again up to the loaded edge in the active order, so an Item a page skipped shows after the next read.
 - The counts run only in a read with no cursor, because each one scans the whole `items` table.
 
 ## Reader
@@ -167,7 +168,7 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 ### Comments
 
 - Replies nest as lists inside their parent's list item (the WAI nested-list pattern), because the section is read top to bottom and holds links and buttons. The ARIA `tree` role is for a widget with arrow-key selection.
-- On a phone the Reader bar first narrows the gap between its actions, because six 44px controls need it below 332px. It then shows the Comments count without icon or side padding, because a Kept count can reach 2,000 and `1,000` needs 35px at the default size, which only the 44px control without padding holds at 320px.
+- On a phone the Reader bar holds at most five 44px controls: Back, Comments, Look settings, Open on the Source and Delete. Below 295px it first narrows the gap between them, and below 283px it shows the Comments count without icon or side padding, because a Kept count can reach 2,000 and `1,000` needs 35px at the default size. A Playwright script narrowed a 360px viewport one pixel at a time on an Item with 5 of 64 Kept comments and read the classes of `.rd-bar` (Chromium 156, 2026-12-11).
 
 ## Live regions
 

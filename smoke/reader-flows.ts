@@ -162,6 +162,11 @@ export async function retryStaleReader(page: Page): Promise<void> {
 
   await expect(retry).toBeVisible();
 
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(retry).toBeVisible();
+
   const before = reads.length;
 
   await retry.click();

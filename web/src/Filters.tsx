@@ -9,7 +9,7 @@ import { chosenCount } from "./filters.ts";
 import type { Choice, Filters } from "./filters.ts";
 import { Icon } from "./Icon.tsx";
 import {
-  ALL_NAMED,
+  ALL_SOURCES,
   CLEAR_FILTERS,
   FILTERS_BUTTON,
   FILTERS_BUTTON_ACTIVE,
@@ -49,7 +49,7 @@ function SourceFacet({
       chosen={chosen}
       segments={withAll(
         counts.map(({ key, count }) => ({ key, label: SOURCE_LABELS[key], count })),
-        ALL_NAMED.source,
+        ALL_SOURCES,
       )}
       pick={pick}
     />

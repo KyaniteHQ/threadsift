@@ -74,6 +74,7 @@ export function watchRailFloor(
 
   if (side !== null) {
     content.observe(side, { subtree: true, childList: true, characterData: true });
+    looks.observe(side, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
     room.observe(side);
   }
 

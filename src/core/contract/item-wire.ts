@@ -33,6 +33,13 @@ export const ItemBaseSchema = z.object({
   normalizedUrl: HttpUrlSchema,
   originalUrl: HttpUrlSchema,
   savedAt: z.number().int(),
+  postedAt: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      "When the post, comment or article was published, in milliseconds since 1970, or null when the source gave no date. A date before 1970 is negative.",
+    ),
   title: z.string().nullable(),
   digestTitle: z.string().nullable(),
   digestTopic: z.string().nullable(),
@@ -72,13 +79,6 @@ export const ListItemSchema = withShownStatus(
     articleWords: ArticleWordsSchema.nullable().describe(
       "Word count of the saved Article text, or null when unavailable.",
     ),
-    postedAt: z
-      .number()
-      .int()
-      .nullable()
-      .describe(
-        "List only. When the post, comment or article was published, in milliseconds since 1970, or null when the source gave no date. A date before 1970 is negative.",
-      ),
     language: z.string().nullable(),
     description: z.string().nullable(),
     excerpt: z.string().nullable(),

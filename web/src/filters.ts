@@ -96,5 +96,5 @@ export function useFilters() {
     setFilters((now) => ({ ...NO_FILTERS, q: now.q }));
   }, []);
 
-  return { filters, searchText, query: queryOf(filters), choose, search, clear, clearChosen };
+  return { filters, searchText, choose, search, clear, clearChosen };
 }
