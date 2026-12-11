@@ -1,3 +1,4 @@
+import { DEFAULT_SORT } from "../../src/core/contract/item-contract.ts";
 import type { LookSettings } from "../../src/core/contract/look-contract.ts";
 
 const FONTS = [
@@ -86,7 +87,7 @@ export const SORT = setting({
   attribute: "data-sort",
   kind: "select",
   look: false,
-  default: "saved-newest",
+  default: DEFAULT_SORT,
   options: [
     { id: "saved-newest", label: "Newest saved" },
     { id: "saved-oldest", label: "Oldest saved" },

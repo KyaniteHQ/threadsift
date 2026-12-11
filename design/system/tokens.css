@@ -32,13 +32,13 @@
    from the data-tag of a tag or of a List row's Topic tile), --progress
    (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
    --kept (the ratio the kept strip's count reads, shown over total, 0 to 1,
-   inline style on .it-share and .rd-share), --fade-to (the colour a sideways-scrolling box fades into,
-   set on its wrapper), --pop-room (the height a Highlight popover may
-   take, set on .hl-pop by script), --pop-end (the masthead Look
-   popover's end offset), --pop-shift (a panel popover's shift to the right),
-   --pop-fit (the height below its anchor), --pop-least (the height it needs)
-   and --pop-row (its scroll area's least height), set on .st-pop by script,
-   and, on a List pane's resize handle (.split),
+   inline style on .it-share and .rd-share), --fade-to (the colour a
+   sideways-scrolling box fades into, set on its wrapper), --pop-room (the
+   height a Highlight popover may take, set on .hl-pop by script), --pop-end
+   (the masthead Look popover's end offset), --pop-shift (a panel popover's
+   shift to the right), --pop-fit (the height below its anchor), --pop-least
+   (the height it needs) and --pop-row (its scroll area's least height), set
+   on .st-pop by script, and, on a List pane's resize handle (.split),
    --split-back and --split-ahead (how far its hit area reaches back over the pane
    before the divider and ahead over the pane after it), --split-x (where the divider
    sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
@@ -170,8 +170,7 @@
   --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
   --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
-  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --rail-seg-bg: var(--surface); --seg-pull: calc(var(--hw-plain) - var(--hw));
-  --seg-on: var(--acc); --seg-on-fg: var(--on-acc); --seg-on-press: var(--acc); --seg-on-ring: inset 0 0 0 1px var(--on-acc);
+  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
   --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
 }
 
