@@ -4,7 +4,7 @@ import { provided } from "./provided.ts";
 import type { SignedInState } from "./screens.ts";
 import type { Look } from "./use-root.ts";
 
-export type Place = "library" | "index" | "highlights" | "proposals" | "log";
+export type Place = "library" | "today" | "index" | "highlights" | "proposals" | "log";
 
 export interface Shell {
   readonly look: Look;

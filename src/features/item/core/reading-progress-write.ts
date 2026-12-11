@@ -4,7 +4,8 @@ import type { ReadingProgressRequest } from "../../../core/contract/reading-prog
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { databaseIdentity, githubRepos, items, threads } from "../../../core/kernel/schema.ts";
+import { databaseIdentity, items } from "../../../core/kernel/schema.ts";
+import { STORES_CONTENT } from "../../../core/kernel/stores-content.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
 
@@ -17,8 +18,6 @@ export type ReadingProgressWrite =
 function measuredHere({ database, revision }: Readonly<ReadingProgressRequest>) {
   return sql`${items.generation} = ${revision} and exists (select 1 from ${databaseIdentity} where ${databaseIdentity.value} = ${database})`;
 }
-
-const STORES_CONTENT = sql`(${items.postText} is not null or ${items.postTextKey} is not null or exists (select 1 from ${threads} where ${threads.itemId} = ${items.id}) or exists (select 1 from ${githubRepos} where ${githubRepos.itemId} = ${items.id}))`;
 
 export async function setReadingProgress(
   db: Database,

@@ -162,6 +162,10 @@ _Avoid_: Thread (alone, it also means the replies), self-replies, author chain
 The posts an X post quotes: the post it quotes, the post that one quotes, and so on, 5 at most. The Reader shows each as part of the post text under the post that quotes it, with its author, time and link, once it is checked against X (a Paste's own text is not checked); a quoted post that fails the check, with the ones after it, and a quoted post that X shows but the read did not return, are replaced by a line that says quoted posts were not saved.
 _Avoid_: Quote thread, quoted tweet, embed
 
+**Today page**:
+The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. The older Item was saved before that day, has fetched content (a Link-only Item is never picked) and has no Reading progress or less than 100 percent. It is not the older Item of the previous UTC day. The Instance keeps the day's pick, so a reload and a second browser show the same Item.
+_Avoid_: Daily digest, Inbox, Feed
+
 **Reading progress**:
 How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion

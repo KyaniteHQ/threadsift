@@ -11,6 +11,7 @@ import {
   PROPOSALS_PATH,
   RESET_PATH,
   SETTINGS_PATH,
+  TODAY_PATH,
 } from "./routing.ts";
 import type { View } from "./session-state.ts";
 import { BOT_SETUP_NAME } from "./text.ts";
@@ -26,6 +27,7 @@ const TITLES = {
   index: "Index, Threadsift",
   log: "Log, Threadsift",
   proposals: "Proposals, Threadsift",
+  today: "Today, Threadsift",
   topic: "Topic, Threadsift",
   library: "Threadsift",
   loading: "Threadsift",
@@ -46,6 +48,7 @@ export type ScreenState =
   | Named<"index">
   | Named<"log">
   | Named<"proposals">
+  | Named<"today">
   | Named<"library">
   | { readonly name: "setup"; readonly problem: SetupCodeProblem | null }
   | { readonly name: "topic"; readonly key: string };
@@ -60,6 +63,7 @@ const SIGNED_IN_SCREENS = [
   "index",
   "log",
   "proposals",
+  "today",
   "library",
   "topic",
 ] as const;
@@ -87,6 +91,8 @@ function signedInScreen(path: string): ScreenState {
   if (path === LOG_PATH) return { name: "log" };
 
   if (path === PROPOSALS_PATH) return { name: "proposals" };
+
+  if (path === TODAY_PATH) return { name: "today" };
 
   const key = topicKeyOf(path);
 

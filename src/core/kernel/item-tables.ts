@@ -65,6 +65,7 @@ export const items = sqliteTable(
     digestFailure: digestFailureColumn("digest_failure"),
     legacyReadState: text("read_state").notNull().default("unread"),
     readingProgress: readingProgressColumn("reading_progress"),
+    resurfacedOn: integer("resurfaced_on"),
     reason: text("reason", { enum: FAILURE_REASONS }),
     fetch: text("fetch_result", { enum: FETCH_RESULTS }),
     xNote: text("x_note", { enum: X_READ_NOTES }),
@@ -80,6 +81,9 @@ export const items = sqliteTable(
     uniqueIndex("items_id_source").on(table.id, table.source),
     index("items_saved_at_id").on(table.savedAt, table.id),
     index("items_posted_at_id").on(table.postedAt, table.id),
+    index("items_resurfaced_on")
+      .on(table.resurfacedOn, table.savedAt, table.id)
+      .where(sql`${table.resurfacedOn} is not null`),
     index("items_topic").on(table.topicId),
     index("items_post_text_key").on(table.postTextKey),
   ],

@@ -412,6 +412,27 @@ Each choice below weighed its cost.
 - **Only the percent is shared.** A second browser shows the line and opens the Item at the top. Restoring a second browser to the percent would be an estimate: the fonts, the folds and the lazily loaded comments change the height that the percent was measured on, and the tab's place already restores to the passage by its text.
 - **The server keeps no write order.** Two requests of one Item that overtake each other on the network could leave the older value, and an order column would need a second column in the Export and the Restore. The sender keeps one write in flight instead.
 
+## Resurfacing
+
+Each choice below weighed its cost.
+
+- **The pick is a column of `items`, `resurfaced_on`: the start of the UTC day on which the Item was picked, in milliseconds.** A pick has to survive a reload, a second browser and a retry, and the next days read it back as "shown yesterday". A table of picks would hold the same two facts plus a join, a registry entry and an Export file. The column keeps only an Item's latest pick, so "shown longest ago" is exact and the history is not kept.
+- **One statement records the pick, and it holds only while no Item has the day.** SQLite runs a statement as one unit on node:sqlite and on D1, so two first reads of a day cannot record two picks. The read that loses finds the winner's row and shows it. No lock and no retry loop are needed.
+- **A pick that is deleted is replaced on the next read, and a pick that the owner reads to 100 stays for the day.** The page already showed the pick to the owner, so reading it must not pull it away. A deleted Item leaves nothing to show.
+- **Eligibility is Reading progress alone, and the Item must hold content.** Reading progress is where the owner stopped (see Reading progress above), so an Item read to the end and scrolled back to the top is eligible again. That is the cost of having no done signal in the product. Only an Item with content can hold a percent, so a Link-only Item could never leave the rotation by being read.
+- **The pick is two subqueries joined by `coalesce`, not one `ORDER BY resurfaced_on, saved_at, id`.** The Items never shown come first by oldest saved, and then the Items shown longest ago. The single `ORDER BY` gives the same rule, but SQLite then sorts every older Item to find one.
+- **`items_resurfaced_on` is a partial index on the picked Items.** It holds one new row a day at most, and it serves the lookup of the day's pick, the guard and the order of the shown Items. The never-shown query reads `items_saved_at_id` in order and stops at its first eligible row. A full index on `resurfaced_on` would hold every Item, and after an `ANALYZE` SQLite scans it, because nearly every value is NULL. A partial index keeps its plan after an `ANALYZE` too.
+- **The MCP server has no tool for the page.** Its tools carry the `read` scope and `readOnlyHint`, and a read of the Today page writes the day's pick and answers only the owner's session, as `GET /api/today` documents. An agent reads the newest saved Items with `search`.
+- **The day is read at each request.** A list read that starts before 00:00 UTC and pages after it ends at the day's edge, and the next read shows the new day.
+
+Measured on 2026-12-11 on the container target's SQLite (Node 26.13.1) with a script that the repository does not keep. It migrated a new database, inserted 100,000 Items (two thirds with text, one in seven at 100 percent, one in five at 30 percent), and called `readToday` for 6 successive UTC days, then 5 more times for the last day.
+
+| Variant | First read of a day | Repeat read of the day |
+|---|---|---|
+| Partial index | 3.7 to 11.4 ms | 0.6 to 0.9 ms |
+| Partial index after `ANALYZE` | 3.3 to 5.7 ms | 0.5 to 0.6 ms |
+| No index | 44.2 to 54.0 ms | 14.2 to 22.7 ms |
+
 ## Reading place at a close
 
 Measured on 2026-11-27 on the container target, on an image built from commit `d6543208`, in Chromium 156.0.8078.4, with a Playwright script that the repository does not keep. The window was 390 px wide, so the Reader was the page Reader and the slot was as tall as the window. The script saved one synthetic Item of 90 blocks, scrolled the Reader slot by wheel to `scrollTop` 4000, closed the Reader and reopened the Item from the place saved at the close. The place saved while reading was block 25, fraction 0.898, and restored 4000 in every run. The pane Reader, the Sheet, Firefox and WebKit were not measured.

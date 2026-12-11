@@ -15,6 +15,13 @@
       "when": 1797010075549,
       "tag": "0001_posted_at_index_and_item_note_format",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797016778738,
+      "tag": "0002_resurfaced_on",
+      "breakpoints": true
     }
   ]
 }
