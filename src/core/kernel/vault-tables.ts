@@ -25,6 +25,7 @@ export const vaultSettings = sqliteTable(
     rateFailures: integer("rate_failures").notNull().default(0),
     scanPending: integer("scan_pending", { mode: "boolean" }).notNull().default(true),
     wikiPending: integer("wiki_pending", { mode: "boolean" }).notNull().default(true),
+    itemNoteFormat: integer("item_note_format").notNull().default(0),
   },
   (table) => [
     check("vault_settings_one_row", sql`${table.id} = 1`),

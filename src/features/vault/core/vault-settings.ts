@@ -19,6 +19,7 @@ import {
   vaultDestination,
   vaultSettings,
 } from "../../../core/kernel/vault-tables.ts";
+import { ITEM_NOTE_FORMAT } from "../../item/core/item-note.ts";
 import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
 import { VAULT_CLOCK, vaultFolderIdleAt, vaultIdleAt } from "./vault-state.ts";
@@ -102,7 +103,7 @@ export async function saveVaultSettings(ports: VaultPorts, input: Readonly<Vault
   const { db } = ports;
   const target = await settingRow(ports, input);
   if ("kind" in target) return target;
-  const row = { ...target, id: 1, wikiPending: false };
+  const row = { ...target, id: 1, wikiPending: false, itemNoteFormat: ITEM_NOTE_FORMAT };
   const idle = target.mode === "folder" ? vaultIdleAt(VAULT_CLOCK) : folderIdle;
   const changed = sql`exists (select 1 from ${vaultSettings}
     where ${vaultSettings.mode} <> ${row.mode}
