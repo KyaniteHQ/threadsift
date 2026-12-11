@@ -9,7 +9,7 @@ export async function produce(
   out: string,
   held: Resources,
 ): Promise<void> {
-  const { rig } = held.own(await launchRig(scratch), (launched) => launched.close());
+  const { rig } = held.own(await launchRig(scratch), "browser", (launched) => launched.close());
   const { instance, ids } = await seeded(root, rig, held);
 
   await renderAll(rig, instance, ids, out);

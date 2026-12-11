@@ -12,6 +12,10 @@ import type { Resources } from "./resources.ts";
 
 const SESSION_WAIT_MS = 30_000;
 
+const REQUEST_MS = 30_000;
+
+const STOP_GRACE_MS = 3000;
+
 const SESSION_POLL_MS = 250;
 
 const STDERR_TAIL = 1500;
@@ -32,6 +36,7 @@ export interface Instance {
   readonly base: string;
   readonly send: (method: string, path: string, body?: Json) => Promise<Json>;
   readonly cookie: string;
+  readonly ownerKey: string;
 }
 
 interface Server {
@@ -66,6 +71,23 @@ function withoutSetupCode(text: string): string {
     .join("\n");
 }
 
+function serverEnv(where: {
+  readonly home: string;
+  readonly dataDir: string;
+  readonly port: number;
+  readonly code: string;
+}) {
+  return {
+    PATH: dirname(process.execPath),
+    HOME: where.home,
+    HOST: "127.0.0.1",
+    PORT: String(where.port),
+    DATA_DIR: where.dataDir,
+    SETUP_CODE: where.code,
+    THREADSIFT_SECRET_KEY: randomBytes(32).toString("hex"),
+  };
+}
+
 function spawnServer(root: string, scratch: string, port: number, code: string): Server {
   const dataDir = join(scratch, "data");
   const home = join(scratch, "home");
@@ -76,15 +98,7 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
   const child = spawn(process.execPath, ["src/targets/node/index.ts"], {
     cwd: root,
     stdio: ["ignore", "ignore", "pipe"],
-    env: {
-      PATH: dirname(process.execPath),
-      HOME: home,
-      HOST: "127.0.0.1",
-      PORT: String(port),
-      DATA_DIR: dataDir,
-      SETUP_CODE: code,
-      THREADSIFT_SECRET_KEY: randomBytes(32).toString("hex"),
-    },
+    env: serverEnv({ home, dataDir, port, code }),
   });
 
   let stderr = "";
@@ -106,18 +120,32 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
         ? null
         : `Exit ${String(child.exitCode ?? child.signalCode)}. ${withoutSetupCode(stderr)}`,
     stop: async () => {
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
-      await done;
+      if (child.exitCode !== null || child.signalCode !== null) return;
+
+      child.kill("SIGTERM");
+
+      const forced = setTimeout(() => {
+        child.kill("SIGKILL");
+      }, STOP_GRACE_MS);
+
+      try {
+        await done;
+      } finally {
+        clearTimeout(forced);
+      }
     },
   };
 }
 
-async function ownerCookie(base: string, code: string): Promise<string> {
+async function signIn(
+  base: string,
+  code: string,
+): Promise<{ readonly cookie: string; readonly ownerKey: string }> {
   const setup = await fetch(`${base}/api/setup`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
     body: JSON.stringify({ code }),
-    signal: AbortSignal.timeout(SESSION_WAIT_MS),
+    signal: AbortSignal.timeout(REQUEST_MS),
   });
 
   if (setup.status !== 200) throw new Error(`Setup answered ${String(setup.status)}.`);
@@ -127,7 +155,7 @@ async function ownerCookie(base: string, code: string): Promise<string> {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
     body: JSON.stringify({ key: ownerKey }),
-    signal: AbortSignal.timeout(SESSION_WAIT_MS),
+    signal: AbortSignal.timeout(REQUEST_MS),
   });
   const [first] = activated.headers.getSetCookie();
 
@@ -135,7 +163,7 @@ async function ownerCookie(base: string, code: string): Promise<string> {
     throw new Error(`Activation answered ${String(activated.status)} without a usable session.`);
   }
 
-  return first.split(";")[0] ?? "";
+  return { cookie: first.split(";")[0] ?? "", ownerKey };
 }
 
 async function call(
@@ -148,6 +176,7 @@ async function call(
   const init: RequestInit = {
     method,
     headers: { cookie, "content-type": "application/json", origin: base },
+    signal: AbortSignal.timeout(REQUEST_MS),
   };
 
   if (body !== undefined) init.body = JSON.stringify(body);
@@ -171,7 +200,9 @@ export async function startNewInstance(
   const code = randomBytes(16).toString("hex");
   const port = await freePort();
   const base = `http://127.0.0.1:${String(port)}`;
-  const server = held.own(spawnServer(root, scratch, port, code), (running) => running.stop());
+  const server = held.own(spawnServer(root, scratch, port, code), "Instance", (running) =>
+    running.stop(),
+  );
 
   await waitForSession(base, server, Date.now() + SESSION_WAIT_MS);
 
@@ -184,7 +215,12 @@ export async function startInstance(
   held: Resources,
 ): Promise<Instance> {
   const { base, code } = await startNewInstance(root, scratch, held);
-  const cookie = await ownerCookie(base, code);
+  const { cookie, ownerKey } = await signIn(base, code);
 
-  return { base, cookie, send: (method, path, body) => call(base, cookie, method, path, body) };
+  return {
+    base,
+    cookie,
+    ownerKey,
+    send: (method, path, body) => call(base, cookie, method, path, body),
+  };
 }

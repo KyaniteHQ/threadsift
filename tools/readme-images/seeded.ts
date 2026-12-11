@@ -1,7 +1,9 @@
+import { withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { keepHighlights } from "./capture.ts";
 import { startInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
 import type { Resources } from "./resources.ts";
+import { launchRig } from "./rig.ts";
 import type { Rig } from "./rig.ts";
 import { seedLibrary } from "./seed.ts";
 import type { Ids } from "./seed.ts";
@@ -13,11 +15,25 @@ export interface Seeded {
 }
 
 export async function seeded(root: string, rig: Readonly<Rig>, held: Resources): Promise<Seeded> {
-  const provider = held.own(await startStubProvider(), (stub) => stub.stop());
+  const provider = held.own(await startStubProvider(), "stub Provider", (stub) => stub.stop());
   const instance = await startInstance(root, rig.scratch, held);
   const ids = await seedLibrary(rig, instance, provider);
 
   await keepHighlights(rig, instance, ids);
 
   return { instance, ids };
+}
+
+export async function seededInstance(
+  root: string,
+  scratch: string,
+  held: Resources,
+): Promise<Seeded> {
+  const launched = await launchRig(scratch);
+
+  return withCleanup(
+    { event: "rig-not-closed", fields: {} },
+    () => seeded(root, launched.rig, held),
+    () => launched.close(),
+  );
 }

@@ -1,13 +1,16 @@
 packages:
   - extension
+  - tools/ui-notes
 catalog:
   defuddle: 0.19.13
   zod: 4.6.7
 overrides:
   "@esbuild-kit/core-utils@3.3.2>esbuild": 0.28.2
 allowBuilds:
+  better-sqlite3: false
   esbuild: true
   workerd: true
 minimumReleaseAge: 4320
 saveExact: true
+projectScopedOptionalPeers: true
 verifyDepsBeforeRun: error
