@@ -87,16 +87,19 @@ export function until<Value, Done extends Value>(
   what: string,
   read: () => Value | Promise<Value>,
   isDone: (value: Value) => value is Done,
+  deadlineMs?: number,
 ): Promise<Done>;
 export function until<Value>(
   what: string,
   read: () => Value | Promise<Value>,
   isDone: (value: Value) => boolean,
+  deadlineMs?: number,
 ): Promise<Value>;
 export async function until<Value>(
   what: string,
   read: () => Value | Promise<Value>,
   isDone: (value: Value) => boolean,
+  deadlineMs = SETTLE_DEADLINE_MS,
 ): Promise<Value> {
   let over = false;
   let last: { readonly value: Value } | null = null;
@@ -110,7 +113,7 @@ export async function until<Value>(
     timer = setTimeout(() => {
       over = true;
       resolve(EXPIRED);
-    }, SETTLE_DEADLINE_MS);
+    }, deadlineMs);
   });
 
   try {

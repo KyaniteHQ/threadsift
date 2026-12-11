@@ -9,7 +9,7 @@ The workflows build, publish and check Threadsift, and one keeps a Cloudflare co
 - A push that reuses a matching pull request gate trusts that run's dependency audit and container smoke results, whatever the run's age. The next full gate checks current advisories and runs container smoke with the layers available then.
 - The `check` job's limit leaves room for setup and the steps before the core tests plus the test runner's 10-minute shard deadline, so a hung shard fails with its name instead of a cancelled job.
 - The core tests share the `check` job with the build, audit and design check. Container smoke finished last among the jobs that `gate` waits for in each of three hosted runs on 2026-11-21, so a separate core test job would not shorten the gate.
-- The `check` job profiles Worker startup as part of `ci:build`. The [startup measurements](decisions-and-evidence.md#worker-startup) explain the budget and why the check uses a local profile.
+- The `check` job times Worker startup as part of `ci:build`. The [startup measurements](decisions-and-evidence.md#worker-startup) explain the budget and what the check reads.
 
 The hosted runs on 2026-11-21 measured these wall times, in seconds. The core test task is part of `check`.
 

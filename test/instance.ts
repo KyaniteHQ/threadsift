@@ -234,11 +234,12 @@ export class Instance {
     return ownerKey;
   }
 
-  async settledItem(id: number) {
+  async settledItem(id: number, deadlineMs?: number) {
     const { item } = await until(
       `Item ${String(id)} has finished processing`,
       () => this.read("GET", `/api/items/${String(id)}/status`, ItemResponseSchema),
       ({ item: current }) => current.status !== "processing",
+      deadlineMs,
     );
 
     return item;
