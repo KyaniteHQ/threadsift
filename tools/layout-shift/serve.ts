@@ -5,7 +5,7 @@ import { SessionStateSchema } from "../../src/core/contract/access-wire.ts";
 import { startInstance, startNewInstance } from "../readme-images/instance.ts";
 import type { Instance } from "../readme-images/instance.ts";
 import type { Resources } from "../readme-images/resources.ts";
-import { buildApp, inScratch } from "../readme-images/scratch.ts";
+import { buildApp, inScratch, untilStopped } from "../readme-images/scratch.ts";
 import { seededInstance } from "../readme-images/seeded.ts";
 import type { BrowserInstance, Info } from "./info.ts";
 
@@ -60,8 +60,5 @@ await inScratch("threadsift-layout-shift-", async (scratch, held) => {
   });
   writeFileSync(infoFile, JSON.stringify(info), { flag: "wx", mode: 0o600 });
   process.stdout.write(`${info.base}\n`);
-  await new Promise<void>((stopped) => {
-    process.once("SIGINT", stopped);
-    process.once("SIGTERM", stopped);
-  });
+  await untilStopped();
 });

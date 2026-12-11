@@ -1,26 +1,30 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import { createServer } from "vite";
-import type { ProxyOptions, ViteDevServer } from "vite";
-import { z } from "zod";
+import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
-import { STOP_MS, bounded } from "./bounded.ts";
+import type { UiNotesConfig } from "../../web/src/ui-notes.tsx";
 import { NOTE_ADDRESS } from "./note-server.ts";
+import type { Stoppable } from "./stop-deadline.ts";
 
 export const APP_PORT = 5174;
 
-export const NOTES_PATH = "/__ui-notes";
+const NOTES_PATH = "/__ui-notes";
 
-const StatusSchema = z.object({ Self: z.object({ DNSName: z.string().min(1) }) });
+const ENTRY = "/src/ui-notes.tsx";
 
-export interface DevServer {
-  readonly stop: () => Promise<void>;
-}
+function uiNotesEntry(config: Readonly<UiNotesConfig>): Plugin {
+  const script = `import { mountUiNotes } from ${JSON.stringify(ENTRY)};
+mountUiNotes(${JSON.stringify(config).replaceAll("<", String.raw`\u003c`)});`;
 
-function tailnetHost(status: string): string {
-  return StatusSchema.parse(JSON.parse(status)).Self.DNSName.replace(/\.$/u, "");
+  return {
+    name: "ui-notes-entry",
+    apply: "serve",
+    transformIndexHtml: () => [
+      { tag: "script", attrs: { type: "module" }, children: script, injectTo: "body" },
+    ],
+  };
 }
 
 function instanceProxy(base: string, cookie: string): ProxyOptions {
@@ -53,20 +57,14 @@ async function withoutExitHook(create: () => Promise<ViteDevServer>): Promise<Vi
 export async function startDevServer(
   root: string,
   instance: { readonly base: string; readonly cookie: string },
-  closedIds: ReadonlyArray<string>,
-): Promise<DevServer> {
-  const allowedHost = tailnetHost(
-    execFileSync("tailscale", ["status", "--json"], { encoding: "utf8" }),
-  );
+  allowedHost: string,
+  closed: ReadonlyArray<string>,
+): Promise<Stoppable> {
   const server = await withoutExitHook(() =>
     createServer({
       configFile: join(root, "vite.config.ts"),
       root: join(root, "web"),
-      define: {
-        "import.meta.env.VITE_UI_NOTES_ENDPOINT": JSON.stringify(NOTES_PATH),
-        "import.meta.env.VITE_UI_NOTES_RUN": JSON.stringify(randomUUID()),
-        "import.meta.env.VITE_UI_NOTES_CLOSED": JSON.stringify(JSON.stringify(closedIds)),
-      },
+      plugins: [uiNotesEntry({ endpoint: NOTES_PATH, run: randomUUID(), closed })],
       server: {
         host: "127.0.0.1",
         port: APP_PORT,
@@ -92,5 +90,5 @@ export async function startDevServer(
 
   await server.listen();
 
-  return { stop: () => bounded(STOP_MS, () => server.close()) };
+  return { stop: () => server.close() };
 }

@@ -1,23 +1,38 @@
 import { execFile } from "node:child_process";
 
-const SHOW_MS = 30_000;
+import { z } from "zod";
 
-export interface ShownLink {
+import type { Stoppable } from "./stop-deadline.ts";
+
+const RUN_MS = 30_000;
+
+const StatusSchema = z.object({ Self: z.object({ DNSName: z.string().min(1) }) });
+
+export interface ShownLink extends Stoppable {
   readonly link: string;
-  readonly stop: () => Promise<void>;
 }
 
-function show(...args: ReadonlyArray<string>): Promise<string> {
+function run(command: string, args: ReadonlyArray<string>): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("show", args, { encoding: "utf8", timeout: SHOW_MS }, (error, stdout, stderr) => {
+    execFile(command, args, { encoding: "utf8", timeout: RUN_MS }, (error, stdout, stderr) => {
       if (error === null) resolve(stdout);
-      else reject(new Error(`show ${args.join(" ")} failed: ${stderr.trim()}`, { cause: error }));
+      else {
+        reject(
+          new Error(`${command} ${args.join(" ")} failed: ${stderr.trim()}`, { cause: error }),
+        );
+      }
     });
   });
 }
 
+export async function tailnetHost(): Promise<string> {
+  const status = await run("tailscale", ["status", "--json"]);
+
+  return StatusSchema.parse(JSON.parse(status)).Self.DNSName.replace(/\.$/u, "");
+}
+
 export async function showPort(port: number): Promise<ShownLink> {
-  const link = (await show(String(port))).trim().split("\n").at(-1) ?? "";
+  const link = (await run("show", [String(port)])).trim().split("\n").at(-1) ?? "";
   const url = URL.parse(link);
 
   if (url?.protocol !== "https:") throw new Error("show printed no https link.");
@@ -25,7 +40,7 @@ export async function showPort(port: number): Promise<ShownLink> {
   return {
     link,
     stop: async () => {
-      await show("--stop", url.port);
+      await run("show", ["--stop", url.port]);
     },
   };
 }

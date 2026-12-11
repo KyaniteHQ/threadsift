@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -62,6 +62,12 @@ export async function saveClosedIds(address: string): Promise<void> {
   const temporary = `${CLOSED_FILE}.${String(process.pid)}.tmp`;
 
   mkdirSync(dirname(CLOSED_FILE), { recursive: true, mode: 0o700 });
-  writeFileSync(temporary, `${JSON.stringify(merged)}\n`, { mode: 0o600 });
-  renameSync(temporary, CLOSED_FILE);
+
+  try {
+    writeFileSync(temporary, `${JSON.stringify(merged)}\n`, { mode: 0o600 });
+    renameSync(temporary, CLOSED_FILE);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
 }

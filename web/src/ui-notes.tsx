@@ -42,7 +42,13 @@ function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
   );
 }
 
-export function mountUiNotes(path: string, run: string, closed: string): void {
+export interface UiNotesConfig {
+  readonly endpoint: string;
+  readonly run: string;
+  readonly closed: ReadonlyArray<string>;
+}
+
+export function mountUiNotes({ endpoint, run, closed }: Readonly<UiNotesConfig>): void {
   uploadAgainOnNewRun(run, closed);
 
   const host = document.createElement("div");
@@ -50,7 +56,7 @@ export function mountUiNotes(path: string, run: string, closed: string): void {
   document.body.append(host);
   createRoot(host).render(
     <StrictMode>
-      <UiNotes endpoint={new URL(path, location.origin).href} />
+      <UiNotes endpoint={new URL(endpoint, location.origin).href} />
     </StrictMode>,
   );
 }

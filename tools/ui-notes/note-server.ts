@@ -4,16 +4,13 @@ import { startHttpServer } from "agentation-mcp";
 
 import { bestEffort, errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
 import { saveClosedIds } from "./closed-notes.ts";
+import type { Stoppable } from "./stop-deadline.ts";
 
-export const NOTE_PORT = 4747;
+const NOTE_PORT = 4747;
 
 export const NOTE_ADDRESS = `http://127.0.0.1:${String(NOTE_PORT)}`;
 
-export interface NoteServer {
-  readonly stop: () => Promise<void>;
-}
-
-export async function startNoteServer(): Promise<NoteServer> {
+export async function startNoteServer(): Promise<Stoppable> {
   process.env["AGENTATION_STORE"] = "memory";
 
   const server = startHttpServer(NOTE_PORT, undefined, { host: "127.0.0.1" });

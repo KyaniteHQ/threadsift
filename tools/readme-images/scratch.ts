@@ -8,6 +8,16 @@ import type { Resources } from "./resources.ts";
 
 const SIGNAL_EXITS = { SIGINT: 130, SIGTERM: 143 } as const;
 
+export function untilStopped(): Promise<void> {
+  return new Promise((stopped) => {
+    for (const signal of Object.keys(SIGNAL_EXITS)) {
+      process.once(signal, () => {
+        stopped();
+      });
+    }
+  });
+}
+
 export function buildApp(root: string): void {
   execFileSync("pnpm", ["run", "build"], {
     cwd: root,
