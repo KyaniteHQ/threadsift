@@ -51,6 +51,23 @@ The screenshots are not part of the gate. After a change to a screen, to the lib
 
 The image is not part of the gate. After a change to the List row, the icon, the wordmark or the library data, run `node tools/social-preview/build.ts`, look at the image, and commit it with the change. GitHub keeps its own copy and has no API that sets it, so upload the new image under **Social preview** in the repository's settings after the change lands.
 
+## UI notes
+
+UI notes let the owner click an element or drag over an area of a running copy of the app, write a note, and have an agent session read it through MCP ([UI notes](../agents/ui-notes.md) is the agent's procedure). The toolbar is the `agentation` package at 3.1.2 and the note server is `agentation-mcp` 1.3.2.
+
+Start it with `node tools/ui-notes/serve.ts` and stop it with SIGINT or SIGTERM. It builds the app, because the seed captures a screen with it, and starts the made-up library of the README screenshots on a new Instance with a stub Provider on the loopback interface. It then starts the note server and a Vite dev server, and prints the link. Each step of the stop waits at most 5 seconds.
+
+- **The link.** `show 5174`, the command of the owner's development server that publishes a local port as an https link on the owner's tailnet, makes it. The link opens signed in as the made-up library's owner on every tailnet device for 12 hours, without a login. The launcher stops the link when it stops.
+- **One origin.** The browser reaches everything through the dev server. It proxies `/api` and `/share` to the Instance with the owner's session cookie, and `/__ui-notes` to the note server without the `origin` header, because the note server refuses a browser origin that is not local or on a private network, and the tailnet host is neither. Vite allows the tailnet host from `tailscale status --json`.
+- **The owner key.** The launcher prints the path of a mode 0600 file that holds the key of the new Instance, never the key. A start makes a new Instance and a new key, and the stop removes the file.
+- **The Look.** `THREADSIFT_UI_NOTES_LOOK` names a JSON file of the shared Look settings and Theme, in the shape of `GET /api/settings/look`. The launcher sends it after the seed and reads it back, and stops with an error when the Instance kept other values. Without the variable the default Look is in use. Layout and Text size belong to each browser and stay out of the file.
+- **Ports.** The note server uses 4747 on the loopback interface, and the launcher stops with an error that names the port when another process holds it. The dev server uses 5174 with `strictPort`.
+- **Notes stay in memory** (`AGENTATION_STORE=memory`), so a new note server starts empty, because `allowBuilds` in `pnpm-workspace.yaml` denies the build of `better-sqlite3`, which the file store needs. The toolbar keeps its notes in the browser, and the same browser sent its earlier notes to the next launcher's note server on 2026-12-11.
+- **Only the dev server loads the toolbar.** The entry module of the web app imports it when `import.meta.env.DEV` is true and `VITE_UI_NOTES_ENDPOINT` is set, which only this launcher does. The production build, `devenv up`, the smoke, the README screenshots and the layout-shift sweep never load it.
+- **The toolbar follows the open modal.** The Sheet, the Delete dialog and the panels use `showModal()`, which makes the rest of the page inert, so the toolbar moves into the topmost open modal and back to `document.body` when the last one closes.
+- **Keys.** While the toolbar is expanded, Agentation takes the single keys P and L, and once a note exists also C, H, S and X. Then the Reader's C (Contents) does nothing, so collapse the toolbar to use it. With no note, or with the toolbar collapsed, C opens Contents. Observed on 2026-12-11 with the launcher's link in Chromium.
+- **Desktop browsers only.** Agentation supports no touch browser.
+
 ## Podman storage and signature policy
 
 - Storage. Without `CONTAINERS_STORAGE_CONF`, Podman 6 takes `graphroot` from the host's `/etc/containers/storage.conf` for rootless runs too. The GitHub `ubuntu-26.04` runner's file names `/var/lib/containers/storage`, which the runner user cannot write. The variable also hides your own `~/.config/containers/storage.conf` inside the shell. The source is `Options` in [containers/container-libs, storage v1.64.2](https://github.com/podman-container-tools/container-libs/blob/storage/v1.64.2/storage/types/options.go#L142), the storage version of Podman 6.1.4.

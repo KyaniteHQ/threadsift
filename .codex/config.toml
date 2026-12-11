@@ -4,3 +4,15 @@ set = { IMPECCABLE_NO_SWITCH_SYNC = "1", IMPECCABLE_NO_TASTE = "1", IMPECCABLE_P
 [mcp_servers.x-docs]
 url = "https://docs.x.com/mcp"
 enabled_tools = ["search_x", "query_docs_filesystem_x"]
+
+[mcp_servers.ui-notes]
+command = "pnpm"
+args = [
+  "--silent",
+  "exec",
+  "agentation-mcp",
+  "server",
+  "--mcp-only",
+  "--http-url",
+  "http://127.0.0.1:4747",
+]

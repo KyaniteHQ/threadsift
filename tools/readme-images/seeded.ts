@@ -2,6 +2,7 @@ import { keepHighlights } from "./capture.ts";
 import { startInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
 import type { Resources } from "./resources.ts";
+import { launchRig } from "./rig.ts";
 import type { Rig } from "./rig.ts";
 import { seedLibrary } from "./seed.ts";
 import type { Ids } from "./seed.ts";
@@ -20,4 +21,18 @@ export async function seeded(root: string, rig: Readonly<Rig>, held: Resources):
   await keepHighlights(rig, instance, ids);
 
   return { instance, ids };
+}
+
+export async function seededInstance(
+  root: string,
+  scratch: string,
+  held: Resources,
+): Promise<Seeded> {
+  const launched = await launchRig(scratch);
+
+  try {
+    return await seeded(root, launched.rig, held);
+  } finally {
+    await launched.close();
+  }
 }

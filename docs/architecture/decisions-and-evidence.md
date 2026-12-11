@@ -481,3 +481,15 @@ The four grounds are the page, the surface, the sunk surface and the accent soft
 These values lie outside sRGB and were clipped: the accent fill and accent ink of Teal in Light and Sepia, the accent ink of Cobalt in Dark, and the accent soft tint of Cobalt and Rust in Light.
 
 The figures cover token colours at rest. They say nothing about hover, press, forced colours, Tag hues, status tones, hairlines or a rendered component. The Font changes no colour.
+
+## UI notes tool
+
+The owner writes notes on a running copy of the app with Agentation 3.1.2, and agents read them through agentation-mcp 1.3.2 ([development environment](development-environment.md#ui-notes)). Agentation was the only toolbar tried that has a channel to agents: a note written in a browser reached an MCP client. The other tool tried was React Grab.
+
+The packages are development dependencies, and the toolbar runs only on the Vite dev server, never in a built app. Facts measured on 2026-12-11, with a fixture that the repository does not keep (a Vite 8.4.1 and React 19.3.1 app):
+
+- **The app's Content-Security-Policy blocks the toolbar.** A served production build of the fixture under the policy that `DOCUMENT_HEADERS` sets, in Chromium, blocked Agentation's styles, so the toolbar drew unstyled across the page. The policy blocked React Grab's styles and its call to `react-grab.com` too.
+- **The dev server matches the built app.** The fixture's dev server and its production build gave the same pixels on 7 screens: ImageMagick `compare -metric AE` printed 0 for each pair.
+- **Size.** `gzip -9 -c <file> | wc -c` gave 98,775 bytes for the Agentation chunk, and 95,910 bytes for React Grab over two chunks.
+- **The licence keeps both packages out of every shipped artifact.** Agentation is under PolyForm Shield 1.0.0, whose condition 1 forbids use in a product or service that competes with the software (`LICENSE`, line 9 in the package). That condition would likely conflict with the AGPL-3.0-only of a public artifact. The web build, the container image and the Worker therefore hold neither package, and `pnpm run build` followed by `grep -rliE 'agentation|data-feedback-toolbar' dist/web` exits 1.
+- **The note store is in memory.** `pnpm-workspace.yaml` sets `allowBuilds` of `better-sqlite3` to `false`, so the file store of agentation-mcp cannot run. `AGENTATION_STORE=memory` selects the memory store.

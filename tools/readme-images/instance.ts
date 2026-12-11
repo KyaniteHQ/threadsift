@@ -32,6 +32,7 @@ export interface Instance {
   readonly base: string;
   readonly send: (method: string, path: string, body?: Json) => Promise<Json>;
   readonly cookie: string;
+  readonly ownerKey: string;
 }
 
 interface Server {
@@ -112,7 +113,10 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
   };
 }
 
-async function ownerCookie(base: string, code: string): Promise<string> {
+async function signIn(
+  base: string,
+  code: string,
+): Promise<{ readonly cookie: string; readonly ownerKey: string }> {
   const setup = await fetch(`${base}/api/setup`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
@@ -135,7 +139,7 @@ async function ownerCookie(base: string, code: string): Promise<string> {
     throw new Error(`Activation answered ${String(activated.status)} without a usable session.`);
   }
 
-  return first.split(";")[0] ?? "";
+  return { cookie: first.split(";")[0] ?? "", ownerKey };
 }
 
 async function call(
@@ -184,7 +188,12 @@ export async function startInstance(
   held: Resources,
 ): Promise<Instance> {
   const { base, code } = await startNewInstance(root, scratch, held);
-  const cookie = await ownerCookie(base, code);
+  const { cookie, ownerKey } = await signIn(base, code);
 
-  return { base, cookie, send: (method, path, body) => call(base, cookie, method, path, body) };
+  return {
+    base,
+    cookie,
+    ownerKey,
+    send: (method, path, body) => call(base, cookie, method, path, body),
+  };
 }

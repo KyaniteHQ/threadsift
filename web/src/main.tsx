@@ -49,3 +49,11 @@ createRoot(container).render(
     <App settings={settings} />
   </StrictMode>,
 );
+
+const uiNotesPath = import.meta.env.VITE_UI_NOTES_ENDPOINT;
+
+if (import.meta.env.DEV && uiNotesPath !== undefined) {
+  const { mountUiNotes } = await import("./ui-notes.tsx");
+
+  mountUiNotes(uiNotesPath);
+}

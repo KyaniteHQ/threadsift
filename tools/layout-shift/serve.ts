@@ -5,9 +5,8 @@ import { SessionStateSchema } from "../../src/core/contract/access-wire.ts";
 import { startInstance, startNewInstance } from "../readme-images/instance.ts";
 import type { Instance } from "../readme-images/instance.ts";
 import type { Resources } from "../readme-images/resources.ts";
-import { launchRig } from "../readme-images/rig.ts";
 import { buildApp, inScratch } from "../readme-images/scratch.ts";
-import { seeded } from "../readme-images/seeded.ts";
+import { seededInstance } from "../readme-images/seeded.ts";
 import type { BrowserInstance, Info } from "./info.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -29,18 +28,17 @@ async function browserInstance(instance: Instance): Promise<BrowserInstance> {
 }
 
 async function seededInfo(scratch: string, held: Resources): Promise<Info> {
-  const launched = await launchRig(scratch);
+  const { instance, ids } = await seededInstance(ROOT, scratch, held);
 
-  try {
-    const { instance, ids } = await seeded(ROOT, launched.rig, held);
-    await instance.send("POST", "/api/tokens", { name: "Layout sweep", scopes: ["read"] });
-    const emptyFolder = join(scratch, "empty-library");
-    mkdirSync(emptyFolder);
-    const empty = await startInstance(ROOT, emptyFolder, held);
-    return { ...(await browserInstance(instance)), ids, empty: await browserInstance(empty) };
-  } finally {
-    await launched.close();
-  }
+  await instance.send("POST", "/api/tokens", { name: "Layout sweep", scopes: ["read"] });
+
+  const emptyFolder = join(scratch, "empty-library");
+
+  mkdirSync(emptyFolder);
+
+  const empty = await startInstance(ROOT, emptyFolder, held);
+
+  return { ...(await browserInstance(instance)), ids, empty: await browserInstance(empty) };
 }
 
 if (infoFile === undefined || (kind !== undefined && kind !== "new")) {
