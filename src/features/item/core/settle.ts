@@ -144,7 +144,7 @@ export async function pendingDigestOfRetry(db: Database, normalizedUrl: string) 
 
   return sql<
     string | null
-  >`case when (${IS_FAILED} or exists ${hasOpenJob("fetch")}) and ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
+  >`case when (${IS_FAILED} or ${items.digestFailure} is not null or exists ${hasOpenJob("fetch")}) and ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
 }
 
 export function reopenedFetch(db: Database, where: SQL, pendingDigest: PendingDigest) {
