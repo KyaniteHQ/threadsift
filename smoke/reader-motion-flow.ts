@@ -13,7 +13,7 @@ import {
   checkReopenWithoutScrolling,
   storedProgress,
 } from "./reading-progress-flow.ts";
-import { ownPastedItem, savedItem, whileRestoreHolds } from "./saved-item.ts";
+import { ownUrls, savedItem, whileRestoreHolds } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 import { checkReducedMotion, motionOf, supportsMotion, watchMotion } from "./view-transition.ts";
 
@@ -151,9 +151,9 @@ async function pasteOverSheet(page: Page, opener: Locator): Promise<void> {
   const sheet = page.locator("dialog.sheet:modal");
   const retry = paste.getByRole("button", { name: RETRY_LABEL });
 
+  ownUrls(page.request, [url]);
   await pasteLink(page, url);
   await expect(retry).toBeVisible();
-  await ownPastedItem(page.request, url);
   const before = await paste.boundingBox();
   if (before === null) throw new Error("Missing failed Paste card");
   await opener.click();

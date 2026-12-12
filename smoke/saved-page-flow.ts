@@ -9,7 +9,7 @@ import {
   SEARCH_LABEL,
 } from "../web/src/text.ts";
 import { heldGet, listReads } from "./held-reads.ts";
-import { savedItem } from "./saved-item.ts";
+import { ownUrls, savedItem } from "./saved-item.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
 
 const NO_MATCH = "no item holds this text";
@@ -95,6 +95,7 @@ function cardTitle(page: Page, title: string): Locator {
 export async function pasteXLink(page: Page): Promise<void> {
   const row = page.locator("article.it.it-link-only");
 
+  ownUrls(page.request, [X_LINK]);
   await pasteLink(page, X_LINK);
   await expect(row).toContainText(X_ROW);
   await page.reload();

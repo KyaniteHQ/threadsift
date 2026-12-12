@@ -150,7 +150,6 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
       await sequence(variants, async ({ density, images }) => {
         const pictures = await loadLayout({ layout: "grid", style, images, density });
         await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
-        await checkListedHeadings(page, seeded);
         const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
         await expect(long).toBeVisible();
         await expect(
@@ -183,6 +182,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
           if (width === 360 && style === "library" && images === "off") {
             await checkReadingTime(page, reading);
           }
+          await checkListedHeadings(page, seeded);
           await checkListedDigest(page, images === "off", seeded);
           const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,

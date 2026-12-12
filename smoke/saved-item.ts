@@ -8,7 +8,7 @@ import type { ZodType } from "zod";
 
 import {
   ItemDetailResponseSchema,
-  ItemListResponseSchema,
+  ItemPageResponseSchema,
   ItemResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
@@ -16,28 +16,44 @@ import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
 
 const ownedBy = new WeakMap<APIRequestContext, Set<number>>();
 
+const ownedUrls = new WeakMap<APIRequestContext, ReadonlySet<string>>();
+
 export function ownItem(request: APIRequestContext, id: number): number {
   ownedBy.set(request, (ownedBy.get(request) ?? new Set()).add(id));
 
   return id;
 }
 
-export async function ownPastedItem(request: APIRequestContext, url: string): Promise<void> {
-  const { items } = ItemListResponseSchema.parse(await (await request.get("/api/items")).json());
-  const pasted = items.find(({ originalUrl }) => originalUrl === url);
+export function ownUrls(request: APIRequestContext, urls: ReadonlyArray<string>): void {
+  ownedUrls.set(request, new Set([...(ownedUrls.get(request) ?? []), ...urls]));
+}
 
-  if (pasted === undefined) throw new Error(`The Paste of ${url} saved no Item`);
+async function idsOfUrls(request: APIRequestContext, urls: ReadonlySet<string>) {
+  const found: Array<number> = [];
+  const collect = async (cursor: string | null): Promise<void> => {
+    const read = await request.get("/api/items", cursor === null ? {} : { params: { cursor } });
+    const page = ItemPageResponseSchema.parse(await read.json());
 
-  ownItem(request, pasted.id);
+    found.push(
+      ...page.items.filter(({ originalUrl }) => urls.has(originalUrl)).map(({ id }) => id),
+    );
+    if (page.next !== null) await collect(page.next);
+  };
+
+  if (urls.size > 0) await collect(null);
+
+  return found;
 }
 
 export async function removeOwnItems(request: APIRequestContext): Promise<void> {
   const origin = new URL(test.info().project.use.baseURL ?? "").origin;
-  const ids = [...(ownedBy.get(request) ?? [])];
+  const urls = ownedUrls.get(request) ?? new Set<string>();
+  const ids = new Set([...(ownedBy.get(request) ?? []), ...(await idsOfUrls(request, urls))]);
 
   ownedBy.delete(request);
+  ownedUrls.delete(request);
   await Promise.all(
-    ids.map(async (id) => {
+    [...ids].map(async (id) => {
       const removed = await request.delete(`/api/items/${String(id)}`, { headers: { origin } });
 
       expect([204, 404], `the delete of Item ${String(id)}`).toContain(removed.status());

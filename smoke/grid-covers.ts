@@ -1,17 +1,19 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { DEFAULTS } from "../design/system/settings.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { LookValuesSchema } from "../src/core/contract/look-contract.ts";
+import { knownLook, LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
 import { NEWEST_LINE, QUOTE_COMMENT, expectHighlightLine } from "./grid-highlights.ts";
 import { STATUS_POST } from "./reader-items.ts";
-import { ownItem, runOnDatabase, savedItem } from "./saved-item.ts";
+import { ownUrls, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
 const FIRST_COMMENT = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 const README = "room-meter measures the room before you choose a microphone position.";
 const REPOSITORY_PREFIX = "https://github.com/rehearsal-lab/";
+const REPOSITORIES = ["room-meter", "room-notes"];
 const DESCRIPTION = "Tools for recording a rehearsal.";
 
 const SUMMARY =
@@ -128,12 +130,16 @@ export async function keepFirstComment(page: Page) {
 }
 
 export async function keepInstanceLook(page: Page): Promise<() => Promise<void>> {
-  const look = LookValuesSchema.parse(await (await page.request.get("/api/settings/look")).json());
+  const kept = {
+    ...knownLook(DEFAULTS),
+    ...LookValuesSchema.parse(await (await page.request.get("/api/settings/look")).json()),
+  };
 
   return async () => {
-    const restored = await page.request.patch("/api/settings/look", { data: look });
+    const restored = await page.request.patch("/api/settings/look", { data: kept });
 
     expect(restored.status(), "the Instance Look put back").toBe(204);
+    expect(await (await page.request.get("/api/settings/look")).json()).toEqual(kept);
   };
 }
 
@@ -153,30 +159,24 @@ export async function seedGridCovers(page: Page) {
     }),
   });
   const now = Date.now();
+  const urls = REPOSITORIES.map((name) => `${REPOSITORY_PREFIX}${name}`);
+  ownUrls(page.request, urls);
   await runOnDatabase(
-    ["room-meter", "room-notes"]
-      .map((name, at) => {
-        const url = `${REPOSITORY_PREFIX}${name}`;
-        const opening =
-          at === 0
-            ? README
-            : "<!-- internal -->\n\n![](https://example.com/cover.jpg)\n\n[Read](https://example.com/manual) " +
-              "🎵".repeat(680);
-        const language = at === 0 ? "'Rust'" : "null";
-        return `insert into items (source,kind,normalized_url,original_url,saved_at,title,post_text,fetch_result) values ('github','github-repo','${url}','${url}',${String(now)},'${name}','${opening}','ok');
+    REPOSITORIES.map((name, at) => {
+      const url = urls[at];
+      const opening =
+        at === 0
+          ? README
+          : "<!-- internal -->\n\n![](https://example.com/cover.jpg)\n\n[Read](https://example.com/manual) " +
+            "🎵".repeat(680);
+      const language = at === 0 ? "'Rust'" : "null";
+      return `insert into items (source,kind,normalized_url,original_url,saved_at,title,post_text,fetch_result) values ('github','github-repo','${url}','${url}',${String(now)},'${name}','${opening}','ok');
         insert into search_parts (item_id,kind,body) select id,'post-text',post_text from items where normalized_url='${url}';
         insert into github_repos (item_id,description,stars,topics,language) select id,'${DESCRIPTION}',17,'[]',${language} from items where normalized_url='${url}';`;
-      })
-      .join("\n"),
+    }).join("\n"),
   );
-  const { items } = ItemListResponseSchema.parse(
-    await (await page.request.get("/api/items")).json(),
-  );
-  const repos = items
-    .filter(({ originalUrl }) => originalUrl.startsWith(REPOSITORY_PREFIX))
-    .map(({ id }) => ownItem(page.request, id));
 
-  return { thread, pending, post, repos };
+  return { thread, pending, post, urls };
 }
 
 type Covers = Readonly<{
@@ -213,7 +213,7 @@ export async function expectCoverContract(page: Page, seeded: GridSeed): Promise
   );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });
   expect(post.excerpt).toContain(STATUS_POST.post.text);
-  const repos = items.filter((item) => seeded.repos.includes(item.id));
+  const repos = items.filter((item) => seeded.urls.includes(item.originalUrl));
   expect(repos).toHaveLength(2);
   const link = new URL(pending.normalizedUrl);
 
