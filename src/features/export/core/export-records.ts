@@ -184,8 +184,14 @@ function carriedRows(
 function capturesAnItem(row: Readonly<Record<string, string | number | null>>): boolean {
   const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
   const key = z.string().safeParse(row["normalized_url"]);
+  const original = z.string().safeParse(row["original_url"]);
 
-  return address.success && key.success && capturesItem(address.data, key.data);
+  return (
+    address.success &&
+    key.success &&
+    original.success &&
+    capturesItem(address.data, key.data, original.data)
+  );
 }
 
 function recordOf(
@@ -207,7 +213,10 @@ function recordOf(
       }
 
       if (name === PENDING_PAGE_ADDRESS_FIELD && !capturesAnItem(row)) {
-        throw new ExportRecordRefused(row, "the captured page belongs to another address");
+        throw new ExportRecordRefused(
+          row,
+          "the captured page does not match the link of its Item, or a link of the Item is over the byte limit",
+        );
       }
 
       return [[name, cell]];

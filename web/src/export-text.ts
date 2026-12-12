@@ -50,7 +50,7 @@ const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
   "record-refused":
-    "The export stopped because one item holds a saved page that a restore could not read back. Save that item’s page again from your browser, then start the export again.",
+    "The export stopped because one item holds a saved page that a restore could not read back. The log line export-record-refused names that item and the reason.",
   "x-post-removed":
     "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it, but you can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;

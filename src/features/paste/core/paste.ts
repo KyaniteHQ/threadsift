@@ -83,10 +83,7 @@ export function paste(
   caller: Caller,
   supplied: Readonly<Supplied>,
 ): Promise<Budgeted<Pasted> | Closed> {
-  const long =
-    supplied.page !== undefined && supplied.content === undefined
-      ? pageLinkRefusal(absoluteUrl)
-      : null;
+  const long = supplied.page === undefined ? null : pageLinkRefusal(absoluteUrl);
 
   if (long !== null) return Promise.resolve(long);
 

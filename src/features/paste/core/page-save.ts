@@ -1,3 +1,5 @@
+import { eq, sql } from "drizzle-orm";
+
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { byteSize } from "../../../core/contract/format.ts";
@@ -12,6 +14,7 @@ import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { Invalid, Refused, ThreadKept, TooLarge } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { refusedHost } from "../../item/core/admission.ts";
@@ -33,7 +36,7 @@ const NOT_A_PAGE_LINK =
 const SHORTENED_LINK_PAGE =
   "a short link or a Reddit share link takes no page; send the page at the address the link leads to, or send the link alone";
 
-const LONG_LINK_PAGE = `a link longer than ${byteSize(PAGE_LINK_BYTES)} takes no page; send the link alone`;
+const LONG_LINK_PAGE = `a link, or a saved link of the Item, longer than ${byteSize(PAGE_LINK_BYTES)} takes no page; send the link alone`;
 
 export function pageLinkRefusal(absoluteUrl: string): Invalid<"page"> | null {
   return utf8Length(absoluteUrl) > PAGE_LINK_BYTES ||
@@ -72,7 +75,12 @@ export async function savePage(
 
   const link = await storedLink(ports.db, absoluteUrl);
 
-  if (utf8Length(link.normalizedUrl) > PAGE_LINK_BYTES) {
+  const [held] = await ports.db
+    .select({ bytes: sql<number>`length(cast(${items.originalUrl} as blob))` })
+    .from(items)
+    .where(eq(items.normalizedUrl, link.normalizedUrl));
+
+  if (utf8Length(link.normalizedUrl) > PAGE_LINK_BYTES || (held?.bytes ?? 0) > PAGE_LINK_BYTES) {
     return { kind: "invalid", field: "page", reason: LONG_LINK_PAGE };
   }
 
