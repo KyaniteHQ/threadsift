@@ -2,14 +2,11 @@ import { z } from "zod";
 
 import { WholeCount } from "./whole-count.ts";
 
-export const UNFINISHED_FETCHES = "unfinished-fetches";
+export const OPEN_RECORDED = "open-recorded";
 
-export const OPEN_AT_EXPORT = "open-at-export";
+export const OPEN_UNRECORDED = "open-unrecorded";
 
-export const UNIDENTIFIED_OPEN = "unidentified-open";
-
-export const OpenWorkSchema = z.object({
-  open: WholeCount,
-  fetches: WholeCount,
-  unidentified: WholeCount,
-});
+export const OpenWorkSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("recorded"), items: WholeCount }),
+  z.object({ kind: z.literal("unrecorded"), items: WholeCount }),
+]);

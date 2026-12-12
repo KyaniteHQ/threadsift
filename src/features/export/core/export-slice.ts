@@ -5,14 +5,9 @@ import {
   EXPORT_SLICE_BYTES,
   EXPORT_SLICE_ITEMS,
   ITEM_FILES_STREAM,
-  UNFINISHED_LISTED,
   resumableTally,
 } from "../../../core/contract/export-contract.ts";
-import type {
-  ExportTally,
-  PartialItem,
-  UnfinishedItem,
-} from "../../../core/contract/export-contract.ts";
+import type { ExportTally, PartialItem } from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
@@ -35,7 +30,7 @@ interface Progress {
   readonly position: number;
   readonly cursor: number;
   readonly bytes: number;
-  readonly unfinished: ReadonlyArray<UnfinishedItem>;
+  readonly openItems: number;
   readonly perRow: number;
   readonly taken: ReadonlyArray<Taken>;
   readonly finished: ReadonlyArray<string>;
@@ -135,7 +130,7 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     position: page.done ? progress.position + 1 : progress.position,
     cursor: page.done ? 0 : page.last,
     bytes: progress.bytes + bytes,
-    unfinished: [...progress.unfinished, ...page.unfinished],
+    openItems: progress.openItems + page.openItems,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
     taken: [...progress.taken, ...taken],
     finished: page.done
@@ -201,7 +196,7 @@ function startOf({
     cursor,
     partial,
     bytes: 0,
-    unfinished: [],
+    openItems: 0,
     perRow: 0,
     taken: [],
     finished: [],
@@ -242,8 +237,7 @@ export async function buildSlice(
   const counted = {
     ...tally,
     list: STREAM_LIST,
-    openItems: tally.openItems + progress.unfinished.length,
-    unfinished: [...tally.unfinished, ...progress.unfinished].slice(0, UNFINISHED_LISTED),
+    openItems: tally.openItems + progress.openItems,
     partial: progress.partial,
   };
 

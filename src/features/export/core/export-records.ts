@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { ITEM_FILES_STREAM, UnfinishedItemSchema } from "../../../core/contract/export-contract.ts";
-import type { UnfinishedItem } from "../../../core/contract/export-contract.ts";
+import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
+import { OPEN_WORK_FIELD, openOperationsCell } from "../../../core/contract/open-work.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
@@ -30,16 +30,22 @@ const OWN = "__own";
 
 const RUNNING = "__running";
 
-const OPEN = "__open";
-
-function openWork(table: string) {
-  return table === "items"
-    ? {
-        names: [OPEN],
-        select: sql`, ${openItemJobKinds(sql`${sql.identifier(table)}.${sql.identifier("id")}`)} as ${sql.identifier(OPEN)}`,
-      }
-    : { names: [], select: sql`` };
+function optionalOf(table: string): ReadonlyArray<string> {
+  return backupTable(table).optional ?? [];
 }
+
+function optionalSelect(table: string): SQL {
+  return sql.join(
+    optionalOf(table).map((name) =>
+      name === OPEN_WORK_FIELD
+        ? sql`, ${openItemJobKinds(sql`${sql.identifier(table)}.${sql.identifier("id")}`)} as ${sql.identifier(name)}`
+        : sql`, ${sql.identifier(name)}`,
+    ),
+    sql``,
+  );
+}
+
+const OpenWorkCell = z.string().transform(openOperationsCell);
 
 const CellSchema = z.union([z.string(), z.number(), z.null()]);
 
@@ -65,7 +71,11 @@ const recordStreams = STREAMS.flatMap((name) => {
 });
 
 export const STREAM_LIST = recordStreams
-  .map((name) => (name === ITEM_FILES_STREAM ? name : `${name}(${columnsOf(name).join(" ")})`))
+  .map((name) =>
+    name === ITEM_FILES_STREAM
+      ? name
+      : `${name}(${[...columnsOf(name), ...optionalOf(name)].join(" ")})`,
+  )
   .join(",");
 
 function fieldsOf(table: string, columns: ReadonlyArray<string>) {
@@ -93,7 +103,7 @@ function sizeOf(columns: ReadonlyArray<string>): SQL {
 
 interface TablePage {
   readonly rows: ReadonlyArray<RecordRow>;
-  readonly unfinished: ReadonlyArray<UnfinishedItem>;
+  readonly openItems: number;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
   readonly last: number;
   readonly done: boolean;
@@ -111,17 +121,21 @@ function carriedRows(
   return [...parents.entries()].toSorted(([a], [b]) => a - b).map(([, row]) => row);
 }
 
-function unfinishedOf(row: Readonly<Record<string, string | number | null>>) {
-  const kinds = z.string().safeParse(row[OPEN]);
+function recordOf(
+  row: Readonly<Record<string, string | number | null>>,
+  optional: ReadonlyArray<string>,
+) {
+  return Object.fromEntries(
+    Object.entries(row).flatMap(([name, cell]): Array<[string, string | number | null]> => {
+      if (name === ROW || name === COUNT) return [];
+      if (!optional.includes(name)) return [[name, cell]];
+      if (cell === null) return [];
 
-  return kinds.success
-    ? [
-        UnfinishedItemSchema.parse({
-          item: row["id"],
-          operations: kinds.data.split(",").toSorted(),
-        }),
-      ]
-    : [];
+      const kinds = OpenWorkCell.safeParse(cell);
+
+      return [[name, name === OPEN_WORK_FIELD && kinds.success ? kinds.data : cell]];
+    }),
+  );
 }
 
 export async function tablePage(
@@ -130,21 +144,23 @@ export async function tablePage(
   { after, limit, budget }: Readonly<{ after: number; limit: number; budget: number }>,
 ): Promise<TablePage> {
   const columns = columnsOf(table);
-  const open = openWork(table);
+  const optional = optionalOf(table);
+
+  const measured = sizeOf([...columns, ...optional.filter((name) => name !== OPEN_WORK_FIELD)]);
 
   const carried = carriedBy(table);
   const bytes =
     carried === undefined
-      ? sizeOf(columns)
-      : sql`${sizeOf(columns)} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
-  const windowed = sql`select ${identifiers([...columns, ...open.names])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${open.select} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
+      ? measured
+      : sql`${measured} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
+  const windowed = sql`select ${identifiers([...columns, ...optional])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
 
   const paged = sql`(${windowed}) as paged`;
   const source =
     carried === undefined
       ? paged
       : sql`${paged} left join ${sql.identifier(carried.table)} on ${sql.identifier(carried.table)}.id = paged.${sql.identifier(carried.column)}`;
-  const rowFields = fieldsOf("paged", [...columns, ...open.names, ROW, COUNT]);
+  const rowFields = fieldsOf("paged", [...columns, ...optional, ROW, COUNT]);
   const selection =
     carried === undefined
       ? { row: rowFields }
@@ -162,12 +178,10 @@ export async function tablePage(
 
   return {
     carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
-    unfinished: found.flatMap((row) => unfinishedOf(row)),
-    rows: found.map((row) =>
-      Object.fromEntries(
-        Object.entries(row).filter(([name]) => name !== ROW && name !== COUNT && name !== OPEN),
-      ),
-    ),
+    openItems: found.filter(
+      (row) => row[OPEN_WORK_FIELD] !== undefined && row[OPEN_WORK_FIELD] !== null,
+    ).length,
+    rows: found.map((row) => recordOf(row, optional)),
     last: last.success ? last.data : after,
     done: !read.success || (read.data < limit && read.data === found.length),
   };

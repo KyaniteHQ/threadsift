@@ -53,15 +53,19 @@ function parentsPresent(spec: Readonly<TableSpec>, { get }: Readonly<Source>): S
 }
 
 function valueOf(spec: Readonly<TableSpec>, name: string, source: Readonly<Source>): SQL {
-  if (!spec.columns.some((column) => column.name === name)) {
-    const value = spec.defaults[name];
+  const rewrite = spec.rewrites[name];
 
-    if (value === undefined) throw new Error(`${spec.name}.${name} has no restore default`);
+  if (rewrite !== undefined) return rewrite(source.get);
 
-    return sql`${value}`;
+  if ([...spec.columns, ...spec.optional].some((field) => field.name === name)) {
+    return source.get(name);
   }
 
-  return spec.rewrites[name]?.(source.get) ?? source.get(name);
+  const value = spec.defaults[name];
+
+  if (value === undefined) throw new Error(`${spec.name}.${name} has no restore default`);
+
+  return sql`${value}`;
 }
 
 function selected(spec: Readonly<TableSpec>, source: Readonly<Source>) {

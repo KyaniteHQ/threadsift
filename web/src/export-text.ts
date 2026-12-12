@@ -31,10 +31,10 @@ const PROGRESS = { one: "1 file, {size} so far", many: "{count} files, {size} so
 const READY_DETAIL = { one: "1 file, {size}", many: "{count} files, {size}" } as const;
 
 const OPEN_ONE =
-  "1 item had work still open when it was read. After a restore, a read that hadn’t finished shows Try again.";
+  "1 item had unfinished work when it was exported. After a restore it shows Try again. The restore starts no work.";
 
 const OPEN_MANY =
-  "{count} items had work still open when they were read. After a restore, a read that hadn’t finished shows Try again.";
+  "{count} items had unfinished work when they were exported. After a restore each shows Try again. The restore starts no work.";
 
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,

@@ -67,7 +67,7 @@ export function openJobsOfKinds(
 }
 
 export function openItemJobKinds(itemId: Readonly<SQLWrapper>) {
-  return openJobsFrom(sql`group_concat(${openJobs.kind})`, ITEM_JOB_KINDS, itemId);
+  return openJobsFrom(sql`group_concat(distinct ${openJobs.kind})`, ITEM_JOB_KINDS, itemId);
 }
 
 export function holding(job: Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>) {

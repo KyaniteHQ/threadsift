@@ -70,16 +70,13 @@ function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }
 
 function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "done" }> }>) {
   const topicNotice = missingTopicLabel(view.topicRows);
+  const openNotice = openItemsLabel(view.unfinished);
 
   return (
     <>
       <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
       <p className="ai-meta">{queuedDigestsLabel(view.queuedDigests)}</p>
-      {openItemsLabel(view.unfinished).map((line) => (
-        <p className="ai-meta" key={line}>
-          {line}
-        </p>
-      ))}
+      {openNotice === null ? null : <p className="ai-meta">{openNotice}</p>}
       {total(view.dropped) > 0 ? (
         <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
       ) : null}

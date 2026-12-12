@@ -84,21 +84,20 @@ const MISSING_FILES_ONE =
 const MISSING_FILES_MANY =
   "{count} files were missing from the zip. The reader links missing images to their original web addresses. Items missing their post text file have no post text.";
 
-const OPEN_ONE = "1 item had work still open when the zip was made.";
+const RECORDED_ONE =
+  "1 item had unfinished work when the zip was made. It came back with Try again. Nothing was fetched and no Provider was called.";
 
-const OPEN_MANY = "{count} items had work still open when the zip was made.";
+const RECORDED_MANY =
+  "{count} items had unfinished work when the zip was made. Each came back with Try again. Nothing was fetched and no Provider was called.";
 
-const UNFINISHED_ONE =
-  "1 item came back with a read that hadn’t finished. It shows Couldn’t read the link with Try again. Nothing was fetched.";
+const UNRECORDED_ONE =
+  "The zip counts 1 item with unfinished work but doesn’t say which item or which work. If you know which link needs another read, paste it again.";
 
-const UNFINISHED_MANY =
-  "{count} items came back with a read that hadn’t finished. Each shows Couldn’t read the link with Try again. Nothing was fetched.";
+const UNRECORDED_MANY =
+  "The zip counts {count} items with unfinished work but doesn’t say which items or which work. If you know which links need another read, paste them again.";
 
-const UNIDENTIFIED_ONE =
-  "The zip doesn’t say which item had a read that hadn’t finished. Paste the link of an item with no text again to read it.";
-
-const UNIDENTIFIED_MANY =
-  "The zip doesn’t say which {count} items had open work. Paste the link of an item with no text again to read it.";
+const UNRECORDED_NONE =
+  "The zip doesn’t say whether any item had unfinished work. If you know which link needs another read, paste it again.";
 
 const REFUSAL_TEXT = {
   "incomplete-upload":
@@ -233,17 +232,12 @@ export function queuedDigestsLabel(count: number): string {
 }
 
 export function openItemsLabel({
-  open,
-  fetches,
-  unidentified,
-}: Readonly<Extract<RestoreStatus, { state: "done" }>["unfinished"]>): ReadonlyArray<string> {
-  if (open === 0) return [];
+  kind,
+  items,
+}: Readonly<Extract<RestoreStatus, { state: "done" }>["unfinished"]>): string | null {
+  if (kind === "recorded") return items === 0 ? null : plural(items, RECORDED_ONE, RECORDED_MANY);
 
-  return [
-    plural(open, OPEN_ONE, OPEN_MANY),
-    ...(fetches === 0 ? [] : [plural(fetches, UNFINISHED_ONE, UNFINISHED_MANY)]),
-    ...(unidentified === 0 ? [] : [plural(unidentified, UNIDENTIFIED_ONE, UNIDENTIFIED_MANY)]),
-  ];
+  return items === 0 ? UNRECORDED_NONE : plural(items, UNRECORDED_ONE, UNRECORDED_MANY);
 }
 
 export function droppedLabel(dropped: number): string {

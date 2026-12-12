@@ -1,3 +1,4 @@
+import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
 import {
   RESTORE_CHECK_BYTES,
   RESTORE_LINE_BYTES,
@@ -8,7 +9,9 @@ import { recordTableOf } from "../../export/core/export-format.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
 import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../export/core/zip-read.ts";
+import { isAbsent } from "./restore-cells.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";
+import type { Row } from "./restore-lines.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
@@ -28,23 +31,25 @@ function recordSpec(
   return table === null ? undefined : tableSpec(table);
 }
 
-function lineRefusal(
-  spec: Readonly<TableSpec>,
-  line: Uint8Array,
-  number: number,
-): RestoreRefused | null {
+function openWorkOf(row: Readonly<Row>): number {
+  return isAbsent(row[OPEN_WORK_FIELD]) ? 0 : 1;
+}
+
+function checkedLine(spec: Readonly<TableSpec>, line: Uint8Array, number: number): number {
   const where = `line ${String(number)} of a record file of the table ${spec.name}`;
   const row = parsedRow(line);
 
   if (row === null || line.length > RESTORE_LINE_BYTES) {
-    return new RestoreRefused("format", `The ${where} is not a record that fits the table`);
+    throw new RestoreRefused("format", `The ${where} is not a record that fits the table`);
   }
 
   const verdict = lineVerdict(spec, row);
 
-  return verdict === "valid"
-    ? null
-    : new RestoreRefused(verdict, `The ${where} does not match the table`);
+  if (verdict !== "valid") {
+    throw new RestoreRefused(verdict, `The ${where} does not match the table`);
+  }
+
+  return openWorkOf(row);
 }
 
 function scanned(
@@ -73,16 +78,16 @@ function scanned(
     );
   }
 
-  for (const [position, line] of lines.entries()) {
-    const refusal = lineRefusal(spec, line, at.line + position + 1);
-
-    if (refusal !== null) throw refusal;
-  }
+  const open = lines.reduce(
+    (count, line, position) => count + checkedLine(spec, line, at.line + position + 1),
+    0,
+  );
 
   return {
     ...at,
     offset: at.offset + consumed,
     line: at.line + lines.length,
+    open: at.open + open,
     crc: crc32(data.subarray(0, consumed), at.crc),
   };
 }
@@ -99,7 +104,7 @@ function finished(
   const rows =
     spec === undefined ? at.rows : { ...at.rows, [spec.name]: (at.rows[spec.name] ?? 0) + at.line };
 
-  return { entry: at.entry + 1, offset: 0, line: 0, crc: 0, rows };
+  return { entry: at.entry + 1, offset: 0, line: 0, crc: 0, rows, open: at.open };
 }
 
 function dataIn(
@@ -160,7 +165,10 @@ export async function advance(env: Readonly<Env>, at: Readonly<CheckCursor>): Pr
   return walk(env, { bytes, base }, at);
 }
 
-export function rowsMatch({ manifest }: Readonly<Env>, counted: CheckCursor["rows"]): void {
+export function rowsMatch(
+  { manifest }: Readonly<Env>,
+  { rows: counted, open }: Readonly<Pick<CheckCursor, "rows" | "open">>,
+): void {
   const same = Object.entries(manifest.tables).every(
     ([table, { rows }]) => (counted[table] ?? 0) === rows,
   );
@@ -169,6 +177,13 @@ export function rowsMatch({ manifest }: Readonly<Env>, counted: CheckCursor["row
     throw new RestoreRefused(
       "format",
       "The record files of a table hold another number of rows than the manifest says",
+    );
+  }
+
+  if (open !== (manifest.recordsOpenWork === true ? manifest.openItems : 0)) {
+    throw new RestoreRefused(
+      "format",
+      "The items that record open work are not the number the manifest says",
     );
   }
 }
