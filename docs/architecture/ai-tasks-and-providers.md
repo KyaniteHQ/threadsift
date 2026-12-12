@@ -107,7 +107,7 @@ These vendor facts shape `listModels`. The code does not record them.
 
 ### Measured Digest input budget
 
-The input takes eligible comments one depth at a time, starting with top-level comments. Within a depth, higher Reddit scores or X like counts come first. Thread order breaks ties. A long exchange under the first comment can otherwise use the whole budget before the next branch gets a turn.
+The input takes eligible comments one depth at a time, starting with top-level comments. Within a depth, higher Reddit scores or X like counts come first. Thread order breaks ties. The first pass reserves room for comments. Once the post text has its share, selection starts again at the top so a short reply cannot displace a longer top-level comment that now fits. A long exchange under the first comment can otherwise use the whole budget before the next branch gets a turn.
 
 The Digest records how many comments reached the agent. A caller-sent Digest and an older Digest without that count give no evidence of how many comments the agent read. The Reader leaves the count out in both cases.
 

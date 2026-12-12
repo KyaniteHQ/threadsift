@@ -132,18 +132,19 @@ export function contentsOf(
   detail: Readonly<ItemDetail>,
   headings: ReadonlyArray<PostHeading>,
 ): ContentsView {
+  const comments = commentsEntry(detail);
   const entries = [
     detail.digest === null ? [] : [sectionEntry("summary", SUMMARY_LABEL)],
     postTextOf(detail) === null
       ? []
       : [sectionEntry("post", SECTION_TITLES[item.kind]), ...headingEntries(headings)],
     detail.related.length === 0 ? [] : [sectionEntry("related", RELATED.title)],
-    commentsEntry(detail),
+    comments,
   ].flat();
 
   return {
     entries,
     shown: entries.length >= CONTENTS_MIN,
-    listsComments: commentsSectionOf(detail) !== null,
+    listsComments: comments.length > 0,
   };
 }

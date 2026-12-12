@@ -49,7 +49,6 @@ export type DigestPrompt =
   | { readonly kind: "too-large"; readonly fixedBytes: number };
 
 interface SerialisedComment {
-  readonly id: string;
   readonly json: string;
   readonly bytes: number;
 }
@@ -86,12 +85,11 @@ function selection(
 ) {
   const postBytes = item.postText === null ? 0 : jsonBytes(item.postText) - jsonBytes("");
   const commentRoom = item.authorThread === true ? rest - postBytes : rest;
-  const share = fill(records, [], Math.max(0, Math.min(Math.ceil(rest / 2), commentRoom)));
+  const share = fill(records, Math.max(0, Math.min(Math.ceil(rest / 2), commentRoom)));
   const prefix = item.postText === null ? null : longestPrefix(item.postText, rest - share.used);
-  const afterText = rest - share.used - (prefix === null ? 0 : jsonBytes(prefix) - jsonBytes(""));
-  const chosen = new Set(fill(records, share.picked, afterText).picked);
+  const afterText = rest - (prefix === null ? 0 : jsonBytes(prefix) - jsonBytes(""));
 
-  return { prefix, kept: records.filter((_, index) => chosen.has(index)) };
+  return { prefix, kept: fill(records, afterText).picked };
 }
 
 export function digestPrompt(
@@ -170,32 +168,22 @@ function envelope(
 function recordOf({ id, parentId, body }: Readonly<CommentCandidate>): SerialisedComment {
   const json = JSON.stringify({ id, parentId, body });
 
-  return { id, json, bytes: utf8Length(json) };
+  return { json, bytes: utf8Length(json) };
 }
 
-interface Picks {
-  readonly picked: ReadonlyArray<number>;
-  readonly used: number;
-}
-
-function fill(
-  records: ReadonlyArray<Readonly<SerialisedComment>>,
-  picked: ReadonlyArray<number>,
-  budget: number,
-): Picks {
-  const all = new Set(picked);
+function fill(records: ReadonlyArray<Readonly<SerialisedComment>>, budget: number) {
+  const picked: Array<SerialisedComment> = [];
   let used = 0;
 
-  records.forEach(({ bytes }, index) => {
-    const cost = bytes + (all.size === 0 ? 0 : SEPARATOR_BYTES);
+  for (const record of records) {
+    const cost = record.bytes + (picked.length === 0 ? 0 : SEPARATOR_BYTES);
+    if (used + cost > budget) continue;
 
-    if (!all.has(index) && used + cost <= budget) {
-      all.add(index);
-      used += cost;
-    }
-  });
+    picked.push(record);
+    used += cost;
+  }
 
-  return { picked: [...all], used };
+  return { picked, used };
 }
 
 function jsonBytes(text: string): number {
