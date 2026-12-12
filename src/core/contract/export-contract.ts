@@ -108,6 +108,7 @@ const ReadyExportSchema = z.object({
   dataBytes: WholeCount,
   parts: WholeCount,
   openItems: WholeCount,
+  recordsOpenWork: z.boolean(),
   zipBytes: WholeCount,
 });
 

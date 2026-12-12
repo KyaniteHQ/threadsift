@@ -47,8 +47,9 @@ function openOf(view: ExportStatus): string | null {
     case "failed":
       return null;
     case "running":
+      return openItemsLabel(view.openItems, true);
     case "ready":
-      return openItemsLabel(view.openItems);
+      return openItemsLabel(view.openItems, view.recordsOpenWork);
     default:
       return view satisfies never;
   }

@@ -36,6 +36,12 @@ const OPEN_ONE =
 const OPEN_MANY =
   "{count} items had unfinished work when they were exported. A restore doesn’t run that work again, so look for Try again on those items. An older release of Threadsift can’t restore this zip.";
 
+const OPEN_UNNAMED_ONE =
+  "1 item had unfinished work when it was exported. This zip doesn’t say which item.";
+
+const OPEN_UNNAMED_MANY =
+  "{count} items had unfinished work when they were exported. This zip doesn’t say which items.";
+
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
@@ -79,8 +85,12 @@ export function readyDetailLabel(entries: number, bytes: number): string {
   return sizedLabel(READY_DETAIL, entries, bytes);
 }
 
-export function openItemsLabel(count: number): string | null {
-  return count === 0 ? null : plural(count, OPEN_ONE, OPEN_MANY);
+export function openItemsLabel(count: number, named: boolean): string | null {
+  if (count === 0) return null;
+
+  return named
+    ? plural(count, OPEN_ONE, OPEN_MANY)
+    : plural(count, OPEN_UNNAMED_ONE, OPEN_UNNAMED_MANY);
 }
 
 export function failureLabel(failure: ShownExportFailure): string {

@@ -44,7 +44,8 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     entries: run.entries,
     dataBytes: run.dataBytes,
     parts: run.parts,
-    openItems: list === STREAM_LIST ? openItems : 0,
+    openItems,
+    recordsOpenWork: list === STREAM_LIST,
     zipBytes: zipSize(run),
   };
 }
