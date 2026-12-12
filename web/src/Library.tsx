@@ -30,9 +30,9 @@ export function LibraryContent(props: LibraryContentProps) {
   const classes = ["lib", ...(view.empty ? ["is-empty"] : []), ...(paged ? ["covered"] : [])];
 
   const hasReader =
-    counts !== null && counts.total > 0 && (look.reader === "pane" || openItem !== null);
+    openItem !== null || (look.reader === "pane" && counts !== null && counts.total > 0);
 
-  const sheetOpen = hasReader && openItem !== null && look.reader === "sheet";
+  const sheetOpen = openItem !== null && look.reader === "sheet";
   const { steps, step, close } = side.reader;
   const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
   const panes = useListPanes(root, look, hasReader);

@@ -37,7 +37,12 @@ export async function obsidianFlow(page: Page): Promise<void> {
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
     await expect(shownText(page, OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
-    await expect(page.getByText(OBSIDIAN_TEXT.folderConfigured, { exact: true })).toBeVisible();
+    const status = page.getByText(OBSIDIAN_TEXT.folderConfigured, { exact: true });
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport();
+    const refreshed = () => page.waitForResponse("**/api/settings/obsidian");
+    expect((await refreshed()).ok()).toBe(true);
+    expect((await refreshed()).ok()).toBe(true);
     await expect.poll(folderIndexArrived, { timeout: 75_000, intervals: [1000] }).toBe(true);
     await page.reload();
     await expect(vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel)).toHaveValue("/tmp");

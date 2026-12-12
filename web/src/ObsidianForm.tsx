@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { VaultView } from "../../src/core/contract/vault-contract.ts";
 import { Alert } from "./Alert.tsx";
 import { FormField } from "./FormField.tsx";
@@ -10,6 +9,7 @@ import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { RadioChoice } from "./RadioChoice.tsx";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { useObsidian } from "./use-obsidian.ts";
+import { usePolling } from "./use-polling.ts";
 
 const MODES = [
   { value: "github", label: TEXT.githubMode },
@@ -47,48 +47,68 @@ function Destination({ mode, busy, setMode }: Readonly<Pick<Form, "mode" | "busy
 
 type FolderView = Extract<VaultView, { mode: "folder" }>;
 
-function useConflicts(view: FolderView) {
+function useVisibleStatus(refresh: () => Promise<void>, stop: () => void) {
   const status = useRef<HTMLParagraphElement>(null);
-  const [observed, setObserved] = useState({ view, conflicts: view.conflicts });
-  const conflicts = observed.view === view ? observed.conflicts : view.conflicts;
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const node = status.current;
-    if (node === null) return NOTHING;
 
     let disposed = false;
-    let visible = false;
-    let pending: AbortController | null = null;
-    const refresh = (): void => {
-      pending?.abort();
-      if (disposed || !visible || document.hidden) return;
-
-      const controller = new AbortController();
-      pending = controller;
-      void fetchObsidian(controller.signal).then((result) => {
-        if (
-          !controller.signal.aborted &&
-          result.mode === "folder" &&
-          result.folder === view.folder
-        ) {
-          setObserved({ view, conflicts: result.conflicts });
-        }
-        return null;
-      }, NOTHING);
+    let intersecting = false;
+    const update = () => {
+      if (disposed) return;
+      const active = intersecting && !document.hidden;
+      setVisible(active);
+      if (active) void refresh();
+      else stop();
     };
     const watcher = new IntersectionObserver((entries) => {
-      visible = entries.at(-1)?.isIntersecting === true;
-      refresh();
+      intersecting = entries.at(-1)?.isIntersecting === true;
+      update();
     });
-    watcher.observe(node);
-    document.addEventListener("visibilitychange", refresh);
+    if (node) watcher.observe(node);
+    document.addEventListener("visibilitychange", update);
     return () => {
-      pending?.abort();
       disposed = true;
+      stop();
       watcher.disconnect();
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", update);
     };
+  }, [refresh, stop]);
+
+  usePolling(visible, refresh);
+  return status;
+}
+
+function useConflicts(view: FolderView) {
+  const [observed, setObserved] = useState({ view, conflicts: view.conflicts });
+  const conflicts = observed.view === view ? observed.conflicts : view.conflicts;
+  const pending = useRef<AbortController | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (pending.current || document.hidden) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const result = await fetchObsidian(controller.signal).catch(() => null);
+      if (
+        !controller.signal.aborted &&
+        result?.mode === "folder" &&
+        result.folder === view.folder
+      ) {
+        setObserved({ view, conflicts: result.conflicts });
+      }
+    } finally {
+      if (pending.current === controller) pending.current = null;
+    }
   }, [view]);
+
+  const stop = useCallback(() => {
+    pending.current?.abort();
+    pending.current = null;
+  }, []);
+  const status = useVisibleStatus(refresh, stop);
 
   return { status, conflicts };
 }
