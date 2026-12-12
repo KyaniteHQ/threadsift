@@ -142,12 +142,12 @@ describe("the related pick searches Tag words before title words across Topics",
     await instance.setUp();
 
     inside = await paste(instance, "inside", {
-      title: "Quasar report",
-      summary: "A longer quasar report that mentions the word once among many other words.",
+      title: "Eta report",
+      summary: "An observation from the evening sky.",
     });
 
     await paste(instance, "beyond", {
-      title: "Iota",
+      title: "Theta",
       summary: "Only the thirteenth word.",
     });
 
