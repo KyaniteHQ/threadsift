@@ -119,13 +119,13 @@ export function useItemDetail(
   const gone = useEffectEvent(forget);
 
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     const edited = edits.current;
 
     const read = async (): Promise<void> => {
-      const found = await fetchItemDetail(request.id).catch(() => null);
+      const found = await fetchItemDetail(request.id, controller.signal).catch(() => null);
 
-      if (!current) return;
+      if (controller.signal.aborted) return;
 
       if (found === "gone") {
         gone(request.id);
@@ -141,7 +141,7 @@ export function useItemDetail(
     void read();
 
     return () => {
-      current = false;
+      controller.abort();
     };
   }, [request]);
 
