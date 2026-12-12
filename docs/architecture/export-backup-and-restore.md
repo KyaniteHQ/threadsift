@@ -14,7 +14,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 - A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the thread tables lost the `t1_` prefix of their comment ids still holds `t1_` ids.
 - The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
-- Without an interrupted Digest, a restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
+- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
 - The Export reads the tables in slices, so a `proposals` row and its subject row can land in the zip apart. Restore drops a subject row with no parent, and its finishing slice deletes each `proposals` row left with no subject (`proposalsWithoutSubject`).
 
 ## Export
@@ -52,17 +52,19 @@ The front matter has no `title` key, and `JSON.stringify` writes every front mat
 ### Items that change during the export
 
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.
-- An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. This is accepted.
+- An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
 - If the Today page replaces an older Item that was deleted or became Link-only while an Export runs, two Items in the zip can hold the same `resurfaced_on`. A Restore keeps both dates. Of the Items with that date and fetched content, the Today page shows the one with the highest id. This is accepted; a unique index would make the Restore drop a whole Item.
 - An Export takes several reads of the live database. Each page of `items` and its open jobs come from one SQL statement, so a refresh that finishes between pages cannot separate an Item from the work it had when read.
 
 ### Unfinished work in an Export
 
-An Item with an open fetch, Digest or X verification carries the sorted job kinds in `open_work`. The manifest sets `recordsOpenWork` to true and counts these Items in `openItems`. Keeping the kinds on each row avoids a growing list of ids in the manifest. The check refuses an unknown or repeated kind, a missing or inconsistent count on a marked zip, and `open_work` on an unmarked zip.
+Keeping `open_work` on the Item avoids a growing list of ids in the manifest. Reading both together also keeps the count consistent if a job finishes during the Export.
 
 An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses an archive that supplies an unreadable value.
 
 Upgrade the receiving Instance first. An older reader refuses either new field with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. The tally stores `recordsOpenWork` with the count so a later change to the field list cannot change what a ready zip reports. The Export screen warns about compatibility even if the only new field is `pending_digest`.
+
+Local compatibility check on 2026-12-12 with `node archive.mjs "$reader" restore "$zip"` in a scratch directory, using the test Instance. The reader at `9807eebb` refused a zip with unfinished work as `unknown-column` and left the library empty. The current reader restored all 11 Items from the earlier writer and reported eight unfinished Items without naming them.
 
 An older zip can count unfinished Items without naming them. Some earlier writers read the jobs separately, so even a zero count cannot establish that every job had finished. Restore reports that uncertainty and leaves the Items alone. Missing text alone can mean an intentional Link-only Item.
 
@@ -143,7 +145,7 @@ In a Node run, `projectText` held about 500 MB of heap per MiB of text and abort
 - Every such write commits through `heldBatch`, because a check before the write can be outrun. A write that is easy to miss is the Import cursor: a batch whose links were all refused adds no Item, so a Restore can start while it runs, and an unguarded cursor write would land in the restored library.
 - Two writes are held although the zip does not bring their record back. A Provider save queues Digest jobs. A save of the Reddit setting would be replaced, because the Restore always writes that setting.
 - A sweep that read the hold as released can still reach its later stages. So `claimingWeek` and `owedDigests` hold the predicate in their own statement.
-- The claim guards the start of a job, not its result. A job claimed before the hold can write its result during the hold. Only the undo of a Cancel meets it, and only a commit after the last undo unit escapes. This is accepted.
+- The claim guards the start of a job, not its result. A job claimed before the hold can write its result during the hold. Only the undo of a Cancel meets it, and only a commit after the last undo unit escapes. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
 
 ### Cancel and resume
 
