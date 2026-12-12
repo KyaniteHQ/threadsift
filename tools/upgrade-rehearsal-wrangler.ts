@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -153,11 +153,14 @@ function applying(place: Readonly<Place>, config: string): Applying {
   const log = join(place.dir, "killed-apply.log");
 
   guarded(place, args);
+  const output = openSync(log, "w");
   const child = spawn(WRANGLER, args, {
     detached: true,
-    stdio: ["ignore", openSync(log, "w"), openSync(log, "a")],
+    stdio: ["ignore", output, output],
     env: environment(place),
   });
+
+  closeSync(output);
   const pid = child.pid ?? 0;
   const stop = (): Promise<boolean> => {
     liveStops.delete(cleanup);
@@ -181,19 +184,18 @@ function killedResult(
   seen: number,
 ): Kill {
   const { signal, code } = ended;
-
-  if (gone && signal === "SIGKILL") {
-    return {
-      killed: true,
-      files: seen,
-      detail: `killed after ${String(seen)} files were reported done`,
-    };
-  }
+  const problems = [
+    ...(signal === "SIGKILL" ? [] : [`Wrangler ended with ${String(signal ?? code)}, not SIGKILL`]),
+    ...(gone ? [] : ["its process group was still alive when the wait ran out"]),
+  ];
 
   return {
-    killed: false,
+    killed: problems.length === 0,
     files: seen,
-    detail: `after ${String(seen)} files were reported done the process group ${gone ? "ended" : "did not end"} and Wrangler's end was ${String(signal ?? code)}, not SIGKILL`,
+    detail:
+      problems.length === 0
+        ? `killed after ${String(seen)} files were reported done`
+        : `after ${String(seen)} files were reported done: ${problems.join("; ")}`,
   };
 }
 

@@ -51,9 +51,8 @@ function collisionScenario(bench: Readonly<Bench>): void {
     through,
   );
   const snapshot = plain(through, "collision-0012.db");
-  const forcedPlace = copyOfState(bench, "collision-forced", through.state);
-  const forced = wrangler(forcedPlace, bench.configs.pre, ["migrations", "apply", "DB"]);
-  const after = plain(forcedPlace, "collision-after.db");
+  const forced = wrangler(trial, bench.configs.pre, ["migrations", "apply", "DB"]);
+  const after = plain(trial, "collision-after.db");
 
   checked(
     bench.ctx.journal,
@@ -63,9 +62,9 @@ function collisionScenario(bench: Readonly<Bench>): void {
         ? []
         : wrong("no-failure", forced.output.slice(-200))),
       ...sameText(ledgerOf(after).at(-1) ?? "", "0012_guards_refusals.sql", "ledger end"),
-      ...unchangedFindings(snapshot, after),
+      ...unchangedFindings(snapshot, after, { timestamps: false }),
     ],
-    "exit non-zero with a UNIQUE failure on a copy that had 0007 to 0012 applied first; its tables, counters, ledger rows and schema equal that copy's",
+    "one Wrangler call from the release state failed with a UNIQUE failure at 0013; its tables, counters, ledger ids and names and schema equal a copy that had 0007 to 0012 applied on their own (ledger times differ between the two calls)",
   );
 }
 

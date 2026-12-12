@@ -31,7 +31,9 @@ function git(...args: ReadonlyArray<string>): string {
   });
 
   if (result.status !== 0) {
-    throw new Refused(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
+    throw new Refused(
+      `git ${args.join(" ")} failed: ${result.error?.message ?? result.stderr.trim()}`,
+    );
   }
 
   return result.stdout.trim();
@@ -89,11 +91,11 @@ function packageStores(): ReadonlyArray<string> {
     encoding: "utf8",
     env: { ...process.env, COREPACK_ENABLE_NETWORK: NO_COREPACK_NETWORK },
   });
-  const store = found.stdout.trim();
+  const store = found.stdout?.trim() ?? "";
 
-  if (found.status !== 0 || store === "") {
+  if (found.error !== undefined || found.status !== 0 || store === "") {
     throw new Refused(
-      `pnpm store path failed, so the local store is unknown (Corepack's network is off): ${found.stderr.slice(-300)}`,
+      `pnpm store path failed, so the local store is unknown (Corepack's network is off): ${found.error?.message ?? found.stderr.slice(-300)}`,
     );
   }
 

@@ -255,7 +255,11 @@ export async function itemView(
 }
 
 export async function sessionState(runtime: Readonly<Runtime>): Promise<string> {
-  const session = SessionSchema.parse((await call(runtime, "/api/session")).body);
+  const reply = await call(runtime, "/api/session");
+
+  if (reply.status !== 200) throw new Error(`the session answered ${String(reply.status)}`);
+
+  const session = SessionSchema.parse(reply.body);
 
   return session.needsOwnerKey === true ? `${session.state}, owner key needed` : session.state;
 }

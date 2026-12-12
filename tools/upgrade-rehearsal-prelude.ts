@@ -139,15 +139,20 @@ export function preflightScenarios(ctx: Readonly<Context>, lab: Readonly<Lab>): 
   }
 }
 
-export function unchangedFindings(before: string, after: string): ReadonlyArray<Finding> {
+export function unchangedFindings(
+  before: string,
+  after: string,
+  { timestamps = true }: Readonly<{ timestamps?: boolean }> = {},
+): ReadonlyArray<Finding> {
+  const rows = (file: string) =>
+    JSON.stringify(
+      ledgerRows(file).map((row) => (timestamps ? row : { id: row.id, name: row.name })),
+    );
+
   return [
     ...contentFindings(before, after, EXACT),
     ...counterFindings(before, after, true),
-    ...sameText(
-      JSON.stringify(ledgerRows(before)),
-      JSON.stringify(ledgerRows(after)),
-      "ledger rows differ",
-    ),
+    ...sameText(rows(before), rows(after), "ledger rows differ"),
     ...sameText(schemaOf(before), schemaOf(after), "schema differs"),
   ];
 }
