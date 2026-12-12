@@ -9,7 +9,6 @@ import { ReaderBody } from "./ReaderBody.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
 import { useSideColumn } from "./side-column.ts";
 import type { SideColumn } from "./side-column.ts";
-import { usePageName } from "./use-document-title.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
 import { refreshKey, useItemDetail } from "./use-item-detail.ts";
 import type { DetailActions, DetailState } from "./use-item-detail.ts";
@@ -108,7 +107,6 @@ export function Reader({
   panel: PanelState;
   tryAgain: RetryOpened;
 }>) {
-  usePageName(item.digestTitle ?? item.title ?? "");
   const { state, actions } = useItemDetail(item.id, refreshKey(item), controls);
   const column = useSideColumn(look.reader, item, state);
 

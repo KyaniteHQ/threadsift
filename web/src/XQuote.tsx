@@ -12,6 +12,7 @@ interface ElementProps {
   readonly children?: ReactNode;
 }
 
+const QuoteHref = z.string();
 const Header = createContext<HastNode | undefined>(undefined);
 
 export function useXQuotes(targetKey: string) {
@@ -43,7 +44,7 @@ export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) 
   ) {
     return <p dir={dir}>{children}</p>;
   }
-  const link = z.string().safeParse(anchor.properties?.href);
+  const link = QuoteHref.safeParse(anchor.properties?.href);
   if (!link.success) return <p dir={dir}>{children}</p>;
   const href = link.data;
   const parts = /^https:\/\/x\.com\/([^/]+)\/status\/(\d+)$/u.exec(href);

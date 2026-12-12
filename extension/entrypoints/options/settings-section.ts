@@ -1,4 +1,4 @@
-import { instanceOrigin } from "../../lib/config.ts";
+import { instanceOrigin } from "../../lib/instance-origin.ts";
 import { element, say } from "../../lib/page-look.ts";
 import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts";
 import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";

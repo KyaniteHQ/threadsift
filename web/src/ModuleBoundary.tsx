@@ -2,6 +2,7 @@ import { Component } from "react";
 import type { ReactNode } from "react";
 
 import { ModuleUnavailable } from "./module-unavailable.ts";
+import { TITLES } from "./screens.ts";
 import { Unreachable } from "./Unreachable.tsx";
 
 interface BoundaryState {
@@ -26,6 +27,11 @@ export class ModuleBoundary extends Component<Readonly<{ children: ReactNode }>,
 
     if (!(error instanceof ModuleUnavailable)) throw error;
 
-    return <Unreachable retry={this.retry} />;
+    return (
+      <>
+        <title>{TITLES.unreachable}</title>
+        <Unreachable retry={this.retry} />
+      </>
+    );
   }
 }

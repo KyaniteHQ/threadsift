@@ -13,15 +13,19 @@ export type Loaded<View> =
   | { readonly kind: "failed" }
   | { readonly kind: "ready"; readonly view: View };
 
-export interface SettingsLoad {
-  readonly ai: Loaded<AiView>;
-  readonly backup: Loaded<ExportStatus>;
-  readonly botUpdate: Loaded<BotUpdateView>;
-  readonly github: Loaded<GithubSettingsView>;
-  readonly grokBot: Loaded<GrokBotView>;
-  readonly obsidian: Loaded<VaultView>;
-  readonly reddit: Loaded<RedditSettings>;
-  readonly redditAccount: Loaded<RedditAccountView>;
-  readonly tokens: Loaded<ReadonlyArray<Token>>;
-  readonly x: Loaded<XSectionView>;
+export interface SettingsViews {
+  readonly ai: AiView;
+  readonly backup: ExportStatus;
+  readonly botUpdate: BotUpdateView;
+  readonly github: GithubSettingsView;
+  readonly grokBot: GrokBotView;
+  readonly obsidian: VaultView;
+  readonly reddit: RedditSettings;
+  readonly redditAccount: RedditAccountView;
+  readonly tokens: ReadonlyArray<Token>;
+  readonly x: XSectionView;
 }
+
+export type SettingsLoad = {
+  readonly [Key in keyof SettingsViews]?: Loaded<SettingsViews[Key]>;
+};

@@ -1,6 +1,5 @@
 import { createContext, use, useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { z } from "zod";
 
 import { isImageRouteOf, keyOfFileRoute } from "../../src/core/contract/file-keys.ts";
 import type { ImageSize } from "../../src/core/contract/image-size.ts";
@@ -88,10 +87,7 @@ function StoredPicture({
     setFailed(true);
   }, []);
 
-  const style = useMemo(
-    () => (image === undefined ? undefined : { width: reservedWidth(image.size) }),
-    [image],
-  );
+  const style = image === undefined ? undefined : { width: reservedWidth(image.size) };
 
   if (failed) {
     const original = image?.sourceUrl ?? "";
@@ -130,7 +126,7 @@ export function Picture({
   "data-highlights": highlights,
 }: Readonly<PictureAttributes>) {
   const pictures = use(PictureScope);
-  const href = z.string().catch("").parse(src);
+  const href = src ?? "";
 
   return pictures !== null && isImageRouteOf(href, pictures.itemId) ? (
     <StoredPicture

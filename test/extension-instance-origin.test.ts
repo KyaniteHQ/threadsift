@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { hostPattern, instanceOrigin } from "../extension/lib/config.ts";
+import { hostPattern, instanceOrigin } from "../extension/lib/instance-origin.ts";
 
 describe("the Extension reads an Instance address as an origin it may call", () => {
   it("keeps the origin of an https address and drops the path, the query and the surrounding space", () => {

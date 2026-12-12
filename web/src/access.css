@@ -256,6 +256,9 @@
 .st-main > .sec:last-child {
   min-height: calc(var(--vh) - var(--mast-h) - var(--s6));
 }
+.sec-body[aria-busy="true"] {
+  min-block-size: var(--settings-loading-height);
+}
 .sec-head,
 .sec-body {
   display: flex;
@@ -300,7 +303,7 @@
 .st-jump-ic {
   transition: transform var(--dur-fade);
 }
-.st-rail[data-open="true"] .st-jump-ic {
+.st-jump[aria-expanded="true"] .st-jump-ic {
   transform: rotate(180deg);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -321,7 +324,7 @@
   background: var(--surface);
   box-shadow: var(--shadow-lg);
 }
-.app[data-bp~="narrow"] .st-rail[data-open="true"] .st-rail-list {
+.app[data-bp~="narrow"] .st-jump[aria-expanded="true"] + .st-rail-list {
   display: flex;
 }
 .app[data-bp~="narrow"] .st-rail-link {

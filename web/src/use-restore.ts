@@ -49,9 +49,7 @@ function useStatus() {
     void load();
   }, [refresh]);
 
-  usePolling(view?.state === "running" || view?.state === "cancelling", async () => {
-    if (!document.hidden) await refresh();
-  });
+  usePolling(view?.state === "running" || view?.state === "cancelling", refresh);
 
   return { view, loadFailed: view === null && loadFailed, refresh };
 }

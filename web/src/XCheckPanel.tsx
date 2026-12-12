@@ -1,5 +1,3 @@
-import { useEffect } from "react";
-
 import {
   X_API_BATCH_ID_MICROS,
   X_API_POST_MICROS,
@@ -13,7 +11,6 @@ import type { XControls } from "./x-api-form.ts";
 import { CHECK_REASONS, X_API_TEXT as copy, xAmount } from "./x-api-text.ts";
 import { runXCheck, X_API_SETTINGS } from "./x-api.ts";
 
-const POLL_MS = 15_000;
 const HINT_ID = "x-check-hint";
 
 const whenText = (at: number | null) =>
@@ -70,16 +67,6 @@ function RunLine({
   );
 }
 
-function usePolling(active: boolean, reload: XControls["reload"]) {
-  useEffect(() => {
-    const timer = active ? window.setInterval(reload, POLL_MS) : null;
-
-    return () => {
-      if (timer !== null) window.clearInterval(timer);
-    };
-  }, [active, reload]);
-}
-
 function useCheckSubmit({ patch, run }: Readonly<Pick<XControls, "patch" | "run">>) {
   return () => {
     void run("check", async () => {
@@ -91,11 +78,10 @@ function useCheckSubmit({ patch, run }: Readonly<Pick<XControls, "patch" | "run"
 }
 
 export function XCheckPanel(props: Readonly<XControls>) {
-  const { view, running, reload } = props;
+  const { view, running } = props;
   const { check } = view.spend;
   const checking = check.manual.state === "running";
   const noToken = view.spend.token !== "saved";
-  usePolling(checking || check.scheduled.state === "running", reload);
   const submit = useCheckSubmit(props);
   const hint = noToken ? copy.checkNoToken : checking ? copy.nowRunning : null;
 

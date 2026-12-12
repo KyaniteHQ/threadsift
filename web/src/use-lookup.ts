@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { lookUp } from "./item-reads.ts";
 import type { ListState } from "./list-state.ts";
 import { LIBRARY_PATH } from "./routing.ts";
@@ -19,14 +20,14 @@ export function useLookup(
   const lookingUp = missing && openId !== failedFor;
 
   useEffect(() => {
-    let current = true;
+    if (!lookingUp || openId === null) return NOTHING;
+
+    const controller = new AbortController();
 
     const find = async (): Promise<void> => {
-      if (!lookingUp || openId === null) return;
+      const found = await lookUp(openId, controller.signal);
 
-      const found = await lookUp(openId);
-
-      if (!current) return;
+      if (controller.signal.aborted) return;
 
       if (found === "gone") replace(LIBRARY_PATH);
       else if (found === "failed") setFailedFor(openId);
@@ -36,7 +37,7 @@ export function useLookup(
     void find();
 
     return () => {
-      current = false;
+      controller.abort();
     };
   }, [know, lookingUp, openId, replace]);
 

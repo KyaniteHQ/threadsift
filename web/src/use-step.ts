@@ -2,21 +2,11 @@ import { useCallback } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
+import { neighbours } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { focusNeighbourCard } from "./reveal.ts";
 import { currentPath } from "./routing.ts";
 import type { Route } from "./routing.ts";
-
-export function neighbour(list: Readonly<ListState>, openId: number | null, direction: 1 | -1) {
-  if (list.status !== "ready") return null;
-
-  const ids = list.items.map((item) => item.id);
-  const at = openId === null ? -1 : ids.indexOf(openId);
-
-  if (at < 0) return (direction > 0 ? ids[0] : ids.at(-1)) ?? null;
-
-  return ids[at + direction] ?? null;
-}
 
 export interface LibraryDom {
   readonly inReader: () => boolean;
@@ -66,7 +56,8 @@ export function useStep({ list, route, attend, dom, focusTitleOf, covers }: Step
         return;
       }
 
-      const id = neighbour(list, shownId, direction);
+      const { previous, next } = neighbours(list, shownId);
+      const id = direction > 0 ? next : previous;
 
       if (id !== null) goTo(id);
     },

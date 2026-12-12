@@ -182,8 +182,9 @@ export async function parsedOrGone<Parsed, Picked>(
   path: string,
   schema: ZodType<Parsed>,
   pick: (parsed: Readonly<Parsed>) => Picked,
+  signal?: AbortSignal,
 ): Promise<Picked | "gone"> {
-  const found = await parsedOrNull("GET", path, schema, 404);
+  const found = await parsedOrNull("GET", path, schema, 404, { signal });
 
   return found === null ? "gone" : pick(found);
 }

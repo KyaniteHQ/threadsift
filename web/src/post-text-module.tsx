@@ -1,4 +1,4 @@
-import { Fragment, createElement, lazy } from "react";
+import { lazy } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { HighlightAction } from "./HighlightAction.tsx";
@@ -39,10 +39,10 @@ export function PostTextView({
 >): ReactElement {
   const spans = useSpans(targetKey);
 
-  return createElement(
-    Fragment,
-    null,
-    createElement(LazyPostText, { ...props, targetKey, spans }),
-    createElement(HighlightAction, { targetKey }),
+  return (
+    <>
+      <LazyPostText {...props} targetKey={targetKey} spans={spans} />
+      <HighlightAction targetKey={targetKey} />
+    </>
   );
 }

@@ -50,7 +50,7 @@ export function useHighlights(): HighlightsApi {
 }
 
 export function useSpanIndex(items: ReadonlyArray<Highlight>): SpanIndex {
-  const [state, setState] = useState({ items, index: indexSpans(items, NO_INDEX) });
+  const [state, setState] = useState(() => ({ items, index: indexSpans(items, NO_INDEX) }));
 
   if (state.items !== items) setState({ items, index: indexSpans(items, state.index) });
 

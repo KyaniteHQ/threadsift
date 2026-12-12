@@ -2,7 +2,9 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { ADD_LABEL, CLEAR_SEARCH, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
+import { heldGet, listReads } from "./held-reads.ts";
 import { savedItem } from "./saved-item.ts";
+import { atPhoneWidth } from "./screen-checks.ts";
 
 const NO_MATCH = "no item holds this text";
 
@@ -30,12 +32,12 @@ export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Pro
 
 export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPage>): Promise<void> {
   const reader = page.locator(".reader");
-  const title = reader.locator(".rd-title");
+  const title = reader.getByRole("heading", { name: open.title, exact: true });
   const clear = page.getByRole("button", { name: CLEAR_SEARCH });
   const id = Number(new URL(page.url()).pathname.split("/").at(-1));
   const address = new RegExp(`/items/${String(id)}$`, "u");
 
-  await expect(title).toHaveText(open.title);
+  await expect(title).toBeVisible();
   await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NO_MATCH);
   await expect(clear).toBeVisible();
   await expect(reader).toHaveCount(0);
@@ -48,12 +50,27 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await expect(page).toHaveURL(address);
 
   await pasteLink(page, open.link);
-  await expect(title).toHaveText(open.title);
+  await expect(title).toBeVisible();
   await expect(clear).toBeVisible();
 
   await clear.click();
-  await expect(title).toHaveText(open.title);
+  await expect(title).toBeVisible();
   await expect(page).toHaveURL(address);
+
+  await atPhoneWidth(page, async () => {
+    const pending = heldGet();
+    await page.route(listReads, pending.hold);
+    try {
+      await page.goto("/");
+      await pending.reached;
+      await pasteLink(page, open.link);
+      await expect(page).toHaveURL(address);
+      await expect(title).toBeVisible();
+    } finally {
+      pending.release();
+      await page.unroute(listReads, pending.hold);
+    }
+  });
 }
 
 export async function pasteLink(page: Page, link: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import type { VaultView } from "../../src/core/contract/vault-contract.ts";
 import { Alert } from "./Alert.tsx";
@@ -45,34 +45,91 @@ function Destination({ mode, busy, setMode }: Readonly<Pick<Form, "mode" | "busy
   );
 }
 
-function statusOf(view: VaultView): string | null {
-  if (view.mode === "folder") return TEXT.folderConfigured;
-  if (view.token === "none") return null;
-  return view.token === "saved" ? TEXT.configured : TEXT.unreadable;
+type FolderView = Extract<VaultView, { mode: "folder" }>;
+
+function useVisibleStatus(refresh: () => Promise<void>, stop: () => void) {
+  const status = useRef<HTMLParagraphElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = status.current;
+
+    let disposed = false;
+    let intersecting = false;
+    const update = () => {
+      if (disposed) return;
+      const active = intersecting && !document.hidden;
+      setVisible(active);
+      if (active) void refresh();
+      else stop();
+    };
+    const watcher = new IntersectionObserver((entries) => {
+      intersecting = entries.at(-1)?.isIntersecting === true;
+      update();
+    });
+    if (node) watcher.observe(node);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      disposed = true;
+      stop();
+      watcher.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [refresh, stop]);
+
+  usePolling(visible, refresh);
+  return status;
 }
 
-function FolderConflicts({ view }: Readonly<{ view: Extract<VaultView, { mode: "folder" }> }>) {
-  const [conflicts, setConflicts] = useState(view.conflicts);
-  usePolling(true, async () => {
-    if (document.hidden) return;
-    const result = await fetchObsidian();
-    if (result.mode === "folder" && result.folder === view.folder) setConflicts(result.conflicts);
-  });
+function useConflicts(view: FolderView) {
+  const [observed, setObserved] = useState({ view, conflicts: view.conflicts });
+  const conflicts = observed.view === view ? observed.conflicts : view.conflicts;
+  const pending = useRef<AbortController | null>(null);
 
-  return conflicts.map((path) => (
-    <Alert key={path} text={TEXT.conflict.replace("{path}", () => path)} />
-  ));
+  const refresh = useCallback(async () => {
+    if (pending.current || document.hidden) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const result = await fetchObsidian(controller.signal).catch(() => null);
+      if (
+        !controller.signal.aborted &&
+        result?.mode === "folder" &&
+        result.folder === view.folder
+      ) {
+        setObserved({ view, conflicts: result.conflicts });
+      }
+    } finally {
+      if (pending.current === controller) pending.current = null;
+    }
+  }, [view]);
+
+  const stop = useCallback(() => {
+    pending.current?.abort();
+    pending.current = null;
+  }, []);
+  const status = useVisibleStatus(refresh, stop);
+
+  return { status, conflicts };
+}
+
+function FolderStatus({ view }: Readonly<{ view: FolderView }>) {
+  const { status, conflicts } = useConflicts(view);
+  return (
+    <>
+      <p ref={status}>{TEXT.folderConfigured}</p>
+      {conflicts.map((path) => (
+        <Alert key={path} text={TEXT.conflict.replace("{path}", () => path)} />
+      ))}
+    </>
+  );
 }
 
 function VaultStatus({ view }: Readonly<{ view: VaultView }>) {
-  const status = statusOf(view);
+  if (view.mode === "folder") return <FolderStatus key={view.folder} view={view} />;
+  if (view.token === "none") return null;
 
-  return (
-    <>
-      {status === null ? null : <p>{status}</p>}
-      {view.mode === "folder" ? <FolderConflicts key={view.folder} view={view} /> : null}
-    </>
-  );
+  return <p>{view.token === "saved" ? TEXT.configured : TEXT.unreadable}</p>;
 }
 
 export function ObsidianForm({

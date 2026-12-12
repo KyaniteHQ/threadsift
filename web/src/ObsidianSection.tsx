@@ -14,8 +14,8 @@ export const OBSIDIAN_SECTION: SectionSpec<VaultView> = {
   Form: ObsidianForm,
 };
 
-export function ObsidianSection({ initial }: Readonly<{ initial: Loaded<VaultView> }>) {
-  const container = initial.kind === "ready" && initial.view.folderAvailable;
+export function ObsidianSection({ initial }: Readonly<{ initial: Loaded<VaultView> | undefined }>) {
+  const container = initial?.kind === "ready" && initial.view.folderAvailable;
 
   return (
     <LoadedSection

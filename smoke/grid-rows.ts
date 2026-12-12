@@ -166,9 +166,16 @@ async function measureGrid(page: Page, thread: number) {
         }
         await page.evaluate(() => document.fonts.ready);
         await sequence(VIEWPORTS, async (viewport) => {
-          const { width, bands } = viewport;
+          const { width } = viewport;
           await page.setViewportSize({ width, height: 900 });
-          await expect(page.locator(".app").first()).toHaveAttribute("data-bp", bands);
+          await expect(page.locator(".app").first()).toHaveAttribute("data-bp", viewport.bands);
+          await expect
+            .poll(() =>
+              page
+                .locator(".items")
+                .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length),
+            )
+            .toBe(viewport[density]);
           if (width === 360 && style === "library" && images === "off") {
             await checkReadingTime(page, reading);
           }

@@ -2,7 +2,6 @@ import { useCallback, useId, useRef } from "react";
 import type { MouseEvent } from "react";
 
 import { SETTINGS } from "./access-text.ts";
-import { elementById } from "./element-by-id.ts";
 import { Icon } from "./Icon.tsx";
 import { hasModifier } from "./routing.ts";
 import { SETTINGS_LINKS } from "./SettingsSections.tsx";
@@ -14,15 +13,16 @@ const SECTION_IDS = SETTINGS_LINKS.map(({ id }) => id);
 const locateSections = () => locateIds(SECTION_IDS);
 
 function focusHeading(id: string): void {
+  const headingId = `${id}-title`;
   requestAnimationFrame(() => {
-    elementById(`${id}-title`)?.focus({ preventScroll: true });
+    document.getElementById(headingId)?.focus({ preventScroll: true });
   });
 }
 
-export function SettingsRail({ ready }: Readonly<{ ready: boolean }>) {
+export function SettingsRail() {
   const nav = useRef<HTMLElement>(null);
   const listId = useId();
-  const current = useSectionInView(nav, locateSections, ready, PAGE_SECTIONS);
+  const current = useSectionInView(nav, locateSections, PAGE_SECTIONS);
   const { button, open, toggle, close } = useJumpMenu(nav);
 
   const follow = useCallback(
@@ -36,7 +36,7 @@ export function SettingsRail({ ready }: Readonly<{ ready: boolean }>) {
   );
 
   return (
-    <nav ref={nav} className="st-rail" aria-label={SETTINGS.sectionsLabel} data-open={open}>
+    <nav ref={nav} className="st-rail" aria-label={SETTINGS.sectionsLabel}>
       <button
         ref={button}
         type="button"

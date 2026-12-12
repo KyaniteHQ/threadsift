@@ -4,14 +4,22 @@ const PARTS = ".rd-back, .rd-hint, .rd-cm, .look-btn, .rd-act";
 const TOLERANCE = 0.5;
 const ROUNDING = 1;
 
-function barOverflows(bar: HTMLElement): boolean {
+function barEdges(bar: HTMLElement) {
   const box = bar.getBoundingClientRect();
   const style = getComputedStyle(bar);
   const left = box.left + (pixelsOf(style.paddingLeft) ?? 0) - TOLERANCE;
   const right = box.right - (pixelsOf(style.paddingRight) ?? 0) + TOLERANCE;
+
+  return { left, right };
+}
+
+function barOverflows(
+  parts: Readonly<NodeListOf<HTMLElement>>,
+  { left, right }: Readonly<ReturnType<typeof barEdges>>,
+): boolean {
   let previousRight: number | null = null;
 
-  for (const part of bar.querySelectorAll<HTMLElement>(PARTS)) {
+  for (const part of parts) {
     const edge = part.getBoundingClientRect();
 
     if (edge.width > 0) {
@@ -40,36 +48,44 @@ interface BarStep {
 
 export type BarSteps = readonly [BarStep, ...Array<BarStep>];
 
-function setHidden(bar: HTMLElement, selector: string, hidden: boolean): void {
-  const part = bar.querySelector<HTMLElement>(selector);
-
-  if (part !== null) part.hidden = hidden;
-}
-
-function applyStep(bar: HTMLElement, step: Readonly<BarStep>): void {
-  bar.classList.toggle("icons", !step.labels);
-  bar.querySelector(".rd-back")?.classList.toggle("bare", step.back === "icon");
-  setHidden(bar, ".rd-back-short", step.back !== "short");
-  setHidden(bar, ".rd-back-long", step.back === "short");
-  setHidden(bar, ".rd-hint", !step.hint);
-  bar.classList.toggle("tight", step.gaps === "tight");
-  bar.querySelector(".rd-cm")?.classList.toggle("full", step.comments === "full");
-  setHidden(bar, ".rd-cm-full", step.comments !== "full");
-  setHidden(bar, ".rd-cm-short", step.comments !== "short");
-  bar.querySelector(".rd-cm")?.classList.toggle("digits", step.comments === "digits");
-  setHidden(bar, ".rd-cm-count", step.comments !== "count" && step.comments !== "digits");
+function setHidden(part: HTMLElement | null, hidden: boolean): void {
+  if (part !== null && part.hidden !== hidden) part.hidden = hidden;
 }
 
 export function fitBar(bar: HTMLElement, steps: BarSteps): BarStep {
-  let chosen = steps[0];
+  const parts = bar.querySelectorAll<HTMLElement>(PARTS);
+  const back = bar.querySelector(".rd-back");
+  const short = bar.querySelector<HTMLElement>(".rd-back-short");
+  const long = bar.querySelector<HTMLElement>(".rd-back-long");
+  const hint = bar.querySelector<HTMLElement>(".rd-hint");
+  const comments = bar.querySelector(".rd-cm");
+  const full = bar.querySelector<HTMLElement>(".rd-cm-full");
+  const brief = bar.querySelector<HTMLElement>(".rd-cm-short");
+  const count = bar.querySelector<HTMLElement>(".rd-cm-count");
 
-  applyStep(bar, chosen);
+  const apply = (step: Readonly<BarStep>): void => {
+    bar.classList.toggle("icons", !step.labels);
+    bar.classList.toggle("tight", step.gaps === "tight");
+    back?.classList.toggle("bare", step.back === "icon");
+    setHidden(short, step.back !== "short");
+    setHidden(long, step.back === "short");
+    setHidden(hint, !step.hint);
+    comments?.classList.toggle("full", step.comments === "full");
+    comments?.classList.toggle("digits", step.comments === "digits");
+    setHidden(full, step.comments !== "full");
+    setHidden(brief, step.comments !== "short");
+    setHidden(count, step.comments !== "count" && step.comments !== "digits");
+  };
+
+  let chosen = steps[0];
+  apply(chosen);
+  const edges = barEdges(bar);
 
   for (const step of steps.slice(1)) {
-    if (!barOverflows(bar)) break;
+    if (!barOverflows(parts, edges)) break;
 
     chosen = step;
-    applyStep(bar, chosen);
+    apply(chosen);
   }
 
   return chosen;

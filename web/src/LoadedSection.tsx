@@ -2,9 +2,10 @@ import { useCallback } from "react";
 import type { ReactNode } from "react";
 
 import { Alert } from "./Alert.tsx";
-import type { Loaded } from "./settings-load-types.ts";
+import type { Loaded, SettingsLoad, SettingsViews } from "./settings-load-types.ts";
+import type { SectionEntry } from "./settings-part.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
-import { useLoaded } from "./use-settings-load.ts";
+import { useSaved } from "./use-settings-load.ts";
 
 export interface SectionSpec<View> {
   readonly id: string;
@@ -26,8 +27,11 @@ export function LoadedSection<View>({
   initial,
   after,
   Form,
-}: Readonly<SectionSpec<View> & { initial: Loaded<View>; after?: (view: View) => void }>) {
-  const { loaded, ready } = useLoaded(initial);
+}: Readonly<
+  SectionSpec<View> & { initial: Loaded<View> | undefined; after?: (view: View) => void }
+>) {
+  const { saved, ready } = useSaved<View>();
+  const loaded = saved ?? initial;
 
   const changed = useCallback(
     (view: View) => {
@@ -38,9 +42,9 @@ export function LoadedSection<View>({
   );
 
   return (
-    <SettingsSection id={id} title={title} intro={intro}>
+    <SettingsSection id={id} title={title} intro={intro} pending={loaded === undefined}>
       {lead}
-      {loaded.kind === "ready" ? (
+      {loaded?.kind === "ready" ? (
         <Form view={loaded.view} changed={changed} />
       ) : (
         <Alert text={loadFailed} />
@@ -48,4 +52,24 @@ export function LoadedSection<View>({
       {foot}
     </SettingsSection>
   );
+}
+
+export function sectionFor<
+  Key extends keyof SettingsViews,
+  State extends { readonly loaded: SettingsLoad },
+>(
+  read: Key,
+  section: SectionSpec<SettingsViews[Key]>,
+  after?: (state: State) => (view: SettingsViews[Key]) => void,
+): SectionEntry<State> {
+  return {
+    link: { ...section, read },
+    draw: (state) => (
+      <LoadedSection
+        {...section}
+        initial={state.loaded[read]}
+        {...(after && { after: after(state) })}
+      />
+    ),
+  };
 }
