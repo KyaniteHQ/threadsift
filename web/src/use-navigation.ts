@@ -5,7 +5,7 @@ import type { ListState } from "./list-state.ts";
 import type { Route } from "./routing.ts";
 import { useSharedArrival } from "./share-handoff.ts";
 import { useCardReturn } from "./use-card-return.ts";
-import { neighbour, useStep } from "./use-step.ts";
+import { neighbours, useStep } from "./use-step.ts";
 import type { LibraryDom } from "./use-step.ts";
 
 function useReaderCard(openId: number | null) {
@@ -50,8 +50,9 @@ export function useNavigation({
 
   const step = useStep({ list, route, attend, dom, focusTitleOf, covers });
 
-  const previous = neighbour(list, openId, -1) !== null;
-  const next = neighbour(list, openId, 1) !== null;
+  const adjacent = neighbours(list, openId);
+  const previous = adjacent.previous !== null;
+  const next = adjacent.next !== null;
   const steps = useMemo(() => ({ previous, next }), [previous, next]);
 
   return {

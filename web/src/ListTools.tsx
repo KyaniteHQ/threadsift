@@ -11,7 +11,7 @@ import { ListHead } from "./ListBody.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import { SortSelect } from "./SortSelect.tsx";
-import { SEARCH_LABEL, SEARCH_PLACEHOLDER } from "./text.ts";
+import { LOADING_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER } from "./text.ts";
 
 interface ListToolsProps {
   readonly empty: boolean;
@@ -90,12 +90,12 @@ function Tools({
 
 export function ListTools({ query, active, ...tools }: Readonly<ListToolsProps>) {
   const { list } = tools;
-  const head = list.status === "ready" ? headText(list) : "";
+  const head = readFor(list, query) ? headText(list) : null;
 
   return (
     <>
-      <Tools {...tools} head={head} />
-      <SettledAnnouncement text={readFor(list, query) ? head : null} active={active} />
+      <Tools {...tools} head={head ?? (list.status === "ready" ? LOADING_LABEL : "")} />
+      <SettledAnnouncement text={head} active={active} />
     </>
   );
 }

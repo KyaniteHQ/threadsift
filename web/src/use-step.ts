@@ -7,15 +7,14 @@ import { focusNeighbourCard } from "./reveal.ts";
 import { currentPath } from "./routing.ts";
 import type { Route } from "./routing.ts";
 
-export function neighbour(list: Readonly<ListState>, openId: number | null, direction: 1 | -1) {
-  if (list.status !== "ready") return null;
+export function neighbours(list: Readonly<ListState>, openId: number | null) {
+  const items = list.status === "ready" ? list.items : [];
+  const at = openId === null ? -1 : items.findIndex((item) => item.id === openId);
 
-  const ids = list.items.map((item) => item.id);
-  const at = openId === null ? -1 : ids.indexOf(openId);
-
-  if (at < 0) return (direction > 0 ? ids[0] : ids.at(-1)) ?? null;
-
-  return ids[at + direction] ?? null;
+  return {
+    previous: (at < 0 ? items.at(-1) : items[at - 1])?.id ?? null,
+    next: items[at + 1]?.id ?? null,
+  };
 }
 
 export interface LibraryDom {
@@ -66,7 +65,8 @@ export function useStep({ list, route, attend, dom, focusTitleOf, covers }: Step
         return;
       }
 
-      const id = neighbour(list, shownId, direction);
+      const { previous, next } = neighbours(list, shownId);
+      const id = direction > 0 ? next : previous;
 
       if (id !== null) goTo(id);
     },

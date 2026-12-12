@@ -1,34 +1,14 @@
-import { useCallback, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
 
-import type { Proposal, ProposalPage } from "../../src/core/contract/proposal-contract.ts";
 import { useDemoMode } from "./database-context.ts";
-import { ListPage } from "./ListPage.tsx";
-import type { Listing } from "./ListPage.tsx";
+import { EmptyState } from "./EmptyState.tsx";
+import { ListPage, ListRows } from "./ListPage.tsx";
 import { localDate } from "./log-date.ts";
 import { REJECT_SELECTOR } from "./proposal-dom.ts";
 import { ProposalRow } from "./ProposalRow.tsx";
 import { PROPOSALS_PAGE, proposalsEmptyLine } from "./proposals-text.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
-import { DEMO_TEXT } from "./text.ts";
 import { useProposalsPage } from "./use-proposals-page.ts";
-
-const LISTING: Listing<ProposalPage, Proposal> = {
-  text: PROPOSALS_PAGE,
-  focus: REJECT_SELECTOR,
-  head: () => PROPOSALS_PAGE.head,
-  intro: PROPOSALS_PAGE.intro,
-  emptyLine: ({ provider, checkedAt }) =>
-    proposalsEmptyLine(provider, checkedAt === null ? null : localDate(checkedAt)),
-  emptyLink: ({ provider }) => (provider ? null : "ai-settings"),
-  rows: ({ proposals }) => proposals,
-};
-
-const { intro: _ownerIntro, ...publicListing } = LISTING;
-const DEMO_LISTING = {
-  ...publicListing,
-  emptyLine: () => DEMO_TEXT.proposals,
-  emptyLink: () => null,
-};
 
 function useResultFocus(requested: boolean, done: () => void) {
   useLayoutEffect(() => {
@@ -41,37 +21,70 @@ function useResultFocus(requested: boolean, done: () => void) {
   }, [requested, done]);
 }
 
-export function ProposalsPage() {
+type Proposals = ReturnType<typeof useProposalsPage>;
+
+interface ProposalListProps {
+  readonly source: Readonly<Proposals["source"]>;
+  readonly rowFor: Proposals["rowFor"];
+  readonly press: Readonly<Proposals["press"]>;
+}
+
+function ProposalList({ source, rowFor, press }: ProposalListProps) {
   const demo = useDemoMode();
+  const { state, loadMore } = source;
+  const intro = demo ? null : <p className="rl-intro">{PROPOSALS_PAGE.intro}</p>;
+
+  if (state.status !== "ready") return null;
+  return state.proposals.length === 0 ? (
+    <>
+      {intro}
+      <EmptyState
+        heading={PROPOSALS_PAGE.emptyHeading}
+        demoLine={PROPOSALS_PAGE.demoEmptyLine}
+        line={proposalsEmptyLine(
+          state.provider,
+          state.checkedAt === null ? null : localDate(state.checkedAt),
+        )}
+        link={demo || state.provider ? null : "ai-settings"}
+      />
+    </>
+  ) : (
+    <ListRows
+      ready={state}
+      loadMore={loadMore}
+      text={PROPOSALS_PAGE}
+      count={state.proposals.length}
+      head={PROPOSALS_PAGE.head}
+      focus={REJECT_SELECTOR}
+    >
+      {intro}
+      <ol role="list" className="rl-list">
+        {state.proposals.map((proposal) => (
+          <ProposalRow
+            key={proposal.id}
+            proposal={proposal}
+            overviewFollows={state.provider}
+            row={rowFor(proposal.id)}
+            accept={press.accept}
+            reject={press.reject}
+          />
+        ))}
+      </ol>
+    </ListRows>
+  );
+}
+
+export function ProposalsPage() {
   const { source, rowFor, announcement, notice, focusResult, focusedResult, press } =
     useProposalsPage();
 
   useResultFocus(focusResult, focusedResult);
 
-  const overviewFollows = source.state.status === "ready" && source.state.provider;
-
-  const draw = useCallback(
-    (proposal: Proposal) => (
-      <ProposalRow
-        key={proposal.id}
-        proposal={proposal}
-        overviewFollows={overviewFollows}
-        row={rowFor(proposal.id)}
-        accept={press.accept}
-        reject={press.reject}
-      />
-    ),
-    [rowFor, overviewFollows, press],
-  );
-
   return (
     <>
-      <ListPage
-        source={source}
-        listing={demo ? DEMO_LISTING : LISTING}
-        draw={draw}
-        notice={notice}
-      />
+      <ListPage source={source} text={PROPOSALS_PAGE} notice={notice}>
+        <ProposalList source={source} rowFor={rowFor} press={press} />
+      </ListPage>
       <SequencedAnnouncement {...announcement} phase="decision" />
     </>
   );
