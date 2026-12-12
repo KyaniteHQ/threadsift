@@ -39,6 +39,8 @@ A refresh of a candidate after a pick does not re-pick, so a reason can be out o
 
 ### The candidates
 
+A long title must leave room for the Tags. The search takes up to 12 distinct words, Tags first and then the title, skipping common English function words. A Topic can connect Items that use different words. If the search finds fewer than 20 candidates, the newest saved Items in the same Topic with a Digest fill the remaining places. The source and Items already found are excluded.
+
 - The terms are joined with `OR`, because `AND` would match almost nothing. This reason is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
 - `bm25()` works only where the FTS5 table is the row source, so `min(bm25(...))` over a `GROUP BY` fails on both targets. The query scores the rows in a materialized CTE, and the outer query takes the minimum for each Item.
 

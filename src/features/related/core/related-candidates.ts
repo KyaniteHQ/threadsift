@@ -1,10 +1,27 @@
-import { asc, sql } from "drizzle-orm";
+import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm";
 
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { hasDigest } from "../../../core/kernel/digest-stored.ts";
-import { searchParts } from "../../../core/kernel/schema.ts";
+import { items, searchParts } from "../../../core/kernel/schema.ts";
 import { PART_GROUPS } from "../../item/core/search-part-groups.ts";
+
+const FUNCTION_WORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "at",
+  "by",
+  "for",
+  "from",
+  "in",
+  "of",
+  "on",
+  "or",
+  "the",
+  "to",
+  "with",
+]);
 
 const TERMS_MAX = 12;
 
@@ -14,9 +31,9 @@ export function relatedTerms({
   title,
   tags,
 }: Readonly<{ title: string; tags: ReadonlyArray<string> }>): ReadonlyArray<string> {
-  const words = [...searchTerms(title), ...tags.flatMap((tag) => searchTerms(tag))];
+  const words = [...tags.flatMap((tag) => searchTerms(tag)), ...searchTerms(title)];
 
-  return [...new Set(words)].slice(0, TERMS_MAX);
+  return [...new Set(words)].filter((word) => !FUNCTION_WORDS.has(word)).slice(0, TERMS_MAX);
 }
 
 function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
@@ -30,7 +47,7 @@ function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
   return sql`(with scored as materialized (select ${searchParts.itemId} as item_id, bm25(search_index) as score from search_index join ${searchParts} on ${searchParts.id} = search_index.rowid where search_index match ${query} and ${searchParts.kind} in (${kinds}) and ${searchParts.itemId} <> ${sourceId} and ${hasDigest(searchParts.itemId)}) select item_id, score from scored) as ranked`;
 }
 
-export async function candidateIds(
+async function matchingIds(
   db: Database,
   sourceId: number,
   terms: ReadonlyArray<string>,
@@ -45,4 +62,29 @@ export async function candidateIds(
     .limit(CANDIDATES_MAX);
 
   return rows.map(({ id }) => id);
+}
+
+export async function candidateIds(
+  db: Database,
+  sourceId: number,
+  terms: ReadonlyArray<string>,
+): Promise<ReadonlyArray<number>> {
+  const matches = await matchingIds(db, sourceId, terms);
+  if (matches.length === CANDIDATES_MAX) return matches;
+
+  const topic = db.select({ id: items.topicId }).from(items).where(eq(items.id, sourceId));
+  const neighbours = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      and(
+        eq(items.topicId, topic),
+        notInArray(items.id, [sourceId, ...matches]),
+        hasDigest(items.id),
+      ),
+    )
+    .orderBy(desc(items.savedAt), desc(items.id))
+    .limit(CANDIDATES_MAX - matches.length);
+
+  return [...matches, ...neighbours.map(({ id }) => id)];
 }

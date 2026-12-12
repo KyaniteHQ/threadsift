@@ -131,9 +131,10 @@ describe("the related pick sends the best-ranked candidates", () => {
   });
 });
 
-describe("the related pick matches only the Digest parts of an Item that has a Digest, through the first 12 words", () => {
+describe("the related pick searches Tag words before title words across Topics", () => {
   let instance: Instance;
   let inside: number;
+  let tagged: number;
   let source: number;
 
   before(async () => {
@@ -150,7 +151,7 @@ describe("the related pick matches only the Digest parts of an Item that has a D
       summary: "Only the thirteenth word.",
     });
 
-    await paste(instance, "beyond-tag", { title: "Other", tags: ["kappa"] });
+    tagged = await paste(instance, "tagged", { title: "Other", tags: ["nebula"] });
 
     await paste(instance, "post", {
       title: "Pasta",
@@ -194,6 +195,7 @@ describe("the related pick matches only the Digest parts of an Item that has a D
 
     source = await paste(instance, "source", {
       title: SOURCE_TITLE,
+      topic: "Astronomy",
       summary: "The source Summary.",
       tags: ["quasar", "nebula"],
     });
@@ -201,12 +203,9 @@ describe("the related pick matches only the Digest parts of an Item that has a D
 
   after(() => instance.close());
 
-  it("sends the matching Item and no Item that matches only through its fetched title, post text, comment, Highlight, Note or a word past the 12th", async () => {
+  it("sends both matches and no Item that matches only through its fetched title, post text, comment, Highlight, Note or a word past the 12th", async () => {
     const sent = sentInput((await firstPickTask(instance, source)).inputs);
 
-    assert.deepEqual(
-      sent.candidates.map(({ id }) => id),
-      [inside],
-    );
+    assert.deepEqual(new Set(sent.candidates.map(({ id }) => id)), new Set([inside, tagged]));
   });
 });
