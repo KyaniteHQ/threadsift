@@ -1,5 +1,6 @@
 {
   pkgs,
+  inputs,
   lib,
   config,
   ...
@@ -7,7 +8,7 @@
 
 let
   nodeTools = [
-    pkgs.nodejs_26
+    config.languages.javascript.package
     pkgs.corepack
   ];
   testTools = [
@@ -93,7 +94,7 @@ in
 {
   languages.javascript = {
     enable = true;
-    package = pkgs.nodejs_26;
+    package = inputs.nodepkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.nodejs_26;
   };
 
   env = {
