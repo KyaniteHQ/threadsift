@@ -12,24 +12,30 @@ import {
 } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
 
-const REWRITTEN = {
-  ai_tasks: ["inputs", "result", "context"],
-  digests: ["digest"],
-  highlights: ["comment_id"],
-  items: ["pending_digest", "x_note"],
-  jobs: ["attempt_pending", "wait_reason"],
-  reddit_comments: ["id", "parent_id"],
-  x_verifications: ["digest"],
-};
+export type Skips = ReadonlyArray<string>;
+
+export const STEP_ONE_REWRITES: Skips = [
+  "ai_tasks.inputs",
+  "ai_tasks.result",
+  "ai_tasks.context",
+  "digests.digest",
+  "highlights.comment_id",
+  "items.pending_digest",
+  "items.x_note",
+  "jobs.attempt_pending",
+  "jobs.wait_reason",
+  "reddit_comments.id",
+  "reddit_comments.parent_id",
+  "x_verifications.digest",
+];
+
+export const RERUN_GENERATED: Skips = ["database_identity.value"];
+
+export const EXACT: Skips = [];
 
 const RENAMED = {
   reddit_comments: "thread_comments",
   reddit_threads: "threads",
-};
-
-const GENERATED = {
-  database_identity: ["value"],
-  log_start: ["started_at"],
 };
 
 const REMOVED = new Set(["throttles"]);
@@ -98,24 +104,10 @@ export function sameRows(
   });
 }
 
-function listed(
-  lists: Readonly<Record<string, ReadonlyArray<string>>>,
-  table: string,
-  column: string,
-): boolean {
-  return (new Map<string, ReadonlyArray<string>>(Object.entries(lists)).get(table) ?? []).includes(
-    column,
-  );
-}
-
-function skipped(table: string, column: string, rewritten: boolean): boolean {
-  return listed(GENERATED, table, column) || (rewritten && listed(REWRITTEN, table, column));
-}
-
 export function contentFindings(
   before: string,
   after: string,
-  rewritten: boolean,
+  skips: Skips,
 ): ReadonlyArray<Finding> {
   return readOnly(before, (was) =>
     readOnly(after, (now) => {
@@ -127,7 +119,7 @@ export function contentFindings(
           const target = present.has(table) ? table : renamed(table);
           const kept = columnsOf(now, target);
           const columns = columnsOf(was, table).filter(
-            (column) => kept.includes(column) && !skipped(table, column, rewritten),
+            (column) => kept.includes(column) && !skips.includes(`${table}.${column}`),
           );
 
           return summaryOf(was, table, columns) === summaryOf(now, target, columns)
@@ -143,23 +135,77 @@ export function contentFindings(
   );
 }
 
-export function normalizedIdFindings(before: string, after: string): ReadonlyArray<Finding> {
-  const expected = readOnly(before, (sqlite) =>
-    rowsHash(
-      sqlite,
-      `SELECT item_id, generation, position, ${normalizedId("id")} FROM reddit_comments ORDER BY 1, 2, 3`,
-    ),
-  );
-  const found = readOnly(after, (sqlite) =>
-    rowsHash(
-      sqlite,
-      "SELECT item_id, generation, position, id FROM thread_comments ORDER BY 1, 2, 3",
-    ),
-  );
+const REFERENCES = [
+  {
+    name: "thread comment ids and parents",
+    changed: "SELECT count(*) AS n FROM reddit_comments WHERE id GLOB '[tT]1_*'",
+    was: `SELECT item_id, generation, position, ${normalizedId("id")}, ${normalizedId("parent_id")} FROM reddit_comments ORDER BY 1, 2, 3`,
+    now: "SELECT item_id, generation, position, id, parent_id FROM thread_comments ORDER BY 1, 2, 3",
+  },
+  {
+    name: "Highlight comment ids",
+    changed: "SELECT count(*) AS n FROM highlights WHERE comment_id GLOB '[tT]1_*'",
+    was: `SELECT id, item_id, ${normalizedId("comment_id")} FROM highlights ORDER BY id`,
+    now: "SELECT id, item_id, comment_id FROM highlights ORDER BY id",
+  },
+  {
+    name: "Kept comment ids of Digests",
+    changed:
+      "SELECT count(*) AS n FROM digests, json_each(digests.digest, '$.keptComments') WHERE value GLOB '[tT]1_*'",
+    was: `SELECT item_id, (SELECT json_group_array(${normalizedId("value")}) FROM json_each(digests.digest, '$.keptComments')) FROM digests ORDER BY item_id`,
+    now: "SELECT item_id, (SELECT json_group_array(value) FROM json_each(digests.digest, '$.keptComments')) FROM digests ORDER BY item_id",
+  },
+];
 
-  return expected === found
-    ? []
-    : [{ code: "comment-ids", detail: "thread comment ids are not the normalized ids" }];
+export function referenceFindings(before: string, after: string): ReadonlyArray<Finding> {
+  const found: Array<Finding> = [];
+
+  for (const { name, changed, was, now } of REFERENCES) {
+    if (readOnly(before, (sqlite) => count(sqlite, changed)) === 0) {
+      found.push({ code: "empty-proof", detail: `the seed holds no ${name} that 0013 rewrites` });
+    }
+
+    if (
+      readOnly(before, (sqlite) => rowsHash(sqlite, was)) !==
+      readOnly(after, (sqlite) => rowsHash(sqlite, now))
+    ) {
+      found.push({
+        code: "references",
+        detail: `${name} are not the normalized ones, by Item and position`,
+      });
+    }
+  }
+
+  return found;
+}
+
+function sequences(sqlite: DatabaseSync): ReadonlyMap<string, number> {
+  return new Map(
+    sqlite
+      .prepare("SELECT name, seq FROM sqlite_sequence ORDER BY name")
+      .all()
+      .map((row) => [String(row["name"]), Number(row["seq"])]),
+  );
+}
+
+export function counterFindings(
+  before: string,
+  after: string,
+  exact: boolean,
+): ReadonlyArray<Finding> {
+  const was = readOnly(before, sequences);
+  const now = readOnly(after, sequences);
+
+  return [...was].flatMap(([table, seq]) => {
+    if (REMOVED.has(table) || table === LEDGER) return [];
+
+    const later = now.get(table) ?? now.get(renamed(table));
+    const ok = exact ? later === seq : later !== undefined && later >= seq;
+
+    return ok
+      ? []
+      : [{ code: "counter", detail: `${table} counter was ${String(seq)}, is ${String(later)}` }];
+  });
 }
 
 export function threadFindings(file: string): ReadonlyArray<Finding> {

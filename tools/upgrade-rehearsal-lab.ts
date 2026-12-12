@@ -11,11 +11,12 @@ import type { Runtime } from "./upgrade-rehearsal-runtime.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
 
-export const BASELINE_LEDGER_SQL = [
+export const BASELINE_LEDGER_STATEMENTS = [
   "UPDATE d1_migrations SET name = '0000_baseline.sql' WHERE name = '0028_x_reader_grok_cli_removed.sql';",
   "DELETE FROM d1_migrations WHERE name <> '0000_baseline.sql';",
-  "",
-].join("\n");
+];
+
+export const BASELINE_LEDGER_SQL = `${BASELINE_LEDGER_STATEMENTS.join("\n")}\n`;
 
 export interface Lab {
   readonly dir: string;
@@ -33,11 +34,8 @@ export interface Lab {
 export function labFor(ctx: Readonly<Context>, kind: string): Lab {
   const dir = join(ctx.work, kind);
   const oldFolder = join(ctx.archives.old, "migrations");
-  const pre = prefixFolders(join(ctx.archives.pre, "migrations"), join(dir, "prefix-pre"));
-  const candidate = prefixFolders(
-    join(ctx.archives.candidate, "migrations"),
-    join(dir, "prefix-candidate"),
-  );
+  const pre = prefixFolders(ctx.archives.pre, join(dir, "prefix-pre"));
+  const candidate = prefixFolders(ctx.archives.candidate, join(dir, "prefix-candidate"));
   const names = candidate.names;
   const baseline = names[0] ?? "";
   const last = names.at(-1) ?? "";

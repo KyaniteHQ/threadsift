@@ -1,25 +1,55 @@
-import { integrityFindings, ledgerOf, schemaOf } from "./upgrade-rehearsal-checks.ts";
+import { integrityFindings, ledgerOf, ledgerRows, schemaOf } from "./upgrade-rehearsal-checks.ts";
+import type { Finding } from "./upgrade-rehearsal-checks.ts";
 import {
+  EXACT,
+  STEP_ONE_REWRITES,
   contentFindings,
-  normalizedIdFindings,
+  counterFindings,
   ownerFindings,
   readToEndFindings,
+  referenceFindings,
   rowCounts,
   sameRows,
   threadFindings,
 } from "./upgrade-rehearsal-compare.ts";
-import { checked } from "./upgrade-rehearsal-journal.ts";
+import { gated } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
 import { sameText } from "./upgrade-rehearsal-prelude.ts";
+
+interface Files {
+  readonly now: string;
+  readonly before: string;
+}
+
+function baselineRowFindings(files: Files, total: number): ReadonlyArray<Finding> {
+  const kept = ledgerRows(files.before).find(
+    (row) => row.name === "0028_x_reader_grok_cli_removed.sql",
+  );
+  const [row] = ledgerRows(files.now);
+
+  return kept !== undefined &&
+    row !== undefined &&
+    ledgerRows(files.now).length === total &&
+    row.name === "0000_baseline.sql" &&
+    row.id === kept.id &&
+    row.applied_at === kept.applied_at
+    ? []
+    : [
+        {
+          code: "ledger-row",
+          detail: `the first ledger row is not the 0028 row renamed with its id and applied_at, or the ledger does not hold ${String(total)} rows`,
+        },
+      ];
+}
 
 export function stepOneChecks(
   ctx: Readonly<Context>,
   target: string,
   lab: Readonly<Lab>,
-  files: { readonly now: string; readonly before: string },
+  files: Files,
 ): void {
-  checked(
+  gated(
     ctx.journal,
     `${target}: step 1 leaves the schema, ledger and library as the 29 files define them`,
     [
@@ -30,10 +60,11 @@ export function stepOneChecks(
       ...threadFindings(files.now),
       ...ownerFindings(files.now),
       ...sameRows(rowCounts(files.before), rowCounts(files.now)),
-      ...contentFindings(files.before, files.now, true),
-      ...normalizedIdFindings(files.before, files.now),
+      ...contentFindings(files.before, files.now, STEP_ONE_REWRITES),
+      ...counterFindings(files.before, files.now, false),
+      ...referenceFindings(files.before, files.now),
     ],
-    "29 ledger names, schema equal to the baseline, ids normalized, owner needs a key, row counts and untouched columns equal to the recovery point",
+    "29 ledger names, schema equal to the baseline, comment ids, parents, Highlight and Kept references normalized by Item, owner needs a key, row counts and untouched columns equal to the recovery point",
   );
 }
 
@@ -41,19 +72,21 @@ export function switchChecks(
   ctx: Readonly<Context>,
   target: string,
   lab: Readonly<Lab>,
-  files: { readonly now: string; readonly before: string },
+  files: Files,
 ): void {
-  checked(
+  gated(
     ctx.journal,
     `${target}: the ledger switch leaves one baseline row and the library`,
     [
       ...sameText(ledgerOf(files.now).join(), "0000_baseline.sql", "ledger"),
+      ...baselineRowFindings(files, 1),
       ...sameText(schemaOf(files.now), lab.baselineSchema, "schema"),
       ...sameRows(rowCounts(files.before), rowCounts(files.now)),
-      ...contentFindings(files.before, files.now, false),
+      ...contentFindings(files.before, files.now, EXACT),
+      ...counterFindings(files.before, files.now, true),
       ...integrityFindings(files.now),
     ],
-    "ledger is 0000_baseline.sql only, every table row-for-row equal",
+    "one row, the 0028 row renamed with its id and applied_at; every table, identity value and counter equal",
   );
 }
 
@@ -61,19 +94,21 @@ export function stepTwoChecks(
   ctx: Readonly<Context>,
   target: string,
   lab: Readonly<Lab>,
-  files: { readonly now: string; readonly before: string },
+  files: Files,
 ): void {
-  checked(
+  gated(
     ctx.journal,
     `${target}: step 2 adds 0001 to 0003 and backfills read_to_end`,
     [
       ...sameText(ledgerOf(files.now).join(), lab.candidate.names.join(), "ledger"),
+      ...baselineRowFindings(files, lab.candidate.names.length),
       ...sameText(schemaOf(files.now), lab.finalSchema, "schema"),
       ...integrityFindings(files.now),
       ...readToEndFindings(files.now),
       ...sameRows(rowCounts(files.before), rowCounts(files.now)),
-      ...contentFindings(files.before, files.now, true),
+      ...contentFindings(files.before, files.now, EXACT),
+      ...counterFindings(files.before, files.now, true),
     ],
-    "ledger holds the candidate's 4 files, read_to_end equals reading_progress = 100, no table lost a row",
+    "ledger holds the candidate's 4 files, baseline row unchanged, read_to_end equals reading_progress = 100, every existing column, identity value and counter equal",
   );
 }

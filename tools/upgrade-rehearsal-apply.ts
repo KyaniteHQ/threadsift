@@ -3,12 +3,15 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "nod
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { openDatabase } from "../src/targets/node/database.ts";
+import { z } from "zod";
+
 import { sqlFiles } from "./upgrade-rehearsal-checks.ts";
 
 const RECOVERY_TIMEOUT_MS = 5000;
 
 const CHILD = join(import.meta.dirname, "upgrade-rehearsal-child.ts");
+
+const APPLIER = join(import.meta.dirname, "upgrade-rehearsal-applier.ts");
 
 export interface Applied {
   readonly name: string;
@@ -19,6 +22,7 @@ export interface Applied {
 }
 
 export interface Prefixes {
+  readonly archive: string;
   readonly names: ReadonlyArray<string>;
   readonly folder: (name: string) => string;
 }
@@ -38,7 +42,8 @@ function statementKinds(sql: string): ReadonlyArray<string> {
   return [...kinds].map(([kind, tally]) => `${String(tally)} ${kind}`);
 }
 
-export function prefixFolders(source: string, parent: string): Prefixes {
+export function prefixFolders(archive: string, parent: string): Prefixes {
+  const source = join(archive, "migrations");
   const names = sqlFiles(source);
 
   for (const [index, name] of names.entries()) {
@@ -51,18 +56,27 @@ export function prefixFolders(source: string, parent: string): Prefixes {
     }
   }
 
-  return { names, folder: (name) => join(parent, name) };
+  return { archive, names, folder: (name) => join(parent, name) };
 }
 
-export function appliedThrough(file: string, folder: string, name: string): Applied {
+export function appliedThrough(file: string, prefixes: Readonly<Prefixes>, name: string): Applied {
+  const folder = prefixes.folder(name);
   const bytesBefore = statSync(file).size;
-  const started = performance.now();
+  const result = spawnSync(process.execPath, [APPLIER, prefixes.archive, file, folder], {
+    encoding: "utf8",
+    env: { PATH: process.env["PATH"] ?? "" },
+  });
+  const ms = Number(result.stdout.trim());
 
-  openDatabase(file, folder).close();
+  if (result.status !== 0 || !Number.isFinite(ms)) {
+    throw new Error(
+      `the build in ${prefixes.archive} failed on ${name}: ${result.stderr.slice(0, 600)}`,
+    );
+  }
 
   return {
     name,
-    ms: performance.now() - started,
+    ms,
     bytesBefore,
     bytesAfter: statSync(file).size,
     statements: statementKinds(readFileSync(join(folder, name), "utf8")),
@@ -72,6 +86,15 @@ export function appliedThrough(file: string, folder: string, name: string): Appl
 export interface Killed {
   readonly problem: string | null;
   readonly hotJournal: boolean;
+  readonly ledger: ReadonlyArray<string>;
+}
+
+const LedgerSchema = z.array(z.string());
+
+function hotJournalOf(file: string): boolean {
+  const journal = `${file}-journal`;
+
+  return existsSync(journal) && statSync(journal).size > 0;
 }
 
 function recovered(file: string): void {
@@ -99,16 +122,19 @@ export function killedMidMigration(
       env: { PATH: process.env["PATH"] ?? "" },
     },
   );
-  const hotJournal = existsSync(`${file}-journal`);
+  const hotJournal = hotJournalOf(file);
+  const reported = LedgerSchema.safeParse(JSON.parse(result.stdout.trim() || "null"));
+  const ledger = reported.success ? reported.data : [];
 
-  if (result.signal !== "SIGKILL") {
+  if (result.signal !== "SIGKILL" || !reported.success) {
     return {
-      problem: `the child ended with ${String(result.status)}: ${result.stderr.slice(-300)}`,
+      problem: `the child ended with ${String(result.status)} without reaching its kill point: ${result.stderr.slice(-300)}`,
       hotJournal,
+      ledger,
     };
   }
 
   recovered(file);
 
-  return { problem: null, hotJournal };
+  return { problem: null, hotJournal, ledger };
 }

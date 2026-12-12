@@ -1,11 +1,16 @@
 import { spawn, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { liveStops } from "./x-api-probe-process.ts";
+
 const WRANGLER = resolve(import.meta.dirname, "..", "node_modules", ".bin", "wrangler");
 
 const POLL_MS = 15;
+
+const GONE_DEADLINE_MS = 15_000;
 
 const MAX_OUTPUT_BYTES = 1 << 30;
 
@@ -110,14 +115,40 @@ export function sqliteOf(place: Readonly<Place>): string {
 
 export interface Kill {
   readonly killed: boolean;
+  readonly files: number;
   readonly detail: string;
 }
 
-export async function killedAfterFiles(
-  place: Readonly<Place>,
-  config: string,
-  files: number,
-): Promise<Kill> {
+function groupGone(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+async function waitedUntilGone(pid: number): Promise<boolean> {
+  const deadline = Date.now() + GONE_DEADLINE_MS;
+
+  while (Date.now() < deadline) {
+    if (groupGone(pid)) return true;
+
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The process group is polled until the kernel has removed it.
+    await sleep(POLL_MS);
+  }
+
+  return false;
+}
+
+interface Applying {
+  readonly child: ChildProcess;
+  readonly log: string;
+  readonly stop: () => Promise<void>;
+}
+
+function applying(place: Readonly<Place>, config: string): Applying {
   const args = localArguments(place, config, ["migrations", "apply", "DB"]);
   const log = join(place.dir, "killed-apply.log");
 
@@ -127,30 +158,54 @@ export async function killedAfterFiles(
     stdio: ["ignore", openSync(log, "w"), openSync(log, "a")],
     env: environment(place),
   });
+  const pid = child.pid ?? 0;
+  const stop = async () => {
+    liveStops.delete(stop);
+
+    if (pid > 0 && !groupGone(pid)) process.kill(-pid, "SIGKILL");
+
+    await waitedUntilGone(pid);
+  };
+
+  liveStops.add(stop);
+
+  return { child, log, stop };
+}
+
+export async function killedAfterFiles(
+  place: Readonly<Place>,
+  config: string,
+  files: number,
+): Promise<Kill> {
+  const { child, log, stop } = applying(place, config);
   const deadline = Date.now() + KILL_DEADLINE_MS;
   let seen = 0;
 
   while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The ledger is polled every few milliseconds until it reaches the kill point.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Wrangler's output is polled until it reports the kill point.
     await sleep(POLL_MS);
     seen = filesDone(log);
 
-    if (seen >= files && child.pid !== undefined) {
-      process.kill(-child.pid, "SIGKILL");
-      // oxlint-disable-next-line eslint/no-await-in-loop -- The process group must be gone before the state is read.
-      await sleep(500);
+    if (seen >= files) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- The kill must finish before the state is read.
+      await stop();
 
-      return { killed: true, detail: `killed after ${String(seen)} files were reported done` };
+      return {
+        killed: true,
+        files: seen,
+        detail: `killed after ${String(seen)} files were reported done`,
+      };
     }
   }
 
-  if (child.exitCode === null && child.pid !== undefined) {
-    process.kill(-child.pid, "SIGKILL");
-  }
+  const exit = child.exitCode;
+
+  await stop();
 
   return {
     killed: false,
-    detail: `Wrangler ended with ${String(child.exitCode)} after ${String(seen)} files were reported done: ${readFileSync(log, "utf8").slice(-300)}`,
+    files: seen,
+    detail: `Wrangler ended with ${String(exit)} after ${String(seen)} files were reported done: ${readFileSync(log, "utf8").slice(-300)}`,
   };
 }
 

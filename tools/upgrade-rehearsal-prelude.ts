@@ -7,12 +7,20 @@ import {
   fileDigest,
   integrityFindings,
   ledgerOf,
+  ledgerRows,
   preflight,
+  schemaOf,
   sqlFiles,
 } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import { contentFindings, rowCounts, sameRows } from "./upgrade-rehearsal-compare.ts";
-import { checked, refused } from "./upgrade-rehearsal-journal.ts";
+import {
+  EXACT,
+  contentFindings,
+  counterFindings,
+  rowCounts,
+  sameRows,
+} from "./upgrade-rehearsal-compare.ts";
+import { checked, gated, refused } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import { backedUp, onCopy, runInTransaction, runSql } from "./upgrade-rehearsal-lab.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
@@ -25,6 +33,7 @@ import {
 } from "./upgrade-rehearsal-runtime.ts";
 import {
   COLLISION_SQL,
+  HOLDING_RESTORE_SQL,
   OPEN_RESTORE_SQL,
   SEED_DEFAULTS,
   seedSql,
@@ -44,16 +53,22 @@ export function sameText(left: string, right: string, what: string): ReadonlyArr
 }
 
 export function applyFrom(file: string, prefixes: Prefixes, from: number): ReadonlyArray<Applied> {
-  return prefixes.names
-    .slice(from)
-    .map((name) => appliedThrough(file, prefixes.folder(name), name));
+  return prefixes.names.slice(from).map((name) => appliedThrough(file, prefixes, name));
+}
+
+async function ownerAndToken(ctx: Readonly<Context>, lab: Readonly<Lab>): Promise<string> {
+  const first = await startRuntime(ctx.archives.old, lab.data);
+
+  try {
+    return await createToken(first, await setUpOwner(first, PASSWORD));
+  } finally {
+    await first.stop("SIGTERM");
+  }
 }
 
 export async function seedOldInstance(ctx: Readonly<Context>, lab: Readonly<Lab>): Promise<Seeded> {
-  const first = await startRuntime(ctx.archives.old, lab.data);
-  const token = await createToken(first, await setUpOwner(first, PASSWORD));
+  const token = await ownerAndToken(ctx, lab);
 
-  await first.stop("SIGTERM");
   runInTransaction(lab.db, seedSql({ ...SEED_DEFAULTS, items: ctx.items }));
   const view = await onCopy(ctx, ctx.archives.old, lab.db, async (runtime) =>
     itemView(runtime, { cookie: await signIn(runtime, PASSWORD) }),
@@ -62,11 +77,19 @@ export async function seedOldInstance(ctx: Readonly<Context>, lab: Readonly<Lab>
     itemView(runtime, { token }),
   );
 
-  checked(
+  gated(
     ctx.journal,
     "release 85dc4a1d serves the seeded library",
-    sameText(view, viaToken, "owner and token views differ"),
-    `${String(ctx.items)} synthetic Items; the owner password and a token both read the list`,
+    [
+      ...sameText(view, viaToken, "owner and token views differ"),
+      ...(view.startsWith(`${String(ctx.items)} Items`)
+        ? []
+        : wrong(
+            "count",
+            `the list holds "${view.slice(0, 40)}", expected ${String(ctx.items)} Items`,
+          )),
+    ],
+    `${String(ctx.items)} synthetic Items read through every page; the owner password and a token give the same ordered list`,
   );
 
   return { view, token };
@@ -84,7 +107,7 @@ function damaged(lab: Readonly<Lab>, sql: string): string {
 export function preflightScenarios(ctx: Readonly<Context>, lab: Readonly<Lab>): void {
   const expected = { ledger: sqlFiles(lab.oldFolder), schema: lab.oldSchema };
 
-  checked(
+  gated(
     ctx.journal,
     "preflight accepts the release database",
     preflight(lab.db, expected),
@@ -94,6 +117,7 @@ export function preflightScenarios(ctx: Readonly<Context>, lab: Readonly<Lab>): 
   const scenarios = [
     ["comment ids that collide after normalization", "comment-id-collision", COLLISION_SQL],
     ["an unfinished Restore", "open-restore", OPEN_RESTORE_SQL],
+    ["a failed Restore that still holds the library", "open-restore", HOLDING_RESTORE_SQL],
     [
       "a ledger name no file has",
       "ledger",
@@ -116,6 +140,19 @@ export function preflightScenarios(ctx: Readonly<Context>, lab: Readonly<Lab>): 
   }
 }
 
+export function unchangedFindings(before: string, after: string): ReadonlyArray<Finding> {
+  return [
+    ...contentFindings(before, after, EXACT),
+    ...counterFindings(before, after, true),
+    ...sameText(
+      JSON.stringify(ledgerRows(before)),
+      JSON.stringify(ledgerRows(after)),
+      "ledger rows differ",
+    ),
+    ...sameText(schemaOf(before), schemaOf(after), "schema differs"),
+  ];
+}
+
 export function recoveryPoint(ctx: Readonly<Context>, lab: Readonly<Lab>, name: string): string {
   const target = join(lab.dir, `${name}.backup.db`);
   const started = performance.now();
@@ -123,16 +160,15 @@ export function recoveryPoint(ctx: Readonly<Context>, lab: Readonly<Lab>, name: 
   backedUp(lab.db, target);
   const elapsed = performance.now() - started;
 
-  checked(
+  gated(
     ctx.journal,
     `recovery point ${name} matches its source`,
     [
       ...integrityFindings(target),
       ...sameRows(rowCounts(lab.db), rowCounts(target)),
-      ...contentFindings(lab.db, target, false),
-      ...sameText(ledgerOf(lab.db).join(), ledgerOf(target).join(), "ledger differs"),
+      ...unchangedFindings(lab.db, target),
     ],
-    `VACUUM INTO in ${elapsed.toFixed(1)} ms, every table row-for-row equal, taken without the application Export`,
+    `VACUUM INTO in ${elapsed.toFixed(1)} ms; every table, identity value, counter, ledger row (id, name, applied_at) and the schema equal; taken without the application Export`,
   );
 
   return target;

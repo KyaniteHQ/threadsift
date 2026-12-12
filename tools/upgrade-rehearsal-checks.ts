@@ -63,6 +63,17 @@ export function ledgerOf(file: string): ReadonlyArray<string> {
   );
 }
 
+const LedgerRowSchema = z.object({ id: z.number(), name: z.string(), applied_at: z.string() });
+
+export function ledgerRows(file: string): ReadonlyArray<z.infer<typeof LedgerRowSchema>> {
+  return readOnly(file, (sqlite) =>
+    sqlite
+      .prepare(`SELECT id, name, applied_at FROM ${LEDGER} ORDER BY id`)
+      .all()
+      .map((row) => LedgerRowSchema.parse(row)),
+  );
+}
+
 function schemaText(sqlite: DatabaseSync): string {
   return JSON.stringify(sqlite.prepare(SCHEMA_QUERY).all());
 }
@@ -130,7 +141,7 @@ function collisions(sqlite: DatabaseSync): ReadonlyArray<Finding> {
 function unfinished(sqlite: DatabaseSync): ReadonlyArray<Finding> {
   const open = count(
     sqlite,
-    "SELECT count(*) AS n FROM restores WHERE state IN ('uploading', 'running') OR (state = 'failed' AND failure = 'gave-up')",
+    "SELECT count(*) AS n FROM restores WHERE state IN ('uploading', 'running') OR (state = 'failed' AND failure = 'gave-up') OR (id = (SELECT max(id) FROM restores) AND state = 'failed' AND restored <> '{}')",
   );
   const exporting = count(
     sqlite,

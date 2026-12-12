@@ -3,12 +3,17 @@ import { join } from "node:path";
 
 import { appliedThrough, killedMidMigration } from "./upgrade-rehearsal-apply.ts";
 import type { Prefixes } from "./upgrade-rehearsal-apply.ts";
-import { integrityFindings, ledgerOf, schemaOf } from "./upgrade-rehearsal-checks.ts";
+import { integrityFindings, ledgerRows, schemaOf } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import { contentFindings } from "./upgrade-rehearsal-compare.ts";
+import { EXACT, RERUN_GENERATED, contentFindings } from "./upgrade-rehearsal-compare.ts";
+import type { Skips } from "./upgrade-rehearsal-compare.ts";
 import { checked } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
-import { BASELINE_LEDGER_SQL, runInTransaction } from "./upgrade-rehearsal-lab.ts";
+import {
+  BASELINE_LEDGER_SQL,
+  BASELINE_LEDGER_STATEMENTS,
+  runInTransaction,
+} from "./upgrade-rehearsal-lab.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
 
 export interface Walk {
@@ -32,17 +37,28 @@ function statementCount(file: string): number {
   return readFileSync(file, "utf8").split("--> statement-breakpoint").length;
 }
 
-function stateOf(file: string): string {
-  return JSON.stringify([ledgerOf(file), schemaOf(file)]);
+function stateOf(file: string, rerun: boolean): string {
+  const rows = ledgerRows(file).map((row, index, all) =>
+    rerun && index === all.length - 1 ? { id: row.id, name: row.name } : row,
+  );
+
+  return JSON.stringify([rows, schemaOf(file)]);
 }
 
-function sameState(before: string, after: string, what: string): ReadonlyArray<Finding> {
+function sameState(
+  before: string,
+  after: string,
+  what: string,
+  skips: Skips,
+): ReadonlyArray<Finding> {
+  const rerun = skips === RERUN_GENERATED;
+
   return [
-    ...(stateOf(before) === stateOf(after)
+    ...(stateOf(before, rerun) === stateOf(after, rerun)
       ? []
       : [{ code: "state", detail: `${what}: ledger or schema differs` }]),
     ...integrityFindings(after),
-    ...contentFindings(before, after, false).map(({ code, detail }) => ({
+    ...contentFindings(before, after, skips).map(({ code, detail }) => ({
       code,
       detail: `${what}: ${detail}`,
     })),
@@ -52,7 +68,7 @@ function sameState(before: string, after: string, what: string): ReadonlyArray<F
 function interrupted(
   directory: string,
   current: string,
-  folder: string,
+  prefixes: Readonly<Prefixes>,
   kill: Readonly<Kill>,
   expected: string,
 ): Interrupted {
@@ -73,12 +89,16 @@ function interrupted(
     current,
     trial,
     `${name} after SIGKILL after ${String(kill.statements)} statements`,
+    EXACT,
   );
 
-  appliedThrough(trial, folder, name);
+  appliedThrough(trial, prefixes, name);
 
   return {
-    findings: [...afterKill, ...sameState(expected, trial, `${name} rerun after SIGKILL`)],
+    findings: [
+      ...afterKill,
+      ...sameState(expected, trial, `${name} rerun after SIGKILL`, RERUN_GENERATED),
+    ],
     hotJournal,
   };
 }
@@ -104,13 +124,13 @@ function walk(directory: string, start: string, prefixes: Prefixes, first: numbe
     const total = statementCount(file);
 
     copyFileSync(current, next);
-    appliedThrough(next, folder, name);
+    appliedThrough(next, prefixes, name);
 
     for (const kill of [
       { file, statements: Math.ceil(total / 2), ledgerName: undefined },
       { file, statements: total, ledgerName: name },
     ]) {
-      const result = interrupted(directory, current, folder, kill, next);
+      const result = interrupted(directory, current, prefixes, kill, next);
 
       findings.push(...result.findings);
       kills += 1;
@@ -128,19 +148,34 @@ function ledgerSwitchKill(directory: string, backup2: string): ReadonlyArray<Fin
   const trial = join(directory, "switch.db");
   const done = join(directory, "switched.db");
 
-  writeFileSync(sql, BASELINE_LEDGER_SQL);
+  writeFileSync(sql, BASELINE_LEDGER_STATEMENTS.join("\n--> statement-breakpoint\n"));
   copyFileSync(backup2, trial);
   copyFileSync(backup2, done);
   runInTransaction(done, BASELINE_LEDGER_SQL);
-  const { problem } = killedMidMigration(trial, sql, 1);
+  const { problem, ledger } = killedMidMigration(trial, sql, 1);
 
   if (problem !== null) return [{ code: "not-killed", detail: problem }];
 
-  const afterKill = sameState(backup2, trial, "ledger switch after SIGKILL");
+  const between =
+    ledger.includes("0000_baseline.sql") &&
+    !ledger.includes("0028_x_reader_grok_cli_removed.sql") &&
+    ledger.length > 1;
+  const afterKill = sameState(backup2, trial, "ledger switch after SIGKILL", EXACT);
 
   runInTransaction(trial, BASELINE_LEDGER_SQL);
 
-  return [...afterKill, ...sameState(done, trial, "ledger switch rerun")];
+  return [
+    ...(between
+      ? []
+      : [
+          {
+            code: "not-between",
+            detail: `the kill did not land after the UPDATE and before the DELETE; the ledger then held ${ledger.length} names`,
+          },
+        ]),
+    ...afterKill,
+    ...sameState(done, trial, "ledger switch rerun", EXACT),
+  ];
 }
 
 export function interruptions(
@@ -164,7 +199,7 @@ export function interruptions(
     ctx.journal,
     "SIGKILL between the ledger switch statements rolls back and reruns",
     ledgerSwitchKill(lab.dir, backup2),
-    "the two statements run in one transaction; killed before COMMIT the old ledger stays, and a rerun equals the uninterrupted switch",
+    "killed after the UPDATE (its effect seen inside the transaction, the DELETE not yet run) and before COMMIT; the old ledger rows stay, and a rerun equals the uninterrupted switch",
   );
   checked(
     ctx.journal,
