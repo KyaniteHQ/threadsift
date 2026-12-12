@@ -3,7 +3,6 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import { parseStoredDigest } from "../contract/digest-schema.ts";
-import type { Digest } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
@@ -20,7 +19,7 @@ export interface DigestRead {
 }
 
 type StoredDigestRead =
-  | { readonly kind: "readable"; readonly digest: Digest }
+  | { readonly kind: "readable"; readonly digest: ReturnType<typeof parseStoredDigest> }
   | { readonly kind: "unreadable"; readonly cause: unknown };
 
 export function readStoredDigest(stored: string): StoredDigestRead {

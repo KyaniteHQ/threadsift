@@ -142,8 +142,7 @@ function CommentTree({
 
 export function drawsCommentText(comments: Readonly<ItemDetail["comments"]>): boolean {
   return (
-    commentsSectionOf(comments.view) !== null &&
-    comments.nodes.some((node) => node.kind === "comment")
+    comments.view.filter !== "absent" && comments.nodes.some((node) => node.kind === "comment")
   );
 }
 
@@ -160,7 +159,7 @@ export function Comments({
   tryAgain: RetryOpened;
   id: string;
 }>) {
-  const section = commentsSectionOf(detail.comments.view);
+  const section = commentsSectionOf(detail);
 
   return section === null ? null : (
     <CommentTree
