@@ -62,10 +62,16 @@ export async function savePage(
 
   if (pageBytes(page) > PAGE_BYTES) return { kind: "too-large", field: "page" };
 
+  const link = await storedLink(ports.db, absoluteUrl);
+
+  if (utf8Length(link.normalizedUrl) > PAGE_LINK_BYTES) {
+    return { kind: "invalid", field: "page", reason: LONG_LINK_PAGE };
+  }
+
   const saved = await savePaged(
     ports,
     { originalUrl: absoluteUrl, address: absoluteUrl, digest, addedByToken: tokenIdOf(caller) },
-    await storedLink(ports.db, absoluteUrl),
+    link,
     page,
     policy,
   );

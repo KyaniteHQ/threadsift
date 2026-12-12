@@ -32,6 +32,7 @@ export const EXPORT_FAILURES = [
   "replaced",
   "list-changed",
   "x-post-removed",
+  "record-refused",
 ] as const;
 
 export type ExportFailure = (typeof EXPORT_FAILURES)[number];
@@ -40,6 +41,7 @@ const SHOWN_EXPORT_FAILURES = [
   "gave-up",
   "list-changed",
   "x-post-removed",
+  "record-refused",
 ] as const satisfies ReadonlyArray<ExportFailure>;
 
 export type ShownExportFailure = (typeof SHOWN_EXPORT_FAILURES)[number];

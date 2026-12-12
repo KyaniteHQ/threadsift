@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { utf8Length } from "../contract/encoding.ts";
 import { HttpUrlSchema } from "../contract/item-wire.ts";
-import { isRefusedLink, parseLink } from "../contract/links.ts";
+import { isRefusedLink } from "../contract/links.ts";
 import {
   PAGE_BYTES,
   PAGE_LINK_BYTES,
@@ -32,12 +32,19 @@ export function takesPage(address: string): boolean {
   );
 }
 
-export function isPageKey(key: string): boolean {
-  return takesPage(key) && parseLink(key).normalizedUrl === key;
+function capturedColumn(
+  itemId: Readonly<SQLWrapper>,
+  column: typeof jobs.page | typeof jobs.address,
+) {
+  return sql`(select ${column} from ${jobs} where ${jobs.itemId} = ${itemId} and ${jobs.kind} = ${FETCH} and ${isNotNull(jobs.page)} order by ${jobs.id} desc limit 1)`;
 }
 
 export function capturedPageOf(itemId: Readonly<SQLWrapper>): SQL {
-  return sql`(select ${jobs.page} from ${jobs} where ${jobs.itemId} = ${itemId} and ${jobs.kind} = ${FETCH} and ${isNotNull(jobs.page)} order by ${jobs.id} desc limit 1)`;
+  return capturedColumn(itemId, jobs.page);
+}
+
+export function capturedAddressOf(itemId: Readonly<SQLWrapper>): SQL {
+  return capturedColumn(itemId, jobs.address);
 }
 
 export function parkFetch(
@@ -56,7 +63,13 @@ export function parkFetch(
 
 export function parkFetches(
   db: Database,
-  { from, id, address, page }: Readonly<{ from: SQL; id: SQL; address: SQL; page: SQL }>,
+  {
+    from,
+    id,
+    key,
+    address,
+    page,
+  }: Readonly<{ from: SQL; id: SQL; key: SQL; address: SQL; page: SQL }>,
 ) {
   return db.insert(jobs).select(
     db
@@ -78,15 +91,18 @@ export function parkFetches(
       })
       .from(from)
       .where(
-        sql`exists (select 1 from ${items} where ${items.id} = ${id} and ${items.normalizedUrl} = ${address})`,
+        sql`exists (select 1 from ${items} where ${items.id} = ${id} and ${items.normalizedUrl} = ${key})`,
       ),
   );
 }
 
-export function parkedPageOf(normalizedUrl: string): SQL<string | null> {
+export function parkedOf(
+  normalizedUrl: string,
+  column: typeof jobs.page | typeof jobs.address,
+): SQL<string | null> {
   return sql<
     string | null
-  >`(select ${jobs.page} from ${jobs} where ${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and ${jobs.itemId} = (select ${items.id} from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) order by ${jobs.id} desc limit 1)`;
+  >`(select ${column} from ${jobs} where ${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and ${jobs.itemId} = (select ${items.id} from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) order by ${jobs.id} desc limit 1)`;
 }
 
 export function handedOn(db: Database, normalizedUrl: string) {

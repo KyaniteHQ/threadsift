@@ -1,8 +1,11 @@
+import { eq } from "drizzle-orm";
+
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import {
   guardedItemWrite,
   itemAt,
@@ -11,6 +14,7 @@ import {
   writeQueued,
 } from "../../item/core/item-rows.ts";
 import type { Around, Existing, Paste, Saved } from "../../item/core/item-rows.ts";
+import { staleDigestCleared } from "../../item/core/settle.ts";
 import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
 import { withoutContent } from "./thread-requirements.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
@@ -55,8 +59,13 @@ export async function savePaged(
 ): Promise<Saved | null> {
   const { db } = ports;
   const { normalizedUrl } = link;
-  const { insert, rest } = await queuedRows(db, paste, link, JSON.stringify(page));
-  const writes = [...closeItemJobs(db, ownerOf(normalizedUrl).id), ...rest];
+  const stored = JSON.stringify(page);
+  const { insert, rest } = await queuedRows(db, paste, link, stored);
+  const writes = [
+    staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), stored),
+    ...closeItemJobs(db, ownerOf(normalizedUrl).id),
+    ...rest,
+  ];
 
   const guard =
     policy === "only-without-content"

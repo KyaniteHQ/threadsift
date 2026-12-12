@@ -1,10 +1,11 @@
 import { eq, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { FetchResult } from "../../../core/contract/fetch-results.ts";
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
+import { capturedPageOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { items } from "../../../core/kernel/schema.ts";
@@ -157,4 +158,19 @@ export function failedFetch(
   pendingDigest: PendingDigest | typeof items.pendingDigest = null,
 ) {
   return db.update(items).set({ reason, xNote, pendingDigest }).where(eq(items.id, itemId));
+}
+
+export function staleDigestCleared(
+  db: Database,
+  where: Readonly<SQLWrapper>,
+  replacement: string | null,
+) {
+  const held = capturedPageOf(items.id);
+
+  return db
+    .update(items)
+    .set({ pendingDigest: null })
+    .where(
+      sql`${where} and ${sql`${items.pendingDigest} is not null`} and ${held} is not null and ${held} is not ${replacement}`,
+    );
 }

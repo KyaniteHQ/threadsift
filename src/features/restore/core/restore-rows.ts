@@ -3,7 +3,10 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
+import {
+  PENDING_PAGE_ADDRESS_FIELD,
+  PENDING_PAGE_FIELD,
+} from "../../../core/contract/open-work.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import { parkFetches } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -160,7 +163,8 @@ export async function parkPages(
     parkFetches(db, {
       from,
       id: get("id"),
-      address: get("normalized_url"),
+      key: get("normalized_url"),
+      address: get(PENDING_PAGE_ADDRESS_FIELD),
       page: get(PENDING_PAGE_FIELD),
     }),
   ];
