@@ -48,8 +48,8 @@ export function XSection({
   reload,
 }: Readonly<ReturnType<typeof useXSettings>>) {
   return (
-    <SettingsSection {...X_SECTION} intro={X_TEXT.intro}>
-      {x.kind === "ready" ? (
+    <SettingsSection {...X_SECTION} intro={X_TEXT.intro} pending={x === undefined}>
+      {x?.kind === "ready" ? (
         <XRows view={x.view} patch={patch} refreshReader={refreshReader} reload={reload} />
       ) : (
         <Alert text={X_TEXT.loadFailed} />

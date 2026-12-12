@@ -179,7 +179,7 @@ Density is compact by default, because a library with hundreds of saves needs ma
 - One reading size and one capped line length for post, comment and summary text.
 - Flat hairline structure in List and Grid: Compact Grid cards share rules and Comfortable cards have a rule on each edge. Soft shadows sit only on floating layers.
 - Every value is a token, except the literal values the `design/system/tokens.css` header lists, and every Look option is a token swap on the app root.
-- The app answers to its own width, through `data-bp`, in five bands.
+- The app answers to its own width, through `data-bp` and a Grid container query.
 
 ## Colors
 
@@ -237,12 +237,12 @@ Spacing runs on six steps (`s1` to `s6`). Density multiplies the vertical spacin
 
 Every signed-in screen opens with the masthead, a row `--mast-h` (48px) tall, and the screen under it scrolls in its own panes. List is three panes: the sidebar (paste box and filter rail) on the sunk surface, the list pane (search with the Layout toggle, list head and rows), and the reader pane on the page. The list pane sits on the surface. Under `--bp-medium` the sidebar becomes a header above the list. Under `--bp-narrow` everything stacks into one column. A full-page Reader (List under `--bp-narrow`, Grid under `--bp-medium`, or an expanded Grid Sheet) covers the masthead. Grid is a paste box and a search row (the search field, at most `--search-w` wide, and the Layout toggle), then a filter bar and a card grid. Under `--bp-medium` the paste box sits above the search row. The Grid uses `--grid-columns` tracks. From 760px Density sets the count with `--grid-wide`, then `--grid-full` from 1440px. The masthead never moves: on every screen and at every width its row spans the window, the wordmark starts `--frame-pad` from the window's left edge (`--s5`, and `--s4` under `--bp-narrow`) and the last button ends `--frame-pad` before the right edge, less the room of a classic scrollbar. The List fills the window: its three panes have no cap, the sidebar's surface starts at the window's left edge, the reader pane ends at the right edge, and the sidebar's content starts on the wordmark's line. The pane widths follow the window: the sidebar `--rail-w` is 264px up to 2112px wide and grows to 320px at 2560px, the list pane `--list-w` is 420px up to 1909px wide and grows to 560px at 2546px, each held to the room the Reader keeps (`--reader-min`), so the list pane is 336px at 1080px wide and 356px at 1100px, and the reader takes the rest, with its reading column, or its reading column and side column together, centred. The Grid and every page keep a box `--frame-w` wide, centred in the app, made of the width cap `--grid-max` and `--frame-pad` at each side. `--grid-max` is 1,920px plus one Style hairline, 1,921px in Library and Workbench and 1,922px in Broadsheet. The content of the Grid and of every page starts on one line, and that line is the wordmark's whenever the room left of a classic scrollbar's gutter is not wider than the box; when it is wider, the content is centred in the box and the wordmark stays at the window's edge. Every page puts its heading, its Back link and its first field on that line. A page's column keeps its own width, `--page-col` (880px), or `--page-settings` (1120px) on Settings, and starts at that edge instead of being centred; its prose and its form fields keep the reading measure. A scrollbar moves none of this. The frame reserves the room of a classic scrollbar at the window's end whether or not the screen scrolls, and the Grid, every page and the sign-in screens, which scroll as a whole, reserve the same room inside it (`scrollbar-gutter: stable`). So the edges are the same on a short page and a long one, with and without a classic scrollbar, and they follow a change between classic and overlay scrollbars at once. The List's filter rail and list pane are resizable from `--bp-medium` up, as Components, Pane handle describes. The List scrolls in its panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do. In every Style the Compact Grid is one ruled table: the cards share their hairlines, with no gap and no corner (`--grid-gap`, `--grid-rule`, `--card-hw`, `--card-r`), and the cards of a row stretch to one height (`--grid-align`). Comfortable Grid leaves `--s2` between cards in both directions. From `--bp-medium` up, Grid opens a Sheet with Previous and Next buttons outside it and an expand button in its Reader bar.
 
-The app measures its own width and writes every band it is under to `data-bp` (`--bp-phone`, `--bp-narrow`, `--bp-medium` and `--bp-wide`). Components read that attribute instead of media queries, so a preview can draw the phone form inside a wide window. Under 480px every control grows to the 44px target (`--target`), with the exceptions the target rule under Do's and Don'ts lists.
+The app writes the bands it is under to `data-bp` (`--bp-phone`, `--bp-narrow` and `--bp-medium`). A container query on the app sets the Grid column count at 1440px. Both use the width of the app so a preview can draw the phone form inside a wide window. Under 480px every control grows to the 44px target (`--target`), with the exceptions the target rule under Do's and Don'ts lists.
 
 ### Named Rules
 **The Still Root Rule.** The app root never scrolls. Each pane scrolls itself, and keeping an item in view scrolls only its own pane.
 
-**The Own Width Rule.** Layout responds to the app's width through `data-bp`, never to the window through a media query.
+**The Own Width Rule.** Layout responds to the app's width through `data-bp` or a container query.
 
 ## Elevation & Depth
 
@@ -357,7 +357,7 @@ Opening an Item in a Reader that covers the library (every Reader in Grid, and e
 - **Don't** build a social feed's chrome: vote arrows, avatars ahead of an item's title in the list, or engagement counts as the loudest thing on a row.
 - **Don't** build a SaaS dashboard: gradient hero cards, number tiles, or icons in coloured circles.
 - **Don't** fill an area larger than a control with the full accent. Use the soft tint.
-- **Don't** scroll the app root, and don't use media queries for width. Read `data-bp`.
+- **Don't** scroll the app root, and don't use media queries for width. Read `data-bp` or query the app container.
 - **Don't** give List rows, Grid cards, panes or reader boxes an elevation shadow.
 
 ## Brand Brief

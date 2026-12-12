@@ -50,12 +50,12 @@ export type SaveResult =
       readonly item: Item;
     };
 
-export function fetchItem(id: number): Promise<Item | "gone"> {
-  return parsedOrGone(`/api/items/${id}/status`, ItemResponseSchema, ({ item }) => item);
+export function fetchItem(id: number, signal?: AbortSignal): Promise<Item | "gone"> {
+  return parsedOrGone(`/api/items/${id}/status`, ItemResponseSchema, ({ item }) => item, signal);
 }
 
-export function fetchItemDetail(id: number): Promise<ItemDetail | "gone"> {
-  return parsedOrGone(`/api/items/${id}`, ItemDetailResponseSchema, ({ item }) => item);
+export function fetchItemDetail(id: number, signal: AbortSignal): Promise<ItemDetail | "gone"> {
+  return parsedOrGone(`/api/items/${id}`, ItemDetailResponseSchema, ({ item }) => item, signal);
 }
 
 export async function putReadingProgress(

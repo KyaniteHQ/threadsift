@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
@@ -20,61 +20,98 @@ export interface Reads {
   readonly ticket: Ticket;
 }
 
-interface Reach {
-  readonly edge: () => ListItem | undefined;
+interface Refresh {
   readonly signal: AbortSignal;
+  readonly latest: Readonly<RefObject<ListState>>;
+  invalidated: boolean;
 }
 
 function edgeOf(list: Readonly<ListState>, asked: string): ListItem | undefined {
   return readFor(list, asked) ? list.items.at(-1) : undefined;
 }
 
-function joined(shown: Readonly<ItemList>, added: Readonly<ItemPage>): ItemList {
-  const later = new Set(added.items.map(({ id }) => id));
+async function readItems(
+  filters: Readonly<ListQuery>,
+  asked: string,
+  refresh: Readonly<Refresh>,
+): Promise<ItemList | null> {
+  const { signal, latest } = refresh;
+  const first = await fetchItems(filters, signal);
+  const covers = (page: Readonly<ItemPage>) =>
+    signal.aborted ||
+    refresh.invalidated ||
+    reaches(
+      (left, right) => precedes(filters.sort, left, right),
+      page,
+      edgeOf(latest.current, asked),
+    );
+  if (first.next === null || covers(first)) return first;
 
-  return {
-    ...shown,
-    items: [...shown.items.filter(({ id }) => !later.has(id)), ...added.items],
-    next: added.next,
-  };
-}
-
-async function readItems(filters: Readonly<ListQuery>, reach: Readonly<Reach>) {
-  return readThrough(await fetchItems(filters, reach.signal), {
-    read: (cursor) => fetchItemsAfter(filters, cursor, reach.signal),
-    joined,
-    covers: (shown) =>
-      reach.signal.aborted ||
-      reaches((left, right) => precedes(filters.sort, left, right), shown, reach.edge()),
+  const rows = new Map(first.items.map((item) => [item.id, item]));
+  const last = await readThrough<ItemPage, ItemPage>(first, {
+    read: (cursor) => fetchItemsAfter(filters, cursor, signal),
+    covers,
+    joined: (_, page) => {
+      for (const item of page.items) {
+        rows.delete(item.id);
+        rows.set(item.id, item);
+      }
+      return page;
+    },
   });
+
+  if (last === null) return null;
+  return { ...first, items: [...rows.values()], next: last.next };
 }
 
 function useListRead(
-  query: Readonly<{ filters: ListQuery; generation: number }>,
-  wiring: Readonly<Wiring>,
+  filters: Readonly<ListQuery>,
+  { setList, ticket }: Readonly<Wiring>,
   latest: Readonly<RefObject<ListState>>,
 ) {
-  const { setList, ticket } = wiring;
-
+  const request = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const signal = ticket.take();
-    const asked = queryOf(query.filters);
-    const reach = { edge: () => edgeOf(latest.current, asked), signal };
-
+    const asked = queryOf(filters);
+    let active: Refresh | null = null;
     const read = async (): Promise<void> => {
-      const answer = await readItems(query.filters, reach).catch(() => null);
+      const refresh: Refresh = { signal: ticket.take(), latest, invalidated: false };
+      active = refresh;
+      const before = latest.current.known;
+      const answer = await readItems(filters, asked, refresh).catch(() => null);
 
-      if (signal.aborted) return;
-
-      if (answer === null) {
+      if (refresh.signal.aborted) return;
+      active = null;
+      if (refresh.invalidated) {
+        void read();
+      } else if (answer === null) {
         setList((current) => failedList(current, asked));
       } else {
-        setList((current) => loaded(current, { ...answer, filters: query.filters }));
+        setList((current) => loaded(current, { ...answer, filters }, before));
       }
     };
 
+    const refreshList = (invalidate: boolean) => {
+      if (active === null) void read();
+      else if (invalidate) active.invalidated = true;
+    };
+    request.current = () => {
+      refreshList(true);
+    };
+    let hidden = document.hidden;
+    const visible = () => {
+      if (!document.hidden) refreshList(hidden);
+      hidden = document.hidden;
+    };
+
+    document.addEventListener("visibilitychange", visible);
     void read();
-  }, [latest, query, ticket, setList]);
+    return () => {
+      request.current = null;
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [filters, latest, ticket, setList]);
+
+  return useCallback(() => request.current?.(), []);
 }
 
 export function useReads(
@@ -83,26 +120,8 @@ export function useReads(
   latest: Readonly<RefObject<ListState>>,
 ): Reads {
   const ticket = useTicket();
-  const wiring = useMemo(() => ({ setList, ticket }), [setList, ticket]);
-  const [generation, setGeneration] = useState(0);
-  const query = useMemo(() => ({ filters, generation }), [filters, generation]);
-
-  const reload = useCallback(() => {
-    ticket.take();
-    setGeneration((now) => now + 1);
-  }, [ticket]);
-
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === "visible") reload();
-    };
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [reload]);
-
-  useListRead(query, wiring, latest);
+  const wiring = { setList, ticket };
+  const reload = useListRead(filters, wiring, latest);
   const more = useMore(wiring, filters, latest);
 
   return useMemo(() => ({ more, reload, ticket }), [more, reload, ticket]);

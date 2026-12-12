@@ -43,9 +43,9 @@ function SideButton({
 }>) {
   const { direction, className, name, keys, icon } = SIDES[side];
 
-  const go = useCallback(() => {
+  function go(): void {
     step(direction);
-  }, [direction, step]);
+  }
 
   return (
     <button

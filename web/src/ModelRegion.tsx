@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useMemo } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 
@@ -35,13 +35,10 @@ function Reserve({
   filter,
   rows,
 }: Readonly<{ help: string | undefined; filter?: boolean; rows?: number | undefined }>) {
-  const style = useMemo(
-    () =>
-      rows === undefined
-        ? undefined
-        : { blockSize: `calc(var(--row-h) * ${String(rows)} + 2 * var(--hw))` },
-    [rows],
-  );
+  const style =
+    rows === undefined
+      ? undefined
+      : { blockSize: `calc(var(--row-h) * ${String(rows)} + 2 * var(--hw))` };
   return (
     <div className="model-reserve fld" aria-hidden="true">
       <span className="label">{AI_TEXT.model}</span>
@@ -55,6 +52,18 @@ function Reserve({
       ) : null}
       <div className="mc-list" style={style} />
     </div>
+  );
+}
+
+function sameLayout(saved: Layout | undefined, layout: Layout): boolean {
+  return (
+    saved?.width === layout.width &&
+    saved.modelHeight === layout.modelHeight &&
+    saved.effortHeight === layout.effortHeight &&
+    saved.rows === layout.rows &&
+    saved.filter === layout.filter &&
+    saved.effort === layout.effort &&
+    saved.effortRows === layout.effortRows
   );
 }
 
@@ -83,10 +92,7 @@ function remember(
     effortRows: effortNode?.querySelectorAll(".mc-row").length ?? 0,
   };
   const layouts = new Map(Object.entries(stored(database)));
-  if (
-    layouts.size <= MAX_MODEL_LAYOUT_TARGETS &&
-    JSON.stringify(layouts.get(target)) === JSON.stringify(layout)
-  ) {
+  if (layouts.size <= MAX_MODEL_LAYOUT_TARGETS && sameLayout(layouts.get(target), layout)) {
     return;
   }
   layouts.delete(target);
@@ -147,14 +153,8 @@ export function ModelRegion(props: Readonly<RegionProps>) {
   const exact = remembered?.width === width;
   const reserve = hasTarget && (remembered === undefined || !settled);
   const reserveEffort = offersEffort && reserve && remembered?.effort !== "none";
-  const modelMin = useMemo(
-    () => (reserve && exact ? { minBlockSize: remembered.modelHeight } : undefined),
-    [reserve, exact, remembered],
-  );
-  const effortMin = useMemo(
-    () => (reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined),
-    [reserveEffort, exact, remembered],
-  );
+  const modelMin = reserve && exact ? { minBlockSize: remembered.modelHeight } : undefined;
+  const effortMin = reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined;
   return (
     <div className="model-field">
       <div className="model-slot" style={modelMin}>

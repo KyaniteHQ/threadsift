@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
 import { Alert } from "./Alert.tsx";
-import { LoadedSection } from "./LoadedSection.tsx";
+import { sectionFor } from "./LoadedSection.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
 import { saveRedditSettings } from "./reddit-api.ts";
@@ -82,27 +82,16 @@ interface RedditState {
 }
 
 const REDDIT_ENTRIES: ReadonlyArray<SectionEntry<RedditState>> = [
-  {
-    link: REDDIT_SECTION,
-    draw: ({ loaded, picked }) => (
-      <LoadedSection {...REDDIT_SECTION} initial={loaded.reddit} after={picked} />
-    ),
-  },
-  {
-    link: REDDIT_ACCOUNT_SECTION,
-    draw: ({ loaded }) => (
-      <LoadedSection {...REDDIT_ACCOUNT_SECTION} initial={loaded.redditAccount} />
-    ),
-  },
+  sectionFor("reddit", REDDIT_SECTION, (state) => state.picked),
+  sectionFor("redditAccount", REDDIT_ACCOUNT_SECTION),
 ];
 
 export const REDDIT_SECTIONS = linksOf(REDDIT_ENTRIES);
 
 export function RedditSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
   const { reddit } = loaded;
-  const [archiveFill, setArchiveFill] = useState(
-    reddit.kind === "ready" ? reddit.view.archiveFill : null,
-  );
+  const [saved, setArchiveFill] = useState<boolean>();
+  const archiveFill = saved ?? (reddit?.kind === "ready" ? reddit.view.archiveFill : null);
 
   const picked = useCallback((view: RedditSettings) => {
     setArchiveFill(view.archiveFill);

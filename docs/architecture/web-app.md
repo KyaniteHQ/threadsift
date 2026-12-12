@@ -23,6 +23,8 @@ Vite 8 targets Chrome and Edge 111 by default. Lightning CSS would lower `:dir(r
 
 ## Settings and fonts
 
+The Extension pages use `data-theme="system"` with the browser’s colour preference. The app resolves that setting to `light` or `dark` before applying it.
+
 ### Storage and the root
 
 The theme script is a hashed file that a Vite plugin links into the built page, not an inline script. The Content-Security-Policy then needs no hash and no `'unsafe-inline'` for scripts. The cost is one request before the first paint, which the immutable cache answers on every later load.
@@ -124,6 +126,8 @@ On Cloudflare, `request.signal` aborts on a client disconnect only for a compati
 A token budget save sends an absolute value, so one that timed out can still land after a later one and leave the stored value different from the screen until the next read. That needs an Instance that holds one request for more than 20 s and answers the next one first. [Changing code](../agents/changing-code.md) says how a repeated write accepts the answer of its first try.
 
 ## Library list
+
+On 12 December 2026 a Chromium probe of 21 processing Items reached four concurrent status requests. With the tab hidden, no further status reads started and the ordinary poll callback stayed idle. Returning to the tab resumed reads. To repeat the check, delay each status response, count concurrent requests, then switch tabs while another Item is due. Run `document.addEventListener("visibilitychange", () => console.log(document.hidden))` in the Chromium console before switching tabs. Dispatching a visibility event alone leaves the tab visible.
 
 An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the mean for adults reading English nonfiction silently in [Brysbaert's reading-rate study](https://doi.org/10.1016/j.jml.2019.104047). The estimate rounds up to a whole minute, as in [Hugo's reading-time example](https://gohugo.io/methods/page/readingtime/).
 

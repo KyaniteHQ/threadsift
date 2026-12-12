@@ -2,7 +2,7 @@ import { use, useEffect } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { postTextReady } from "./post-text-module.ts";
+import { postTextReady } from "./post-text-module.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
 import { ReaderContent, ReaderNotices } from "./ReaderContent.tsx";
 import { drawsMarkdown } from "./ReaderOriginal.tsx";

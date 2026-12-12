@@ -9,10 +9,12 @@ import type { ListQuery } from "../web/src/filters.ts";
 import {
   appended,
   loaded,
+  needsReload,
   readFor,
   withKnown,
   withMore,
   withRead,
+  withReadingProgress,
   withoutItem,
 } from "../web/src/list-state.ts";
 import type { ListState, Ready } from "../web/src/list-state.ts";
@@ -56,9 +58,7 @@ const itemOf = (id: number, savedAt: number): Item =>
   });
 
 const FIVE = itemOf(5, 500);
-
 const FOUR = itemOf(4, 400);
-
 const COUNTS: FilterCounts = {
   providerSaved: false,
   total: 3,
@@ -70,20 +70,11 @@ const COUNTS: FilterCounts = {
   tags: [],
 };
 
-const NO_SEARCH: ListQuery = {
-  q: "",
-  source: null,
-  topic: null,
-  tag: null,
-  sort: "saved-newest",
-};
+const NO_SEARCH: ListQuery = { q: "", source: null, topic: null, tag: null, sort: "saved-newest" };
 
 const SEARCH_A: ListQuery = { ...NO_SEARCH, q: "a" };
-
 const SEARCH_B: ListQuery = { ...NO_SEARCH, q: "b" };
-
 const QUERY_A = queryOf(SEARCH_A);
-
 const QUERY_B = queryOf(SEARCH_B);
 
 const ready = (items: ReadonlyArray<Item>, next: string | null, filters = NO_SEARCH): Ready => ({
@@ -109,7 +100,6 @@ const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
 const moreOf = (list: Readonly<ListState>) => readyOf(list).more;
 
 const OLDEST: ListQuery = { ...NO_SEARCH, sort: "saved-oldest" };
-
 const POSTED: ListQuery = { ...NO_SEARCH, sort: "posted-newest" };
 
 const postedOf = (id: number, savedAt: number, postedAt: number | null): Item => ({
@@ -119,12 +109,9 @@ const postedOf = (id: number, savedAt: number, postedAt: number | null): Item =>
 
 const placing = (list: Ready, item: Item): ListState =>
   withRead(withKnown(list, item), { ...item, title: "Item, renamed" });
-
 const moving = (list: Ready, item: Item): ListState =>
   withRead(withKnown(list, item), { ...item, source: "x" });
-
 const renaming = (list: Ready): ListState => withRead(list, { ...FIVE, title: "Item 5, renamed" });
-
 const page = (items: ReadonlyArray<Item>, next: string | null) => ({ items, next });
 
 describe("a changed Item that the list holds only apart is placed by its saved date and id", () => {
@@ -165,7 +152,19 @@ describe("a changed Item that the list holds only apart is placed by its saved d
   });
 
   it("still places an Item newer than the last row when a page follows", () => {
-    assert.deepEqual(idsOf(placing(ready([FIVE, FOUR], "400.4"), itemOf(9, 450))), [5, 9, 4]);
+    const list = ready([FIVE, FOUR], "400.4");
+    const item = itemOf(9, 450);
+    assert.deepEqual(idsOf(placing(list, item)), [5, 9, 4]);
+    const saved = readyOf(withKnown(list, item, "new"));
+    assert.deepEqual(idsOf(saved), [5, 9, 4]);
+    assert.equal(saved.counts.total, 4);
+    assert.equal(saved.counts.sources[0]?.count, 3);
+    assert.equal(saved.next, "400.4");
+    const repeated = readyOf(withKnown(saved, item, "new"));
+    assert.deepEqual(idsOf(repeated), [5, 9, 4]);
+    assert.equal(repeated.counts.total, 4);
+    assert.deepEqual(idsOf(withKnown({ ...list, filters: SEARCH_A }, item, "new")), [5, 4]);
+    assert.deepEqual(idsOf(withKnown(ready([FOUR, FIVE], null, OLDEST), item, "new")), [4, 5]);
   });
 });
 
@@ -175,6 +174,25 @@ describe("a changed Item keeps the rows and the counts true", () => {
 
     assert.deepEqual(idsOf(list), [5, 4]);
     assert.equal(readyOf(list).items[0]?.title, "Item 5, renamed");
+    const separate = { ...readyOf(list), known: [FOUR, FIVE] };
+    const progressed = readyOf(withReadingProgress(separate, 5, 40));
+    assert.equal(progressed.items[0]?.readingProgress, 40);
+    assert.equal(progressed.known.find((item) => item.id === 5)?.readingProgress, 40);
+    assert.deepEqual(progressed.items[1], FOUR);
+    const processing = { ...FIVE, status: "processing", reason: null, retry: null } as const;
+    const pending = ready([processing, FOUR], null, SEARCH_A);
+    const waiting = { ...processing, wait: { reason: "topic-busy", retryAt: 900 } } as const;
+    const advanced = withReadingProgress(pending, 5, 75);
+    const polled = readyOf(withRead(advanced, { ...waiting, readingProgress: 10 }));
+    assert.equal(polled.items[0]?.readingProgress, 75);
+    const old = { ...pending, items: [{ ...processing, readingProgress: 10 }] };
+    const slow = readyOf(loaded(polled, old, pending.known));
+    assert.equal(slow.items[0]?.readingProgress, 75);
+    assert.deepEqual(slow.items[0]?.wait, waiting.wait);
+    assert.equal(needsReload(pending, waiting), false);
+    assert.deepEqual(readyOf(withRead(pending, waiting)).items[0]?.wait, waiting.wait);
+    assert.equal(needsReload(pending, { ...processing, readingProgress: 50 }), false);
+    assert.equal(needsReload(pending, FIVE), true);
   });
 
   it("moves the Source counts of an unfiltered list", () => {
@@ -210,13 +228,16 @@ describe("a changed Item keeps the rows and the counts true", () => {
 describe("the pages the browser reads join the list without repeating or skipping a row", () => {
   it("appends the next page, skips a row it already holds, and takes the new cursor", () => {
     const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
-    const next = appended(list, page([FOUR, itemOf(3, 300)], null), {
+    const overlap = [{ ...FOUR, title: "Older title" }, itemOf(3, 300)];
+    const next = appended(list, page(overlap, null), {
       query: QUERY_A,
       cursor: "400.4",
     });
 
     assert.deepEqual(idsOf(next), [5, 4, 3]);
     assert.equal(readyOf(next).next, null);
+    assert.deepEqual(readyOf(next).items[1], FOUR);
+    assert.deepEqual(new Set(next.known), new Set([FIVE, FOUR, itemOf(3, 300)]));
   });
 
   it("drops a page that was read for another query or another cursor", () => {
@@ -254,13 +275,11 @@ describe("the pages the browser reads join the list without repeating or skippin
 
     assert.deepEqual(idsOf(after), [5]);
     assert.deepEqual(
-      after.known
-        .map(({ id, title }) => [id, title])
-        .toSorted(([left], [right]) => Number(left) - Number(right)),
+      after.known.toSorted((a, b) => b.id - a.id).map(({ id, title }) => [id, title]),
       [
-        [4, "Item 4"],
-        [5, "Item 5, renamed"],
         [9, "Item 9"],
+        [5, "Item 5, renamed"],
+        [4, "Item 4"],
       ],
     );
     assert.equal(readFor(after, QUERY_A), true);

@@ -14,7 +14,7 @@ import { useReads } from "./list-reads.ts";
 import type { Reads } from "./list-reads.ts";
 import {
   processingIds,
-  sameItem,
+  needsReload,
   survivorOf,
   withKnown,
   withRead,
@@ -61,11 +61,7 @@ function usePolling(
 
   const onRead = useCallback(
     (read: Readonly<Item>) => {
-      const was = latest.current.known.find((item) => item.id === read.id);
-
-      if (was === undefined || !sameItem(was, read)) {
-        reads.reload();
-      }
+      if (needsReload(latest.current, read)) reads.reload();
 
       setList((current) => withRead(current, read));
     },
@@ -84,7 +80,7 @@ function useSave(reads: Reads, setList: SetList) {
 
       if (result.kind !== "saved") return result;
 
-      setList((current) => withKnown(current, result.item));
+      setList((current) => withKnown(current, result.item, result.known ? "known" : "new"));
       reads.reload();
 
       return result;

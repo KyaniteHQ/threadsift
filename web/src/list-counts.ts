@@ -4,14 +4,17 @@ import type { Filters } from "./filters.ts";
 
 export function countedWith(
   counts: Readonly<FilterCounts>,
-  before: Readonly<Item>,
+  before: Readonly<Item> | undefined,
   after: Readonly<Item>,
 ): FilterCounts {
+  if (before?.source === after.source) return counts;
+
   return {
     ...counts,
+    total: counts.total + (before === undefined ? 1 : 0),
     sources: counts.sources.map((row) => ({
       ...row,
-      count: row.count + (row.key === after.source ? 1 : 0) - (row.key === before.source ? 1 : 0),
+      count: row.count + (row.key === after.source ? 1 : 0) - (row.key === before?.source ? 1 : 0),
     })),
   };
 }

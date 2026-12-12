@@ -4,33 +4,21 @@ import { hasRows } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 
 type Seen = Readonly<{
-  source: object;
-  listed: ReadonlyArray<number>;
   empty: boolean;
-  stale: number | null;
+  selected: number | null;
 }>;
 
-const NOTHING: ListState = { status: "loading", known: [] };
-
-const START: Seen = { source: NOTHING, listed: [], empty: false, stale: null };
+const START: Seen = { empty: false, selected: null };
 
 function seenAfter(seen: Seen, list: Readonly<ListState>, openId: number | null): Seen {
-  if (seen.source === list || list.status !== "ready") return seen;
+  if (list.status !== "ready") return seen;
 
-  if (hasRows(list)) {
-    return {
-      source: list,
-      listed: list.items.map((item) => item.id),
-      empty: false,
-      stale: null,
-    };
+  if (!hasRows(list)) {
+    return seen.empty ? seen : { empty: true, selected: seen.selected === openId ? openId : null };
   }
 
-  if (seen.empty) return { ...seen, source: list };
-
-  const stale = openId !== null && seen.listed.includes(openId) ? openId : null;
-
-  return { source: list, listed: seen.listed, empty: true, stale };
+  const selected = openId !== null && list.items.some((item) => item.id === openId) ? openId : null;
+  return !seen.empty && seen.selected === selected ? seen : { empty: false, selected };
 }
 
 export function useStaleSelection(list: Readonly<ListState>, openId: number | null, pane: boolean) {
@@ -40,8 +28,8 @@ export function useStaleSelection(list: Readonly<ListState>, openId: number | nu
   if (next !== seen) setSeen(next);
 
   const reveal = useCallback(() => {
-    setSeen((current) => (current.stale === null ? current : { ...current, stale: null }));
+    setSeen((current) => (current.empty ? { ...current, selected: null } : current));
   }, []);
 
-  return { held: pane && next.stale !== null && next.stale === openId, reveal };
+  return { held: pane && next.empty && openId !== null && next.selected === openId, reveal };
 }

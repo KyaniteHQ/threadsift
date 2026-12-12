@@ -2,7 +2,7 @@ import { browser } from "wxt/browser";
 
 import { logFailure } from "../../lib/log.ts";
 import { newestRequest } from "../../lib/newest-request.ts";
-import { applyLook, button, element, replaceControls, say } from "../../lib/page-look.ts";
+import { button, element, replaceControls, say } from "../../lib/page-look.ts";
 import { SAVE_PORT } from "../../lib/ports.ts";
 import {
   loadReddit,
@@ -144,7 +144,5 @@ async function saveAndOffer(): Promise<void> {
 
   if (leavesRedditUnknown(await save())) await offerReconnect();
 }
-
-applyLook();
 
 await saveAndOffer();

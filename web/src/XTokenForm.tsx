@@ -70,7 +70,7 @@ function useTokenSave(
       }
       if ("kind" in result) return { kind: "error", text: copy.missingSecret };
       patch({ spend: result });
-      refreshReader();
+      void refreshReader();
       return { kind: "ok", text: copy.savedToken };
     },
   });
@@ -92,7 +92,7 @@ function useTokenForm({ view, patch, refreshReader, reload, run }: Readonly<XCon
       token.clear();
       token.fail(null);
       patch({ spend: result });
-      refreshReader();
+      void refreshReader();
       return { kind: "ok", text: copy.removedToken };
     },
   });

@@ -50,23 +50,45 @@ export function hasRows(list: Readonly<ListState>): boolean {
   return list.status !== "ready" || !isEmptyResult(list.items.length, list.next);
 }
 
-function replaced(items: ReadonlyArray<ListItem>, item: Readonly<ListItem>): Array<ListItem> {
-  return items.map((current) => (current.id === item.id ? item : current));
+function merged(
+  known: ReadonlyArray<ListItem>,
+  incoming: ReadonlyArray<ListItem>,
+): ReadonlyArray<ListItem> {
+  if (known.length === 0) return incoming;
+  if (incoming.length === 0) return known;
+
+  if (known.length === incoming.length && known.every((item, i) => item.id === incoming[i]?.id)) {
+    return incoming;
+  }
+
+  const updates = new Map(incoming.map((item) => [item.id, item]));
+  const retained = known.map((item) => {
+    const replacement = updates.get(item.id);
+    updates.delete(item.id);
+    return replacement ?? item;
+  });
+
+  return updates.size === 0 ? retained : [...updates.values(), ...retained];
 }
 
-function upserted(items: ReadonlyArray<ListItem>, item: Readonly<ListItem>): Array<ListItem> {
-  return items.some((current) => current.id === item.id) ? replaced(items, item) : [item, ...items];
+function replaced(
+  items: ReadonlyArray<ListItem>,
+  item: Readonly<ListItem>,
+): ReadonlyArray<ListItem> {
+  const at = items.findIndex((row) => row.id === item.id);
+  return at < 0 ? items : items.with(at, item);
 }
 
-function placed(list: Readonly<Ready>, item: Readonly<ListItem>): Array<ListItem> {
+function placed(list: Readonly<Ready>, item: Readonly<ListItem>): ReadonlyArray<ListItem> {
   const { items } = list;
 
-  if (items.some((current) => current.id === item.id)) return replaced(items, item);
+  const changed = replaced(items, item);
+  if (changed !== items) return changed;
 
   const last = items.at(-1);
   const { sort } = list.filters;
 
-  if (list.next !== null && last !== undefined && precedes(sort, last, item)) return [...items];
+  if (list.next !== null && last !== undefined && precedes(sort, last, item)) return items;
 
   const at = items.findIndex((current) => precedes(sort, item, current));
 
@@ -75,24 +97,35 @@ function placed(list: Readonly<Ready>, item: Readonly<ListItem>): Array<ListItem
 
 function withItem(
   list: Readonly<ListState>,
-  before: Readonly<Item>,
+  before: Readonly<Item> | undefined,
   item: Readonly<ListItem>,
+  place: boolean,
 ): ListState {
-  const known = replaced(list.known, item);
+  const known = before === undefined ? [item, ...list.known] : replaced(list.known, item);
 
   if (list.status !== "ready") return { ...list, known };
 
-  const unfiltered = !isFiltered(list.filters);
+  const insert = place && !isFiltered(list.filters);
+  const items =
+    list.items === list.known && before !== undefined
+      ? known
+      : insert
+        ? placed(list, item)
+        : replaced(list.items, item);
 
   return {
     ...list,
     known,
-    items: unfiltered ? placed(list, item) : replaced(list.items, item),
-    counts: unfiltered ? countedWith(list.counts, before, item) : list.counts,
+    items,
+    counts: insert ? countedWith(list.counts, before, item) : list.counts,
   };
 }
 
-export function withKnown(list: Readonly<ListState>, item: Readonly<Item>): ListState {
+export function withKnown(
+  list: Readonly<ListState>,
+  item: Readonly<Item>,
+  saved: "new" | "known" = "known",
+): ListState {
   const current = list.known.find((known) => known.id === item.id);
   const known = {
     language: null,
@@ -106,16 +139,27 @@ export function withKnown(list: Readonly<ListState>, item: Readonly<Item>): List
     ...current,
     ...item,
   };
-  return { ...list, known: upserted(list.known, known) };
+  return withItem(
+    list,
+    current,
+    known,
+    saved === "new" && list.status === "ready" && list.filters.sort === "saved-newest",
+  );
+}
+
+export function neighbours(list: Readonly<ListState>, openId: number | null) {
+  const items = list.status === "ready" ? list.items : [];
+  const at = openId === null ? -1 : items.findIndex((item) => item.id === openId);
+
+  return {
+    previous: (at < 0 ? items.at(-1) : items[at - 1])?.id ?? null,
+    next: items[at + 1]?.id ?? null,
+  };
 }
 
 export function survivorOf(list: Readonly<ListState>, id: number): number | null {
-  if (list.status !== "ready") return null;
-
-  const ids = list.items.map((item) => item.id);
-  const at = ids.indexOf(id);
-
-  return (at < 0 ? ids[0] : (ids[at + 1] ?? ids[at - 1])) ?? null;
+  const { next, previous } = neighbours(list, id);
+  return next ?? previous;
 }
 
 export function withoutItem(list: Readonly<ListState>, id: number): ListState {
@@ -129,9 +173,11 @@ export function withoutItem(list: Readonly<ListState>, id: number): ListState {
 export function withRead(list: Readonly<ListState>, read: Readonly<Item>): ListState {
   const current = list.known.find((item) => item.id === read.id);
 
-  return current === undefined || sameItem(current, read)
+  if (current === undefined) return list;
+  const status = { ...read, readingProgress: current.readingProgress };
+  return sameItem(current, status)
     ? list
-    : withItem(list, current, { ...current, ...read });
+    : withItem(list, current, { ...current, ...status }, true);
 }
 
 export function withReadingProgress(
@@ -143,26 +189,57 @@ export function withReadingProgress(
 
   if (current === undefined || current.readingProgress === readingProgress) return list;
 
-  const patched = (items: ReadonlyArray<ListItem>): Array<ListItem> =>
-    items.map((item) => (item.id === id ? { ...item, readingProgress } : item));
-
-  return list.status === "ready"
-    ? { ...list, known: patched(list.known), items: patched(list.items) }
-    : { ...list, known: patched(list.known) };
+  return withItem(list, current, { ...current, readingProgress }, false);
 }
 
-export function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
+function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
   return JSON.stringify(left) === JSON.stringify({ ...left, ...right });
+}
+
+export function needsReload(list: Readonly<ListState>, read: Readonly<Item>): boolean {
+  const was = list.known.find((item) => item.id === read.id);
+  return (
+    was === undefined ||
+    !sameItem(was, { ...read, wait: was.wait, readingProgress: was.readingProgress })
+  );
 }
 
 export type Answer = ItemList & { readonly filters: ListQuery };
 
-export function loaded(current: Readonly<ListState>, answer: Readonly<Answer>): ListState {
-  const { items } = answer;
+function updatedDuringRead(
+  items: ReadonlyArray<ListItem>,
+  before: ReadonlyArray<ListItem>,
+  now: ReadonlyArray<ListItem>,
+): ReadonlyArray<ListItem> {
+  if (before === now) return items;
+
+  const prior = new Map(before.map((item) => [item.id, item]));
+  const changed = new Map(now.map((item) => [item.id, item]));
+  return items.map((item) => {
+    const latest = changed.get(item.id);
+    if (!latest || latest === prior.get(item.id)) return item;
+    const start = prior.get(item.id);
+    return {
+      ...item,
+      readingProgress:
+        latest.readingProgress === start?.readingProgress
+          ? item.readingProgress
+          : latest.readingProgress,
+      wait: item.status === "processing" && latest.wait !== start?.wait ? latest.wait : item.wait,
+    };
+  });
+}
+
+export function loaded(
+  current: Readonly<ListState>,
+  answer: Readonly<Answer>,
+  before = current.known,
+): ListState {
+  const items = updatedDuringRead(answer.items, before, current.known);
 
   return {
     status: "ready",
-    known: items.reduceRight((all, item) => upserted(all, item), [...current.known]),
+    known: merged(current.known, items),
     items,
     counts: answer.counts,
     loadedAt: Date.now(),
@@ -189,7 +266,7 @@ export function appended(
 
   return {
     ...list,
-    known: fresh.reduce((all, item) => upserted(all, item), [...list.known]),
+    known: merged(list.known, fresh.toReversed()),
     items: [...list.items, ...fresh],
     next: page.next,
     more: "idle",
