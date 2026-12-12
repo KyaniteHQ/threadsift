@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { z } from "zod";
 
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import { freePort } from "./x-api-probe-process.ts";
+import { freePort, liveStops } from "./x-api-probe-process.ts";
 
 const START_DEADLINE_MS = 30_000;
 
@@ -19,6 +21,7 @@ const SETUP_CODE = "rehearsal-setup-code-for-synthetic-data-0001";
 
 const ItemPageSchema = z.object({
   items: z.array(z.object({ id: z.number(), title: z.string().nullable() })),
+  next: z.string().nullable(),
 });
 
 const TokenSchema = z.object({ value: z.string() });
@@ -102,6 +105,30 @@ class Ending {
   log = "";
 }
 
+interface Watching {
+  readonly end: Ending;
+  readonly exited: Promise<void>;
+}
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- ChildProcess is a Node class with mutable members.
+function watched(child: ChildProcess): Watching {
+  const end = new Ending();
+  const exited = new Promise<void>((resolve) => {
+    child.once("exit", (code, signal) => {
+      end.how = signal === null ? `exit ${String(code)}` : `signal ${signal}`;
+      resolve();
+    });
+  });
+  const keep = (chunk: string) => {
+    end.log = (end.log + chunk).slice(-KEPT_CHARS);
+  };
+
+  child.stdout?.setEncoding("utf8").on("data", keep);
+  child.stderr?.setEncoding("utf8").on("data", keep);
+
+  return { end, exited };
+}
+
 function launched(archive: string, dataDir: string, port: number): Runtime {
   const child = spawn(process.execPath, ["src/targets/node/index.ts"], {
     cwd: archive,
@@ -116,33 +143,28 @@ function launched(archive: string, dataDir: string, port: number): Runtime {
       THREADSIFT_SECRET_KEY: "rehearsal-secret-key-for-synthetic-data-only-0001",
     },
   });
-  const end = new Ending();
-  const exited = new Promise<void>((resolve) => {
-    child.once("exit", (code, signal) => {
-      end.how = signal === null ? `exit ${String(code)}` : `signal ${signal}`;
-      resolve();
-    });
-  });
-  const keep = (chunk: string) => {
-    end.log = (end.log + chunk).slice(-KEPT_CHARS);
-  };
+  const { end, exited } = watched(child);
+  const stopped = async (signal: "SIGTERM" | "SIGKILL"): Promise<void> => {
+    if (end.how !== null) return;
 
-  child.stdout.setEncoding("utf8").on("data", keep);
-  child.stderr.setEncoding("utf8").on("data", keep);
+    child.kill(signal);
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+    }, STOP_DEADLINE_MS);
+    await exited;
+    clearTimeout(timer);
+  };
+  const killed = () => stopped("SIGKILL");
+
+  liveStops.add(killed);
 
   return {
     port,
     ended: () => end.how,
     output: () => end.log,
     stop: async (signal) => {
-      if (end.how !== null) return;
-
-      child.kill(signal);
-      const timer = setTimeout(() => {
-        child.kill("SIGKILL");
-      }, STOP_DEADLINE_MS);
-      await exited;
-      clearTimeout(timer);
+      liveStops.delete(killed);
+      await stopped(signal);
     },
   };
 }
@@ -211,11 +233,25 @@ export async function itemView(
   runtime: Readonly<Runtime>,
   credential: Readonly<Credential>,
 ): Promise<string> {
-  const reply = await call(runtime, "/api/items", credential);
+  const hash = createHash("sha256");
+  let total = 0;
+  let cursor: string | null = null;
 
-  if (reply.status !== 200) throw new Error(`the Item list answered ${String(reply.status)}`);
+  do {
+    const query: string = cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Each page names the cursor of the next one.
+    const reply = await call(runtime, `/api/items${query}`, credential);
 
-  return JSON.stringify(ItemPageSchema.parse(reply.body).items);
+    if (reply.status !== 200) throw new Error(`the Item list answered ${String(reply.status)}`);
+
+    const page = ItemPageSchema.parse(reply.body);
+
+    hash.update(JSON.stringify(page.items));
+    total += page.items.length;
+    cursor = page.next;
+  } while (cursor !== null);
+
+  return `${String(total)} Items, ordered ids and titles ${hash.digest("hex")}`;
 }
 
 export async function sessionState(runtime: Readonly<Runtime>): Promise<string> {

@@ -2,9 +2,9 @@ import { join } from "node:path";
 
 import type { Applied } from "./upgrade-rehearsal-apply.ts";
 import { fileDigest, preflight, sqlFiles } from "./upgrade-rehearsal-checks.ts";
-import type { Expectation } from "./upgrade-rehearsal-checks.ts";
+import type { Expectation, Finding } from "./upgrade-rehearsal-checks.ts";
 import { interruptions } from "./upgrade-rehearsal-interrupt.ts";
-import { checked, noted } from "./upgrade-rehearsal-journal.ts";
+import { checked, gated, noted } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import {
   BASELINE_LEDGER_SQL,
@@ -62,7 +62,7 @@ async function stageOneBuild(
       `${await itemView(runtime, { token: seeded.token })}|${await sessionState(runtime)}`,
   );
 
-  checked(
+  gated(
     ctx.journal,
     "container: the 29-file build serves the upgraded library",
     sameText(view, `${seeded.view}|signed-out, owner key needed`, "view or owner state differs"),
@@ -95,12 +95,33 @@ async function stepTwo(
       `${await itemView(runtime, { token: seeded.token })}|${await sessionState(runtime)}`,
   );
 
-  checked(
+  gated(
     ctx.journal,
     "container: the candidate serves the upgraded library",
     sameText(view, `${seeded.view}|signed-out, owner key needed`, "view or owner state differs"),
     "token access and the owner-key requirement hold on the candidate runtime",
   );
+}
+
+async function refusedStart(
+  archive: string,
+  source: string,
+  folder: string,
+): Promise<ReadonlyArray<Finding>> {
+  const copy = inFolder(source, folder);
+  const file = join(copy, "threadsift.db");
+  const digest = fileDigest(file);
+  const refusal = await failedStart(archive, copy);
+
+  return [
+    ...(refusal?.startsWith("the runtime ended") === true && refusal.includes("already exists")
+      ? []
+      : wrong(
+          "not-refused",
+          `expected an exit on "already exists", got ${String(refusal).slice(0, 160)}`,
+        )),
+    ...sameText(digest, fileDigest(file), "the copy the runtime opened changed"),
+  ];
 }
 
 async function rollback(
@@ -113,42 +134,27 @@ async function rollback(
   const view = await onCopy(ctx, ctx.archives.old, join(folder, "threadsift.db"), async (runtime) =>
     itemView(runtime, { cookie: await signIn(runtime, PASSWORD) }),
   );
-  const refusal = await failedStart(
-    ctx.archives.old,
-    inFolder(lab.db, join(lab.dir, "old-on-new")),
-  );
 
   checked(
     ctx.journal,
     "container: the recovery point restores release 85dc4a1d without the application Export",
     sameText(view, seeded.view, "owner sign-in and list differ after the restore"),
-    "file copy of the backup, release runtime boots, the old password signs in, the list is equal",
+    "file copy of the backup, release runtime boots, the old password signs in, every page of the list is equal",
   );
   checked(
     ctx.journal,
     "container: release 85dc4a1d refuses the upgraded database",
-    refusal === null ? wrong("started", "the old runtime started on the new database") : [],
-    refusal === null ? "" : "the old runtime exits on the upgraded database, as the doc says",
+    await refusedStart(ctx.archives.old, lab.db, join(lab.dir, "old-on-new")),
+    "the old runtime exits on 'already exists' and leaves the copy it opened unchanged, as the doc says",
   );
 }
 
 async function refusedBeforeSwitch(ctx: Readonly<Context>, lab: Readonly<Lab>): Promise<void> {
-  const digest = fileDigest(lab.db);
-  const refusal = await failedStart(
-    ctx.archives.candidate,
-    inFolder(lab.db, join(lab.dir, "early-start")),
-  );
-
   checked(
     ctx.journal,
     "container: the candidate refuses a database whose ledger is not switched",
-    [
-      ...(refusal?.includes("already exists") === true
-        ? []
-        : wrong("started", `got ${String(refusal).slice(0, 120)}`)),
-      ...sameText(digest, fileDigest(lab.db), "the database changed"),
-    ],
-    "exit at the first baseline statement; the database file is unchanged",
+    await refusedStart(ctx.archives.candidate, lab.db, join(lab.dir, "early-start")),
+    "exit at the first baseline statement with 'already exists'; the copy it opened is unchanged",
   );
 }
 
@@ -168,7 +174,7 @@ export async function rehearseContainer(ctx: Readonly<Context>): Promise<void> {
     schema: lab.preSchema,
   };
 
-  checked(
+  gated(
     ctx.journal,
     "container: preflight accepts the 29-file database",
     preflight(lab.db, expected),

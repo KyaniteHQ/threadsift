@@ -41,6 +41,21 @@ export function checked(
   });
 }
 
+export class Stopped extends Error {}
+
+export function gated(
+  journal: Journal,
+  name: string,
+  findings: ReadonlyArray<Finding>,
+  detail: string,
+): void {
+  checked(journal, name, findings, detail);
+
+  if (findings.length > 0) {
+    throw new Stopped(`${name} failed, so the rehearsal stopped before its next write`);
+  }
+}
+
 export function refused(
   journal: Journal,
   name: string,
@@ -71,6 +86,7 @@ export interface Archives {
 export interface Context {
   readonly work: string;
   readonly archives: Archives;
+  readonly revisions: Archives;
   readonly items: number;
   readonly journal: Journal;
 }

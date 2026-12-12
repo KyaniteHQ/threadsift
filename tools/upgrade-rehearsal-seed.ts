@@ -172,7 +172,7 @@ function optionalRows(item: number, kind: string, fetched: boolean): ReadonlyArr
 function itemRows(item: number, options: SeedOptions): ReadonlyArray<string> {
   const { kind, source } = KINDS[item % KINDS.length] ?? KINDS[0];
   const fetched = item % 10 !== 0;
-  const digested = fetched && item % 10 !== 5;
+  const digested = fetched && item % 30 !== 5;
   const url = `https://example.test/${kind}/${String(item)}`;
   const row = insert("items", {
     id: item,
@@ -229,7 +229,7 @@ export function seedSql(options: SeedOptions): string {
 
 export const COLLISION_SQL = [
   insert("reddit_comments", {
-    item_id: 1,
+    item_id: 5,
     generation: 0,
     position: 900,
     id: "t1_dupe",
@@ -238,7 +238,7 @@ export const COLLISION_SQL = [
     eligible: 1,
   }),
   insert("reddit_comments", {
-    item_id: 1,
+    item_id: 5,
     generation: 0,
     position: 901,
     id: "dupe",
@@ -258,7 +258,19 @@ export const OPEN_RESTORE_SQL = `${insert("restores", {
   updated_at: BASE_TIME,
 })}\n`;
 
+export const HOLDING_RESTORE_SQL = `${insert("restores", {
+  state: "failed",
+  failure: "other-release",
+  restored: '{"items":3}',
+  bytes: 10,
+  parts: 1,
+  part_bytes: 10,
+  created_at: BASE_TIME,
+  updated_at: BASE_TIME,
+})}\n`;
+
 export const STAGE_ONE_ACTIVITY_SQL = [
+  "UPDATE d1_migrations SET applied_at = '2026-12-01 10:20:30' WHERE name = '0028_x_reader_grok_cli_removed.sql';",
   "UPDATE items SET reading_progress = 100 WHERE id % 7 = 0;",
   "UPDATE items SET reading_progress = 40 WHERE id % 11 = 0;",
   "",

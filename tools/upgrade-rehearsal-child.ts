@@ -24,4 +24,10 @@ if (ledgerName !== undefined) {
   sqlite.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(ledgerName);
 }
 
+const ledger = sqlite
+  .prepare("SELECT name FROM d1_migrations ORDER BY id")
+  .all()
+  .map((row) => String(row["name"]));
+
+process.stdout.write(`${JSON.stringify(ledger)}\n`);
 process.kill(process.pid, "SIGKILL");
