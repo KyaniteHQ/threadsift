@@ -1,15 +1,19 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { DEFAULTS } from "../design/system/settings.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { knownLook, LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
 import { NEWEST_LINE, QUOTE_COMMENT, expectHighlightLine } from "./grid-highlights.ts";
-import { STATUS_POST, STATUS_TITLE } from "./reader-items.ts";
-import { runOnDatabase, savedItem } from "./saved-item.ts";
+import { STATUS_POST } from "./reader-items.ts";
+import { ownUrls, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
 const FIRST_COMMENT = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 const README = "room-meter measures the room before you choose a microphone position.";
+const REPOSITORY_PREFIX = "https://github.com/rehearsal-lab/";
+const REPOSITORIES = ["room-meter", "room-notes"];
 const DESCRIPTION = "Tools for recording a rehearsal.";
 
 const SUMMARY =
@@ -25,32 +29,44 @@ export async function expectTwoLines(text: Locator): Promise<void> {
   expect(lines).toEqual({ visible: 2, clipped: true });
 }
 
+type GridSeed = Awaited<ReturnType<typeof seedGridCovers>>;
+
+const card = (page: Page, id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
+
 export async function checkReadingTime(
   page: Page,
   items: Readonly<{ illustrated: number; unknown: number; rtl: number; thread: number }>,
 ): Promise<void> {
-  const card = (id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
-  const long = card(items.illustrated).locator(".it-byline");
+  const long = card(page, items.illustrated).locator(".it-byline");
   await expect(long.getByText("1 min read", { exact: true })).toBeVisible();
   expect(await long.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
-  const rtl = card(items.rtl).locator(".it-byline");
+  const rtl = card(page, items.rtl).locator(".it-byline");
   await expect(rtl.locator("bdi")).toHaveCSS("direction", "rtl");
   await expect(rtl.getByText("1 min read", { exact: true })).toBeVisible();
-  const unknown = card(items.unknown).locator(".it-byline");
+  const unknown = card(page, items.unknown).locator(".it-byline");
   await expect(unknown.locator(":scope > *")).toHaveCount(1);
   await expect(unknown.locator("time:only-child")).toBeVisible();
-  await expect(card(items.thread).locator(".it-byline")).not.toContainText("min read");
-  await expect(card(items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
-  await expect(card(items.thread).locator(".it-share")).toHaveCSS("--kept", "0.5");
+  await expect(card(page, items.thread).locator(".it-byline")).not.toContainText("min read");
+  await expect(card(page, items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
+  await expect(card(page, items.thread).locator(".it-share")).toHaveCSS("--kept", "0.5");
 }
 
-export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
-  const thread = page
-    .locator("article.it")
-    .filter({ has: page.getByRole("heading", { name: "Recording a quiet ensemble" }) });
-  const pending = page
-    .locator("article.it")
-    .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
+export async function checkListedHeadings(page: Page, seeded: GridSeed): Promise<void> {
+  await expect(
+    card(page, seeded.thread).getByRole("heading", { name: "Recording a quiet ensemble" }),
+  ).toBeVisible();
+  await expect(
+    card(page, seeded.pending).getByRole("heading", { name: "At the mixing desk" }),
+  ).toBeVisible();
+}
+
+export async function checkListedDigest(
+  page: Page,
+  showSummary: boolean,
+  seeded: GridSeed,
+): Promise<void> {
+  const thread = card(page, seeded.thread);
+  const pending = card(page, seeded.pending);
   await expectHighlightLine(thread, page.viewportSize()?.width === 360);
   await expect(pending.locator(".it-highlight")).toHaveCount(0);
   const tags = thread.getByRole("list", { name: "Tags" });
@@ -67,6 +83,21 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
     await expect(summary).toHaveCount(0);
   }
 }
+
+const STATUS_ITEM = {
+  url: "https://x.com/i/status/3000000000000000052",
+  content: JSON.stringify({
+    ...STATUS_POST,
+    post: { ...STATUS_POST.post, id: "3000000000000000052" },
+  }),
+  digest: {
+    title: "A status post about the recording room",
+    topic: "Recording",
+    tags: ["recording"],
+    summary: "A short post names the question the recording room still has to answer.",
+    keyPoints: ["The post keeps its own text on the card"],
+  },
+};
 
 function recordingThread(keptComments: Array<string>) {
   const title = "Recording a quiet ensemble";
@@ -98,9 +129,24 @@ export async function keepFirstComment(page: Page) {
   expect(updated.status()).toBe(200);
 }
 
+export async function keepInstanceLook(page: Page): Promise<() => Promise<void>> {
+  const kept = {
+    ...knownLook(DEFAULTS),
+    ...LookValuesSchema.parse(await (await page.request.get("/api/settings/look")).json()),
+  };
+
+  return async () => {
+    const restored = await page.request.patch("/api/settings/look", { data: kept });
+
+    expect(restored.status(), "the Instance Look put back").toBe(204);
+    expect(await (await page.request.get("/api/settings/look")).json()).toEqual(kept);
+  };
+}
+
 export async function seedGridCovers(page: Page) {
-  const id = await savedItem(page.request, recordingThread(["c1", "c2"]));
-  await savedItem(page.request, {
+  const post = await savedItem(page.request, STATUS_ITEM);
+  const thread = await savedItem(page.request, recordingThread(["c1", "c2"]));
+  const pending = await savedItem(page.request, {
     url: "https://www.reddit.com/r/recording/comments/q6/",
     content: reddit({
       id: "q6",
@@ -113,40 +159,44 @@ export async function seedGridCovers(page: Page) {
     }),
   });
   const now = Date.now();
+  const urls = REPOSITORIES.map((name) => `${REPOSITORY_PREFIX}${name}`);
+  ownUrls(page.request, urls);
   await runOnDatabase(
-    ["room-meter", "room-notes"]
-      .map((name, at) => {
-        const url = `https://github.com/rehearsal-lab/${name}`;
-        const opening =
-          at === 0
-            ? README
-            : "<!-- internal -->\n\n![](https://example.com/cover.jpg)\n\n[Read](https://example.com/manual) " +
-              "🎵".repeat(680);
-        const language = at === 0 ? "'Rust'" : "null";
-        return `insert into items (source,kind,normalized_url,original_url,saved_at,title,post_text,fetch_result) values ('github','github-repo','${url}','${url}',${String(now)},'${name}','${opening}','ok');
+    REPOSITORIES.map((name, at) => {
+      const url = urls[at];
+      const opening =
+        at === 0
+          ? README
+          : "<!-- internal -->\n\n![](https://example.com/cover.jpg)\n\n[Read](https://example.com/manual) " +
+            "🎵".repeat(680);
+      const language = at === 0 ? "'Rust'" : "null";
+      return `insert into items (source,kind,normalized_url,original_url,saved_at,title,post_text,fetch_result) values ('github','github-repo','${url}','${url}',${String(now)},'${name}','${opening}','ok');
         insert into search_parts (item_id,kind,body) select id,'post-text',post_text from items where normalized_url='${url}';
         insert into github_repos (item_id,description,stars,topics,language) select id,'${DESCRIPTION}',17,'[]',${language} from items where normalized_url='${url}';`;
-      })
-      .join("\n"),
+    }).join("\n"),
   );
-  return id;
+
+  return { thread, pending, post, urls };
 }
 
-export async function checkGridCovers(page: Page, failed: number): Promise<void> {
+type Covers = Readonly<{
+  pending: { id: number; host: string; pathname: string };
+  thread: number;
+  post: number;
+  repos: Array<{ id: number; title: string; language: string | null; expected: string }>;
+}>;
+
+export async function expectCoverContract(page: Page, seeded: GridSeed): Promise<Covers> {
   const { items } = ItemListResponseSchema.parse(
     await (await page.request.get("/api/items")).json(),
   );
-  const card = (id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
-  await expect(card(failed).locator(".cover-link")).toHaveText("rehearsal-notes.invalid/session");
-  const thread = items.find((item) => item.originalUrl.includes("/q5/"));
-  const pending = items.find((item) => item.originalUrl.includes("/q6/"));
+  const thread = items.find((item) => item.id === seeded.thread);
+  const pending = items.find((item) => item.id === seeded.pending);
+  const post = items.find((item) => item.id === seeded.post);
   if (!pending) throw new Error("Missing unpublished thread");
+  if (!thread || !post) throw new Error("Missing thread cover");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
   expect(pending).toMatchObject({ firstKept: null, highlightLine: null, tags: [], summary: null });
-  const link = new URL(pending.normalizedUrl);
-  await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
-  const post = items.find((item) => item.digestTitle === STATUS_TITLE);
-  if (!thread || !post) throw new Error("Missing thread cover");
   expect(thread.highlightLine).toBe(NEWEST_LINE);
   expect(thread.tags).toEqual(["recording", "audio"]);
   expect(thread.summary).toBe(SUMMARY);
@@ -162,27 +212,46 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
     }),
   );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });
-  await expect(card(thread.id).locator(".cover-lines")).toContainText(COMMENT);
   expect(post.excerpt).toContain(STATUS_POST.post.text);
-  await expect(card(post.id).locator(".cover-lines")).toContainText(STATUS_POST.post.text);
-  const repos = items.filter((item) =>
-    item.originalUrl.startsWith("https://github.com/rehearsal-lab/"),
-  );
+  const repos = items.filter((item) => seeded.urls.includes(item.originalUrl));
   expect(repos).toHaveLength(2);
-  await Promise.all(
-    repos.map(async (repo) => {
+  const link = new URL(pending.normalizedUrl);
+
+  return {
+    pending: { id: pending.id, host: link.host, pathname: link.pathname },
+    thread: thread.id,
+    post: post.id,
+    repos: repos.map((repo) => {
       const language = repo.title === "room-meter" ? "Rust" : null;
+      const expected = language === null ? "Read " + "🎵".repeat(635) : README;
       expect(repo.language).toBe(language);
       expect(repo.description).toBe(DESCRIPTION);
-      const expected = language === null ? "Read " + "🎵".repeat(635) : README;
       expect(repo.excerpt).toBe(expected);
-      await expect(card(repo.id).locator(".it-src span")).toHaveText(
+
+      return { id: repo.id, title: repo.title ?? "", language, expected };
+    }),
+  };
+}
+
+export async function checkGridCovers(page: Page, failed: number, covers: Covers): Promise<void> {
+  await expect(card(page, failed).locator(".cover-link")).toHaveText(
+    "rehearsal-notes.invalid/session",
+  );
+  await expect(card(page, covers.pending.id).locator(".cover-link p")).toHaveText([
+    covers.pending.host,
+    covers.pending.pathname,
+  ]);
+  await expect(card(page, covers.thread).locator(".cover-lines")).toContainText(COMMENT);
+  await expect(card(page, covers.post).locator(".cover-lines")).toContainText(
+    STATUS_POST.post.text,
+  );
+  await Promise.all(
+    covers.repos.map(async ({ id, title, language, expected }) => {
+      await expect(card(page, id).locator(".it-src span")).toHaveText(
         language === null ? ["GitHub"] : ["GitHub", language],
       );
-      await expect(card(repo.id).locator(".it-byline")).toContainText(
-        `rehearsal-lab/${repo.title ?? ""}`,
-      );
-      await expect(card(repo.id).locator(".cover-lines p")).toHaveText([DESCRIPTION, expected]);
+      await expect(card(page, id).locator(".it-byline")).toContainText(`rehearsal-lab/${title}`);
+      await expect(card(page, id).locator(".cover-lines p")).toHaveText([DESCRIPTION, expected]);
     }),
   );
 }

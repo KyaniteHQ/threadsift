@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -37,7 +37,12 @@ export function closeJob(
 }
 
 function closeJobs(db: Database, which: Readonly<SQLWrapper> | undefined) {
-  return db.update(jobs).set(CLOSED_JOB).where(and(which, jobOpen()));
+  const holdsPage = and(eq(jobs.kind, "fetch"), isNotNull(jobs.page));
+
+  return db
+    .update(jobs)
+    .set(CLOSED_JOB)
+    .where(and(which, or(jobOpen(), holdsPage)));
 }
 
 export function closeMatchingJobs(db: Database, which: Readonly<SQLWrapper>) {

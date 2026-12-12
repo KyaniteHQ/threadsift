@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { OP_LABEL, READER_STALE, RELATED } from "../web/src/reader-text.ts";
@@ -6,10 +6,13 @@ import { RETRY_LABEL } from "../web/src/text.ts";
 import { refuseLater } from "./held-reads.ts";
 import { expectGardenBlocks, expectReaderTextStart } from "./reader-direction.ts";
 import {
+  ARTICLE,
+  ARTICLE_TEXT,
   FACT,
   FIRST_COPY,
   FIRST_TEXT,
   GARDEN_ITEM,
+  SENTENCE,
   STALE_LINK,
   STALE_TITLE,
   STATUS_LINK,
@@ -18,8 +21,9 @@ import {
   THREAD,
   THREAD_LINK,
   THREAD_TITLE,
+  UNRELATED_TOPIC,
 } from "./reader-items.ts";
-export { readerMotion } from "./reader-motion-flow.ts";
+import { readerMotion } from "./reader-motion-flow.ts";
 import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
@@ -28,12 +32,17 @@ import {
   savedTopicItem,
   whileRestoreHolds,
 } from "./saved-item.ts";
+import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
+
+const HELD_ITEM_LINK = "https://example.com/guides/read-while-a-restore-holds";
+
+const HELD_ITEM_TITLE = "A page open while a restore holds the library";
 
 async function expectStoredAuthor(page: Page, title: string): Promise<void> {
   await page.goto("/");
   await page.locator("article.it").filter({ hasText: title }).getByRole("link").first().click();
 
-  const meta = page.locator(".reader .rd-meta");
+  const meta = page.locator(".reader .rd-meta").filter({ visible: true });
 
   await expect(meta.locator(".rd-part", { hasText: /^@someone$/u })).toHaveCount(1);
   await expect(meta).not.toContainText("oldname");
@@ -188,18 +197,35 @@ export async function retryStaleReader(page: Page): Promise<void> {
 }
 
 export async function refusedWhileRestoreHolds(page: Page): Promise<void> {
-  await page.goto("/");
-  await page
-    .locator("article.it")
-    .filter({ hasText: THREAD_TITLE })
-    .getByRole("link")
-    .first()
-    .click();
+  const id = await savedItem(page.request, {
+    url: HELD_ITEM_LINK,
+    page: { markdown: FIRST_TEXT, title: HELD_ITEM_TITLE },
+  });
 
+  await page.goto(`/items/${String(id)}`);
+  await expect(page.locator(".reader")).toContainText(FIRST_COPY);
   await whileRestoreHolds(async () => {
     await heldNoteSave(page);
     await heldPaste(page);
     await heldSettingPick(page);
   });
   await page.goto("/");
+}
+
+export async function readerScenario(page: Page): Promise<void> {
+  await test.step("save an X thread and read its Kept replies", () => readXThread(page));
+  await test.step("keep an earlier copy in the Reader through a failed Try again, ignore a second press while it reads, and close the Reader when the Item is gone", () =>
+    retryStaleReader(page));
+  await test.step("save a page through the API and read its text in the Reader", () =>
+    readSavedPage(page, ARTICLE));
+  await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, and clearing the search brings the same Item back at the same address", () =>
+    noReaderWithoutMatches(page, ARTICLE));
+  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion cross-fades in place", () =>
+    readerMotion(page));
+  await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>
+    readerWithoutProvider(page, {
+      topic: UNRELATED_TOPIC,
+      markdown: ARTICLE_TEXT,
+      sentence: SENTENCE,
+    }));
 }

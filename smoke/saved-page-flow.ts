@@ -1,9 +1,15 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { ADD_LABEL, CLEAR_SEARCH, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
+import {
+  ADD_LABEL,
+  CARD_TITLES,
+  CLEAR_SEARCH,
+  PASTE_LABEL,
+  SEARCH_LABEL,
+} from "../web/src/text.ts";
 import { heldGet, listReads } from "./held-reads.ts";
-import { savedItem } from "./saved-item.ts";
+import { ownUrls, savedItem } from "./saved-item.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
 
 const NO_MATCH = "no item holds this text";
@@ -76,4 +82,26 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
 export async function pasteLink(page: Page, link: string): Promise<void> {
   await page.getByRole("textbox", { name: PASTE_LABEL }).fill(link);
   await page.getByRole("button", { name: ADD_LABEL, exact: true }).click();
+}
+
+const X_LINK = "https://x.com/someone/status/1234567890";
+
+const X_ROW = "x.com/i/status/1234567890";
+
+function cardTitle(page: Page, title: string): Locator {
+  return page.locator(".ps-title").and(page.getByText(title, { exact: true }));
+}
+
+export async function pasteXLink(page: Page): Promise<void> {
+  const row = page.locator("article.it.it-link-only");
+
+  ownUrls(page.request, [X_LINK]);
+  await pasteLink(page, X_LINK);
+  await expect(row).toContainText(X_ROW);
+  await page.reload();
+  await expect(row).toContainText(X_ROW);
+  await pasteLink(page, X_LINK);
+  await expect(
+    cardTitle(page, CARD_TITLES.unchanged).or(cardTitle(page, CARD_TITLES.refreshed)),
+  ).toBeVisible();
 }

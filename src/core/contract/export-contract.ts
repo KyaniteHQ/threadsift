@@ -32,6 +32,7 @@ export const EXPORT_FAILURES = [
   "replaced",
   "list-changed",
   "x-post-removed",
+  "record-refused",
 ] as const;
 
 export type ExportFailure = (typeof EXPORT_FAILURES)[number];
@@ -40,6 +41,7 @@ const SHOWN_EXPORT_FAILURES = [
   "gave-up",
   "list-changed",
   "x-post-removed",
+  "record-refused",
 ] as const satisfies ReadonlyArray<ExportFailure>;
 
 export type ShownExportFailure = (typeof SHOWN_EXPORT_FAILURES)[number];
@@ -65,6 +67,7 @@ const ExportTallySchema = z
     openItems: WholeCount,
     recordsOpenWork: z.boolean().default(false),
     pendingDigests: z.boolean().default(false),
+    pendingPages: z.boolean().default(false),
     generations: z.array(WholeCount).readonly(),
     list: z.string(),
     partial: PartialItemSchema.nullable().default(null),
@@ -88,6 +91,7 @@ export const NO_TALLY: ExportTally = {
   openItems: 0,
   recordsOpenWork: false,
   pendingDigests: false,
+  pendingPages: false,
   generations: [],
   list: "",
   partial: null,
@@ -114,6 +118,7 @@ const ReadyExportSchema = z.object({
   openItems: WholeCount,
   recordsOpenWork: z.boolean(),
   pendingDigests: z.boolean(),
+  pendingPages: z.boolean(),
   zipBytes: WholeCount,
 });
 

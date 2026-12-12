@@ -10,11 +10,15 @@ import {
   OPEN_WORK_FIELD,
   OpenOperationsSchema,
   PENDING_DIGEST_FIELD,
+  PENDING_PAGE_ADDRESS_FIELD,
+  PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
+import { capturesItem, isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
 import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
+import type { Row } from "./restore-lines.ts";
 
 function isJson(text: string): boolean {
   try {
@@ -82,6 +86,8 @@ const OPTIONAL_CELLS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType
     `items.${PENDING_DIGEST_FIELD}`,
     z.string().refine((stored) => isReadableDigest(readStoredDigest(stored))),
   ],
+  [`items.${PENDING_PAGE_FIELD}`, z.string().refine((stored) => isStoredPage(stored))],
+  [`items.${PENDING_PAGE_ADDRESS_FIELD}`, z.string().refine((address) => takesPage(address))],
 ]);
 
 export function optionalCellOf(table: string, name: string): z.ZodType {
@@ -94,4 +100,16 @@ export function optionalCellOf(table: string, name: string): z.ZodType {
 
 export function isAbsent(cell: unknown): cell is null | undefined {
   return cell === undefined || cell === null;
+}
+
+export function validPage(row: Readonly<Row>): boolean {
+  const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
+  const key = z.string().safeParse(row["normalized_url"]);
+  const original = z.string().safeParse(row["original_url"]);
+
+  if (!address.success || !key.success || !original.success) {
+    return isAbsent(row[PENDING_PAGE_FIELD]) && isAbsent(row[PENDING_PAGE_ADDRESS_FIELD]);
+  }
+
+  return !isAbsent(row[PENDING_PAGE_FIELD]) && capturesItem(address.data, key.data, original.data);
 }

@@ -1,16 +1,17 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import type { Link } from "../../../core/contract/links.ts";
+import { handedOn, parkedOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items, jobs } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { dailyBudgetGuard } from "../../access/core/agent-token-budget.ts";
 import { itemRead, itemWhere } from "./item-selection.ts";
@@ -120,14 +121,25 @@ export async function queuedRows(
   const now = Date.now();
   const pendingDigest =
     digest === undefined ? await pendingDigestOfRetry(db, normalizedUrl) : JSON.stringify(digest);
+  const parked = page === undefined ? parkedOf(normalizedUrl, jobs.page) : undefined;
 
   return {
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
     rest: [
       reopenedFetch(db, eq(items.normalizedUrl, normalizedUrl), pendingDigest),
-      openingJob(db, { kind: "fetch", address, normalizedUrl, now, page }),
+      openingJob(db, {
+        kind: "fetch",
+        address:
+          parked === undefined
+            ? address
+            : sql`coalesce(${parkedOf(normalizedUrl, jobs.address)}, ${address})`,
+        normalizedUrl,
+        now,
+        page: page ?? parked,
+      }),
       itemRead(db, eq(items.normalizedUrl, normalizedUrl)),
       ...STALE.itemChanged(db, eq(items.normalizedUrl, normalizedUrl)),
+      ...(parked === undefined ? [] : [handedOn(db, normalizedUrl)]),
     ] as const,
   };
 }

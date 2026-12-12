@@ -1,8 +1,12 @@
+import { eq } from "drizzle-orm";
+
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
+import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import {
   guardedItemWrite,
   itemAt,
@@ -11,10 +15,11 @@ import {
   writeQueued,
 } from "../../item/core/item-rows.ts";
 import type { Around, Existing, Paste, Saved } from "../../item/core/item-rows.ts";
+import { staleDigestCleared } from "../../item/core/settle.ts";
 import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
 import { withoutContent } from "./thread-requirements.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
-import { holdsNoItem } from "./unresolved-save.ts";
+import { holdsNoItem, holdsShortAddress } from "./unresolved-save.ts";
 
 export type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 export { type ShortLinkPaste, saveResolution, saveResolved } from "./short-link-save.ts";
@@ -46,25 +51,39 @@ export async function saveLinked(
   return (await writeQueued(ports, paste, link, around)) ?? knownItem(db, link.normalizedUrl);
 }
 
+export const LONG_SAVED_LINK = "long-saved-link";
+
 export async function savePaged(
   ports: Ports,
   paste: Readonly<Paste>,
   link: Readonly<Link>,
   page: Readonly<SuppliedPage>,
   policy: ContentPolicy,
-): Promise<Saved | null> {
+): Promise<Saved | null | typeof LONG_SAVED_LINK> {
   const { db } = ports;
   const { normalizedUrl } = link;
-  const { insert, rest } = await queuedRows(db, paste, link, JSON.stringify(page));
-  const writes = [...closeItemJobs(db, ownerOf(normalizedUrl).id), ...rest];
+  const stored = JSON.stringify(page);
+  const { insert, rest } = await queuedRows(db, paste, link, stored);
+  const writes = [
+    staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), stored),
+    ...closeItemJobs(db, ownerOf(normalizedUrl).id),
+    ...rest,
+  ];
 
-  const guard =
+  const policyGuard =
     policy === "only-without-content"
       ? withoutContent(normalizedUrl)
       : link.source === "reddit"
         ? hasNoThread(normalizedUrl)
         : undefined;
-  const inserted = await guardedItemWrite(db, guard, insert, writes);
+  const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
+  const inserted = await answeringRefusal(
+    "outcome",
+    () => guardedItemWrite(db, policyGuard, insert, [shortLink, ...writes]),
+    LONG_SAVED_LINK,
+  );
 
-  return inserted === null ? null : savedItem(ports, normalizedUrl, inserted.length > 0);
+  if (inserted === LONG_SAVED_LINK || inserted === null) return inserted;
+
+  return savedItem(ports, normalizedUrl, inserted.length > 0);
 }

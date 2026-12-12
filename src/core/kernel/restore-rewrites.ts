@@ -4,7 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind } from "../contract/job-contract.ts";
-import { OPEN_WORK_FIELD } from "../contract/open-work.ts";
+import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../contract/open-work.ts";
 
 export type Extract = (column: string) => SQL;
 
@@ -18,7 +18,10 @@ function interrupted(get: Extract, kinds: ReadonlyArray<JobKind>): SQL {
   const held = sql`',' || coalesce(${get(OPEN_WORK_FIELD)}, '') || ','`;
 
   return sql.join(
-    kinds.map((kind) => sql`instr(${held}, ${`,${kind},`}) > 0`),
+    [
+      ...kinds.map((kind) => sql`instr(${held}, ${`,${kind},`}) > 0`),
+      ...(kinds.includes("fetch") ? [sql`${get(PENDING_PAGE_FIELD)} is not null`] : []),
+    ],
     sql` or `,
   );
 }

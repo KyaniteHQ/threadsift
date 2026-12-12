@@ -116,10 +116,10 @@ export function openingJob(
     page,
   }: Readonly<{
     kind: Exclude<JobKind, OverviewKind>;
-    address: string;
+    address: string | Readonly<SQLWrapper>;
     normalizedUrl: string;
     now: number;
-    page?: string | null | undefined;
+    page?: string | null | Readonly<SQLWrapper> | undefined;
   }>,
 ) {
   return opening(db, { kind, address, now, page, where: eq(items.normalizedUrl, normalizedUrl) });

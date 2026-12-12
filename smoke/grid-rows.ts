@@ -10,15 +10,14 @@ import { sequence } from "../tools/readme-images/sequence.ts";
 import {
   checkGridCovers,
   checkListedDigest,
+  checkListedHeadings,
+  expectCoverContract,
+  keepInstanceLook,
   checkReadingTime,
   seedGridCovers,
   keepFirstComment,
 } from "./grid-covers.ts";
-import {
-  clearGridHighlights,
-  keepGridHighlights,
-  removeGridHighlights,
-} from "./grid-highlights.ts";
+import { keepGridHighlights, removeGridHighlights } from "./grid-highlights.ts";
 import {
   checkCardPictures,
   checkLoadingPicture,
@@ -40,20 +39,22 @@ const RECORDING_NOTES = Array.from(
 type CardSettings = Pick<Settings, "layout" | "style" | "images" | "density">;
 
 export async function gridRows(page: Page): Promise<void> {
-  const thread = await seedGridCovers(page);
+  const seeded = await seedGridCovers(page);
   const viewport = page.viewportSize();
+  const restoreLook = await keepInstanceLook(page);
   try {
-    await measureGrid(page, thread);
+    await measureGrid(page, seeded);
   } finally {
     try {
-      await clearGridHighlights(page, thread);
+      await restoreLook();
     } finally {
       if (viewport !== null) await page.setViewportSize(viewport);
     }
   }
 }
 
-async function measureGrid(page: Page, thread: number) {
+async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGridCovers>>) {
+  const { thread } = seeded;
   const logo = await storedPng(page, 600, 160);
   const screenshot = await storedPng(page, 180, 601);
   const rtl = await savedItem(page.request, {
@@ -138,8 +139,10 @@ async function measureGrid(page: Page, thread: number) {
         await keepGridHighlights(page, thread);
         await keepFirstComment(page);
       }
-      await checkListedDigest(page, false);
+      await checkListedHeadings(page, seeded);
+      await checkListedDigest(page, false, seeded);
     });
+    const covers = await expectCoverContract(page, seeded);
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
       const variants = (["compact", "comfortable"] as const).flatMap((density) =>
         (["on", "off"] as const).map((images) => ({ density, images })),
@@ -161,7 +164,7 @@ async function measureGrid(page: Page, thread: number) {
             .getByRole("button", { name: /Try again/u }),
         ).toBeVisible();
         if (images === "on" && style === "library") {
-          await checkGridCovers(page, failed);
+          await checkGridCovers(page, failed, covers);
           await checkCardPictures(page, { social, avatar, illustrated });
         }
         await page.evaluate(() => document.fonts.ready);
@@ -179,7 +182,8 @@ async function measureGrid(page: Page, thread: number) {
           if (width === 360 && style === "library" && images === "off") {
             await checkReadingTime(page, reading);
           }
-          await checkListedDigest(page, images === "off");
+          await checkListedHeadings(page, seeded);
+          await checkListedDigest(page, images === "off", seeded);
           const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,
             short,

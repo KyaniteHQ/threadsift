@@ -2,6 +2,7 @@ import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
+import { PAGE_LINK_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
@@ -115,4 +116,12 @@ export function saveUnresolved(
 
 export function holdsNoItem(db: Database, normalizedUrl: string) {
   return holdsNoRow(db, items, eq(items.normalizedUrl, normalizedUrl));
+}
+
+export function holdsShortAddress(db: Database, normalizedUrl: string) {
+  return holdsNoRow(
+    db,
+    items,
+    sql`${items.normalizedUrl} = ${normalizedUrl} and length(cast(${items.originalUrl} as blob)) > ${PAGE_LINK_BYTES}`,
+  );
 }

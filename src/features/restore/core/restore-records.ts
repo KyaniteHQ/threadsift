@@ -20,7 +20,7 @@ import { rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
 import type { Lines } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
-import { insertRows, knownTable, rowRuns } from "./restore-rows.ts";
+import { insertRows, knownTable, parkPages, rowRuns } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
@@ -148,5 +148,10 @@ export async function tablesUnit(
         .where(eq(restoreRuns.id, run.id)),
     ];
   });
-  return steppedUnit(db, run, { cursor: JSON.stringify(next) }, writes);
+  const taken = runs.flatMap((part) => part.records);
+
+  return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
+    ...writes,
+    ...(await parkPages(db, spec, taken)),
+  ]);
 }

@@ -3,10 +3,15 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import {
+  PENDING_PAGE_ADDRESS_FIELD,
+  PENDING_PAGE_FIELD,
+} from "../../../core/contract/open-work.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
+import { parkFetches } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
-import { topics } from "../../../core/kernel/schema.ts";
+import { items, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Row } from "./restore-lines.ts";
 import { tableSpec } from "./restore-registry.ts";
@@ -110,6 +115,59 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: Rea
         .map(([key, column]) => [key, sql.raw(`excluded.${column.name}`)]),
     ),
   });
+}
+
+const ItemId = z.number().int();
+
+export async function parkPages(
+  db: Database,
+  { name }: Readonly<TableSpec>,
+  records: ReadonlyArray<Row>,
+) {
+  if (name !== "items") return [];
+
+  const first = new Map<string, Row>();
+
+  for (const row of records) {
+    const id = ItemId.safeParse(row["id"]);
+    const key = z.string().safeParse(row["normalized_url"]);
+    if (id.success && key.success) {
+      const at = `${String(id.data)} ${key.data}`;
+      if (!first.has(at)) first.set(at, row);
+    }
+  }
+
+  const held = [...first.values()].filter(
+    (row) => z.string().safeParse(row[PENDING_PAGE_FIELD]).success,
+  );
+
+  if (held.length === 0) return [];
+
+  const present = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      among(
+        items.id,
+        held.map((row) => ItemId.parse(row["id"])),
+      ),
+    );
+  const known = new Set(present.map(({ id }) => id));
+  const winners = held.filter((row) => !known.has(ItemId.parse(row["id"])));
+
+  if (winners.length === 0) return [];
+
+  const { from, get } = sourceOf(winners);
+
+  return [
+    parkFetches(db, {
+      from,
+      id: get("id"),
+      key: get("normalized_url"),
+      address: get(PENDING_PAGE_ADDRESS_FIELD),
+      page: get(PENDING_PAGE_FIELD),
+    }),
+  ];
 }
 
 const NULLABLE_TOPIC_ID = z.number().int().nullable();

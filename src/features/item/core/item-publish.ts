@@ -19,7 +19,7 @@ import { ownerOf, ownerOfItem, threadWrites } from "../../thread/core/thread-sto
 import { anchoredSequence, settledSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
-import { fetchedThread, settle } from "./settle.ts";
+import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
 import type { PendingDigest } from "./settle.ts";
 
 export interface FetchedContent {
@@ -140,7 +140,11 @@ export async function publishSupplied(
     unchangedAt: null,
     sameTextAt: await suppliedSameAt(db, place.normalizedUrl, thread),
     nodes: thread.nodes,
-    closing: [...closeItemJobs(db, owner.id), db.delete(media).where(eq(media.itemId, owner.id))],
+    closing: [
+      staleDigestCleared(db, at.where, null),
+      ...closeItemJobs(db, owner.id),
+      db.delete(media).where(eq(media.itemId, owner.id)),
+    ],
     beforeParts: threadWrites(db, owner, thread, null),
     afterParts: [],
     files: NO_FILES,

@@ -20,8 +20,8 @@ export const EXPORT_TEXT = {
   running: "Exporting…",
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",
-  pendingDigest:
-    "This zip holds a digest that wasn’t published yet. An older release of Threadsift can’t restore this zip.",
+  pendingInput:
+    "This zip holds a digest or a page from your browser that wasn’t published yet. An older release of Threadsift can’t restore this zip.",
   startRestoring:
     "Couldn’t start the export during a restore. Try again after it finishes, or use Resume restore or Cancel restore if it stopped.",
   stopFailed: "Couldn’t stop the export. It may still be running. Try again.",
@@ -49,6 +49,8 @@ const OPEN_UNNAMED_MANY =
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
+  "record-refused":
+    "The export stopped because one item holds a saved page that a restore could not read back. The log line export-record-refused names that item and the reason.",
   "x-post-removed":
     "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it, but you can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;

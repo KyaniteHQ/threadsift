@@ -51,7 +51,7 @@ function openOf(view: ExportStatus): string | null {
     case "ready":
       return (
         openItemsLabel(view.openItems, view.recordsOpenWork) ??
-        (view.pendingDigests ? EXPORT_TEXT.pendingDigest : null)
+        (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
       );
     default:
       return view satisfies never;

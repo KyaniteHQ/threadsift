@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
+import { renamedTags } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
@@ -144,7 +145,7 @@ function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): stri
       id: source.id,
       title: source.title,
       topic: source.topic,
-      tags: source.tags,
+      tags: renamedTags(source.tags, () => {}),
       summary: source.summary,
     },
     candidates: candidates.map(({ id, title, topic, summary }) => ({ id, title, topic, summary })),

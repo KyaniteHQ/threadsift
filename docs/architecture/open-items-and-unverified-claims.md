@@ -277,6 +277,7 @@ Not verified:
 - A real D1 row near the 2,000,000-byte limit of a bound string ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `RESTORE_BIND_BYTES` keeps a window at 1.9 MB.
 - A Restore whose Kept comments total more than 2,000,000 bytes on real D1 ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `keptBodies` reads the comment bodies apart and `commentPartWrites` chunks them, but no run crossed that size.
 - Which Items of a zip made before `recordsOpenWork` had open work. The zip may report a count but names none. A zero count leaves the actual number unknown. The owner can paste each link that needs another read.
+- A captured page of about 1,000,000 bytes (`PAGE_BYTES`) as `pending_page` on real D1. The Item insert binds the JSON array of the unit's records once, and a record above `RESTORE_BIND_BYTES` is bound column by column. The page is parked by a separate statement that binds the same records once more. No run has measured either statement against the 2,000,000-byte limit of a bound string. No permanent test covers the round trip of `pending_page` through Export, Restore, a second Export and Try again; scratch runs covered it on the Node target only.
 
 The Restore checks only the CRC-32 and local header name of the Item note, image and post text entries, not their content.
 

@@ -86,12 +86,11 @@ export async function readJob(ports: JobPorts, job: Readonly<ClaimedJob>): Promi
 
   if (job.page !== null) {
     const page = SuppliedPageSchema.parse(JSON.parse(job.page));
+    const fetched = await suppliedDetails(ports.pages, page, job.address, deadline);
 
-    return {
-      kind: "fetched",
-      fetched: await suppliedDetails(ports.pages, page, job.address, deadline),
-      deadline,
-    };
+    if (fetched.status === "timeout") throw new Error("The reader timed out on a supplied page");
+
+    return { kind: "fetched", fetched, deadline };
   }
 
   const reader = await xRouteOf(ports, job);

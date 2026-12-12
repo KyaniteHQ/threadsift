@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import { SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED } from "../../../core/contract/job-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestField, hasDigest } from "../../../core/kernel/digest-stored.ts";
+import { digestField, hasDigest, storedTags } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import { opening } from "../../../core/kernel/job-rows.ts";
 import { jobIs } from "../../../core/kernel/job-tables.ts";
@@ -28,33 +28,45 @@ type PublishedDigest = Readonly<
 >;
 
 function tagSet(stored: SQL): SQL {
-  return sql`(select json_group_array(value order by value) from json_each(${stored}, '$.tags'))`;
+  return sql`(select json_group_array(value order by value) from (select distinct value from json_each(${stored}, '$.tags')))`;
+}
+
+function tagsDiffer(digest: string, keyedAlike: string | null): SQL {
+  const sets = sql`(case when json_valid(${digests.digest}) then case when json_type(${digests.digest}, '$.tags') = 'array' then ${tagSet(sql`${digests.digest}`)} end end) is not ${tagSet(sql`${digest}`)}`;
+  const repeated = sql`(case when json_valid(${digests.digest}) then (select count(*) from json_each(${digests.digest}) where key = 'tags') > 1 end) is 1`;
+  const changed =
+    keyedAlike === null ? sets : sql`(${sets} and ${storedTags} is not ${keyedAlike})`;
+
+  return sql`(${repeated} or ${changed})`;
 }
 
 function explanationChanged(
   { itemId, digest, topic }: PublishedDigest,
   role: "candidate" | "source",
+  keyedAlike: string | null,
 ): SQL {
   const differs = [
     sql`${digestField("title", digests.digest)} is not json_extract(${digest}, '$.title')`,
     sql`${digests.topic} is not ${topic}`,
     sql`${digestField("summary", digests.digest)} is not json_extract(${digest}, '$.summary')`,
-    ...(role === "source"
-      ? [
-          sql`(case when json_valid(${digests.digest}) then case when json_type(${digests.digest}, '$.tags') = 'array' then ${tagSet(sql`${digests.digest}`)} end end) is not ${tagSet(sql`${digest}`)}`,
-        ]
-      : []),
+    ...(role === "source" ? [tagsDiffer(digest, keyedAlike)] : []),
   ];
 
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and (${sql.join(differs, sql` or `)}))`;
 }
 
-export function replacedTextDigested(db: Database, stored: PublishedDigest, now: number) {
+export function replacedTextDigested(
+  db: Database,
+  stored: PublishedDigest,
+  now: number,
+  keyedAlike: string | null,
+) {
   const { itemId, generation } = stored;
   const unverified = not(hasDigest(itemId));
   const replaced = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${lt(digests.generation, generation)})`;
-  const outdated = or(unverified, replaced, explanationChanged(stored, "candidate")) ?? sql`0`;
-  const revised = or(unverified, explanationChanged(stored, "source")) ?? sql`0`;
+  const outdated =
+    or(unverified, replaced, explanationChanged(stored, "candidate", keyedAlike)) ?? sql`0`;
+  const revised = or(unverified, explanationChanged(stored, "source", keyedAlike)) ?? sql`0`;
   const linking = (source: SQL) =>
     and(
       sql`${source} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,

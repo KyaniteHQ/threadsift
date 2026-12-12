@@ -6,7 +6,16 @@ export const OPEN_WORK_FIELD = "open_work";
 
 export const PENDING_DIGEST_FIELD = "pending_digest";
 
-export const OPEN_WORK_FIELDS = [OPEN_WORK_FIELD, PENDING_DIGEST_FIELD] as const;
+export const PENDING_PAGE_FIELD = "pending_page";
+
+export const PENDING_PAGE_ADDRESS_FIELD = "pending_page_address";
+
+export const OPEN_WORK_FIELDS = [
+  OPEN_WORK_FIELD,
+  PENDING_DIGEST_FIELD,
+  PENDING_PAGE_FIELD,
+  PENDING_PAGE_ADDRESS_FIELD,
+] as const;
 
 const OPERATION_SEPARATOR = ",";
 
