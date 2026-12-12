@@ -14,7 +14,7 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
-import { isPageFor, isStoredPage } from "../../../core/kernel/captured-page.ts";
+import { isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
 import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { Row } from "./restore-lines.ts";
@@ -106,7 +106,7 @@ export function validPage(row: Readonly<Row>): boolean {
   if (isAbsent(page)) return true;
 
   const stored = z.string().safeParse(page);
-  const address = z.string().safeParse(row["original_url"]);
+  const address = z.string().safeParse(row["normalized_url"]);
 
-  return stored.success && address.success && isPageFor(stored.data, address.data);
+  return stored.success && address.success && takesPage(address.data);
 }

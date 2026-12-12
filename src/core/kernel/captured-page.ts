@@ -1,15 +1,11 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import {
-  PAGE_BYTES,
-  SuppliedPageSchema,
-  pageBytes,
-  pageRefusal,
-} from "../contract/supplied-page.ts";
+import { utf8Length } from "../contract/encoding.ts";
+import { HttpUrlSchema } from "../contract/item-wire.ts";
+import { PAGE_BYTES, SuppliedPageSchema, pageRefusal } from "../contract/supplied-page.ts";
 import type { Database } from "./database.ts";
-import { jobIs, jobOpen } from "./job-tables.ts";
 import { parsedJson } from "./parsed-json.ts";
 import { items, jobs } from "./schema.ts";
 
@@ -17,16 +13,12 @@ const FETCH = "fetch";
 
 const openFetches = alias(jobs, "open_fetches");
 
-const parkedFetch = alias(jobs, "parked_fetch");
-
 export function isStoredPage(stored: string): boolean {
-  const page = parsedJson(SuppliedPageSchema, stored);
-
-  return page !== null && pageBytes(page) <= PAGE_BYTES;
+  return utf8Length(stored) <= PAGE_BYTES && parsedJson(SuppliedPageSchema, stored) !== null;
 }
 
-export function isPageFor(stored: string, address: string): boolean {
-  return isStoredPage(stored) && pageRefusal(address) === null;
+export function takesPage(address: string): boolean {
+  return HttpUrlSchema.safeParse(address).success && pageRefusal(address) === null;
 }
 
 export function capturedPageOf(itemId: Readonly<SQLWrapper>): SQL {
@@ -74,49 +66,17 @@ export function parkFetches(
   );
 }
 
-export interface ParkedPage {
-  readonly id: number;
-  readonly page: string;
+export function parkedPageOf(normalizedUrl: string): SQL<string | null> {
+  return sql<
+    string | null
+  >`(select ${jobs.page} from ${jobs} where ${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and ${jobs.itemId} = (select ${items.id} from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) order by ${jobs.id} desc limit 1)`;
 }
 
-export async function parkedPageFor(
-  db: Database,
-  normalizedUrl: string,
-  address: string,
-): Promise<ParkedPage | null> {
-  const [parked] = await db
-    .select({ id: jobs.id, page: jobs.page })
-    .from(jobs)
-    .innerJoin(items, eq(items.id, jobs.itemId))
-    .where(
-      and(
-        eq(items.normalizedUrl, normalizedUrl),
-        eq(jobs.kind, FETCH),
-        jobIs("done"),
-        isNotNull(jobs.page),
-      ),
-    )
-    .orderBy(sql`${jobs.id} desc`)
-    .limit(1);
-
-  const stored = parked?.page;
-
-  return parked !== undefined &&
-    stored !== null &&
-    stored !== undefined &&
-    isPageFor(stored, address)
-    ? { id: parked.id, page: stored }
-    : null;
-}
-
-export function handedOn(db: Database, { id, page }: Readonly<ParkedPage>) {
+export function handedOn(db: Database) {
   return db
     .update(jobs)
     .set({ page: null })
     .where(
-      and(
-        eq(jobs.id, id),
-        sql`exists (select 1 from ${jobs} as open_fetches where ${openFetches.itemId} = (select ${parkedFetch.itemId} from ${jobs} as parked_fetch where ${parkedFetch.id} = ${id}) and ${openFetches.kind} = ${FETCH} and ${jobOpen(openFetches.state)} and ${openFetches.page} = ${page})`,
-      ),
+      sql`${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and exists (select 1 from ${jobs} as open_fetches where ${openFetches.itemId} = ${jobs.itemId} and ${openFetches.kind} = ${FETCH} and ${openFetches.state} <> 'done' and ${openFetches.page} = ${jobs.page})`,
     );
 }

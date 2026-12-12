@@ -152,6 +152,6 @@ export async function tablesUnit(
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
     ...writes,
-    ...parkPages(db, spec, taken),
+    ...(await parkPages(db, spec, taken)),
   ]);
 }

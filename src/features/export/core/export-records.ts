@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
-import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
 import {
   OPEN_WORK_FIELD,
@@ -10,7 +9,6 @@ import {
   PENDING_PAGE_FIELD,
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
-import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { capturedPageOf, isStoredPage } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -126,6 +124,13 @@ function bytesOf(cell: Readonly<SQLWrapper>): SQL {
   return sql`coalesce(length(cast(${cell} as blob)), 0)`;
 }
 
+function escapedBytesOf(cell: Readonly<SQLWrapper>): SQL {
+  const quotes = sql`length(page) - length(replace(page, ${'"'}, ''))`;
+  const backslashes = sql`length(page) - length(replace(page, ${"\\"}, ''))`;
+
+  return sql`(select coalesce(${bytesOf(sql`page`)} + ${quotes} + ${backslashes}, 0) from (select ${cell} as page))`;
+}
+
 function sizeOf(columns: ReadonlyArray<string>): SQL {
   return sql.join(
     columns.map((column) => bytesOf(sql.identifier(column))),
@@ -159,7 +164,7 @@ function recordOf(
   row: Readonly<Record<string, string | number | null>>,
   optional: ReadonlyArray<string>,
 ) {
-  const record = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(row).flatMap(([name, cell]): Array<[string, string | number | null]> => {
       if (name === ROW || name === COUNT) return [];
       if (!optional.includes(name)) return [[name, cell]];
@@ -176,12 +181,6 @@ function recordOf(
       return [[name, cell]];
     }),
   );
-
-  if (!(PENDING_PAGE_FIELD in record) || utf8Length(JSON.stringify(record)) <= RESTORE_LINE_BYTES) {
-    return record;
-  }
-
-  return Object.fromEntries(Object.entries(record).filter(([name]) => name !== PENDING_PAGE_FIELD));
 }
 
 function measuredBytes(
@@ -191,7 +190,7 @@ function measuredBytes(
 ): SQL {
   const stored = optional.filter((name) => readOf(name) === undefined);
   const captured = optional.includes(PENDING_PAGE_FIELD)
-    ? sql` + ${bytesOf(capturedPageOf(itemIdOf(table)))}`
+    ? sql` + ${escapedBytesOf(capturedPageOf(itemIdOf(table)))}`
     : sql``;
 
   return sql`${sizeOf([...columns, ...stored])}${captured}`;

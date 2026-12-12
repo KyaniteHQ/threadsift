@@ -154,6 +154,7 @@ export function failedFetch(
   itemId: number,
   reason: "gave-up" | "rate-limited",
   xNote: XReadNote | SQL<XReadNote | null> | null,
+  pendingDigest: PendingDigest | typeof items.pendingDigest = null,
 ) {
-  return db.update(items).set({ reason, xNote, pendingDigest: null }).where(eq(items.id, itemId));
+  return db.update(items).set({ reason, xNote, pendingDigest }).where(eq(items.id, itemId));
 }
