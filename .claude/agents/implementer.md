@@ -25,9 +25,10 @@ The caller names three things. When one is missing, write a report that names it
 
 1. Read `AGENTS.md`, `docs/agents/changing-code.md`, and every doc the `AGENTS.md` table routes the task's paths to. Done when you can name the doc section that governs each file you will touch.
 2. Implement the smallest change that does the task, by `docs/agents/changing-code.md`, keeping the list of sources it asks for.
-3. Run its Finish list. When a check fails, fix the cause and run the list again from its first item.
+3. Run `/simplify`. Complete the Finish steps that can change files before committing. Run `pnpm lint:fix`, read its diff and keep or revert each change. Check comments and docs. Repeat those steps after edits until the diff is final.
 4. Commit on the worktree's branch: `git add <each new path>`, then `git commit -m <message> -- <every changed path>`, then `git show --stat HEAD` to check the commit holds exactly those paths.
-5. Write the report under a temporary name and `mv` it to the report path as your last action. It holds the commit SHA, the files changed, the sources, each Finish item with its result, the proof artifact's path, and every open item with its blocker.
+5. On the clean commit, run the gate, required smokes and proofs assigned to you. Record each result once as [Build and report](../../roadmap.md#build-and-report) specifies. Leave reserved checks to the orchestrator. Diagnose failures. If a fix changes tracked files, restart at step 3. Otherwise rerun just the failed checks and those whose inputs or environment changed.
+6. Write the report under a temporary name and `mv` it to the report path as your last action. It holds the commit SHA, the files changed, the sources, the lint output and decisions, comment verdicts, doc search results, verification logs and proof paths. Mark reserved checks separately from blockers. Include the error for any assigned check that could not start.
 
 Run every command in the foreground. End your turn only once the report file exists.
 

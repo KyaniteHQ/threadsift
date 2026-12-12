@@ -210,7 +210,7 @@ The owner set the roles, launch commands, approvals, layout checks, failure rule
 
 ### Assign one item
 
-1. Follow [Pick the next item](roadmap.md#pick-the-next-item). Use one implementer per item and work on one item at a time. If only landing or the [X proof](docs/architecture/decisions-and-evidence.md#the-daily-check-of-stored-x-posts) remains, independent work may start subject to owner approvals. Leave the waiting files alone. The orchestrator resolves overlaps. Rebase on `main` before final checks.
+1. Follow [Pick the next item](roadmap.md#pick-the-next-item). Use one implementer per item and work on one item at a time. If only landing or the [X proof](docs/architecture/decisions-and-evidence.md#the-daily-check-of-stored-x-posts) remains, independent work may start subject to owner approvals. Leave the waiting files alone. The orchestrator resolves overlaps. The orchestrator rebases the branch on `main` before final checks. If the commit changes, return it to the implementer for fresh verification.
 2. The owner decides whether to open an issue. Read it in full and ask the owner to resolve any disagreement with the item. Link it from the PR without a closing keyword. Leave Renovate's dashboard #5 open.
 3. Create a worktree and write the implementer's brief under `/tmp`. Start a Claude Code session in its own herdr tab using the [implementer](.claude/agents/implementer.md) model and effort.
 
@@ -218,27 +218,28 @@ The owner set the roles, launch commands, approvals, layout checks, failure rule
 
 Include these details in the brief. The launcher skips permission prompts.
 
-- Supply the item and Check, issue, worktree, implementer steps, required skills, proof commands, orchestrator's herdr name and report path. Give the full [private docs path](AGENTS.md#data-and-private-values). The private requests folder there holds research, correspondence and launch facts.
+- Supply the item and Check, issue, worktree, implementer steps, required skills, proof commands, orchestrator's herdr name and report path. Assign both target smokes to the implementer. Mark each Check criterion as assigned to the implementer or reserved for the orchestrator. Give the full [private docs path](AGENTS.md#data-and-private-values). The private requests folder there holds research, correspondence and launch facts.
 - Limit changes to the agreed behaviour and its docs. Stop for other behaviour or any design system value change. The orchestrator settles these with the owner. Name only the Finish list's [comment-sicko](.claude/agents/comment-sicko.md) and subagents required by the item's workflows.
 - Apply [Spending](AGENTS.md#spending) and [Data and private values](AGENTS.md#data-and-private-values). Write only in the worktree, `/tmp` and check caches. Commit only on this branch. Never push, tag, move another branch, land, close issues or perform owner-gated actions.
 - Only the orchestrator runs the owner's Bot, saves private notes and makes agent-initiated X API reads for probes, seeding and proofs, including `x-api:probe`. Run these manually outside automated checks. Define any missing probe the item requires.
 
 ### Build and report
 
-- The implementer follows [Changing code](docs/agents/changing-code.md). Run `/simplify` before the last complete Finish list, then commit. Report missing access or checks that cannot start with their errors.
+- The [implementer](.claude/agents/implementer.md) runs `/simplify` and the [Finish list](docs/agents/changing-code.md#finish). Finish all edits before committing. Verify the clean commit once.
 - For a question send `NEED` through herdr and wait. The orchestrator replies from code, docs and issues or asks the owner about unresolved product decisions. Record both prompts. Otherwise follow the implementer's stop rules.
-- Supply commits and the required report under `/tmp`. Include commands, output, evidence for every Check criterion and blockers. Send `DONE` with the report path.
+- Save the report and logs under `/tmp`. Include the lint result, evidence for each Check criterion and any blockers. Send `DONE` with the report path.
+- For each verification command after commit, log the commit SHA, working directory, command, inputs, tool versions, lockfile hash and start time. Capture the output and end with `exit N`. Check that the commit stays the same and `git status --porcelain` stays empty before and after the run. Record both checks. Omit secrets.
 - The orchestrator monitors all agents with `claude-tools agent watch`. If a turn ends or blocks without a report, read the tab and prompt for it. Restart a vanished agent with the same brief.
 
 ### Verify and land
 
-1. On the implementer's commit, run the full gate, both target smokes and the Check. Save output under `/tmp` and compare each criterion with the results. Read back actions that cannot be repeated. Push the branch and open the PR.
-2. Start one independent Codex reviewer in its own herdr tab in a detached worktree at the reviewed commit.
+1. Check the pre-commit decisions in the report. Match each verification result to the clean commit, command, inputs and environment under review. Accept a complete log ending in `exit 0` only when all match and the output proves the criterion. Run missing, incomplete or stale checks and those [reserved for the orchestrator](roadmap.md#assign-one-item). Diagnose failures and rerun the failed checks. If the revision or environment is uncertain, repeat the full gate, both target smokes and the Check. Read back actions that cannot be repeated. Push the branch and open the PR only after every required local check passes.
+2. As soon as the PR opens, start one independent Codex reviewer in its own herdr tab in a detached worktree at the reviewed commit. The hosted gate runs in parallel.
 
    `claude-tools agent start NAME --kind codex --cwd DIR --model gpt-6.2-sol --effort medium --brief FILE`
 
    Include base and head, PR if any, item and Check, report and proof for this head, [Review steps 2–4](docs/agents/changing-code.md#review) with comment-sicko for step 3, orchestrator's herdr name and report path. Write only the report and scratch files under `/tmp`. After `DONE` with the path, stop the reviewer and remove its worktree.
-3. Return findings to the same implementer. Compare fixes with `git range-diff`. Repeat the full gate and affected smokes and checks on the final commit. After two unsuccessful fix rounds for the same cause, record `FAILED:`, keep the branch and worktree and report at the next stop.
+3. If the review finds issues, return them to the same implementer. Compare fixes with `git range-diff`. A new commit or rebase invalidates the previous results. Have the implementer verify the final commit and check the new evidence as in step 1. After two unsuccessful fix rounds for the same cause, record `FAILED:`, keep the branch and worktree and report at the next stop.
 4. Squash merge after required checks and [owner approvals](roadmap.md#what-waits-for-the-owners-yes). Run checks requiring the landed or deployed system immediately. Record `WAITS:` for scheduled runs until they fire.
 5. [Tick separately](roadmap.md#update-the-roadmap) once every part passes. Read back issue comments, relations and state before closing the issue.
 
