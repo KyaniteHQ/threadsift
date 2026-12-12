@@ -30,7 +30,9 @@ Related Items have no backfill for stored Digests. A backfill costs one model ca
 
 Publishing a Digest queues a pick. The pick sees only the Items that have a Digest when it reads its candidates. In a library seeded in one burst, the first Items to publish see fewer candidates, and an Item's set is not complete until its own next pick.
 
-A refresh of a candidate after a pick does not re-pick, so a reason can be out of date until the source Item's next pick.
+A reason is written for the Digest of the Item it links to. When a Digest publishes for a newer version of an Item's text than the stored Digest covers, the same write removes the links that other Items hold to that Item and, when a Provider is saved, queues a new pick for each source that lost a link; each pick makes at most one model call. Until that Digest publishes, the old link shows beside the old title. A pick that is running when a link goes is discarded and runs again, because its answer was prepared against the links it read.
+
+The test is the generation of the stored Digest, not the text, so a re-Paste of the same text with a caller-sent Digest also removes the links, even when the Digest is byte for byte the same: the Instance cannot tell that case from replaced text without a stored hash of the text. A refresh by fetch that finds the same text reuses the stored Digest and keeps the links. A Digest made again for the same version of the text, such as after a Provider change, keeps the links, and a reason can then be out of date until the source Item's next pick.
 
 ### Status and cost
 
