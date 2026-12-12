@@ -87,7 +87,7 @@ function pickItem(row: Readonly<StoredDigest>, digest: Readonly<Digest>): PickIt
     title,
     topic,
     summary,
-    tags,
+    tags: [...new Set(tags)],
     storedTags: row.tags,
     storedTopic: row.topic,
   };

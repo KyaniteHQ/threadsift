@@ -28,7 +28,7 @@ type PublishedDigest = Readonly<
 >;
 
 function tagSet(stored: SQL): SQL {
-  return sql`(select json_group_array(value order by value) from json_each(${stored}, '$.tags'))`;
+  return sql`(select json_group_array(value order by value) from (select distinct value from json_each(${stored}, '$.tags')))`;
 }
 
 function explanationChanged(
