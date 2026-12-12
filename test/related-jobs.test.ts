@@ -51,10 +51,23 @@ describe("the pick job opens only when a Provider is saved, once for each Item, 
     assert.equal(jobs.find(({ kind }) => kind === "digest")?.state, "done");
     assert.deepEqual(pickJobs(instance, older), []);
   });
+});
+
+describe("a pick that is open when its Item gets a revised Digest stays the only pick job", () => {
+  let instance: Instance;
+  let id: number;
+
+  before(async () => {
+    instance = await Instance.start({ secretKey: SECRET_KEY });
+    await instance.setUp();
+    await saveProvider(instance);
+    await paste(instance, "match", { title: "Again lattice match", tags: ["lattice"] });
+    id = await paste(instance, "again", { title: "Again lattice", tags: ["lattice"] });
+  });
+
+  after(() => instance.close());
 
   it("adds no second job when a Digest lands while a pick is open", async () => {
-    const id = await paste(instance, "again", { title: "Again lattice" });
-
     await firstPickTask(instance, id);
     assert.equal(openPicks(instance, id), 1);
 

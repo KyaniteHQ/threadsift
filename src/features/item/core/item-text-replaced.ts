@@ -1,8 +1,9 @@
-import { and, eq, lt, not, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { SINGLE_MODEL_CALL } from "../../../core/contract/job-contract.ts";
+import { SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED } from "../../../core/contract/job-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { digestField } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import { opening } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
@@ -21,27 +22,55 @@ export function itemTextReplaced(db: Database, where: SQL, sameTextAt: number | 
   ] as const;
 }
 
-interface ReplacedDigest {
-  readonly itemId: number;
-  readonly generation: number;
-  readonly now: number;
+type PublishedDigest = Readonly<
+  Pick<typeof digests.$inferSelect, "itemId" | "generation" | "digest" | "topic">
+>;
+
+function tagSet(stored: SQL): SQL {
+  return sql`(select json_group_array(value) from (select value from json_each(${stored}, '$.tags') order by value))`;
 }
 
-export function replacedTextDigested(
-  db: Database,
-  { itemId, generation, now }: Readonly<ReplacedDigest>,
-) {
+function explanationChanged(
+  { itemId, digest, topic }: PublishedDigest,
+  role: "candidate" | "source",
+): SQL {
+  const differs = [
+    sql`${digestField("title", digests.digest)} is not json_extract(${digest}, '$.title')`,
+    sql`${digests.topic} is not ${topic}`,
+    sql`${digestField("summary", digests.digest)} is not json_extract(${digest}, '$.summary')`,
+    ...(role === "source"
+      ? [
+          sql`(case when json_valid(${digests.digest}) then ${tagSet(sql`${digests.digest}`)} end) is not ${tagSet(sql`${digest}`)}`,
+        ]
+      : []),
+  ];
+
+  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and (${sql.join(differs, sql` or `)}))`;
+}
+
+export function replacedTextDigested(db: Database, stored: PublishedDigest, now: number) {
+  const { itemId, generation } = stored;
   const replaced = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${lt(digests.generation, generation)})`;
+  const outdated = or(replaced, explanationChanged(stored, "candidate")) ?? sql`0`;
+  const revised = explanationChanged(stored, "source");
   const linking = (source: SQL) =>
     and(
       sql`${source} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,
-      replaced,
+      outdated,
     ) ?? sql`0`;
 
   return [
     ...closeMatchingJobs(
       db,
       and(eq(jobs.kind, "related_pick"), linking(sql`${jobs.itemId}`)) ?? sql`0`,
+    ),
+    ...closeMatchingJobs(
+      db,
+      and(
+        eq(jobs.kind, "related_pick"),
+        eq(jobs.itemId, itemId),
+        inArray(jobs.page, [SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED]),
+      ) ?? sql`0`,
     ),
     opening(db, {
       kind: "related_pick",
@@ -51,6 +80,7 @@ export function replacedTextDigested(
       where: and(providerSet(), linking(sql`${items.id}`)) ?? sql`0`,
     }),
     ...STALE.itemChanged(db, linking(sql`${items.id}`)),
-    db.delete(relatedItems).where(and(eq(relatedItems.relatedId, itemId), replaced)),
+    db.delete(relatedItems).where(and(eq(relatedItems.relatedId, itemId), outdated)),
+    db.delete(relatedItems).where(and(eq(relatedItems.itemId, itemId), revised)),
   ] as const;
 }
