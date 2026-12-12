@@ -41,7 +41,7 @@ function committedRoute(): string {
   return location.pathname + location.hash;
 }
 
-function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
+function UiNotes() {
   const portalContainer = useTopmostModal();
   const route = useSyncExternalStore(subscribeToRoute, committedRoute);
 
@@ -49,21 +49,19 @@ function UiNotes({ endpoint }: Readonly<{ endpoint: string }>) {
     <Agentation
       key={route}
       useHashLocation
-      endpoint={endpoint}
       appName="Threadsift"
-      copyToClipboard={false}
       portalContainer={portalContainer}
     />
   );
 }
 
-export function mountUiNotes(endpoint: string): void {
+export function mountUiNotes(): void {
   const host = document.createElement("div");
 
   document.body.append(host);
   createRoot(host).render(
     <StrictMode>
-      <UiNotes endpoint={new URL(endpoint, location.origin).href} />
+      <UiNotes />
     </StrictMode>,
   );
 }

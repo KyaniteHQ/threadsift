@@ -1,8 +1,0 @@
-{
-  "name": "threadsift-ui-notes",
-  "private": true,
-  "type": "module",
-  "devDependencies": {
-    "agentation-mcp": "1.3.2"
-  }
-}

@@ -20,7 +20,6 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 | Before writing any text a user reads in the product | `docs/agents/changing-code.md`, Interface text |
 | Before writing or changing a doc, the README, a commit message or a PR body | `docs/agents/changing-code.md`, Docs, commit messages and PR bodies |
 | Before reviewing a change | `docs/agents/changing-code.md`, Review |
-| When the owner says "take my UI notes" or "watch mode" | `docs/agents/ui-notes.md` |
 | Before writing, changing or deleting a test, and before a layout shift sweep (the owner asks for each run) | `docs/testing.md` |
 | Before changing a workflow, the gate, the live deploy or the live check | `docs/architecture/ci-releases-and-rollback.md` |
 | Where a new module goes, and when a port may exist | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
