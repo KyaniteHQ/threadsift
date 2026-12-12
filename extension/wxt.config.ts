@@ -4,7 +4,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "wxt";
 
 import { GECKO_ID } from "./lib/gecko-id.ts";
-import { LOOPBACK_HOSTS } from "./lib/loopback-hosts.ts";
+import { LOOPBACK_HOSTS } from "./lib/instance-origin.ts";
 import { TEXT } from "./lib/text.ts";
 
 const HOSTS = ["https://*/*", ...LOOPBACK_HOSTS.map((host) => `http://${host}/*`)];

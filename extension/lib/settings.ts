@@ -1,7 +1,8 @@
 import { browser } from "wxt/browser";
 
 import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-contract.ts";
-import { hostPattern, instanceOrigin, requestAccess } from "./config.ts";
+import { requestAccess } from "./config.ts";
+import { hostPattern, instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import { CONFIG_PORT, SETTINGS_PORT } from "./ports.ts";
 import {
