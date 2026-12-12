@@ -45,24 +45,24 @@ export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Moveme
   let driven = false;
   let seenAt = slot.scrollTop;
   let layoutKey = layoutKeyOf(slot);
+  const sameLayout = (): boolean => layoutKeyOf(slot) === layoutKey;
   const arm = (): void => {
+    driven &&= sameLayout();
     armed = true;
-    driven = true;
     layoutKey = layoutKeyOf(slot);
   };
   const scrolledByOwner = (): boolean => armed && slot.scrollTop !== seenAt;
+  const scrolledInPlace = (): boolean => scrolledByOwner() && sameLayout();
 
   watchOwnerInput(slot, signal, arm);
   slot.addEventListener(
     "scroll",
     () => {
       moved ||= scrolledByOwner();
+      driven = scrolledInPlace() || (driven && sameLayout());
+      armed &&= sameLayout();
       seenAt = slot.scrollTop;
-
-      if (layoutKeyOf(slot) !== layoutKey) {
-        driven = false;
-        layoutKey = layoutKeyOf(slot);
-      }
+      layoutKey = layoutKeyOf(slot);
     },
     { passive: true, signal },
   );
@@ -73,7 +73,7 @@ export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Moveme
 
   return {
     moved: () => moved || scrolledByOwner(),
-    driven: () => driven,
+    driven: () => (driven && sameLayout()) || scrolledInPlace(),
     placed: () => {
       armed = false;
       driven = false;
