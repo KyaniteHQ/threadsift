@@ -68,6 +68,7 @@ export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Moveme
   );
   watchNavigation(slot, signal, () => {
     moved = true;
+    arm();
   });
 
   return {
