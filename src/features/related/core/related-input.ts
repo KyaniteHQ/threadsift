@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -12,7 +12,6 @@ import {
 } from "../../../core/kernel/digest-stored.ts";
 import type { StoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
-import { relatedItems } from "../../../core/kernel/schema.ts";
 import { candidateIds, relatedTerms } from "./related-candidates.ts";
 
 export interface PickItem {
@@ -60,25 +59,6 @@ export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
   }));
 
   return sql`(select count(*) from (${unchangedDigests(reads)})) = ${reads.length}`;
-}
-
-export async function linkedIds(db: Database, sourceId: number): Promise<ReadonlyArray<number>> {
-  const rows = await db
-    .select({ id: relatedItems.relatedId })
-    .from(relatedItems)
-    .where(eq(relatedItems.itemId, sourceId))
-    .orderBy(asc(relatedItems.position));
-
-  return rows.map(({ id }) => id);
-}
-
-export function linksHold({
-  source,
-  linked,
-}: Readonly<{ source: Version; linked?: ReadonlyArray<number> | undefined }>): SQL {
-  return linked === undefined
-    ? sql`1`
-    : sql`(select json_group_array(${relatedItems.relatedId} order by ${relatedItems.position}) from ${relatedItems} where ${relatedItems.itemId} = ${source.id}) = ${JSON.stringify(linked)}`;
 }
 
 export type PickRead =

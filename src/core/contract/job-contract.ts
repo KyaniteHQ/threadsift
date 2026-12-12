@@ -23,6 +23,10 @@ export const RETRY_DELAYS_MS = [30_000, 120_000] as const;
 
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 
+export const SINGLE_MODEL_CALL = "single-model-call";
+
+export const SINGLE_MODEL_CALL_USED = "single-model-call-used";
+
 export const JOB_STATES = ["queued", "running", "done"] as const;
 
 export const GITHUB_WAIT = "github-rate-limit";
