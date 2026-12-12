@@ -50,9 +50,11 @@
     ],
     "thread": [
       "comment-filter.ts",
+      "digest-reuse.ts",
       "post-text-files.ts",
       "post-text.ts",
       "stored-thread.ts",
+      "thread-generation.ts",
       "thread-parse.ts",
       "thread-read.ts",
       "thread-rows.ts",

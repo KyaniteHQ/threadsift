@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { NO_COMMENTS, commentsViewOf } from "../../../core/contract/comment-view.ts";
 import type {
@@ -8,13 +9,14 @@ import type {
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
-import { unreadableDigestOf } from "../../../core/kernel/digest-stored.ts";
+import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "./stored-thread.ts";
-import { commentReadable, digestCoversThread, readGeneration } from "./thread-store.ts";
+import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
+import { commentReadable } from "./thread-store.ts";
 
 export function readableBody(
   db: Database,
@@ -131,10 +133,21 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
 
 type FreshThread = Readonly<Pick<StoredThread, "nodes" | "linkedUrl">>;
 
-async function storedThread(db: Database, itemId: number) {
-  const read = readGeneration(itemId);
+type StoredNode = Readonly<
+  Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
+>;
 
-  const [nodes, [header], [digest]] = await db.batch([
+interface Capture {
+  readonly nodes: ReadonlyArray<StoredNode>;
+  readonly linkedUrl: string | null;
+}
+
+async function captureAt(
+  db: Database,
+  itemId: number,
+  generation: Readonly<SQLWrapper>,
+): Promise<Capture> {
+  const [nodes, [header]] = await db.batch([
     db
       .select({
         id: threadComments.id,
@@ -144,31 +157,23 @@ async function storedThread(db: Database, itemId: number) {
         eligible: threadComments.eligible,
       })
       .from(threadComments)
-      .where(and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${read}`))
+      .where(
+        and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${generation}`),
+      )
       .orderBy(asc(threadComments.position)),
     db
       .select({ linkedUrl: threads.linkedUrl })
       .from(threads)
-      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${read}`)),
-    db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
+      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${generation}`)),
   ]);
 
-  return { nodes, linkedUrl: header?.linkedUrl ?? null, digestAt: digest?.generation ?? null };
+  return { nodes, linkedUrl: header?.linkedUrl ?? null };
 }
 
-export async function threadMatch(
-  db: Database,
-  itemId: number,
-  fresh: Readonly<FreshThread> | null,
-): Promise<{ readonly same: boolean; readonly digestAt: number | null }> {
-  const [stored, unreadable] = await Promise.all([
-    storedThread(db, itemId),
-    unreadableDigestOf(db, itemId),
-  ]);
-
+function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): boolean {
   const nodes = fresh?.nodes ?? [];
 
-  const same =
+  return (
     stored.linkedUrl === (fresh?.linkedUrl ?? null) &&
     stored.nodes.length === nodes.length &&
     stored.nodes.every((node, at) => {
@@ -182,7 +187,32 @@ export async function threadMatch(
         node.body === next.body &&
         node.eligible === next.eligible
       );
-    });
+    })
+  );
+}
 
-  return { same, digestAt: same && unreadable === null ? stored.digestAt : null };
+export async function newestCaptureHolds(
+  db: Database,
+  itemId: number,
+  fresh: Readonly<FreshThread> | null,
+): Promise<boolean> {
+  return holds(await captureAt(db, itemId, sql`(${latestGeneration(itemId)})`), fresh);
+}
+
+export async function digestReusableAt(
+  db: Database,
+  itemId: number,
+  fresh: Readonly<FreshThread> | null,
+): Promise<number | null> {
+  const [covered, [stored]] = await Promise.all([
+    captureAt(db, itemId, readGeneration(itemId)),
+    db
+      .select({ generation: digests.generation, digest: digests.digest })
+      .from(digests)
+      .where(eq(digests.itemId, itemId)),
+  ]);
+
+  if (stored === undefined || !isReadableDigest(readStoredDigest(stored.digest))) return null;
+
+  return holds(covered, fresh) ? stored.generation : null;
 }

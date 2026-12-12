@@ -167,7 +167,7 @@ The page at `/today`, linked from the masthead, that only the owner opens. It li
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
-How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. Scrolling back to the top clears it. An Item that fits on one screen gets 100 when the owner opens it in the Reader. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. Scrolling back to the top clears it. An Item that fits on one screen gets 100 when the owner opens it in the Reader. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
 
 **Read to the end**:

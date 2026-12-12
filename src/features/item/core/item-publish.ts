@@ -14,7 +14,7 @@ import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { threadMatch } from "../../thread/core/thread-read.ts";
+import { newestCaptureHolds } from "../../thread/core/thread-read.ts";
 import { ownerOf, ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
 import { anchoredSequence, settledSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
@@ -113,7 +113,7 @@ async function suppliedSameAt(
 
   if (stored === undefined || stored.postTextKey !== null) return null;
 
-  const { same } = await threadMatch(db, stored.id, thread);
+  const same = await newestCaptureHolds(db, stored.id, thread);
 
   return same && stored.postText === thread.postText ? stored.generation : null;
 }
