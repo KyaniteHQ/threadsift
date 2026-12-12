@@ -15,7 +15,7 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
-import { isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
+import { capturesItem, isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
 import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { Row } from "./restore-lines.ts";
@@ -103,5 +103,12 @@ export function isAbsent(cell: unknown): cell is null | undefined {
 }
 
 export function validPage(row: Readonly<Row>): boolean {
-  return isAbsent(row[PENDING_PAGE_FIELD]) === isAbsent(row[PENDING_PAGE_ADDRESS_FIELD]);
+  const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
+  const key = z.string().safeParse(row["normalized_url"]);
+
+  if (!address.success || !key.success) {
+    return isAbsent(row[PENDING_PAGE_FIELD]) && isAbsent(row[PENDING_PAGE_ADDRESS_FIELD]);
+  }
+
+  return !isAbsent(row[PENDING_PAGE_FIELD]) && capturesItem(address.data, key.data);
 }
