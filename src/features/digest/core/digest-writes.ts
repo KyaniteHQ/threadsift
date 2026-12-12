@@ -27,7 +27,7 @@ export function digestWrites(db: Database, { stored, entries, kept }: Readonly<D
 
   return [
     ...publishedLinks(db, itemId, entries, title),
-    ...replacedTextDigested(db, { itemId, generation, now: Date.now() }),
+    ...replacedTextDigested(db, stored, Date.now()),
     db.insert(digests).values(stored).onConflictDoUpdate({ target: digests.itemId, set: stored }),
     ...wikiAfterDigest(db, itemId),
     ...selectionWrites(db, { itemId, generation }, kept.ids),
