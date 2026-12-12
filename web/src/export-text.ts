@@ -38,6 +38,8 @@ const OPEN_ONE =
 const OPEN_MANY =
   "{count} items had unfinished work when they were exported. A restore doesn’t run that work again, so look for Try again on those items. An older release of Threadsift can’t restore this zip.";
 
+const OPEN_UNKNOWN = "This zip doesn’t say whether any item had unfinished work.";
+
 const OPEN_UNNAMED_ONE =
   "1 item had unfinished work when it was exported. This zip doesn’t say which item.";
 
@@ -88,7 +90,7 @@ export function readyDetailLabel(entries: number, bytes: number): string {
 }
 
 export function openItemsLabel(count: number, named: boolean): string | null {
-  if (count === 0) return null;
+  if (count === 0) return named ? null : OPEN_UNKNOWN;
 
   return named
     ? plural(count, OPEN_ONE, OPEN_MANY)

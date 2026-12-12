@@ -6,7 +6,7 @@ import {
   resumableTally,
   tallyOf,
 } from "../../../core/contract/export-contract.ts";
-import type { ExportStatus } from "../../../core/contract/export-contract.ts";
+import type { ExportStatus, ExportTally } from "../../../core/contract/export-contract.ts";
 import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeRunJobs } from "../../../core/kernel/job-close.ts";
@@ -34,7 +34,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     throw new Error(`Export ${String(id)} is ready with no end time`);
   }
 
-  const { openItems, pendingDigests, list } = tallyOf(run);
+  const { openItems, recordsOpenWork, pendingDigests } = tallyOf(run);
 
   return {
     state: "ready",
@@ -45,10 +45,14 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     dataBytes: run.dataBytes,
     parts: run.parts,
     openItems,
-    recordsOpenWork: list === STREAM_LIST,
+    recordsOpenWork,
     pendingDigests,
     zipBytes: zipSize(run),
   };
+}
+
+function openItemsRecorded({ list, openItems }: Readonly<ExportTally>): number {
+  return list === STREAM_LIST ? openItems : 0;
 }
 
 export async function exportStatus(db: Database): Promise<ExportStatus> {
@@ -67,7 +71,7 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
         entries: run.entries,
         dataBytes: run.dataBytes,
         parts: run.parts,
-        openItems: (resumableTally(run) ?? NO_TALLY).openItems,
+        openItems: openItemsRecorded(resumableTally(run) ?? NO_TALLY),
       };
     case "ready":
       return readyStatus(run);

@@ -240,6 +240,7 @@ export async function buildSlice(
   const counted = {
     ...tally,
     list: STREAM_LIST,
+    recordsOpenWork: true,
     openItems: tally.openItems + progress.openItems,
     pendingDigests: tally.pendingDigests || progress.pendingDigests,
     partial: progress.partial,

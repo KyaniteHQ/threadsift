@@ -81,10 +81,8 @@ function columnProblems(
   held: ReadonlyArray<string>,
   { columns, leftOut, optional = [] }: BackupTable,
 ): Array<string> {
-  const listed = columns.concat(
-    leftOut,
-    optional.filter((name) => name !== OPEN_WORK_FIELD),
-  );
+  const named = columns.concat(leftOut, optional);
+  const listed = named.filter((name) => table !== "items" || name !== OPEN_WORK_FIELD);
 
   return [
     ...absentFrom(
@@ -92,7 +90,7 @@ function columnProblems(
       listed,
       (name) => `${table}.${name} is in none of the exported, optional and left-out sets`,
     ),
-    ...twice(listed).map((name) => `${table}.${name} is in two sets or twice in one`),
+    ...twice(named).map((name) => `${table}.${name} is in two sets or twice in one`),
     ...absentFrom(
       listed,
       held,
