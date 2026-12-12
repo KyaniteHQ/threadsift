@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { NO_COMMENTS, commentsViewOf } from "../../../core/contract/comment-view.ts";
 import type {
@@ -8,13 +9,14 @@ import type {
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
-import { unreadableDigestOf } from "../../../core/kernel/digest-stored.ts";
+import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "./stored-thread.ts";
-import { commentReadable, digestCoversThread, readGeneration } from "./thread-store.ts";
+import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
+import { commentReadable } from "./thread-store.ts";
 
 export function readableBody(
   db: Database,
@@ -131,28 +133,21 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
 
 type FreshThread = Readonly<Pick<StoredThread, "nodes" | "linkedUrl">>;
 
-type Generation = ReturnType<typeof readGeneration>;
-
-function latestGeneration(itemId: number): Generation {
-  return sql`(select max(${threads.generation}) from ${threads} where ${threads.itemId} = ${itemId})`;
-}
-
 type StoredNode = Readonly<
   Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
 >;
 
-interface StoredRead {
+interface Capture {
   readonly nodes: ReadonlyArray<StoredNode>;
   readonly linkedUrl: string | null;
-  readonly digestAt: number | null;
 }
 
-async function storedThread(
+async function captureAt(
   db: Database,
   itemId: number,
-  generation: Generation,
-): Promise<StoredRead> {
-  const [nodes, [header], [digest]] = await db.batch([
+  generation: Readonly<SQLWrapper>,
+): Promise<Capture> {
+  const [nodes, [header]] = await db.batch([
     db
       .select({
         id: threadComments.id,
@@ -170,13 +165,12 @@ async function storedThread(
       .select({ linkedUrl: threads.linkedUrl })
       .from(threads)
       .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${generation}`)),
-    db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
   ]);
 
-  return { nodes, linkedUrl: header?.linkedUrl ?? null, digestAt: digest?.generation ?? null };
+  return { nodes, linkedUrl: header?.linkedUrl ?? null };
 }
 
-function holds(stored: Readonly<StoredRead>, fresh: Readonly<FreshThread> | null): boolean {
+function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): boolean {
   const nodes = fresh?.nodes ?? [];
 
   return (
@@ -197,19 +191,28 @@ function holds(stored: Readonly<StoredRead>, fresh: Readonly<FreshThread> | null
   );
 }
 
-export async function threadMatch(
+export async function newestCaptureHolds(
   db: Database,
   itemId: number,
   fresh: Readonly<FreshThread> | null,
-): Promise<{ readonly same: boolean; readonly digestAt: number | null }> {
-  const [published, latest, unreadable] = await Promise.all([
-    storedThread(db, itemId, readGeneration(itemId)),
-    storedThread(db, itemId, latestGeneration(itemId)),
-    unreadableDigestOf(db, itemId),
+): Promise<boolean> {
+  return holds(await captureAt(db, itemId, sql`(${latestGeneration(itemId)})`), fresh);
+}
+
+export async function digestReusableAt(
+  db: Database,
+  itemId: number,
+  fresh: Readonly<FreshThread> | null,
+): Promise<number | null> {
+  const [covered, [stored]] = await Promise.all([
+    captureAt(db, itemId, readGeneration(itemId)),
+    db
+      .select({ generation: digests.generation, digest: digests.digest })
+      .from(digests)
+      .where(eq(digests.itemId, itemId)),
   ]);
 
-  return {
-    same: holds(latest, fresh),
-    digestAt: holds(published, fresh) && unreadable === null ? published.digestAt : null,
-  };
+  if (stored === undefined || !isReadableDigest(readStoredDigest(stored.digest))) return null;
+
+  return holds(covered, fresh) ? stored.generation : null;
 }

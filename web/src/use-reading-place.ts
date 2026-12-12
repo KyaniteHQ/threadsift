@@ -6,16 +6,11 @@ import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.t
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { useDatabase } from "./database-context.ts";
+import { watchOwnerScroll } from "./owner-scroll.ts";
+import type { Movement } from "./owner-scroll.ts";
 import { useArrivals } from "./place-arrival.ts";
 import type { ProgressSender } from "./progress-sender.ts";
-import {
-  anchorAt,
-  keepPlace,
-  placeOf,
-  progressAt,
-  scrollToAnchor,
-  watchNavigation,
-} from "./reading-place.ts";
+import { anchorAt, keepPlace, placeOf, progressAt, scrollToAnchor } from "./reading-place.ts";
 import type { PlaceOwner } from "./reading-place.ts";
 import { fitsOnScreen } from "./reading-progress.ts";
 import type { DetailState } from "./use-item-detail.ts";
@@ -33,71 +28,18 @@ interface ProgressSink {
   readonly owes: () => boolean;
 }
 
-interface Movement {
-  readonly moved: () => boolean;
-  readonly placed: () => void;
-}
-
-const SCROLL_KEYS: ReadonlySet<string> = new Set([
-  " ",
-  "ArrowUp",
-  "ArrowDown",
-  "PageUp",
-  "PageDown",
-  "Home",
-  "End",
-]);
-
-function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Movement {
-  let armed = false;
-  let moved = false;
-  let seenAt = slot.scrollTop;
-  const arm = (): void => {
-    armed = true;
-  };
-  const scrolledByOwner = (): boolean => armed && slot.scrollTop !== seenAt;
-
-  slot.addEventListener("wheel", arm, { passive: true, signal });
-  slot.addEventListener("touchmove", arm, { passive: true, signal });
-  slot.addEventListener(
-    "keydown",
-    (event) => {
-      if (SCROLL_KEYS.has(event.key)) arm();
-    },
-    { signal },
-  );
-  slot.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (event.target === slot) arm();
-    },
-    { signal },
-  );
-  slot.addEventListener(
-    "scroll",
-    () => {
-      moved ||= scrolledByOwner();
-      seenAt = slot.scrollTop;
-    },
-    { passive: true, signal },
-  );
-  watchNavigation(slot, signal, () => {
-    moved = true;
-  });
-
-  return {
-    moved: () => moved || scrolledByOwner(),
-    placed: () => {
-      armed = false;
-      seenAt = slot.scrollTop;
-    },
-  };
-}
-
 function restorePlace(slot: HTMLElement, owner: PlaceOwner): void {
   const anchor = placeOf(owner);
 
   if (anchor !== null) scrollToAnchor(slot, anchor);
+}
+
+function ownedProgress(slot: HTMLElement, movement: Movement): ReadingProgress | null {
+  const percent = progressAt(slot);
+
+  return percent === READING_PROGRESS_MAX && !movement.driven()
+    ? READING_PROGRESS_MAX - 1
+    : percent;
 }
 
 interface VisitSaves {
@@ -123,7 +65,7 @@ function visitSaves(
 
     if (restored || moved) keepPlace(owner, anchorAt(slot));
 
-    const percent = progressAt(slot);
+    const percent = ownedProgress(slot, movement);
 
     if (moved && (repeat || sink.owes() || percent !== sent)) {
       sent = percent;
@@ -174,7 +116,7 @@ function watchVisit(
   let deadline = 0;
 
   const settle = (): void => {
-    if (movement.moved() && progressAt(slot) === READING_PROGRESS_MAX) sink.reached();
+    if (movement.driven() && progressAt(slot) === READING_PROGRESS_MAX) sink.reached();
     window.clearTimeout(timer);
     timer = window.setTimeout(saves.keep, SAVE_DELAY_MS);
   };

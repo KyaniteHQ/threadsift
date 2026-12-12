@@ -12,8 +12,8 @@ import type {
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { digestReusedWrites } from "../../thread/core/digest-reuse.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { digestReusedWrites } from "../../thread/core/thread-store.ts";
 import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";

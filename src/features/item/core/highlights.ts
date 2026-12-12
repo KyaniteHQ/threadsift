@@ -17,8 +17,8 @@ import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
+import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { readableBody } from "../../thread/core/thread-read.ts";
-import { readGeneration } from "../../thread/core/thread-store.ts";
 import { highlightPartWrites } from "./search.ts";
 
 type CreatedHighlight =

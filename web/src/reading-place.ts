@@ -8,7 +8,7 @@ import {
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { SIDE_COLUMN_BESIDE } from "./reader-place.ts";
-import { scrolledFraction } from "./reading-progress.ts";
+import { atEnd, scrolledFraction } from "./reading-progress.ts";
 import { changeStorage } from "./storage-change.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";
@@ -147,7 +147,12 @@ export function progressAt(slot: HTMLElement): ReadingProgress | null {
 
   if (fraction === 0) return null;
 
-  return Math.min(READING_PROGRESS_MAX, Math.max(READING_PROGRESS_MIN, Math.round(fraction * 100)));
+  if (atEnd(slot)) return READING_PROGRESS_MAX;
+
+  return Math.min(
+    READING_PROGRESS_MAX - 1,
+    Math.max(READING_PROGRESS_MIN, Math.round(fraction * 100)),
+  );
 }
 
 export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boolean {

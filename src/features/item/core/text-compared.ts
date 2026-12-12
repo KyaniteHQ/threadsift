@@ -6,7 +6,7 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
 import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { threadMatch } from "../../thread/core/thread-read.ts";
+import { digestReusableAt, newestCaptureHolds } from "../../thread/core/thread-read.ts";
 import type { FetchedContent } from "./item-publish.ts";
 
 export type Fresh = Readonly<{
@@ -42,19 +42,20 @@ export async function compared(
   itemId: number,
   fresh: Fresh,
 ): Promise<Readonly<Pick<FetchedContent, "unchangedAt" | "sameTextAt">>> {
-  const [item, thread] = await Promise.all([
+  const [item, sameThread, digestAt] = await Promise.all([
     currentItem(ports.db, itemId),
-    threadMatch(ports.db, itemId, fresh.thread),
+    newestCaptureHolds(ports.db, itemId, fresh.thread),
+    digestReusableAt(ports.db, itemId, fresh.thread),
   ]);
 
   if (item === undefined) return NOT_COMPARED;
 
   const storedText = await storedTextOf(ports.files, itemId, item);
   const sameText = stableText(storedText, itemId) === stableText(fresh.postText, itemId);
-  const sameRead = sameText && thread.same && item.description === fresh.description;
+  const sameRead = sameText && sameThread && item.description === fresh.description;
 
   return {
-    unchangedAt: sameText ? thread.digestAt : null,
+    unchangedAt: sameText ? digestAt : null,
     sameTextAt: sameRead ? item.generation : null,
   };
 }

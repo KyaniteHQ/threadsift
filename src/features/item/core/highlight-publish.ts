@@ -9,7 +9,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { AnchoredOutcome, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
-import { digestCoversThread } from "../../thread/core/thread-store.ts";
+import { digestCoversThread } from "../../thread/core/thread-generation.ts";
 
 export interface AnchorSnapshot {
   readonly itemId: number | null;

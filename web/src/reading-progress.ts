@@ -6,6 +6,14 @@ export function fitsOnScreen(slot: HTMLElement): boolean {
   return slot.clientHeight > 0 && scrollRange(slot) <= 0;
 }
 
+const END_TOLERANCE_PX = 1;
+
+export function atEnd(slot: HTMLElement): boolean {
+  const range = scrollRange(slot);
+
+  return range > 0 && range - slot.scrollTop <= END_TOLERANCE_PX;
+}
+
 export function scrolledFraction(slot: HTMLElement): number {
   const range = scrollRange(slot);
 
