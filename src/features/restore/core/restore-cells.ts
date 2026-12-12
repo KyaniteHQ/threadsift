@@ -105,10 +105,11 @@ export function isAbsent(cell: unknown): cell is null | undefined {
 export function validPage(row: Readonly<Row>): boolean {
   const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
   const key = z.string().safeParse(row["normalized_url"]);
+  const original = z.string().safeParse(row["original_url"]);
 
-  if (!address.success || !key.success) {
+  if (!address.success || !key.success || !original.success) {
     return isAbsent(row[PENDING_PAGE_FIELD]) && isAbsent(row[PENDING_PAGE_ADDRESS_FIELD]);
   }
 
-  return !isAbsent(row[PENDING_PAGE_FIELD]) && capturesItem(address.data, key.data);
+  return !isAbsent(row[PENDING_PAGE_FIELD]) && capturesItem(address.data, key.data, original.data);
 }

@@ -32,8 +32,15 @@ export function takesPage(address: string): boolean {
   );
 }
 
-export function capturesItem(address: string, key: string): boolean {
-  if (!takesPage(address) || !HttpUrlSchema.safeParse(key).success) return false;
+export function capturesItem(address: string, key: string, original: string): boolean {
+  if (
+    !takesPage(address) ||
+    !HttpUrlSchema.safeParse(key).success ||
+    utf8Length(key) > PAGE_LINK_BYTES ||
+    utf8Length(original) > PAGE_LINK_BYTES
+  ) {
+    return false;
+  }
 
   const identity = parseLink(address).normalizedUrl;
 
