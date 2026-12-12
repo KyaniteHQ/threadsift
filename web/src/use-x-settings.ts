@@ -11,7 +11,7 @@ import type { XSectionView } from "./x-api.ts";
 const CHECK_POLL_MS = 15_000;
 
 function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) => Promise<Value>) {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useState<Value>();
   const pending = useRef<AbortController | null>(null);
   const apply = useCallback((part: Value) => {
     pending.current?.abort();
@@ -33,11 +33,11 @@ function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) 
   const refresh = useCallback(() => {
     void request();
   }, [request]);
-  return { value, apply, refresh, request };
+  return { value: value ?? initial, apply, refresh, request };
 }
 
-export function useXSettings(initial: Loaded<XSectionView>) {
-  const view = initial.kind === "ready" ? initial.view : null;
+export function useXSettings(initial: Loaded<XSectionView> | undefined) {
+  const view = initial?.kind === "ready" ? initial.view : null;
   const {
     value: reader,
     apply: applyReader,
@@ -68,7 +68,7 @@ export function useXSettings(initial: Loaded<XSectionView>) {
   );
   const x: Loaded<XSectionView> =
     reader && spend ? { kind: "ready", view: { ...reader, spend } } : { kind: "failed" };
-  return { x, patch, refreshReader, reload };
+  return { x: initial === undefined ? undefined : x, patch, refreshReader, reload };
 }
 
 function useXReload(reload: () => void) {

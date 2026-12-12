@@ -5,6 +5,7 @@ import type { SettingsLoad } from "./settings-load-types.ts";
 export interface SectionLink {
   readonly id: string;
   readonly title: string;
+  readonly read?: keyof SettingsLoad;
 }
 
 export interface SettingsPart {

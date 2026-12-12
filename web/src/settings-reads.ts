@@ -7,7 +7,7 @@ import { fetchGrokBotSettings } from "./grok-bot-api.ts";
 import { fetchObsidian } from "./obsidian-api.ts";
 import { fetchRedditAccount } from "./reddit-account-api.ts";
 import { fetchRedditSettings } from "./reddit-api.ts";
-import type { Loaded, SettingsLoad } from "./settings-load-types.ts";
+import type { Loaded, SettingsViews } from "./settings-load-types.ts";
 import { fetchXSettings } from "./x-api.ts";
 
 export async function settled<View>(
@@ -21,20 +21,17 @@ export async function settled<View>(
   }
 }
 
-export async function readSettings(signal: AbortSignal): Promise<SettingsLoad> {
-  const [ai, backup, botUpdate, github, grokBot, obsidian, reddit, redditAccount, tokens, x] =
-    await Promise.all([
-      settled(fetchAiSettings, signal),
-      settled(fetchExportStatus, signal),
-      settled(fetchBotUpdate, signal),
-      settled(fetchGithubSettings, signal),
-      settled(fetchGrokBotSettings, signal),
-      settled(fetchObsidian, signal),
-      settled(fetchRedditSettings, signal),
-      settled(fetchRedditAccount, signal),
-      settled(fetchTokens, signal),
-      settled(fetchXSettings, signal),
-    ]);
-
-  return { ai, backup, botUpdate, github, grokBot, obsidian, reddit, redditAccount, tokens, x };
-}
+export const SETTINGS_READS = {
+  ai: fetchAiSettings,
+  backup: fetchExportStatus,
+  botUpdate: fetchBotUpdate,
+  github: fetchGithubSettings,
+  grokBot: fetchGrokBotSettings,
+  obsidian: fetchObsidian,
+  reddit: fetchRedditSettings,
+  redditAccount: fetchRedditAccount,
+  tokens: fetchTokens,
+  x: fetchXSettings,
+} satisfies {
+  [Key in keyof SettingsViews]: (signal: AbortSignal) => Promise<SettingsViews[Key]>;
+};

@@ -19,23 +19,26 @@ interface ProviderState extends XState {
 }
 
 const PROVIDERS: ReadonlyArray<SectionEntry<ProviderState>> = [
-  { link: AI_SECTION, draw: ({ loaded }) => <LoadedSection {...AI_SECTION} initial={loaded.ai} /> },
   {
-    link: X_SECTION,
+    link: { ...AI_SECTION, read: "ai" },
+    draw: ({ loaded }) => <LoadedSection {...AI_SECTION} initial={loaded.ai} />,
+  },
+  {
+    link: { ...X_SECTION, read: "x" },
     draw: (state) => <XSection {...state} />,
   },
   {
-    link: GITHUB_SECTION,
+    link: { ...GITHUB_SECTION, read: "github" },
     draw: ({ loaded }) => <LoadedSection {...GITHUB_SECTION} initial={loaded.github} />,
   },
   {
-    link: GROK_BOT_SECTION,
+    link: { ...GROK_BOT_SECTION, read: "grokBot" },
     draw: ({ loaded, reload }) => (
       <LoadedSection {...GROK_BOT_SECTION} initial={loaded.grokBot} after={reload} />
     ),
   },
   {
-    link: BOT_UPDATE_SECTION,
+    link: { ...BOT_UPDATE_SECTION, read: "botUpdate" },
     draw: ({ loaded }) => <LoadedSection {...BOT_UPDATE_SECTION} initial={loaded.botUpdate} />,
   },
 ];

@@ -3,10 +3,12 @@ import type { Locator, Page } from "@playwright/test";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
 import { OWNER_KEY, SETTINGS } from "../web/src/access-text.ts";
+import { AI_TEXT } from "../web/src/ai-text.ts";
 import { pixelsOf } from "../web/src/css-length.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
 import { BOT_STATES, X_TEXT } from "../web/src/x-text.ts";
+import { heldGet } from "./held-reads.ts";
 import { atPhoneWidth, atViewport, expectNoSidewaysScroll, expectTarget } from "./screen-checks.ts";
 
 const SECTION_COUNT = 11;
@@ -191,16 +193,22 @@ async function addressesOpenTheirSection(page: Page): Promise<void> {
 }
 
 async function aRailLinkPressedWhileLoading(page: Page): Promise<void> {
-  await page.route("**/api/settings/obsidian", async (route) => {
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1500);
-    });
-    await route.continue();
-  });
-  await page.goto("/settings");
-  await railLink(page, "Backup").click();
-  await expect(sectionHeading(page, EXPORT_TEXT.sectionTitle)).toBeFocused();
-  await page.unroute("**/api/settings/obsidian");
+  const obsidian = heldGet();
+  const path = "**/api/settings/obsidian";
+  const backup = sectionHeading(page, EXPORT_TEXT.sectionTitle);
+  await page.route(path, obsidian.hold);
+  try {
+    await page.goto("/settings");
+    await expect(page.getByRole("combobox", { name: AI_TEXT.provider, exact: true })).toBeEnabled();
+    await railLink(page, "Backup").click();
+    await expect(backup).toBeFocused();
+  } finally {
+    obsidian.release();
+    await page.unroute(path, obsidian.hold);
+  }
+  await expect(page.locator("#obsidian form")).toBeVisible();
+  await expect(backup).toBeFocused();
+  await expectCurrentSection(page, EXPORT_TEXT.sectionTitle);
 }
 
 export async function railFlow(page: Page): Promise<void> {

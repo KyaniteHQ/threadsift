@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
+import { useShell } from "./shell-context.ts";
 
 const outside = (nav: RefObject<HTMLElement | null>, target: EventTarget | null): boolean =>
   !(target instanceof Node) || nav.current?.contains(target) !== true;
@@ -17,11 +18,6 @@ function useDismiss(
 
     const controller = new AbortController();
     const { signal } = controller;
-    const hidden = new ResizeObserver(() => {
-      if (button.current?.getClientRects().length === 0) close();
-    });
-
-    if (button.current !== null) hidden.observe(button.current);
 
     const closeOutside = (event: Readonly<Event>): void => {
       if (outside(nav, event.target)) close();
@@ -42,15 +38,17 @@ function useDismiss(
     );
 
     return () => {
-      hidden.disconnect();
       controller.abort();
     };
   }, [open, nav, button, close]);
 }
 
 export function useJumpMenu(nav: RefObject<HTMLElement | null>) {
+  const { look } = useShell();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+
+  if (open && !look.narrow) setOpen(false);
 
   const toggle = useCallback(() => {
     setOpen((now) => !now);

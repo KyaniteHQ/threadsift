@@ -14,10 +14,9 @@ import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
 import { SharedTitle } from "./SharedItem.tsx";
 
-function rowClasses(item: Readonly<ListItem>, isOpen: boolean): string {
+function rowClasses(item: Readonly<ListItem>): string {
   return [
     "it",
-    ...(isOpen ? ["open"] : []),
     ...(item.title === null ? ["it-link-only"] : []),
     ...(item.status === "processing" ? ["it-proc"] : []),
   ].join(" ");
@@ -191,7 +190,7 @@ export const ItemRow = memo(function ItemRow({
   useAttention(row, link, attention, attended);
 
   return (
-    <article ref={row} className={rowClasses(item, isOpen)} data-key={item.id}>
+    <article ref={row} className={rowClasses(item)} data-key={item.id}>
       <RowBars item={item} />
       <div className="it-strip">
         <KeptStrip item={item} id={ids.meta} />

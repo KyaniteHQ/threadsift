@@ -83,13 +83,13 @@ interface RedditState {
 
 const REDDIT_ENTRIES: ReadonlyArray<SectionEntry<RedditState>> = [
   {
-    link: REDDIT_SECTION,
+    link: { ...REDDIT_SECTION, read: "reddit" },
     draw: ({ loaded, picked }) => (
       <LoadedSection {...REDDIT_SECTION} initial={loaded.reddit} after={picked} />
     ),
   },
   {
-    link: REDDIT_ACCOUNT_SECTION,
+    link: { ...REDDIT_ACCOUNT_SECTION, read: "redditAccount" },
     draw: ({ loaded }) => (
       <LoadedSection {...REDDIT_ACCOUNT_SECTION} initial={loaded.redditAccount} />
     ),
@@ -100,9 +100,8 @@ export const REDDIT_SECTIONS = linksOf(REDDIT_ENTRIES);
 
 export function RedditSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
   const { reddit } = loaded;
-  const [archiveFill, setArchiveFill] = useState(
-    reddit.kind === "ready" ? reddit.view.archiveFill : null,
-  );
+  const [saved, setArchiveFill] = useState<boolean>();
+  const archiveFill = saved ?? (reddit?.kind === "ready" ? reddit.view.archiveFill : null);
 
   const picked = useCallback((view: RedditSettings) => {
     setArchiveFill(view.archiveFill);

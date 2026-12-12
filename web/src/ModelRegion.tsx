@@ -55,6 +55,18 @@ function Reserve({
   );
 }
 
+function sameLayout(saved: Layout | undefined, layout: Layout): boolean {
+  return (
+    saved?.width === layout.width &&
+    saved.modelHeight === layout.modelHeight &&
+    saved.effortHeight === layout.effortHeight &&
+    saved.rows === layout.rows &&
+    saved.filter === layout.filter &&
+    saved.effort === layout.effort &&
+    saved.effortRows === layout.effortRows
+  );
+}
+
 function remember(
   database: string,
   target: string,
@@ -80,10 +92,7 @@ function remember(
     effortRows: effortNode?.querySelectorAll(".mc-row").length ?? 0,
   };
   const layouts = new Map(Object.entries(stored(database)));
-  if (
-    layouts.size <= MAX_MODEL_LAYOUT_TARGETS &&
-    JSON.stringify(layouts.get(target)) === JSON.stringify(layout)
-  ) {
+  if (layouts.size <= MAX_MODEL_LAYOUT_TARGETS && sameLayout(layouts.get(target), layout)) {
     return;
   }
   layouts.delete(target);

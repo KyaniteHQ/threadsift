@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 
+import { PageGhost } from "./PageGhost.tsx";
+
 export function SettingsSection({
   id,
   title,
   intro,
+  pending = false,
   children,
-}: Readonly<{ id: string; title: string; intro: string; children: ReactNode }>) {
+}: Readonly<{ id: string; title: string; intro: string; pending?: boolean; children: ReactNode }>) {
   return (
     <section id={id} className="sec" aria-labelledby={`${id}-title`}>
       <div className="sec-head">
@@ -14,7 +17,9 @@ export function SettingsSection({
         </h2>
         <p>{intro}</p>
       </div>
-      <div className="sec-body">{children}</div>
+      <div className="sec-body" aria-busy={pending}>
+        {pending ? <PageGhost /> : children}
+      </div>
     </section>
   );
 }
