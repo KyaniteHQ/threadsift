@@ -516,6 +516,7 @@ The package is a development dependency, and the toolbar runs only on the Vite d
 - **The app's Content-Security-Policy blocks the toolbar.** A served production build of the fixture under the policy that `DOCUMENT_HEADERS` sets, in Chromium, blocked Agentation's styles, so the toolbar drew unstyled across the page. The policy blocked React Grab's styles and its call to `react-grab.com` too.
 - **The dev server matches the built app.** The fixture's dev server and its production build gave the same pixels on 7 screens: ImageMagick `compare -metric AE` printed 0 for each pair.
 - **Size.** `gzip -9 -c <file> | wc -c` gave 98,775 bytes for the Agentation chunk, and 95,910 bytes for React Grab over two chunks.
+
 Three more come from the installed package and from the launcher's dev server, checked on 2026-12-12:
 
 - **The licence keeps the package out of every shipped artifact.** Agentation is under PolyForm Shield 1.0.0, whose condition 1 forbids use in a product or service that competes with the software (`LICENSE`, line 9 in the package). That condition would likely conflict with the AGPL-3.0-only of a public artifact. The web build, the container image and the Worker therefore hold no part of it, and `pnpm run build` followed by `grep -rliE 'agentation|data-feedback-toolbar|ui-notes' dist/web` exits 1.
