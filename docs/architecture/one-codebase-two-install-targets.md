@@ -23,7 +23,7 @@ Keep no value derived from `env` in module scope. Cloudflare may reuse an isolat
 
 ## Why Hono
 
-Hono runs on Node and on Workers with the same app object, and the container target runs plain Node, so it needs no Next.js. Nitro v3 is rejected for now: it is a release candidate (npm `latest` tag `3.0.261103-rc`, 2026-11-21), its database layer has no `batch`, it has no job queue on Node, and the deploy button's handling of its generated Wrangler config is undocumented. Hono 5 is at its first release candidate (`5.0.0-rc.1` under the npm tag `next`, 2026-11-21), and the app moves to it once it is stable.
+Hono runs on Node and on Workers with the same app object, and the container target runs plain Node, so it needs no Next.js. Nitro v3 is rejected for now: it is a release candidate (npm `latest` tag `3.0.261103-rc`, 2026-11-21), its database layer has no `batch`, it has no job queue on Node, and the deploy button's handling of its generated Wrangler config is undocumented. The app runs Hono 5.
 
 ## Container image
 
