@@ -66,7 +66,7 @@ A reason is written from the title, Topic and Summary of both Items and from the
 - **A Topic merge** removes the links that a moved Item holds and the links that other Items hold to it, for each Item whose stored Digest names a Topic other than the one it moves to.
 - **A Tag merge** removes only the links that a rewritten Item holds. A pick never sends a linked Item's Tags, so the links other Items hold to it stay.
 
-The same write queues the Vault note of each source that lost a link, including the sources outside the merge. The same write closes the open pick of each source that lost a link, a running one included, and opens none, so a merge sends no Provider request. Without the close, a stale answer or an expired claim could trigger another Provider request. A link returns only when its source's next pick runs, which that Item's next Digest queues. An answer that arrives after the close is refused, and so is any answer prepared before a merge: the write that stores it compares the Topic and Tags it read with the stored ones, and the merge has changed them.
+The same write queues the Vault note of each source that lost a link, including the sources outside the merge. The merge opens no pick. It closes each open pick of a source that lost a link, including a running pick. Otherwise a stale answer or an expired claim could trigger another Provider request. A link can return when the source’s next Digest queues another pick. Other open picks keep their usual retry policy. If the merge changed a Topic or Tags that a pick read, the write refuses its stale answer.
 
 ## The Log
 
