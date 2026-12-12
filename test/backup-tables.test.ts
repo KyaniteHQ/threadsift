@@ -82,7 +82,10 @@ function columnProblems(
   { columns, leftOut, optional = [] }: BackupTable,
 ): Array<string> {
   const named = columns.concat(leftOut, optional);
-  const listed = named.filter((name) => table !== "items" || name !== OPEN_WORK_FIELD);
+  const listed = columns.concat(
+    leftOut,
+    optional.filter((name) => table !== "items" || name !== OPEN_WORK_FIELD),
+  );
 
   return [
     ...absentFrom(
