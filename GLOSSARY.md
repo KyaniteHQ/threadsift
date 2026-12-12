@@ -163,12 +163,16 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Today page**:
-The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and has no Reading progress or less than 100 percent, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, so a reload and a second browser show the same Item, even after the owner reads it to the end. If the Item is deleted or becomes Link-only, the next read picks another eligible Item when one exists. If both have fetched content again that day, the page shows the one with the higher id.
+The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not read to the end, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, so a reload and a second browser show the same Item, even after the owner reads it to the end. If the Item is deleted or becomes Link-only, the next read picks another eligible Item when one exists. If both have fetched content again that day, the page shows the one with the higher id.
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
-How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 100, kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. Scrolling back to the top clears it. An Item that fits on one screen gets 100 when the owner opens it in the Reader. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
+
+**Read to the end**:
+The fact, kept on the Instance for each Item, that the owner read the Item through. It is set when the Item's Reading progress reaches 100, or when the owner opens the Item in the Reader and it fits on one screen, and scrolling back does not clear it. A refresh that replaces the Item's text (one that finds the same text keeps it), and the Daily check when it removes the Item's X content, clear it together with the Reading progress, so the Item is unread again. The Today page never picks an Item that is read to the end. An Export carries it and a Restore brings it back.
+_Avoid_: Done, Finished, Read state
 
 ### Keeping
 

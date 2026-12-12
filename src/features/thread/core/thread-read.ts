@@ -156,11 +156,11 @@ async function storedThread(db: Database, itemId: number) {
   return { nodes, linkedUrl: header?.linkedUrl ?? null, digestAt: digest?.generation ?? null };
 }
 
-export async function digestHoldsThread(
+export async function threadMatch(
   db: Database,
   itemId: number,
   fresh: Readonly<FreshThread> | null,
-): Promise<number | null> {
+): Promise<{ readonly same: boolean; readonly digestAt: number | null }> {
   const [stored, unreadable] = await Promise.all([
     storedThread(db, itemId),
     unreadableDigestOf(db, itemId),
@@ -169,7 +169,6 @@ export async function digestHoldsThread(
   const nodes = fresh?.nodes ?? [];
 
   const same =
-    unreadable === null &&
     stored.linkedUrl === (fresh?.linkedUrl ?? null) &&
     stored.nodes.length === nodes.length &&
     stored.nodes.every((node, at) => {
@@ -185,5 +184,5 @@ export async function digestHoldsThread(
       );
     });
 
-  return same ? stored.digestAt : null;
+  return { same, digestAt: same && unreadable === null ? stored.digestAt : null };
 }

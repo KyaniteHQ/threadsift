@@ -14,6 +14,7 @@ import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import { threadMatch } from "../../thread/core/thread-read.ts";
 import { ownerOf, ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
 import { anchoredSequence, settledSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
@@ -28,6 +29,7 @@ export interface FetchedContent {
   readonly files: JobFiles;
   readonly suppliedDigest: string | null;
   readonly unchangedAt: number | null;
+  readonly sameTextAt: number | null;
 }
 
 function archivedOf(concluded: Readonly<Concluded>) {
@@ -64,6 +66,7 @@ export function publishFetched(
     files,
     suppliedDigest,
     unchangedAt,
+    sameTextAt,
   }: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
   const { postText, ...settled } = settle(concluded, title, Date.now());
@@ -81,6 +84,7 @@ export function publishFetched(
     postText,
     pendingDigest: storesText ? (suppliedDigest ?? items.pendingDigest) : null,
     unchangedAt,
+    sameTextAt,
     nodes: archived?.thread.nodes,
     closing: [],
     beforeParts: [],
@@ -92,7 +96,29 @@ export function publishFetched(
   });
 }
 
-export function publishSupplied(
+async function suppliedSameAt(
+  db: Database,
+  normalizedUrl: string,
+  thread: Readonly<StoredThread>,
+): Promise<number | null> {
+  const [stored] = await db
+    .select({
+      id: items.id,
+      generation: items.generation,
+      postText: items.postText,
+      postTextKey: items.postTextKey,
+    })
+    .from(items)
+    .where(eq(items.normalizedUrl, normalizedUrl));
+
+  if (stored === undefined || stored.postTextKey !== null) return null;
+
+  const { same } = await threadMatch(db, stored.id, thread);
+
+  return same && stored.postText === thread.postText ? stored.generation : null;
+}
+
+export async function publishSupplied(
   db: Database,
   place: Readonly<{ normalizedUrl: string; address: string }>,
   thread: Readonly<StoredThread>,
@@ -111,6 +137,7 @@ export function publishSupplied(
     postText: thread.postText,
     pendingDigest,
     unchangedAt: null,
+    sameTextAt: await suppliedSameAt(db, place.normalizedUrl, thread),
     nodes: thread.nodes,
     closing: [...closeItemJobs(db, owner.id), db.delete(media).where(eq(media.itemId, owner.id))],
     beforeParts: threadWrites(db, owner, thread, null),

@@ -40,7 +40,7 @@ The npm `@playwright/test` version must match nixpkgs' `playwright-driver`, beca
 
 The names in the made-up library cannot exist on the real sites: X handles longer than 15 characters, Reddit user names longer than 20, subreddit names longer than 21, and the name of a made-up publication as an article's author.
 
-No capture saves reading progress. The Reader saves it shortly after a scroll, so the Reader shot's scroll could otherwise put a progress line on that Item's Grid card in one run and not in the next.
+No capture saves reading progress. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's Grid card in one run and not in the next.
 
 The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run the command and commit the changed images with the change.
 

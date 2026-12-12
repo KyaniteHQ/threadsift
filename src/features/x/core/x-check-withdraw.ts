@@ -16,6 +16,7 @@ import {
   xVerifications,
 } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
@@ -59,7 +60,6 @@ function clearedItem(db: Database, itemId: number, after: After) {
       topicId: null,
       pendingDigest: null,
       digestFailure: null,
-      readingProgress: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
       xNote: after === "refresh" ? null : "x-post-absent",
@@ -100,6 +100,7 @@ export async function withdrawnPost(
     ...derivedWrites(db, itemId, now),
     ...contentWrites(db, itemId),
     clearedItem(db, itemId, after),
+    ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
   ] as const;
   const results = await heldBatch(db, writes);

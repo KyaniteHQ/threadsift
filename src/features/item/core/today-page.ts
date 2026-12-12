@@ -66,7 +66,8 @@ function olderOnes(day: number) {
   return and(
     lt(items.savedAt, day),
     STORES_CONTENT,
-    or(isNull(items.readingProgress), lt(items.readingProgress, READING_PROGRESS_MAX)),
+    eq(items.readToEnd, false),
+    or(isNull(items.readingProgress), ne(items.readingProgress, READING_PROGRESS_MAX)),
   );
 }
 

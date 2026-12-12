@@ -40,10 +40,13 @@ function valueOf(
   }
 }
 
+const ReadToEndSchema = z.union([z.literal(0), z.literal(1), z.null()]);
+
 const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   [`items.${items.articleWords.name}`, ArticleWordsSchema],
   [`items.${items.digestFailure.name}`, DigestFailureSchema],
   [`items.${items.readingProgress.name}`, ReadingProgressSchema],
+  [`items.${items.readToEnd.name}`, ReadToEndSchema],
   [`items.${items.resurfacedOn.name}`, ResurfacedOnSchema],
   [`highlights.${highlights.exact.name}`, ExactSchema],
   [`highlights.${highlights.prefix.name}`, HighlightContextSchema],

@@ -78,6 +78,7 @@
       "item-publish.ts",
       "item-rows.ts",
       "item-selection.ts",
+      "item-text-replaced.ts",
       "plan-source.ts",
       "search-part-groups.ts",
       "search-parts.ts",

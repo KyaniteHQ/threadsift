@@ -16,6 +16,7 @@ import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { digestReusedWrites } from "../../thread/core/thread-store.ts";
 import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
+import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
 
@@ -30,6 +31,7 @@ interface Sequence {
   readonly postText: string | null | undefined;
   readonly pendingDigest: typeof items.pendingDigest | string | null;
   readonly unchangedAt: number | null;
+  readonly sameTextAt: number | null;
   readonly nodes: StoredThread["nodes"] | undefined;
   readonly closing: ReadonlyArray<BatchItem<"sqlite">>;
   readonly beforeParts: ReadonlyArray<BatchItem<"sqlite">>;
@@ -45,6 +47,7 @@ function sequenced(
     postText,
     pendingDigest,
     unchangedAt,
+    sameTextAt,
     closing,
     beforeParts,
     afterParts,
@@ -73,7 +76,8 @@ function sequenced(
       ...(replaces
         ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
         : []),
-      ...(fields.fetch === "ok" ? STALE.itemChanged(db, where) : []),
+      ...(replaces ? itemTextReplaced(db, where, sameTextAt) : []),
+      ...(fields.fetch === "ok" && !replaces ? STALE.itemChanged(db, where) : []),
     ],
     files,
   };
