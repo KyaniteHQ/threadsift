@@ -7,8 +7,6 @@ import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
-import { IS_FAILED } from "../../../core/kernel/item-status.ts";
-import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
@@ -144,7 +142,7 @@ export async function pendingDigestOfRetry(db: Database, normalizedUrl: string) 
 
   return sql<
     string | null
-  >`case when (${IS_FAILED} or ${items.digestFailure} is not null or exists ${hasOpenJob("fetch")}) and ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
+  >`case when ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
 }
 
 export function reopenedFetch(db: Database, where: SQL, pendingDigest: PendingDigest) {
