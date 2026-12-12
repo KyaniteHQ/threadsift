@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 
 import type { Attention } from "./ItemRow.tsx";
+import { neighbours } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import type { Route } from "./routing.ts";
 import { useSharedArrival } from "./share-handoff.ts";
 import { useCardReturn } from "./use-card-return.ts";
-import { neighbours, useStep } from "./use-step.ts";
+import { useStep } from "./use-step.ts";
 import type { LibraryDom } from "./use-step.ts";
 
 function useReaderCard(openId: number | null) {

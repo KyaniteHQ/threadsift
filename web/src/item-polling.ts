@@ -17,7 +17,7 @@ interface Pending {
   readonly due: number;
 }
 
-function pauseAfter({ reads, wait }: Pending): number {
+function pauseAfter({ reads, wait }: Pick<Pending, "reads" | "wait">): number {
   const normal = reads < FAST_POLLS ? POLL_MS : SLOW_POLL_MS;
 
   return wait === null
@@ -70,23 +70,31 @@ class ItemPolling {
     this.running -= 1;
 
     if (this.pending.get(id) === started) {
-      this.pending.delete(id);
-      if (answer === null) {
-        this.pending.set(id, { ...started, due: Date.now() });
-      } else if (!mine.aborted && answer === "gone") {
-        this.callbacks.onGone(id);
-      } else {
-        const fresh = !mine.aborted && answer !== FAILED && answer !== "gone" ? answer : null;
-        const item = {
-          ...started,
-          reads: started.reads + 1,
-          wait: fresh === null ? started.wait : fresh.wait,
-        };
-        this.pending.set(id, { ...item, due: Date.now() + pauseAfter(item) });
-        if (fresh !== null) this.callbacks.onRead(fresh);
-      }
+      this.complete(id, started, answer === null || !mine.aborted ? answer : FAILED);
     }
     this.schedule();
+  }
+
+  private complete(
+    id: number,
+    started: Pending,
+    answer: Item | "gone" | typeof FAILED | null,
+  ): void {
+    this.pending.delete(id);
+    if (answer === null) {
+      this.pending.set(id, { ...started, due: Date.now() });
+      return;
+    }
+    if (answer === "gone") {
+      this.callbacks.onGone(id);
+      return;
+    }
+    const item = {
+      reads: started.reads + 1,
+      wait: answer === FAILED ? started.wait : answer.wait,
+    };
+    this.pending.set(id, { ...item, due: Date.now() + pauseAfter(item) });
+    if (answer !== FAILED) this.callbacks.onRead(answer);
   }
 
   update(ids: string, polled: Polled): void {

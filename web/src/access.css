@@ -257,7 +257,7 @@
   min-height: calc(var(--vh) - var(--mast-h) - var(--s6));
 }
 .sec-body[aria-busy="true"] {
-  min-block-size: var(--model-list-max);
+  min-block-size: var(--settings-loading-height);
 }
 .sec-head,
 .sec-body {

@@ -147,12 +147,19 @@ export function withKnown(
   );
 }
 
-export function survivorOf(list: Readonly<ListState>, id: number): number | null {
-  if (list.status !== "ready") return null;
+export function neighbours(list: Readonly<ListState>, openId: number | null) {
+  const items = list.status === "ready" ? list.items : [];
+  const at = openId === null ? -1 : items.findIndex((item) => item.id === openId);
 
-  const { items } = list;
-  const at = items.findIndex((item) => item.id === id);
-  return items[at + 1]?.id ?? items[at - 1]?.id ?? null;
+  return {
+    previous: (at < 0 ? items.at(-1) : items[at - 1])?.id ?? null,
+    next: items[at + 1]?.id ?? null,
+  };
+}
+
+export function survivorOf(list: Readonly<ListState>, id: number): number | null {
+  const { next, previous } = neighbours(list, id);
+  return next ?? previous;
 }
 
 export function withoutItem(list: Readonly<ListState>, id: number): ListState {

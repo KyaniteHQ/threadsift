@@ -167,8 +167,9 @@ describe("a changed Item that the list holds only apart is placed by its saved d
     assert.equal(saved.counts.total, 4);
     assert.equal(saved.counts.sources[0]?.count, 3);
     assert.equal(saved.next, "400.4");
-    assert.deepEqual(idsOf(withKnown(saved, item, "new")), [5, 9, 4]);
-    assert.equal(readyOf(withKnown(saved, item, "new")).counts.total, 4);
+    const repeated = readyOf(withKnown(saved, item, "new"));
+    assert.deepEqual(idsOf(repeated), [5, 9, 4]);
+    assert.equal(repeated.counts.total, 4);
     assert.deepEqual(idsOf(withKnown({ ...list, filters: SEARCH_A }, item, "new")), [5, 4]);
     assert.deepEqual(idsOf(withKnown(ready([FOUR, FIVE], null, OLDEST), item, "new")), [4, 5]);
   });

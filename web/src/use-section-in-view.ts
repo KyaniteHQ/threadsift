@@ -34,7 +34,7 @@ export function locateIds(ids: ReadonlyArray<string>): ReadonlyArray<Located> {
   });
 }
 
-function landing(scroller: HTMLElement, section: HTMLElement): number {
+export function landing(scroller: HTMLElement, section: Element): number {
   return (
     pixels(getComputedStyle(scroller).scrollPaddingTop) +
     pixels(getComputedStyle(section).scrollMarginTop)

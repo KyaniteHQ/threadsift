@@ -32,24 +32,25 @@ function edgeOf(list: Readonly<ListState>, asked: string): ListItem | undefined 
 
 async function readItems(
   filters: Readonly<ListQuery>,
+  asked: string,
   refresh: Readonly<Refresh>,
 ): Promise<ItemList | null> {
   const { signal, latest } = refresh;
-  const asked = queryOf(filters);
   const first = await fetchItems(filters, signal);
-  if (first.next === null || edgeOf(latest.current, asked) === undefined) return first;
+  const covers = (page: Readonly<ItemPage>) =>
+    signal.aborted ||
+    refresh.invalidated ||
+    reaches(
+      (left, right) => precedes(filters.sort, left, right),
+      page,
+      edgeOf(latest.current, asked),
+    );
+  if (first.next === null || covers(first)) return first;
 
   const rows = new Map(first.items.map((item) => [item.id, item]));
   const last = await readThrough<ItemPage, ItemPage>(first, {
     read: (cursor) => fetchItemsAfter(filters, cursor, signal),
-    covers: (page) =>
-      signal.aborted ||
-      refresh.invalidated ||
-      reaches(
-        (left, right) => precedes(filters.sort, left, right),
-        page,
-        edgeOf(latest.current, asked),
-      ),
+    covers,
     joined: (_, page) => {
       for (const item of page.items) {
         rows.delete(item.id);
@@ -77,7 +78,7 @@ function useListRead(
     const read = async (): Promise<void> => {
       const refresh: Refresh = { signal: ticket.take(), latest, invalidated: false };
       active = refresh;
-      const answer = await readItems(filters, refresh).catch(() => null);
+      const answer = await readItems(filters, asked, refresh).catch(() => null);
 
       if (refresh.signal.aborted) return;
       active = null;

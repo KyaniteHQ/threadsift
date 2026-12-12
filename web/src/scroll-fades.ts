@@ -13,9 +13,7 @@ function sideways(scroller: HTMLElement) {
 
 function showMore({ scroller, more }: Readonly<ReturnType<typeof sideways>>): void {
   const box = scroller.parentElement;
-  const value = more ? "1" : "0";
-
-  if (box !== null && box.dataset["more"] !== value) box.dataset["more"] = value;
+  if (box !== null) attribute(box, "data-more", more ? "1" : "0");
 }
 
 function attribute(element: HTMLElement, name: string, value: string | null): void {

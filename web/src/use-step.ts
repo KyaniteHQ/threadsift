@@ -2,20 +2,11 @@ import { useCallback } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
+import { neighbours } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { focusNeighbourCard } from "./reveal.ts";
 import { currentPath } from "./routing.ts";
 import type { Route } from "./routing.ts";
-
-export function neighbours(list: Readonly<ListState>, openId: number | null) {
-  const items = list.status === "ready" ? list.items : [];
-  const at = openId === null ? -1 : items.findIndex((item) => item.id === openId);
-
-  return {
-    previous: (at < 0 ? items.at(-1) : items[at - 1])?.id ?? null,
-    next: items[at + 1]?.id ?? null,
-  };
-}
 
 export interface LibraryDom {
   readonly inReader: () => boolean;
