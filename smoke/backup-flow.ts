@@ -4,11 +4,14 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 
+import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
 import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
+import { savedItem } from "./saved-item.ts";
 import { expectFitsPhone, openInstanceSettings, shownText } from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
@@ -24,9 +27,25 @@ const section = (page: Page) => page.getByRole("region", { name: EXPORT_TEXT.sec
 const sectionButton = (page: Page, name: string) =>
   section(page).getByRole("button", { name, exact: true });
 
+async function fillPastPageSize(page: Page): Promise<void> {
+  const read = await page.request.get("/api/items");
+  const { counts } = ItemListResponseSchema.parse(await read.json());
+  const missing = Math.max(0, PAGE_SIZE + 1 - counts.total);
+
+  await Promise.all(
+    Array.from({ length: missing }, (_, at) =>
+      savedItem(page.request, {
+        url: `https://example.com/backup-filler-${String(at)}`,
+        page: { title: `Backup filler ${String(at)}`, markdown: "A short note for the Backup." },
+      }),
+    ),
+  );
+}
+
 async function savedItemIds(page: Page): Promise<ReadonlyArray<number>> {
   const read = await page.request.get("/api/items");
   const first = ItemListResponseSchema.parse(await read.json());
+  expect(first.next, "the library list has a second page").not.toBeNull();
   const ids = first.items.map(({ id }) => id);
   async function collect(next: string | null): Promise<void> {
     if (next === null) return;
@@ -84,9 +103,10 @@ function expectManifestNamesItems(
 }
 
 export async function backupFlow(page: Page): Promise<void> {
+  await fillPastPageSize(page);
   const itemIds = await savedItemIds(page);
 
-  expect(itemIds.length).toBeGreaterThan(0);
+  expect(itemIds.length).toBeGreaterThan(Math.max(PAGE_SIZE, EXPORT_SLICE_ITEMS));
 
   await openInstanceSettings(page);
   await expect(page.getByRole("heading", { name: EXPORT_TEXT.sectionTitle })).toBeVisible();
