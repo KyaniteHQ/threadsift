@@ -85,10 +85,10 @@ const MISSING_FILES_MANY =
   "{count} files were missing from the zip. The reader links missing images to their original web addresses. Items missing their post text file have no post text.";
 
 const RECORDED_ONE =
-  "1 item had unfinished work when the zip was made. It came back with Try again. Nothing was fetched and no Provider was called.";
+  "1 item had unfinished work when the zip was made. The restore didn’t run that work again. Look for Try again on the item.";
 
 const RECORDED_MANY =
-  "{count} items had unfinished work when the zip was made. Each came back with Try again. Nothing was fetched and no Provider was called.";
+  "{count} items had unfinished work when the zip was made. The restore didn’t run that work again. Look for Try again on those items.";
 
 const UNRECORDED_ONE =
   "The zip counts 1 item with unfinished work but doesn’t say which item or which work. If you know which link needs another read, paste it again.";
