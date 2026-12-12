@@ -8,7 +8,13 @@ import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { items, jobs, topicPages } from "../../../core/kernel/schema.ts";
-import { hasBuiltItem, openOverviewJob, overviewOwner, removedItemIds } from "./topic-coverage.ts";
+import {
+  hasBuiltItem,
+  coverageGaps,
+  openOverviewJob,
+  overviewOwner,
+  removedItemIds,
+} from "./topic-coverage.ts";
 
 function topicOf(itemId: number) {
   return sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
@@ -26,6 +32,10 @@ export function openingOverview(
     where: and(eq(items.id, itemId), isNotNull(items.topicId), providerSet(), when) ?? sql`0`,
     topicId: sql`${items.topicId}`,
   });
+}
+
+export function restoredOverviews(db: Database) {
+  return openingOverview(db, overviewOwner(items.topicId), coverageGaps(items.topicId));
 }
 
 export function departingOverview(db: Database, itemId: number, nextTopic: SQL) {

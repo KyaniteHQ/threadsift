@@ -121,7 +121,7 @@ describe("the Reader names the same cause for an Item read through the X API as 
   });
 });
 
-it("shows not-run for a restored thread with no Digest in an Instance with a Provider", async (context) => {
+it("shows a pending Digest for a restored thread when the Instance has a Provider", async (context) => {
   const from = await Instance.start();
   context.after(() => from.close());
   await from.setUp();
@@ -135,8 +135,7 @@ it("shows not-run for a restored thread with no Digest in an Instance with a Pro
   await restoreLibrary({ from, into });
   assert.deepEqual((await into.detail(id)).comments.view, {
     filter: "unfiltered",
-    cause: "not-run",
-    action: "digest",
+    cause: "pending",
     count: { filter: "unfiltered", shown: 3, total: 6 },
   });
 });

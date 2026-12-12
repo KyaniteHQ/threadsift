@@ -7,6 +7,7 @@ import {
   MISSING_FILES,
   MISSING_TOPIC_LINKS,
   missingTopicTally,
+  QUEUED_DIGESTS,
   RESTORED_FILES,
   CopyPhaseSchema,
   RESTORE_PARTS_KEEP_MS,
@@ -94,6 +95,7 @@ export async function holdsEveryPart(
 
 function countsOf(run: Readonly<RestoreRow>) {
   const {
+    [QUEUED_DIGESTS]: queuedDigests = 0,
     [RESTORED_FILES]: files = 0,
     [missingTopicTally("items")]: items = 0,
     [missingTopicTally("log_entries")]: logEntries = 0,
@@ -113,6 +115,7 @@ function countsOf(run: Readonly<RestoreRow>) {
     files,
     missingFiles,
     keptHighlights,
+    queuedDigests,
     topicRows:
       unclassified === 0
         ? ({ kind: "counted", items, logEntries } as const)

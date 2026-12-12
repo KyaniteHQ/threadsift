@@ -61,16 +61,17 @@ export function inputsHold(
   return sql`exists (select 1 from ${topics} where ${topics.id} = ${topicId}) and ${revised} and ${includedHold} and ${removedStay} and ${removedCount}`;
 }
 
-function uncoveredFrom(topicId: TopicRef): SQL {
-  return sql`from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} and ${notBuiltFrom(topicId, sql`member.id`, sql`kept.task_id`)}`;
+function uncoveredMembers(topicId: TopicRef): SQL {
+  return sql`select member.id, kept.task_id from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
+    except select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${builtFrom(topicId)} as built`;
 }
 
 export function hasUncovered(topicId: TopicRef): SQL {
-  return sql`exists (select 1 ${uncoveredFrom(topicId)})`;
+  return sql`exists (${uncoveredMembers(topicId)})`;
 }
 
 export function uncoveredCount(topicId: TopicRef): SQL {
-  return sql`(select count(*) ${uncoveredFrom(topicId)})`;
+  return sql`(select count(*) from (${uncoveredMembers(topicId)}))`;
 }
 
 export function digestedCount(topicId: TopicRef): SQL {
@@ -89,6 +90,6 @@ export function overviewGap(topicId: TopicRef): SQL {
   return sql`${hasUncovered(topicId)} and not ${hasOpenOverview(topicId)}`;
 }
 
-export function coverageGaps(topicId: number): SQL {
+export function coverageGaps(topicId: TopicRef): SQL {
   return sql`(${hasUncovered(topicId)} or exists (${removedItemIds(topicId)}))`;
 }
