@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CommentId, ModelCommentId, SentCommentId } from "./comment-id.ts";
 import { READABLE_TEXT, STORED_TEXT } from "./digest-text.ts";
+import { WholeCount } from "./whole-count.ts";
 
 const KEPT_COMMENTS_MAX = 2000;
 
@@ -24,11 +25,14 @@ export type Digest = z.infer<typeof DigestSchema>;
 
 export type ModelDigest = z.infer<typeof ModelDigestSchema>;
 
-export function parseStoredDigest(stored: string): Digest {
-  return StoredDigestSchema.parse(JSON.parse(stored));
+const PublishedDigestSchema = StoredDigestSchema.extend({ commentsRead: WholeCount.optional() });
+
+export function parseStoredDigest(stored: string) {
+  return PublishedDigestSchema.parse(JSON.parse(stored));
 }
 
-export const ReaderDigestSchema = StoredDigestSchema.pick({
+export const ReaderDigestSchema = PublishedDigestSchema.pick({
+  commentsRead: true,
   summary: true,
   keyPoints: true,
   tags: true,

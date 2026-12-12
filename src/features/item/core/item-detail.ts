@@ -27,9 +27,9 @@ function readerDigest(
     return null;
   }
 
-  const { summary, keyPoints } = read.digest;
+  const { summary, keyPoints, commentsRead } = read.digest;
 
-  return { summary, keyPoints, tags: tagRows.map((tag) => tag.name) };
+  return { summary, keyPoints, commentsRead, tags: tagRows.map((tag) => tag.name) };
 }
 
 export async function readDetail<Extra extends ReadonlyArray<unknown>>(

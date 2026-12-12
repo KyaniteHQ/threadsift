@@ -69,6 +69,15 @@ export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
 export const NONE_STATED = "None stated";
 export const PASTE_OPEN = "Open";
 export const FOLD_HIDE = "Show fewer lines";
+const READ_ONE = "The agent did not read the saved comment.";
+const READ_MANY = "The agent read {read} of the {count} saved comments.";
+
+export function commentsReadLabel(read: number | undefined, saved: number): string | null {
+  if (read === undefined || read >= saved) return null;
+
+  return plural(saved, READ_ONE, READ_MANY, { read: groupedNumber(read) });
+}
+
 export const NONE_KEPT = "The digest found no comments to keep.";
 
 export const MAKE_DIGEST = "Run digest";

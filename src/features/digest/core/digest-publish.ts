@@ -58,17 +58,19 @@ function storedDigest(
   {
     provider,
     model,
+    commentsRead,
     published,
   }: Readonly<{
     provider: string | null;
     model: string | null;
+    commentsRead: number | undefined;
     published: Readonly<Digest>;
   }>,
   { tags, topic }: Readonly<{ tags: ReadonlyArray<string>; topic: string }>,
 ) {
   return {
     itemId: item.id,
-    digest: JSON.stringify({ ...published, tags, topic }),
+    digest: JSON.stringify({ ...published, tags, topic, commentsRead }),
     title: digest.title,
     topic,
     taskId,
@@ -180,11 +182,12 @@ function digestOrigin(
 
   switch (source.executor) {
     case "caller":
-      return { catalog: sql`1`, provider: null, model: null, published };
+      return { catalog: sql`1`, provider: null, model: null, commentsRead: undefined, published };
     case "model":
       return {
         published,
         catalog: catalogGuard(source.catalog, entries),
+        commentsRead: source.submitted.length,
         provider: source.provider,
         model: source.model,
       };

@@ -1,4 +1,4 @@
-import type { CommentCount, CommentsFilter } from "../../src/core/contract/comment-view.ts";
+import type { CommentCount } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import {
@@ -14,6 +14,7 @@ import {
   RELATED,
   UNFILTERED_NOTES,
   commentsButtonLabels,
+  commentsReadLabel,
 } from "./reader-text.ts";
 
 export interface SectionIds {
@@ -55,7 +56,10 @@ export interface CommentsSection {
   readonly action: "digest" | "provider" | null;
 }
 
-export function commentsSectionOf(view: Readonly<CommentsFilter>): CommentsSection | null {
+export function commentsSectionOf({
+  comments: { view, received },
+  digest,
+}: Readonly<ItemDetail>): CommentsSection | null {
   switch (view.filter) {
     case "absent":
       return null;
@@ -68,9 +72,11 @@ export function commentsSectionOf(view: Readonly<CommentsFilter>): CommentsSecti
         action: view.action ?? null,
       };
     case "kept":
-      return { counts: view.count, note: null, action: null };
-    case "nothing-kept":
-      return { counts: view.count, note: NONE_KEPT, action: null };
+    case "nothing-kept": {
+      const read = commentsReadLabel(digest?.commentsRead, received);
+      const note = view.filter === "kept" ? read : [NONE_KEPT, read].filter(Boolean).join(" ");
+      return { counts: view.count, note, action: null };
+    }
     default: {
       const exhaustive: never = view;
 
@@ -92,7 +98,7 @@ function sectionEntry(
 }
 
 function commentsEntry(detail: Readonly<ItemDetail>): ReadonlyArray<ContentsEntry> {
-  const section = commentsSectionOf(detail.comments.view);
+  const section = commentsSectionOf(detail);
 
   if (section === null) return [];
 
@@ -138,6 +144,6 @@ export function contentsOf(
   return {
     entries,
     shown: entries.length >= CONTENTS_MIN,
-    listsComments: commentsSectionOf(detail.comments.view) !== null,
+    listsComments: commentsSectionOf(detail) !== null,
   };
 }

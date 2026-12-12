@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -108,7 +108,7 @@ export async function commentCandidates(
         isNotNull(threadComments.body),
       ),
     )
-    .orderBy(asc(threadComments.position));
+    .orderBy(asc(threadComments.depth), desc(threadComments.score), asc(threadComments.position));
 
   return rows.flatMap(({ id, parentId, body }) => (body === null ? [] : [{ id, parentId, body }]));
 }
