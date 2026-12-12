@@ -16,8 +16,8 @@ import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.t
 import {
   capturedAddressOf,
   capturedPageOf,
+  capturesItem,
   isStoredPage,
-  takesPage,
 } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
@@ -38,6 +38,8 @@ function carriedBy(table: string) {
 }
 
 const ROW = "__row";
+
+const NEWLINE_BYTES = 1;
 
 const COUNT = "__count";
 
@@ -79,8 +81,6 @@ function optionalSelect(table: string): SQL {
 const OpenWorkCell = z.string().transform(openOperationsCell);
 
 const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
-
-const PendingAddressCell = z.string().refine((address) => takesPage(address));
 
 export class ExportRecordRefused extends Error {
   readonly itemId: number | null;
@@ -181,6 +181,13 @@ function carriedRows(
   return [...parents.entries()].toSorted(([a], [b]) => a - b).map(([, row]) => row);
 }
 
+function capturesAnItem(row: Readonly<Record<string, string | number | null>>): boolean {
+  const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
+  const key = z.string().safeParse(row["normalized_url"]);
+
+  return address.success && key.success && capturesItem(address.data, key.data);
+}
+
 function recordOf(
   row: Readonly<Record<string, string | number | null>>,
   optional: ReadonlyArray<string>,
@@ -199,15 +206,18 @@ function recordOf(
         throw new ExportRecordRefused(row, "the captured page is not a page Restore reads");
       }
 
-      if (name === PENDING_PAGE_ADDRESS_FIELD && !PendingAddressCell.safeParse(cell).success) {
-        throw new ExportRecordRefused(row, "the captured page has no address Restore reads");
+      if (name === PENDING_PAGE_ADDRESS_FIELD && !capturesAnItem(row)) {
+        throw new ExportRecordRefused(row, "the captured page belongs to another address");
       }
 
       return [[name, cell]];
     }),
   );
 
-  if (PENDING_PAGE_FIELD in record && utf8Length(JSON.stringify(record)) > RESTORE_LINE_BYTES) {
+  if (
+    PENDING_PAGE_FIELD in record &&
+    utf8Length(JSON.stringify(record)) + NEWLINE_BYTES > RESTORE_LINE_BYTES
+  ) {
     throw new ExportRecordRefused(row, "the record with its captured page is too large");
   }
 

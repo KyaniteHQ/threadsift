@@ -6,7 +6,7 @@ import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { admitted } from "../../item/core/admission.ts";
-import { savePage } from "./page-save.ts";
+import { pageLinkRefusal, savePage } from "./page-save.ts";
 import type { PageSaveResult } from "./page-save.ts";
 import { saveItem } from "./save-link.ts";
 import type { SaveResult } from "./save-link.ts";
@@ -83,6 +83,13 @@ export function paste(
   caller: Caller,
   supplied: Readonly<Supplied>,
 ): Promise<Budgeted<Pasted> | Closed> {
+  const long =
+    supplied.page !== undefined && supplied.content === undefined
+      ? pageLinkRefusal(absoluteUrl)
+      : null;
+
+  if (long !== null) return Promise.resolve(long);
+
   return admitted(ports, caller, [absoluteUrl], () =>
     savedBy(ports, absoluteUrl, caller, supplied),
   );

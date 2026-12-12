@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { utf8Length } from "../contract/encoding.ts";
 import { HttpUrlSchema } from "../contract/item-wire.ts";
-import { isRefusedLink } from "../contract/links.ts";
+import { isRefusedLink, parseLink } from "../contract/links.ts";
 import {
   PAGE_BYTES,
   PAGE_LINK_BYTES,
@@ -30,6 +30,14 @@ export function takesPage(address: string): boolean {
     !isRefusedLink(address) &&
     pageRefusal(address) === null
   );
+}
+
+export function capturesItem(address: string, key: string): boolean {
+  if (!takesPage(address) || !HttpUrlSchema.safeParse(key).success) return false;
+
+  const identity = parseLink(address).normalizedUrl;
+
+  return identity === key || identity === parseLink(key).normalizedUrl;
 }
 
 function capturedColumn(

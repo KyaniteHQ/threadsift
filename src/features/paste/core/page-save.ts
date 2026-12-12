@@ -1,6 +1,7 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { byteSize } from "../../../core/contract/format.ts";
+import { parseLink } from "../../../core/contract/links.ts";
 import {
   PAGE_BYTES,
   PAGE_LINK_BYTES,
@@ -34,6 +35,13 @@ const SHORTENED_LINK_PAGE =
 
 const LONG_LINK_PAGE = `a link longer than ${byteSize(PAGE_LINK_BYTES)} takes no page; send the link alone`;
 
+export function pageLinkRefusal(absoluteUrl: string): Invalid<"page"> | null {
+  return utf8Length(absoluteUrl) > PAGE_LINK_BYTES ||
+    utf8Length(parseLink(absoluteUrl).normalizedUrl) > PAGE_LINK_BYTES
+    ? { kind: "invalid", field: "page", reason: LONG_LINK_PAGE }
+    : null;
+}
+
 export async function savePage(
   ports: Ports,
   absoluteUrl: string,
@@ -56,9 +64,9 @@ export async function savePage(
     };
   }
 
-  if (utf8Length(absoluteUrl) > PAGE_LINK_BYTES) {
-    return { kind: "invalid", field: "page", reason: LONG_LINK_PAGE };
-  }
+  const long = pageLinkRefusal(absoluteUrl);
+
+  if (long !== null) return long;
 
   if (pageBytes(page) > PAGE_BYTES) return { kind: "too-large", field: "page" };
 
