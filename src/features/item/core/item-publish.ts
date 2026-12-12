@@ -20,6 +20,7 @@ import { anchoredSequence, settledSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { fetchedThread, settle } from "./settle.ts";
+import type { PendingDigest } from "./settle.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;
@@ -122,7 +123,7 @@ export async function publishSupplied(
   db: Database,
   place: Readonly<{ normalizedUrl: string; address: string }>,
   thread: Readonly<StoredThread>,
-  pendingDigest: string | null,
+  pendingDigest: PendingDigest,
 ): Promise<AnchoredOutcome> {
   const owner = ownerOf(place.normalizedUrl);
 

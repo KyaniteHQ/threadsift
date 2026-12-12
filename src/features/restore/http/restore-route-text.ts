@@ -25,8 +25,6 @@ const PHASE_WORK = {
 
 const COUNT_MEANING = {
   queuedDigests: "the Digest jobs queued when the restore finished",
-  unfinished:
-    "`recorded` when the zip names each item that had an open job when the export read it, with `items` their number, each restored with Try again, or `unrecorded` when the zip only counts them, with `items` that count. The restore starts no fetch and no Provider call",
   restored: "the rows restored, for each table",
   dropped:
     "the rows left out, for each table, because a row had no parent row in the zip or repeated the key of an earlier row",
@@ -36,6 +34,9 @@ const COUNT_MEANING = {
   missingFiles: "the file names that rows hold and the zip has no usable entry for",
   keptHighlights: `the Highlights that keep the status they were exported with, because the text to anchor them in was missing or above ${byteSize(RESTORE_ANCHOR_BYTES)}`,
 } satisfies Readonly<Record<keyof typeof RUN_COUNTS, string>>;
+
+const UNFINISHED_MEANING =
+  "`recorded` when the zip names each item that had an open job when the export read it, with `items` their number, each restored with Try again, or `unrecorded` when the zip only counts them, with `items` that count. The restore starts no fetch and no Provider call for an item the zip names. It is known only when the restore is done";
 
 const PHASE_NAMES = codeList(COPY_RESTORE_PHASES);
 
@@ -79,7 +80,7 @@ export const SUPERSEDED = {
   code: "superseded" as const,
 };
 
-export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\`. \`libraryEmpty\` is true when the library holds no Item, Topic, Tag, Log entry, Proposal, Pin or Import cursor; a restore can start only then, and only while no other restore is open, which means it waits for its upload or holds the library. \`uploading\` lists the \`received\` parts, so a client that reloaded sends the missing ones. \`running\` carries the \`phase\` (${PHASE_NAMES}) and the counts ${COUNTS}. While files wait for an older restore, \`fileWait\` gives the deadline \`until\` in Unix milliseconds and \`minutesLeft\` rounded up. Otherwise \`fileWait\` is null. \`cancelling\` has no counts. \`done\` carries the same counts. \`failed\` carries a \`failure\` word: a refusal code (${REFUSAL_NAMES}), or \`gave-up\` (a unit failed ${String(MAX_ATTEMPTS)} times). \`holdsLibrary\` is true while the failed run still holds the library: after \`gave-up\`, or after a refusal that came once records were written; the library then takes no Paste and no second upload until the run is resumed or cancelled. \`cancelFailed\` is true when the failed run was a cancel. \`resumable\` is true for \`gave-up\` of a run that was not a cancel, while every part of the zip is still stored, and a refusal keeps no part. \`cancelled\` has no counts.`;
+export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\`. \`libraryEmpty\` is true when the library holds no Item, Topic, Tag, Log entry, Proposal, Pin or Import cursor; a restore can start only then, and only while no other restore is open, which means it waits for its upload or holds the library. \`uploading\` lists the \`received\` parts, so a client that reloaded sends the missing ones. \`running\` carries the \`phase\` (${PHASE_NAMES}) and the counts ${COUNTS}. While files wait for an older restore, \`fileWait\` gives the deadline \`until\` in Unix milliseconds and \`minutesLeft\` rounded up. Otherwise \`fileWait\` is null. \`cancelling\` has no counts. \`done\` carries the same counts and \`unfinished\` (${UNFINISHED_MEANING}). \`failed\` carries a \`failure\` word: a refusal code (${REFUSAL_NAMES}), or \`gave-up\` (a unit failed ${String(MAX_ATTEMPTS)} times). \`holdsLibrary\` is true while the failed run still holds the library: after \`gave-up\`, or after a refusal that came once records were written; the library then takes no Paste and no second upload until the run is resumed or cancelled. \`cancelFailed\` is true when the failed run was a cancel. \`resumable\` is true for \`gave-up\` of a run that was not a cancel, while every part of the zip is still stored, and a refusal keeps no part. \`cancelled\` has no counts.`;
 
 export const START_DESCRIPTION = `The restore was waiting for its start, the library is still empty and every part has arrived, so it is \`running\` in its \`check\` phase. Jobs go through the phases ${PHASES} \`POST /api/items\` and \`POST /api/items/batch\` answer 503 while it holds the library: while it runs, and while it is \`failed\` with \`gave-up\` or failed after it wrote records, until it is resumed or cancelled.`;
 

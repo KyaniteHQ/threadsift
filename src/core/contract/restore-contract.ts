@@ -227,8 +227,9 @@ export const RUN_COUNTS = {
   ]),
   keptHighlights: WholeCount,
   queuedDigests: WholeCount,
-  unfinished: OpenWorkSchema,
 };
+
+export const DONE_COUNTS = { ...RUN_COUNTS, unfinished: OpenWorkSchema };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none"), ...Library }),
@@ -264,7 +265,7 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     ...Library,
     id: Id,
     finishedAt: z.number().int(),
-    ...RUN_COUNTS,
+    ...DONE_COUNTS,
   }),
   z.object({
     state: z.literal("failed"),

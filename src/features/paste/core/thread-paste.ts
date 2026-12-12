@@ -6,6 +6,7 @@ import type { Invalid, NotWaiting, TooLarge } from "../../../core/kernel/paste-o
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
+import { pendingDigestOfRetry } from "../../item/core/settle.ts";
 import { savedItem } from "./item-save.ts";
 import type { Saved } from "./item-save.ts";
 import { parsedThread } from "./thread-input.ts";
@@ -68,7 +69,10 @@ export async function saveThread(
   };
 
   const published = await publishThread(db, place, parsed.thread, {
-    pendingDigest: digest === undefined ? null : JSON.stringify(digest),
+    pendingDigest:
+      digest === undefined
+        ? await pendingDigestOfRetry(db, place.normalizedUrl)
+        : JSON.stringify(digest),
     policy,
   });
 

@@ -8,6 +8,7 @@ import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED } from "../../../core/kernel/item-status.ts";
+import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
@@ -28,6 +29,8 @@ export type Settled = Pick<ItemRow, "fetch" | "xNote" | "reason"> &
       | "articleWords"
     >
   >;
+
+export type PendingDigest = string | SQL<string | null> | null;
 
 const NO_TEXT = { postText: null, postedAt: null } as const;
 
@@ -133,7 +136,7 @@ export function withdrawnFetch(
     .where(eq(items.id, itemId));
 }
 
-export async function pendingDigestOfFailed(db: Database, normalizedUrl: string) {
+export async function pendingDigestOfRetry(db: Database, normalizedUrl: string) {
   const [known] = await db
     .select({ stored: items.pendingDigest })
     .from(items)
@@ -141,14 +144,10 @@ export async function pendingDigestOfFailed(db: Database, normalizedUrl: string)
 
   return sql<
     string | null
-  >`case when ${IS_FAILED} and ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
+  >`case when (${IS_FAILED} or exists ${hasOpenJob("fetch")}) and ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
 }
 
-export function reopenedFetch(
-  db: Database,
-  where: SQL,
-  pendingDigest: string | SQL<string | null> | null,
-) {
+export function reopenedFetch(db: Database, where: SQL, pendingDigest: PendingDigest) {
   return db.update(items).set({ reason: null, pendingDigest }).where(where);
 }
 

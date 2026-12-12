@@ -18,7 +18,7 @@ import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
-import type { Settled } from "./settle.ts";
+import type { PendingDigest, Settled } from "./settle.ts";
 
 export interface ItemAt {
   readonly where: SQL;
@@ -29,7 +29,7 @@ export interface ItemAt {
 interface Sequence {
   readonly fields: Readonly<Settled> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
   readonly postText: string | null | undefined;
-  readonly pendingDigest: typeof items.pendingDigest | string | null;
+  readonly pendingDigest: typeof items.pendingDigest | PendingDigest;
   readonly unchangedAt: number | null;
   readonly sameTextAt: number | null;
   readonly nodes: StoredThread["nodes"] | undefined;

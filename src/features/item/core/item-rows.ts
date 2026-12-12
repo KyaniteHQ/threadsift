@@ -15,7 +15,7 @@ import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { dailyBudgetGuard } from "../../access/core/agent-token-budget.ts";
 import { itemRead, itemWhere } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
-import { pendingDigestOfFailed, reopenedFetch } from "./settle.ts";
+import { pendingDigestOfRetry, reopenedFetch } from "./settle.ts";
 import type { Settled } from "./settle.ts";
 
 export type Existing = "refresh" | "keep";
@@ -119,7 +119,7 @@ export async function queuedRows(
   const { normalizedUrl } = link;
   const now = Date.now();
   const pendingDigest =
-    digest === undefined ? await pendingDigestOfFailed(db, normalizedUrl) : JSON.stringify(digest);
+    digest === undefined ? await pendingDigestOfRetry(db, normalizedUrl) : JSON.stringify(digest);
 
   return {
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),

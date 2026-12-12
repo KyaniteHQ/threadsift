@@ -114,20 +114,22 @@ function countsOf(run: Readonly<RestoreRow>) {
   } = CountsSchema.parse(JSON.parse(run.dropped));
 
   return {
-    restored,
-    dropped,
-    files,
-    missingFiles,
-    keptHighlights,
-    queuedDigests,
+    counts: {
+      restored,
+      dropped,
+      files,
+      missingFiles,
+      keptHighlights,
+      queuedDigests,
+      topicRows:
+        unclassified === 0
+          ? ({ kind: "counted", items, logEntries } as const)
+          : ({ kind: "combined", count: unclassified + items + logEntries } as const),
+    },
     unfinished:
       recorded === undefined
         ? ({ kind: "unrecorded", items: unrecorded } as const)
         : ({ kind: "recorded", items: recorded } as const),
-    topicRows:
-      unclassified === 0
-        ? ({ kind: "counted", items, logEntries } as const)
-        : ({ kind: "combined", count: unclassified + items + logEntries } as const),
   };
 }
 
@@ -204,7 +206,9 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
 
       const wait = phase === "files" ? await fileWait(ports.db, id) : null;
 
-      return { state: "running", libraryEmpty, id, phase, fileWait: wait, ...countsOf(run) };
+      const { counts } = countsOf(run);
+
+      return { state: "running", libraryEmpty, id, phase, fileWait: wait, ...counts };
     }
 
     case "done": {
@@ -212,7 +216,16 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
         throw new Error(`Restore ${String(id)} is done with no end time`);
       }
 
-      return { state: "done", libraryEmpty, id, finishedAt: run.finishedAt, ...countsOf(run) };
+      const { counts, unfinished } = countsOf(run);
+
+      return {
+        state: "done",
+        libraryEmpty,
+        id,
+        finishedAt: run.finishedAt,
+        ...counts,
+        unfinished,
+      };
     }
 
     case "failed":
