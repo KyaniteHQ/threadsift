@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
+import { sameKeyedTags } from "../../../core/kernel/digest-tag-keys.ts";
 import { digests, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { replacedTextDigested } from "../../item/core/item-text-replaced.ts";
@@ -22,12 +23,21 @@ interface DigestWriteInput {
   readonly kept: Readonly<KeptSelection>;
 }
 
-export function digestWrites(db: Database, { stored, entries, kept }: Readonly<DigestWriteInput>) {
+export async function digestWrites(
+  db: Database,
+  { stored, entries, kept }: Readonly<DigestWriteInput>,
+) {
   const { itemId, generation, title } = stored;
+
+  const keyedAlike = await sameKeyedTags(
+    db,
+    itemId,
+    entries.tags.map(({ name }) => name),
+  );
 
   return [
     ...publishedLinks(db, itemId, entries, title),
-    ...replacedTextDigested(db, stored, Date.now()),
+    ...replacedTextDigested(db, stored, Date.now(), keyedAlike),
     db.insert(digests).values(stored).onConflictDoUpdate({ target: digests.itemId, set: stored }),
     ...wikiAfterDigest(db, itemId),
     ...selectionWrites(db, { itemId, generation }, kept.ids),

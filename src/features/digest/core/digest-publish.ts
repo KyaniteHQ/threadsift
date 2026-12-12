@@ -120,7 +120,7 @@ export async function digestStored(
 
   return {
     also: sql`${origin.catalog} and ${pinned.current}`,
-    writes: digestWrites(db, { stored, entries, kept }),
+    writes: await digestWrites(db, { stored, entries, kept }),
     result: published,
     settle: (outcome) =>
       anchoredOutcome(db, outcome, keptCommentsPublication(db, snapshot), anchors),
