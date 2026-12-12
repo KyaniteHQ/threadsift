@@ -3,7 +3,9 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
+import { parkFetches } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
 import { topics } from "../../../core/kernel/schema.ts";
@@ -110,6 +112,27 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: Rea
         .map(([key, column]) => [key, sql.raw(`excluded.${column.name}`)]),
     ),
   });
+}
+
+export function parkPages(
+  db: Database,
+  { name }: Readonly<TableSpec>,
+  records: ReadonlyArray<Row>,
+) {
+  const held = records.filter((row) => z.string().safeParse(row[PENDING_PAGE_FIELD]).success);
+
+  if (name !== "items" || held.length === 0) return [];
+
+  const { from, get } = sourceOf(held);
+
+  return [
+    parkFetches(db, {
+      from,
+      id: get("id"),
+      address: get("original_url"),
+      page: get(PENDING_PAGE_FIELD),
+    }),
+  ];
 }
 
 const NULLABLE_TOPIC_ID = z.number().int().nullable();

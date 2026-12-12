@@ -1,14 +1,18 @@
 import { sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
+import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
 import {
   OPEN_WORK_FIELD,
   PENDING_DIGEST_FIELD,
+  PENDING_PAGE_FIELD,
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
+import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
+import { capturedPageOf, isStoredPage } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
@@ -39,18 +43,35 @@ function optionalOf(table: string): ReadonlyArray<string> {
   return backupTable(table).optional ?? [];
 }
 
+const READ_FOR_THE_ITEM = {
+  [OPEN_WORK_FIELD]: openItemJobKinds,
+  [PENDING_PAGE_FIELD]: capturedPageOf,
+};
+
+function readOf(name: string) {
+  return Object.entries(READ_FOR_THE_ITEM).find(([field]) => field === name)?.[1];
+}
+
+function itemIdOf(table: string): SQL {
+  return sql`${sql.identifier(table)}.${sql.identifier("id")}`;
+}
+
 function optionalSelect(table: string): SQL {
   return sql.join(
-    optionalOf(table).map((name) =>
-      name === OPEN_WORK_FIELD
-        ? sql`, ${openItemJobKinds(sql`${sql.identifier(table)}.${sql.identifier("id")}`)} as ${sql.identifier(name)}`
-        : sql`, ${sql.identifier(name)}`,
-    ),
+    optionalOf(table).map((name) => {
+      const read = readOf(name);
+
+      return read === undefined
+        ? sql`, ${sql.identifier(name)}`
+        : sql`, ${read(itemIdOf(table))} as ${sql.identifier(name)}`;
+    }),
     sql``,
   );
 }
 
 const OpenWorkCell = z.string().transform(openOperationsCell);
+
+const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
 
 const PendingDigestCell = z.string().refine((stored) => unreadableDigestIn(stored) === null);
 
@@ -101,9 +122,13 @@ function identifiers(names: ReadonlyArray<string>): SQL {
   );
 }
 
+function bytesOf(cell: Readonly<SQLWrapper>): SQL {
+  return sql`coalesce(length(cast(${cell} as blob)), 0)`;
+}
+
 function sizeOf(columns: ReadonlyArray<string>): SQL {
   return sql.join(
-    columns.map((column) => sql`coalesce(length(cast(${sql.identifier(column)} as blob)), 0)`),
+    columns.map((column) => bytesOf(sql.identifier(column))),
     sql` + `,
   );
 }
@@ -112,6 +137,7 @@ interface TablePage {
   readonly rows: ReadonlyArray<RecordRow>;
   readonly openItems: number;
   readonly pendingDigests: boolean;
+  readonly pendingPages: boolean;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
   readonly last: number;
   readonly done: boolean;
@@ -133,7 +159,7 @@ function recordOf(
   row: Readonly<Record<string, string | number | null>>,
   optional: ReadonlyArray<string>,
 ) {
-  return Object.fromEntries(
+  const record = Object.fromEntries(
     Object.entries(row).flatMap(([name, cell]): Array<[string, string | number | null]> => {
       if (name === ROW || name === COUNT) return [];
       if (!optional.includes(name)) return [[name, cell]];
@@ -143,9 +169,32 @@ function recordOf(
         return PendingDigestCell.safeParse(cell).success ? [[name, cell]] : [];
       }
 
+      if (name === PENDING_PAGE_FIELD) {
+        return PendingPageCell.safeParse(cell).success ? [[name, cell]] : [];
+      }
+
       return [[name, cell]];
     }),
   );
+
+  if (!(PENDING_PAGE_FIELD in record) || utf8Length(JSON.stringify(record)) <= RESTORE_LINE_BYTES) {
+    return record;
+  }
+
+  return Object.fromEntries(Object.entries(record).filter(([name]) => name !== PENDING_PAGE_FIELD));
+}
+
+function measuredBytes(
+  table: string,
+  columns: ReadonlyArray<string>,
+  optional: ReadonlyArray<string>,
+): SQL {
+  const stored = optional.filter((name) => readOf(name) === undefined);
+  const captured = optional.includes(PENDING_PAGE_FIELD)
+    ? sql` + ${bytesOf(capturedPageOf(itemIdOf(table)))}`
+    : sql``;
+
+  return sql`${sizeOf([...columns, ...stored])}${captured}`;
 }
 
 export async function tablePage(
@@ -156,8 +205,7 @@ export async function tablePage(
   const columns = columnsOf(table);
   const optional = optionalOf(table);
 
-  const measured = sizeOf([...columns, ...optional.filter((name) => name !== OPEN_WORK_FIELD)]);
-
+  const measured = measuredBytes(table, columns, optional);
   const carried = carriedBy(table);
   const bytes =
     carried === undefined
@@ -193,6 +241,7 @@ export async function tablePage(
       (row) => row[OPEN_WORK_FIELD] !== undefined && row[OPEN_WORK_FIELD] !== null,
     ).length,
     pendingDigests: rows.some((row) => PENDING_DIGEST_FIELD in row),
+    pendingPages: rows.some((row) => PENDING_PAGE_FIELD in row),
     rows,
     last: last.success ? last.data : after,
     done: !read.success || (read.data < limit && read.data === found.length),

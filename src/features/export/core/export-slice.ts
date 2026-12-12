@@ -32,6 +32,7 @@ interface Progress {
   readonly bytes: number;
   readonly openItems: number;
   readonly pendingDigests: boolean;
+  readonly pendingPages: boolean;
   readonly perRow: number;
   readonly taken: ReadonlyArray<Taken>;
   readonly finished: ReadonlyArray<string>;
@@ -133,6 +134,7 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     bytes: progress.bytes + bytes,
     openItems: progress.openItems + page.openItems,
     pendingDigests: progress.pendingDigests || page.pendingDigests,
+    pendingPages: progress.pendingPages || page.pendingPages,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
     taken: [...progress.taken, ...taken],
     finished: page.done
@@ -200,6 +202,7 @@ function startOf({
     bytes: 0,
     openItems: 0,
     pendingDigests: false,
+    pendingPages: false,
     perRow: 0,
     taken: [],
     finished: [],
@@ -243,6 +246,7 @@ export async function buildSlice(
     recordsOpenWork: true,
     openItems: tally.openItems + progress.openItems,
     pendingDigests: tally.pendingDigests || progress.pendingDigests,
+    pendingPages: tally.pendingPages || progress.pendingPages,
     partial: progress.partial,
   };
 
