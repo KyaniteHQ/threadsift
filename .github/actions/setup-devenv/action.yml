@@ -13,6 +13,8 @@ inputs:
 runs:
   using: composite
   steps:
+    - uses: lockyer-labs/github-actions-hacks/nodiscard@d8c6ba0b4215f5e1ea7df10ac4958cfa3df7c289 # main, sysctl is unreleased
+    - uses: lockyer-labs/github-actions-hacks/sysctl@d8c6ba0b4215f5e1ea7df10ac4958cfa3df7c289 # main, sysctl is unreleased
     - name: Allow unprivileged user namespaces
       if: inputs.unprivileged-userns == 'true'
       shell: bash
