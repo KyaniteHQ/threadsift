@@ -14,7 +14,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 - A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the thread tables lost the `t1_` prefix of their comment ids still holds `t1_` ids.
 - The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
-- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
+- Without an interrupted Digest, a restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
 - The Export reads the tables in slices, so a `proposals` row and its subject row can land in the zip apart. Restore drops a subject row with no parent, and its finishing slice deletes each `proposals` row left with no subject (`proposalsWithoutSubject`).
 
 ## Export
@@ -62,7 +62,7 @@ An Item with an open fetch, Digest or X verification carries the sorted job kind
 
 An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses an archive that supplies an unreadable value.
 
-Upgrade the receiving Instance first. An older reader refuses either new field with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. Its tally's field list distinguishes an older zip that cannot identify the Items from one that can. The Export screen warns about compatibility even if the only new field is `pending_digest`.
+Upgrade the receiving Instance first. An older reader refuses either new field with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. The tally stores `recordsOpenWork` with the count so a later change to the field list cannot change what a ready zip reports. The Export screen warns about compatibility even if the only new field is `pending_digest`.
 
 An older zip can count unfinished Items without naming them. Some earlier writers read the jobs separately, so even a zero count cannot establish that every job had finished. Restore reports that uncertainty and leaves the Items alone. Missing text alone can mean an intentional Link-only Item.
 
