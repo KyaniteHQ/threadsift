@@ -141,7 +141,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
   });
 });
 
-describe("an Item with no term or no candidate gets an empty set and makes no AI task", () => {
+describe("an Item with no word match or Topic neighbour gets an empty set and makes no AI task", () => {
   let instance: Instance;
   let noTerm: number;
   let noCandidate: number;
@@ -151,13 +151,13 @@ describe("an Item with no term or no candidate gets an empty set and makes no AI
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     neighbour = await paste(instance, "neighbour", { title: "Neighbour" });
-    noTerm = await paste(instance, "no-term", { title: "!!!", tags: ["?"] });
-    noCandidate = await paste(instance, "no-candidate", { title: "Zyxwvut" });
+    noTerm = await paste(instance, "no-term", { title: "!!!", tags: ["?"], topic: "Punctuation" });
+    noCandidate = await paste(instance, "no-candidate", { title: "Zyxwvut", topic: "Letters" });
     seedPair(instance, noTerm, neighbour, 0, "An earlier reason");
     seedPair(instance, noCandidate, neighbour, 0, "An earlier reason");
     await saveProvider(instance);
-    await paste(instance, "no-term", { title: "!!!", tags: ["?"] });
-    await paste(instance, "no-candidate", { title: "Zyxwvut" });
+    await paste(instance, "no-term", { title: "!!!", tags: ["?"], topic: "Punctuation" });
+    await paste(instance, "no-candidate", { title: "Zyxwvut", topic: "Letters" });
   });
 
   after(() => instance.close());
