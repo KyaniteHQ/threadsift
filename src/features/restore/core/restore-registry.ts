@@ -275,7 +275,7 @@ export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): Line
 
   return spec.columns.every(({ name, cell }) => cell.safeParse(row[name] ?? null).success) &&
     spec.optional.every(
-      ({ name, cell }) => cell.safeParse(row[name]).success || isAbsent(row[name]),
+      ({ name, cell }) => isAbsent(row[name]) || cell.safeParse(row[name]).success,
     ) &&
     (spec.name !== "items" || validItem(row)) &&
     validFileReference(spec.name, row)

@@ -131,9 +131,7 @@ function recordOf(
       if (!optional.includes(name)) return [[name, cell]];
       if (cell === null) return [];
 
-      const kinds = OpenWorkCell.safeParse(cell);
-
-      return [[name, name === OPEN_WORK_FIELD && kinds.success ? kinds.data : cell]];
+      return [[name, name === OPEN_WORK_FIELD ? OpenWorkCell.parse(cell) : cell]];
     }),
   );
 }
