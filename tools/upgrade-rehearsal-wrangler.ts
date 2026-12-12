@@ -145,7 +145,7 @@ async function waitedUntilGone(pid: number): Promise<boolean> {
 interface Applying {
   readonly child: ChildProcess;
   readonly log: string;
-  readonly stop: () => Promise<void>;
+  readonly stop: () => Promise<boolean>;
 }
 
 function applying(place: Readonly<Place>, config: string): Applying {
@@ -159,17 +159,42 @@ function applying(place: Readonly<Place>, config: string): Applying {
     env: environment(place),
   });
   const pid = child.pid ?? 0;
-  const stop = async () => {
-    liveStops.delete(stop);
+  const stop = (): Promise<boolean> => {
+    liveStops.delete(cleanup);
 
     if (pid > 0 && !groupGone(pid)) process.kill(-pid, "SIGKILL");
 
-    await waitedUntilGone(pid);
+    return waitedUntilGone(pid);
+  };
+  const cleanup = async () => {
+    await stop();
   };
 
-  liveStops.add(stop);
+  liveStops.add(cleanup);
 
   return { child, log, stop };
+}
+
+function killedResult(
+  ended: { readonly signal: string | null; readonly code: number | null },
+  gone: boolean,
+  seen: number,
+): Kill {
+  const { signal, code } = ended;
+
+  if (gone && signal === "SIGKILL") {
+    return {
+      killed: true,
+      files: seen,
+      detail: `killed after ${String(seen)} files were reported done`,
+    };
+  }
+
+  return {
+    killed: false,
+    files: seen,
+    detail: `after ${String(seen)} files were reported done the process group ${gone ? "ended" : "did not end"} and Wrangler's end was ${String(signal ?? code)}, not SIGKILL`,
+  };
 }
 
 export async function killedAfterFiles(
@@ -188,13 +213,9 @@ export async function killedAfterFiles(
 
     if (seen >= files) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- The kill must finish before the state is read.
-      await stop();
+      const gone = await stop();
 
-      return {
-        killed: true,
-        files: seen,
-        detail: `killed after ${String(seen)} files were reported done`,
-      };
+      return killedResult({ signal: child.signalCode, code: child.exitCode }, gone, seen);
     }
   }
 

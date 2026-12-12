@@ -8,9 +8,9 @@ import {
 } from "./upgrade-rehearsal-bench.ts";
 import type { Bench } from "./upgrade-rehearsal-bench.ts";
 import { integrityFindings, preflight, sqlFiles, ledgerOf } from "./upgrade-rehearsal-checks.ts";
-import { EXACT, contentFindings, rowCounts, sameRows } from "./upgrade-rehearsal-compare.ts";
+import { rowCounts, sameRows } from "./upgrade-rehearsal-compare.ts";
 import { killedInStepOne } from "./upgrade-rehearsal-d1-kill.ts";
-import { gated, refused, checked } from "./upgrade-rehearsal-journal.ts";
+import { checked, refused } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import { BASELINE_LEDGER_SQL } from "./upgrade-rehearsal-lab.ts";
 import { sameText, unchangedFindings, wrong } from "./upgrade-rehearsal-prelude.ts";
@@ -21,7 +21,7 @@ import {
   seedSql,
 } from "./upgrade-rehearsal-seed.ts";
 import { stepOneChecks, stepTwoChecks, switchChecks } from "./upgrade-rehearsal-verify.ts";
-import { wrangler } from "./upgrade-rehearsal-wrangler.ts";
+import { configFor, wrangler } from "./upgrade-rehearsal-wrangler.ts";
 
 const OWNER_SQL = [
   "INSERT INTO owner (id, password_hash, created_at) VALUES (1, 'scrypt$synthetic', 1);",
@@ -42,8 +42,18 @@ function collisionScenario(bench: Readonly<Bench>): void {
     preflight(damaged, expected),
     "comment-id-collision",
   );
-  const forced = wrangler(trial, bench.configs.pre, ["migrations", "apply", "DB"]);
-  const after = plain(trial, "collision-after.db");
+  const through = copyOfState(bench, "collision-through-0012", trial.state);
+
+  applied(
+    bench,
+    "collision copy: 0007 to 0012",
+    configFor(bench.place, bench.lab.pre.folder("0012_guards_refusals.sql"), "through-0012"),
+    through,
+  );
+  const snapshot = plain(through, "collision-0012.db");
+  const forcedPlace = copyOfState(bench, "collision-forced", through.state);
+  const forced = wrangler(forcedPlace, bench.configs.pre, ["migrations", "apply", "DB"]);
+  const after = plain(forcedPlace, "collision-after.db");
 
   checked(
     bench.ctx.journal,
@@ -53,9 +63,9 @@ function collisionScenario(bench: Readonly<Bench>): void {
         ? []
         : wrong("no-failure", forced.output.slice(-200))),
       ...sameText(ledgerOf(after).at(-1) ?? "", "0012_guards_refusals.sql", "ledger end"),
-      ...contentFindings(damaged, after, EXACT),
+      ...unchangedFindings(snapshot, after),
     ],
-    "exit non-zero with a UNIQUE failure; the ledger stops at 0012 and no earlier row changed",
+    "exit non-zero with a UNIQUE failure on a copy that had 0007 to 0012 applied first; its tables, counters, ledger rows and schema equal that copy's",
   );
 }
 
@@ -65,13 +75,13 @@ function releaseChecks(bench: Readonly<Bench>): string {
   const release = plain(place, "release.db");
   const copy = plain(recovery, "recovery.db");
 
-  gated(
+  checked(
     ctx.journal,
     "d1: preflight accepts the release database",
     preflight(release, { ledger: sqlFiles(lab.oldFolder), schema: lab.oldSchema }),
     "ledger, schema, integrity, unfinished work, comment ids and free space",
   );
-  gated(
+  checked(
     ctx.journal,
     "d1: the recovery point equals the release database",
     [
@@ -93,7 +103,7 @@ async function stepOnePhase(bench: Readonly<Bench>, release: string): Promise<st
   const afterOne = plain(place, "after-step-1.db");
 
   stepOneChecks(ctx, "d1", lab, { now: afterOne, before: release });
-  gated(
+  checked(
     ctx.journal,
     "d1: Wrangler lists nothing pending on the 29 files",
     nothingPending(bench, configs.pre),
@@ -126,7 +136,7 @@ function candidateBeforeSwitch(bench: Readonly<Bench>, beforeSwitch: string): vo
 function switchPhase(bench: Readonly<Bench>, beforeSwitch: string): void {
   const { ctx, lab, place, configs } = bench;
 
-  gated(
+  checked(
     ctx.journal,
     "d1: preflight accepts the 29-file database",
     preflight(beforeSwitch, { ledger: bench.names, schema: lab.preSchema }),
@@ -135,7 +145,7 @@ function switchPhase(bench: Readonly<Bench>, beforeSwitch: string): void {
   candidateBeforeSwitch(bench, beforeSwitch);
   executed(bench, "baseline-ledger.sql", BASELINE_LEDGER_SQL);
   switchChecks(ctx, "d1", lab, { now: plain(place, "switched.db"), before: beforeSwitch });
-  gated(
+  checked(
     ctx.journal,
     "d1: Wrangler lists nothing pending against the baseline alone",
     nothingPending(bench, configs.baseline),

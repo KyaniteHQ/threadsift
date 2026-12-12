@@ -5,17 +5,31 @@ import type { Bench } from "./upgrade-rehearsal-bench.ts";
 import {
   integrityFindings,
   ledgerOf,
+  ledgerRows,
   schemaBuiltFrom,
   schemaOf,
   sqlFiles,
 } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import { RERUN_GENERATED, contentFindings } from "./upgrade-rehearsal-compare.ts";
+import {
+  RERUN_GENERATED,
+  contentFindings,
+  counterFindings,
+  identityOf,
+} from "./upgrade-rehearsal-compare.ts";
 import { checked, noted } from "./upgrade-rehearsal-journal.ts";
 import { sameText, wrong } from "./upgrade-rehearsal-prelude.ts";
 import { killedAfterFiles, wrangler } from "./upgrade-rehearsal-wrangler.ts";
 
 const KILL_POINTS = [3, 12];
+
+function sameIdentity(killed: string, done: string): ReadonlyArray<Finding> {
+  const kept = identityOf(killed);
+
+  return kept === null
+    ? []
+    : sameText(kept, identityOf(done) ?? "", "database identity changed in the rerun");
+}
 
 function afterKillFindings(
   bench: Readonly<Bench>,
@@ -74,8 +88,15 @@ async function killedStep(
       ? []
       : wrong("rerun", `the rerun exited ${String(rerun.status)}: ${rerun.output.slice(-200)}`)),
     ...sameText(ledgerOf(done).join(), ledgerOf(expected).join(), "ledger after the rerun"),
+    ...sameText(
+      JSON.stringify(ledgerRows(done).slice(0, ledgerOf(killed).length)),
+      JSON.stringify(ledgerRows(killed)),
+      "ledger rows that survived the kill changed in the rerun",
+    ),
+    ...counterFindings(expected, done, true),
     ...sameText(schemaOf(done), schemaOf(expected), "schema after the rerun"),
     ...contentFindings(expected, done, RERUN_GENERATED),
+    ...sameIdentity(killed, done),
   ];
 }
 

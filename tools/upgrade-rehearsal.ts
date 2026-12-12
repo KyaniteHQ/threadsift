@@ -21,9 +21,12 @@ const USAGE =
 
 class Refused extends Error {}
 
+const OFFLINE_GIT = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+
 function git(...args: ReadonlyArray<string>): string {
   const result = spawnSync("git", ["-C", REPOSITORY, ...args], {
     encoding: "utf8",
+    env: OFFLINE_GIT,
     maxBuffer: 1 << 30,
   });
 
@@ -38,18 +41,27 @@ function commitOf(ref: string): string {
   return git("rev-parse", "--verify", `${ref}^{commit}`);
 }
 
-function workFolder(path: string): string {
-  const requested = resolve(path);
+function realParent(requested: string): string {
+  try {
+    return realpathSync(dirname(requested));
+  } catch {
+    throw new Refused(`the parent folder of ${requested} must exist`);
+  }
+}
 
-  mkdirSync(dirname(requested), { recursive: true });
-  const work = join(realpathSync(dirname(requested)), basename(requested));
+function insideRepository(work: string): boolean {
   const inside = relative(realpathSync(REPOSITORY), work);
 
-  if (!inside.startsWith("..") && !isAbsolute(inside)) {
-    throw new Refused(`${work} is inside the repository`);
-  }
+  return inside === "" || !(inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside));
+}
 
-  if (work.includes(`${sep}private${sep}`) || work.includes(`${sep}.data${sep}`)) {
+function workFolder(path: string): string {
+  const requested = resolve(path);
+  const work = join(realParent(requested), basename(requested));
+
+  if (insideRepository(work)) throw new Refused(`${work} is inside the repository`);
+
+  if (work.split(sep).some((part) => part === "private" || part === ".data")) {
     throw new Refused(`${work} names a folder that can hold private data`);
   }
 
@@ -62,15 +74,36 @@ function workFolder(path: string): string {
   return work;
 }
 
+const NO_COREPACK_NETWORK = "0";
+
+function cacheHome(): string {
+  return process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache");
+}
+
+function corepackHome(): string {
+  return process.env["COREPACK_HOME"] ?? join(cacheHome(), "node", "corepack");
+}
+
 function packageStores(): ReadonlyArray<string> {
-  const store = spawnSync("pnpm", ["store", "path"], { encoding: "utf8" }).stdout.trim();
-  const cache = join(process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache"), "pnpm");
-  return ["--store-dir", store, "--cache-dir", cache];
+  const found = spawnSync("pnpm", ["store", "path"], {
+    encoding: "utf8",
+    env: { ...process.env, COREPACK_ENABLE_NETWORK: NO_COREPACK_NETWORK },
+  });
+  const store = found.stdout.trim();
+
+  if (found.status !== 0 || store === "") {
+    throw new Refused(
+      `pnpm store path failed, so the local store is unknown (Corepack's network is off): ${found.stderr.slice(-300)}`,
+    );
+  }
+
+  return ["--store-dir", store, "--cache-dir", join(cacheHome(), "pnpm")];
 }
 
 function unpacked(commit: string, folder: string, stores: ReadonlyArray<string>): string {
   mkdirSync(folder, { recursive: true });
   const archive = spawnSync("git", ["-C", REPOSITORY, "archive", "--format=tar", commit], {
+    env: OFFLINE_GIT,
     maxBuffer: 1 << 30,
   });
 
@@ -97,6 +130,8 @@ function unpacked(commit: string, folder: string, stores: ReadonlyArray<string>)
       encoding: "utf8",
       env: {
         PATH: process.env["PATH"] ?? "",
+        COREPACK_ENABLE_NETWORK: NO_COREPACK_NETWORK,
+        COREPACK_HOME: corepackHome(),
         HOME: join(dirname(folder), "home"),
         npm_config_userconfig: join(dirname(folder), "home", "empty.npmrc"),
         npm_config_globalconfig: join(dirname(folder), "home", "empty.npmrc"),
@@ -106,7 +141,7 @@ function unpacked(commit: string, folder: string, stores: ReadonlyArray<string>)
 
   if (installed.status !== 0) {
     throw new Refused(
-      `the dependencies of ${commit} are not in the local pnpm store, and the rehearsal does not reach the network. Run pnpm install --frozen-lockfile in a checkout of that commit first: ${installed.stderr.slice(-300)}`,
+      `the offline install of ${commit} failed. Its pnpm (through Corepack, network off, cache ${corepackHome()}) and its dependencies must already be on this machine; run pnpm install --frozen-lockfile in a checkout of that commit first: ${installed.stderr.slice(-300)}`,
     );
   }
 
@@ -160,7 +195,14 @@ async function rehearsal(ctx: Readonly<Context>, target: string): Promise<void> 
 
     if (target !== "container") await rehearseD1(ctx);
   } catch (error) {
-    if (!(error instanceof Stopped)) throw error;
+    if (!(error instanceof Stopped)) {
+      ctx.journal.add({
+        name: "the rehearsal stopped on an error",
+        ok: false,
+        detail:
+          error instanceof Error ? error.message.slice(0, 600) : "an error that is not an Error",
+      });
+    }
   } finally {
     await Promise.allSettled([...liveStops].map((stop) => stop()));
   }

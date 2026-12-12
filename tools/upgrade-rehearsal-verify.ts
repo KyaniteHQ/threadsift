@@ -2,20 +2,21 @@ import { integrityFindings, ledgerOf, ledgerRows, schemaOf } from "./upgrade-reh
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
 import {
   EXACT,
+  STEP_ONE_DROPS,
   STEP_ONE_REWRITES,
   contentFindings,
   counterFindings,
   ownerFindings,
   readToEndFindings,
-  referenceFindings,
   rowCounts,
   sameRows,
   threadFindings,
 } from "./upgrade-rehearsal-compare.ts";
-import { gated } from "./upgrade-rehearsal-journal.ts";
+import { checked } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
 import { sameText } from "./upgrade-rehearsal-prelude.ts";
+import { referenceFindings } from "./upgrade-rehearsal-references.ts";
 
 interface Files {
   readonly now: string;
@@ -49,7 +50,7 @@ export function stepOneChecks(
   lab: Readonly<Lab>,
   files: Files,
 ): void {
-  gated(
+  checked(
     ctx.journal,
     `${target}: step 1 leaves the schema, ledger and library as the 29 files define them`,
     [
@@ -60,7 +61,7 @@ export function stepOneChecks(
       ...threadFindings(files.now),
       ...ownerFindings(files.now),
       ...sameRows(rowCounts(files.before), rowCounts(files.now)),
-      ...contentFindings(files.before, files.now, STEP_ONE_REWRITES),
+      ...contentFindings(files.before, files.now, STEP_ONE_REWRITES, STEP_ONE_DROPS),
       ...counterFindings(files.before, files.now, false),
       ...referenceFindings(files.before, files.now),
     ],
@@ -74,7 +75,7 @@ export function switchChecks(
   lab: Readonly<Lab>,
   files: Files,
 ): void {
-  gated(
+  checked(
     ctx.journal,
     `${target}: the ledger switch leaves one baseline row and the library`,
     [
@@ -96,7 +97,7 @@ export function stepTwoChecks(
   lab: Readonly<Lab>,
   files: Files,
 ): void {
-  gated(
+  checked(
     ctx.journal,
     `${target}: step 2 adds 0001 to 0003 and backfills read_to_end`,
     [

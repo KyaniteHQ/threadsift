@@ -26,6 +26,12 @@ export function noted(journal: Journal, name: string, detail: string): void {
   journal.add({ name, ok: true, detail });
 }
 
+export class Stopped extends Error {}
+
+function stopOnFailure(name: string, ok: boolean): void {
+  if (!ok) throw new Stopped(`${name} failed, so the rehearsal stopped before its next write`);
+}
+
 export function checked(
   journal: Journal,
   name: string,
@@ -39,21 +45,7 @@ export function checked(
     ok: findings.length === 0,
     detail: findings.length === 0 ? detail : `${detail} | ${problems}`,
   });
-}
-
-export class Stopped extends Error {}
-
-export function gated(
-  journal: Journal,
-  name: string,
-  findings: ReadonlyArray<Finding>,
-  detail: string,
-): void {
-  checked(journal, name, findings, detail);
-
-  if (findings.length > 0) {
-    throw new Stopped(`${name} failed, so the rehearsal stopped before its next write`);
-  }
+  stopOnFailure(name, findings.length === 0);
 }
 
 export function refused(
@@ -71,6 +63,7 @@ export function refused(
       ? `refused with ${code}`
       : `expected ${code}, got ${findings.map((finding) => finding.code).join(",") || "no finding"}`,
   });
+  stopOnFailure(name, found);
 }
 
 export function failures(journal: Journal): ReadonlyArray<Entry> {

@@ -85,13 +85,13 @@ export function appliedThrough(file: string, prefixes: Readonly<Prefixes>, name:
 
 export interface Killed {
   readonly problem: string | null;
-  readonly hotJournal: boolean;
+  readonly journalLeft: boolean;
   readonly ledger: ReadonlyArray<string>;
 }
 
 const LedgerSchema = z.array(z.string());
 
-function hotJournalOf(file: string): boolean {
+function nonEmptyJournal(file: string): boolean {
   const journal = `${file}-journal`;
 
   return existsSync(journal) && statSync(journal).size > 0;
@@ -122,19 +122,19 @@ export function killedMidMigration(
       env: { PATH: process.env["PATH"] ?? "" },
     },
   );
-  const hotJournal = hotJournalOf(file);
+  const journalLeft = nonEmptyJournal(file);
   const reported = LedgerSchema.safeParse(JSON.parse(result.stdout.trim() || "null"));
   const ledger = reported.success ? reported.data : [];
 
   if (result.signal !== "SIGKILL" || !reported.success) {
     return {
       problem: `the child ended with ${String(result.status)} without reaching its kill point: ${result.stderr.slice(-300)}`,
-      hotJournal,
+      journalLeft,
       ledger,
     };
   }
 
   recovered(file);
 
-  return { problem: null, hotJournal, ledger };
+  return { problem: null, journalLeft, ledger };
 }
