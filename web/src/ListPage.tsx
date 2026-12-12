@@ -17,18 +17,23 @@ interface ListText {
   readonly sort: string;
 }
 
-interface Source {
-  readonly state: Paged<PagedPage>;
+interface Source<Page extends PagedPage> {
+  readonly state: Paged<Page>;
   readonly retry: () => Promise<void>;
   readonly loadMore: () => boolean;
 }
 
-export function ListPage({
+export function ListPage<Page extends PagedPage>({
   source,
   text,
   notice = null,
   children,
-}: Readonly<{ source: Source; text: ListText; notice?: string | null; children: ReactNode }>) {
+}: Readonly<{
+  source: Source<Page>;
+  text: ListText;
+  notice?: string | null;
+  children: (ready: PagedReady<Page>) => ReactNode;
+}>) {
   const { state, retry } = source;
   const loading = state.status === "loading";
 
@@ -41,7 +46,8 @@ export function ListPage({
       <main className="pg-col rl-col" aria-busy={loading}>
         {notice === null ? null : <p className="rd-note">{notice}</p>}
         <RetryNotice failed={state.status === "failed"} text={text.loadFailed} action={retryLoad} />
-        {loading ? <Skeleton label={text.loading} row="rl-row" title="rl-title" /> : children}
+        {loading ? <Skeleton label={text.loading} row="rl-row" title="rl-title" /> : null}
+        {state.status === "ready" ? children(state) : null}
       </main>
     </PageFrame>
   );
@@ -58,7 +64,7 @@ export function ListRows({
   children,
 }: Readonly<{
   ready: PagedReady<PagedPage>;
-  loadMore: Source["loadMore"];
+  loadMore: Source<PagedPage>["loadMore"];
   text: ListText;
   count: number;
   head: string;

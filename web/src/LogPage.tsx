@@ -44,12 +44,12 @@ function LogTable({ rows }: Readonly<{ rows: ReadonlyArray<LogEntry> }>) {
 
 export function LogPage() {
   const source = useLogPage();
-  const { state, loadMore } = source;
+  const { loadMore } = source;
 
   return (
     <ListPage source={source} text={LOG_PAGE}>
-      {state.status === "ready" &&
-        (state.entries.length === 0 ? (
+      {(state) =>
+        state.entries.length === 0 ? (
           <EmptyState
             heading={LOG_PAGE.emptyHeading}
             line={logEmptyLine(localDate(state.startedAt))}
@@ -67,7 +67,8 @@ export function LogPage() {
           >
             <LogTable rows={state.entries} />
           </ListRows>
-        ))}
+        )
+      }
     </ListPage>
   );
 }

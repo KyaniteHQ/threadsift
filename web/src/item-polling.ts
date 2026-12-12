@@ -66,7 +66,7 @@ class ItemPolling {
   private async read(id: number, started: Pending): Promise<void> {
     const mine = this.callbacks.ticket.current();
     const wanted = () => this.pending.get(id) === started && !document.hidden;
-    const answer = await readStatus(id, wanted).catch(() => FAILED);
+    const answer = await readStatus(id, wanted, mine).catch(() => FAILED);
     this.running -= 1;
 
     if (this.pending.get(id) === started) {

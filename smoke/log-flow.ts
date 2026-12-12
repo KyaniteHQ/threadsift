@@ -114,7 +114,11 @@ export async function logFlow(page: Page): Promise<void> {
 
   await rows(page).first().getByRole("link", { name: LONG_TITLE }).click();
   await expect(page).toHaveURL(new RegExp(`/items/${String(id)}$`, "u"));
+  await expect(page).toHaveTitle(`${LONG_TITLE}, Threadsift`);
+  await expect(page.locator("head > title")).toHaveCount(1);
   await page.goBack();
+  await expect(page).toHaveTitle("Log, Threadsift");
+  await expect(page.locator("head > title")).toHaveCount(1);
   await expect(page).toHaveURL(/\/log$/u);
   await rows(page)
     .nth(1)

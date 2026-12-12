@@ -173,9 +173,11 @@ export function withoutItem(list: Readonly<ListState>, id: number): ListState {
 export function withRead(list: Readonly<ListState>, read: Readonly<Item>): ListState {
   const current = list.known.find((item) => item.id === read.id);
 
-  return current === undefined || sameItem(current, read)
+  if (current === undefined) return list;
+  const status = { ...read, readingProgress: current.readingProgress };
+  return sameItem(current, status)
     ? list
-    : withItem(list, current, { ...current, ...read }, true);
+    : withItem(list, current, { ...current, ...status }, true);
 }
 
 export function withReadingProgress(
@@ -204,8 +206,36 @@ export function needsReload(list: Readonly<ListState>, read: Readonly<Item>): bo
 
 export type Answer = ItemList & { readonly filters: ListQuery };
 
-export function loaded(current: Readonly<ListState>, answer: Readonly<Answer>): ListState {
-  const { items } = answer;
+function updatedDuringRead(
+  items: ReadonlyArray<ListItem>,
+  before: ReadonlyArray<ListItem>,
+  now: ReadonlyArray<ListItem>,
+): ReadonlyArray<ListItem> {
+  if (before === now) return items;
+
+  const prior = new Map(before.map((item) => [item.id, item]));
+  const changed = new Map(now.map((item) => [item.id, item]));
+  return items.map((item) => {
+    const latest = changed.get(item.id);
+    if (!latest || latest === prior.get(item.id)) return item;
+    const start = prior.get(item.id);
+    return {
+      ...item,
+      readingProgress:
+        latest.readingProgress === start?.readingProgress
+          ? item.readingProgress
+          : latest.readingProgress,
+      wait: item.status === "processing" && latest.wait !== start?.wait ? latest.wait : item.wait,
+    };
+  });
+}
+
+export function loaded(
+  current: Readonly<ListState>,
+  answer: Readonly<Answer>,
+  before = current.known,
+): ListState {
+  const items = updatedDuringRead(answer.items, before, current.known);
 
   return {
     status: "ready",

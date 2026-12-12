@@ -59,7 +59,6 @@ const itemOf = (id: number, savedAt: number): Item =>
 
 const FIVE = itemOf(5, 500);
 const FOUR = itemOf(4, 400);
-
 const COUNTS: FilterCounts = {
   providerSaved: false,
   total: 3,
@@ -71,13 +70,7 @@ const COUNTS: FilterCounts = {
   tags: [],
 };
 
-const NO_SEARCH: ListQuery = {
-  q: "",
-  source: null,
-  topic: null,
-  tag: null,
-  sort: "saved-newest",
-};
+const NO_SEARCH: ListQuery = { q: "", source: null, topic: null, tag: null, sort: "saved-newest" };
 
 const SEARCH_A: ListQuery = { ...NO_SEARCH, q: "a" };
 const SEARCH_B: ListQuery = { ...NO_SEARCH, q: "b" };
@@ -181,12 +174,21 @@ describe("a changed Item keeps the rows and the counts true", () => {
 
     assert.deepEqual(idsOf(list), [5, 4]);
     assert.equal(readyOf(list).items[0]?.title, "Item 5, renamed");
-    const progressed = readyOf(withReadingProgress(list, 5, 40));
+    const separate = { ...readyOf(list), known: [FOUR, FIVE] };
+    const progressed = readyOf(withReadingProgress(separate, 5, 40));
     assert.equal(progressed.items[0]?.readingProgress, 40);
-    assert.equal(progressed.known[0]?.readingProgress, 40);
+    assert.equal(progressed.known.find((item) => item.id === 5)?.readingProgress, 40);
+    assert.deepEqual(progressed.items[1], FOUR);
     const processing = { ...FIVE, status: "processing", reason: null, retry: null } as const;
     const pending = ready([processing, FOUR], null, SEARCH_A);
     const waiting = { ...processing, wait: { reason: "topic-busy", retryAt: 900 } } as const;
+    const advanced = withReadingProgress(pending, 5, 75);
+    const polled = readyOf(withRead(advanced, { ...waiting, readingProgress: 10 }));
+    assert.equal(polled.items[0]?.readingProgress, 75);
+    const old = { ...pending, items: [{ ...processing, readingProgress: 10 }] };
+    const slow = readyOf(loaded(polled, old, pending.known));
+    assert.equal(slow.items[0]?.readingProgress, 75);
+    assert.deepEqual(slow.items[0]?.wait, waiting.wait);
     assert.equal(needsReload(pending, waiting), false);
     assert.deepEqual(readyOf(withRead(pending, waiting)).items[0]?.wait, waiting.wait);
     assert.equal(needsReload(pending, { ...processing, readingProgress: 50 }), false);
@@ -226,17 +228,16 @@ describe("a changed Item keeps the rows and the counts true", () => {
 describe("the pages the browser reads join the list without repeating or skipping a row", () => {
   it("appends the next page, skips a row it already holds, and takes the new cursor", () => {
     const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
-    const next = appended(list, page([FOUR, itemOf(3, 300)], null), {
+    const overlap = [{ ...FOUR, title: "Older title" }, itemOf(3, 300)];
+    const next = appended(list, page(overlap, null), {
       query: QUERY_A,
       cursor: "400.4",
     });
 
     assert.deepEqual(idsOf(next), [5, 4, 3]);
     assert.equal(readyOf(next).next, null);
-    assert.deepEqual(
-      next.known.map(({ id }) => id),
-      [3, 5, 4],
-    );
+    assert.deepEqual(readyOf(next).items[1], FOUR);
+    assert.deepEqual(new Set(next.known), new Set([FIVE, FOUR, itemOf(3, 300)]));
   });
 
   it("drops a page that was read for another query or another cursor", () => {
@@ -274,7 +275,7 @@ describe("the pages the browser reads join the list without repeating or skippin
 
     assert.deepEqual(idsOf(after), [5]);
     assert.deepEqual(
-      after.known.map(({ id, title }) => [id, title]),
+      after.known.toSorted((a, b) => b.id - a.id).map(({ id, title }) => [id, title]),
       [
         [9, "Item 9"],
         [5, "Item 5, renamed"],

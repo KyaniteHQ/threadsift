@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { sectionOf } from "./routing.ts";
 import type { Loaded, SettingsLoad, SettingsViews } from "./settings-load-types.ts";
 import type { SectionLink } from "./settings-part.ts";
-import { SETTINGS_READS, settled } from "./settings-reads.ts";
+import { readSetting } from "./settings-reads.ts";
 
 export function useSaved<View>() {
   const [saved, setSaved] = useState<Loaded<View>>();
@@ -15,9 +15,6 @@ export function useSaved<View>() {
   return { saved, ready };
 }
 
-type SectionView = SettingsViews[keyof SettingsViews];
-const READS = Object.entries(SETTINGS_READS);
-
 export function useSettingsLoad(links: ReadonlyArray<SectionLink>) {
   const [loaded, setLoaded] = useState<SettingsLoad>({});
 
@@ -26,18 +23,21 @@ export function useSettingsLoad(links: ReadonlyArray<SectionLink>) {
     const { signal } = controller;
     const target = sectionOf(window.location.href);
     const first = links.find(({ id }) => id === target)?.read;
-    const start = async (key: string, read: (signal: AbortSignal) => Promise<SectionView>) => {
-      const result = await settled(read, signal);
+    const start = async (key: keyof SettingsViews) => {
+      const result = await readSetting(key, signal);
       if (!signal.aborted) setLoaded((current) => ({ ...current, [key]: result }));
     };
-    if (first) void start(first, SETTINGS_READS[first]);
-    for (const [key, read] of READS) {
-      if (key !== first) void start(key, read);
+    if (first) void start(first);
+    for (const { read } of links) {
+      if (read && read !== first) void start(read);
     }
     return () => {
       controller.abort();
     };
   }, [links]);
 
-  return { loaded, pending: Object.keys(loaded).length < READS.length };
+  return {
+    loaded,
+    pending: links.some(({ read }) => read !== undefined && loaded[read] === undefined),
+  };
 }

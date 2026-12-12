@@ -70,7 +70,7 @@ Write them by the `technical-writing` skill, and apply the `humanizer` skill as 
 Before changing a list, a read, a timer or a layout measurement, name what can grow and what the interaction must update. Check that boundary in the running app and keep the evidence with the change.
 
 - **Lists.** Compare a page with a long loaded list. Check order, overlap and the selected Item outside the current filter. A merge that scans the whole list once per row grows quadratically.
-- **Reads.** Count requests while one answer is slow. A wait time change can update one row. A change to search membership can require another query. Check both, switch Items before the first answer arrives, and hide and restore the tab during polling.
+- **Reads.** Count requests while one answer is slow. Change a processing Item’s retry deadline and check that only its row updates. Change its title so it drops out of a search and check that the results refresh. Save reading progress while a list request is pending. Check that the late answer preserves the saved position. Switch Items mid-request and hide and restore the tab during polling.
 - **Loading.** Hold the slow read in the browser. Check what remains visible and usable before release, then check focus and the final layout. A pending Look read can delay the Reader layout while the masthead already shows.
 - **Layout.** Count measurements or writes on an unrelated block during a scroll. Recheck after a font or width change, when more than one block can need measurement.
 

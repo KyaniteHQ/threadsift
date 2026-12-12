@@ -66,7 +66,8 @@
    - the swatch's 2px border and the 2px overlay that covers it, the 2px
      outline that marks the chosen swatch under forced colours, and the 24rem
      panel width under which the Look panel stacks each label above its
-     control (a container query's size cannot read a custom property);
+     control, plus the Grid's 1440px threshold for four columns
+     (a container query's size cannot read a custom property);
    - font weights (400 to 700), SVG stroke widths (1.8, and 1.4 on the large
      empty-state icons), opacity and brightness steps (0.45, 0.9);
    - geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height
@@ -374,8 +375,8 @@
 }
 
 /* Widths --------------------------------------------------------------
-   The breakpoints: one table, read by the app's script, which measures the app's own width
-   and marks its root with data-bp.
+   The Grid uses a container query at 1440px. The app measures its own width
+   and marks its root with data-bp for these bands.
      band     under
      phone     480
      narrow    760     (items always open full screen)

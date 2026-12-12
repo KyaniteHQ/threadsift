@@ -22,7 +22,6 @@ import type { Progress } from "./restore-upload.ts";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFilePicker } from "./use-file-picker.ts";
-import { useHashTarget } from "./use-hash-target.ts";
 import type { useRestore } from "./use-restore.ts";
 
 function total(counts: Counts): number {
@@ -210,8 +209,6 @@ export function RestoreBlock({
 }: Readonly<{ restore: Readonly<ReturnType<typeof useRestore>> }>) {
   const { view, loadFailed, progress, acting, result, choose, cancel, resume } = restore;
   const busy = acting !== null;
-
-  useHashTarget(view !== null);
 
   if (view === null) return <Alert text={loadFailed ? RESTORE_TEXT.loadFailed : null} />;
 

@@ -45,19 +45,23 @@ function Destination({ mode, busy, setMode }: Readonly<Pick<Form, "mode" | "busy
   );
 }
 
-function FolderStatus({ view }: Readonly<{ view: Extract<VaultView, { mode: "folder" }> }>) {
+type FolderView = Extract<VaultView, { mode: "folder" }>;
+
+function useConflicts(view: FolderView) {
   const status = useRef<HTMLParagraphElement>(null);
-  const [conflicts, setConflicts] = useState(view.conflicts);
+  const [observed, setObserved] = useState({ view, conflicts: view.conflicts });
+  const conflicts = observed.view === view ? observed.conflicts : view.conflicts;
 
   useEffect(() => {
     const node = status.current;
     if (node === null) return NOTHING;
 
+    let disposed = false;
     let visible = false;
     let pending: AbortController | null = null;
     const refresh = (): void => {
       pending?.abort();
-      if (!visible || document.hidden) return;
+      if (disposed || !visible || document.hidden) return;
 
       const controller = new AbortController();
       pending = controller;
@@ -67,7 +71,7 @@ function FolderStatus({ view }: Readonly<{ view: Extract<VaultView, { mode: "fol
           result.mode === "folder" &&
           result.folder === view.folder
         ) {
-          setConflicts(result.conflicts);
+          setObserved({ view, conflicts: result.conflicts });
         }
         return null;
       }, NOTHING);
@@ -80,11 +84,17 @@ function FolderStatus({ view }: Readonly<{ view: Extract<VaultView, { mode: "fol
     document.addEventListener("visibilitychange", refresh);
     return () => {
       pending?.abort();
+      disposed = true;
       watcher.disconnect();
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [view]);
 
+  return { status, conflicts };
+}
+
+function FolderStatus({ view }: Readonly<{ view: FolderView }>) {
+  const { status, conflicts } = useConflicts(view);
   return (
     <>
       <p ref={status}>{TEXT.folderConfigured}</p>

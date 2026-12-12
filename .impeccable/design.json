@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T17:34:51.570Z",
+  "generatedAt": "2026-12-12T18:54:47.808Z",
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
@@ -325,7 +325,7 @@
         "value": "1080px"
       },
       {
-        "name": "wide",
+        "name": "Grid container",
         "value": "1440px"
       }
     ]
@@ -412,7 +412,7 @@
       "One reading size and one capped line length for post, comment and summary text.",
       "Flat hairline structure in List and Grid: Compact Grid cards share rules and Comfortable cards have a rule on each edge. Soft shadows sit only on floating layers.",
       "Every value is a token, except the literal values the `design/system/tokens.css` header lists, and every Look option is a token swap on the app root.",
-      "The app answers to its own width, through `data-bp`, in five bands."
+      "The app answers to its own width, through `data-bp`, in three bands. The Grid also uses a container query at 1440px."
     ],
     "rules": [
       {

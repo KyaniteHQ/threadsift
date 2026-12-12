@@ -30,10 +30,7 @@ function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) 
     );
   }, [read]);
   useEffect(() => () => pending.current?.abort(), []);
-  const refresh = useCallback(() => {
-    void request();
-  }, [request]);
-  return { value: value ?? initial, apply, refresh, request };
+  return { value: value ?? initial, apply, request };
 }
 
 export function useXSettings(initial: Loaded<XSectionView> | undefined) {
@@ -41,13 +38,12 @@ export function useXSettings(initial: Loaded<XSectionView> | undefined) {
   const {
     value: reader,
     apply: applyReader,
-    refresh: refreshReader,
+    request: refreshReader,
   } = useFreshPart<XSettingsView>(view, readReader);
   const {
     value: spend,
     apply: applySpend,
-    refresh: refreshSpend,
-    request: pollSpend,
+    request: refreshSpend,
   } = useFreshPart(view?.spend ?? null, readSpend);
   const patch = useCallback(
     (part: Readonly<XSettingsView | { spend: XApiSettingsView }>) => {
@@ -56,19 +52,27 @@ export function useXSettings(initial: Loaded<XSectionView> | undefined) {
     },
     [applySpend, applyReader],
   );
+  const poll = useCallback(
+    () => Promise.all([refreshReader(), refreshSpend()]),
+    [refreshReader, refreshSpend],
+  );
   const reload = useCallback(() => {
-    refreshReader();
-    refreshSpend();
-  }, [refreshReader, refreshSpend]);
+    void poll();
+  }, [poll]);
   useXReload(reload);
   usePolling(
     spend?.check.manual.state === "running" || spend?.check.scheduled.state === "running",
-    pollSpend,
+    poll,
     CHECK_POLL_MS,
   );
   const x: Loaded<XSectionView> =
     reader && spend ? { kind: "ready", view: { ...reader, spend } } : { kind: "failed" };
-  return { x: initial === undefined ? undefined : x, patch, refreshReader, reload };
+  return {
+    x: initial === undefined && x.kind !== "ready" ? undefined : x,
+    patch,
+    refreshReader,
+    reload,
+  };
 }
 
 function useXReload(reload: () => void) {

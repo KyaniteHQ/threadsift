@@ -22,7 +22,7 @@ function focusHeading(id: string): void {
 export function SettingsRail() {
   const nav = useRef<HTMLElement>(null);
   const listId = useId();
-  const current = useSectionInView(nav, locateSections, true, PAGE_SECTIONS);
+  const current = useSectionInView(nav, locateSections, PAGE_SECTIONS);
   const { button, open, toggle, close } = useJumpMenu(nav);
 
   const follow = useCallback(

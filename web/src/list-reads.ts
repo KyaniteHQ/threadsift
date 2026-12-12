@@ -61,7 +61,7 @@ async function readItems(
   });
 
   if (last === null) return null;
-  return last === first ? first : { ...first, items: [...rows.values()], next: last.next };
+  return { ...first, items: [...rows.values()], next: last.next };
 }
 
 function useListRead(
@@ -70,35 +70,37 @@ function useListRead(
   latest: Readonly<RefObject<ListState>>,
 ) {
   const request = useRef<(() => void) | null>(null);
-
   useEffect(() => {
     const asked = queryOf(filters);
     let active: Refresh | null = null;
-
     const read = async (): Promise<void> => {
       const refresh: Refresh = { signal: ticket.take(), latest, invalidated: false };
       active = refresh;
+      const before = latest.current.known;
       const answer = await readItems(filters, asked, refresh).catch(() => null);
 
       if (refresh.signal.aborted) return;
       active = null;
-
       if (refresh.invalidated) {
         void read();
       } else if (answer === null) {
         setList((current) => failedList(current, asked));
       } else {
-        setList((current) => loaded(current, { ...answer, filters }));
+        setList((current) => loaded(current, { ...answer, filters }, before));
       }
     };
 
-    request.current = () => {
+    const refreshList = (invalidate: boolean) => {
       if (active === null) void read();
-      else active.invalidated = true;
+      else if (invalidate) active.invalidated = true;
     };
-
+    request.current = () => {
+      refreshList(true);
+    };
+    let hidden = document.hidden;
     const visible = () => {
-      if (document.visibilityState === "visible" && active === null) void read();
+      if (!document.hidden) refreshList(hidden);
+      hidden = document.hidden;
     };
 
     document.addEventListener("visibilitychange", visible);

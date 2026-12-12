@@ -21,7 +21,11 @@ export async function settled<View>(
   }
 }
 
-export const SETTINGS_READS = {
+type SettingsReads = {
+  readonly [Key in keyof SettingsViews]: (signal: AbortSignal) => Promise<SettingsViews[Key]>;
+};
+
+const SETTINGS_READS: SettingsReads = {
   ai: fetchAiSettings,
   backup: fetchExportStatus,
   botUpdate: fetchBotUpdate,
@@ -32,6 +36,11 @@ export const SETTINGS_READS = {
   redditAccount: fetchRedditAccount,
   tokens: fetchTokens,
   x: fetchXSettings,
-} satisfies {
-  [Key in keyof SettingsViews]: (signal: AbortSignal) => Promise<SettingsViews[Key]>;
 };
+
+export function readSetting<Key extends keyof SettingsViews>(
+  key: Key,
+  signal: AbortSignal,
+): Promise<Loaded<SettingsViews[Key]>> {
+  return settled(SETTINGS_READS[key], signal);
+}

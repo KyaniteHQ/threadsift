@@ -196,17 +196,22 @@ async function aRailLinkPressedWhileLoading(page: Page): Promise<void> {
   const obsidian = heldGet();
   const path = "**/api/settings/obsidian";
   const backup = sectionHeading(page, EXPORT_TEXT.sectionTitle);
+  const top = () => backup.evaluate((node) => node.getBoundingClientRect().top);
+  let before: number;
   await page.route(path, obsidian.hold);
   try {
     await page.goto("/settings");
     await expect(page.getByRole("combobox", { name: AI_TEXT.provider, exact: true })).toBeEnabled();
     await railLink(page, "Backup").click();
     await expect(backup).toBeFocused();
+    await obsidian.reached;
+    before = await top();
   } finally {
     obsidian.release();
     await page.unroute(path, obsidian.hold);
   }
   await expect(page.locator("#obsidian form")).toBeVisible();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
   await expect(backup).toBeFocused();
   await expectCurrentSection(page, EXPORT_TEXT.sectionTitle);
 }

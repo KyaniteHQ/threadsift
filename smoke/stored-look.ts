@@ -20,6 +20,9 @@ export async function checkInitialLook(page: Page, browser: Browser): Promise<vo
   await page.route(path, pending.hold);
   try {
     await page.reload();
+    await pending.reached;
+    await expect(page.locator(".app").first()).toHaveAttribute("data-theme", "sepia");
+    await expect(page.locator(".app").first()).toHaveAttribute("data-accent", "iris");
     await expect(page.locator(".masthead .wordmark")).toBeVisible();
     await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
   } finally {

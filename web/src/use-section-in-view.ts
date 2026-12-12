@@ -102,7 +102,6 @@ function watchSections(
 export function useSectionInView(
   anchor: RefObject<HTMLElement | null>,
   locate: Locate,
-  ready: boolean,
   frame: SectionFrame,
 ): string | null {
   const [current, setCurrent] = useState<string | null>(null);
@@ -113,10 +112,10 @@ export function useSectionInView(
     const column =
       (frame.column === null ? nav?.parentElement : scroller?.querySelector(frame.column)) ?? null;
 
-    if (!ready || scroller === null || column === null) return NOTHING;
+    if (scroller === null || column === null) return NOTHING;
 
     return watchSections(scroller, column, locate, frame.lastAtEnd, setCurrent);
-  }, [anchor, locate, ready, frame]);
+  }, [anchor, locate, frame]);
 
   return current;
 }

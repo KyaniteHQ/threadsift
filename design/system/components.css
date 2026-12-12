@@ -345,7 +345,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 [data-layout="grid"] .lib .it-meta { margin-top: var(--s4); }
 [data-layout="grid"] .it-proc { border-style: dashed; box-shadow: none; }
 .it:has(.it-open:focus-visible) { outline: 2px solid var(--acc-ink); outline-offset: calc(var(--s1) / -2); }
-.it:has(.it-open:where([aria-current="true"]):focus-visible) { outline-offset: calc(var(--s1) * -1); }
+.it:has(.it-open[aria-current="true"]:focus-visible) { outline-offset: calc(var(--s1) * -1); }
 
 /* 6. Layouts ---------------------------------------------------------------
    What scrolls. The app's root never does. List: the rail, the list pane (.list) and the

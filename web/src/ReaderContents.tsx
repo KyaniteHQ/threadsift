@@ -101,7 +101,7 @@ export function Contents({
   const list = useRef<HTMLUListElement>(null);
   const heading = useId();
   const locate = useCallback(() => locateEntries(entries, ids), [entries, ids]);
-  const current = useSectionInView(nav, locate, true, READER_SECTIONS);
+  const current = useSectionInView(nav, locate, READER_SECTIONS);
 
   useKeptInView(list, current);
 

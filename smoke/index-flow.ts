@@ -75,6 +75,8 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
     .click();
   await page.getByRole("link", { name: topicLinkLabel(topic.name) }).click();
   await expect(page).toHaveURL(topic.address);
+  await expect(page).toHaveTitle(`${topic.name}, Threadsift`);
+  await expect(page.locator("head > title")).toHaveCount(1);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: topic.name })).toBeVisible();
   await expect(page).toHaveTitle(`${topic.name}, Threadsift`);

@@ -30,12 +30,17 @@ export async function holdListRead(route: Route): Promise<void> {
 }
 
 export function heldGet() {
+  const reached = Promise.withResolvers<void>();
   const { promise, resolve } = Promise.withResolvers<void>();
 
   return {
+    reached: reached.promise,
     release: resolve,
     hold: async (route: Route): Promise<void> => {
-      if (route.request().method() === "GET") await promise;
+      if (route.request().method() === "GET") {
+        reached.resolve();
+        await promise;
+      }
 
       await route.fallback();
     },

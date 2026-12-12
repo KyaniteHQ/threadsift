@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import type { ReactNode } from "react";
 
 import { Alert } from "./Alert.tsx";
-import type { Loaded } from "./settings-load-types.ts";
+import type { Loaded, SettingsLoad, SettingsViews } from "./settings-load-types.ts";
+import type { SectionEntry } from "./settings-part.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { useSaved } from "./use-settings-load.ts";
 
@@ -51,4 +52,24 @@ export function LoadedSection<View>({
       {foot}
     </SettingsSection>
   );
+}
+
+export function sectionFor<
+  Key extends keyof SettingsViews,
+  State extends { readonly loaded: SettingsLoad },
+>(
+  read: Key,
+  section: SectionSpec<SettingsViews[Key]>,
+  after?: (state: State) => (view: SettingsViews[Key]) => void,
+): SectionEntry<State> {
+  return {
+    link: { ...section, read },
+    draw: (state) => (
+      <LoadedSection
+        {...section}
+        initial={state.loaded[read]}
+        {...(after && { after: after(state) })}
+      />
+    ),
+  };
 }

@@ -6,12 +6,12 @@ import { useIndexPage } from "./use-index-page.ts";
 
 export function IndexPage() {
   const source = useIndexPage();
-  const { state, loadMore } = source;
+  const { loadMore } = source;
 
   return (
     <ListPage source={source} text={INDEX_PAGE}>
-      {state.status === "ready" &&
-        (state.topics.length === 0 ? (
+      {(state) =>
+        state.topics.length === 0 ? (
           <EmptyState
             heading={INDEX_PAGE.emptyHeading}
             line={INDEX_PAGE.emptyLine}
@@ -32,7 +32,8 @@ export function IndexPage() {
               ))}
             </ol>
           </ListRows>
-        ))}
+        )
+      }
     </ListPage>
   );
 }

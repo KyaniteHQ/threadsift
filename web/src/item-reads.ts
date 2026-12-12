@@ -20,8 +20,12 @@ function inQueue<Read>(id: number, run: () => Read | PromiseLike<Read>): Promise
   return read;
 }
 
-export function readStatus(id: number, proceed: () => boolean): Promise<ItemRead | null> {
-  return inQueue(id, () => (proceed() ? fetchItem(id) : null));
+export function readStatus(
+  id: number,
+  proceed: () => boolean,
+  signal: AbortSignal,
+): Promise<ItemRead | null> {
+  return inQueue(id, () => (proceed() && !signal.aborted ? fetchItem(id, signal) : null));
 }
 
 export async function lookUp(id: number, signal: AbortSignal): Promise<ItemRead | "failed"> {

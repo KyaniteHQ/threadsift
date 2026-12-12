@@ -24,17 +24,16 @@ function useResultFocus(requested: boolean, done: () => void) {
 type Proposals = ReturnType<typeof useProposalsPage>;
 
 interface ProposalListProps {
-  readonly source: Readonly<Proposals["source"]>;
+  readonly state: Extract<Proposals["source"]["state"], { status: "ready" }>;
+  readonly loadMore: Proposals["source"]["loadMore"];
   readonly rowFor: Proposals["rowFor"];
   readonly press: Readonly<Proposals["press"]>;
 }
 
-function ProposalList({ source, rowFor, press }: ProposalListProps) {
+function ProposalList({ state, loadMore, rowFor, press }: ProposalListProps) {
   const demo = useDemoMode();
-  const { state, loadMore } = source;
   const intro = demo ? null : <p className="rl-intro">{PROPOSALS_PAGE.intro}</p>;
 
-  if (state.status !== "ready") return null;
   return state.proposals.length === 0 ? (
     <>
       {intro}
@@ -83,7 +82,9 @@ export function ProposalsPage() {
   return (
     <>
       <ListPage source={source} text={PROPOSALS_PAGE} notice={notice}>
-        <ProposalList source={source} rowFor={rowFor} press={press} />
+        {(state) => (
+          <ProposalList state={state} loadMore={source.loadMore} rowFor={rowFor} press={press} />
+        )}
       </ListPage>
       <SequencedAnnouncement {...announcement} phase="decision" />
     </>
