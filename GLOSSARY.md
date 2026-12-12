@@ -163,7 +163,7 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Today page**:
-The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and has no Reading progress or less than 100 percent, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, so a reload and a second browser show the same Item, also after the owner reads it to the end.
+The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and has no Reading progress or less than 100 percent, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, so a reload and a second browser show the same Item, even after the owner reads it to the end. If the Item is deleted or becomes Link-only, the next read picks another eligible Item when one exists.
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
