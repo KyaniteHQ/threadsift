@@ -3,9 +3,10 @@ import type { SQL } from "drizzle-orm";
 
 import { SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED } from "../../../core/contract/job-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestField } from "../../../core/kernel/digest-stored.ts";
+import { digestField, hasDigest } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import { opening } from "../../../core/kernel/job-rows.ts";
+import { jobIs } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
@@ -27,7 +28,7 @@ type PublishedDigest = Readonly<
 >;
 
 function tagSet(stored: SQL): SQL {
-  return sql`(select json_group_array(value) from (select value from json_each(${stored}, '$.tags') order by value))`;
+  return sql`(select json_group_array(value order by value) from json_each(${stored}, '$.tags'))`;
 }
 
 function explanationChanged(
@@ -40,7 +41,7 @@ function explanationChanged(
     sql`${digestField("summary", digests.digest)} is not json_extract(${digest}, '$.summary')`,
     ...(role === "source"
       ? [
-          sql`(case when json_valid(${digests.digest}) then ${tagSet(sql`${digests.digest}`)} end) is not ${tagSet(sql`${digest}`)}`,
+          sql`(case when json_valid(${digests.digest}) then case when json_type(${digests.digest}, '$.tags') = 'array' then ${tagSet(sql`${digests.digest}`)} end end) is not ${tagSet(sql`${digest}`)}`,
         ]
       : []),
   ];
@@ -50,9 +51,10 @@ function explanationChanged(
 
 export function replacedTextDigested(db: Database, stored: PublishedDigest, now: number) {
   const { itemId, generation } = stored;
+  const unverified = not(hasDigest(itemId));
   const replaced = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${lt(digests.generation, generation)})`;
-  const outdated = or(replaced, explanationChanged(stored, "candidate")) ?? sql`0`;
-  const revised = explanationChanged(stored, "source");
+  const outdated = or(unverified, replaced, explanationChanged(stored, "candidate")) ?? sql`0`;
+  const revised = or(unverified, explanationChanged(stored, "source")) ?? sql`0`;
   const linking = (source: SQL) =>
     and(
       sql`${source} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,
@@ -62,7 +64,11 @@ export function replacedTextDigested(db: Database, stored: PublishedDigest, now:
   return [
     ...closeMatchingJobs(
       db,
-      and(eq(jobs.kind, "related_pick"), linking(sql`${jobs.itemId}`)) ?? sql`0`,
+      and(
+        eq(jobs.kind, "related_pick"),
+        sql`not (${jobIs("queued")} and ${jobs.page} is null)`,
+        linking(sql`${jobs.itemId}`),
+      ) ?? sql`0`,
     ),
     ...closeMatchingJobs(
       db,
