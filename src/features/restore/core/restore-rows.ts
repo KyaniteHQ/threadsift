@@ -8,7 +8,7 @@ import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import { parkFetches } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
-import { topics } from "../../../core/kernel/schema.ts";
+import { items, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Row } from "./restore-lines.ts";
 import { tableSpec } from "./restore-registry.ts";
@@ -114,22 +114,44 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: Rea
   });
 }
 
-export function parkPages(
+const ItemId = z.number().int();
+
+export async function parkPages(
   db: Database,
   { name }: Readonly<TableSpec>,
   records: ReadonlyArray<Row>,
 ) {
-  const held = records.filter((row) => z.string().safeParse(row[PENDING_PAGE_FIELD]).success);
+  if (name !== "items") return [];
 
-  if (name !== "items" || held.length === 0) return [];
+  const first = new Map<number, Row>();
 
-  const { from, get } = sourceOf(held);
+  for (const row of records) {
+    const id = ItemId.safeParse(row["id"]);
+    if (id.success && !first.has(id.data)) first.set(id.data, row);
+  }
+
+  const held = [...first].filter(
+    ([, row]) => z.string().safeParse(row[PENDING_PAGE_FIELD]).success,
+  );
+
+  if (held.length === 0) return [];
+
+  const present = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(among(items.id, [...first.keys()]));
+  const known = new Set(present.map(({ id }) => id));
+  const winners = held.flatMap(([id, row]) => (known.has(id) ? [] : [row]));
+
+  if (winners.length === 0) return [];
+
+  const { from, get } = sourceOf(winners);
 
   return [
     parkFetches(db, {
       from,
       id: get("id"),
-      address: get("original_url"),
+      address: get("normalized_url"),
       page: get(PENDING_PAGE_FIELD),
     }),
   ];

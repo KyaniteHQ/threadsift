@@ -5,7 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { handedOn, parkedPageFor } from "../../../core/kernel/captured-page.ts";
+import { handedOn, parkedPageOf, takesPage } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
@@ -121,16 +121,16 @@ export async function queuedRows(
   const now = Date.now();
   const pendingDigest =
     digest === undefined ? await pendingDigestOfRetry(db, normalizedUrl) : JSON.stringify(digest);
-  const parked = page === undefined ? await parkedPageFor(db, normalizedUrl, address) : null;
+  const parked = page === undefined && takesPage(address) ? parkedPageOf(normalizedUrl) : undefined;
 
   return {
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
     rest: [
       reopenedFetch(db, eq(items.normalizedUrl, normalizedUrl), pendingDigest),
-      openingJob(db, { kind: "fetch", address, normalizedUrl, now, page: page ?? parked?.page }),
+      openingJob(db, { kind: "fetch", address, normalizedUrl, now, page: page ?? parked }),
       itemRead(db, eq(items.normalizedUrl, normalizedUrl)),
       ...STALE.itemChanged(db, eq(items.normalizedUrl, normalizedUrl)),
-      ...(parked === null ? [] : [handedOn(db, parked)]),
+      ...(parked === undefined ? [] : [handedOn(db)]),
     ] as const,
   };
 }
