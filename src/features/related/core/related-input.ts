@@ -88,7 +88,7 @@ function pickItem(row: Readonly<StoredDigest>, digest: Readonly<Digest>): PickIt
     title,
     topic,
     summary,
-    tags: renamedTags(tags, () => {}),
+    tags,
     storedTags: row.tags,
     storedTopic: row.topic,
   };
@@ -145,7 +145,7 @@ function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): stri
       id: source.id,
       title: source.title,
       topic: source.topic,
-      tags: source.tags,
+      tags: renamedTags(source.tags, () => {}),
       summary: source.summary,
     },
     candidates: candidates.map(({ id, title, topic, summary }) => ({ id, title, topic, summary })),

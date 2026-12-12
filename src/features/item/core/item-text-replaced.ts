@@ -33,8 +33,11 @@ function tagSet(stored: SQL): SQL {
 
 function tagsDiffer(digest: string, keyedAlike: string | null): SQL {
   const sets = sql`(case when json_valid(${digests.digest}) then case when json_type(${digests.digest}, '$.tags') = 'array' then ${tagSet(sql`${digests.digest}`)} end end) is not ${tagSet(sql`${digest}`)}`;
+  const repeated = sql`(case when json_valid(${digests.digest}) then (select count(*) from json_each(${digests.digest}) where key = 'tags') > 1 end) is 1`;
+  const changed =
+    keyedAlike === null ? sets : sql`(${sets} and ${storedTags} is not ${keyedAlike})`;
 
-  return keyedAlike === null ? sets : sql`(${sets} and ${storedTags} is not ${keyedAlike})`;
+  return sql`(${repeated} or ${changed})`;
 }
 
 function explanationChanged(
