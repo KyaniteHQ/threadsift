@@ -4,8 +4,7 @@ import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
 import {
   digestStillOwed,
-  isReadableDigest,
-  readStoredDigest,
+  unreadableDigestIn,
   unreadableDigestOf,
 } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
@@ -34,9 +33,7 @@ async function unreadableDigest(ports: Ports, id: number) {
 }
 
 function withoutCorrupt(stored: string | null) {
-  const corrupt = stored !== null && !isReadableDigest(readStoredDigest(stored)) ? stored : null;
-
-  return sql`case when ${items.pendingDigest} is ${corrupt} then null else ${items.pendingDigest} end`;
+  return sql`case when ${items.pendingDigest} is ${unreadableDigestIn(stored)} then null else ${items.pendingDigest} end`;
 }
 
 async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {

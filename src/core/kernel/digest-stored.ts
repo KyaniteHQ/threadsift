@@ -34,6 +34,10 @@ export function isReadableDigest(read: Readonly<StoredDigestRead>) {
   return read.kind === "readable";
 }
 
+export function unreadableDigestIn(stored: string | null): string | null {
+  return stored !== null && !isReadableDigest(readStoredDigest(stored)) ? stored : null;
+}
+
 export async function unreadableDigestOf(db: Database, itemId: number): Promise<string | null> {
   const [stored] = await db
     .select({ digest: digests.digest })

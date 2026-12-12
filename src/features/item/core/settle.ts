@@ -6,6 +6,7 @@ import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED } from "../../../core/kernel/item-status.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
@@ -132,9 +133,16 @@ export function withdrawnFetch(
     .where(eq(items.id, itemId));
 }
 
-export const PENDING_DIGEST_OF_FAILED = sql<
-  string | null
->`case when ${IS_FAILED} then ${items.pendingDigest} end`;
+export async function pendingDigestOfFailed(db: Database, normalizedUrl: string) {
+  const [known] = await db
+    .select({ stored: items.pendingDigest })
+    .from(items)
+    .where(eq(items.normalizedUrl, normalizedUrl));
+
+  return sql<
+    string | null
+  >`case when ${IS_FAILED} and ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
+}
 
 export function reopenedFetch(
   db: Database,

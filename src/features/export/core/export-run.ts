@@ -16,6 +16,7 @@ import type { ExportRow } from "../../../core/kernel/schema.ts";
 import { removeExport } from "./export-cleanup.ts";
 import { exportRootName } from "./export-format.ts";
 import { endedExport } from "./export-job.ts";
+import { STREAM_LIST } from "./export-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
 
 function shown(run: Readonly<ExportRow>): boolean {
@@ -33,6 +34,8 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     throw new Error(`Export ${String(id)} is ready with no end time`);
   }
 
+  const { openItems, list } = tallyOf(run);
+
   return {
     state: "ready",
     id,
@@ -41,7 +44,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     entries: run.entries,
     dataBytes: run.dataBytes,
     parts: run.parts,
-    openItems: tallyOf(run).openItems,
+    openItems: list === STREAM_LIST ? openItems : 0,
     zipBytes: zipSize(run),
   };
 }
