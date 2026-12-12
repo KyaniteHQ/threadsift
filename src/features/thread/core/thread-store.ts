@@ -274,18 +274,17 @@ export function firstKeptExcerpt(characters: number) {
     order by ${threadComments.position} limit 1)`;
 }
 
+function countComments(condition?: SQL) {
+  return sql<number>`(select count(*) from ${threadComments} where ${and(OF_READ_THREAD, condition)})`;
+}
+
 export const COMMENT_COUNT_COLUMNS = {
   commentsPublished: sql<boolean>`${digestCoversThread(items.id)}`
     .mapWith(Boolean)
     .as("comments_published"),
-  commentsReceived:
-    sql<number>`(select count(*) from ${threadComments} where ${OF_READ_THREAD})`.as(
-      "comments_received",
-    ),
-  commentsShown:
-    sql<number>`(select count(*) from ${threadComments} where ${OF_READ_THREAD} and ${commentReadable()})`.as(
-      "comments_shown",
-    ),
+  commentsReceived: countComments().as("comments_received"),
+  commentsShown: countComments(commentReadable()).as("comments_shown"),
+  commentsKept: countComments(eq(threadComments.kept, true)).as("comments_kept"),
   commentsReported: sql<
     number | null
   >`(select ${threads.reported} from ${threads} where ${threads.itemId} = ${items.id} and ${threads.generation} = (${readGeneration(items.id)}))`.as(

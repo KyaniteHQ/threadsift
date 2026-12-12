@@ -10,11 +10,15 @@ const UnfilteredCauseSchema = z.enum(["pending", "failed", "no-provider", "not-r
 
 export type UnfilteredCause = z.infer<typeof UnfilteredCauseSchema>;
 
-export const CommentCountSchema = z.object({
-  filter: z.enum(["kept", "unfiltered"]),
+const visibleCount = {
   shown: WholeCount,
   total: z.number().int().positive(),
-});
+};
+
+export const CommentCountSchema = z.discriminatedUnion("filter", [
+  z.object({ filter: z.literal("unfiltered"), ...visibleCount }),
+  z.object({ filter: z.literal("kept"), ...visibleCount, kept: WholeCount }),
+]);
 
 export type CommentCount = z.infer<typeof CommentCountSchema>;
 
@@ -192,11 +196,10 @@ function standingOf(
   return shown === 0 ? "removed" : "unfiltered";
 }
 
-function countOf(
-  filter: CommentCount["filter"],
-  counts: Readonly<Pick<ThreadCounts, "received" | "shown" | "reported">>,
-): CommentCount {
-  return { filter, shown: counts.shown, total: totalOf(counts) };
+function countOf(filter: CommentCount["filter"], counts: Readonly<ThreadCounts>): CommentCount {
+  const visible = { shown: counts.shown, total: totalOf(counts) };
+
+  return filter === "kept" ? { filter, ...visible, kept: counts.kept } : { filter, ...visible };
 }
 
 function viewOf(
@@ -255,6 +258,7 @@ export interface CountColumns {
   readonly commentsPublished: boolean;
   readonly commentsReceived: number;
   readonly commentsShown: number;
+  readonly commentsKept: number;
   readonly commentsReported: number | null;
 }
 
@@ -262,9 +266,10 @@ export function commentCountOf({
   commentsPublished: published,
   commentsReceived: received,
   commentsShown: shown,
+  commentsKept: kept,
   commentsReported: reported,
 }: Readonly<CountColumns>): CommentCount | null {
-  const counts = { received, shown, reported };
+  const counts = { received, shown, kept, reported };
   const standing = standingOf(published, counts);
 
   return standing === "kept" || standing === "unfiltered" ? countOf(standing, counts) : null;

@@ -39,7 +39,7 @@ export async function checkReadingTime(
   await expect(unknown.locator(":scope > *")).toHaveCount(1);
   await expect(unknown.locator("time:only-child")).toBeVisible();
   await expect(card(items.thread).locator(".it-byline")).not.toContainText("min read");
-  await expect(card(items.thread).locator(".it-src")).toContainText("Kept 2 of 2");
+  await expect(card(items.thread).locator(".it-src")).toContainText("2 comments · 2 kept");
 }
 
 export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {

@@ -78,7 +78,7 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
       await instance.read("GET", "/api/items?source=x", ItemReadResponseSchema)
     ).items.find(({ id }) => id === item.id);
 
-    assert.deepEqual(listed?.commentCount, { filter: "kept", shown: 1, total: 6 });
+    assert.deepEqual(listed?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
   });
 
   it("stores the Source of the Item on its thread row and on each of its reply rows", () => {

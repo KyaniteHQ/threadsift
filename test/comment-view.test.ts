@@ -55,10 +55,10 @@ describe("the Reader shows the comments that pass the script's first step until 
 
     assert.deepEqual(await view(id), {
       filter: "kept",
-      count: { filter: "kept", shown: 1, total: 6 },
+      count: { filter: "kept", shown: 1, kept: 1, total: 6 },
     });
     assert.deepEqual(await nodes(id), ["stub:c2", "comment:c3"]);
-    assert.deepEqual(row?.commentCount, { filter: "kept", shown: 1, total: 6 });
+    assert.deepEqual(row?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
     assert.equal((await instance.detail(id)).comments.kept, 1);
   });
 
@@ -70,10 +70,15 @@ describe("the Reader shows the comments that pass the script's first step until 
 
     assert.deepEqual(await view(id), {
       filter: "nothing-kept",
-      count: { filter: "kept", shown: 0, total: 6 },
+      count: { filter: "kept", shown: 0, kept: 0, total: 6 },
     });
     assert.deepEqual(await nodes(id), []);
-    assert.deepEqual((await listed(id))?.commentCount, { filter: "kept", shown: 0, total: 6 });
+    assert.deepEqual((await listed(id))?.commentCount, {
+      filter: "kept",
+      shown: 0,
+      kept: 0,
+      total: 6,
+    });
   });
 
   it("says the comments were removed when none passes step 1 and no Digest covers the thread, and shows no thread", async () => {
@@ -146,7 +151,12 @@ describe("the Reader shows the comments that pass the script's first step until 
     });
 
     assert.deepEqual(await nodes(id), ["comment:c1", "comment:c6"]);
-    assert.deepEqual((await listed(id))?.commentCount, { filter: "kept", shown: 2, total: 6 });
+    assert.deepEqual((await listed(id))?.commentCount, {
+      filter: "kept",
+      shown: 2,
+      kept: 1,
+      total: 6,
+    });
   });
 
   it("shows an author's reply to a missing X parent under one Context stub with its sibling and its own reply", async () => {

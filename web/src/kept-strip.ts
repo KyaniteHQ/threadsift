@@ -16,7 +16,7 @@ function commentNote(item: Readonly<Item>): ReadonlyArray<string> {
 
   const counts = item.commentCount;
 
-  return counts === null ? [] : [countLabel(counts, "row")];
+  return counts === null ? [] : [countLabel(counts)];
 }
 
 function sourceLabel(item: Readonly<Item>): ReadonlyArray<string> {
@@ -30,7 +30,7 @@ function stripNamesAuthor(item: Readonly<Item>): boolean {
 function keptShare(item: Readonly<Item>): number {
   const counts = item.commentCount;
 
-  return counts === null || counts.filter !== "kept" ? 0 : Math.min(counts.shown / counts.total, 1);
+  return counts === null || counts.filter !== "kept" ? 0 : Math.min(counts.kept / counts.total, 1);
 }
 
 export function keptBarStyle(item: Readonly<Item>): CSSProperties {

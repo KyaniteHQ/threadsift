@@ -123,7 +123,7 @@ function CommentTree({
         <h3 ref={heading} className="rd-h" tabIndex={-1}>
           {COMMENTS_TITLE}
         </h3>
-        {counts === null ? null : <p className="rd-count">{countLabel(counts, "heading")}</p>}
+        {counts === null ? null : <p className="rd-count">{countLabel(counts)}</p>}
       </div>
       <CommentNote
         item={item}
