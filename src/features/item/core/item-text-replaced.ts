@@ -66,7 +66,7 @@ export function replacedTextDigested(db: Database, stored: PublishedDigest, now:
       db,
       and(
         eq(jobs.kind, "related_pick"),
-        sql`not (${jobIs("queued")} and ${jobs.page} is null)`,
+        sql`not (${jobIs("queued")} and ${jobs.page} is null and ${jobs.waitReason} is null)`,
         linking(sql`${jobs.itemId}`),
       ) ?? sql`0`,
     ),
