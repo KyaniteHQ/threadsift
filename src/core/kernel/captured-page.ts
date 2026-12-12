@@ -4,7 +4,13 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { utf8Length } from "../contract/encoding.ts";
 import { HttpUrlSchema } from "../contract/item-wire.ts";
-import { PAGE_BYTES, SuppliedPageSchema, pageRefusal } from "../contract/supplied-page.ts";
+import { isRefusedLink, parseLink } from "../contract/links.ts";
+import {
+  PAGE_BYTES,
+  PAGE_LINK_BYTES,
+  SuppliedPageSchema,
+  pageRefusal,
+} from "../contract/supplied-page.ts";
 import type { Database } from "./database.ts";
 import { parsedJson } from "./parsed-json.ts";
 import { items, jobs } from "./schema.ts";
@@ -18,7 +24,16 @@ export function isStoredPage(stored: string): boolean {
 }
 
 export function takesPage(address: string): boolean {
-  return HttpUrlSchema.safeParse(address).success && pageRefusal(address) === null;
+  return (
+    utf8Length(address) <= PAGE_LINK_BYTES &&
+    HttpUrlSchema.safeParse(address).success &&
+    !isRefusedLink(address) &&
+    pageRefusal(address) === null
+  );
+}
+
+export function isPageKey(key: string): boolean {
+  return takesPage(key) && parseLink(key).normalizedUrl === key;
 }
 
 export function capturedPageOf(itemId: Readonly<SQLWrapper>): SQL {
@@ -62,7 +77,9 @@ export function parkFetches(
         topicId: sql<null>`null`.as("topic_id"),
       })
       .from(from)
-      .where(sql`exists (select 1 from ${items} where ${items.id} = ${id})`),
+      .where(
+        sql`exists (select 1 from ${items} where ${items.id} = ${id} and ${items.normalizedUrl} = ${address})`,
+      ),
   );
 }
 
@@ -72,11 +89,11 @@ export function parkedPageOf(normalizedUrl: string): SQL<string | null> {
   >`(select ${jobs.page} from ${jobs} where ${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and ${jobs.itemId} = (select ${items.id} from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) order by ${jobs.id} desc limit 1)`;
 }
 
-export function handedOn(db: Database) {
+export function handedOn(db: Database, normalizedUrl: string) {
   return db
     .update(jobs)
     .set({ page: null })
     .where(
-      sql`${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and exists (select 1 from ${jobs} as open_fetches where ${openFetches.itemId} = ${jobs.itemId} and ${openFetches.kind} = ${FETCH} and ${openFetches.state} <> 'done' and ${openFetches.page} = ${jobs.page})`,
+      sql`${jobs.itemId} = (select ${items.id} from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) and ${jobs.kind} = ${FETCH} and ${jobs.state} = 'done' and ${isNotNull(jobs.page)} and exists (select 1 from ${jobs} as open_fetches where ${openFetches.itemId} = ${jobs.itemId} and ${openFetches.kind} = ${FETCH} and ${openFetches.state} <> 'done' and ${openFetches.page} = ${jobs.page})`,
     );
 }

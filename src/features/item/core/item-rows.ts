@@ -130,7 +130,7 @@ export async function queuedRows(
       openingJob(db, { kind: "fetch", address, normalizedUrl, now, page: page ?? parked }),
       itemRead(db, eq(items.normalizedUrl, normalizedUrl)),
       ...STALE.itemChanged(db, eq(items.normalizedUrl, normalizedUrl)),
-      ...(parked === undefined ? [] : [handedOn(db)]),
+      ...(parked === undefined ? [] : [handedOn(db, normalizedUrl)]),
     ] as const,
   };
 }

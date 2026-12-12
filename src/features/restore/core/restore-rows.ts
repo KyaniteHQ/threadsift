@@ -123,15 +123,19 @@ export async function parkPages(
 ) {
   if (name !== "items") return [];
 
-  const first = new Map<number, Row>();
+  const first = new Map<string, Row>();
 
   for (const row of records) {
     const id = ItemId.safeParse(row["id"]);
-    if (id.success && !first.has(id.data)) first.set(id.data, row);
+    const key = z.string().safeParse(row["normalized_url"]);
+    if (id.success && key.success) {
+      const at = `${String(id.data)} ${key.data}`;
+      if (!first.has(at)) first.set(at, row);
+    }
   }
 
-  const held = [...first].filter(
-    ([, row]) => z.string().safeParse(row[PENDING_PAGE_FIELD]).success,
+  const held = [...first.values()].filter(
+    (row) => z.string().safeParse(row[PENDING_PAGE_FIELD]).success,
   );
 
   if (held.length === 0) return [];
@@ -139,9 +143,14 @@ export async function parkPages(
   const present = await db
     .select({ id: items.id })
     .from(items)
-    .where(among(items.id, [...first.keys()]));
+    .where(
+      among(
+        items.id,
+        held.map((row) => ItemId.parse(row["id"])),
+      ),
+    );
   const known = new Set(present.map(({ id }) => id));
-  const winners = held.flatMap(([id, row]) => (known.has(id) ? [] : [row]));
+  const winners = held.filter((row) => !known.has(ItemId.parse(row["id"])));
 
   if (winners.length === 0) return [];
 

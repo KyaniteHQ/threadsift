@@ -12,6 +12,8 @@ import {
 
 export const PAGE_BYTES = 1_000_000;
 
+export const PAGE_LINK_BYTES = 1_000_000;
+
 export const PAGE_REFUSALS = [
   "unsupported-short",
   "unsupported-github",
