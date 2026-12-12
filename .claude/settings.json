@@ -20,7 +20,7 @@
   "enabledPlugins": {
     "modern-web-guidance@googlechrome": true
   },
-  "enabledMcpjsonServers": ["x-docs", "ui-notes"],
+  "enabledMcpjsonServers": ["x-docs"],
   "hooks": {
     "PostToolUse": [
       {

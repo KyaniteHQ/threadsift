@@ -7,26 +7,13 @@ import { createServer, resolveConfig } from "vite";
 import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
 import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
-import { NOTE_ADDRESS } from "./note-server.ts";
 import type { Stoppable } from "./stop-deadline.ts";
 
 export const APP_PORT = 5174;
 
 const APP_HOST = "127.0.0.1";
 
-const NOTES_PATH = "/__ui-notes";
-
-const PROXIED_PATHS = ["/api", "/share", NOTES_PATH];
-
-const TOOLBAR_CALLS: ReadonlyArray<readonly [method: string, path: RegExp]> = [
-  ["GET", /^\/health$/u],
-  ["POST", /^\/sessions$/u],
-  ["GET", /^\/sessions\/[\w-]+$/u],
-  ["POST", /^\/sessions\/[\w-]+\/annotations$/u],
-  ["GET", /^\/sessions\/[\w-]+\/events$/u],
-  ["PATCH", /^\/annotations\/[\w-]+$/u],
-  ["DELETE", /^\/annotations\/[\w-]+$/u],
-];
+const PROXIED_PATHS = ["/api", "/share"];
 
 const SIGN_OUT_PATHS: ReadonlySet<string> = new Set(["/api/logout", "/api/logout/all"]);
 
@@ -38,9 +25,9 @@ const PRIVATE_PATHS = [
 
 const ENTRY = "/src/ui-notes.tsx";
 
-function uiNotesEntry(endpoint: string): Plugin {
+function uiNotesEntry(): Plugin {
   const script = `import { mountUiNotes } from ${JSON.stringify(ENTRY)};
-mountUiNotes(${JSON.stringify(endpoint).replaceAll("<", String.raw`\u003c`)});`;
+mountUiNotes();`;
 
   return {
     name: "ui-notes-entry",
@@ -63,10 +50,6 @@ function fromOtherOrigin(
   );
 }
 
-function isToolbarCall(method: string | undefined, path: string): boolean {
-  return TOOLBAR_CALLS.some(([allowed, pattern]) => allowed === method && pattern.test(path));
-}
-
 function proxyGuard(): Plugin {
   return {
     name: "ui-notes-proxy-guard",
@@ -78,11 +61,6 @@ function proxyGuard(): Plugin {
         if (!PROXIED_PATHS.some((prefix) => path.startsWith(prefix))) next();
         else if (fromOtherOrigin(request.headers)) {
           response.writeHead(403).end("Request from another origin.");
-        } else if (
-          path.startsWith(NOTES_PATH) &&
-          !isToolbarCall(request.method, path.slice(NOTES_PATH.length))
-        ) {
-          response.writeHead(403).end("Not a call of the toolbar.");
         } else if (SIGN_OUT_PATHS.has(path.replace(/\/+$/u, ""))) response.writeHead(204).end();
         else next();
       });
@@ -162,7 +140,7 @@ export async function startDevServer(
     createServer({
       configFile: join(root, "vite.config.ts"),
       root: join(root, "web"),
-      plugins: [uiNotesEntry(NOTES_PATH), proxyGuard()],
+      plugins: [uiNotesEntry(), proxyGuard()],
       server: {
         host: APP_HOST,
         port: APP_PORT,
@@ -172,16 +150,6 @@ export async function startDevServer(
         proxy: {
           "/api": instanceProxy(instance.base, instance.cookie),
           "/share": instanceProxy(instance.base, instance.cookie),
-          [NOTES_PATH]: {
-            target: NOTE_ADDRESS,
-            changeOrigin: true,
-            rewrite: (path) => path.slice(NOTES_PATH.length),
-            configure: (proxy) => {
-              proxy.on("proxyReq", (request) => {
-                request.removeHeader("origin");
-              });
-            },
-          },
         },
       },
     }),
