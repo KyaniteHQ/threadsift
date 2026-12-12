@@ -12,6 +12,7 @@ import {
   checkListedDigest,
   checkReadingTime,
   seedGridCovers,
+  keepFirstComment,
 } from "./grid-covers.ts";
 import {
   clearGridHighlights,
@@ -133,7 +134,10 @@ async function measureGrid(page: Page, thread: number) {
       if (images === "on") await checkCardPictures(page, { social, avatar, illustrated });
 
       await expectPictureRequests(page, pictures, images, illustrated);
-      if (images === "off") await keepGridHighlights(page, thread);
+      if (images === "off") {
+        await keepGridHighlights(page, thread);
+        await keepFirstComment(page);
+      }
       await checkListedDigest(page, false);
     });
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {

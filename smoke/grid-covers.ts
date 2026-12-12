@@ -8,6 +8,7 @@ import { STATUS_POST, STATUS_TITLE } from "./reader-items.ts";
 import { runOnDatabase, savedItem } from "./saved-item.ts";
 
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
+const FIRST_COMMENT = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 const README = "room-meter measures the room before you choose a microphone position.";
 const DESCRIPTION = "Tools for recording a rehearsal.";
 
@@ -39,7 +40,8 @@ export async function checkReadingTime(
   await expect(unknown.locator(":scope > *")).toHaveCount(1);
   await expect(unknown.locator("time:only-child")).toBeVisible();
   await expect(card(items.thread).locator(".it-byline")).not.toContainText("min read");
-  await expect(card(items.thread).locator(".it-src")).toContainText("2 comments · 2 kept");
+  await expect(card(items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
+  await expect(card(items.thread).locator(".it-share")).toHaveCSS("--kept", "0.5");
 }
 
 export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
@@ -66,11 +68,10 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   }
 }
 
-export async function seedGridCovers(page: Page) {
+function recordingThread(keptComments: Array<string>) {
   const title = "Recording a quiet ensemble";
-  const comment = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 
-  const id = await savedItem(page.request, {
+  return {
     url: "https://www.reddit.com/r/recording/comments/q5/",
     content: reddit({
       id: "q5",
@@ -79,7 +80,7 @@ export async function seedGridCovers(page: Page) {
       author: "roomtech",
       text: "",
       total: 2,
-      comments: [comment, { id: "c2", author: "mixtech", body: QUOTE_COMMENT, score: 9 }],
+      comments: [FIRST_COMMENT, { id: "c2", author: "mixtech", body: QUOTE_COMMENT, score: 9 }],
     }),
     digest: {
       title,
@@ -87,9 +88,18 @@ export async function seedGridCovers(page: Page) {
       tags: ["recording", "audio"],
       summary: SUMMARY,
       keyPoints: [COMMENT],
-      keptComments: [comment.id, "c2"],
+      keptComments,
     },
-  });
+  };
+}
+
+export async function keepFirstComment(page: Page) {
+  const updated = await page.request.post("/api/items", { data: recordingThread(["c1"]) });
+  expect(updated.status()).toBe(200);
+}
+
+export async function seedGridCovers(page: Page) {
+  const id = await savedItem(page.request, recordingThread(["c1", "c2"]));
   await savedItem(page.request, {
     url: "https://www.reddit.com/r/recording/comments/q6/",
     content: reddit({
@@ -99,7 +109,7 @@ export async function seedGridCovers(page: Page) {
       author: "roomtech",
       text: "",
       total: 1,
-      comments: [comment],
+      comments: [FIRST_COMMENT],
     }),
   });
   const now = Date.now();
