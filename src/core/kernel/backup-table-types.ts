@@ -11,6 +11,7 @@ export interface BackupTable {
   readonly scope: BackupScope;
   readonly columns: ReadonlyArray<string>;
   readonly leftOut: ReadonlyArray<string>;
+  readonly optional?: ReadonlyArray<string>;
   readonly singleton?: Singleton;
   readonly mustBeEmpty?: true;
   readonly rewrites?: Readonly<Record<string, Rewrite>>;

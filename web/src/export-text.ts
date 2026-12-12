@@ -30,6 +30,12 @@ const PROGRESS = { one: "1 file, {size} so far", many: "{count} files, {size} so
 
 const READY_DETAIL = { one: "1 file, {size}", many: "{count} files, {size}" } as const;
 
+const OPEN_ONE =
+  "1 item had unfinished work when it was exported. After a restore it shows Try again. The restore starts no work.";
+
+const OPEN_MANY =
+  "{count} items had unfinished work when they were exported. After a restore each shows Try again. The restore starts no work.";
+
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
@@ -71,6 +77,10 @@ export function progressLabel(entries: number, bytes: number): string {
 
 export function readyDetailLabel(entries: number, bytes: number): string {
   return sizedLabel(READY_DETAIL, entries, bytes);
+}
+
+export function openItemsLabel(count: number): string | null {
+  return count === 0 ? null : plural(count, OPEN_ONE, OPEN_MANY);
 }
 
 export function failureLabel(failure: ShownExportFailure): string {

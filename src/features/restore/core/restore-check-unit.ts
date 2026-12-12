@@ -85,7 +85,7 @@ export async function checkUnit(
       return steppedUnit(db, run, { cursor: JSON.stringify(next) });
     }
 
-    rowsMatch(env, next.rows);
+    rowsMatch(env, next);
 
     return steppedUnit(db, run, entering("tables"));
   } catch (error) {

@@ -9,7 +9,7 @@ import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.t
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
-import { cellOf } from "./restore-cells.ts";
+import { cellOf, isAbsent, optionalCellOf } from "./restore-cells.ts";
 import { isRestorableFile, isRestorableImageRoute } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
@@ -24,6 +24,7 @@ export interface TableSpec {
   readonly name: string;
   readonly table: SQLiteTable;
   readonly columns: ReadonlyArray<ColumnSpec>;
+  readonly optional: ReadonlyArray<ColumnSpec>;
   readonly defaults: Readonly<Record<string, LeftOutColumnDefault>>;
   readonly rewrites: Readonly<Record<string, Rewrite>>;
   readonly parents: ReadonlyArray<
@@ -112,6 +113,10 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
     name,
     table,
     columns: listed,
+    optional: (exported.optional ?? []).map((column) => ({
+      name: column,
+      cell: optionalCellOf(name, column),
+    })),
     defaults: defaultsOf(name, columns, exported.columns),
     rewrites: exported.rewrites ?? {},
     parents: foreignKeys.map((key) => {
@@ -207,7 +212,7 @@ function isOfAnotherBuild(
 }
 
 function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
-  const held = new Set(spec.columns.map(({ name }) => name));
+  const held = new Set([...spec.columns, ...spec.optional].map(({ name }) => name));
 
   if (
     Object.keys(row).some(
@@ -269,6 +274,9 @@ export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): Line
   if (verdict !== "valid") return verdict;
 
   return spec.columns.every(({ name, cell }) => cell.safeParse(row[name] ?? null).success) &&
+    spec.optional.every(
+      ({ name, cell }) => cell.safeParse(row[name]).success || isAbsent(row[name]),
+    ) &&
     (spec.name !== "items" || validItem(row)) &&
     validFileReference(spec.name, row)
     ? "valid"

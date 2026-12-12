@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
+import { OpenWorkSchema } from "./restore-open-work.ts";
 import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -67,6 +68,8 @@ export const RESTORE_INDEX_ITEMS = 8;
 export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 
 export const QUEUED_DIGESTS = "queued-digests";
+
+export { OPEN_RECORDED, OPEN_UNRECORDED } from "./restore-open-work.ts";
 
 export const RESTORED_FILES = "files";
 
@@ -180,12 +183,13 @@ export const CheckCursorSchema = z
     line: WholeCount,
     crc: WholeCount,
     rows: CountsSchema,
+    open: WholeCount.default(0),
   })
   .readonly();
 
 export type CheckCursor = z.infer<typeof CheckCursorSchema>;
 
-const START_CHECK: CheckCursor = { entry: 0, offset: 0, line: 0, crc: 0, rows: {} };
+const START_CHECK: CheckCursor = { entry: 0, offset: 0, line: 0, crc: 0, rows: {}, open: 0 };
 
 const PHASE_STARTS = {
   check: START_CHECK,
@@ -223,6 +227,7 @@ export const RUN_COUNTS = {
   ]),
   keptHighlights: WholeCount,
   queuedDigests: WholeCount,
+  unfinished: OpenWorkSchema,
 };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [

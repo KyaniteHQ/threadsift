@@ -7,6 +7,8 @@ import {
   MISSING_FILES,
   MISSING_TOPIC_LINKS,
   missingTopicTally,
+  OPEN_RECORDED,
+  OPEN_UNRECORDED,
   QUEUED_DIGESTS,
   RESTORED_FILES,
   CopyPhaseSchema,
@@ -96,6 +98,8 @@ export async function holdsEveryPart(
 function countsOf(run: Readonly<RestoreRow>) {
   const {
     [QUEUED_DIGESTS]: queuedDigests = 0,
+    [OPEN_RECORDED]: recorded,
+    [OPEN_UNRECORDED]: unrecorded = 0,
     [RESTORED_FILES]: files = 0,
     [missingTopicTally("items")]: items = 0,
     [missingTopicTally("log_entries")]: logEntries = 0,
@@ -116,6 +120,10 @@ function countsOf(run: Readonly<RestoreRow>) {
     missingFiles,
     keptHighlights,
     queuedDigests,
+    unfinished:
+      recorded === undefined
+        ? ({ kind: "unrecorded", items: unrecorded } as const)
+        : ({ kind: "recorded", items: recorded } as const),
     topicRows:
       unclassified === 0
         ? ({ kind: "counted", items, logEntries } as const)

@@ -25,6 +25,8 @@ const PHASE_WORK = {
 
 const COUNT_MEANING = {
   queuedDigests: "the Digest jobs queued when the restore finished",
+  unfinished:
+    "`recorded` when the zip names each item that had an open job when the export read it, with `items` their number, each restored with Try again, or `unrecorded` when the zip only counts them, with `items` that count. The restore starts no fetch and no Provider call",
   restored: "the rows restored, for each table",
   dropped:
     "the rows left out, for each table, because a row had no parent row in the zip or repeated the key of an earlier row",

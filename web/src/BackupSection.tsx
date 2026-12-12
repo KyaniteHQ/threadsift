@@ -1,7 +1,13 @@
 import type { ExportStatus } from "../../src/core/contract/export-contract.ts";
 import { BackupFailure, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
-import { EXPORT_TEXT, failureLabel, progressLabel, readyDetailLabel } from "./export-text.ts";
+import {
+  EXPORT_TEXT,
+  failureLabel,
+  openItemsLabel,
+  progressLabel,
+  readyDetailLabel,
+} from "./export-text.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
 import { BACKUP_ID } from "./routing.ts";
@@ -35,8 +41,22 @@ function detailOf(view: ExportStatus): string | null {
   }
 }
 
+function openOf(view: ExportStatus): string | null {
+  switch (view.state) {
+    case "none":
+    case "failed":
+      return null;
+    case "running":
+    case "ready":
+      return openItemsLabel(view.openItems);
+    default:
+      return view satisfies never;
+  }
+}
+
 function State({ view }: Readonly<{ view: ExportStatus }>) {
   const detail = detailOf(view);
+  const open = openOf(view);
 
   return (
     <>
@@ -46,6 +66,7 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
         text={STATUS_TEXT[view.state]}
       />
       {detail === null ? null : <p className="ai-meta">{detail}</p>}
+      {open === null ? null : <p className="ai-meta">{open}</p>}
       <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>
   );

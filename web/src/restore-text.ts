@@ -84,6 +84,21 @@ const MISSING_FILES_ONE =
 const MISSING_FILES_MANY =
   "{count} files were missing from the zip. The reader links missing images to their original web addresses. Items missing their post text file have no post text.";
 
+const RECORDED_ONE =
+  "1 item had unfinished work when the zip was made. It came back with Try again. Nothing was fetched and no Provider was called.";
+
+const RECORDED_MANY =
+  "{count} items had unfinished work when the zip was made. Each came back with Try again. Nothing was fetched and no Provider was called.";
+
+const UNRECORDED_ONE =
+  "The zip counts 1 item with unfinished work but doesn’t say which item or which work. If you know which link needs another read, paste it again.";
+
+const UNRECORDED_MANY =
+  "The zip counts {count} items with unfinished work but doesn’t say which items or which work. If you know which links need another read, paste them again.";
+
+const UNRECORDED_NONE =
+  "The zip doesn’t say whether any item had unfinished work. If you know which link needs another read, paste it again.";
+
 const REFUSAL_TEXT = {
   "incomplete-upload":
     "Not every part of the zip arrived. Nothing was restored. Choose the same zip to upload it again.",
@@ -214,6 +229,15 @@ const QUEUED_MANY = "{count} digests queued";
 
 export function queuedDigestsLabel(count: number): string {
   return plural(count, QUEUED_ONE, QUEUED_MANY);
+}
+
+export function openItemsLabel({
+  kind,
+  items,
+}: Readonly<Extract<RestoreStatus, { state: "done" }>["unfinished"]>): string | null {
+  if (kind === "recorded") return items === 0 ? null : plural(items, RECORDED_ONE, RECORDED_MANY);
+
+  return items === 0 ? UNRECORDED_NONE : plural(items, UNRECORDED_ONE, UNRECORDED_MANY);
 }
 
 export function droppedLabel(dropped: number): string {
