@@ -52,7 +52,7 @@ The front matter has no `title` key, and `JSON.stringify` writes every front mat
 ### Items that change during the export
 
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.
-- An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
+- An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. This is accepted.
 - If the Today page replaces an older Item that was deleted or became Link-only while an Export runs, two Items in the zip can hold the same `resurfaced_on`. A Restore keeps both dates. Of the Items with that date and fetched content, the Today page shows the one with the highest id. This is accepted; a unique index would make the Restore drop a whole Item.
 - An Export takes several reads of the live database. Each page of `items` and its open jobs come from one SQL statement, so a refresh that finishes between pages cannot separate an Item from the work it had when read.
 
@@ -145,7 +145,7 @@ In a Node run, `projectText` held about 500 MB of heap per MiB of text and abort
 - Every such write commits through `heldBatch`, because a check before the write can be outrun. A write that is easy to miss is the Import cursor: a batch whose links were all refused adds no Item, so a Restore can start while it runs, and an unguarded cursor write would land in the restored library.
 - Two writes are held although the zip does not bring their record back. A Provider save queues Digest jobs. A save of the Reddit setting would be replaced, because the Restore always writes that setting.
 - A sweep that read the hold as released can still reach its later stages. So `claimingWeek` and `owedDigests` hold the predicate in their own statement.
-- The claim guards the start of a job, not its result. A job claimed before the hold can write its result during the hold. Only the undo of a Cancel meets it, and only a commit after the last undo unit escapes. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
+- The claim guards the start of a job, not its result. A job claimed before the hold can write its result during the hold. Only the undo of a Cancel meets it, and only a commit after the last undo unit escapes. This is accepted.
 
 ### Cancel and resume
 
