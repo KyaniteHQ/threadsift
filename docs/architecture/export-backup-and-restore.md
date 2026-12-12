@@ -10,7 +10,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 
 ### The backup list
 
-- `database_identity` gets a new value when a Restore finishes, so the web app drops the browser entries it kept for the ids of the earlier library.
+- `database_identity` gets a new value when a Restore finishes, so the web app drops the browser entries it kept for the ids of the earlier library. The Restore also sets its `no_older_on` to NULL, so the Today page tries to pick an older Item again on the day of the Restore.
 - A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the thread tables lost the `t1_` prefix of their comment ids still holds `t1_` ids.
 - The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
@@ -53,6 +53,7 @@ The front matter has no `title` key, and `JSON.stringify` writes every front mat
 
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.
 - An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. This is accepted.
+- If the owner deletes the Today page's older Item while an Export runs and the page picks another, two Items of the zip can hold the same `resurfaced_on`. A Restore writes both, and the Today page shows the one with the higher id. This is accepted; a unique index would make the Restore drop a whole Item.
 - The Export reads the live database over minutes, so the zip is not a snapshot. The manifest's `openItems` counts the Items that had an open job when their page was read, because a Restore may see their text and Digest from different moments.
 
 ### One at a time, kept 24 hours

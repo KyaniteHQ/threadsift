@@ -191,7 +191,7 @@ export function tableSpec(name: string): TableSpec | undefined {
 type LineVerdict = "valid" | "unknown-column" | "missing-column" | "format";
 
 const COLUMNS_OF_ANOTHER_BUILD = {
-  missing: new Set([`items.${schema.items.readingProgress.name}`]),
+  missing: new Set([`items.${schema.items.resurfacedOn.name}`]),
   extra: new Set(["items.read_state"]),
 };
 

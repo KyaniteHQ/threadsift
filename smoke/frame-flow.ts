@@ -6,6 +6,7 @@ import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { EMPTY_LIST } from "../web/src/text.ts";
+import { TODAY_PAGE } from "../web/src/today-text.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
 import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
 
@@ -201,7 +202,7 @@ async function everyScreen(page: Page, scene: Scene): Promise<void> {
   const line = await lineOfGrid(page, scene);
 
   await expectEdges(page, [LIBRARY], line, line.content);
-  await expectPages(page, listedPages(page), line);
+  await expectPages(page, [...listedPages(page), fromMasthead(page, TODAY_PAGE.masthead)], line);
   await expectPage(
     page,
     async () => {

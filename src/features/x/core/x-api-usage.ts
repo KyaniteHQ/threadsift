@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { DAY_MS } from "../../../core/contract/time-units.ts";
+import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
@@ -32,7 +32,7 @@ function postsOn(text: string, day: string): number | null {
 }
 
 export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Promise<void> {
-  const today = Math.floor(now / DAY_MS) * DAY_MS;
+  const today = startOfUtcDay(now);
   const claimed = await claimingRun(ports.db, USAGE_TASK, today, DAY_MS, tokenSaved());
 
   if (claimed.length === 0) return;

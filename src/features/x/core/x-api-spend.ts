@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { DAY_MS } from "../../../core/contract/time-units.ts";
+import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -20,7 +20,7 @@ export function utcDayOf(now: number): string {
 }
 
 export function nextUtcDayAt(now: number): number {
-  return (Math.floor(now / DAY_MS) + 1) * DAY_MS;
+  return startOfUtcDay(now) + DAY_MS;
 }
 
 export async function spentOn(db: Database, day: string): Promise<XApiSpend> {

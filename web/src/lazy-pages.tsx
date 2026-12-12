@@ -17,6 +17,7 @@ import {
   LOG_PATH,
   PROPOSALS_PATH,
   SETTINGS_PATH,
+  TODAY_PATH,
   pathOf,
 } from "./routing.ts";
 
@@ -40,6 +41,8 @@ const logPage = once(() => import("./LogPage.tsx").then((m) => m.LogPage));
 
 const proposalsPage = once(() => import("./ProposalsPage.tsx").then((m) => m.ProposalsPage));
 
+const todayPage = once(() => import("./TodayPage.tsx").then((m) => m.TodayPage));
+
 const highlightsPage = once(() => import("./HighlightsPage.tsx").then((m) => m.HighlightsPage));
 
 const indexPage = once(() => import("./IndexPage.tsx").then((m) => m.IndexPage));
@@ -61,6 +64,7 @@ const CHUNKS: ReadonlyArray<
   { names: (path) => path === BOT_SETUP_PATH, load: botSetupPage },
   { names: (path) => path === LOG_PATH, load: logPage },
   { names: (path) => path === PROPOSALS_PATH, load: proposalsPage },
+  { names: (path) => path === TODAY_PATH, load: todayPage },
   { names: (path) => path === HIGHLIGHTS_PATH, load: highlightsPage },
   { names: (path) => path === INDEX_PATH, load: indexPage },
   { names: (path) => topicKeyOf(path) !== null, load: topicPage },
@@ -119,6 +123,8 @@ export const BotSetupPage = page(botSetupPage);
 export const LogPage = page(logPage);
 
 export const ProposalsPage = page(proposalsPage);
+
+export const TodayPage = page(todayPage);
 
 export const HighlightsPage = page(highlightsPage);
 

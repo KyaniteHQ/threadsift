@@ -8,6 +8,7 @@ import {
   LogPage,
   ProposalsPage,
   SettingsPage,
+  TodayPage,
   TopicPage,
 } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
@@ -26,6 +27,7 @@ function placeOf(screen: SignedInState): Place | null {
     case "index":
     case "log":
     case "proposals":
+    case "today":
       return screen.name;
     case "topic":
       return "index";
@@ -59,6 +61,8 @@ function SignedInContent({
       return <LogPage />;
     case "proposals":
       return <ProposalsPage />;
+    case "today":
+      return <TodayPage />;
     case "topic":
       return <TopicPage key={screen.key} topicKey={screen.key} route={route} />;
     case "library":

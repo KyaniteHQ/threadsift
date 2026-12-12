@@ -4,7 +4,7 @@ import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
 import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { DAY_MS } from "../../../core/contract/time-units.ts";
+import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
@@ -16,7 +16,7 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Caller } from "./caller.ts";
 
 function nextUtcMidnight(now: number): number {
-  return (Math.floor(now / DAY_MS) + 1) * DAY_MS;
+  return startOfUtcDay(now) + DAY_MS;
 }
 
 export function retryAfterSeconds({ until }: Readonly<BudgetSpent>, now: number): number {
@@ -48,7 +48,7 @@ export function tokenItemsToday(
   tokenIdOrColumn: number | typeof agentTokens.id,
   now: number,
 ) {
-  const start = Math.floor(now / DAY_MS) * DAY_MS;
+  const start = startOfUtcDay(now);
 
   return db.$count(
     items,

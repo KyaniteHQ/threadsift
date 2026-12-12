@@ -100,10 +100,12 @@ function useLoadMore(
 ) {
   const latest = useLatest(state);
 
-  return useCallback((): void => {
+  return useCallback((): boolean => {
     const current = latest.current;
 
-    if (current.status !== "ready" || current.next === null || current.more === "loading") return;
+    if (current.status !== "ready" || current.next === null || current.more === "loading") {
+      return false;
+    }
 
     const signal = ticket.current();
     setState({ ...current, more: "loading" });
@@ -113,6 +115,8 @@ function useLoadMore(
 
       return read;
     });
+
+    return true;
   }, [key, latest, setState, ticket]);
 }
 
