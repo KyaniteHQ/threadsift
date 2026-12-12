@@ -9,7 +9,7 @@ import { ADDED_READ_LIMIT } from "../../src/core/contract/topic-overview-contrac
 import { filled } from "./filled.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { plural } from "./plural.ts";
-import { NEWEST_FIRST } from "./text.ts";
+import { DEMO_TEXT, NEWEST_FIRST } from "./text.ts";
 
 export const PROPOSALS_PAGE = {
   masthead: "Proposals",
@@ -17,6 +17,7 @@ export const PROPOSALS_PAGE = {
   loading: "Loading proposals…",
   loadFailed: "Couldn’t load proposals.",
   emptyHeading: "No open proposals",
+  demoEmptyLine: DEMO_TEXT.proposals,
   loadMoreFailed: "Couldn’t load more proposals.",
   sort: NEWEST_FIRST,
   head: "Open proposals",

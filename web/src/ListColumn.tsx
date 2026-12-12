@@ -35,9 +35,16 @@ function LibraryList({
   id,
 }: Readonly<{ view: LibraryView; look: Look; openId: number | null; id: string }>) {
   const { library, actions, side, listPane } = view;
+  const current = readFor(library.list, library.query);
 
   return (
-    <main ref={listPane} id={id} className="list" tabIndex={-1}>
+    <main
+      ref={listPane}
+      id={id}
+      className="list"
+      tabIndex={-1}
+      aria-busy={!current && library.list.status !== "failed"}
+    >
       <RetryNotice failed={actions.lookupFailed} text={LOAD_FAILED} action={actions.lookAgain} />
       <RetryNotice
         failed={
@@ -57,7 +64,7 @@ function LibraryList({
         tryAgain={actions.tryAgain}
         clearAll={view.clearAll}
         clearLabel={clearLabelOf(answeredFilters(library.list, library.filters))}
-        clearable={readFor(library.list, library.query)}
+        clearable={current}
         open={side.reader.open}
         readerCard={side.reader.readerCard}
         more={library.more}
