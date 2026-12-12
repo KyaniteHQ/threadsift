@@ -27,32 +27,44 @@ export async function expectTwoLines(text: Locator): Promise<void> {
   expect(lines).toEqual({ visible: 2, clipped: true });
 }
 
+type GridSeed = Awaited<ReturnType<typeof seedGridCovers>>;
+
+const card = (page: Page, id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
+
 export async function checkReadingTime(
   page: Page,
   items: Readonly<{ illustrated: number; unknown: number; rtl: number; thread: number }>,
 ): Promise<void> {
-  const card = (id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
-  const long = card(items.illustrated).locator(".it-byline");
+  const long = card(page, items.illustrated).locator(".it-byline");
   await expect(long.getByText("1 min read", { exact: true })).toBeVisible();
   expect(await long.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
-  const rtl = card(items.rtl).locator(".it-byline");
+  const rtl = card(page, items.rtl).locator(".it-byline");
   await expect(rtl.locator("bdi")).toHaveCSS("direction", "rtl");
   await expect(rtl.getByText("1 min read", { exact: true })).toBeVisible();
-  const unknown = card(items.unknown).locator(".it-byline");
+  const unknown = card(page, items.unknown).locator(".it-byline");
   await expect(unknown.locator(":scope > *")).toHaveCount(1);
   await expect(unknown.locator("time:only-child")).toBeVisible();
-  await expect(card(items.thread).locator(".it-byline")).not.toContainText("min read");
-  await expect(card(items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
-  await expect(card(items.thread).locator(".it-share")).toHaveCSS("--kept", "0.5");
+  await expect(card(page, items.thread).locator(".it-byline")).not.toContainText("min read");
+  await expect(card(page, items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
+  await expect(card(page, items.thread).locator(".it-share")).toHaveCSS("--kept", "0.5");
 }
 
-export async function checkListedDigest(page: Page, showSummary: boolean): Promise<void> {
-  const thread = page
-    .locator("article.it")
-    .filter({ has: page.getByRole("heading", { name: "Recording a quiet ensemble" }) });
-  const pending = page
-    .locator("article.it")
-    .filter({ has: page.getByRole("heading", { name: "At the mixing desk" }) });
+export async function checkListedHeadings(page: Page, seeded: GridSeed): Promise<void> {
+  await expect(
+    card(page, seeded.thread).getByRole("heading", { name: "Recording a quiet ensemble" }),
+  ).toBeVisible();
+  await expect(
+    card(page, seeded.pending).getByRole("heading", { name: "At the mixing desk" }),
+  ).toBeVisible();
+}
+
+export async function checkListedDigest(
+  page: Page,
+  showSummary: boolean,
+  seeded: GridSeed,
+): Promise<void> {
+  const thread = card(page, seeded.thread);
+  const pending = card(page, seeded.pending);
   await expectHighlightLine(thread, page.viewportSize()?.width === 360);
   await expect(pending.locator(".it-highlight")).toHaveCount(0);
   const tags = thread.getByRole("list", { name: "Tags" });
@@ -167,24 +179,24 @@ export async function seedGridCovers(page: Page) {
   return { thread, pending, post, repos };
 }
 
-export async function checkGridCovers(
-  page: Page,
-  { failed, ...seeded }: Readonly<{ failed: number } & Awaited<ReturnType<typeof seedGridCovers>>>,
-): Promise<void> {
+type Covers = Readonly<{
+  pending: { id: number; host: string; pathname: string };
+  thread: number;
+  post: number;
+  repos: Array<{ id: number; title: string; language: string | null; expected: string }>;
+}>;
+
+export async function expectCoverContract(page: Page, seeded: GridSeed): Promise<Covers> {
   const { items } = ItemListResponseSchema.parse(
     await (await page.request.get("/api/items")).json(),
   );
-  const card = (id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
-  await expect(card(failed).locator(".cover-link")).toHaveText("rehearsal-notes.invalid/session");
   const thread = items.find((item) => item.id === seeded.thread);
   const pending = items.find((item) => item.id === seeded.pending);
+  const post = items.find((item) => item.id === seeded.post);
   if (!pending) throw new Error("Missing unpublished thread");
+  if (!thread || !post) throw new Error("Missing thread cover");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
   expect(pending).toMatchObject({ firstKept: null, highlightLine: null, tags: [], summary: null });
-  const link = new URL(pending.normalizedUrl);
-  await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
-  const post = items.find((item) => item.id === seeded.post);
-  if (!thread || !post) throw new Error("Missing thread cover");
   expect(thread.highlightLine).toBe(NEWEST_LINE);
   expect(thread.tags).toEqual(["recording", "audio"]);
   expect(thread.summary).toBe(SUMMARY);
@@ -200,25 +212,46 @@ export async function checkGridCovers(
     }),
   );
   expect(thread.firstKept).toEqual({ author: "ribbontech", text: COMMENT });
-  await expect(card(thread.id).locator(".cover-lines")).toContainText(COMMENT);
   expect(post.excerpt).toContain(STATUS_POST.post.text);
-  await expect(card(post.id).locator(".cover-lines")).toContainText(STATUS_POST.post.text);
   const repos = items.filter((item) => seeded.repos.includes(item.id));
   expect(repos).toHaveLength(2);
-  await Promise.all(
-    repos.map(async (repo) => {
+  const link = new URL(pending.normalizedUrl);
+
+  return {
+    pending: { id: pending.id, host: link.host, pathname: link.pathname },
+    thread: thread.id,
+    post: post.id,
+    repos: repos.map((repo) => {
       const language = repo.title === "room-meter" ? "Rust" : null;
+      const expected = language === null ? "Read " + "🎵".repeat(635) : README;
       expect(repo.language).toBe(language);
       expect(repo.description).toBe(DESCRIPTION);
-      const expected = language === null ? "Read " + "🎵".repeat(635) : README;
       expect(repo.excerpt).toBe(expected);
-      await expect(card(repo.id).locator(".it-src span")).toHaveText(
+
+      return { id: repo.id, title: repo.title ?? "", language, expected };
+    }),
+  };
+}
+
+export async function checkGridCovers(page: Page, failed: number, covers: Covers): Promise<void> {
+  await expect(card(page, failed).locator(".cover-link")).toHaveText(
+    "rehearsal-notes.invalid/session",
+  );
+  await expect(card(page, covers.pending.id).locator(".cover-link p")).toHaveText([
+    covers.pending.host,
+    covers.pending.pathname,
+  ]);
+  await expect(card(page, covers.thread).locator(".cover-lines")).toContainText(COMMENT);
+  await expect(card(page, covers.post).locator(".cover-lines")).toContainText(
+    STATUS_POST.post.text,
+  );
+  await Promise.all(
+    covers.repos.map(async ({ id, title, language, expected }) => {
+      await expect(card(page, id).locator(".it-src span")).toHaveText(
         language === null ? ["GitHub"] : ["GitHub", language],
       );
-      await expect(card(repo.id).locator(".it-byline")).toContainText(
-        `rehearsal-lab/${repo.title ?? ""}`,
-      );
-      await expect(card(repo.id).locator(".cover-lines p")).toHaveText([DESCRIPTION, expected]);
+      await expect(card(page, id).locator(".it-byline")).toContainText(`rehearsal-lab/${title}`);
+      await expect(card(page, id).locator(".cover-lines p")).toHaveText([DESCRIPTION, expected]);
     }),
   );
 }

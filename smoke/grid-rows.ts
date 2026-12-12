@@ -10,6 +10,8 @@ import { sequence } from "../tools/readme-images/sequence.ts";
 import {
   checkGridCovers,
   checkListedDigest,
+  checkListedHeadings,
+  expectCoverContract,
   keepInstanceLook,
   checkReadingTime,
   seedGridCovers,
@@ -137,8 +139,10 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
         await keepGridHighlights(page, thread);
         await keepFirstComment(page);
       }
-      await checkListedDigest(page, false);
+      await checkListedHeadings(page, seeded);
+      await checkListedDigest(page, false, seeded);
     });
+    const covers = await expectCoverContract(page, seeded);
     await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
       const variants = (["compact", "comfortable"] as const).flatMap((density) =>
         (["on", "off"] as const).map((images) => ({ density, images })),
@@ -146,6 +150,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
       await sequence(variants, async ({ density, images }) => {
         const pictures = await loadLayout({ layout: "grid", style, images, density });
         await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
+        await checkListedHeadings(page, seeded);
         const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
         await expect(long).toBeVisible();
         await expect(
@@ -160,7 +165,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
             .getByRole("button", { name: /Try again/u }),
         ).toBeVisible();
         if (images === "on" && style === "library") {
-          await checkGridCovers(page, { ...seeded, failed });
+          await checkGridCovers(page, failed, covers);
           await checkCardPictures(page, { social, avatar, illustrated });
         }
         await page.evaluate(() => document.fonts.ready);
@@ -178,7 +183,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
           if (width === 360 && style === "library" && images === "off") {
             await checkReadingTime(page, reading);
           }
-          await checkListedDigest(page, images === "off");
+          await checkListedDigest(page, images === "off", seeded);
           const { rows, gap, columns } = await measureRowEdges(page, {
             illustrated,
             short,

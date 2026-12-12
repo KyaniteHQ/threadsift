@@ -51,6 +51,7 @@ const SERVERS = {
 
 export default defineConfig({
   testDir: "smoke",
+  globalSetup: "./smoke/owner-key-folder.ts",
   workers: 1,
   expect: { timeout: 20_000 },
   reporter: "list",
