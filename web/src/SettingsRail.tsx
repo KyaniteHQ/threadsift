@@ -2,7 +2,6 @@ import { useCallback, useId, useRef } from "react";
 import type { MouseEvent } from "react";
 
 import { SETTINGS } from "./access-text.ts";
-import { elementById } from "./element-by-id.ts";
 import { Icon } from "./Icon.tsx";
 import { hasModifier } from "./routing.ts";
 import { SETTINGS_LINKS } from "./SettingsSections.tsx";
@@ -14,8 +13,9 @@ const SECTION_IDS = SETTINGS_LINKS.map(({ id }) => id);
 const locateSections = () => locateIds(SECTION_IDS);
 
 function focusHeading(id: string): void {
+  const headingId = `${id}-title`;
   requestAnimationFrame(() => {
-    elementById(`${id}-title`)?.focus({ preventScroll: true });
+    document.getElementById(headingId)?.focus({ preventScroll: true });
   });
 }
 

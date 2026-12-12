@@ -11,13 +11,16 @@ import {
   TodayPage,
   TopicPage,
 } from "./lazy-pages.tsx";
-import { Library } from "./Library.tsx";
+import { useLibrary } from "./library.ts";
+import { LibraryContent } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { LIBRARY_PATH } from "./routing.ts";
 import type { Route } from "./routing.ts";
+import { TITLES } from "./screens.ts";
 import type { SignedInState } from "./screens.ts";
 import { ShellContext } from "./shell-context.ts";
 import type { Place } from "./shell-context.ts";
+import type { LibraryContentProps } from "./use-library-view.ts";
 import type { Look } from "./use-root.ts";
 
 function placeOf(screen: SignedInState): Place | null {
@@ -38,6 +41,15 @@ function placeOf(screen: SignedInState): Place | null {
     default:
       return screen satisfies never;
   }
+}
+
+function Library(props: Omit<LibraryContentProps, "library">) {
+  const library = useLibrary(props.look.settings.sort);
+  return props.look.ready ? (
+    <LibraryContent {...props} library={library} />
+  ) : (
+    <title>{TITLES.library}</title>
+  );
 }
 
 function SignedInContent({
@@ -98,6 +110,7 @@ export function SignedInScreen({
     <ShellContext value={shell}>
       <div className="frame">
         <ModuleBoundary>
+          {name === "library" || name === "topic" ? null : <title>{TITLES[name]}</title>}
           <SignedInContent {...content} />
         </ModuleBoundary>
       </div>

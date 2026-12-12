@@ -149,6 +149,7 @@ async function expectSlashAddresses(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}/`);
   await expect(page).toHaveURL(new RegExp(`/items/${String(id)}/$`, "u"));
   await expect(page).toHaveTitle(`${LONG_TITLE}, Threadsift`);
+  await expect(page.locator("head > title")).toHaveCount(1);
   await expect(page.getByRole("button", { name: DELETE_LABEL, exact: true })).toBeVisible();
 }
 

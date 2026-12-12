@@ -189,6 +189,14 @@ export default defineConfig({
   overrides: [
     ...PRESET_OVERRIDES,
     {
+      files: ["web/src/**"],
+      rules: {
+        "unicorn/prefer-query-selector": ["error", { allowWithVariables: true }],
+        "react-perf/jsx-no-new-object-as-prop": ["error", { nativeAllowList: ["style"] }],
+        "react-perf/jsx-no-new-function-as-prop": ["error", { nativeAllowList: ["onClick"] }],
+      },
+    },
+    {
       files: ["web/src/PasteCard.tsx", "web/src/Tags.tsx"],
       rules: { "jsx-a11y/prefer-tag-over-role": "off" },
     },

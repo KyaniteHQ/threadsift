@@ -16,7 +16,7 @@ import {
 import type { View } from "./session-state.ts";
 import { BOT_SETUP_NAME } from "./text.ts";
 
-const TITLES = {
+export const TITLES = {
   setup: "Set up Threadsift",
   login: "Sign in to Threadsift",
   reset: "Reset owner key, Threadsift",
@@ -119,8 +119,6 @@ export function screenOf(view: View, path: string): ScreenState {
   }
 }
 
-export function titleOf(screen: ScreenState, pageName: string): string {
-  return pageName !== "" && (screen.name === "library" || screen.name === "topic")
-    ? `${pageName}, ${TITLES.library}`
-    : TITLES[screen.name];
+export function titleOf(screen: "library" | "topic", name: string): string {
+  return name === "" ? TITLES[screen] : `${name}, ${TITLES.library}`;
 }

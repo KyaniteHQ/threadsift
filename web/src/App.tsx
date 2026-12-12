@@ -1,12 +1,11 @@
-import { Suspense, useLayoutEffect, useMemo, useState } from "react";
+import { Suspense, useLayoutEffect, useMemo } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import { LIBRARY_PATH, isOwnerOnlyPath, usePath } from "./routing.ts";
 import { Screen } from "./Screen.tsx";
-import { screenOf, titleOf } from "./screens.ts";
+import { isSignedInScreen, screenOf, TITLES } from "./screens.ts";
 import { ShareContext, useShareHandoff } from "./share-handoff.ts";
 import { useArrival } from "./use-arrival.ts";
-import { PageNameContext, useDocumentTitle } from "./use-document-title.ts";
 import { useRoot } from "./use-root.ts";
 import type { Look } from "./use-root.ts";
 import { useSessionView } from "./use-session-view.ts";
@@ -28,8 +27,7 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
     if (view.state === "demo" && isOwnerOnlyPath(path)) replace(LIBRARY_PATH);
   }, [path, replace, view.state]);
   const screen = screenOf(view, path);
-  const [name, setName] = useState("");
-  useDocumentTitle(titleOf(screen, name));
+  const title = useMemo(() => <title>{TITLES[screen.name]}</title>, [screen.name]);
   const arrived = useArrival(screen.name);
   const handoff = useShareHandoff();
 
@@ -41,20 +39,19 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
       data-reader={look.reader}
       data-demo={view.state === "demo" || undefined}
     >
-      <PageNameContext value={setName}>
-        <ShareContext value={handoff}>
-          <Suspense fallback={null}>
-            <Screen
-              screen={screen}
-              look={look}
-              arrived={arrived}
-              session={session}
-              route={route}
-              database={database}
-            />
-          </Suspense>
-        </ShareContext>
-      </PageNameContext>
+      <ShareContext value={handoff}>
+        <Suspense fallback={title}>
+          {isSignedInScreen(screen) ? null : title}
+          <Screen
+            screen={screen}
+            look={look}
+            arrived={arrived}
+            session={session}
+            route={route}
+            database={database}
+          />
+        </Suspense>
+      </ShareContext>
     </div>
   );
 }

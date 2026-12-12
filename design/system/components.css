@@ -226,7 +226,8 @@ a.btn { text-decoration: none; }
 .fl-group-h:hover { background: var(--surface-2); }
 .fl-group-h:active { background: var(--press); }
 .fl-group-h .ic { color: var(--muted); }
-.fl-group-h[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.fl-group-h::-webkit-details-marker { display: none; }
+details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 @media (prefers-reduced-motion: no-preference) { .fl-group-h .ic { transition: transform var(--dur-fade); } }
 .fl-rows { display: flex; flex-direction: column; gap: 1px; }
 .fl-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); width: 100%; min-height: var(--row-h); padding: 0 var(--s3); border: 0; border-radius: var(--r2); background: transparent; color: var(--text); cursor: pointer; text-align: start; font-size: var(--t-meta); }

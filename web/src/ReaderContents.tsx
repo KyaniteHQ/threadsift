@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import type { RefObject } from "react";
 
-import { elementById } from "./element-by-id.ts";
 import { focusHeir } from "./focus-heir.ts";
 import { scrollInto } from "./jump-to-comments.ts";
 import { postHeadingElements } from "./post-headings.ts";
@@ -21,10 +20,12 @@ function elementsOf(
   entries: ReadonlyArray<ContentsEntry>,
   ids: SectionIds,
 ): ReadonlyArray<HTMLElement | null> {
-  const headings = postHeadingElements(elementById(ids.post));
+  const headings = postHeadingElements(document.getElementById(ids.post));
 
   return entries.map((entry) =>
-    entry.kind === "heading" ? (headings[entry.index] ?? null) : elementById(ids[entry.section]),
+    entry.kind === "heading"
+      ? (headings[entry.index] ?? null)
+      : document.getElementById(ids[entry.section]),
   );
 }
 

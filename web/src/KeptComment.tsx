@@ -6,7 +6,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { useCommentFold } from "./comment-fold.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
-import { PostTextView } from "./post-text-module.ts";
+import { PostTextView } from "./post-text-module.tsx";
 import { OP_LABEL, SHOW_FULL_COMMENT, SHOW_LESS, scoreLabel } from "./reader-text.ts";
 import { XPostByline } from "./XPostByline.tsx";
 
