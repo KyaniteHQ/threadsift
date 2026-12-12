@@ -34,7 +34,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     throw new Error(`Export ${String(id)} is ready with no end time`);
   }
 
-  const { openItems, list } = tallyOf(run);
+  const { openItems, pendingDigests, list } = tallyOf(run);
 
   return {
     state: "ready",
@@ -46,6 +46,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     parts: run.parts,
     openItems,
     recordsOpenWork: list === STREAM_LIST,
+    pendingDigests,
     zipBytes: zipSize(run),
   };
 }

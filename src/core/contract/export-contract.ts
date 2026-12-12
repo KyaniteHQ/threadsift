@@ -63,6 +63,7 @@ const ExportTallySchema = z
       .record(z.string(), z.object({ files: WholeCount, rows: WholeCount }).readonly())
       .readonly(),
     openItems: WholeCount,
+    pendingDigests: z.boolean().default(false),
     generations: z.array(WholeCount).readonly(),
     list: z.string(),
     partial: PartialItemSchema.nullable().default(null),
@@ -84,6 +85,7 @@ export function resumableTally({ tally }: Readonly<{ tally: string }>): ExportTa
 export const NO_TALLY: ExportTally = {
   tables: {},
   openItems: 0,
+  pendingDigests: false,
   generations: [],
   list: "",
   partial: null,
@@ -109,6 +111,7 @@ const ReadyExportSchema = z.object({
   parts: WholeCount,
   openItems: WholeCount,
   recordsOpenWork: z.boolean(),
+  pendingDigests: z.boolean(),
   zipBytes: WholeCount,
 });
 

@@ -49,7 +49,10 @@ function openOf(view: ExportStatus): string | null {
     case "running":
       return openItemsLabel(view.openItems, true);
     case "ready":
-      return openItemsLabel(view.openItems, view.recordsOpenWork);
+      return (
+        openItemsLabel(view.openItems, view.recordsOpenWork) ??
+        (view.pendingDigests ? EXPORT_TEXT.pendingDigest : null)
+      );
     default:
       return view satisfies never;
   }

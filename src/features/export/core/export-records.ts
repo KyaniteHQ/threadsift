@@ -3,9 +3,14 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
-import { OPEN_WORK_FIELD, openOperationsCell } from "../../../core/contract/open-work.ts";
+import {
+  OPEN_WORK_FIELD,
+  PENDING_DIGEST_FIELD,
+  openOperationsCell,
+} from "../../../core/contract/open-work.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
 
 export type RecordRow = Readonly<Record<string, string | number | null>>;
@@ -46,6 +51,8 @@ function optionalSelect(table: string): SQL {
 }
 
 const OpenWorkCell = z.string().transform(openOperationsCell);
+
+const PendingDigestCell = z.string().refine((stored) => unreadableDigestIn(stored) === null);
 
 const CellSchema = z.union([z.string(), z.number(), z.null()]);
 
@@ -104,6 +111,7 @@ function sizeOf(columns: ReadonlyArray<string>): SQL {
 interface TablePage {
   readonly rows: ReadonlyArray<RecordRow>;
   readonly openItems: number;
+  readonly pendingDigests: boolean;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
   readonly last: number;
   readonly done: boolean;
@@ -130,8 +138,12 @@ function recordOf(
       if (name === ROW || name === COUNT) return [];
       if (!optional.includes(name)) return [[name, cell]];
       if (cell === null) return [];
+      if (name === OPEN_WORK_FIELD) return [[name, OpenWorkCell.parse(cell)]];
+      if (name === PENDING_DIGEST_FIELD) {
+        return PendingDigestCell.safeParse(cell).success ? [[name, cell]] : [];
+      }
 
-      return [[name, name === OPEN_WORK_FIELD ? OpenWorkCell.parse(cell) : cell]];
+      return [[name, cell]];
     }),
   );
 }
@@ -173,13 +185,15 @@ export async function tablePage(
   const found = records.map(({ row }) => PageRowSchema.parse(row));
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
+  const rows = found.map((row) => recordOf(row, optional));
 
   return {
     carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
     openItems: found.filter(
       (row) => row[OPEN_WORK_FIELD] !== undefined && row[OPEN_WORK_FIELD] !== null,
     ).length,
-    rows: found.map((row) => recordOf(row, optional)),
+    pendingDigests: rows.some((row) => PENDING_DIGEST_FIELD in row),
+    rows,
     last: last.success ? last.data : after,
     done: !read.success || (read.data < limit && read.data === found.length),
   };
