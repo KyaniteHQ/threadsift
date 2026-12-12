@@ -1,6 +1,8 @@
 inputs:
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
+  nodepkgs:
+    url: github:NixOS/nixpkgs/nixos-unstable-small
   git-hooks:
     url: github:cachix/git-hooks.nix
     inputs:
