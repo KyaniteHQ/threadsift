@@ -77,6 +77,8 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
   await expect(page).toHaveURL(topic.address);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: topic.name })).toBeVisible();
+  await expect(page).toHaveTitle(`${topic.name}, Threadsift`);
+  await expect(page.locator("head > title")).toHaveCount(1);
   await expect(page.locator(".rl-row")).toContainText(topic.itemTitle);
   await expect(page.locator(".rl-sum")).toContainText(topic.summary.split("\n").at(-1) ?? "");
   await expect(page.getByText(TOPIC_PAGE.noProvider)).toBeVisible();
@@ -90,6 +92,11 @@ export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<voi
       .getByRole("group", { name: FILTER_GROUPS.topic })
       .getByRole("button", { name: topic.name })
       .click();
+    const summary = page.locator("summary").filter({ hasText: FILTER_GROUPS.topic });
+    await summary.press("Space");
+    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic })).toBeHidden();
     await expectTarget(page.getByRole("link", { name: TOPIC_PAGE.openPage, exact: true }));
+    await summary.press("Enter");
+    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic })).toBeVisible();
   });
 }

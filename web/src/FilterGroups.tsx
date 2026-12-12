@@ -1,5 +1,5 @@
-import { useCallback, useId } from "react";
-import type { ChangeEvent } from "react";
+import { useCallback, useId, useState } from "react";
+import type { ChangeEvent, SyntheticEvent } from "react";
 
 import type { CountedName } from "../../src/core/contract/filter-counts-contract.ts";
 import { filled } from "./filled.ts";
@@ -155,23 +155,22 @@ function MoreRows({
   );
 }
 
+interface RowProps {
+  readonly facet: "topic" | "tag";
+  readonly rows: ReadonlyArray<CountedName>;
+  readonly chosen: string | null;
+  readonly searching: boolean;
+  readonly pick: (key: string | null) => void;
+}
+
 function Rows({
   facet,
   rows,
   chosen,
   searching,
   pick,
-  id,
   heading,
-}: Readonly<{
-  facet: "topic" | "tag";
-  rows: ReadonlyArray<CountedName>;
-  chosen: string | null;
-  searching: boolean;
-  pick: (key: string | null) => void;
-  id: string;
-  heading: string;
-}>) {
+}: Readonly<RowProps & { heading: string }>) {
   const [all, toggleAll] = useToggle(false);
   const visible = visibleRows(rows, chosen, searching);
 
@@ -180,7 +179,7 @@ function Rows({
     : visible.filter((row, index) => index < SHOWN_ROWS || row.key === chosen);
 
   return (
-    <fieldset id={id} className="fl-rows" aria-label={FILTER_GROUPS[facet]}>
+    <fieldset className="fl-rows" aria-label={FILTER_GROUPS[facet]}>
       {rows.length === 0 ? <p className="list-hint">{NO_ROWS[facet]}</p> : null}
       {shown.map((row) => (
         <FilterButton
@@ -201,68 +200,31 @@ function Rows({
   );
 }
 
-export function RowGroup({
-  facet,
-  rows,
-  chosen,
-  searching,
-  startsOpen,
-  pick,
-}: Readonly<{
-  facet: "topic" | "tag";
-  rows: ReadonlyArray<CountedName>;
-  chosen: string | null;
-  searching: boolean;
-  startsOpen: boolean;
-  pick: (key: string | null) => void;
-}>) {
-  const [open, toggle] = useToggle(startsOpen);
-  const listId = useId();
+export function RowGroup({ startsOpen, ...props }: Readonly<RowProps & { startsOpen: boolean }>) {
+  const { facet, chosen } = props;
+  const [open, setOpen] = useState(startsOpen);
+  const sync = useCallback((event: SyntheticEvent<HTMLDetailsElement>) => {
+    setOpen(event.currentTarget.open);
+  }, []);
   const headingId = useId();
 
   return (
     <div className="fl-group">
-      <button
-        type="button"
-        className="fl-group-h"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        onClick={toggle}
-      >
-        <span id={headingId} className="label">
-          {FILTER_GROUPS[facet]}
-        </span>
-        <Icon name="chevron" className="ic ic-s" />
-      </button>
-      {open ? (
-        <Rows
-          facet={facet}
-          rows={rows}
-          chosen={chosen}
-          searching={searching}
-          pick={pick}
-          id={listId}
-          heading={headingId}
-        />
-      ) : null}
+      <details open={startsOpen} onToggle={sync}>
+        <summary className="fl-group-h">
+          <span id={headingId} className="label">
+            {FILTER_GROUPS[facet]}
+          </span>
+          <Icon name="chevron" className="ic ic-s" />
+        </summary>
+        {open ? <Rows {...props} heading={headingId} /> : null}
+      </details>
       {facet === "topic" && chosen !== null ? <TopicPageLink topicKey={chosen} /> : null}
     </div>
   );
 }
 
-export function NamedSelect({
-  facet,
-  rows,
-  chosen,
-  searching,
-  pick,
-}: Readonly<{
-  facet: "topic" | "tag";
-  rows: ReadonlyArray<CountedName>;
-  chosen: string | null;
-  searching: boolean;
-  pick: (key: string | null) => void;
-}>) {
+export function NamedSelect({ facet, rows, chosen, searching, pick }: Readonly<RowProps>) {
   const id = useId();
 
   const change = useCallback(

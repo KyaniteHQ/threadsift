@@ -3,7 +3,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { statusIdOf } from "../../src/core/contract/links.ts";
 import { SECTION_TITLES } from "../../src/core/contract/reader-text.ts";
 import { POST_KEY } from "./highlight-target.ts";
-import { PostTextView } from "./post-text-module.ts";
+import { PostTextView } from "./post-text-module.tsx";
 import type { ReportHeadings } from "./side-column.ts";
 import { XPostByline } from "./XPostByline.tsx";
 

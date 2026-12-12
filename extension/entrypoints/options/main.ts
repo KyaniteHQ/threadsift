@@ -4,7 +4,7 @@ import { onPermissionsChanged } from "../../lib/access.ts";
 import { loadFill, turnFill } from "../../lib/fill-setting.ts";
 import type { FillState } from "../../lib/fill-setting.ts";
 import { deferWhileWorking, newestRequest } from "../../lib/newest-request.ts";
-import { applyLook, button, element, say } from "../../lib/page-look.ts";
+import { button, element, say } from "../../lib/page-look.ts";
 import { FILL_KEY } from "../../lib/stored-keys.ts";
 import { TEXT } from "../../lib/text.ts";
 import { redditSection, refreshReddit, refreshRedditUnlessPressing } from "./reddit-section.ts";
@@ -120,8 +120,6 @@ const fillSection = element(
   fillStatus,
   fillNote,
 );
-
-applyLook();
 
 renderFill(fill);
 

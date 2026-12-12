@@ -5,16 +5,16 @@ import type { Page } from "@playwright/test";
 import { expectTwoLines } from "./grid-covers.ts";
 
 export const VIEWPORTS = [
-  { width: 360, compact: 1, comfortable: 1, bands: "phone narrow medium wide full" },
-  { width: 479, compact: 1, comfortable: 1, bands: "phone narrow medium wide full" },
-  { width: 480, compact: 2, comfortable: 2, bands: "narrow medium wide full" },
-  { width: 600, compact: 2, comfortable: 2, bands: "narrow medium wide full" },
-  { width: 759, compact: 2, comfortable: 2, bands: "narrow medium wide full" },
-  { width: 760, compact: 3, comfortable: 2, bands: "medium wide full" },
-  { width: 1080, compact: 3, comfortable: 2, bands: "wide full" },
-  { width: 1439, compact: 3, comfortable: 2, bands: "wide full" },
-  { width: 1440, compact: 4, comfortable: 3, bands: "full" },
-  { width: 1680, compact: 4, comfortable: 3, bands: "full" },
+  { width: 360, compact: 1, comfortable: 1 },
+  { width: 479, compact: 1, comfortable: 1 },
+  { width: 480, compact: 2, comfortable: 2 },
+  { width: 600, compact: 2, comfortable: 2 },
+  { width: 759, compact: 2, comfortable: 2 },
+  { width: 760, compact: 3, comfortable: 2 },
+  { width: 1080, compact: 3, comfortable: 2 },
+  { width: 1439, compact: 3, comfortable: 2 },
+  { width: 1440, compact: 4, comfortable: 3 },
+  { width: 1680, compact: 4, comfortable: 3 },
 ];
 
 export async function measureRowEdges(

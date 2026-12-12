@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { exceedsFold } from "./fold.ts";
@@ -46,9 +46,9 @@ export function CodeBlock({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }
     .join("")
     .split("\n").length;
 
-  const toggle = useCallback(() => {
+  function toggle(): void {
     setOpen((now) => !now);
-  }, [setOpen]);
+  }
 
   return (
     <div ref={box} className={foldable && !open ? "code folded" : "code"}>

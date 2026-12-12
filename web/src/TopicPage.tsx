@@ -3,11 +3,11 @@ import { Skeleton } from "./ListBody.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import type { Route } from "./routing.ts";
+import { titleOf } from "./screens.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 import { TopicItemsSection } from "./TopicItemsSection.tsx";
 import { TopicMissing } from "./TopicMissing.tsx";
 import { TopicOverview } from "./TopicOverview.tsx";
-import { usePageName } from "./use-document-title.ts";
 import { useTopicPage } from "./use-topic-page.ts";
 import type { TopicState } from "./use-topic-page.ts";
 
@@ -60,18 +60,25 @@ export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; rout
     route.replace,
   );
   const name = state.status === "ready" ? state.topic.name : "";
-  usePageName(name);
 
   return (
-    <PageFrame title={name} ready={state.status !== "loading"} backToIndex>
-      <main className="pg-col rl-col" aria-busy={state.status === "loading"}>
-        <RetryNotice
-          failed={state.status === "failed"}
-          text={TOPIC_PAGE.loadFailed}
-          action={retry}
-        />
-        <Body state={state} loadMore={loadMore} write={writeOverview} writeRefused={writeRefused} />
-      </main>
-    </PageFrame>
+    <>
+      <title>{titleOf("topic", name)}</title>
+      <PageFrame title={name} ready={state.status !== "loading"} backToIndex>
+        <main className="pg-col rl-col" aria-busy={state.status === "loading"}>
+          <RetryNotice
+            failed={state.status === "failed"}
+            text={TOPIC_PAGE.loadFailed}
+            action={retry}
+          />
+          <Body
+            state={state}
+            loadMore={loadMore}
+            write={writeOverview}
+            writeRefused={writeRefused}
+          />
+        </main>
+      </PageFrame>
+    </>
   );
 }

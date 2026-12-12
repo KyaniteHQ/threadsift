@@ -16,7 +16,7 @@
    data-width, data-hyphenation, data-justify, data-density, data-accent and
    data-images; and two the app works out: data-reader (pane, page or sheet:
    from the layout, width and Sheet expansion) and data-bp (every width
-   band the app is under: "narrow medium wide full" at 600px). While a List
+   band the app is under: "narrow medium" at 600px). While a List
    pane's handle is dragged, the root also carries data-resizing (rail or
    list). --rail-w and --list-w are the panes' default widths, a clamp that follows
    the window and is registered as a length. In the List layout from
@@ -321,17 +321,39 @@
   --scrim: oklch(0.2 0.01 var(--nh) / 0.42); --tag-l: 0.62;
   --reader-bg: var(--bg);
 }
+[data-theme="dark"], [data-theme="system"] {
+  --dark-x-logo: oklch(1 0 0);
+  --dark-bg: oklch(0.175 var(--nc) var(--nh)); --dark-surface: oklch(0.215 var(--nc) var(--nh)); --dark-surface-2: oklch(0.25 var(--nc) var(--nh));
+  --dark-line: oklch(0.31 var(--nc) var(--nh)); --dark-line-2: oklch(0.40 var(--nc) var(--nh)); --dark-ctl-line: oklch(0.60 var(--nc) var(--nh));
+  --dark-text: oklch(0.94 var(--nc) var(--nh)); --dark-muted: oklch(0.74 var(--nc) var(--nh));
+  --dark-acc-l: 0.75; --dark-acc-c: 0.12; --dark-acc-ink: oklch(0.79 0.11 var(--ah)); --dark-on-acc: oklch(0.19 0.02 var(--ah)); --dark-acc-soft: oklch(0.31 0.05 var(--ah));
+  --dark-ok: oklch(0.78 0.12 150); --dark-warn: oklch(0.78 0.13 50);
+  --dark-shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.3); --dark-shadow-lg: 0 18px 50px oklch(0 0 0 / 0.5);
+  --dark-scrim: oklch(0.05 0 0 / 0.7); --dark-tag-l: 0.72;
+}
 [data-theme="dark"] {
   color-scheme: dark;
-  --x-logo: oklch(1 0 0);
-  --bg: oklch(0.175 var(--nc) var(--nh)); --surface: oklch(0.215 var(--nc) var(--nh)); --surface-2: oklch(0.25 var(--nc) var(--nh));
-  --line: oklch(0.31 var(--nc) var(--nh)); --line-2: oklch(0.40 var(--nc) var(--nh)); --ctl-line: oklch(0.60 var(--nc) var(--nh));
-  --text: oklch(0.94 var(--nc) var(--nh)); --muted: oklch(0.74 var(--nc) var(--nh));
-  --acc-l: 0.75; --acc-c: 0.12; --acc-ink: oklch(0.79 0.11 var(--ah)); --on-acc: oklch(0.19 0.02 var(--ah)); --acc-soft: oklch(0.31 0.05 var(--ah));
-  --ok: oklch(0.78 0.12 150); --warn: oklch(0.78 0.13 50);
-  --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.3); --shadow-lg: 0 18px 50px oklch(0 0 0 / 0.5);
-  --scrim: oklch(0.05 0 0 / 0.7); --tag-l: 0.72;
-  --reader-bg: var(--bg);
+  --x-logo: var(--dark-x-logo);
+  --bg: var(--dark-bg); --surface: var(--dark-surface); --surface-2: var(--dark-surface-2);
+  --line: var(--dark-line); --line-2: var(--dark-line-2); --ctl-line: var(--dark-ctl-line);
+  --text: var(--dark-text); --muted: var(--dark-muted);
+  --acc-l: var(--dark-acc-l); --acc-c: var(--dark-acc-c); --acc-ink: var(--dark-acc-ink); --on-acc: var(--dark-on-acc); --acc-soft: var(--dark-acc-soft);
+  --ok: var(--dark-ok); --warn: var(--dark-warn);
+  --shadow: var(--dark-shadow); --shadow-lg: var(--dark-shadow-lg);
+  --scrim: var(--dark-scrim); --tag-l: var(--dark-tag-l);
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --x-logo: var(--dark-x-logo);
+    --bg: var(--dark-bg); --surface: var(--dark-surface); --surface-2: var(--dark-surface-2);
+    --line: var(--dark-line); --line-2: var(--dark-line-2); --ctl-line: var(--dark-ctl-line);
+    --text: var(--dark-text); --muted: var(--dark-muted);
+    --acc-l: var(--dark-acc-l); --acc-c: var(--dark-acc-c); --acc-ink: var(--dark-acc-ink); --on-acc: var(--dark-on-acc); --acc-soft: var(--dark-acc-soft);
+    --ok: var(--dark-ok); --warn: var(--dark-warn);
+    --shadow: var(--dark-shadow); --shadow-lg: var(--dark-shadow-lg);
+    --scrim: var(--dark-scrim); --tag-l: var(--dark-tag-l);
+  }
 }
 /* Sepia's selected-row tint (--acc-soft) is the accent's light tint mixed 45% into Sepia's
    surface-2, in oklab, so its hue cancels toward the paper: Cobalt and Iris come out a warm
@@ -358,18 +380,19 @@
      phone     480
      narrow    760     (items always open full screen)
      medium   1080
-     wide     1440
-     full       -
    data-bp, not media queries: the app answers to its own width, and a preview can draw the
    phone form inside a wide window. */
 :root {
-  --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px; --bp-wide: 1440px;
+  --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px;
   --display-x: 1;
 }
-.app { --grid-columns: var(--grid-full); }
-.app[data-bp~="wide"] { --grid-columns: var(--grid-wide); }
-.app[data-bp~="narrow"] { --grid-columns: 2; }
-.app[data-bp~="phone"] { --grid-columns: 1; }
+.app[data-layout="grid"] { container: library / inline-size; }
+.items { --grid-columns: var(--grid-full); }
+@container library (width < 1440px) {
+  .items { --grid-columns: var(--grid-wide); }
+}
+.app[data-bp~="narrow"] .items { --grid-columns: 2; }
+.app[data-bp~="phone"] .items { --grid-columns: 1; }
 .app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
 

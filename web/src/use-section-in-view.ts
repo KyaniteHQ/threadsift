@@ -3,7 +3,6 @@ import type { RefObject } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { pixelsOf } from "./css-length.ts";
-import { elementById } from "./element-by-id.ts";
 
 const READING_LINE = 0.2;
 
@@ -29,7 +28,7 @@ export type Locate = () => ReadonlyArray<Located>;
 
 export function locateIds(ids: ReadonlyArray<string>): ReadonlyArray<Located> {
   return ids.flatMap((id) => {
-    const section = elementById(id);
+    const section = document.getElementById(id);
 
     return section === null ? [] : [[id, section] as const];
   });

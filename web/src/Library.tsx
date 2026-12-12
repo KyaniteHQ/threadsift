@@ -2,28 +2,26 @@ import { useMemo } from "react";
 
 import { Announcement } from "./Announcement.tsx";
 import { useReaderChunk } from "./lazy-pages.tsx";
-import { useLibrary } from "./library.ts";
 import { ListColumn, LoadingList } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
+import { TITLES, titleOf } from "./screens.ts";
 import { SkipButton } from "./SkipButton.tsx";
 import { useLibraryView } from "./use-library-view.ts";
 import type { LibraryContentProps } from "./use-library-view.ts";
 
-export function Library(props: Omit<LibraryContentProps, "library">) {
-  const library = useLibrary(props.look.settings.sort);
-  if (props.look.ready) return <LibraryContent {...props} library={library} />;
-
+export function LoadingLibrary() {
   return (
     <>
+      <title>{TITLES.library}</title>
       <Masthead inert />
       <LoadingList />
     </>
   );
 }
 
-function LibraryContent(props: LibraryContentProps) {
+export function LibraryContent(props: LibraryContentProps) {
   const { look, arrived, route } = props;
   const view = useLibraryView(props);
   const { root, counts, openItem, covered, side } = view;
@@ -43,6 +41,7 @@ function LibraryContent(props: LibraryContentProps) {
 
   return (
     <>
+      <title>{titleOf("library", openItem?.digestTitle ?? openItem?.title ?? "")}</title>
       <SkipButton pane={view.listPane} inert={covered} />
       <Masthead inert={covered} hidden={paged} />
       <div ref={root} className={classes.join(" ")}>
