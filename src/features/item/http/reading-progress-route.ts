@@ -33,7 +33,7 @@ const setReadingProgressRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       ItemResponseSchema,
-      "The Item with the reading progress it holds now, from 1 to 100 percent, or null for none. `database` is the Instance's identity from GET /api/session and `revision` is `highlights.revisions.post` of GET /api/items/{id}, the two the Reader measured against. Setting the value an Item already has changes nothing.",
+      "The Item with the reading progress it holds now, from 1 to 100 percent, or null for none. `database` is the Instance's identity from GET /api/session and `revision` is `highlights.revisions.post` of GET /api/items/{id}, the two the Reader measured against. A percent of 100 also marks the Item as read to the end, and a smaller percent or null does not undo that mark. Setting the value an Item already has changes nothing.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
     409: jsonBody(

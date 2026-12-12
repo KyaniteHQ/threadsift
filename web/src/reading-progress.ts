@@ -1,5 +1,13 @@
+function scrollRange(slot: HTMLElement): number {
+  return slot.scrollHeight - slot.clientHeight;
+}
+
+export function fitsOnScreen(slot: HTMLElement): boolean {
+  return slot.clientHeight > 0 && scrollRange(slot) <= 0;
+}
+
 export function scrolledFraction(slot: HTMLElement): number {
-  const range = slot.scrollHeight - slot.clientHeight;
+  const range = scrollRange(slot);
 
   return range > 0 ? Math.min(1, Math.max(0, slot.scrollTop / range)) : 0;
 }

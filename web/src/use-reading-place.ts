@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
+import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
+import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { useDatabase } from "./database-context.ts";
@@ -15,6 +17,7 @@ import {
   watchNavigation,
 } from "./reading-place.ts";
 import type { PlaceOwner } from "./reading-place.ts";
+import { fitsOnScreen } from "./reading-progress.ts";
 import type { DetailState } from "./use-item-detail.ts";
 import { useLatest } from "./use-latest.ts";
 
@@ -99,6 +102,7 @@ interface VisitSaves {
   readonly keep: () => void;
   readonly leave: () => void;
   readonly restore: () => void;
+  readonly readIfFits: () => void;
 }
 
 function visitSaves(
@@ -107,6 +111,7 @@ function visitSaves(
   movement: Movement,
   sink: ProgressSink,
   arriving: boolean,
+  readable: boolean,
 ): VisitSaves {
   let restored = arriving;
   let sent: ReadingProgress | null | undefined;
@@ -141,6 +146,12 @@ function visitSaves(
 
       restored = true;
     },
+    readIfFits: () => {
+      if (!readable || !fitsOnScreen(slot) || sent === READING_PROGRESS_MAX) return;
+
+      sent = READING_PROGRESS_MAX;
+      sink.keep(READING_PROGRESS_MAX);
+    },
   };
 }
 
@@ -149,12 +160,13 @@ function watchVisit(
   owner: PlaceOwner,
   arriving: boolean,
   sink: ProgressSink,
+  readable: boolean,
 ): () => void {
   slot.scrollTop = 0;
 
   const visit = new AbortController();
   const { signal } = visit;
-  const saves = visitSaves(slot, owner, watchOwnerScroll(slot, signal), sink, arriving);
+  const saves = visitSaves(slot, owner, watchOwnerScroll(slot, signal), sink, arriving, readable);
   let timer = 0;
   let deadline = 0;
 
@@ -170,6 +182,10 @@ function watchVisit(
     saves.restore();
   };
 
+  const readIfFits = (): void => {
+    if (!signal.aborted) saves.readIfFits();
+  };
+
   slot.addEventListener("scroll", settle, { passive: true, signal });
   window.addEventListener("pagehide", saves.leave, { signal });
 
@@ -177,6 +193,8 @@ function watchVisit(
     deadline = window.setTimeout(restore, READ_DEADLINE_MS);
     void document.fonts.ready.then(restore);
   }
+
+  void document.fonts.ready.then(readIfFits);
 
   return () => {
     window.clearTimeout(deadline);
@@ -205,6 +223,14 @@ function progressSink(
   };
 }
 
+function holdsText({
+  postText,
+  repository,
+  comments,
+}: Readonly<Pick<ItemDetail, "postText" | "repository" | "comments">>): boolean {
+  return postText !== null || repository !== null || comments.received > 0;
+}
+
 interface Measuring {
   readonly progress: ProgressSender;
   readonly database: string;
@@ -221,6 +247,7 @@ export function useReadingPlace(
   const database = useDatabase();
   const ready = shown.status === "ready";
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
+  const readable = shown.status === "ready" && holdsText(shown.detail);
   const measured = useLatest<Measuring>({ progress, database, revision });
   const sink = useMemo(() => progressSink(itemId, measured), [itemId, measured]);
 
@@ -228,7 +255,7 @@ export function useReadingPlace(
     const element = slot.current;
 
     return ready && element !== null
-      ? watchVisit(element, { database, itemId }, pending(), sink)
+      ? watchVisit(element, { database, itemId }, pending(), sink, readable)
       : undefined;
-  }, [slot, database, itemId, ready, pending, sink]);
+  }, [slot, database, itemId, ready, readable, pending, sink]);
 }

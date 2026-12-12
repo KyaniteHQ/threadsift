@@ -71,6 +71,7 @@ export const items = sqliteTable(
     digestFailure: digestFailureColumn("digest_failure"),
     legacyReadState: text("read_state").notNull().default("unread"),
     readingProgress: readingProgressColumn("reading_progress"),
+    readToEnd: integer("read_to_end", { mode: "boolean" }).notNull().default(false),
     resurfacedOn: resurfacedOnColumn("resurfaced_on"),
     reason: text("reason", { enum: FAILURE_REASONS }),
     fetch: text("fetch_result", { enum: FETCH_RESULTS }),

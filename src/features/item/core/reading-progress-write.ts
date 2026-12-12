@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
+import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import type { ReadingProgressRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
@@ -31,7 +32,10 @@ export async function setReadingProgress(
     heldBatch(db, [
       db
         .update(items)
-        .set({ readingProgress: percent })
+        .set({
+          readingProgress: percent,
+          readToEnd: sql`${items.readToEnd} or ${Number(percent === READING_PROGRESS_MAX)}`,
+        })
         .where(and(itemId, holds, sql`${items.readingProgress} is not ${percent}`)),
       itemRead(db, itemId),
       db

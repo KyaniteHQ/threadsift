@@ -3,7 +3,6 @@ import { and, asc, count, desc, eq, gte, isNull, lt, ne, notExists, or, sql } fr
 import { formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { TodayItem } from "../../../core/contract/today-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -63,11 +62,7 @@ function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | 
 }
 
 function olderOnes(day: number) {
-  return and(
-    lt(items.savedAt, day),
-    STORES_CONTENT,
-    or(isNull(items.readingProgress), lt(items.readingProgress, READING_PROGRESS_MAX)),
-  );
+  return and(lt(items.savedAt, day), STORES_CONTENT, eq(items.readToEnd, false));
 }
 
 function neverShown(db: Database, day: number) {

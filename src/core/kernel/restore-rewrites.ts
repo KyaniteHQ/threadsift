@@ -9,6 +9,11 @@ function unlessAccepting(column: string): Rewrite {
   return (get) => sql`case when ${get("state")} = 'accepting' then null else ${get(column)} end`;
 }
 
+export const ITEM_REWRITES = {
+  read_to_end: (get) =>
+    sql`coalesce(${get("read_to_end")}, coalesce(${get("reading_progress")} = 100, 0))`,
+} satisfies Readonly<Record<string, Rewrite>>;
+
 export const PROPOSAL_REWRITES = {
   state: (get) => sql`case ${get("state")} when 'accepting' then 'open' else ${get("state")} end`,
   cursor: unlessAccepting("cursor"),

@@ -16,6 +16,7 @@ import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { digestReusedWrites } from "../../thread/core/thread-store.ts";
 import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
+import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
 
@@ -73,7 +74,8 @@ function sequenced(
       ...(replaces
         ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
         : []),
-      ...(fields.fetch === "ok" ? STALE.itemChanged(db, where) : []),
+      ...(replaces ? itemTextReplaced(db, where) : []),
+      ...(fields.fetch === "ok" && !replaces ? STALE.itemChanged(db, where) : []),
     ],
     files,
   };

@@ -1,5 +1,5 @@
 import type { BackupTable } from "./backup-table-types.ts";
-import { PROPOSAL_REWRITES } from "./restore-rewrites.ts";
+import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
 
 function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
@@ -27,6 +27,7 @@ export const BACKUP_TABLES = {
       "digest_failure",
       "topic_id",
       "reading_progress",
+      "read_to_end",
       "resurfaced_on",
       "post_text_key",
       "article_words",
@@ -34,6 +35,7 @@ export const BACKUP_TABLES = {
     ],
     leftOut: ["pending_digest", "added_by_token", "digest_failed", "read_state"],
     mustBeEmpty: true,
+    rewrites: ITEM_REWRITES,
     rebuiltInto: ["search_parts"],
   },
   item_aliases: {
