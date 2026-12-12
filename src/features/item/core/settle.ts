@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { FetchResult } from "../../../core/contract/fetch-results.ts";
@@ -6,6 +6,7 @@ import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { IS_FAILED } from "../../../core/kernel/item-status.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
@@ -131,7 +132,15 @@ export function withdrawnFetch(
     .where(eq(items.id, itemId));
 }
 
-export function reopenedFetch(db: Database, where: SQL, pendingDigest: string | null) {
+export const PENDING_DIGEST_OF_FAILED = sql<
+  string | null
+>`case when ${IS_FAILED} then ${items.pendingDigest} end`;
+
+export function reopenedFetch(
+  db: Database,
+  where: SQL,
+  pendingDigest: string | SQL<string | null> | null,
+) {
   return db.update(items).set({ reason: null, pendingDigest }).where(where);
 }
 
