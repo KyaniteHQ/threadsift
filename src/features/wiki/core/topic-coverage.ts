@@ -89,6 +89,6 @@ export function overviewGap(topicId: TopicRef): SQL {
   return sql`${hasUncovered(topicId)} and not ${hasOpenOverview(topicId)}`;
 }
 
-export function coverageGaps(topicId: number): SQL {
+export function coverageGaps(topicId: TopicRef): SQL {
   return sql`(${hasUncovered(topicId)} or exists (${removedItemIds(topicId)}))`;
 }

@@ -277,7 +277,7 @@ Not verified:
 - A comparison of 20 searches and 50 Items with the source. The live proof compared 51 Item documents and 6 images, and no search.
 - A real D1 row near the 2,000,000-byte limit of a bound string ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `RESTORE_BIND_BYTES` keeps a window at 1.9 MB.
 - A Restore whose Kept comments total more than 2,000,000 bytes on real D1 ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `keptBodies` reads the comment bodies apart and `commentPartWrites` chunks them, but no run crossed that size.
-- How the owner resumes a fetch that was open when the Export read the Item. A Restore can queue a Digest only for text it brings back.
+- How the owner resumes a fetch that was open when the Export read the Item.
 
 The Restore checks only the CRC-32 and local header name of the Item note, image and post text entries, not their content.
 

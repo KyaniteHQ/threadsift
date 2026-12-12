@@ -10,7 +10,7 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { items, jobs, topicPages } from "../../../core/kernel/schema.ts";
 import {
   hasBuiltItem,
-  hasUncovered,
+  coverageGaps,
   openOverviewJob,
   overviewOwner,
   removedItemIds,
@@ -35,7 +35,7 @@ export function openingOverview(
 }
 
 export function restoredOverviews(db: Database) {
-  return openingOverview(db, overviewOwner(items.topicId), hasUncovered(items.topicId));
+  return openingOverview(db, overviewOwner(items.topicId), coverageGaps(items.topicId));
 }
 
 export function departingOverview(db: Database, itemId: number, nextTopic: SQL) {
