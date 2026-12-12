@@ -15,6 +15,7 @@ export type ReadingProgress = z.infer<typeof ReadingProgressSchema>;
 
 export const ReadingProgressRequestSchema = z.object({
   percent: ReadingProgressSchema.nullable(),
+  readToEnd: z.literal(true).optional(),
   database: z.string().min(1),
   revision: WholeCount,
 });

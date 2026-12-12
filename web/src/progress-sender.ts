@@ -1,4 +1,5 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
 
 type Request = Readonly<ReadingProgressRequest>;
@@ -20,7 +21,20 @@ export interface ProgressOutcome {
 
 interface Lane {
   writing: AbortController;
+  inFlight: Request;
   latest: Request | null;
+}
+
+function completes({ percent, readToEnd }: Request): boolean {
+  return percent === READING_PROGRESS_MAX || readToEnd === true;
+}
+
+function carrying(earlier: Request | null, next: Request): Request {
+  if (earlier === null || !completes(earlier) || completes(next)) return next;
+
+  return earlier.database === next.database && earlier.revision === next.revision
+    ? { ...next, readToEnd: true }
+    : next;
 }
 
 export const NO_PROGRESS_SENDER: ProgressSender = {
@@ -63,6 +77,7 @@ export function createProgressSender(put: Put, outcome: Readonly<ProgressOutcome
     }
 
     lane.latest = null;
+    lane.inFlight = next;
     lane.writing = new AbortController();
 
     return drain(id, next);
@@ -73,10 +88,10 @@ export function createProgressSender(put: Put, outcome: Readonly<ProgressOutcome
       const lane = lanes.get(id);
 
       if (lane === undefined) {
-        lanes.set(id, { writing: new AbortController(), latest: null });
+        lanes.set(id, { writing: new AbortController(), inFlight: request, latest: null });
         void drain(id, request);
       } else {
-        lane.latest = request;
+        lane.latest = carrying(lane.latest ?? lane.inFlight, request);
       }
     },
     flush: (id, request) => {
@@ -84,9 +99,11 @@ export function createProgressSender(put: Put, outcome: Readonly<ProgressOutcome
 
       lane?.writing.abort();
 
+      const final = lane === undefined ? request : carrying(lane.latest ?? lane.inFlight, request);
+
       if (lane !== undefined) lane.latest = null;
 
-      void delivered(put, outcome, id, request, { keepalive: true, signal: undefined });
+      void delivered(put, outcome, id, final, { keepalive: true, signal: undefined });
     },
     pending: (id) => lanes.has(id),
   };

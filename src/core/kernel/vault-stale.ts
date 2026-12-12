@@ -55,6 +55,17 @@ function linkingItemNotes(db: Database, targets: When) {
   );
 }
 
+function dependentsOfItem(db: Database, itemId: number) {
+  const topic = topicOfItem(itemId);
+
+  return [
+    topicNotes(db, eq(topics.id, topic)),
+    indexNote(db, sql`${topic} is not null`),
+    logMonthNotes(db, eq(logEntries.itemId, itemId)),
+    linkingItemNotes(db, sql`select ${itemId}`),
+  ] as const;
+}
+
 type EveryKind<Kinds extends ReadonlyArray<VaultKind>> = [
   Exclude<VaultKind, Kinds[number]>,
 ] extends [never]
@@ -139,17 +150,10 @@ export const STALE = {
   disagreementAccepted: (db: Database, itemId: number) =>
     [topicNotes(db, sql`${topics.id} = ${topicOfItem(itemId)} and changes() > 0`)] as const,
 
-  itemDeleted(db: Database, itemId: number) {
-    const topic = topicOfItem(itemId);
+  itemDeleted: (db: Database, itemId: number) =>
+    [itemNotes(db, eq(items.id, itemId)), ...dependentsOfItem(db, itemId)] as const,
 
-    return [
-      itemNotes(db, eq(items.id, itemId)),
-      topicNotes(db, eq(topics.id, topic)),
-      indexNote(db, sql`${topic} is not null`),
-      logMonthNotes(db, eq(logEntries.itemId, itemId)),
-      linkingItemNotes(db, sql`select ${itemId}`),
-    ] as const;
-  },
+  itemDependents: dependentsOfItem,
 
   logAppended: (db: Database, at: number) =>
     [

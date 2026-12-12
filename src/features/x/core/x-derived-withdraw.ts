@@ -24,7 +24,7 @@ export function derivedWrites(
   now: number,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    ...STALE.itemDeleted(db, itemId),
+    ...STALE.itemDependents(db, itemId),
     db.delete(logEntries).where(eq(logEntries.itemId, itemId)),
     db
       .delete(searchParts)

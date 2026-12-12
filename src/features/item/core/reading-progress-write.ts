@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 
 import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import type { ReadingProgressRequest } from "../../../core/contract/reading-progress.ts";
@@ -26,6 +26,7 @@ export async function setReadingProgress(
   request: Readonly<ReadingProgressRequest>,
 ): Promise<ReadingProgressWrite> {
   const { percent } = request;
+  const completes = percent === READING_PROGRESS_MAX || request.readToEnd === true;
   const itemId = eq(items.id, id);
   const holds = and(measuredHere(request), percent === null ? sql`1` : STORES_CONTENT);
   const written = await whileOpen(() =>
@@ -34,9 +35,18 @@ export async function setReadingProgress(
         .update(items)
         .set({
           readingProgress: percent,
-          readToEnd: sql`${items.readToEnd} or ${Number(percent === READING_PROGRESS_MAX)}`,
+          readToEnd: sql`${items.readToEnd} or coalesce(${items.readingProgress} = ${READING_PROGRESS_MAX}, 0) or ${Number(completes)}`,
         })
-        .where(and(itemId, holds, sql`${items.readingProgress} is not ${percent}`)),
+        .where(
+          and(
+            itemId,
+            holds,
+            or(
+              sql`${items.readingProgress} is not ${percent}`,
+              completes ? eq(items.readToEnd, false) : undefined,
+            ),
+          ),
+        ),
       itemRead(db, itemId),
       db
         .select({ holds: sql<number>`${holds}`.as("holds") })

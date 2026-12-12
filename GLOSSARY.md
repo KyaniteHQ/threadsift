@@ -171,7 +171,7 @@ How far down the Reader the owner scrolled in an Item, a whole percent from 1 to
 _Avoid_: Read state, Progress bar, Completion
 
 **Read to the end**:
-The fact, kept on the Instance for each Item, that the owner read the Item through. It is set when the Item's Reading progress reaches 100, or when the owner opens the Item in the Reader and it fits on one screen, and scrolling back does not clear it. A refresh that replaces the Item's text, and the Daily check when it removes the Item's X content, clear it together with the Reading progress, so the Item is unread again. The Today page never picks an Item that is read to the end. An Export carries it and a Restore brings it back.
+The fact, kept on the Instance for each Item, that the owner read the Item through. It is set when the Item's Reading progress reaches 100, or when the owner opens the Item in the Reader and it fits on one screen, and scrolling back does not clear it. A refresh that replaces the Item's text (one that finds the same text keeps it), and the Daily check when it removes the Item's X content, clear it together with the Reading progress, so the Item is unread again. The Today page never picks an Item that is read to the end. An Export carries it and a Restore brings it back.
 _Avoid_: Done, Finished, Read state
 
 ### Keeping

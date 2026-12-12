@@ -10,7 +10,7 @@ import { storeMedia } from "../../media/core/store-media.ts";
 import { placePostText } from "../../thread/core/post-text-files.ts";
 import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { digestHoldsThread } from "../../thread/core/thread-read.ts";
+import { threadMatch } from "../../thread/core/thread-read.ts";
 import { publishFetched } from "./item-publish.ts";
 import type { FetchedContent } from "./item-publish.ts";
 import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
@@ -19,6 +19,8 @@ type Fresh = Readonly<{
   postText: string | null;
   thread: Readonly<Pick<StoredThread, "nodes" | "linkedUrl">> | null;
 }>;
+
+const NOT_COMPARED = { unchangedAt: null, sameTextAt: null } as const;
 
 async function storedPostText(ports: JobPorts, itemId: number): Promise<string | null> {
   const [item] = await ports.db
@@ -33,13 +35,29 @@ function stableText(text: string | null, itemId: number): string | null {
   return text === null ? null : withoutImageAttempts(text, itemId);
 }
 
-async function unchangedAt(ports: JobPorts, itemId: number, fresh: Fresh): Promise<number | null> {
-  const [storedText, digestAt] = await Promise.all([
+async function generationOf(db: Database, itemId: number): Promise<number | null> {
+  const [item] = await db
+    .select({ generation: items.generation })
+    .from(items)
+    .where(eq(items.id, itemId));
+
+  return item?.generation ?? null;
+}
+
+async function compared(
+  ports: JobPorts,
+  itemId: number,
+  fresh: Fresh,
+): Promise<Readonly<Pick<FetchedContent, "unchangedAt" | "sameTextAt">>> {
+  const [storedText, thread, generation] = await Promise.all([
     storedPostText(ports, itemId),
-    digestHoldsThread(ports.db, itemId, fresh.thread),
+    threadMatch(ports.db, itemId, fresh.thread),
+    generationOf(ports.db, itemId),
   ]);
 
-  return stableText(storedText, itemId) === stableText(fresh.postText, itemId) ? digestAt : null;
+  const same = thread.same && stableText(storedText, itemId) === stableText(fresh.postText, itemId);
+
+  return { unchangedAt: same ? thread.digestAt : null, sameTextAt: same ? generation : null };
 }
 
 async function settledContent(
@@ -54,12 +72,12 @@ async function settledContent(
   const postText = postTextOf(stored.fetched);
   const content = stored.fetched.status === "ok" ? stored.fetched.found.content : null;
 
-  const [placed, replacedMedia, comparedAt] = await Promise.all([
+  const [placed, replacedMedia, same] = await Promise.all([
     placePostText(ports, job, postText),
     postText === undefined ? [] : mediaKeysOf(ports.db, job.itemId),
     postText === undefined
-      ? null
-      : unchangedAt(ports, job.itemId, {
+      ? NOT_COMPARED
+      : compared(ports, job.itemId, {
           postText,
           thread: content?.kind === "thread" ? content.thread : null,
         }),
@@ -75,7 +93,7 @@ async function settledContent(
       superseded: [...placed.files.superseded, ...replacedMedia],
     },
     suppliedDigest,
-    unchangedAt: comparedAt,
+    ...same,
   };
 }
 
