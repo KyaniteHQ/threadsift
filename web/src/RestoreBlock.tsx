@@ -13,6 +13,7 @@ import {
   interruptedLabel,
   missingFilesLabel,
   missingTopicLabel,
+  openItemsLabel,
   queuedDigestsLabel,
   runningLabel,
   soFarLabel,
@@ -67,6 +68,30 @@ function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }
   return <p className="ai-meta">{text}</p>;
 }
 
+function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "done" }> }>) {
+  const topicNotice = missingTopicLabel(view.topicRows);
+
+  return (
+    <>
+      <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
+      <p className="ai-meta">{queuedDigestsLabel(view.queuedDigests)}</p>
+      {openItemsLabel(view.unfinished).map((line) => (
+        <p className="ai-meta" key={line}>
+          {line}
+        </p>
+      ))}
+      {total(view.dropped) > 0 ? (
+        <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
+      ) : null}
+      {topicNotice === null ? null : <p className="ai-meta">{topicNotice}</p>}
+      {view.missingFiles > 0 ? (
+        <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
+      ) : null}
+      <p className="ai-meta">{RESTORE_TEXT.enterAgain}</p>
+    </>
+  );
+}
+
 function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Progress | null }>) {
   const waitId = view.state === "running" && view.fileWait !== null ? view.id : null;
   const [initialWait, setInitialWait] = useState(waitId);
@@ -89,23 +114,8 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
       );
-    case "done": {
-      const topicNotice = missingTopicLabel(view.topicRows);
-      return (
-        <>
-          <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
-          <p className="ai-meta">{queuedDigestsLabel(view.queuedDigests)}</p>
-          {total(view.dropped) > 0 ? (
-            <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
-          ) : null}
-          {topicNotice === null ? null : <p className="ai-meta">{topicNotice}</p>}
-          {view.missingFiles > 0 ? (
-            <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
-          ) : null}
-          <p className="ai-meta">{RESTORE_TEXT.enterAgain}</p>
-        </>
-      );
-    }
+    case "done":
+      return <DoneDetail view={view} />;
     case "failed":
       return null;
     case "none":

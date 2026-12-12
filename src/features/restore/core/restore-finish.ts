@@ -1,9 +1,12 @@
-import { and, eq, not, notExists, sql } from "drizzle-orm";
+import { and, eq, isNull, not, notExists, sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import {
+  OPEN_AT_EXPORT,
   QUEUED_DIGESTS,
   RESTORE_SEQUENCE_WRITE_LIMIT,
+  UNFINISHED_FETCHES,
+  UNIDENTIFIED_OPEN,
 } from "../../../core/contract/restore-contract.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -13,6 +16,7 @@ import {
   NEW_DATABASE_IDENTITY,
   databaseIdentity,
   hasSubject,
+  items,
   proposals,
   restoreRuns,
 } from "../../../core/kernel/schema.ts";
@@ -97,6 +101,45 @@ function singletonResets(db: Database, manifest: Readonly<Manifest>) {
   });
 }
 
+function unfinishedWrites(db: Database, run: Readonly<RestoreRow>, manifest: Readonly<Manifest>) {
+  const listed = manifest.unfinished ?? [];
+  const open = manifest.openItems ?? 0;
+
+  const fetches = listed
+    .filter(({ operations }) => operations.includes("fetch"))
+    .map(({ item }) => item);
+
+  const marked =
+    fetches.length === 0
+      ? []
+      : [
+          db
+            .update(items)
+            .set({ reason: "gave-up" })
+            .where(
+              and(
+                sql`${items.id} in (select value from json_each(${JSON.stringify(fetches)}))`,
+                isNull(items.fetch),
+                isNull(items.reason),
+              ),
+            ),
+        ];
+
+  return [
+    ...marked,
+    db
+      .update(restoreRuns)
+      .set({
+        restored: tallied("restored", [
+          [UNFINISHED_FETCHES, marked.length === 0 ? 0 : sql`changes()`],
+          [OPEN_AT_EXPORT, open],
+          [UNIDENTIFIED_OPEN, Math.max(0, open - listed.length)],
+        ]),
+      })
+      .where(eq(restoreRuns.id, run.id)),
+  ];
+}
+
 export function finishUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
@@ -117,6 +160,7 @@ export function finishUnit(
       .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })
       .where(eq(restoreRuns.id, run.id)),
     restoredOverviews(db),
+    ...unfinishedWrites(db, run, manifest),
   ];
 
   return endedUnit(

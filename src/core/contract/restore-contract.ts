@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
+import { OpenWorkSchema } from "./restore-open-work.ts";
 import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -67,6 +68,8 @@ export const RESTORE_INDEX_ITEMS = 8;
 export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 
 export const QUEUED_DIGESTS = "queued-digests";
+
+export { OPEN_AT_EXPORT, UNFINISHED_FETCHES, UNIDENTIFIED_OPEN } from "./restore-open-work.ts";
 
 export const RESTORED_FILES = "files";
 
@@ -223,6 +226,7 @@ export const RUN_COUNTS = {
   ]),
   keptHighlights: WholeCount,
   queuedDigests: WholeCount,
+  unfinished: OpenWorkSchema,
 };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [

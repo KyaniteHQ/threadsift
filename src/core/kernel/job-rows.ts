@@ -52,14 +52,22 @@ export function hasOpenJob(kind?: JobKind, itemId: Readonly<SQLWrapper> = sql`${
   return openJobsOfKinds(kind === undefined ? ITEM_JOB_KINDS : [kind], itemId);
 }
 
+function openJobsFrom(selected: SQL, kinds: ReadonlyArray<JobKind>, itemId: Readonly<SQLWrapper>) {
+  return sql`(select ${selected} from ${jobs} as open_jobs where ${openJobs.itemId} = ${itemId} and ${jobOpen(openJobs.state)} and ${openJobs.kind} in (${sql.join(
+    kinds.map((each) => sql`${each}`),
+    sql`, `,
+  )}))`;
+}
+
 export function openJobsOfKinds(
   kinds: ReadonlyArray<JobKind>,
   itemId: Readonly<SQLWrapper> = sql`${items.id}`,
 ) {
-  return sql`(select 1 from ${jobs} as open_jobs where ${openJobs.itemId} = ${itemId} and ${jobOpen(openJobs.state)} and ${openJobs.kind} in (${sql.join(
-    kinds.map((each) => sql`${each}`),
-    sql`, `,
-  )}))`;
+  return openJobsFrom(sql`1`, kinds, itemId);
+}
+
+export function openItemJobKinds(itemId: Readonly<SQLWrapper>) {
+  return openJobsFrom(sql`group_concat(${openJobs.kind})`, ITEM_JOB_KINDS, itemId);
 }
 
 export function holding(job: Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>) {

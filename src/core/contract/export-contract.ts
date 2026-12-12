@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CLAIM_MARGIN_MS } from "./job-contract.ts";
+import { CLAIM_MARGIN_MS, ITEM_JOB_KINDS } from "./job-contract.ts";
 import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -57,12 +57,26 @@ const PartialItemSchema = z
 
 export type PartialItem = z.infer<typeof PartialItemSchema>;
 
+export const UNFINISHED_LISTED = 10_000;
+
+export const UnfinishedItemSchema = z
+  .object({
+    item: z.number().int().positive(),
+    operations: z.array(z.enum(ITEM_JOB_KINDS)).min(1).readonly(),
+  })
+  .readonly();
+
+export type UnfinishedItem = z.infer<typeof UnfinishedItemSchema>;
+
+export const UnfinishedSchema = z.array(UnfinishedItemSchema).max(UNFINISHED_LISTED).readonly();
+
 const ExportTallySchema = z
   .object({
     tables: z
       .record(z.string(), z.object({ files: WholeCount, rows: WholeCount }).readonly())
       .readonly(),
     openItems: WholeCount,
+    unfinished: UnfinishedSchema.default([]),
     generations: z.array(WholeCount).readonly(),
     list: z.string(),
     partial: PartialItemSchema.nullable().default(null),
@@ -84,6 +98,7 @@ export function resumableTally({ tally }: Readonly<{ tally: string }>): ExportTa
 export const NO_TALLY: ExportTally = {
   tables: {},
   openItems: 0,
+  unfinished: [],
   generations: [],
   list: "",
   partial: null,
@@ -96,6 +111,7 @@ const RunningExportSchema = z.object({
   entries: WholeCount,
   dataBytes: WholeCount,
   parts: WholeCount,
+  openItems: WholeCount,
 });
 
 const ReadyExportSchema = z.object({
@@ -106,6 +122,7 @@ const ReadyExportSchema = z.object({
   entries: WholeCount,
   dataBytes: WholeCount,
   parts: WholeCount,
+  openItems: WholeCount,
   zipBytes: WholeCount,
 });
 

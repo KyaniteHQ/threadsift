@@ -1,6 +1,11 @@
 import { and, eq } from "drizzle-orm";
 
-import { isShownFailure } from "../../../core/contract/export-contract.ts";
+import {
+  NO_TALLY,
+  isShownFailure,
+  resumableTally,
+  tallyOf,
+} from "../../../core/contract/export-contract.ts";
 import type { ExportStatus } from "../../../core/contract/export-contract.ts";
 import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -21,6 +26,26 @@ function shown(run: Readonly<ExportRow>): boolean {
   );
 }
 
+function readyStatus(run: Readonly<ExportRow>): ExportStatus {
+  const { id, createdAt } = run;
+
+  if (run.finishedAt === null) {
+    throw new Error(`Export ${String(id)} is ready with no end time`);
+  }
+
+  return {
+    state: "ready",
+    id,
+    createdAt,
+    finishedAt: run.finishedAt,
+    entries: run.entries,
+    dataBytes: run.dataBytes,
+    parts: run.parts,
+    openItems: tallyOf(run).openItems,
+    zipBytes: zipSize(run),
+  };
+}
+
 export async function exportStatus(db: Database): Promise<ExportStatus> {
   const run = await rowWithHighestId(db, exportRuns);
 
@@ -37,23 +62,10 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
         entries: run.entries,
         dataBytes: run.dataBytes,
         parts: run.parts,
+        openItems: (resumableTally(run) ?? NO_TALLY).openItems,
       };
-    case "ready": {
-      if (run.finishedAt === null) {
-        throw new Error(`Export ${String(id)} is ready with no end time`);
-      }
-
-      return {
-        state: "ready",
-        id,
-        createdAt,
-        finishedAt: run.finishedAt,
-        entries: run.entries,
-        dataBytes: run.dataBytes,
-        parts: run.parts,
-        zipBytes: zipSize(run),
-      };
-    }
+    case "ready":
+      return readyStatus(run);
 
     case "failed": {
       if (!isShownFailure(run.failure)) {

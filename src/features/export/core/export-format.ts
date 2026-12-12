@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { UnfinishedSchema } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { BACKUP_TABLES } from "../../../core/kernel/backup-tables.ts";
@@ -27,12 +28,15 @@ export const ManifestSchema = z
       )
       .readonly(),
     sequences: z.record(z.string(), WholeCount).readonly(),
+    openItems: WholeCount.optional(),
+    unfinished: UnfinishedSchema.optional(),
   })
   .readonly();
 
 export type Manifest = z.infer<typeof ManifestSchema>;
 
-type WrittenManifest = Manifest & Readonly<{ exportedAt: string; openItems: number }>;
+type WrittenManifest = Manifest &
+  Readonly<{ exportedAt: string; openItems: number; unfinished: ExportTally["unfinished"] }>;
 
 function exportDay(createdAt: number): string {
   return new Date(createdAt).toISOString().slice(0, 10);
@@ -96,6 +100,7 @@ export async function manifestFile(
         .map(({ name, seq }) => [name, seq] as const),
     ),
     openItems: tally.openItems,
+    unfinished: tally.unfinished,
   };
 
   return {

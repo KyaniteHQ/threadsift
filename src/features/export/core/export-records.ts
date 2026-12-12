@@ -2,10 +2,11 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
+import { ITEM_FILES_STREAM, UnfinishedItemSchema } from "../../../core/contract/export-contract.ts";
+import type { UnfinishedItem } from "../../../core/contract/export-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
+import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
 
 export type RecordRow = Readonly<Record<string, string | number | null>>;
 
@@ -28,6 +29,17 @@ const COUNT = "__count";
 const OWN = "__own";
 
 const RUNNING = "__running";
+
+const OPEN = "__open";
+
+function openWork(table: string) {
+  return table === "items"
+    ? {
+        names: [OPEN],
+        select: sql`, ${openItemJobKinds(sql`${sql.identifier(table)}.${sql.identifier("id")}`)} as ${sql.identifier(OPEN)}`,
+      }
+    : { names: [], select: sql`` };
+}
 
 const CellSchema = z.union([z.string(), z.number(), z.null()]);
 
@@ -81,8 +93,8 @@ function sizeOf(columns: ReadonlyArray<string>): SQL {
 
 interface TablePage {
   readonly rows: ReadonlyArray<RecordRow>;
+  readonly unfinished: ReadonlyArray<UnfinishedItem>;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
-  readonly first: number;
   readonly last: number;
   readonly done: boolean;
 }
@@ -99,26 +111,40 @@ function carriedRows(
   return [...parents.entries()].toSorted(([a], [b]) => a - b).map(([, row]) => row);
 }
 
+function unfinishedOf(row: Readonly<Record<string, string | number | null>>) {
+  const kinds = z.string().safeParse(row[OPEN]);
+
+  return kinds.success
+    ? [
+        UnfinishedItemSchema.parse({
+          item: row["id"],
+          operations: kinds.data.split(",").toSorted(),
+        }),
+      ]
+    : [];
+}
+
 export async function tablePage(
   db: Database,
   table: string,
   { after, limit, budget }: Readonly<{ after: number; limit: number; budget: number }>,
 ): Promise<TablePage> {
   const columns = columnsOf(table);
+  const open = openWork(table);
 
   const carried = carriedBy(table);
   const bytes =
     carried === undefined
       ? sizeOf(columns)
       : sql`${sizeOf(columns)} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
-  const windowed = sql`select ${identifiers(columns)}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
+  const windowed = sql`select ${identifiers([...columns, ...open.names])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${open.select} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
 
   const paged = sql`(${windowed}) as paged`;
   const source =
     carried === undefined
       ? paged
       : sql`${paged} left join ${sql.identifier(carried.table)} on ${sql.identifier(carried.table)}.id = paged.${sql.identifier(carried.column)}`;
-  const rowFields = fieldsOf("paged", [...columns, ROW, COUNT]);
+  const rowFields = fieldsOf("paged", [...columns, ...open.names, ROW, COUNT]);
   const selection =
     carried === undefined
       ? { row: rowFields }
@@ -131,31 +157,18 @@ export async function tablePage(
 
   const records = carried === undefined ? await page : (await db.batch([page]))[0];
   const found = records.map(({ row }) => PageRowSchema.parse(row));
-  const first = z.number().safeParse(found.at(0)?.[ROW]);
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
 
   return {
     carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
+    unfinished: found.flatMap((row) => unfinishedOf(row)),
     rows: found.map((row) =>
-      Object.fromEntries(Object.entries(row).filter(([name]) => name !== ROW && name !== COUNT)),
+      Object.fromEntries(
+        Object.entries(row).filter(([name]) => name !== ROW && name !== COUNT && name !== OPEN),
+      ),
     ),
-    first: first.success ? first.data : after,
     last: last.success ? last.data : after,
     done: !read.success || (read.data < limit && read.data === found.length),
   };
-}
-
-export async function openItemCount(
-  db: Database,
-  { first, last }: Readonly<{ first: number; last: number }>,
-) {
-  const [counted] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(sql`items`)
-    .where(
-      sql`id >= ${first} and id <= ${last} and exists ${hasOpenJob(undefined, sql`items.id`)}`,
-    );
-
-  return counted?.count ?? 0;
 }

@@ -84,6 +84,22 @@ const MISSING_FILES_ONE =
 const MISSING_FILES_MANY =
   "{count} files were missing from the zip. The reader links missing images to their original web addresses. Items missing their post text file have no post text.";
 
+const OPEN_ONE = "1 item had work still open when the zip was made.";
+
+const OPEN_MANY = "{count} items had work still open when the zip was made.";
+
+const UNFINISHED_ONE =
+  "1 item came back with a read that hadn’t finished. It shows Couldn’t read the link with Try again. Nothing was fetched.";
+
+const UNFINISHED_MANY =
+  "{count} items came back with a read that hadn’t finished. Each shows Couldn’t read the link with Try again. Nothing was fetched.";
+
+const UNIDENTIFIED_ONE =
+  "The zip doesn’t say which item had a read that hadn’t finished. Paste the link of an item with no text again to read it.";
+
+const UNIDENTIFIED_MANY =
+  "The zip doesn’t say which {count} items had open work. Paste the link of an item with no text again to read it.";
+
 const REFUSAL_TEXT = {
   "incomplete-upload":
     "Not every part of the zip arrived. Nothing was restored. Choose the same zip to upload it again.",
@@ -214,6 +230,20 @@ const QUEUED_MANY = "{count} digests queued";
 
 export function queuedDigestsLabel(count: number): string {
   return plural(count, QUEUED_ONE, QUEUED_MANY);
+}
+
+export function openItemsLabel({
+  open,
+  fetches,
+  unidentified,
+}: Readonly<Extract<RestoreStatus, { state: "done" }>["unfinished"]>): ReadonlyArray<string> {
+  if (open === 0) return [];
+
+  return [
+    plural(open, OPEN_ONE, OPEN_MANY),
+    ...(fetches === 0 ? [] : [plural(fetches, UNFINISHED_ONE, UNFINISHED_MANY)]),
+    ...(unidentified === 0 ? [] : [plural(unidentified, UNIDENTIFIED_ONE, UNIDENTIFIED_MANY)]),
+  ];
 }
 
 export function droppedLabel(dropped: number): string {
