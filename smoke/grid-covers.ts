@@ -2,14 +2,16 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
 import { NEWEST_LINE, QUOTE_COMMENT, expectHighlightLine } from "./grid-highlights.ts";
-import { STATUS_POST, STATUS_TITLE } from "./reader-items.ts";
-import { runOnDatabase, savedItem } from "./saved-item.ts";
+import { STATUS_POST } from "./reader-items.ts";
+import { ownItem, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const COMMENT = "A folded ribbon microphone needs a clean preamp with enough gain.";
 const FIRST_COMMENT = { id: "c1", author: "ribbontech", body: COMMENT, score: 12 };
 const README = "room-meter measures the room before you choose a microphone position.";
+const REPOSITORY_PREFIX = "https://github.com/rehearsal-lab/";
 const DESCRIPTION = "Tools for recording a rehearsal.";
 
 const SUMMARY =
@@ -68,6 +70,21 @@ export async function checkListedDigest(page: Page, showSummary: boolean): Promi
   }
 }
 
+const STATUS_ITEM = {
+  url: "https://x.com/i/status/3000000000000000052",
+  content: JSON.stringify({
+    ...STATUS_POST,
+    post: { ...STATUS_POST.post, id: "3000000000000000052" },
+  }),
+  digest: {
+    title: "A status post about the recording room",
+    topic: "Recording",
+    tags: ["recording"],
+    summary: "A short post names the question the recording room still has to answer.",
+    keyPoints: ["The post keeps its own text on the card"],
+  },
+};
+
 function recordingThread(keptComments: Array<string>) {
   const title = "Recording a quiet ensemble";
 
@@ -98,9 +115,20 @@ export async function keepFirstComment(page: Page) {
   expect(updated.status()).toBe(200);
 }
 
+export async function keepInstanceLook(page: Page): Promise<() => Promise<void>> {
+  const look = LookValuesSchema.parse(await (await page.request.get("/api/settings/look")).json());
+
+  return async () => {
+    const restored = await page.request.patch("/api/settings/look", { data: look });
+
+    expect(restored.status(), "the Instance Look put back").toBe(204);
+  };
+}
+
 export async function seedGridCovers(page: Page) {
-  const id = await savedItem(page.request, recordingThread(["c1", "c2"]));
-  await savedItem(page.request, {
+  const post = await savedItem(page.request, STATUS_ITEM);
+  const thread = await savedItem(page.request, recordingThread(["c1", "c2"]));
+  const pending = await savedItem(page.request, {
     url: "https://www.reddit.com/r/recording/comments/q6/",
     content: reddit({
       id: "q6",
@@ -116,7 +144,7 @@ export async function seedGridCovers(page: Page) {
   await runOnDatabase(
     ["room-meter", "room-notes"]
       .map((name, at) => {
-        const url = `https://github.com/rehearsal-lab/${name}`;
+        const url = `${REPOSITORY_PREFIX}${name}`;
         const opening =
           at === 0
             ? README
@@ -129,23 +157,33 @@ export async function seedGridCovers(page: Page) {
       })
       .join("\n"),
   );
-  return id;
+  const { items } = ItemListResponseSchema.parse(
+    await (await page.request.get("/api/items")).json(),
+  );
+  const repos = items
+    .filter(({ originalUrl }) => originalUrl.startsWith(REPOSITORY_PREFIX))
+    .map(({ id }) => ownItem(page.request, id));
+
+  return { thread, pending, post, repos };
 }
 
-export async function checkGridCovers(page: Page, failed: number): Promise<void> {
+export async function checkGridCovers(
+  page: Page,
+  { failed, ...seeded }: Readonly<{ failed: number } & Awaited<ReturnType<typeof seedGridCovers>>>,
+): Promise<void> {
   const { items } = ItemListResponseSchema.parse(
     await (await page.request.get("/api/items")).json(),
   );
   const card = (id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
   await expect(card(failed).locator(".cover-link")).toHaveText("rehearsal-notes.invalid/session");
-  const thread = items.find((item) => item.originalUrl.includes("/q5/"));
-  const pending = items.find((item) => item.originalUrl.includes("/q6/"));
+  const thread = items.find((item) => item.id === seeded.thread);
+  const pending = items.find((item) => item.id === seeded.pending);
   if (!pending) throw new Error("Missing unpublished thread");
   expect(pending.commentCount).toMatchObject({ filter: "unfiltered", shown: 1 });
   expect(pending).toMatchObject({ firstKept: null, highlightLine: null, tags: [], summary: null });
   const link = new URL(pending.normalizedUrl);
   await expect(card(pending.id).locator(".cover-link p")).toHaveText([link.host, link.pathname]);
-  const post = items.find((item) => item.digestTitle === STATUS_TITLE);
+  const post = items.find((item) => item.id === seeded.post);
   if (!thread || !post) throw new Error("Missing thread cover");
   expect(thread.highlightLine).toBe(NEWEST_LINE);
   expect(thread.tags).toEqual(["recording", "audio"]);
@@ -165,9 +203,7 @@ export async function checkGridCovers(page: Page, failed: number): Promise<void>
   await expect(card(thread.id).locator(".cover-lines")).toContainText(COMMENT);
   expect(post.excerpt).toContain(STATUS_POST.post.text);
   await expect(card(post.id).locator(".cover-lines")).toContainText(STATUS_POST.post.text);
-  const repos = items.filter((item) =>
-    item.originalUrl.startsWith("https://github.com/rehearsal-lab/"),
-  );
+  const repos = items.filter((item) => seeded.repos.includes(item.id));
   expect(repos).toHaveLength(2);
   await Promise.all(
     repos.map(async (repo) => {

@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { access } from "node:fs/promises";
+import { join } from "node:path";
 
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -7,7 +9,18 @@ import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts"
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
 import { expectFitsPhone, shownText } from "./screen-checks.ts";
 
+const LOCAL_VAULT = join(process.cwd(), ".wrangler/smoke/node/vault");
+
+const FOLDER = process.env["THREADSIFT_TARGET"] === "node" ? LOCAL_VAULT : "/tmp";
+
 function folderIndexArrived(): Promise<boolean> {
+  if (process.env["THREADSIFT_TARGET"] === "node") {
+    return access(join(LOCAL_VAULT, "Threadsift/Index.md")).then(
+      () => true,
+      () => false,
+    );
+  }
+
   const name = `threadsift-smoke-${process.env["THREADSIFT_SMOKE_PORT"] ?? "8799"}`;
   return new Promise((resolve) => {
     execFile(
@@ -30,10 +43,20 @@ export async function obsidianFlow(page: Page): Promise<void> {
   ).toHaveAccessibleDescription(OBSIDIAN_TEXT.missing);
   await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
   const destination = page.getByRole("radiogroup", { name: OBSIDIAN_TEXT.modeLabel });
-  if (process.env["THREADSIFT_TARGET"] === "container") {
+  if (process.env["THREADSIFT_TARGET"] === "worker") {
+    await expect(destination).toHaveCount(0);
+    const data = { mode: "folder", folder: "/vault" };
+    const [saved, verified] = await Promise.all([
+      page.request.put("/api/settings/obsidian", { data }),
+      page.request.post("/api/settings/obsidian/verify", { data }),
+    ]);
+    const refusal = { kind: "refused", reason: "folder-unavailable" };
+    expect(await saved.json()).toEqual(refusal);
+    expect(await verified.json()).toEqual(refusal);
+  } else {
     await expect(destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode })).toBeChecked();
     await destination.getByRole("radio", { name: OBSIDIAN_TEXT.folderMode }).check();
-    await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel).fill("/tmp");
+    await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel).fill(FOLDER);
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
     await expect(shownText(page, OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
@@ -45,19 +68,9 @@ export async function obsidianFlow(page: Page): Promise<void> {
     expect((await refreshed()).ok()).toBe(true);
     await expect.poll(folderIndexArrived, { timeout: 75_000, intervals: [1000] }).toBe(true);
     await page.reload();
-    await expect(vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel)).toHaveValue("/tmp");
+    await expect(vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel)).toHaveValue(FOLDER);
     await expectFitsPhone(page);
     await destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode }).check();
-  } else {
-    await expect(destination).toHaveCount(0);
-    const data = { mode: "folder", folder: "/vault" };
-    const [saved, verified] = await Promise.all([
-      page.request.put("/api/settings/obsidian", { data }),
-      page.request.post("/api/settings/obsidian/verify", { data }),
-    ]);
-    const refusal = { kind: "refused", reason: "folder-unavailable" };
-    expect(await saved.json()).toEqual(refusal);
-    expect(await verified.json()).toEqual(refusal);
   }
   await vault(page)
     .getByLabel(OBSIDIAN_TEXT.repositoryLabel, { exact: true })

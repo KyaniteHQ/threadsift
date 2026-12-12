@@ -90,10 +90,14 @@ export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<voi
   await atPhoneWidth(page, async () => {
     await page.goto("/");
     await page.getByRole("button", { name: FILTERS_BUTTON, exact: true }).click();
-    await page
-      .getByRole("group", { name: FILTER_GROUPS.topic })
-      .getByRole("button", { name: topic.name })
-      .click();
+
+    const topics = page.getByRole("group", { name: FILTER_GROUPS.topic });
+    const choice = topics.getByRole("button", { name: topic.name });
+    const showAll = topics.getByRole("button", { name: /^Show all \d+ topics$/u });
+
+    await expect(choice.or(showAll).first()).toBeVisible();
+    if (!(await choice.isVisible())) await showAll.click();
+    await choice.click();
     const summary = page.locator("summary").filter({ hasText: FILTER_GROUPS.topic });
     await summary.press("Space");
     await expect(page.getByRole("group", { name: FILTER_GROUPS.topic })).toBeHidden();

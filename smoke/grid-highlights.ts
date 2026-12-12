@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { KEEP_GROUP } from "../web/src/reader-text.ts";
-import { itemDetail } from "./saved-item.ts";
 
 const OLDER_LINE = "Start with a short recording.";
 export const NEWEST_LINE =
@@ -62,19 +61,4 @@ export async function removeGridHighlights(page: Page, id: number): Promise<void
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);
   await entries.first().locator(".hl-remove").click();
   await expect(row.locator(".it-highlight")).toHaveCount(0);
-}
-
-export async function clearGridHighlights(page: Page, id: number): Promise<void> {
-  const { highlights } = await itemDetail(page.request, id);
-  await Promise.all(
-    highlights.items.map(async (highlight) => {
-      const removed = await page.request.delete(
-        `/api/items/${String(id)}/highlights/${String(highlight.id)}`,
-        {
-          headers: { origin: new URL(page.url()).origin },
-        },
-      );
-      expect(removed.status()).toBe(204);
-    }),
-  );
 }
