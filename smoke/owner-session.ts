@@ -1,14 +1,21 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { test as base } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { setUp, signIn } from "./access-flow.ts";
 import { watchContext } from "./document-checks.ts";
+import { OWNER_KEY_FOLDER } from "./owner-key-folder.ts";
 import { removeOwnItems } from "./saved-item.ts";
 
-const keyFile = () => join(base.info().project.outputDir, "owner-key");
+function keyFile(): string {
+  const folder = process.env[OWNER_KEY_FOLDER];
+  if (folder === undefined) {
+    throw new Error(`${OWNER_KEY_FOLDER} is unset: run through Playwright's config`);
+  }
+  return join(folder, "owner-key");
+}
 
 export const test = base.extend<{ ownItems: void }>({
   ownItems: [
@@ -21,7 +28,6 @@ export const test = base.extend<{ ownItems: void }>({
 });
 
 export async function storeOwnerKey(key: string): Promise<void> {
-  await mkdir(dirname(keyFile()), { recursive: true });
   await writeFile(keyFile(), key, { mode: 0o600 });
 }
 
