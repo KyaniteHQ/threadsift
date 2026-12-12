@@ -53,7 +53,7 @@ The front matter has no `title` key, and `JSON.stringify` writes every front mat
 
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.
 - An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. This is accepted.
-- If the owner deletes the Today page's older Item while an Export runs and the page picks another, two Items of the zip can hold the same `resurfaced_on`. A Restore writes both, and the Today page shows the one with the higher id. This is accepted; a unique index would make the Restore drop a whole Item.
+- If the Today page replaces an older Item that was deleted or became Link-only while an Export runs, two Items in the zip can hold the same `resurfaced_on`. A Restore keeps both dates. Of the Items with that date and fetched content, the Today page shows the one with the highest id. This is accepted; a unique index would make the Restore drop a whole Item.
 - The Export reads the live database over minutes, so the zip is not a snapshot. The manifest's `openItems` counts the Items that had an open job when their page was read, because a Restore may see their text and Digest from different moments.
 
 ### One at a time, kept 24 hours
