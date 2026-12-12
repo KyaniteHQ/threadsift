@@ -66,6 +66,8 @@ export const RESTORE_INDEX_ITEMS = 8;
 
 export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 
+export const QUEUED_DIGESTS = "queued-digests";
+
 export const RESTORED_FILES = "files";
 
 export const MISSING_TOPIC_LINKS = "missing-topic-links";
@@ -220,6 +222,7 @@ export const RUN_COUNTS = {
     z.object({ kind: z.literal("combined"), count: WholeCount }),
   ]),
   keptHighlights: WholeCount,
+  queuedDigests: WholeCount,
 };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [

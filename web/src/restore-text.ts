@@ -22,7 +22,7 @@ export const RESTORE_TEXT = {
   waitingStatus: "Waiting to restore files…",
   done: "Restore finished",
   enterAgain:
-    "The zip holds no provider key, owner key or agent tokens. This instance keeps its current owner key. Set the provider and create new agent tokens in Settings.",
+    "The zip holds no provider key, owner key or agent tokens. This instance keeps its owner key and any saved provider. You can add a provider and create agent tokens in Settings.",
   loadFailed: "Couldn’t load the restore status. Reload the page.",
   failed: "Couldn’t upload the zip or start the restore. Try again.",
   cancel: "Cancel restore",
@@ -207,6 +207,13 @@ export function doneLabel(items: number, records: number): string {
   }
 
   return plural(items, DONE_ONE, DONE_MANY, { records: groupedNumber(records) });
+}
+
+const QUEUED_ONE = "1 digest queued";
+const QUEUED_MANY = "{count} digests queued";
+
+export function queuedDigestsLabel(count: number): string {
+  return plural(count, QUEUED_ONE, QUEUED_MANY);
 }
 
 export function droppedLabel(dropped: number): string {

@@ -19,10 +19,12 @@ const PHASE_WORK = {
   files: `puts the stored files back, after waiting up to ${String(RESTORE_SETTLE_MS / MINUTE_MS)} minutes from the last update of an older Restore that may have written files and deleting any file left under \`items/\``,
   search: "rebuilds the search index",
   highlights: "anchors each Highlight again in the restored text",
-  finish: "sets each table's id counter",
+  finish:
+    "sets each table's id counter and queues missing Digests and Topic overviews when a Provider is saved",
 } satisfies Readonly<Record<RunningPhase, string>>;
 
 const COUNT_MEANING = {
+  queuedDigests: "the Digest jobs queued when the restore finished",
   restored: "the rows restored, for each table",
   dropped:
     "the rows left out, for each table, because a row had no parent row in the zip or repeated the key of an earlier row",

@@ -13,6 +13,7 @@ import {
   interruptedLabel,
   missingFilesLabel,
   missingTopicLabel,
+  queuedDigestsLabel,
   runningLabel,
   soFarLabel,
   uploadingLabel,
@@ -93,6 +94,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
       return (
         <>
           <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
+          <p className="ai-meta">{queuedDigestsLabel(view.queuedDigests)}</p>
           {total(view.dropped) > 0 ? (
             <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
           ) : null}

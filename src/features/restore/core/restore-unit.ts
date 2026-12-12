@@ -85,12 +85,12 @@ export function endedUnit(
   db: Database,
   run: Readonly<RestoreRow>,
   set: Ending,
-  before: JobWrites = [],
+  after: JobWrites = [],
 ): JobOutcome {
   return {
     writes: [
-      ...before,
       db.update(restoreRuns).set(set).where(eq(restoreRuns.id, run.id)),
+      ...after,
       ...mirrorAfter(db, set.state),
     ],
     precondition: precondition(db, run),

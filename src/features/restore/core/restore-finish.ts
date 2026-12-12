@@ -1,9 +1,13 @@
 import { and, eq, not, notExists, sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { RESTORE_SEQUENCE_WRITE_LIMIT } from "../../../core/contract/restore-contract.ts";
+import {
+  QUEUED_DIGESTS,
+  RESTORE_SEQUENCE_WRITE_LIMIT,
+} from "../../../core/contract/restore-contract.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
@@ -14,6 +18,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
+import { restoredOverviews } from "../../wiki/core/topic-departure.ts";
 import { EMBEDDED_JOB_ID } from "./named-files.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
 import type { Release } from "./restore-source.ts";
@@ -99,19 +104,25 @@ export function finishUnit(
 ): JobOutcome {
   const { db } = ports;
 
-  const before = [
+  const after = [
     ...sequenceWrites(db, manifest),
     ...jobKeyWrites(db),
     ...singletonResets(db, manifest),
     ...proposalsWithoutSubject(db, run),
     supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),
+    ...requeuedDigests(db),
+    db
+      .update(restoreRuns)
+      .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })
+      .where(eq(restoreRuns.id, run.id)),
+    restoredOverviews(db),
   ];
 
   return endedUnit(
     db,
     run,
     { state: "done", finishedAt: Date.now(), updatedAt: Date.now() },
-    before,
+    after,
   );
 }
