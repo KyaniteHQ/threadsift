@@ -96,8 +96,7 @@ function topOf(slot: HTMLElement): number {
   return slot.getBoundingClientRect().top + (bar?.offsetHeight ?? BAR_FALLBACK_HEIGHT);
 }
 
-function shownBottom(block: Element): number | null {
-  const box = block.getBoundingClientRect();
+function shownBottom(block: Element, box: Readonly<DOMRectReadOnly>): number | null {
   const foldBottom = block.closest(".cm-fold.folded")?.getBoundingClientRect().bottom;
 
   if (foldBottom === undefined) return box.bottom;
@@ -105,10 +104,10 @@ function shownBottom(block: Element): number | null {
   return box.top < foldBottom ? Math.min(box.bottom, foldBottom) : null;
 }
 
-function anchorsIn(slot: HTMLElement): Array<Element> {
-  return [...slot.querySelectorAll(ANCHORS)].filter(
-    (block) => block.closest(SIDE_COLUMN_BESIDE) === null,
-  );
+function* anchorsIn(slot: HTMLElement): Generator<Element> {
+  for (const block of slot.querySelectorAll(ANCHORS)) {
+    if (block.closest(SIDE_COLUMN_BESIDE) === null) yield block;
+  }
 }
 
 function passageOf(block: Element): string {
@@ -120,9 +119,11 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
 
   const top = topOf(slot);
 
-  for (const [index, block] of anchorsIn(slot).entries()) {
+  let index = 0;
+
+  for (const block of anchorsIn(slot)) {
     const box = block.getBoundingClientRect();
-    const bottom = shownBottom(block);
+    const bottom = shownBottom(block, box);
 
     if (bottom !== null && bottom > top) {
       const above = box.top < top;
@@ -137,6 +138,8 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
         offset: above ? 0 : box.top - top,
       };
     }
+
+    index += 1;
   }
 
   return null;
@@ -156,7 +159,7 @@ export function progressAt(slot: HTMLElement): ReadingProgress | null {
 }
 
 export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boolean {
-  const blocks = anchorsIn(slot);
+  const blocks = [...anchorsIn(slot)];
   const candidates =
     anchor.comment === undefined
       ? blocks

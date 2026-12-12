@@ -5,52 +5,33 @@ import { flushSync } from "react-dom";
 import { fitBar } from "./bar-fit.ts";
 import type { BarSteps } from "./bar-fit.ts";
 
-function watchBar(bar: HTMLElement, refit: (observed: boolean) => void): () => void {
-  const observer = new ResizeObserver(() => {
-    refit(true);
-  });
-
-  let watching = true;
-
-  const observeAgain = (): void => {
-    if (watching) {
-      observer.unobserve(bar);
-      observer.observe(bar);
-    }
-  };
-
-  observer.observe(bar);
-  refit(false);
-  document.fonts.addEventListener("loadingdone", observeAgain);
-  void document.fonts.ready.then(observeAgain);
-
-  return () => {
-    watching = false;
-    observer.disconnect();
-    document.fonts.removeEventListener("loadingdone", observeAgain);
-  };
-}
-
 function fitWatch(
   bar: HTMLElement,
   steps: BarSteps,
   placed: (hintShown: boolean) => void,
 ): () => void {
-  const unwatch = watchBar(bar, (observed) => {
-    const shown = fitBar(bar, steps).hint && bar.querySelector(".rd-hint") !== null;
+  let shown = fitBar(bar, steps).hint;
+  placed(shown);
 
-    if (observed) {
-      flushSync(() => {
-        placed(shown);
-      });
-    } else {
-      placed(shown);
-    }
-  });
+  const refit = (): void => {
+    const next = fitBar(bar, steps).hint;
+
+    if (next === shown) return;
+
+    shown = next;
+    flushSync(() => {
+      placed(next);
+    });
+  };
+
+  const observer = new ResizeObserver(refit);
+  observer.observe(bar);
+  document.fonts.addEventListener("loadingdone", refit);
 
   return () => {
-    unwatch();
-    placed(false);
+    observer.disconnect();
+    document.fonts.removeEventListener("loadingdone", refit);
+    if (shown) placed(false);
   };
 }
 
