@@ -78,6 +78,7 @@ export async function refusalOutcome(
     result,
     current,
     label,
+    final = false,
     writes = [],
     cleanup = [],
   }: Readonly<
@@ -85,6 +86,7 @@ export async function refusalOutcome(
       result: Readonly<AiRefused & { readonly taskId: number | null }>;
       current: Readonly<SQLWrapper>;
       label: string;
+      final?: boolean;
     }
   >,
 ): Promise<SettledOutcome> {
@@ -92,7 +94,7 @@ export async function refusalOutcome(
   const { taskId } = result;
   const outcome = guardedOutcome(db, current, { taskId, writes, cleanup });
 
-  if (retriable && !isLastAttempt(job.attempts)) {
+  if (retriable && !final && !isLastAttempt(job.attempts)) {
     if (!(await outcome.currency.current())) return lostOutcome(db, { taskId, cleanup });
 
     throw new Error(`${label} ${result.reason}`);

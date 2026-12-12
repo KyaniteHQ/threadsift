@@ -72,7 +72,11 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
       ...afterParts,
-      ...(unchangedAt === null ? [] : digestReusedWrites(db, owner, unchangedAt)),
+      ...(unchangedAt === null
+        ? sameTextAt === null
+          ? []
+          : digestReusedWrites(db, owner, sameTextAt, { followsCompared: true })
+        : digestReusedWrites(db, owner, unchangedAt)),
       ...(replaces
         ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
         : []),
