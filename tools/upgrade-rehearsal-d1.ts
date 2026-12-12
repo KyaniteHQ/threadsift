@@ -7,7 +7,13 @@ import {
   plain,
 } from "./upgrade-rehearsal-bench.ts";
 import type { Bench } from "./upgrade-rehearsal-bench.ts";
-import { integrityFindings, preflight, sqlFiles, ledgerOf } from "./upgrade-rehearsal-checks.ts";
+import {
+  integrityFindings,
+  ledgerOf,
+  ledgerRows,
+  preflight,
+  sqlFiles,
+} from "./upgrade-rehearsal-checks.ts";
 import { rowCounts, sameRows } from "./upgrade-rehearsal-compare.ts";
 import { killedInStepOne } from "./upgrade-rehearsal-d1-kill.ts";
 import { checked, refused } from "./upgrade-rehearsal-journal.ts";
@@ -63,8 +69,13 @@ function collisionScenario(bench: Readonly<Bench>): void {
         : wrong("no-failure", forced.output.slice(-200))),
       ...sameText(ledgerOf(after).at(-1) ?? "", "0012_guards_refusals.sql", "ledger end"),
       ...unchangedFindings(snapshot, after, { timestamps: false }),
+      ...sameText(
+        JSON.stringify(ledgerRows(damaged)),
+        JSON.stringify(ledgerRows(after).slice(0, expected.ledger.length)),
+        "a release ledger row (id, name, applied_at) changed",
+      ),
     ],
-    "one Wrangler call from the release state failed with a UNIQUE failure at 0013; its tables, counters, ledger ids and names and schema equal a copy that had 0007 to 0012 applied on their own (ledger times differ between the two calls)",
+    "one Wrangler call from the release state failed with a UNIQUE failure at 0013; its tables, counters, ledger ids and names and schema equal a copy that had 0007 to 0012 applied on their own; the release's own 7 ledger rows keep their applied_at, and only the 6 files applied by each call have times that differ",
   );
 }
 
