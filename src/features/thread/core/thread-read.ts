@@ -131,9 +131,27 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
 
 type FreshThread = Readonly<Pick<StoredThread, "nodes" | "linkedUrl">>;
 
-async function storedThread(db: Database, itemId: number) {
-  const read = readGeneration(itemId);
+type Generation = ReturnType<typeof readGeneration>;
 
+function latestGeneration(itemId: number): Generation {
+  return sql`(select max(${threads.generation}) from ${threads} where ${threads.itemId} = ${itemId})`;
+}
+
+type StoredNode = Readonly<
+  Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
+>;
+
+interface StoredRead {
+  readonly nodes: ReadonlyArray<StoredNode>;
+  readonly linkedUrl: string | null;
+  readonly digestAt: number | null;
+}
+
+async function storedThread(
+  db: Database,
+  itemId: number,
+  generation: Generation,
+): Promise<StoredRead> {
   const [nodes, [header], [digest]] = await db.batch([
     db
       .select({
@@ -144,31 +162,24 @@ async function storedThread(db: Database, itemId: number) {
         eligible: threadComments.eligible,
       })
       .from(threadComments)
-      .where(and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${read}`))
+      .where(
+        and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${generation}`),
+      )
       .orderBy(asc(threadComments.position)),
     db
       .select({ linkedUrl: threads.linkedUrl })
       .from(threads)
-      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${read}`)),
+      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${generation}`)),
     db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
   ]);
 
   return { nodes, linkedUrl: header?.linkedUrl ?? null, digestAt: digest?.generation ?? null };
 }
 
-export async function threadMatch(
-  db: Database,
-  itemId: number,
-  fresh: Readonly<FreshThread> | null,
-): Promise<{ readonly same: boolean; readonly digestAt: number | null }> {
-  const [stored, unreadable] = await Promise.all([
-    storedThread(db, itemId),
-    unreadableDigestOf(db, itemId),
-  ]);
-
+function holds(stored: Readonly<StoredRead>, fresh: Readonly<FreshThread> | null): boolean {
   const nodes = fresh?.nodes ?? [];
 
-  const same =
+  return (
     stored.linkedUrl === (fresh?.linkedUrl ?? null) &&
     stored.nodes.length === nodes.length &&
     stored.nodes.every((node, at) => {
@@ -182,7 +193,23 @@ export async function threadMatch(
         node.body === next.body &&
         node.eligible === next.eligible
       );
-    });
+    })
+  );
+}
 
-  return { same, digestAt: same && unreadable === null ? stored.digestAt : null };
+export async function threadMatch(
+  db: Database,
+  itemId: number,
+  fresh: Readonly<FreshThread> | null,
+): Promise<{ readonly same: boolean; readonly digestAt: number | null }> {
+  const [published, latest, unreadable] = await Promise.all([
+    storedThread(db, itemId, readGeneration(itemId)),
+    storedThread(db, itemId, latestGeneration(itemId)),
+    unreadableDigestOf(db, itemId),
+  ]);
+
+  return {
+    same: holds(latest, fresh),
+    digestAt: holds(published, fresh) && unreadable === null ? published.digestAt : null,
+  };
 }

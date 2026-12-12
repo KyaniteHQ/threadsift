@@ -29,6 +29,8 @@ interface ProgressSink {
   readonly keep: Measured;
   readonly flush: Measured;
   readonly pending: () => boolean;
+  readonly reached: () => void;
+  readonly owes: () => boolean;
 }
 
 interface Movement {
@@ -123,7 +125,7 @@ function visitSaves(
 
     const percent = progressAt(slot);
 
-    if (moved && (repeat || percent !== sent)) {
+    if (moved && (repeat || sink.owes() || percent !== sent)) {
       sent = percent;
       send(percent);
     }
@@ -166,11 +168,13 @@ function watchVisit(
 
   const visit = new AbortController();
   const { signal } = visit;
-  const saves = visitSaves(slot, owner, watchOwnerScroll(slot, signal), sink, arriving, readable);
+  const movement = watchOwnerScroll(slot, signal);
+  const saves = visitSaves(slot, owner, movement, sink, arriving, readable);
   let timer = 0;
   let deadline = 0;
 
   const settle = (): void => {
+    if (movement.moved() && progressAt(slot) === READING_PROGRESS_MAX) sink.reached();
     window.clearTimeout(timer);
     timer = window.setTimeout(saves.keep, SAVE_DELAY_MS);
   };
@@ -208,18 +212,34 @@ function progressSink(
   itemId: number,
   measured: Readonly<{ current: Readonly<Measuring> }>,
 ): ProgressSink {
+  let reachedAt: Readonly<{ database: string; revision: number }> | null = null;
+  let owed = false;
+
   const via =
     (act: "keep" | "flush"): Measured =>
     (percent) => {
       const { progress, database, revision } = measured.current;
 
-      if (revision !== null) progress[act](itemId, { percent, database, revision });
+      if (revision === null) return;
+
+      const request = { percent, database, revision };
+      const finished = reachedAt?.database === database && reachedAt.revision === revision;
+
+      progress[act](itemId, finished ? { ...request, readToEnd: true } : request);
+      if (finished) owed = false;
     };
 
   return {
     keep: via("keep"),
     flush: via("flush"),
     pending: () => measured.current.progress.pending(itemId),
+    reached: () => {
+      const { database, revision } = measured.current;
+
+      reachedAt = revision === null ? null : { database, revision };
+      owed = revision !== null;
+    },
+    owes: () => owed,
   };
 }
 
