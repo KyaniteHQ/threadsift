@@ -1,7 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
+import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -75,25 +76,14 @@ export async function savePaged(
       : link.source === "reddit"
         ? hasNoThread(normalizedUrl)
         : undefined;
-  const shortLink = holdsShortAddress(db, normalizedUrl);
-  const inserted = await guardedItemWrite(
-    db,
-    policyGuard === undefined ? shortLink : sql`${policyGuard} and ${shortLink}`,
-    insert,
-    writes,
+  const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
+  const inserted = await answeringRefusal(
+    "outcome",
+    () => guardedItemWrite(db, policyGuard, insert, [shortLink, ...writes]),
+    LONG_SAVED_LINK,
   );
 
-  if (inserted === null) {
-    const [held] = await db
-      .select({
-        allowed: sql<number>`${policyGuard ?? sql`1`}`,
-        short: sql<number>`${shortLink}`,
-      })
-      .from(items)
-      .where(eq(items.normalizedUrl, normalizedUrl));
-
-    return held?.allowed === 1 && held.short === 0 ? LONG_SAVED_LINK : null;
-  }
+  if (inserted === LONG_SAVED_LINK || inserted === null) return inserted;
 
   return savedItem(ports, normalizedUrl, inserted.length > 0);
 }

@@ -43,7 +43,9 @@ function storedLinkRefusal(...stored: ReadonlyArray<string>): Invalid<"page"> | 
 }
 
 export function pageLinkRefusal(absoluteUrl: string): Invalid<"page"> | null {
-  return storedLinkRefusal(absoluteUrl, parseLink(absoluteUrl).normalizedUrl);
+  return utf8Length(absoluteUrl) > PAGE_LINK_BYTES
+    ? LONG_LINK
+    : storedLinkRefusal(parseLink(absoluteUrl).normalizedUrl);
 }
 
 export async function savePage(
