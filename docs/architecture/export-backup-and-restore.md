@@ -62,7 +62,9 @@ Keeping `open_work` on the Item avoids a growing list of ids in the manifest. Re
 
 An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses a zip that supplies an unreadable value.
 
-Upgrade the receiving Instance first. An older reader refuses either new field with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. The tally stores `recordsOpenWork` with the count so a later change to the field list cannot change what a ready zip reports. The Export screen warns about compatibility even if the only new field is `pending_digest`.
+A page that the Extension sent and no fetch has published yet travels in `pending_page`, read from the Item's fetch job. Export omits a page that fails the Paste's own page check (schema, `PAGE_BYTES`) and one that would push its record line past `RESTORE_LINE_BYTES`, so the rest of the library stays recoverable. Restore refuses a zip whose page fails that check or whose Item's link takes no page (X, GitHub, short links). A Restore writes the page onto a closed fetch job of the Item, which makes it dormant: it runs nothing. A dormant page is a `fetch` job in state `done` that still holds `page`, because every other closed job clears it. A second Export reads it again from there. The next Paste of the link without a page (Try again) gives the page to its new fetch job and clears the dormant one in the same batch. A Paste with a page, and any job that closes the Item's intake jobs (a publish, an X withdrawal), clears it. A fetch that gives up also keeps its page this way. No other job data leaves the Instance.
+
+Upgrade the receiving Instance first. An older reader refuses any of the new fields with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. The tally stores `recordsOpenWork` with the count so a later change to the field list cannot change what a ready zip reports. The Export screen warns about compatibility even if the only new fields are `pending_digest` or `pending_page`; the tally holds one flag for each.
 
 Local compatibility check on 2026-12-12 with `node archive.mjs "$reader" restore "$zip"` in a scratch directory, using the test Instance. The reader at `9807eebb` refused a zip with unfinished work as `unknown-column` and left the library empty. The current reader restored all 11 Items from the earlier writer and reported eight unfinished Items without naming them.
 
@@ -121,9 +123,10 @@ A Restore marks the run done in the same batch that queues work, before the Dige
 
 Recorded work waits for Try again. Replaying it could contact a site, spend X API credit or bill a Provider. The Item keeps its saved text, fetch result and any published Digest.
 
-- A fetch or X verification interruption leaves the Item with a fetch failure. Try again repeats the Paste. The zip excludes `x_verifications`, so a retry cannot recover the verification submission itself.
+- A fetch or X verification interruption leaves the Item with a fetch failure. Try again repeats the Paste, with the captured page when the interrupted fetch held one. The zip excludes `x_verifications`, so a retry cannot recover the verification submission itself.
 - An interrupted Digest gets a failure that prevents automatic retry, even when the previous failure was `key-refused`. An ordinary key refusal without an interrupted job remains eligible when the owner saves a Provider.
 - Try again reuses a readable supplied Digest. Repeating the request while its fetch is open keeps that Digest. A newly supplied Digest replaces it.
+- Try again after an interrupted fetch of an Extension capture fetches the captured page, not the link, because the signed-in text exists only in that page. It runs only when the owner starts it.
 
 The existing `gave-up` failure makes Try again available without a migration. A new migration would make earlier zips fail the release check with `other-release`.
 

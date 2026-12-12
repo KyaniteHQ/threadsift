@@ -1,4 +1,5 @@
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { isStoredPage, parkFetch } from "../../../core/kernel/captured-page.ts";
 import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { failedFetch } from "../../item/core/settle.ts";
@@ -22,7 +23,12 @@ async function attemptFetch(ports: JobPorts, job: Readonly<ClaimedJob>): Promise
 const fetchHandler = defineJob("fetch", {
   deadlineMs: FETCH_DEADLINE_MS,
   attempt: attemptFetch,
-  exhausted: (db, job) => [failedFetch(db, job.itemId, "gave-up", botFailureNote(job.id))],
+  exhausted: (db, job) => [
+    failedFetch(db, job.itemId, "gave-up", botFailureNote(job.id)),
+    ...(job.page !== null && isStoredPage(job.page)
+      ? [parkFetch(db, { itemId: job.itemId, address: job.address, page: job.page })]
+      : []),
+  ],
   closing: fetchClosing,
   afterClosed: fetchClosed,
 });

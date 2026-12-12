@@ -20,8 +20,8 @@ export const EXPORT_TEXT = {
   running: "Exporting…",
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",
-  pendingDigest:
-    "This zip holds a digest that wasn’t published yet. An older release of Threadsift can’t restore this zip.",
+  pendingInput:
+    "This zip holds a digest or a page from your browser that wasn’t published yet. An older release of Threadsift can’t restore this zip.",
   startRestoring:
     "Couldn’t start the export during a restore. Try again after it finishes, or use Resume restore or Cancel restore if it stopped.",
   stopFailed: "Couldn’t stop the export. It may still be running. Try again.",

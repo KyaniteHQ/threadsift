@@ -9,7 +9,7 @@ import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.t
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
-import { cellOf, isAbsent, optionalCellOf } from "./restore-cells.ts";
+import { cellOf, isAbsent, optionalCellOf, validPage } from "./restore-cells.ts";
 import { isRestorableFile, isRestorableImageRoute } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
@@ -261,6 +261,7 @@ const ItemKind = z.enum(KINDS);
 function validItem(row: Readonly<Row>): boolean {
   const kind = ItemKind.safeParse(row["kind"]);
   return (
+    validPage(row) &&
     kind.success &&
     SOURCE_OF_KIND[kind.data] === row["source"] &&
     (row["article_words"] === null || kind.data === ARTICLE_KIND) &&
