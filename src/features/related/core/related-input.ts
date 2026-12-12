@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
+import { renamedTags } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
@@ -87,7 +88,7 @@ function pickItem(row: Readonly<StoredDigest>, digest: Readonly<Digest>): PickIt
     title,
     topic,
     summary,
-    tags: [...new Set(tags)],
+    tags: renamedTags(tags, () => {}),
     storedTags: row.tags,
     storedTopic: row.topic,
   };
