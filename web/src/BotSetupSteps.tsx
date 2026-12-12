@@ -15,7 +15,7 @@ import { BotSetupWebhook } from "./BotSetupWebhook.tsx";
 import { Command } from "./Command.tsx";
 import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
 import type { Loaded } from "./settings-load-types.ts";
-import { useLoaded } from "./use-settings-load.ts";
+import { useSaved } from "./use-settings-load.ts";
 
 function Step({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
   const id = useId();
@@ -110,7 +110,8 @@ function WebhookStep({
 }
 
 export function BotSetupSteps({ initial }: Readonly<{ initial: BotSetupLoad }>) {
-  const { loaded, ready } = useLoaded(initial.view);
+  const { saved: updated, ready } = useSaved<GrokBotView>();
+  const loaded = updated ?? initial.view;
   const [revision, setRevision] = useState(0);
 
   const saved = useCallback(

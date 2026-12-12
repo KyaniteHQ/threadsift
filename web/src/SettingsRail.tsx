@@ -19,10 +19,10 @@ function focusHeading(id: string): void {
   });
 }
 
-export function SettingsRail({ ready }: Readonly<{ ready: boolean }>) {
+export function SettingsRail() {
   const nav = useRef<HTMLElement>(null);
   const listId = useId();
-  const current = useSectionInView(nav, locateSections, ready, PAGE_SECTIONS);
+  const current = useSectionInView(nav, locateSections, true, PAGE_SECTIONS);
   const { button, open, toggle, close } = useJumpMenu(nav);
 
   const follow = useCallback(
@@ -36,7 +36,7 @@ export function SettingsRail({ ready }: Readonly<{ ready: boolean }>) {
   );
 
   return (
-    <nav ref={nav} className="st-rail" aria-label={SETTINGS.sectionsLabel} data-open={open}>
+    <nav ref={nav} className="st-rail" aria-label={SETTINGS.sectionsLabel}>
       <button
         ref={button}
         type="button"

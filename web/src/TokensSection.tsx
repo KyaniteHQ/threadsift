@@ -13,7 +13,17 @@ import { useTokenSection } from "./use-tokens.ts";
 
 export const TOKENS_LINK = { id: TOKENS_ID, title: SETTINGS.tokensTitle };
 
-export function TokensSection({ initial }: Readonly<{ initial: Loaded<ReadonlyArray<Token>> }>) {
+type Tokens = Loaded<ReadonlyArray<Token>>;
+
+export function TokensSection({ initial }: Readonly<{ initial: Tokens | undefined }>) {
+  return (
+    <SettingsSection {...TOKENS_LINK} intro={SETTINGS.tokensIntro} pending={initial === undefined}>
+      {initial === undefined ? null : <TokenControls initial={initial} />}
+    </SettingsSection>
+  );
+}
+
+function TokenControls({ initial }: Readonly<{ initial: Tokens }>) {
   const {
     creating,
     setCreating,
@@ -31,7 +41,7 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<ReadonlyAr
     revokeAll,
   } = useTokenSection(initial);
   return (
-    <SettingsSection id={TOKENS_ID} title={SETTINGS.tokensTitle} intro={SETTINGS.tokensIntro}>
+    <>
       <TokenForm
         creating={setCreating}
         blocked={bulk.pending}
@@ -60,6 +70,6 @@ export function TokensSection({ initial }: Readonly<{ initial: Loaded<ReadonlyAr
         <span aria-hidden="true">{SETTINGS.revokedAll}</span>
       ) : null}
       <SettledAnnouncement text={bulk.done && tokens.length === 0 ? SETTINGS.revokedAll : ""} />
-    </SettingsSection>
+    </>
   );
 }

@@ -14,13 +14,16 @@ const SETTINGS_PARTS: ReadonlyArray<SettingsPart> = [
   { links: [OWNER_KEY_LINK], draw: () => <OwnerKeySection /> },
   { links: PROVIDER_LINKS, draw: (loaded) => <ProviderSections loaded={loaded} /> },
   { links: REDDIT_SECTIONS, draw: (loaded) => <RedditSections loaded={loaded} /> },
-  { links: [TOKENS_LINK], draw: ({ tokens }) => <TokensSection initial={tokens} /> },
   {
-    links: [OBSIDIAN_SECTION],
+    links: [{ ...TOKENS_LINK, read: "tokens" }],
+    draw: ({ tokens }) => <TokensSection initial={tokens} />,
+  },
+  {
+    links: [{ ...OBSIDIAN_SECTION, read: "obsidian" }],
     draw: ({ obsidian }) => <ObsidianSection initial={obsidian} />,
   },
   {
-    links: [BACKUP_SECTION],
+    links: [{ ...BACKUP_SECTION, read: "backup" }],
     draw: ({ backup }) => <LoadedSection {...BACKUP_SECTION} initial={backup} />,
   },
 ];
