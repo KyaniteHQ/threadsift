@@ -32,12 +32,16 @@ export async function setUp(page: Page): Promise<string> {
   return key;
 }
 
+export async function signIn(page: Page, key: string): Promise<void> {
+  await ownerKeyField(page).fill(key);
+  await page.getByRole("button", { name: LOGIN.signIn }).click();
+  await expect(libraryHeading(page)).toBeVisible();
+}
+
 export async function signOutAndIn(page: Page, key: string): Promise<void> {
   await openOwnerMenu(page);
   await page.getByRole("button", { name: SETTINGS.signOut, exact: true }).click();
   await expect(page).toHaveTitle("Sign in to Threadsift");
   expect((await page.request.get("/api/items")).status()).toBe(401);
-  await ownerKeyField(page).fill(key);
-  await page.getByRole("button", { name: LOGIN.signIn }).click();
-  await expect(libraryHeading(page)).toBeVisible();
+  await signIn(page, key);
 }

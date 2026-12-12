@@ -7,7 +7,7 @@ const PORT = z.coerce.number().int().default(8799).parse(process.env["THREADSIFT
 
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
-const TARGET = z.enum(["worker", "container"]).parse(process.env["THREADSIFT_TARGET"]);
+const TARGET = z.enum(["worker", "container", "node"]).parse(process.env["THREADSIFT_TARGET"]);
 
 process.env["SETUP_CODE"] ??= randomBytes(24).toString("base64url");
 
@@ -23,6 +23,13 @@ const WORKER = [
   `exec worker-local ${STATE}/state ${PORT} --ip 127.0.0.1 --inspector-port 0 --env-file ${STATE}/env`,
 ].join(" && ");
 
+const NODE = [
+  `rm -rf ${STATE}/node`,
+  "umask 077",
+  `mkdir -p ${STATE}/node/vault`,
+  `exec env NODE_ENV=production HOST=127.0.0.1 PORT=${PORT} DATA_DIR=${STATE}/node node src/targets/node/index.ts`,
+].join(" && ");
+
 const CONTAINER_RUN = `podman run --rm --name threadsift-smoke-${PORT} --publish 127.0.0.1:${PORT}:8080 --env SETUP_CODE --env THREADSIFT_SECRET_KEY`;
 
 const IMAGE = '"${THREADSIFT_IMAGE:?run through devenv tasks}"';
@@ -36,6 +43,7 @@ const LIVE = process.env["THREADSIFT_LIVE"] === "1";
 
 const SERVERS = {
   worker: { command: WORKER, timeout: 180_000 },
+  node: { command: NODE, timeout: 60_000 },
   container: LIVE
     ? { command: LIVE_CONTAINER, timeout: 180_000 }
     : { command: `exec ${CONTAINER_RUN} ${IMAGE}`, timeout: 60_000 },

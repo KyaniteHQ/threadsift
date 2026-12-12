@@ -112,3 +112,22 @@ export const GARDEN_ITEM = {
     keptComments: [GARDEN_REPLY.id, GARDEN_FOLLOW_UP.id],
   },
 };
+
+export const SENTENCE =
+  "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
+
+export const ARTICLE_TEXT = Array.from({ length: 8 }, () => SENTENCE).join("\n\n");
+
+export const ARTICLE = {
+  link: "https://example.com/guides/backing-up-sqlite",
+  title: "Backing up SQLite",
+  text: ARTICLE_TEXT,
+  sentence: SENTENCE,
+};
+
+export const UNRELATED_TOPIC = {
+  link: "https://example.com/guides/no-provider",
+  name: "Backups",
+  itemTitle: "A Digest sent with the Paste",
+  summary: "A caller sent this Digest.",
+};

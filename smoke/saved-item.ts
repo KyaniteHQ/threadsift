@@ -1,15 +1,49 @@
 import { execFile } from "node:child_process";
+import { randomInt } from "node:crypto";
 
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
+import { z } from "zod";
 import type { ZodType } from "zod";
 
 import {
   ItemDetailResponseSchema,
+  ItemListResponseSchema,
   ItemResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
+
+const ownedBy = new WeakMap<APIRequestContext, Set<number>>();
+
+export function ownItem(request: APIRequestContext, id: number): number {
+  ownedBy.set(request, (ownedBy.get(request) ?? new Set()).add(id));
+
+  return id;
+}
+
+export async function ownPastedItem(request: APIRequestContext, url: string): Promise<void> {
+  const { items } = ItemListResponseSchema.parse(await (await request.get("/api/items")).json());
+  const pasted = items.find(({ originalUrl }) => originalUrl === url);
+
+  if (pasted === undefined) throw new Error(`The Paste of ${url} saved no Item`);
+
+  ownItem(request, pasted.id);
+}
+
+export async function removeOwnItems(request: APIRequestContext): Promise<void> {
+  const origin = new URL(test.info().project.use.baseURL ?? "").origin;
+  const ids = [...(ownedBy.get(request) ?? [])];
+
+  ownedBy.delete(request);
+  await Promise.all(
+    ids.map(async (id) => {
+      const removed = await request.delete(`/api/items/${String(id)}`, { headers: { origin } });
+
+      expect([204, 404], `the delete of Item ${String(id)}`).toContain(removed.status());
+    }),
+  );
+}
 
 export async function savedItem(
   request: APIRequestContext,
@@ -19,7 +53,7 @@ export async function savedItem(
 
   expect(saved.status(), `the Paste of ${input.url}`).toBe(201);
 
-  return SavedItemResponseSchema.parse(await saved.json()).item.id;
+  return ownItem(request, SavedItemResponseSchema.parse(await saved.json()).item.id);
 }
 
 async function readItem<Read>(
@@ -60,6 +94,9 @@ export const savedTopicItem = (
 
 const PORT = process.env["THREADSIFT_SMOKE_PORT"] ?? "8799";
 
+const SQLITE_SCRIPT =
+  "const db = new (require('node:sqlite').DatabaseSync)(process.argv[1]); db.exec('pragma busy_timeout = 5000'); db.exec(process.argv[2]);";
+
 const DATABASE_COMMAND = {
   container: [
     "podman",
@@ -67,8 +104,10 @@ const DATABASE_COMMAND = {
     `threadsift-smoke-${PORT}`,
     "node",
     "-e",
-    "const db = new (require('node:sqlite').DatabaseSync)('/data/threadsift.db'); db.exec('pragma busy_timeout = 5000'); db.exec(process.argv[1]);",
+    SQLITE_SCRIPT,
+    "/data/threadsift.db",
   ],
+  node: ["node", "-e", SQLITE_SCRIPT, ".wrangler/smoke/node/threadsift.db"],
   worker: [
     "pnpm",
     "exec",
@@ -84,7 +123,7 @@ const DATABASE_COMMAND = {
 } as const;
 
 export function runOnDatabase(statement: string): Promise<void> {
-  const target = process.env["THREADSIFT_TARGET"] === "worker" ? "worker" : "container";
+  const target = z.enum(["worker", "container", "node"]).parse(process.env["THREADSIFT_TARGET"]);
   const [command = "", ...args] = DATABASE_COMMAND[target];
 
   return new Promise((resolve, reject) => {
@@ -103,14 +142,15 @@ export function relatedItem(itemId: number, relatedId: number, reason: string): 
 
 export async function whileRestoreHolds(act: () => Promise<void>): Promise<void> {
   const now = String(Date.now());
+  const id = String(randomInt(1_000_000_000, 2_000_000_000));
 
   await runOnDatabase(
-    `insert into restores (state, phase, failure, restored, bytes, parts, part_bytes, created_at, updated_at) values ('failed', 'files', 'gave-up', '{}', 1, 1, 1, ${now}, ${now})`,
+    `insert into restores (id, state, phase, failure, restored, bytes, parts, part_bytes, created_at, updated_at) values (${id}, 'failed', 'files', 'gave-up', '{}', 1, 1, 1, ${now}, ${now})`,
   );
 
   try {
     await act();
   } finally {
-    await runOnDatabase("delete from restores");
+    await runOnDatabase(`delete from restores where id = ${id}`);
   }
 }
