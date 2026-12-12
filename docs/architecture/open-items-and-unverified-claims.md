@@ -276,7 +276,7 @@ Not verified:
 - A comparison of 20 searches and 50 Items with the source. The live proof compared 51 Item documents and 6 images, and no search.
 - A real D1 row near the 2,000,000-byte limit of a bound string ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `RESTORE_BIND_BYTES` keeps a window at 1.9 MB.
 - A Restore whose Kept comments total more than 2,000,000 bytes on real D1 ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `keptBodies` reads the comment bodies apart and `commentPartWrites` chunks them, but no run crossed that size.
-- Which Items of a zip made before `recordsOpenWork` had open work. Such a zip counts them and names none, so the owner pastes each link that needs another read.
+- Which Items of a zip made before `recordsOpenWork` had open work. The zip may report a count but names none. A zero count leaves the actual number unknown. The owner can paste each link that needs another read.
 
 The Restore checks only the CRC-32 and local header name of the Item note, image and post text entries, not their content.
 

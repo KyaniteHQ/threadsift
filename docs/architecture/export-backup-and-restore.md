@@ -60,7 +60,7 @@ The front matter has no `title` key, and `JSON.stringify` writes every front mat
 
 Keeping `open_work` on the Item avoids a growing list of ids in the manifest. Reading both together also keeps the count consistent if a job finishes during the Export.
 
-An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses an archive that supplies an unreadable value.
+An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses a zip that supplies an unreadable value.
 
 Upgrade the receiving Instance first. An older reader refuses either new field with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. The tally stores `recordsOpenWork` with the count so a later change to the field list cannot change what a ready zip reports. The Export screen warns about compatibility even if the only new field is `pending_digest`.
 
@@ -125,7 +125,7 @@ Recorded work waits for Try again. Replaying it could contact a site, spend X AP
 - An interrupted Digest gets a failure that prevents automatic retry, even when the previous failure was `key-refused`. An ordinary key refusal without an interrupted job remains eligible when the owner saves a Provider.
 - Try again reuses a readable supplied Digest. Repeating the request while its fetch is open keeps that Digest. A newly supplied Digest replaces it.
 
-The existing `gave-up` failure makes Try again available without a migration. A new migration would make earlier archives fail the release check with `other-release`.
+The existing `gave-up` failure makes Try again available without a migration. A new migration would make earlier zips fail the release check with `other-release`.
 
 ### Job ids in keys
 
