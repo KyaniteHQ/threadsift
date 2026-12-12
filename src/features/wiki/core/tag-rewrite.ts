@@ -13,7 +13,8 @@ import {
 } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRead, StoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { digests, items, itemTags } from "../../../core/kernel/schema.ts";
+import { relatedLinksDropped } from "../../../core/kernel/related-links-dropped.ts";
+import { digests, items, itemTags, relatedItems } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { siblingTags, tagPartWrites } from "../../item/core/search.ts";
@@ -91,6 +92,21 @@ function readableDigests(
   });
 }
 
+function rewrittenLinksDropped(
+  db: Database,
+  reading: Readonly<ReturnType<typeof readableDigests>>,
+) {
+  const rewriting = reading.filter(({ rewritten }) => rewritten !== null);
+
+  if (rewriting.length === 0) return [];
+
+  const unchanged = unchangedDigests(
+    rewriting.map(({ row }) => ({ id: row.itemId, task: row.taskId, tags: row.tags })),
+  );
+
+  return relatedLinksDropped(db, sql`${relatedItems.itemId} in (${unchanged})`);
+}
+
 function digestRewrites(db: Database, reading: Readonly<ReturnType<typeof readableDigests>>) {
   return reading.flatMap(({ row, rewritten }) =>
     rewritten === null
@@ -151,6 +167,7 @@ export async function readRewrite(
         )} and ${items.id} in (select ${itemTags.itemId} from ${itemTags} where ${itemTags.tagId} = ${from.id} and ${unchanged(itemTags.itemId)})`,
       ),
       ...tagMoves(db, from.id, into.id, unchanged),
+      ...rewrittenLinksDropped(db, readable),
       ...digestRewrites(db, readable),
     ],
   };

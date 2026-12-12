@@ -50,6 +50,15 @@ A long title must leave room for the Tags. The search takes up to 12 distinct wo
 - The terms are joined with `OR`, because `AND` would match almost nothing. This reason is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
 - `bm25()` works only where the FTS5 table is the row source, so `min(bm25(...))` over a `GROUP BY` fails on both targets. The query scores the rows in a materialized CTE, and the outer query takes the minimum for each Item.
 
+### After a merge
+
+A reason is written from the title, Topic and Summary of both Items and from the Tags of the source. An accepted merge rewrites two of these fields in stored Digests, so each unit of the merge removes the links that the rewrite made out of date, in the same guarded write:
+
+- **A Topic merge** removes the links that a moved Item holds and the links that other Items hold to it, for each Item whose stored Digest names a Topic other than the one it moves to.
+- **A Tag merge** removes only the links that a rewritten Item holds. A pick never sends a linked Item's Tags, so the links other Items hold to it stay.
+
+The same write queues the Vault note of each source that lost a link, including the sources outside the merge. A merge opens no pick and sends no Provider request. A link returns only when its source's next pick runs, which that Item's next Digest queues. A pick prepared before a merge cannot publish: the write that stores its answer compares the Topic and Tags it read with the stored ones, and the merge has changed them.
+
 ## The Log
 
 ### Recording
