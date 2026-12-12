@@ -11,6 +11,7 @@ import { openingUnowned, unownedRun } from "../../../core/kernel/job-rows.ts";
 import { defineUnownedJob } from "../../../core/kernel/job-spec.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { ExportRecordRefused } from "./export-records.ts";
 import { buildSlice } from "./export-slice.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import { packedSlice } from "./export-zip.ts";
@@ -79,6 +80,18 @@ function failure(db: Database, exportId: number, reason: ExportFailure) {
   return endedExport(db, eq(exportRuns.id, exportId), reason);
 }
 
+async function refusingRecord<Built>(build: () => Promise<Built>): Promise<Built | "refused"> {
+  try {
+    return await build();
+  } catch (error) {
+    if (!(error instanceof ExportRecordRefused)) throw error;
+
+    report("export-record-refused", { itemId: error.itemId, reason: error.message });
+
+    return "refused";
+  }
+}
+
 async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Promise<JobOutcome> {
   const { db, files } = ports;
   const run = await runOf(db, job.address);
@@ -86,7 +99,9 @@ async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Prom
   if (run?.state !== "running") return { writes: [] };
 
   const started = performance.now();
-  const built = await buildSlice(ports, run);
+  const built = await refusingRecord(() => buildSlice(ports, run));
+
+  if (built === "refused") return { writes: [failure(db, run.id, "record-refused")] };
 
   if (built === null) return { writes: [failure(db, run.id, "list-changed")] };
 

@@ -7,7 +7,11 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../src/core/contract/open-work.ts";
+import {
+  OPEN_WORK_FIELD,
+  PENDING_PAGE_ADDRESS_FIELD,
+  PENDING_PAGE_FIELD,
+} from "../src/core/contract/open-work.ts";
 import type { BackupTable } from "../src/core/kernel/backup-table-types.ts";
 import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
 import { openMigrated } from "./instance-database.ts";
@@ -85,7 +89,11 @@ function columnProblems(
   const listed = columns.concat(
     leftOut,
     optional.filter(
-      (name) => table !== "items" || (name !== OPEN_WORK_FIELD && name !== PENDING_PAGE_FIELD),
+      (name) =>
+        table !== "items" ||
+        (name !== OPEN_WORK_FIELD &&
+          name !== PENDING_PAGE_FIELD &&
+          name !== PENDING_PAGE_ADDRESS_FIELD),
     ),
   );
 

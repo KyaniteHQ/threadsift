@@ -116,7 +116,7 @@ export function openingJob(
     page,
   }: Readonly<{
     kind: Exclude<JobKind, OverviewKind>;
-    address: string;
+    address: string | Readonly<SQLWrapper>;
     normalizedUrl: string;
     now: number;
     page?: string | null | Readonly<SQLWrapper> | undefined;

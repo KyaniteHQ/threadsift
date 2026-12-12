@@ -2,15 +2,23 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
+import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
 import {
   OPEN_WORK_FIELD,
   PENDING_DIGEST_FIELD,
+  PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
+import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { capturedPageOf, isPageKey, isStoredPage } from "../../../core/kernel/captured-page.ts";
+import {
+  capturedAddressOf,
+  capturedPageOf,
+  isStoredPage,
+  takesPage,
+} from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
@@ -44,6 +52,7 @@ function optionalOf(table: string): ReadonlyArray<string> {
 const READ_FOR_THE_ITEM = {
   [OPEN_WORK_FIELD]: openItemJobKinds,
   [PENDING_PAGE_FIELD]: capturedPageOf,
+  [PENDING_PAGE_ADDRESS_FIELD]: capturedAddressOf,
 };
 
 function readOf(name: string) {
@@ -71,7 +80,17 @@ const OpenWorkCell = z.string().transform(openOperationsCell);
 
 const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
 
-const PageKeyCell = z.string().refine((key) => isPageKey(key));
+const PendingAddressCell = z.string().refine((address) => takesPage(address));
+
+export class ExportRecordRefused extends Error {
+  readonly itemId: number | null;
+
+  constructor(row: Readonly<Record<string, string | number | null>>, cause: string) {
+    super(cause);
+    const id = z.number().safeParse(row["id"]);
+    this.itemId = id.success ? id.data : null;
+  }
+}
 
 const PendingDigestCell = z.string().refine((stored) => unreadableDigestIn(stored) === null);
 
@@ -166,7 +185,7 @@ function recordOf(
   row: Readonly<Record<string, string | number | null>>,
   optional: ReadonlyArray<string>,
 ) {
-  return Object.fromEntries(
+  const record = Object.fromEntries(
     Object.entries(row).flatMap(([name, cell]): Array<[string, string | number | null]> => {
       if (name === ROW || name === COUNT) return [];
       if (!optional.includes(name)) return [[name, cell]];
@@ -176,16 +195,23 @@ function recordOf(
         return PendingDigestCell.safeParse(cell).success ? [[name, cell]] : [];
       }
 
-      if (name === PENDING_PAGE_FIELD) {
-        return PendingPageCell.safeParse(cell).success &&
-          PageKeyCell.safeParse(row["normalized_url"]).success
-          ? [[name, cell]]
-          : [];
+      if (name === PENDING_PAGE_FIELD && !PendingPageCell.safeParse(cell).success) {
+        throw new ExportRecordRefused(row, "the captured page is not a page Restore reads");
+      }
+
+      if (name === PENDING_PAGE_ADDRESS_FIELD && !PendingAddressCell.safeParse(cell).success) {
+        throw new ExportRecordRefused(row, "the captured page has no address Restore reads");
       }
 
       return [[name, cell]];
     }),
   );
+
+  if (PENDING_PAGE_FIELD in record && utf8Length(JSON.stringify(record)) > RESTORE_LINE_BYTES) {
+    throw new ExportRecordRefused(row, "the record with its captured page is too large");
+  }
+
+  return record;
 }
 
 function measuredBytes(
@@ -195,7 +221,7 @@ function measuredBytes(
 ): SQL {
   const stored = optional.filter((name) => readOf(name) === undefined);
   const captured = optional.includes(PENDING_PAGE_FIELD)
-    ? sql` + ${escapedBytesOf(capturedPageOf(itemIdOf(table)))}`
+    ? sql` + ${escapedBytesOf(capturedPageOf(itemIdOf(table)))} + ${escapedBytesOf(capturedAddressOf(itemIdOf(table)))}`
     : sql``;
 
   return sql`${sizeOf([...columns, ...stored])}${captured}`;
