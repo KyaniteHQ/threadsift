@@ -1,18 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gte,
-  isNull,
-  lt,
-  ne,
-  not,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
 
 import { formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
@@ -102,11 +88,15 @@ function shownLongestAgo(db: Database, day: number) {
     .limit(1);
 }
 
+function holdsDay(day: number) {
+  return and(eq(items.resurfacedOn, day), STORES_CONTENT);
+}
+
 function holdingTheDay(db: Database, day: number) {
   return db
     .select({ one: sql`1` })
     .from(items)
-    .where(eq(items.resurfacedOn, day));
+    .where(holdsDay(day));
 }
 
 function recordPick(db: Database, day: number) {
@@ -135,10 +125,7 @@ function recordNone(db: Database, day: number) {
 }
 
 function pickOf(db: Database, day: number) {
-  return listed(db)
-    .where(and(eq(items.resurfacedOn, day), STORES_CONTENT))
-    .orderBy(desc(items.id))
-    .limit(1);
+  return listed(db).where(holdsDay(day)).orderBy(desc(items.id)).limit(1);
 }
 
 function noneOn(db: Database) {
@@ -164,19 +151,12 @@ async function olderOf(
     noneDay,
   }: Readonly<{ shown: TodayItem | undefined; noneDay: number | null | undefined }>,
 ): Promise<Older> {
-  if (shown !== undefined) return { item: shown, restoring: false };
-
   if (noneDay === day) return { item: null, restoring: false };
 
+  if (shown !== undefined) return { item: shown, restoring: false };
+
   const written = await whileOpen(() =>
-    heldBatch(db, [
-      db
-        .update(items)
-        .set({ resurfacedOn: null })
-        .where(and(eq(items.resurfacedOn, day), not(STORES_CONTENT))),
-      recordPick(db, day),
-      recordNone(db, day),
-    ] as const),
+    heldBatch(db, [recordPick(db, day), recordNone(db, day)] as const),
   );
 
   if (isClosed(written)) return { item: null, restoring: true };

@@ -59,14 +59,17 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(verificationRow(verified, itemId), undefined);
 
     const text = `About the X Item [${String(itemId)}]`;
-    const { kept, readPage, revision, withdraw } = await withdrawalTopic(verified, text);
+    const { kept, readPage, readToday, revision, withdraw } = await withdrawalTopic(verified, text);
     const beforeWithdrawal = await readPage();
     const previousRevision = revision();
 
+    assert.equal((await readToday()).first.older?.id, itemId);
     assert.equal(beforeWithdrawal.overview.text, text);
     assert.equal(beforeWithdrawal.overview.state, "idle");
     await saveProvider(verified);
     assert.deepEqual(await withdraw(FRESH), { kind: "applied", removed: 1, refreshed: 0 });
+
+    assert.equal((await readToday()).first.older?.id, kept);
 
     const page = await until(
       "the old coverage is cleared",
