@@ -107,22 +107,16 @@ async function overviewsWritten(instance: Readonly<Instance>): Promise<boolean> 
 }
 
 async function relatedPicked(instance: Readonly<Instance>, ids: Ids): Promise<boolean> {
-  const [, ...laterItems] = Object.entries(ids);
-  const picked = await Promise.all(
-    laterItems.map(async ([key, id]) => {
-      const { related } = await itemDetail(instance, id);
+  const id = ids["four-bay"];
+  if (id === undefined) throw new Error("The Reader screenshot needs the four-bay Item.");
 
-      if (key !== "four-bay") return related.length > 0;
-      const expected = [ids["backups"], ids["ups"]];
+  const { related } = await itemDetail(instance, id);
+  const expected = [ids["backups"], ids["ups"]];
 
-      return (
-        related.length === expected.length &&
-        expected.every((expectedId) => related.some((pick) => pick.id === expectedId))
-      );
-    }),
+  return (
+    related.length === expected.length &&
+    expected.every((expectedId) => related.some((pick) => pick.id === expectedId))
   );
-
-  return picked.every(Boolean);
 }
 
 export async function seedLibrary(
