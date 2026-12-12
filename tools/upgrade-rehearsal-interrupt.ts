@@ -5,7 +5,12 @@ import { appliedThrough, killedMidMigration } from "./upgrade-rehearsal-apply.ts
 import type { Prefixes } from "./upgrade-rehearsal-apply.ts";
 import { integrityFindings, ledgerRows, schemaOf } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import { EXACT, RERUN_GENERATED, contentFindings } from "./upgrade-rehearsal-compare.ts";
+import {
+  EXACT,
+  contentFindings,
+  counterFindings,
+  identitySkips,
+} from "./upgrade-rehearsal-compare.ts";
 import type { Skips } from "./upgrade-rehearsal-compare.ts";
 import { checked } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
@@ -24,7 +29,7 @@ export interface Walk {
 
 interface Interrupted {
   readonly findings: ReadonlyArray<Finding>;
-  readonly hotJournal: boolean;
+  readonly journalLeft: boolean;
 }
 
 interface Kill {
@@ -49,15 +54,14 @@ function sameState(
   before: string,
   after: string,
   what: string,
-  skips: Skips,
+  { rerun, skips }: Readonly<{ rerun: boolean; skips: Skips }>,
 ): ReadonlyArray<Finding> {
-  const rerun = skips === RERUN_GENERATED;
-
   return [
     ...(stateOf(before, rerun) === stateOf(after, rerun)
       ? []
       : [{ code: "state", detail: `${what}: ledger or schema differs` }]),
     ...integrityFindings(after),
+    ...counterFindings(before, after, true),
     ...contentFindings(before, after, skips).map(({ code, detail }) => ({
       code,
       detail: `${what}: ${detail}`,
@@ -75,21 +79,21 @@ function interrupted(
   const trial = join(directory, "trial.db");
 
   copyFileSync(current, trial);
-  const { problem, hotJournal } = killedMidMigration(
+  const { problem, journalLeft } = killedMidMigration(
     trial,
     kill.file,
     kill.statements,
     kill.ledgerName,
   );
 
-  if (problem !== null) return { findings: [{ code: "not-killed", detail: problem }], hotJournal };
+  if (problem !== null) return { findings: [{ code: "not-killed", detail: problem }], journalLeft };
 
   const name = kill.file.split("/").at(-1) ?? "";
   const afterKill = sameState(
     current,
     trial,
     `${name} after SIGKILL after ${String(kill.statements)} statements`,
-    EXACT,
+    { rerun: false, skips: EXACT },
   );
 
   appliedThrough(trial, prefixes, name);
@@ -97,16 +101,19 @@ function interrupted(
   return {
     findings: [
       ...afterKill,
-      ...sameState(expected, trial, `${name} rerun after SIGKILL`, RERUN_GENERATED),
+      ...sameState(expected, trial, `${name} rerun after SIGKILL`, {
+        rerun: true,
+        skips: identitySkips(current),
+      }),
     ],
-    hotJournal,
+    journalLeft,
   };
 }
 
 interface Walked {
   readonly findings: ReadonlyArray<Finding>;
   readonly kills: number;
-  readonly hot: number;
+  readonly journals: number;
 }
 
 function walk(directory: string, start: string, prefixes: Prefixes, first: number): Walked {
@@ -114,7 +121,7 @@ function walk(directory: string, start: string, prefixes: Prefixes, first: numbe
   const next = join(directory, "next.db");
   const findings: Array<Finding> = [];
   let kills = 0;
-  let hot = 0;
+  let journals = 0;
 
   copyFileSync(start, current);
 
@@ -134,13 +141,13 @@ function walk(directory: string, start: string, prefixes: Prefixes, first: numbe
 
       findings.push(...result.findings);
       kills += 1;
-      hot += result.hotJournal ? 1 : 0;
+      journals += result.journalLeft ? 1 : 0;
     }
 
     copyFileSync(next, current);
   }
 
-  return { findings, kills, hot };
+  return { findings, kills, journals };
 }
 
 function ledgerSwitchKill(directory: string, backup2: string): ReadonlyArray<Finding> {
@@ -160,7 +167,10 @@ function ledgerSwitchKill(directory: string, backup2: string): ReadonlyArray<Fin
     ledger.includes("0000_baseline.sql") &&
     !ledger.includes("0028_x_reader_grok_cli_removed.sql") &&
     ledger.length > 1;
-  const afterKill = sameState(backup2, trial, "ledger switch after SIGKILL", EXACT);
+  const afterKill = sameState(backup2, trial, "ledger switch after SIGKILL", {
+    rerun: false,
+    skips: EXACT,
+  });
 
   runInTransaction(trial, BASELINE_LEDGER_SQL);
 
@@ -174,7 +184,7 @@ function ledgerSwitchKill(directory: string, backup2: string): ReadonlyArray<Fin
           },
         ]),
     ...afterKill,
-    ...sameState(done, trial, "ledger switch rerun", EXACT),
+    ...sameState(done, trial, "ledger switch rerun", { rerun: false, skips: EXACT }),
   ];
 }
 
@@ -193,7 +203,7 @@ export function interruptions(
     ctx.journal,
     "SIGKILL inside step 1 rolls back, and a rerun reaches the same result",
     stepOne.findings,
-    `${String(stepOne.kills)} kills (${String(stepOne.hot)} left a hot rollback journal), each mid-file and after the last statement with its ledger row, before COMMIT; after each, state equals the file before and a rerun equals an uninterrupted run`,
+    `${String(stepOne.kills)} kills (${String(stepOne.journals)} left a non-empty -journal file), each mid-file and after the last statement with its ledger row, before COMMIT; after each, state equals the file before and a rerun equals an uninterrupted run`,
   );
   checked(
     ctx.journal,
@@ -205,6 +215,6 @@ export function interruptions(
     ctx.journal,
     "SIGKILL inside step 2 rolls back, and a rerun reaches the same result",
     stepTwo.findings,
-    `${String(stepTwo.kills)} kills (${String(stepTwo.hot)} left a hot rollback journal) with the same two boundaries per file`,
+    `${String(stepTwo.kills)} kills (${String(stepTwo.journals)} left a non-empty -journal file) with the same two boundaries per file`,
   );
 }

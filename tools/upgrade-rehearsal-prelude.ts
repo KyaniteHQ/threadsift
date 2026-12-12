@@ -6,7 +6,6 @@ import type { Applied, Prefixes } from "./upgrade-rehearsal-apply.ts";
 import {
   fileDigest,
   integrityFindings,
-  ledgerOf,
   ledgerRows,
   preflight,
   schemaOf,
@@ -20,7 +19,7 @@ import {
   rowCounts,
   sameRows,
 } from "./upgrade-rehearsal-compare.ts";
-import { checked, gated, refused } from "./upgrade-rehearsal-journal.ts";
+import { checked, refused } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import { backedUp, onCopy, runInTransaction, runSql } from "./upgrade-rehearsal-lab.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
@@ -77,7 +76,7 @@ export async function seedOldInstance(ctx: Readonly<Context>, lab: Readonly<Lab>
     itemView(runtime, { token }),
   );
 
-  gated(
+  checked(
     ctx.journal,
     "release 85dc4a1d serves the seeded library",
     [
@@ -107,7 +106,7 @@ function damaged(lab: Readonly<Lab>, sql: string): string {
 export function preflightScenarios(ctx: Readonly<Context>, lab: Readonly<Lab>): void {
   const expected = { ledger: sqlFiles(lab.oldFolder), schema: lab.oldSchema };
 
-  gated(
+  checked(
     ctx.journal,
     "preflight accepts the release database",
     preflight(lab.db, expected),
@@ -140,15 +139,20 @@ export function preflightScenarios(ctx: Readonly<Context>, lab: Readonly<Lab>): 
   }
 }
 
-export function unchangedFindings(before: string, after: string): ReadonlyArray<Finding> {
+export function unchangedFindings(
+  before: string,
+  after: string,
+  { timestamps = true }: Readonly<{ timestamps?: boolean }> = {},
+): ReadonlyArray<Finding> {
+  const rows = (file: string) =>
+    JSON.stringify(
+      ledgerRows(file).map((row) => (timestamps ? row : { id: row.id, name: row.name })),
+    );
+
   return [
     ...contentFindings(before, after, EXACT),
     ...counterFindings(before, after, true),
-    ...sameText(
-      JSON.stringify(ledgerRows(before)),
-      JSON.stringify(ledgerRows(after)),
-      "ledger rows differ",
-    ),
+    ...sameText(rows(before), rows(after), "ledger rows differ"),
     ...sameText(schemaOf(before), schemaOf(after), "schema differs"),
   ];
 }
@@ -160,7 +164,7 @@ export function recoveryPoint(ctx: Readonly<Context>, lab: Readonly<Lab>, name: 
   backedUp(lab.db, target);
   const elapsed = performance.now() - started;
 
-  gated(
+  checked(
     ctx.journal,
     `recovery point ${name} matches its source`,
     [
@@ -175,12 +179,15 @@ export function recoveryPoint(ctx: Readonly<Context>, lab: Readonly<Lab>, name: 
 }
 
 export function collisionForcedThrough(ctx: Readonly<Context>, lab: Readonly<Lab>): void {
-  const copy = damaged(lab, COLLISION_SQL);
-  const before = rowCounts(copy);
+  const snapshot = damaged(lab, COLLISION_SQL);
+  const failing = join(lab.dir, "collision-forced.db");
   let failure = "";
 
+  appliedThrough(snapshot, lab.pre, "0012_guards_refusals.sql");
+  copyFileSync(snapshot, failing);
+
   try {
-    applyFrom(copy, lab.pre, 7);
+    applyFrom(failing, lab.pre, 13);
   } catch (error) {
     failure = error instanceof Error ? error.message : "";
   }
@@ -189,12 +196,12 @@ export function collisionForcedThrough(ctx: Readonly<Context>, lab: Readonly<Lab
     ctx.journal,
     "an unchecked collision stops at 0013 and rolls back",
     [
-      ...(failure.includes("UNIQUE") ? [] : wrong("no-failure", `got "${failure}"`)),
-      ...sameRows(before, rowCounts(copy)),
-      ...(ledgerOf(copy).at(-1) === "0012_guards_refusals.sql"
+      ...(failure.includes("0013_thread_tables.sql") && failure.includes("UNIQUE")
         ? []
-        : wrong("ledger", "not at 0012")),
+        : wrong("no-failure", `got "${failure}"`)),
+      ...sameRows(rowCounts(snapshot), rowCounts(failing)),
+      ...unchangedFindings(snapshot, failing),
     ],
-    `failed with: ${failure.slice(0, 80)}`,
+    `files 0007 to 0012 applied to the damaged copy first; 0013 then failed with: ${failure.slice(0, 80)}; the copy equals the state after 0012 in every table, counter, ledger row and the schema`,
   );
 }

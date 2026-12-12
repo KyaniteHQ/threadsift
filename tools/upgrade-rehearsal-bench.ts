@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { sqlFiles } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import { noted } from "./upgrade-rehearsal-journal.ts";
+import { checked } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import { backedUp, labFor } from "./upgrade-rehearsal-lab.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
@@ -35,13 +35,14 @@ export function applied(
 ): void {
   const result = wrangler(place, config, ["migrations", "apply", "DB"]);
 
-  noted(
+  checked(
     bench.ctx.journal,
     `d1: ${label}`,
+    result.status === 0
+      ? []
+      : wrong("exit", `exit ${String(result.status)}: ${result.output.slice(-400)}`),
     `wrangler d1 migrations apply --local took ${result.ms.toFixed(0)} ms in all, Wrangler's own start included, exit ${String(result.status)}`,
   );
-
-  if (result.status !== 0) throw new Error(`${label} failed: ${result.output.slice(-400)}`);
 }
 
 export function executed(

@@ -6,7 +6,6 @@ import {
   NameRowSchema,
   count,
   hasTable,
-  normalizedId,
   quoted,
   readOnly,
 } from "./upgrade-rehearsal-checks.ts";
@@ -29,9 +28,41 @@ export const STEP_ONE_REWRITES: Skips = [
   "x_verifications.digest",
 ];
 
+export const STEP_ONE_DROPS: Skips = [
+  "owner.password_hash",
+  "proposals.from_tag_id",
+  "proposals.into_tag_id",
+  "proposals.from_topic_id",
+  "proposals.into_topic_id",
+  "proposals.highlight_id",
+  "proposals.topic_id",
+  "proposals.from_item_id",
+  "proposals.into_item_id",
+  "proposals.from_digest",
+  "proposals.into_digest",
+  "restores.writing",
+  "x_verifications.cli_attempts",
+];
+
 export const RERUN_GENERATED: Skips = ["database_identity.value"];
 
 export const EXACT: Skips = [];
+
+export function identityOf(file: string): string | null {
+  return readOnly(file, (sqlite) =>
+    hasTable(sqlite, "database_identity")
+      ? (sqlite
+          .prepare("SELECT value FROM database_identity LIMIT 1")
+          .all()
+          .map((row) => String(row["value"]))
+          .at(0) ?? null)
+      : null,
+  );
+}
+
+export function identitySkips(file: string): Skips {
+  return identityOf(file) === null ? RERUN_GENERATED : EXACT;
+}
 
 const RENAMED = {
   reddit_comments: "thread_comments",
@@ -60,7 +91,7 @@ function userTables(sqlite: DatabaseSync): ReadonlyArray<string> {
     .map((row) => NameRowSchema.parse(row).name);
 }
 
-function rowsHash(sqlite: DatabaseSync, query: string): string {
+export function rowsHash(sqlite: DatabaseSync, query: string): string {
   const hash = createHash("sha256");
   const statement = sqlite.prepare(query);
   statement.setReturnArrays(true);
@@ -104,10 +135,44 @@ export function sameRows(
   });
 }
 
+function tableFindings(
+  was: DatabaseSync,
+  now: DatabaseSync,
+  table: string,
+  target: string,
+  { skips, dropped }: Readonly<{ skips: Skips; dropped: Skips }>,
+): ReadonlyArray<Finding> {
+  const kept = columnsOf(now, target);
+  const original = columnsOf(was, table);
+  const columns = original.filter(
+    (column) => kept.includes(column) && !skips.includes(`${table}.${column}`),
+  );
+  const found: Array<Finding> = [];
+
+  for (const column of original) {
+    if (!kept.includes(column) && !dropped.includes(`${table}.${column}`)) {
+      found.push({
+        code: "column-lost",
+        detail: `${table}.${column} is gone, and the files of this chain do not drop it`,
+      });
+    }
+  }
+
+  if (summaryOf(was, table, columns) !== summaryOf(now, target, columns)) {
+    found.push({
+      code: "content",
+      detail: `${table} changed in a column the migrations leave alone`,
+    });
+  }
+
+  return found;
+}
+
 export function contentFindings(
   before: string,
   after: string,
   skips: Skips,
+  dropped: Skips = EXACT,
 ): ReadonlyArray<Finding> {
   return readOnly(before, (was) =>
     readOnly(after, (now) => {
@@ -115,68 +180,14 @@ export function contentFindings(
 
       return userTables(was)
         .filter((table) => !REMOVED.has(table))
-        .flatMap((table) => {
-          const target = present.has(table) ? table : renamed(table);
-          const kept = columnsOf(now, target);
-          const columns = columnsOf(was, table).filter(
-            (column) => kept.includes(column) && !skips.includes(`${table}.${column}`),
-          );
-
-          return summaryOf(was, table, columns) === summaryOf(now, target, columns)
-            ? []
-            : [
-                {
-                  code: "content",
-                  detail: `${table} changed in a column the migrations leave alone`,
-                },
-              ];
-        });
+        .flatMap((table) =>
+          tableFindings(was, now, table, present.has(table) ? table : renamed(table), {
+            skips,
+            dropped,
+          }),
+        );
     }),
   );
-}
-
-const REFERENCES = [
-  {
-    name: "thread comment ids and parents",
-    changed: "SELECT count(*) AS n FROM reddit_comments WHERE id GLOB '[tT]1_*'",
-    was: `SELECT item_id, generation, position, ${normalizedId("id")}, ${normalizedId("parent_id")} FROM reddit_comments ORDER BY 1, 2, 3`,
-    now: "SELECT item_id, generation, position, id, parent_id FROM thread_comments ORDER BY 1, 2, 3",
-  },
-  {
-    name: "Highlight comment ids",
-    changed: "SELECT count(*) AS n FROM highlights WHERE comment_id GLOB '[tT]1_*'",
-    was: `SELECT id, item_id, ${normalizedId("comment_id")} FROM highlights ORDER BY id`,
-    now: "SELECT id, item_id, comment_id FROM highlights ORDER BY id",
-  },
-  {
-    name: "Kept comment ids of Digests",
-    changed:
-      "SELECT count(*) AS n FROM digests, json_each(digests.digest, '$.keptComments') WHERE value GLOB '[tT]1_*'",
-    was: `SELECT item_id, (SELECT json_group_array(${normalizedId("value")}) FROM json_each(digests.digest, '$.keptComments')) FROM digests ORDER BY item_id`,
-    now: "SELECT item_id, (SELECT json_group_array(value) FROM json_each(digests.digest, '$.keptComments')) FROM digests ORDER BY item_id",
-  },
-];
-
-export function referenceFindings(before: string, after: string): ReadonlyArray<Finding> {
-  const found: Array<Finding> = [];
-
-  for (const { name, changed, was, now } of REFERENCES) {
-    if (readOnly(before, (sqlite) => count(sqlite, changed)) === 0) {
-      found.push({ code: "empty-proof", detail: `the seed holds no ${name} that 0013 rewrites` });
-    }
-
-    if (
-      readOnly(before, (sqlite) => rowsHash(sqlite, was)) !==
-      readOnly(after, (sqlite) => rowsHash(sqlite, now))
-    ) {
-      found.push({
-        code: "references",
-        detail: `${name} are not the normalized ones, by Item and position`,
-      });
-    }
-  }
-
-  return found;
 }
 
 function sequences(sqlite: DatabaseSync): ReadonlyMap<string, number> {

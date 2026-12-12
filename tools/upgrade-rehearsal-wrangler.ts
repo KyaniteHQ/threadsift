@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -145,7 +145,7 @@ async function waitedUntilGone(pid: number): Promise<boolean> {
 interface Applying {
   readonly child: ChildProcess;
   readonly log: string;
-  readonly stop: () => Promise<void>;
+  readonly stop: () => Promise<boolean>;
 }
 
 function applying(place: Readonly<Place>, config: string): Applying {
@@ -153,23 +153,50 @@ function applying(place: Readonly<Place>, config: string): Applying {
   const log = join(place.dir, "killed-apply.log");
 
   guarded(place, args);
+  const output = openSync(log, "w");
   const child = spawn(WRANGLER, args, {
     detached: true,
-    stdio: ["ignore", openSync(log, "w"), openSync(log, "a")],
+    stdio: ["ignore", output, output],
     env: environment(place),
   });
+
+  closeSync(output);
   const pid = child.pid ?? 0;
-  const stop = async () => {
-    liveStops.delete(stop);
+  const stop = (): Promise<boolean> => {
+    liveStops.delete(cleanup);
 
     if (pid > 0 && !groupGone(pid)) process.kill(-pid, "SIGKILL");
 
-    await waitedUntilGone(pid);
+    return waitedUntilGone(pid);
+  };
+  const cleanup = async () => {
+    await stop();
   };
 
-  liveStops.add(stop);
+  liveStops.add(cleanup);
 
   return { child, log, stop };
+}
+
+function killedResult(
+  ended: { readonly signal: string | null; readonly code: number | null },
+  gone: boolean,
+  seen: number,
+): Kill {
+  const { signal, code } = ended;
+  const problems = [
+    ...(signal === "SIGKILL" ? [] : [`Wrangler ended with ${String(signal ?? code)}, not SIGKILL`]),
+    ...(gone ? [] : ["its process group was still alive when the wait ran out"]),
+  ];
+
+  return {
+    killed: problems.length === 0,
+    files: seen,
+    detail:
+      problems.length === 0
+        ? `killed after ${String(seen)} files were reported done`
+        : `after ${String(seen)} files were reported done: ${problems.join("; ")}`,
+  };
 }
 
 export async function killedAfterFiles(
@@ -188,13 +215,9 @@ export async function killedAfterFiles(
 
     if (seen >= files) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- The kill must finish before the state is read.
-      await stop();
+      const gone = await stop();
 
-      return {
-        killed: true,
-        files: seen,
-        detail: `killed after ${String(seen)} files were reported done`,
-      };
+      return killedResult({ signal: child.signalCode, code: child.exitCode }, gone, seen);
     }
   }
 

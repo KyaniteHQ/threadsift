@@ -4,7 +4,7 @@ import type { Applied } from "./upgrade-rehearsal-apply.ts";
 import { fileDigest, preflight, sqlFiles } from "./upgrade-rehearsal-checks.ts";
 import type { Expectation, Finding } from "./upgrade-rehearsal-checks.ts";
 import { interruptions } from "./upgrade-rehearsal-interrupt.ts";
-import { checked, gated, noted } from "./upgrade-rehearsal-journal.ts";
+import { checked, noted } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import {
   BASELINE_LEDGER_SQL,
@@ -62,7 +62,7 @@ async function stageOneBuild(
       `${await itemView(runtime, { token: seeded.token })}|${await sessionState(runtime)}`,
   );
 
-  gated(
+  checked(
     ctx.journal,
     "container: the 29-file build serves the upgraded library",
     sameText(view, `${seeded.view}|signed-out, owner key needed`, "view or owner state differs"),
@@ -95,7 +95,7 @@ async function stepTwo(
       `${await itemView(runtime, { token: seeded.token })}|${await sessionState(runtime)}`,
   );
 
-  gated(
+  checked(
     ctx.journal,
     "container: the candidate serves the upgraded library",
     sameText(view, `${seeded.view}|signed-out, owner key needed`, "view or owner state differs"),
@@ -174,7 +174,7 @@ export async function rehearseContainer(ctx: Readonly<Context>): Promise<void> {
     schema: lab.preSchema,
   };
 
-  gated(
+  checked(
     ctx.journal,
     "container: preflight accepts the 29-file database",
     preflight(lab.db, expected),
