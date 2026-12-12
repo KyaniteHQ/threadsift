@@ -2,7 +2,11 @@ import { and, eq, notExists, or, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
-import { digestStillOwed, unreadableDigestOf } from "../../../core/kernel/digest-stored.ts";
+import {
+  digestStillOwed,
+  unreadableDigestIn,
+  unreadableDigestOf,
+} from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -28,11 +32,16 @@ async function unreadableDigest(ports: Ports, id: number) {
     : sql`exists (select 1 from ${digests} where ${digests.itemId} = ${id} and ${digests.digest} = ${stored})`;
 }
 
+function withoutCorrupt(stored: string | null) {
+  return sql`case when ${items.pendingDigest} is ${unreadableDigestIn(stored)} then null else ${items.pendingDigest} end`;
+}
+
 async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
   const [known] = await ports.db
     .select({
       originalUrl: items.originalUrl,
       normalizedUrl: items.normalizedUrl,
+      pendingDigest: items.pendingDigest,
       failed: sql<boolean>`${IS_FAILED}`.mapWith(Boolean),
     })
     .from(items)
@@ -51,7 +60,7 @@ async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
     [
       ports.db
         .update(items)
-        .set({ pendingDigest: null })
+        .set({ pendingDigest: withoutCorrupt(known.pendingDigest) })
         .where(and(live, notExists(hasOpenJob("digest")))),
       openingDigest(ports.db, {
         scope: live,

@@ -6,8 +6,14 @@ import {
   DigestFailureSchema,
   ReadingProgressSchema,
 } from "../../../core/contract/item-wire.ts";
+import {
+  OPEN_WORK_FIELD,
+  OpenOperationsSchema,
+  PENDING_DIGEST_FIELD,
+} from "../../../core/contract/open-work.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
+import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
 
 function isJson(text: string): boolean {
@@ -68,4 +74,24 @@ export function cellOf(
     valueOf(column, Names.parse(column.enumValues) ?? []);
 
   return column.notNull ? cell : cell.nullable();
+}
+
+const OPTIONAL_CELLS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
+  [`items.${OPEN_WORK_FIELD}`, OpenOperationsSchema],
+  [
+    `items.${PENDING_DIGEST_FIELD}`,
+    z.string().refine((stored) => isReadableDigest(readStoredDigest(stored))),
+  ],
+]);
+
+export function optionalCellOf(table: string, name: string): z.ZodType {
+  const cell = OPTIONAL_CELLS.get(`${table}.${name}`);
+
+  if (cell === undefined) throw new Error(`${table}.${name} is no optional field of a restore`);
+
+  return cell;
+}
+
+export function isAbsent(cell: unknown): cell is null | undefined {
+  return cell === undefined || cell === null;
 }

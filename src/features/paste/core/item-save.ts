@@ -55,7 +55,7 @@ export async function savePaged(
 ): Promise<Saved | null> {
   const { db } = ports;
   const { normalizedUrl } = link;
-  const { insert, rest } = queuedRows(db, paste, link, JSON.stringify(page));
+  const { insert, rest } = await queuedRows(db, paste, link, JSON.stringify(page));
   const writes = [...closeItemJobs(db, ownerOf(normalizedUrl).id), ...rest];
 
   const guard =

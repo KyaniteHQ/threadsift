@@ -15,7 +15,7 @@ import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { dailyBudgetGuard } from "../../access/core/agent-token-budget.ts";
 import { itemRead, itemWhere } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
-import { reopenedFetch } from "./settle.ts";
+import { pendingDigestOfRetry, reopenedFetch } from "./settle.ts";
 import type { Settled } from "./settle.ts";
 
 export type Existing = "refresh" | "keep";
@@ -110,7 +110,7 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
 
-export function queuedRows(
+export async function queuedRows(
   db: Database,
   { originalUrl, address, digest, addedByToken }: Readonly<Paste>,
   link: Readonly<Link>,
@@ -118,7 +118,8 @@ export function queuedRows(
 ) {
   const { normalizedUrl } = link;
   const now = Date.now();
-  const pendingDigest = digest === undefined ? null : JSON.stringify(digest);
+  const pendingDigest =
+    digest === undefined ? await pendingDigestOfRetry(db, normalizedUrl) : JSON.stringify(digest);
 
   return {
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
@@ -176,7 +177,7 @@ export async function writeQueued(
   around?: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
-  const { insert, rest } = queuedRows(db, paste, link);
+  const { insert, rest } = await queuedRows(db, paste, link);
 
   if (around === undefined) {
     return writtenFrom(ports, link, await heldBatch(db, [...insert, ...rest] as const));

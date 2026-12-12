@@ -14,7 +14,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 - A model's or the Grok Bot's AI task keeps its inputs as sent. A task sent before the thread tables lost the `t1_` prefix of their comment ids still holds `t1_` ids.
 - The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
-- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. This is accepted.
+- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
 - The Export reads the tables in slices, so a `proposals` row and its subject row can land in the zip apart. Restore drops a subject row with no parent, and its finishing slice deletes each `proposals` row left with no subject (`proposalsWithoutSubject`).
 
 ## Export
@@ -54,7 +54,19 @@ The front matter has no `title` key, and `JSON.stringify` writes every front mat
 - The single re-read after a missing file is the only protection against a file deleted during an export. No deletion hold exists.
 - An Item deleted or refreshed between two slices of its own entries can leave entries of the old and the new version in the zip. This is accepted.
 - If the Today page replaces an older Item that was deleted or became Link-only while an Export runs, two Items in the zip can hold the same `resurfaced_on`. A Restore keeps both dates. Of the Items with that date and fetched content, the Today page shows the one with the highest id. This is accepted; a unique index would make the Restore drop a whole Item.
-- The Export reads the live database over minutes, so the zip is not a snapshot. The manifest's `openItems` counts the Items that had an open job when their page was read, because a Restore may see their text and Digest from different moments.
+- An Export takes several reads of the live database. Each page of `items` and its open jobs come from one SQL statement, so a refresh that finishes between pages cannot separate an Item from the work it had when read.
+
+### Unfinished work in an Export
+
+Keeping `open_work` on the Item avoids a growing list of ids in the manifest. Reading both together also keeps the count consistent if a job finishes during the Export.
+
+An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses a zip that supplies an unreadable value.
+
+Upgrade the receiving Instance first. An older reader refuses either new field with `unknown-column` before writing records. A running Export from the earlier release fails with `list-changed` because the Item fields changed. A ready Export keeps its count. The tally stores `recordsOpenWork` with the count so a later change to the field list cannot change what a ready zip reports. The Export screen warns about compatibility even if the only new field is `pending_digest`.
+
+Local compatibility check on 2026-12-12 with `node archive.mjs "$reader" restore "$zip"` in a scratch directory, using the test Instance. The reader at `9807eebb` refused a zip with unfinished work as `unknown-column` and left the library empty. The current reader restored all 11 Items from the earlier writer and reported eight unfinished Items without naming them.
+
+An older zip can count unfinished Items without naming them. Some earlier writers read the jobs separately, so even a zero count cannot establish that every job had finished. Restore reports that uncertainty and leaves the Items alone. Missing text alone can mean an intentional Link-only Item.
 
 ### One at a time, kept 24 hours
 
@@ -103,9 +115,19 @@ Restore accepts only a zip made at the same database migration, also when that m
 - An image above `IMAGE_MAX_BYTES` or a post text file above `ITEM_REQUEST_BYTES` counts as missing and is not read, so no unit buffers an entry larger than the app itself writes.
 - A unit reads a whole window of entries with one read. A read per file would stream half a part for each file.
 
-### Job ids in keys
+### Work after Restore
 
-A Restore marks the run done in the same batch that queues work, before the Digest check reads the library hold. Otherwise the Restore blocks its own jobs. With a saved Provider it queues the Digests a Provider save would queue and one overview per Topic whose overview omits a digested member or still lists a member that left. SQLite compares the member and Digest pairs with `EXCEPT` so it reads the stored list once for the comparison. The result counts only the Digest jobs. Without a Provider neither job opens. Saving a Provider later queues the missing Digests. A fetch that was open at Export stays unfinished.
+A Restore marks the run done in the same batch that queues work, before the Digest check reads the library hold. Otherwise the Restore blocks its own jobs. With a saved Provider it queues the Digests a Provider save would queue and one overview per Topic whose overview omits a digested member or still lists a member that left. SQLite compares the member and Digest pairs with `EXCEPT` so it reads the stored list once. The result counts only Digest jobs. Without a Provider neither job opens.
+
+Recorded work waits for Try again. Replaying it could contact a site, spend X API credit or bill a Provider. The Item keeps its saved text, fetch result and any published Digest.
+
+- A fetch or X verification interruption leaves the Item with a fetch failure. Try again repeats the Paste. The zip excludes `x_verifications`, so a retry cannot recover the verification submission itself.
+- An interrupted Digest gets a failure that prevents automatic retry, even when the previous failure was `key-refused`. An ordinary key refusal without an interrupted job remains eligible when the owner saves a Provider.
+- Try again reuses a readable supplied Digest. Repeating the request while its fetch is open keeps that Digest. A newly supplied Digest replaces it.
+
+The existing `gave-up` failure makes Try again available without a migration. A new migration would make earlier zips fail the release check with `other-release`.
+
+### Job ids in keys
 
 A file key holds the id of the job that stored it, and the `jobs` table is not exported, so a new Instance numbers its jobs from 1. The finishing slice raises the `jobs` counter to at least the highest job id in the restored keys. Without that, a later fetch could write a key a restored Item names and then delete the restored object as superseded. A key with a job id above `RESTORE_ID_LIMIT` is no Item file key for a Restore (`restorableFileOf`), so the check refuses a row that names one, as a post text key, a media key or an X profile picture route, and the post text replacement and the files unit skip a zip entry that holds one. Otherwise the `jobs` counter would pass the limit the way a manifest counter does. Outside a Restore, `itemFileOf` accepts every safe job id, because the counter can stand at the limit after a Restore and the keys of the next job must still count as Item files for the sweep, the Note export and the Vault path check. A key at the limit leaves the same edge as a row id above 2^47: the next job names an id above it, and the Export of that library fails its own Restore. Only an edited zip holds such a key, the check cannot tell it from a real one, and a Restore never renumbers keys.
 

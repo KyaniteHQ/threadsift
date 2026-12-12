@@ -227,7 +227,7 @@ describe("the Reader shows the comments that pass the script's first step until 
   });
 });
 
-it("shows the older Digest cause when a restored thread has newer comments than its page Digest", async (context) => {
+it("shows the failed Digest cause when a restored thread was waiting for a Digest of its newer comments", async (context) => {
   const source = await botInstance();
   context.after(() => source.close());
   const restored = await Instance.start();
@@ -251,7 +251,7 @@ it("shows the older Digest cause when a restored thread has newer comments than 
   await restoreLibrary({ from: source, into: restored });
   assert.deepEqual((await restored.detail(id)).comments.view, {
     filter: "unfiltered",
-    cause: "older",
+    cause: "failed",
     action: "provider",
     count: { filter: "unfiltered", shown: 3, total: 6 },
   });

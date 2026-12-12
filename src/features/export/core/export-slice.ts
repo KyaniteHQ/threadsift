@@ -13,7 +13,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import { exportRootName, manifestFile, recordPath } from "./export-format.ts";
 import { takeItems } from "./export-items.ts";
-import { STREAMS, STREAM_LIST, openItemCount, tablePage } from "./export-records.ts";
+import { STREAMS, STREAM_LIST, tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { ZipFile } from "./zip.ts";
 
@@ -31,6 +31,7 @@ interface Progress {
   readonly cursor: number;
   readonly bytes: number;
   readonly openItems: number;
+  readonly pendingDigests: boolean;
   readonly perRow: number;
   readonly taken: ReadonlyArray<Taken>;
   readonly finished: ReadonlyArray<string>;
@@ -125,17 +126,13 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
   if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
   const bytes = taken.reduce((sum, part) => sum + sizeOf(part), 0);
 
-  const open =
-    table === "items" && page.rows.length > 0
-      ? await openItemCount(db, { first: page.first, last: page.last })
-      : 0;
-
   return {
     ...progress,
     position: page.done ? progress.position + 1 : progress.position,
     cursor: page.done ? 0 : page.last,
     bytes: progress.bytes + bytes,
-    openItems: progress.openItems + open,
+    openItems: progress.openItems + page.openItems,
+    pendingDigests: progress.pendingDigests || page.pendingDigests,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
     taken: [...progress.taken, ...taken],
     finished: page.done
@@ -202,6 +199,7 @@ function startOf({
     partial,
     bytes: 0,
     openItems: 0,
+    pendingDigests: false,
     perRow: 0,
     taken: [],
     finished: [],
@@ -242,7 +240,9 @@ export async function buildSlice(
   const counted = {
     ...tally,
     list: STREAM_LIST,
+    recordsOpenWork: true,
     openItems: tally.openItems + progress.openItems,
+    pendingDigests: tally.pendingDigests || progress.pendingDigests,
     partial: progress.partial,
   };
 

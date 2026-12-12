@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { FetchResult } from "../../../core/contract/fetch-results.ts";
@@ -6,6 +6,7 @@ import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
@@ -26,6 +27,8 @@ export type Settled = Pick<ItemRow, "fetch" | "xNote" | "reason"> &
       | "articleWords"
     >
   >;
+
+export type PendingDigest = string | SQL<string | null> | null;
 
 const NO_TEXT = { postText: null, postedAt: null } as const;
 
@@ -131,7 +134,18 @@ export function withdrawnFetch(
     .where(eq(items.id, itemId));
 }
 
-export function reopenedFetch(db: Database, where: SQL, pendingDigest: string | null) {
+export async function pendingDigestOfRetry(db: Database, normalizedUrl: string) {
+  const [known] = await db
+    .select({ stored: items.pendingDigest })
+    .from(items)
+    .where(eq(items.normalizedUrl, normalizedUrl));
+
+  return sql<
+    string | null
+  >`case when ${items.pendingDigest} is not ${unreadableDigestIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
+}
+
+export function reopenedFetch(db: Database, where: SQL, pendingDigest: PendingDigest) {
   return db.update(items).set({ reason: null, pendingDigest }).where(where);
 }
 

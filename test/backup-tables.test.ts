@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
+import { OPEN_WORK_FIELD } from "../src/core/contract/open-work.ts";
 import type { BackupTable } from "../src/core/kernel/backup-table-types.ts";
 import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
 import { openMigrated } from "./instance-database.ts";
@@ -78,17 +79,21 @@ const absentFrom = (
 function columnProblems(
   table: string,
   held: ReadonlyArray<string>,
-  { columns, leftOut }: BackupTable,
+  { columns, leftOut, optional = [] }: BackupTable,
 ): Array<string> {
-  const listed = columns.concat(leftOut);
+  const named = columns.concat(leftOut, optional);
+  const listed = columns.concat(
+    leftOut,
+    optional.filter((name) => table !== "items" || name !== OPEN_WORK_FIELD),
+  );
 
   return [
     ...absentFrom(
       held,
       listed,
-      (name) => `${table}.${name} is in neither the exported nor the left-out set`,
+      (name) => `${table}.${name} is in none of the exported, optional and left-out sets`,
     ),
-    ...twice(listed).map((name) => `${table}.${name} is in both sets or twice in one`),
+    ...twice(named).map((name) => `${table}.${name} is in two sets or twice in one`),
     ...absentFrom(
       listed,
       held,

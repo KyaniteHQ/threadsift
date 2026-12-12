@@ -27,12 +27,15 @@ export const ManifestSchema = z
       )
       .readonly(),
     sequences: z.record(z.string(), WholeCount).readonly(),
+    openItems: WholeCount.optional(),
+    recordsOpenWork: z.literal(true).optional(),
   })
   .readonly();
 
 export type Manifest = z.infer<typeof ManifestSchema>;
 
-type WrittenManifest = Manifest & Readonly<{ exportedAt: string; openItems: number }>;
+type WrittenManifest = Manifest &
+  Readonly<{ exportedAt: string; openItems: number; recordsOpenWork: true }>;
 
 function exportDay(createdAt: number): string {
   return new Date(createdAt).toISOString().slice(0, 10);
@@ -96,6 +99,7 @@ export async function manifestFile(
         .map(({ name, seq }) => [name, seq] as const),
     ),
     openItems: tally.openItems,
+    recordsOpenWork: true,
   };
 
   return {

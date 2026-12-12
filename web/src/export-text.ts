@@ -20,6 +20,8 @@ export const EXPORT_TEXT = {
   running: "Exporting…",
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",
+  pendingDigest:
+    "This zip holds a digest that wasn’t published yet. An older release of Threadsift can’t restore this zip.",
   startRestoring:
     "Couldn’t start the export during a restore. Try again after it finishes, or use Resume restore or Cancel restore if it stopped.",
   stopFailed: "Couldn’t stop the export. It may still be running. Try again.",
@@ -29,6 +31,20 @@ export const EXPORT_TEXT = {
 const PROGRESS = { one: "1 file, {size} so far", many: "{count} files, {size} so far" } as const;
 
 const READY_DETAIL = { one: "1 file, {size}", many: "{count} files, {size}" } as const;
+
+const OPEN_ONE =
+  "1 item had unfinished work when it was exported. A restore doesn’t run that work again, so look for Try again on the item. An older release of Threadsift can’t restore this zip.";
+
+const OPEN_MANY =
+  "{count} items had unfinished work when they were exported. A restore doesn’t run that work again, so look for Try again on those items. An older release of Threadsift can’t restore this zip.";
+
+const OPEN_UNKNOWN = "This zip doesn’t say whether any item had unfinished work.";
+
+const OPEN_UNNAMED_ONE =
+  "1 item had unfinished work when it was exported. This zip doesn’t say which item.";
+
+const OPEN_UNNAMED_MANY =
+  "{count} items had unfinished work when they were exported. This zip doesn’t say which items.";
 
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
@@ -71,6 +87,14 @@ export function progressLabel(entries: number, bytes: number): string {
 
 export function readyDetailLabel(entries: number, bytes: number): string {
   return sizedLabel(READY_DETAIL, entries, bytes);
+}
+
+export function openItemsLabel(count: number, named: boolean): string | null {
+  if (count === 0) return named ? null : OPEN_UNKNOWN;
+
+  return named
+    ? plural(count, OPEN_ONE, OPEN_MANY)
+    : plural(count, OPEN_UNNAMED_ONE, OPEN_UNNAMED_MANY);
 }
 
 export function failureLabel(failure: ShownExportFailure): string {

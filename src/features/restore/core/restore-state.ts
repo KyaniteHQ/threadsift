@@ -7,6 +7,8 @@ import {
   MISSING_FILES,
   MISSING_TOPIC_LINKS,
   missingTopicTally,
+  OPEN_RECORDED,
+  OPEN_UNRECORDED,
   QUEUED_DIGESTS,
   RESTORED_FILES,
   CopyPhaseSchema,
@@ -96,6 +98,8 @@ export async function holdsEveryPart(
 function countsOf(run: Readonly<RestoreRow>) {
   const {
     [QUEUED_DIGESTS]: queuedDigests = 0,
+    [OPEN_RECORDED]: recorded,
+    [OPEN_UNRECORDED]: unrecorded = 0,
     [RESTORED_FILES]: files = 0,
     [missingTopicTally("items")]: items = 0,
     [missingTopicTally("log_entries")]: logEntries = 0,
@@ -110,16 +114,22 @@ function countsOf(run: Readonly<RestoreRow>) {
   } = CountsSchema.parse(JSON.parse(run.dropped));
 
   return {
-    restored,
-    dropped,
-    files,
-    missingFiles,
-    keptHighlights,
-    queuedDigests,
-    topicRows:
-      unclassified === 0
-        ? ({ kind: "counted", items, logEntries } as const)
-        : ({ kind: "combined", count: unclassified + items + logEntries } as const),
+    counts: {
+      restored,
+      dropped,
+      files,
+      missingFiles,
+      keptHighlights,
+      queuedDigests,
+      topicRows:
+        unclassified === 0
+          ? ({ kind: "counted", items, logEntries } as const)
+          : ({ kind: "combined", count: unclassified + items + logEntries } as const),
+    },
+    unfinished:
+      recorded === undefined
+        ? ({ kind: "unrecorded", items: unrecorded } as const)
+        : ({ kind: "recorded", items: recorded } as const),
   };
 }
 
@@ -196,7 +206,9 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
 
       const wait = phase === "files" ? await fileWait(ports.db, id) : null;
 
-      return { state: "running", libraryEmpty, id, phase, fileWait: wait, ...countsOf(run) };
+      const { counts } = countsOf(run);
+
+      return { state: "running", libraryEmpty, id, phase, fileWait: wait, ...counts };
     }
 
     case "done": {
@@ -204,7 +216,16 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
         throw new Error(`Restore ${String(id)} is done with no end time`);
       }
 
-      return { state: "done", libraryEmpty, id, finishedAt: run.finishedAt, ...countsOf(run) };
+      const { counts, unfinished } = countsOf(run);
+
+      return {
+        state: "done",
+        libraryEmpty,
+        id,
+        finishedAt: run.finishedAt,
+        ...counts,
+        unfinished,
+      };
     }
 
     case "failed":

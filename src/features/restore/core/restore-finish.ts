@@ -2,6 +2,8 @@ import { and, eq, not, notExists, sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import {
+  OPEN_RECORDED,
+  OPEN_UNRECORDED,
   QUEUED_DIGESTS,
   RESTORE_SEQUENCE_WRITE_LIMIT,
 } from "../../../core/contract/restore-contract.ts";
@@ -97,6 +99,20 @@ function singletonResets(db: Database, manifest: Readonly<Manifest>) {
   });
 }
 
+function openWorkTally(db: Database, run: Readonly<RestoreRow>, manifest: Readonly<Manifest>) {
+  return db
+    .update(restoreRuns)
+    .set({
+      restored: tallied("restored", [
+        [
+          manifest.recordsOpenWork === true ? OPEN_RECORDED : OPEN_UNRECORDED,
+          manifest.openItems ?? 0,
+        ],
+      ]),
+    })
+    .where(eq(restoreRuns.id, run.id));
+}
+
 export function finishUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
@@ -117,6 +133,7 @@ export function finishUnit(
       .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })
       .where(eq(restoreRuns.id, run.id)),
     restoredOverviews(db),
+    openWorkTally(db, run, manifest),
   ];
 
   return endedUnit(

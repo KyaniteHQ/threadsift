@@ -1,3 +1,4 @@
+import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
 import type { BackupTable } from "./backup-table-types.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
 
@@ -33,7 +34,8 @@ export const BACKUP_TABLES = {
       "article_words",
       "x_note",
     ],
-    leftOut: ["pending_digest", "added_by_token", "digest_failed", "read_state"],
+    leftOut: ["added_by_token", "digest_failed", "read_state"],
+    optional: OPEN_WORK_FIELDS,
     mustBeEmpty: true,
     rewrites: ITEM_REWRITES,
     rebuiltInto: ["search_parts"],

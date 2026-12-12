@@ -1,7 +1,12 @@
 import { and, eq } from "drizzle-orm";
 
-import { isShownFailure } from "../../../core/contract/export-contract.ts";
-import type { ExportStatus } from "../../../core/contract/export-contract.ts";
+import {
+  NO_TALLY,
+  isShownFailure,
+  resumableTally,
+  tallyOf,
+} from "../../../core/contract/export-contract.ts";
+import type { ExportStatus, ExportTally } from "../../../core/contract/export-contract.ts";
 import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeRunJobs } from "../../../core/kernel/job-close.ts";
@@ -11,6 +16,7 @@ import type { ExportRow } from "../../../core/kernel/schema.ts";
 import { removeExport } from "./export-cleanup.ts";
 import { exportRootName } from "./export-format.ts";
 import { endedExport } from "./export-job.ts";
+import { STREAM_LIST } from "./export-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
 
 function shown(run: Readonly<ExportRow>): boolean {
@@ -19,6 +25,34 @@ function shown(run: Readonly<ExportRow>): boolean {
     run.state === "ready" ||
     (run.state === "failed" && isShownFailure(run.failure))
   );
+}
+
+function readyStatus(run: Readonly<ExportRow>): ExportStatus {
+  const { id, createdAt } = run;
+
+  if (run.finishedAt === null) {
+    throw new Error(`Export ${String(id)} is ready with no end time`);
+  }
+
+  const { openItems, recordsOpenWork, pendingDigests } = tallyOf(run);
+
+  return {
+    state: "ready",
+    id,
+    createdAt,
+    finishedAt: run.finishedAt,
+    entries: run.entries,
+    dataBytes: run.dataBytes,
+    parts: run.parts,
+    openItems,
+    recordsOpenWork,
+    pendingDigests,
+    zipBytes: zipSize(run),
+  };
+}
+
+function openItemsRecorded({ list, openItems }: Readonly<ExportTally>): number {
+  return list === STREAM_LIST ? openItems : 0;
 }
 
 export async function exportStatus(db: Database): Promise<ExportStatus> {
@@ -37,23 +71,10 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
         entries: run.entries,
         dataBytes: run.dataBytes,
         parts: run.parts,
+        openItems: openItemsRecorded(resumableTally(run) ?? NO_TALLY),
       };
-    case "ready": {
-      if (run.finishedAt === null) {
-        throw new Error(`Export ${String(id)} is ready with no end time`);
-      }
-
-      return {
-        state: "ready",
-        id,
-        createdAt,
-        finishedAt: run.finishedAt,
-        entries: run.entries,
-        dataBytes: run.dataBytes,
-        parts: run.parts,
-        zipBytes: zipSize(run),
-      };
-    }
+    case "ready":
+      return readyStatus(run);
 
     case "failed": {
       if (!isShownFailure(run.failure)) {
