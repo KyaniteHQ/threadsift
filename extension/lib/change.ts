@@ -1,10 +1,10 @@
 import { exclusive, reconcileAccess } from "./access.ts";
 import { checkAddress } from "./address-check.ts";
-import { instanceOrigin } from "./config.ts";
 import type { Config } from "./config.ts";
 import { syncScripts } from "./content-scripts.ts";
 import { loadConfig, loadConfigView, storeConfig, storeFill, stored } from "./credentials.ts";
 import { cancelFills } from "./fill.ts";
+import { instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import type { ChangeAnswer, SettingsRequest } from "./state.ts";
 

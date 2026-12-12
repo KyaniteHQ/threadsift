@@ -1,7 +1,8 @@
 import { browser } from "wxt/browser";
 
-import { REDDIT_HOSTS, holdsInstanceAccess, hostPattern } from "./config.ts";
+import { REDDIT_HOSTS, holdsInstanceAccess } from "./config.ts";
 import { fillActive, loadConfig } from "./credentials.ts";
+import { hostPattern } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 

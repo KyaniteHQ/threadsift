@@ -5,10 +5,8 @@ import type { z } from "zod";
 import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-contract.ts";
 import { callInstance } from "./instance-call.ts";
 import type { CallOutcome } from "./instance-call.ts";
+import { hostPattern } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
-import { LOOPBACK_HOSTS } from "./loopback-hosts.ts";
-
-const LOOPBACK_SET: ReadonlySet<string> = new Set(LOOPBACK_HOSTS);
 
 export const REDDIT_HOSTS = ["https://*.reddit.com/*"];
 
@@ -79,20 +77,4 @@ export async function instanceAnswer<Schema extends z.ZodType>(
   const answer = schema.safeParse(await response.json().catch(() => null));
 
   return answer.success ? answer.data : null;
-}
-
-export function instanceOrigin(address: string): string | null {
-  const url = URL.parse(address.trim());
-
-  if (url === null || url.username !== "" || url.password !== "") return null;
-
-  const isLocal = url.protocol === "http:" && LOOPBACK_SET.has(url.hostname);
-
-  return url.protocol === "https:" || isLocal ? url.origin : null;
-}
-
-export function hostPattern(origin: string): string {
-  const { protocol, hostname } = new URL(origin);
-
-  return `${protocol}//${hostname}/*`;
 }

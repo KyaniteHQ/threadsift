@@ -1,8 +1,8 @@
 import { browser } from "wxt/browser";
 
-import { instanceOrigin } from "./config.ts";
 import type { Config } from "./config.ts";
 import { holdsFillAccess } from "./fill-access.ts";
+import { instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import type { ConfigView } from "./state.ts";
 import { StoredSchema } from "./stored-keys.ts";
