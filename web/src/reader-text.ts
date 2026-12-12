@@ -152,13 +152,10 @@ const TABLE_ONE = "Table, 1 column";
 const TABLE_MANY = "Table, {count} columns";
 const FOLD_SHOW = "Show all {count} lines";
 
-const COUNT_TEXTS = {
-  kept: { row: "Kept {shown} of {total}", heading: "Kept {shown} of {total}" },
-  unfiltered: {
-    row: "Showing {shown} of {total}",
-    heading: "Showing {shown} of {total}",
-  },
-} as const satisfies Record<CommentCount["filter"], Record<"row" | "heading", string>>;
+const COMMENT_ONE = "1 comment · {selection}";
+const COMMENT_MANY = "{count} comments · {selection}";
+const KEPT_COUNT = "{kept} kept";
+const SHOWN_COUNT = "{shown} shown";
 
 const COMMENTS_BUTTON = "Comments {shown} of {total}";
 const COMMENTS_BUTTON_SHORT = "{shown} of {total}";
@@ -243,8 +240,13 @@ function numbers({ shown, total }: Readonly<Pick<CommentCount, "shown" | "total"
   return { shown: groupedNumber(shown), total: groupedNumber(total) };
 }
 
-export function countLabel(counts: Readonly<CommentCount>, place: "row" | "heading"): string {
-  return filled(COUNT_TEXTS[counts.filter][place], numbers(counts));
+export function countLabel(counts: Readonly<CommentCount>): string {
+  const selection =
+    counts.filter === "kept"
+      ? filled(KEPT_COUNT, { kept: groupedNumber(counts.kept) })
+      : filled(SHOWN_COUNT, { shown: groupedNumber(counts.shown) });
+
+  return plural(counts.total, COMMENT_ONE, COMMENT_MANY, { selection });
 }
 
 export function commentsButtonLabels(counts: Readonly<Pick<CommentCount, "shown" | "total">>) {

@@ -15,7 +15,7 @@ v1 is not released, so do not use Threadsift for real yet.
 
 ### Read the Summary and Kept comments
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, the Reader shows the Kept comments, and the Kept strip reads like `Kept 5 of 64`.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, the Kept strip reads like `64 comments · 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">

@@ -10,11 +10,15 @@ const UnfilteredCauseSchema = z.enum(["pending", "failed", "no-provider", "not-r
 
 export type UnfilteredCause = z.infer<typeof UnfilteredCauseSchema>;
 
-export const CommentCountSchema = z.object({
-  filter: z.enum(["kept", "unfiltered"]),
+const visibleCount = {
   shown: WholeCount,
   total: z.number().int().positive(),
-});
+};
+
+const UnfilteredCount = z.object({ filter: z.literal("unfiltered"), ...visibleCount });
+const KeptCount = z.object({ filter: z.literal("kept"), ...visibleCount, kept: WholeCount });
+
+export const CommentCountSchema = z.discriminatedUnion("filter", [UnfilteredCount, KeptCount]);
 
 export type CommentCount = z.infer<typeof CommentCountSchema>;
 
@@ -26,7 +30,7 @@ const ViewSchema = z.discriminatedUnion("filter", [
       filter: z.literal("unfiltered"),
       cause: UnfilteredCauseSchema,
       action: z.enum(["digest", "provider"]).optional(),
-      count: CommentCountSchema,
+      count: UnfilteredCount,
     })
     .refine((view) => {
       if (view.action === undefined) return true;
@@ -34,8 +38,8 @@ const ViewSchema = z.discriminatedUnion("filter", [
       if (view.cause === "not-run") return view.action === "digest";
       return view.cause !== "no-provider" || view.action === "provider";
     }),
-  z.object({ filter: z.literal("kept"), count: CommentCountSchema }),
-  z.object({ filter: z.literal("nothing-kept"), count: CommentCountSchema }),
+  z.object({ filter: z.literal("kept"), count: KeptCount }),
+  z.object({ filter: z.literal("nothing-kept"), count: KeptCount }),
 ]);
 
 export type CommentsFilter = z.infer<typeof ViewSchema>;
@@ -192,11 +196,16 @@ function standingOf(
   return shown === 0 ? "removed" : "unfiltered";
 }
 
-function countOf(
-  filter: CommentCount["filter"],
-  counts: Readonly<Pick<ThreadCounts, "received" | "shown" | "reported">>,
-): CommentCount {
-  return { filter, shown: counts.shown, total: totalOf(counts) };
+function visibleOf(counts: Readonly<ThreadCounts>) {
+  return { shown: counts.shown, total: totalOf(counts) };
+}
+
+function keptOf(counts: Readonly<ThreadCounts>) {
+  return { filter: "kept", ...visibleOf(counts), kept: counts.kept } as const;
+}
+
+function unfilteredOf(counts: Readonly<ThreadCounts>) {
+  return { filter: "unfiltered", ...visibleOf(counts) } as const;
 }
 
 function viewOf(
@@ -211,13 +220,13 @@ function viewOf(
     case "removed":
       return { filter: "removed" };
     case "kept": {
-      const count = countOf("kept", counts);
+      const count = keptOf(counts);
 
       return counts.kept === 0 ? { filter: "nothing-kept", count } : { filter: "kept", count };
     }
     case "unfiltered": {
       const cause = causeOf(digest);
-      const view = { filter: standing, cause, count: countOf(standing, counts) } as const;
+      const view = { filter: standing, cause, count: unfilteredOf(counts) } as const;
       if (!digest.eligible || cause === "pending") return view;
       return { ...view, action: digest.provider ? "digest" : "provider" };
     }
@@ -255,6 +264,7 @@ export interface CountColumns {
   readonly commentsPublished: boolean;
   readonly commentsReceived: number;
   readonly commentsShown: number;
+  readonly commentsKept: number;
   readonly commentsReported: number | null;
 }
 
@@ -262,10 +272,12 @@ export function commentCountOf({
   commentsPublished: published,
   commentsReceived: received,
   commentsShown: shown,
+  commentsKept: kept,
   commentsReported: reported,
 }: Readonly<CountColumns>): CommentCount | null {
-  const counts = { received, shown, reported };
+  const counts = { received, shown, kept, reported };
   const standing = standingOf(published, counts);
 
-  return standing === "kept" || standing === "unfiltered" ? countOf(standing, counts) : null;
+  if (standing === "kept") return keptOf(counts);
+  return standing === "unfiltered" ? unfilteredOf(counts) : null;
 }

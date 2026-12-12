@@ -123,7 +123,7 @@ const SOURCE_MARKS = {
 const sourceMark = (it) => `<svg class="ic smark" viewBox="0 0 24 24" aria-hidden="true">${SOURCE_MARKS[it.source]}</svg>`;
 
 const drawnComments = (list) => list.reduce((n, c) => n + (c.a ? 1 : 0) + drawnComments(c.kids ?? []), 0);
-const commentCount = (it) => `${it.digest ? "Kept" : "Showing"} ${drawnComments(it.comments)} of ${it.savedComments}`;
+const commentCount = (it) => `${it.savedComments} ${it.savedComments === 1 ? "comment" : "comments"} · ${drawnComments(it.comments)} ${it.digest ? "kept" : "shown"}`;
 
 function stripParts(it) {
   const community = it.community && `r/${it.community}`;
@@ -240,9 +240,8 @@ function readerBody(it, titleId = "") {
   const post = linked + it.post.map((p) => `<p>${esc(p)}</p>`).join("") + (it.thread ? it.thread.map((p) => `<p class="thread-part">${esc(p)}</p>`).join("") : "");
   const facts = it.source === "github" ? `<dl class="facts"><div><dt class="label">Stars</dt><dd>${it.stars}</dd></div><div><dt class="label">Language</dt><dd>${it.language}</dd></div><div><dt class="label">Last push</dt><dd>${it.updated}</dd></div></dl>` : "";
   const parentStub = it.parentStub ? `<div class="stub">${icon("up")}${STUB_TEXTS["not-saved"]}</div>` : "";
-  const shown = drawnComments(it.comments);
   const comments = it.comments.length
-    ? `<section class="cm-tree"><h3 class="h2">Comments <span class="meta">${it.digest ? "Kept" : "Showing"} ${shown} of ${it.savedComments}</span></h3>${
+    ? `<section class="cm-tree"><h3 class="h2">Comments <span class="meta">${commentCount(it)}</span></h3>${
         it.digest ? "" : `<p class="note-first">${UNFILTERED_PENDING}</p>`
       }${commentNodes(it.comments, 1)}</section>`
     : "";

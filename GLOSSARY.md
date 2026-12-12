@@ -147,7 +147,7 @@ The list of an Item's sections and of the post text's own headings in the side c
 _Avoid_: Table of contents, TOC, outline, section nav
 
 **Kept strip**:
-The monospaced text that opens a List row and a Grid card and starts the line under the Reader's title: it names where the Item came from and, for a thread, counts the comments the Reader shows out of the thread's comments: the number its Source reports, or the number saved when that is larger. It wraps between its parts when the space is narrow.
+The monospaced text that opens a List row and a Grid card and starts the line under the Reader's title: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread. The total is the larger of the count the Source reports and the number saved. A Highlight can keep a comment visible without making it a Kept comment. It wraps between its parts when the space is narrow.
 _Avoid_: Meta line, badge, header
 
 **Cover**:

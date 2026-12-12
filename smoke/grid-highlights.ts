@@ -54,6 +54,9 @@ export async function keepGridHighlights(page: Page, id: number): Promise<void> 
 export async function removeGridHighlights(page: Page, id: number): Promise<void> {
   const row = page.locator(`article.it[data-key="${String(id)}"]`);
   await row.locator(".it-open").click();
+  await expect(page.locator(".rd-count")).toHaveText("2 comments · 1 kept");
+  await expect(page.locator(".rd-share")).toHaveCSS("--kept", "0.5");
+  await expect(page.locator(".rd-cm")).toHaveAttribute("aria-label", "Comments 2 of 2");
   const entries = page.locator(".reader .hl-entry");
   await entries.last().locator(".hl-remove").click();
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);

@@ -90,7 +90,7 @@ export async function readXThread(page: Page): Promise<void> {
 
   const row = page.locator("article.it").filter({ hasText: THREAD_TITLE });
 
-  await expect(row).toContainText("Kept 2 of 3");
+  await expect(row).toContainText("3 comments · 2 kept");
   await row.getByRole("link").first().click();
 
   const reader = page.locator(".reader");
