@@ -1,5 +1,12 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import { pageRefusal, PAGE_BYTES, pageBytes } from "../../../core/contract/supplied-page.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
+import { byteSize } from "../../../core/contract/format.ts";
+import {
+  PAGE_BYTES,
+  PAGE_LINK_BYTES,
+  pageBytes,
+  pageRefusal,
+} from "../../../core/contract/supplied-page.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { Invalid, Refused, ThreadKept, TooLarge } from "../../../core/kernel/paste-outcome.ts";
@@ -25,6 +32,8 @@ const NOT_A_PAGE_LINK =
 const SHORTENED_LINK_PAGE =
   "a short link or a Reddit share link takes no page; send the page at the address the link leads to, or send the link alone";
 
+const LONG_LINK_PAGE = `a link longer than ${byteSize(PAGE_LINK_BYTES)} takes no page; send the link alone`;
+
 export async function savePage(
   ports: Ports,
   absoluteUrl: string,
@@ -45,6 +54,10 @@ export async function savePage(
       reason: code === "unsupported-short" ? SHORTENED_LINK_PAGE : NOT_A_PAGE_LINK,
       code,
     };
+  }
+
+  if (utf8Length(absoluteUrl) > PAGE_LINK_BYTES) {
+    return { kind: "invalid", field: "page", reason: LONG_LINK_PAGE };
   }
 
   if (pageBytes(page) > PAGE_BYTES) return { kind: "too-large", field: "page" };

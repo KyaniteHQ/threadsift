@@ -10,7 +10,7 @@ import {
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { capturedPageOf, isStoredPage } from "../../../core/kernel/captured-page.ts";
+import { capturedPageOf, isPageKey, isStoredPage } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
@@ -70,6 +70,8 @@ function optionalSelect(table: string): SQL {
 const OpenWorkCell = z.string().transform(openOperationsCell);
 
 const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
+
+const PageKeyCell = z.string().refine((key) => isPageKey(key));
 
 const PendingDigestCell = z.string().refine((stored) => unreadableDigestIn(stored) === null);
 
@@ -175,7 +177,10 @@ function recordOf(
       }
 
       if (name === PENDING_PAGE_FIELD) {
-        return PendingPageCell.safeParse(cell).success ? [[name, cell]] : [];
+        return PendingPageCell.safeParse(cell).success &&
+          PageKeyCell.safeParse(row["normalized_url"]).success
+          ? [[name, cell]]
+          : [];
       }
 
       return [[name, cell]];
