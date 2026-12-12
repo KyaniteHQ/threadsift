@@ -74,9 +74,7 @@ export function useBackup(view: ExportStatus, changed: Changed, restoreRead: Res
   const ticket = useTicket();
   const refresh = useReader(changed, ticket);
 
-  usePolling(view.state === "running", async () => {
-    if (!document.hidden) await refresh();
-  });
+  usePolling(view.state === "running", refresh);
 
   const start = useAction({
     run,

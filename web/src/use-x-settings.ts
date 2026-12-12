@@ -4,8 +4,11 @@ import { DAY_MS } from "../../src/core/contract/time-units.ts";
 import type { XApiSettingsView } from "../../src/core/contract/x-api-contract.ts";
 import type { XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
 import type { Loaded } from "./settings-load-types.ts";
+import { usePolling } from "./use-polling.ts";
 import { readSpend, readReader } from "./x-api.ts";
 import type { XSectionView } from "./x-api.ts";
+
+const CHECK_POLL_MS = 15_000;
 
 function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) => Promise<Value>) {
   const [value, setValue] = useState(initial);
@@ -14,11 +17,11 @@ function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) 
     pending.current?.abort();
     setValue(() => part);
   }, []);
-  const refresh = useCallback(() => {
+  const request = useCallback(() => {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    void read(controller.signal).then(
+    return read(controller.signal).then(
       (result) => {
         if (!controller.signal.aborted) setValue(() => result);
         return null;
@@ -27,7 +30,10 @@ function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) 
     );
   }, [read]);
   useEffect(() => () => pending.current?.abort(), []);
-  return { value, apply, refresh };
+  const refresh = useCallback(() => {
+    void request();
+  }, [request]);
+  return { value, apply, refresh, request };
 }
 
 export function useXSettings(initial: Loaded<XSectionView>) {
@@ -41,6 +47,7 @@ export function useXSettings(initial: Loaded<XSectionView>) {
     value: spend,
     apply: applySpend,
     refresh: refreshSpend,
+    request: pollSpend,
   } = useFreshPart(view?.spend ?? null, readSpend);
   const patch = useCallback(
     (part: Readonly<XSettingsView | { spend: XApiSettingsView }>) => {
@@ -54,6 +61,11 @@ export function useXSettings(initial: Loaded<XSectionView>) {
     refreshSpend();
   }, [refreshReader, refreshSpend]);
   useXReload(reload);
+  usePolling(
+    spend?.check.manual.state === "running" || spend?.check.scheduled.state === "running",
+    pollSpend,
+    CHECK_POLL_MS,
+  );
   const x: Loaded<XSectionView> =
     reader && spend ? { kind: "ready", view: { ...reader, spend } } : { kind: "failed" };
   return { x, patch, refreshReader, reload };
@@ -68,18 +80,18 @@ function useXReload(reload: () => void) {
     const schedule = () => {
       timer = window.setTimeout(
         () => {
-          reload();
+          visible();
           schedule();
         },
         DAY_MS - (Date.now() % DAY_MS),
       );
     };
     schedule();
-    window.addEventListener("focus", reload);
+    window.addEventListener("focus", visible);
     document.addEventListener("visibilitychange", visible);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("focus", reload);
+      window.removeEventListener("focus", visible);
       document.removeEventListener("visibilitychange", visible);
     };
   }, [reload]);
