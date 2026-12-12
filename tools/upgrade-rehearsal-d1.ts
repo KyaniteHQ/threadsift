@@ -75,7 +75,7 @@ function collisionScenario(bench: Readonly<Bench>): void {
         "a release ledger row (id, name, applied_at) changed",
       ),
     ],
-    "one Wrangler call from the release state failed with a UNIQUE failure at 0013; its tables, counters, ledger ids and names and schema equal a copy that had 0007 to 0012 applied on their own; the release's own 7 ledger rows keep their applied_at, and only the 6 files applied by each call have times that differ",
+    "one Wrangler call from the release state failed with a UNIQUE failure at 0013; its tables, counters, ledger ids and names and schema equal a copy that had 0007 to 0012 applied on their own; the release's own 7 ledger rows keep their applied_at, and the times of the 6 files applied by each call are not compared and may differ",
   );
 }
 
