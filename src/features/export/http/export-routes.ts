@@ -75,7 +75,7 @@ const statusRoute = createRoute({
   responses: {
     200: jsonBody(
       ExportStatusSchema,
-      `The newest export that has not expired, or \`{ "state": "none" }\`. \`running\` carries \`entries\`, \`dataBytes\`, \`parts\` and \`openItems\`, the Items read so far that had an open job, as progress so far. \`ready\` adds \`finishedAt\` and \`zipBytes\`, the size of the download, and is kept ${String(EXPORT_KEEP_MS / HOUR_MS)} hours after \`finishedAt\`. \`failed\` carries a \`failure\` word: \`gave-up\` (a slice failed ${String(MAX_ATTEMPTS)} times) or \`list-changed\` (a deploy changed the list of tables while it ran). An export the owner stopped, or a newer export replaced, is never returned: the first reads as \`none\` and the second is never the newest. Times are in milliseconds.`,
+      `The newest export that has not expired, or \`{ "state": "none" }\`. \`running\` carries \`entries\`, \`dataBytes\`, \`parts\` and \`openItems\`, the number of Items read so far that had an open fetch, Digest or X check, as progress so far. \`ready\` adds \`finishedAt\` and \`zipBytes\`, the size of the download, and is kept ${String(EXPORT_KEEP_MS / HOUR_MS)} hours after \`finishedAt\`. \`failed\` carries a \`failure\` word: \`gave-up\` (a slice failed ${String(MAX_ATTEMPTS)} times) or \`list-changed\` (a deploy changed the list of tables while it ran). An export the owner stopped, or a newer export replaced, is never returned: the first reads as \`none\` and the second is never the newest. Times are in milliseconds.`,
     ),
     ...accessRefusals(OWNER),
   },

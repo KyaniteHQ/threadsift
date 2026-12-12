@@ -31,10 +31,10 @@ const PROGRESS = { one: "1 file, {size} so far", many: "{count} files, {size} so
 const READY_DETAIL = { one: "1 file, {size}", many: "{count} files, {size}" } as const;
 
 const OPEN_ONE =
-  "1 item had unfinished work when it was exported. After a restore it shows Try again. The restore starts no work.";
+  "1 item had unfinished work when it was exported. A restore doesn’t run that work again, so look for Try again on the item. An older release of Threadsift can’t restore this zip.";
 
 const OPEN_MANY =
-  "{count} items had unfinished work when they were exported. After a restore each shows Try again. The restore starts no work.";
+  "{count} items had unfinished work when they were exported. A restore doesn’t run that work again, so look for Try again on those items. An older release of Threadsift can’t restore this zip.";
 
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
