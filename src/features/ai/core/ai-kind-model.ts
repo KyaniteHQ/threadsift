@@ -19,6 +19,12 @@ type Refused<Context, Result, Basis> = Readonly<{
   result: Readonly<AiRefused & { readonly taskId: number | null }>;
 }>;
 
+function noRequestSent(
+  result: Readonly<{ kind: string; taskId?: number | null; undispatched?: true | undefined }>,
+): boolean {
+  return result.kind === "run-again" || result.taskId === null || result.undispatched === true;
+}
+
 async function refusedOutcome<Context, Result, Basis>(
   db: Database,
   { declaration, job, context, result }: Refused<Context, Result, Basis>,
@@ -29,7 +35,7 @@ async function refusedOutcome<Context, Result, Basis>(
     result,
     current: declaration.current(context),
     label: declaration.label,
-    final: singleCallOf(job) !== "ordinary" && result.taskId !== null,
+    final: singleCallOf(job) !== "ordinary" && !noRequestSent(result),
     writes: refusal?.writes ?? [],
   });
 
@@ -81,9 +87,10 @@ async function attemptedTask<Context, Result, Basis>(
     },
     { job, revision: ai.revision },
   );
-  const unmade = result.kind === "run-again" || ("taskId" in result && result.taskId === null);
 
-  if (unmade && singleCallOf(job) === "unspent") await restoredSingleCall(ports.db, job);
+  if (noRequestSent(result) && singleCallOf(job) === "unspent") {
+    await restoredSingleCall(ports.db, job);
+  }
 
   return result;
 }

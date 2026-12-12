@@ -9,7 +9,7 @@ There is no silent fallback to another Provider, because the owner picks one.
 ## The task row
 
 - **Delete.** `ai_tasks.item_id` is `ON DELETE CASCADE`. `inputs` holds up to 14,000 bytes of the Item's text, so `SET NULL` would leave that text behind after the Item is gone. `NO ACTION` would make every delete of an Item list its tasks first.
-- **Start.** A task whose insert committed before the owner changed the settings runs to its end on the Provider it loaded, because the call is already made and paid.
+- **Start.** A task whose insert committed before the owner changed the settings runs to its end on the Provider it loaded. The row is inserted before the Provider is called, so a row alone does not show that a request was sent or paid for. A CLI Provider can refuse after the insert and before any request: the wait for a CLI slot can be cancelled, and the Codex tool-surface check can fail or be interrupted before the model command starts. Those refusals carry `undispatched`. Every other refusal, an HTTP error or a timeout of a request included, counts as sent.
 
 ## Settings and secrets
 

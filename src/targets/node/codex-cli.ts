@@ -100,7 +100,7 @@ class CodexCli extends SlottedCli {
 
       const unsafe = await this.unsafeSurface(folders, task.config, signal);
 
-      if (unsafe !== null) return { result: unsafe, code: null };
+      if (unsafe !== null) return { result: { ...unsafe, undispatched: true }, code: null };
 
       const end = await spawnCodex(
         this.installation,
