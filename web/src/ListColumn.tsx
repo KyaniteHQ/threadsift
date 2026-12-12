@@ -1,7 +1,7 @@
 import { chosenCount, isSearching } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import { answeredFilters, hasRows, readFor } from "./list-state.ts";
-import { ListBody } from "./ListBody.tsx";
+import { ListBody, LoadingItems } from "./ListBody.tsx";
 import { ListTools } from "./ListTools.tsx";
 import { PaneSplitOf } from "./PaneSplit.tsx";
 import type { ListPanes } from "./PaneSplit.tsx";
@@ -16,6 +16,16 @@ function clearLabelOf(filters: Readonly<Filters>): string {
   if (chosenCount(filters) === 0) return CLEAR_SEARCH;
 
   return isSearching(filters) ? CLEAR_ALL : CLEAR_FILTERS;
+}
+
+export function LoadingList() {
+  return (
+    <div className="lib">
+      <main className="list" aria-busy="true">
+        <LoadingItems />
+      </main>
+    </div>
+  );
 }
 
 function LibraryList({

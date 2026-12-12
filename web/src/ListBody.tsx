@@ -62,7 +62,7 @@ function LoadingNote() {
   return <span className="vh">{LOADING_LABEL}</span>;
 }
 
-function Loading() {
+export function LoadingItems() {
   return (
     <>
       <LoadingNote />
@@ -266,7 +266,7 @@ export const ListBody = memo(function ListBody({
   const demo = useDemoMode();
   if (list.status === "failed") return null;
 
-  if (list.status === "loading") return <Loading />;
+  if (list.status === "loading") return <LoadingItems />;
 
   const exhausted = isEmptyResult(list.items.length, list.next);
 

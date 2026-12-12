@@ -60,11 +60,10 @@ export function useListPanes(
   lib: RefObject<HTMLElement | null>,
   look: Look,
   readerBeside: boolean,
-  mounted: boolean,
 ): ListPanes {
   const rail = useId();
   const list = useId();
-  const resizable = mounted && look.settings.layout === "list" && !look.medium;
+  const resizable = look.settings.layout === "list" && !look.medium;
   const splits = usePaneSplits(lib, resizable);
   const listShown = resizable && readerBeside;
 

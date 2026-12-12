@@ -4,6 +4,7 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { heldGet } from "./held-reads.ts";
 
 const LOOK = "/api/settings/look";
 
@@ -14,7 +15,17 @@ export async function checkInitialLook(page: Page, browser: Browser): Promise<vo
   await page.evaluate((key) => {
     localStorage.setItem(key, JSON.stringify({ accent: "iris", theme: "sepia" }));
   }, STORAGE_KEY);
-  await page.reload();
+  const pending = heldGet();
+  const path = `**${LOOK}`;
+  await page.route(path, pending.hold);
+  try {
+    await page.reload();
+    await expect(page.locator(".masthead .wordmark")).toBeVisible();
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
+  } finally {
+    pending.release();
+    await page.unroute(path, pending.hold);
+  }
   await expect(page.locator(".app").first()).toHaveAttribute("data-theme", "dark");
   await expect.poll(choices).toEqual({ theme: "dark", accent: "iris" });
   const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
@@ -44,7 +55,7 @@ export async function checkInitialLook(page: Page, browser: Browser): Promise<vo
   await page.reload();
   await expect(page.getByRole("button", { name: "Look settings" }).first()).toBeVisible();
   await expect(page.locator(".app").first()).toHaveAttribute("data-accent", "rust");
-  expect((await choices()).accent).toBe("rust");
+  await expect.poll(choices).toMatchObject({ accent: "rust" });
   expect(
     (
       await page.request.patch(LOOK, { data: { theme: DEFAULTS.theme, accent: DEFAULTS.accent } })

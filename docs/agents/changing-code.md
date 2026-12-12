@@ -65,6 +65,15 @@ Write them by the `technical-writing` skill, and apply the `humanizer` skill as 
 - A screen that the first design lacks is built from the design system to match the existing screens.
 - Every changed screen is checked from screenshots in every theme before it lands (Review, step 6). Outside the roadmap list, the building agent decides the approval itself. A roadmap item that changes a screen waits for the owner's look ([the roadmap](../../roadmap.md#how-the-list-is-run)).
 
+### Work per interaction
+
+Before changing a list, a read, a timer or a layout measurement, name what can grow and what the interaction must update. Check that boundary in the running app and keep the evidence with the change.
+
+- **Lists.** Compare a page with a long loaded list. Check order, overlap and the selected Item outside the current filter. A merge that scans the whole list once per row grows quadratically.
+- **Reads.** Count requests while one answer is slow. A wait time change can update one row. A change to search membership can require another query. Check both, switch Items before the first answer arrives, and hide and restore the tab during polling.
+- **Loading.** Hold the slow read in the browser. Check what remains visible and usable before release, then check focus and the final layout. A pending Look read can delay the Reader layout while the masthead already shows.
+- **Layout.** Count measurements or writes on an unrelated block during a scroll. Recheck after a font or width change, when more than one block can need measurement.
+
 ## Finish
 
 1. Run `pnpm lint:fix`. It also applies suggestion fixes, which can change behaviour, so read its diff and keep or revert each one.
@@ -91,6 +100,7 @@ Each change gets one review from an agent that did not write it: the owner's glo
    - Every new or changed product text follows the Interface voice of [the product brief](../../PRODUCT.md).
    - Each suppression is justified.
    - Each test is allowed by Testing.
+   - For screen changes, compare the evidence under Work per interaction with the requests and layout work the change triggers. Check sibling paths for the same repeated work.
    - The Finish artifact ran on the final files.
 
    When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
