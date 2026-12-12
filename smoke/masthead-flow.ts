@@ -159,6 +159,7 @@ async function mastheadFits(page: Page): Promise<void> {
 
   await atViewport(page, { width, height: 800 }, async () => {
     await page.goto("/");
+    await expect(banner(page)).toHaveJSProperty("inert", false);
     await expect(nav).toBeVisible();
     await expect(banner(page).getByRole("button", { name: INSTANCE_LABEL })).toBeVisible();
 
