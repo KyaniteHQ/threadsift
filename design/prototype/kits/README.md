@@ -54,11 +54,11 @@ The kit loads its faces from their own fonts folder and from no other host. The 
 
 | Face | Used by | Fontsource package |
 |---|---|---|
-| Schibsted Grotesk | the Library and Broadsheet Fonts | `@fontsource-variable/schibsted-grotesk` 5.3.0 |
-| Commit Mono | the kept strip and code, and the Workbench Font | `@fontsource/commit-mono` 5.3.0 |
-| Source Serif 4 | the reading face of the Broadsheet Font | `@fontsource-variable/source-serif-4` 5.3.1 |
-| Atkinson Hyperlegible Next | the fourth Font, and the kit's own bar | `@fontsource-variable/atkinson-hyperlegible-next` 5.3.0 |
-| Atkinson Hyperlegible Mono | the fourth Font | `@fontsource-variable/atkinson-hyperlegible-mono` 5.3.0 |
+| Schibsted Grotesk | the Library and Broadsheet Fonts | `@fontsource-variable/schibsted-grotesk` 5.3.1 |
+| Commit Mono | the kept strip and code, and the Workbench Font | `@fontsource/commit-mono` 5.3.1 |
+| Source Serif 4 | the reading face of the Broadsheet Font | `@fontsource-variable/source-serif-4` 5.3.2 |
+| Atkinson Hyperlegible Next | the fourth Font, and the kit's own bar | `@fontsource-variable/atkinson-hyperlegible-next` 5.3.1 |
+| Atkinson Hyperlegible Mono | the fourth Font | `@fontsource-variable/atkinson-hyperlegible-mono` 5.3.1 |
 
 Upstream licence of each face:
 

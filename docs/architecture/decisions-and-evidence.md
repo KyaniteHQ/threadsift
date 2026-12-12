@@ -526,3 +526,7 @@ Three more come from the installed package and from the launcher's dev server, c
 ## pnpm optional peers
 
 `projectScopedOptionalPeers: true` in `pnpm-workspace.yaml` makes each workspace project count only its own dependencies when pnpm resolves an optional peer ([peer dependency settings](https://pnpm.io/settings/peer-dependencies)). The `extension` package supplies the `eslint` and `jiti` peers that the root importer's dev tools (`@cloudflare/oxlint-config`, `vite`, `@vitejs/plugin-react`) would otherwise resolve to. With the line removed, `pnpm install --lockfile-only` under pnpm 12.24.0 rewrote 38 lockfile lines, all in dev tools, measured 2026-12-12. The production install is the same with or without the line.
+
+## pnpm overrides for css-what
+
+`cheerio-select@2.1.0` and `css-select@5.2.2` come from `addons-linter` (through `web-ext`) and request `css-what` `^6.1.0`, a range that stops below the fix for GHSA-9j36-46c5-8qff, GHSA-2xp8-p559-r942 and GHSA-4x64-245j-54h4 (fixed in 8.1.0). The two overrides in `pnpm-workspace.yaml` move only those two parents to 8.1.0, and `css-select@7.0.0` (through `linkedom`) takes 8.1.0 from the lockfile without one. A scratch Cheerio install with the same two overrides on Node 26.13.1 ran four selector queries with the expected results, and `pnpm run package:extension` passed `web-ext lint` with 0 errors on 2026-12-12. The selectors name exact parent versions, so they stop matching when either parent changes version. Then run `pnpm why css-what -r` and remove an override when no old range is left.

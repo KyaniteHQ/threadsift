@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { MiddlewareHandler, Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import type { BlankEnv, Env, H } from "hono/types";
 
 import type { Scope } from "../core/contract/agent-token-contract.ts";
@@ -189,7 +189,7 @@ function gated<E extends Env>(
 ): MiddlewareHandler<E> {
   const cap = capOf(body);
 
-  const middleware = createMiddleware<E>(async (c, next) => {
+  const middleware = defineMiddleware<E>(async (c, next) => {
     const plan = planAt(c);
     const answer = c.get("ports").config.demoMode
       ? await demoAnswer(c, plan, next)
@@ -260,7 +260,7 @@ export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
 
 export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "self"> {
   const plan = planOf("self", {});
-  const middleware = createMiddleware<E>((c, next) =>
+  const middleware = defineMiddleware<E>((c, next) =>
     c.get("ports").config.demoMode ? demoAnswer(c, plan, next) : check(c, next),
   );
 
@@ -270,7 +270,7 @@ export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "s
 }
 
 export function withPorts(ports: Ports): MiddlewareHandler {
-  const middleware = createMiddleware(async (c, next) => {
+  const middleware = defineMiddleware(async (c, next) => {
     c.set("ports", ports);
 
     await next();

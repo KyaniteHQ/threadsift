@@ -4,6 +4,8 @@ catalog:
   defuddle: 0.19.13
   zod: 4.6.7
 overrides:
+  "cheerio-select@2.1.0>css-what": 8.1.0
+  "css-select@5.2.2>css-what": 8.1.0
   "@esbuild-kit/core-utils@3.3.2>esbuild": 0.28.2
 allowBuilds:
   esbuild: true

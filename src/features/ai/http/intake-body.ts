@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import { HTTPException } from "hono/http-exception";
 
 import { UNREADABLE_BODY } from "../../../core/contract/x-intake-contract.ts";
@@ -21,7 +21,7 @@ export function refusedBody(
   return c.json({ error }, 400);
 }
 
-export const countedRefusals = createMiddleware<CallbackEnv>(async (c, next) => {
+export const countedRefusals = defineMiddleware<CallbackEnv>(async (c, next) => {
   await next();
 
   const unreadable = c.error instanceof HTTPException && c.error.status === 400;
