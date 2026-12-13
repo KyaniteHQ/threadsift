@@ -12,6 +12,7 @@ export type Progress =
 
 export type StatusRead =
   | Readonly<{ kind: "read"; view: RestoreStatus }>
+  | Readonly<{ kind: "discarded" }>
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "superseded" }>;
 
@@ -20,7 +21,7 @@ interface UploadSteps {
   readonly refresh: () => Promise<StatusRead>;
   readonly follow: (id: number) => void;
   readonly reconcile: (id: number) => void;
-  readonly recover: (id: number, from: "uploading") => void;
+  readonly recover: (id: number, from: "uploading") => Promise<void>;
 }
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified" | "slice">>;
@@ -123,13 +124,15 @@ async function startedFrom(
 ): Promise<Outcome | null> {
   const started = await startRestore(id);
 
+  if (started.kind === "lost") {
+    await recover(id, "uploading");
+
+    return failure(RESTORE_TEXT.failed);
+  }
+
   if (started.kind === "started") reconcile(id);
 
-  if (started.kind === "lost") recover(id, "uploading");
-
   const next = await refresh();
-
-  if (started.kind === "lost") return failure(RESTORE_TEXT.failed);
 
   if (started.kind === "started" || (next.kind === "read" && next.view.state === "failed")) {
     return null;

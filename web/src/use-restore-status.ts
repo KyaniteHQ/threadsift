@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import type { Publish } from "./database-context.ts";
 import { fetchRestoreStatus } from "./restore-api.ts";
+import { lostAnswerRecovery } from "./restore-recovery.ts";
+import type { IssuedFrom, Recovery } from "./restore-recovery.ts";
 import type { StatusRead } from "./restore-upload.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
 import { useTicket } from "./use-ticket.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 const SUPERSEDED: StatusRead = { kind: "superseded" };
+
+const DISCARDED: StatusRead = { kind: "discarded" };
 
 export interface Observed {
   readonly view: RestoreStatus;
@@ -19,13 +21,6 @@ export interface Observed {
 export interface Reconciling {
   readonly id: number | null;
   readonly after: Observed | null;
-}
-
-export type IssuedFrom = Exclude<RestoreStatus["state"], "none">;
-
-interface Recovery {
-  readonly id: number;
-  readonly from: IssuedFrom;
 }
 
 export type Accept = (
@@ -48,64 +43,49 @@ function useReconciling(observed: Observed | null) {
   return { reconciling, reconcile, settle };
 }
 
-function stillIssuedFrom(view: RestoreStatus, { id, from }: Readonly<Recovery>): boolean {
-  return view.state !== "none" && view.state === from && view.id === id;
-}
+function useRecovery(read: () => Promise<StatusRead>) {
+  const [recovering, setRecovering] = useState(false);
+  const current = useRef<Recovery | null>(null);
+  const reading = useLatest(read);
+  const recover = useCallback(
+    (id: number, from: IssuedFrom): Promise<void> => {
+      current.current?.stop();
 
-function useRecovery() {
-  const [recovery, setRecovery] = useState<Recovery | null>(null);
-  const recover = useCallback((id: number, from: IssuedFrom) => {
-    setRecovery({ id, from });
-  }, []);
-  const observe = useCallback((view: RestoreStatus) => {
-    setRecovery((current) => (current === null || stillIssuedFrom(view, current) ? current : null));
-  }, []);
-  const end = useCallback((ended: Recovery) => {
-    setRecovery((current) => (current === ended ? null : current));
-  }, []);
+      const recovery = lostAnswerRecovery(
+        { id, from },
+        () => reading.current(),
+        () => {
+          if (current.current !== recovery) return;
 
-  return { recovery, recover, observe, end };
-}
+          current.current = null;
+          setRecovering(false);
+        },
+      );
 
-type Recovering = ReturnType<typeof useRecovery>;
+      current.current = recovery;
+      setRecovering(true);
 
-function useFinalRead({ recovery, end }: Readonly<Recovering>, refresh: () => Promise<StatusRead>) {
-  const reading = useLatest(refresh);
+      return recovery.start();
+    },
+    [reading],
+  );
+  const inRecovery = useCallback(() => current.current !== null, []);
 
-  useEffect(() => {
-    if (recovery === null) return NOTHING;
+  useEffect(
+    () => () => {
+      current.current?.stop();
+    },
+    [],
+  );
 
-    const leaving = new AbortController();
-    const finalRead = async (): Promise<void> => {
-      leaving.abort();
-      await reading.current();
-      end(recovery);
-    };
-    const whenShown = (): void => {
-      if (!document.hidden) void finalRead();
-    };
-    const timer = window.setTimeout(() => {
-      if (!document.hidden) {
-        void finalRead();
-
-        return;
-      }
-
-      document.addEventListener("visibilitychange", whenShown, { signal: leaving.signal });
-    }, DATABASE_WRITE_DEADLINE_MS);
-
-    return () => {
-      window.clearTimeout(timer);
-      leaving.abort();
-    };
-  }, [recovery, end, reading]);
+  return { recovering, recover, inRecovery };
 }
 
 function useStatusReads(
   refresh: () => Promise<StatusRead>,
   view: RestoreStatus | null,
   reconciling: boolean,
-  recovering: Readonly<Recovering>,
+  recovering: boolean,
 ) {
   useEffect(() => {
     const load = async (): Promise<void> => {
@@ -115,11 +95,9 @@ function useStatusReads(
     void load();
   }, [refresh]);
 
-  useFinalRead(recovering, refresh);
-
   const running = view?.state === "running" || view?.state === "cancelling";
 
-  usePolling(running || reconciling || recovering.recovery !== null, refresh);
+  usePolling((running || reconciling) && !recovering, refresh);
 }
 
 async function acceptedStatus(
@@ -140,36 +118,23 @@ async function acceptedStatus(
   return !signal.aborted && (await accept(next, startedAt, Date.now(), publish)) ? next : null;
 }
 
-export function useStatus(accept: Accept) {
-  const [observed, setObserved] = useState<Observed | null>(null);
-  const reconciliation = useReconciling(observed);
-  const { reconcile } = reconciliation;
-  const recovering = useRecovery();
-  const { observe } = recovering;
-  const [loadFailed, setLoadFailed] = useState(false);
+function useStatusRead(accept: Accept, show: (view: RestoreStatus) => void) {
   const ticket = useTicket();
   const accepting = useLatest(accept);
-  const view = observed?.view ?? null;
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  const refresh = useCallback(async (): Promise<StatusRead> => {
+  const read = useCallback(async (): Promise<StatusRead> => {
     const signal = ticket.take();
 
     try {
       const next = await acceptedStatus(signal, accepting.current, (shown) => {
-        setObserved({ view: shown });
-        observe(shown);
+        show(shown);
         setLoadFailed(false);
       });
 
       if (signal.aborted) return SUPERSEDED;
 
-      if (next === null) {
-        reconcile(null);
-
-        return SUPERSEDED;
-      }
-
-      return { kind: "read", view: next };
+      return next === null ? DISCARDED : { kind: "read", view: next };
     } catch {
       if (signal.aborted) return SUPERSEDED;
 
@@ -177,7 +142,29 @@ export function useStatus(accept: Accept) {
 
       return { kind: "failed" };
     }
-  }, [ticket, accepting, reconcile, observe]);
+  }, [ticket, accepting, show]);
+
+  return { read, loadFailed };
+}
+
+export function useStatus(accept: Accept) {
+  const [observed, setObserved] = useState<Observed | null>(null);
+  const reconciliation = useReconciling(observed);
+  const { reconcile } = reconciliation;
+  const show = useCallback((view: RestoreStatus) => {
+    setObserved({ view });
+  }, []);
+  const { read, loadFailed } = useStatusRead(accept, show);
+  const { recovering, recover, inRecovery } = useRecovery(read);
+  const view = observed?.view ?? null;
+
+  const refresh = useCallback(async (): Promise<StatusRead> => {
+    const outcome = await read();
+
+    if (outcome.kind === "discarded" && !inRecovery()) reconcile(null);
+
+    return outcome;
+  }, [read, inRecovery, reconcile]);
 
   useStatusReads(refresh, view, reconciliation.reconciling !== null, recovering);
 
@@ -186,7 +173,7 @@ export function useStatus(accept: Accept) {
     view,
     loadFailed: view === null && loadFailed,
     refresh,
-    recover: recovering.recover,
+    recover,
     ...reconciliation,
   };
 }

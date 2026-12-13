@@ -6,12 +6,13 @@ import { useLibraryDatabase } from "./database-context.ts";
 import { whenLater } from "./database-storage.ts";
 import { cancelRestore, resumeRestore } from "./restore-api.ts";
 import type { ControlAnswer } from "./restore-api.ts";
+import type { IssuedFrom } from "./restore-recovery.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadZip } from "./restore-upload.ts";
 import type { Progress, StatusRead } from "./restore-upload.ts";
 import { useLatest } from "./use-latest.ts";
 import { useStatus } from "./use-restore-status.ts";
-import type { Accept, IssuedFrom, Observed, Reconciling } from "./use-restore-status.ts";
+import type { Accept, Observed, Reconciling } from "./use-restore-status.ts";
 import { outcomeOf, runningAction, useActionFlow } from "./use-settings-action.ts";
 import type { RunAction } from "./use-settings-action.ts";
 
@@ -85,7 +86,7 @@ function useEnding(
   run: RunAction<Action>,
   follow: (id: number) => void,
   reconcile: (id: number) => void,
-  recover: (id: number, from: IssuedFrom) => void,
+  recover: (id: number, from: IssuedFrom) => Promise<void>,
 ) {
   const end = useCallback(
     (action: "cancel" | "resume", request: (id: number) => Promise<ControlAnswer>) => {
@@ -98,11 +99,15 @@ function useEnding(
       follow(id);
       void run(action, async () => {
         const sent = await request(id);
-        if (sent.kind === "lost") recover(id, current.state);
-        else reconcile(id);
-        const next = await refresh();
 
-        if (sent.kind === "lost") return { kind: "error", text: FAILED[action] };
+        if (sent.kind === "lost") {
+          await recover(id, current.state);
+
+          return { kind: "error", text: FAILED[action] };
+        }
+
+        reconcile(id);
+        const next = await refresh();
 
         return next.kind === "failed" ? { kind: "error", text: RESTORE_TEXT.loadFailed } : null;
       });
