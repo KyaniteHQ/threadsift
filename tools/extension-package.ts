@@ -19,6 +19,8 @@ import {
 import type { Release } from "./extension-files.ts";
 import { BROWSERS, checkListing, ManifestPermissionsSchema } from "./extension-listing-check.ts";
 import type { Browser } from "./extension-listing-check.ts";
+import { resources } from "./readme-images/resources.ts";
+import type { Resources } from "./readme-images/resources.ts";
 
 const LISTING = join(EXTENSION, "store-listing.md");
 const ARCHIVE_MUST_HOLD = ["SOURCE_CODE_REVIEW.md", "README.md"];
@@ -196,7 +198,7 @@ function checkArchiveTree(commit: string): void {
   }
 }
 
-async function packageExtension(work: string): Promise<void> {
+async function packageExtension(work: string, held: Readonly<Resources>): Promise<void> {
   const target = extensionRelease();
 
   rmSync(join(ROOT, WXT_OUTPUT), { recursive: true, force: true });
@@ -216,7 +218,7 @@ async function packageExtension(work: string): Promise<void> {
 
   lintFirefox(first.firefox);
   await loadInChromium(first.chrome, manifests.chrome.version, work);
-  await saveInChromium(first.chrome, work);
+  await saveInChromium(first.chrome, work, held);
 
   const sources = storeFile(target, "sources");
   const commit = archivedCommit();
@@ -256,20 +258,23 @@ function removeStoreFiles(): void {
 }
 
 const work = mkdtempSync(join(tmpdir(), "threadsift-extension-package-"));
-const removeWork = (): void => {
+const held = resources();
+const shutDown = async (): Promise<void> => {
+  await held.releaseAll();
   rmSync(work, { recursive: true, force: true });
 };
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    removeWork();
-    removeStoreFiles();
-    process.exit(1);
+    void shutDown().then(() => {
+      removeStoreFiles();
+      process.exit(1);
+    });
   });
 }
 
 try {
-  await packageExtension(work);
+  await packageExtension(work, held);
   process.stdout.write(`Store zips and the source archive are in ${join(ROOT, WXT_OUTPUT)}\n`);
 } catch (error) {
   removeStoreFiles();
@@ -278,5 +283,5 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  removeWork();
+  await shutDown();
 }

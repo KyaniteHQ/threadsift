@@ -22,6 +22,7 @@ async function releaseInOrder(owned: ReadonlyArray<Owned>): Promise<void> {
 
 export function resources(): Resources {
   const owned: Array<Owned> = [];
+  let released = Promise.resolve();
 
   return {
     own: (held, label, release) => {
@@ -29,6 +30,12 @@ export function resources(): Resources {
 
       return held;
     },
-    releaseAll: () => releaseInOrder(owned.toReversed()),
+    releaseAll: () => {
+      const batch = owned.splice(0).toReversed();
+
+      released = released.then(() => releaseInOrder(batch));
+
+      return released;
+    },
   };
 }

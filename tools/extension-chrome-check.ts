@@ -6,6 +6,8 @@ import { z } from "zod";
 
 import { TEXT } from "../extension/lib/text.ts";
 
+export const STEP_MS = 30_000;
+
 const WORKER_START_MS = 15_000;
 const PAGE_DRAW_MS = 10_000;
 
@@ -27,25 +29,34 @@ export async function startedWorker(
   );
 }
 
-export function launchWithExtension(
+export async function launchWithExtension(
   folder: string,
   profile: string,
   loopbackNames: ReadonlyArray<string> = [],
 ): Promise<BrowserContext> {
   const rules = [
     ...loopbackNames.map((name) => `MAP ${name} 127.0.0.1`),
-    "MAP * ~NOTFOUND",
+    "MAP * ^NOTFOUND",
     "EXCLUDE 127.0.0.1",
   ];
 
-  return chromium.launchPersistentContext(profile, {
+  const context = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
+    timeout: STEP_MS,
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
     args: [
       `--disable-extensions-except=${folder}`,
       `--load-extension=${folder}`,
       `--host-resolver-rules=${rules.join(", ")}`,
     ],
   });
+
+  context.setDefaultTimeout(STEP_MS);
+  context.setDefaultNavigationTimeout(STEP_MS);
+
+  return context;
 }
 
 export async function loadInChromium(folder: string, version: string, work: string): Promise<void> {
