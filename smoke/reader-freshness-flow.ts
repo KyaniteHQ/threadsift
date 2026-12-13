@@ -56,7 +56,9 @@ async function pickEndsDuringSlowRead(
   };
   const held = heldGet();
   const detailRead = (url: URL) => url.pathname === detail;
-  const mark = page.locator(`.reader .rd-orig mark[data-highlights~="${String(highlight)}"]`);
+  const mark = page
+    .locator(`.reader .rd-orig mark[data-highlights~="${String(highlight)}"]`)
+    .filter({ visible: true });
 
   page.on("request", asked);
   await page.route(detailRead, held.hold);
@@ -94,7 +96,8 @@ export async function readerFreshness(page: Page): Promise<void> {
   const source = await savedItem(page.request, FRESH_SOURCE);
   const other = await savedItem(page.request, FRESH_OTHER);
   const reader = page.locator(".reader");
-  const titled = (title: string) => reader.locator(".rd-title", { hasText: title });
+  const titled = (title: string) =>
+    reader.locator(".rd-title", { hasText: title }).filter({ visible: true });
   const pick = `kind = 'related_pick' and item_id = ${String(source)}`;
 
   await runOnDatabase(
