@@ -7,7 +7,7 @@ import { codePointCount, startsPair } from "../../../core/contract/code-points.t
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
-  currentDigestOn,
+  digestOn,
   hasAheadDigest,
   holdsTitleAndSummary,
 } from "../../../core/kernel/digest-stored.ts";
@@ -157,7 +157,7 @@ function digestFieldPart(
     db
       .select(partOf(kind, sql`json_extract(${digests.digest}, ${`$.${field}`})`))
       .from(items)
-      .innerJoin(digests, currentDigestOn())
+      .innerJoin(digests, digestOn("current"))
       .where(and(sql`${scope}`, holdsTitleAndSummary())),
   );
 }

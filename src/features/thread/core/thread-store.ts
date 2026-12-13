@@ -6,6 +6,7 @@ import { REDDIT_KINDS } from "../../../core/contract/item-contract.ts";
 import type { ThreadSource } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
+import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { listed } from "../../../core/kernel/schema-checks.ts";
 import { highlights, items, threadComments, threads } from "../../../core/kernel/schema.ts";
@@ -14,18 +15,20 @@ import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, publishedGeneration, readGeneration } from "./thread-generation.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
 
-function covered(): SQL {
-  return sql`${threadComments}.generation in (${publishedGeneration(sql`${threadComments}.item_id`)})`;
+function covered(rule: DigestRule): SQL {
+  return sql`${threadComments}.generation in (${publishedGeneration(sql`${threadComments}.item_id`, rule)})`;
 }
 
-export function keptByDigest(): SQL<boolean> {
-  return sql<boolean>`(${threadComments.kept} = 1 and ${covered()})`;
+export function keptByDigest(rule: DigestRule = "current"): SQL<boolean> {
+  return rule === "stored"
+    ? sql<boolean>`(${threadComments.kept} = 1)`
+    : sql<boolean>`(${threadComments.kept} = 1 and ${covered(rule)})`;
 }
 
-export function commentReadable(): SQL<boolean> {
+export function commentReadable(rule: DigestRule = "current"): SQL<boolean> {
   const held = sql`exists (select 1 from ${highlights} where ${highlights.itemId} = ${threadComments}.item_id and ${highlights.status} = 'attached' and ${highlights.commentId} = ${threadComments}.id)`;
 
-  return sql<boolean>`(${keptByDigest()} or ${held} or (${threadComments.eligible} = 1 and not ${covered()}))`;
+  return sql<boolean>`(${keptByDigest(rule)} or ${held} or (${threadComments.eligible} = 1 and not ${covered(rule)}))`;
 }
 
 export interface Owner {

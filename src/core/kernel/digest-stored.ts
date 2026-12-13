@@ -92,8 +92,12 @@ function coversGeneration(itemGeneration: Readonly<SQLWrapper>): SQL {
   return sql`${digests.generation} <= ${itemGeneration}`;
 }
 
-export function currentDigestOn(): SQL {
-  return and(eq(digests.itemId, items.id), coversGeneration(items.generation)) ?? sql`0`;
+export type DigestRule = "current" | "stored";
+
+export function digestOn(rule: DigestRule): SQL {
+  const owned = eq(digests.itemId, items.id);
+
+  return rule === "stored" ? owned : (and(owned, coversGeneration(items.generation)) ?? sql`0`);
 }
 
 function generationOfItem(itemId: number | Readonly<SQLWrapper>): SQL {
@@ -114,6 +118,13 @@ export function hasAheadDigest(itemId: number | Readonly<SQLWrapper>): SQL {
 
 export function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
   return sql<number | null>`(select ${digests.generation} ${currentDigestOf(itemId)})`;
+}
+
+export function digestGenerationBy(
+  itemId: number | Readonly<SQLWrapper>,
+  rule: DigestRule,
+): SQL<number | null> {
+  return rule === "stored" ? digestGeneration(itemId) : currentDigestGeneration(itemId);
 }
 
 export function aheadDigestDelete(

@@ -17,6 +17,7 @@ import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtur
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
   entriesOf,
+  itemNotesOf,
   manifestOf,
   nameEndingWith,
   rootOf,
@@ -28,7 +29,12 @@ import type { Entries } from "./zip-fixtures.ts";
 
 const ListedSchema = z.object({
   items: z.array(
-    z.looseObject({ id: z.number(), summary: z.string().nullable(), tags: z.array(z.string()) }),
+    z.object({
+      id: z.number(),
+      summary: z.unknown(),
+      tags: z.unknown(),
+      commentCount: z.unknown(),
+    }),
   ),
 });
 
@@ -153,28 +159,40 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     const url = redditAddressOf("q7");
     const threadWith = (selftext: string, reply: string) =>
       threadOf("q7", { is_self: true, url, selftext, num_comments: 2 }, [
-        comment("c1", "t3_q7", "first", `${FACT} First.`),
+        comment("c1", "t3_q7", "first", `${FACT} First garnet.`),
         comment("c2", "t3_q7", "second", reply),
       ]);
 
     const id = await paste(own, "ahead", {
-      title: "A thread",
+      title: "The beryl thread",
       url,
       content: threadWith("The first text of the post.", `${FACT} Second.`),
       kept: ["c1"],
       summary: "The zircon Summary.",
       tags: ["tourmaline"],
     });
-    const ahead = own.database.count("select generation + 1 as n from items where id = ?", id);
+    const articleUrl = "https://ahead.invalid/article";
+    const articleId = await paste(own, "ahead-article", {
+      title: "An article",
+      url: articleUrl,
+      postText: "An article whose Digest is ahead of it.",
+    });
+    const aheadOf = (itemId: number) =>
+      own.database.count("select generation + 1 as n from items where id = ?", itemId);
+    const ahead = aheadOf(id);
+    const articleAhead = aheadOf(articleId);
 
     const raised = (lines: ReadonlyArray<string>) =>
       lines.map((line) => {
         const row = z.looseObject({ item_id: z.number() }).parse(JSON.parse(line));
-        return row.item_id === id ? JSON.stringify({ ...row, generation: ahead }) : line;
+        return [id, articleId].includes(row.item_id)
+          ? JSON.stringify({ ...row, generation: aheadOf(row.item_id) })
+          : line;
       });
+    const exported = await entriesOf(await exportedZip(own));
     const zipped = ["threads", "thread_comments", "digests"].reduce<Entries>(
       (changed, table) => withRecordLines(changed, table, raised),
-      await entriesOf(await exportedZip(own)),
+      exported,
     );
 
     target = await Instance.start({ secretKey: SECRET_KEY });
@@ -183,18 +201,28 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     await startedRestore(target, zipOf(zipped));
     const done = await restoredDone(target);
 
-    assert.equal(done.restored["items"], 1);
+    assert.equal(done.restored["items"], 2);
     assert.equal(done.restored["threads"], 1);
     assert.equal(done.restored["thread_comments"], 2);
-    assert.equal(done.restored["digests"], 1);
+    assert.equal(done.restored["digests"], 2);
     assert.deepEqual(
       Object.entries(done.dropped).filter(([, count]) => count > 0),
       [],
     );
-    assert.equal(
-      target.database.rowCount("thread_comments", "item_id = ? and generation = ?", id, ahead),
-      2,
+    const stored = (query: string) => target.database.rows(z.looseObject({}), query);
+    const digestRows = [
+      { item_id: id, generation: ahead },
+      { item_id: articleId, generation: articleAhead },
+    ];
+
+    assert.deepEqual(
+      stored("select item_id, generation from digests order by item_id"),
+      digestRows,
     );
+    assert.deepEqual(stored("select id, generation, kept from thread_comments order by position"), [
+      { id: "c1", generation: ahead, kept: 1 },
+      { id: "c2", generation: ahead, kept: 0 },
+    ]);
 
     const openDigests = () =>
       target.database.rowCount("jobs", "item_id = ? and kind = 'digest' and state <> 'done'", id);
@@ -208,21 +236,37 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     );
 
     const [listed, ...searched] = await Promise.all(
-      ["", "?q=zircon", "?q=tourmaline"].map((query) =>
+      ["", "?q=zircon", "?q=tourmaline", "?q=garnet", "?q=beryl"].map((query) =>
         target.read("GET", `/api/items${query}`, ListedSchema),
       ),
     );
 
     assert.deepEqual(
-      listed?.items.map(({ id: listedId, summary, tags }) => ({ id: listedId, summary, tags })),
-      [{ id, summary: null, tags: [] }],
+      listed?.items.find((item) => item.id === id),
+      { id, summary: null, tags: [], commentCount: { filter: "unfiltered", shown: 2, total: 2 } },
     );
     assert.deepEqual(
       searched.map(({ items }) => items),
-      [[], []],
+      [[], [], [], []],
+    );
+    assert.deepEqual(
+      itemNotesOf(await entriesOf(await exportedZip(target))),
+      itemNotesOf(exported),
     );
     assert.ok(done.queuedDigests >= 1, JSON.stringify(done));
     assert.equal(openDigests(), 1);
+
+    assert.equal((await target.send("POST", "/api/items", { url: articleUrl })).status, 200);
+    await until(
+      "the article fetch fails",
+      () => target.database.rowCount("items", "id = ? and fetch_result <> 'ok'", articleId),
+      (failed) => failed === 1,
+    );
+    assert.deepEqual(
+      stored("select item_id, generation from digests order by item_id"),
+      digestRows,
+    );
+    assert.equal(target.database.rowCount("items", "generation + 1 = ?", articleAhead), 2);
 
     const pasted = await target.send("POST", "/api/items", {
       url,
@@ -241,18 +285,16 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     assert.deepEqual(
       fetched.comments.nodes.map((node) => (node.kind === "comment" ? node.body : node.id)),
-      [`${FACT} First.`, `${FACT} Second, edited.`],
+      [`${FACT} First garnet.`, `${FACT} Second, edited.`],
     );
-    assert.equal(
-      target.database.rowCount(
-        "thread_comments",
-        "item_id = ? and generation = ? and id = 'c2' and eligible = 1",
-        id,
-        ahead,
-      ),
-      1,
+    assert.deepEqual(
+      stored("select id, generation, eligible from thread_comments order by position"),
+      [
+        { id: "c1", generation: ahead, eligible: 1 },
+        { id: "c2", generation: ahead, eligible: 1 },
+      ],
     );
-    assert.equal(target.database.rowCount("digests", "item_id = ?", id), 0);
+    assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
     assert.equal(openDigests(), 1);
   });
 });
