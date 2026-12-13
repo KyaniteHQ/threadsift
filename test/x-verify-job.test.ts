@@ -92,6 +92,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(withdrawn.answer.calls, WITHDRAWAL_CALLS);
     assert.equal(withdrawn.withdrawn, null);
     assert.equal(withdrawn.reclaimed, withdrawn.image);
+    assert.equal(withdrawn.unclaimed, null);
     assert.ok(withdrawn.listed.includes(withdrawn.late), withdrawn.listed.join(", "));
 
     assert.equal((await readToday()).first.older?.id, kept);

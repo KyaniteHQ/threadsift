@@ -57,7 +57,7 @@ function filesOf(instance: Instance, itemId: number) {
   return {
     text: `${folder}post-1-1.md`,
     published: `${folder}post-2-1.md`,
-    image: `${folder}image-1-1-0.png`,
+    images: [`${folder}img-1-1-0.png`, `${folder}img-1-1-1.png`] as const,
     late: `${folder}post-9-1.md`,
     named: (key: string) =>
       instance.database.count(
@@ -65,10 +65,12 @@ function filesOf(instance: Instance, itemId: number) {
         itemId,
         key,
       ) === 1,
-    nameImage: (key: string) => {
+    nameImage: (key: string, position: number) => {
       instance.database.exec(
-        "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', 'https://example.com/withdrawn.png', 0, 'stored', ?, 'image/png', 1)",
+        "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', ?, ?, 'stored', ?, 'image/png', 1)",
         itemId,
+        `https://example.com/withdrawn-${String(position)}.png`,
+        position,
         key,
       );
     },
@@ -95,11 +97,15 @@ export async function withdrawnFiles<Answer>(
   let withdrawnKey: string | null = null;
   let published = false;
 
+  const [reclaimed, unclaimed] = keys.images;
+
   await Promise.all(
-    [keys.text, keys.published, keys.image].map((key) => files.put(key, BYTES.encode(key))),
+    [keys.text, keys.published, ...keys.images].map((key) => files.put(key, BYTES.encode(key))),
   );
   keys.nameText(keys.text);
-  keys.nameImage(keys.image);
+  keys.images.forEach((key, position) => {
+    keys.nameImage(key, position);
+  });
 
   const late = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
     const namedBefore = [keys.text, keys.published].find((key) => keys.named(key)) ?? null;
@@ -107,7 +113,7 @@ export async function withdrawnFiles<Answer>(
 
     if (withdrawnKey === null && committed()) {
       withdrawnKey = namedBefore;
-      keys.nameImage(keys.image);
+      keys.nameImage(reclaimed, 0);
       await files.put(
         keys.late,
         BYTES.encode("a file the Restore of the same Item id brought back"),
@@ -131,10 +137,11 @@ export async function withdrawnFiles<Answer>(
   return {
     answer,
     withdrawn: withdrawnKey === null ? "none" : await textAt(withdrawnKey),
-    reclaimed: await textAt(keys.image),
+    reclaimed: await textAt(reclaimed),
+    unclaimed: await textAt(unclaimed),
     listed: (await files.list(`items/${String(itemId)}/`, null, 10)).keys,
     late: keys.late,
-    image: keys.image,
+    image: reclaimed,
   };
 }
 
