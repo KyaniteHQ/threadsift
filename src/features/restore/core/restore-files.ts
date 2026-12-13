@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 
+import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import {
@@ -27,7 +28,7 @@ import { NAMED_FILES } from "./named-files.ts";
 import { restorableFileOf } from "./restore-file-keys.ts";
 import type { Release } from "./restore-source.ts";
 import { fileWait } from "./restore-state.ts";
-import { steppedUnit, tallied } from "./restore-unit.ts";
+import { beforeDeadline, steppedUnit, tallied } from "./restore-unit.ts";
 
 const ITEM_FILE_BYTES = {
   image: IMAGE_MAX_BYTES,
@@ -101,14 +102,12 @@ function putEach(
   store: FileStore,
   directory: Readonly<ZipDirectory>,
   read: ReadonlyArray<Readonly<ReadEntry>>,
-  deadline: number,
+  deadline: Readonly<ElapsedDeadline>,
 ): Promise<void> {
   return read.reduce(
     (previous, { entry, bytes }) =>
       previous.then(() => {
-        if (Date.now() >= deadline) {
-          throw new Error(`The files unit reached its deadline before ${entry.name}`);
-        }
+        beforeDeadline(deadline, entry.name);
 
         return store.put(entryKey(directory, entry), bytes);
       }),
@@ -121,7 +120,7 @@ export async function filesUnit(
   run: Readonly<RestoreRow>,
   source: Readonly<ZipSource>,
   { directory }: Readonly<Release>,
-  deadline: number,
+  deadline: Readonly<ElapsedDeadline>,
 ): Promise<JobOutcome> {
   const wait = await fileWait(db, run.id);
 
@@ -131,7 +130,12 @@ export async function filesUnit(
 
   const after = FilesCursorSchema.parse(JSON.parse(run.cursor));
 
-  if (after.owner === 0 && after.key === "") await removeUnder(files, ITEM_FILES_ROOT);
+  if (after.owner === 0 && after.key === "") {
+    await removeUnder(files, ITEM_FILES_ROOT, () => {
+      beforeDeadline(deadline, "the cleanup");
+    });
+  }
+
   const rows = await namedAfter(db, after);
   const window = windowOf(directory, rows);
 

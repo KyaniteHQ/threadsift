@@ -1,6 +1,7 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
@@ -10,6 +11,10 @@ import type { Ending } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { restoreById } from "./restore-state.ts";
+
+export function beforeDeadline(deadline: Readonly<ElapsedDeadline>, step: string): void {
+  if (deadline.passed()) throw new Error(`The unit reached its deadline before ${step}`);
+}
 
 export function tallied(
   column: "restored" | "dropped",

@@ -3,6 +3,7 @@ import { afterEach, before, beforeEach, describe, it } from "node:test";
 import type { TestContext } from "node:test";
 
 import { RESTORE_SETTLE_MS } from "../src/core/contract/restore-contract.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { Instance } from "./instance.ts";
 import {
   CHANGED_TEXT,
@@ -19,6 +20,8 @@ import {
 } from "./late-write-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { restoreStatus } from "./restore-fixtures.ts";
+
+const CLOCK_STEP_BACK_MS = 3 * MINUTE_MS;
 
 describe("a cancelled Restore's files unit that writes late", () => {
   let zips: Awaited<ReturnType<typeof lateWriteZips>>;
@@ -63,16 +66,23 @@ describe("a cancelled Restore's files unit that writes late", () => {
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 
-  it("starts no write after its unit's deadline, even once the next Restore is done", async (t) => {
+  it("starts no write after its unit's deadline, even when the clock steps back before the Cancel and the next Restore is done", async (t) => {
     const failed = restoreAttemptFailures(t);
     const held = heldWrite(t, target, (name) => name.startsWith("items/") && inFiles(target, 1));
-
-    await cancelledWhileHeld(target, zips.first, held.reached);
-    await startedToFiles(target, zips.second);
-
     const now = Date.now.bind(Date);
+    const elapsed = performance.now.bind(performance);
+    let step = 0;
 
-    t.mock.method(Date, "now", () => now() + RESTORE_SETTLE_MS);
+    const steppedBack = async () => {
+      await held.reached;
+      step = -CLOCK_STEP_BACK_MS;
+    };
+
+    t.mock.method(Date, "now", () => now() + step);
+    await cancelledWhileHeld(target, zips.first, steppedBack());
+    await startedToFiles(target, zips.second);
+    step = RESTORE_SETTLE_MS - CLOCK_STEP_BACK_MS;
+    t.mock.method(performance, "now", () => elapsed() + RESTORE_SETTLE_MS);
     await doneAfterRetries(target);
 
     const startedBefore = held.started.length;

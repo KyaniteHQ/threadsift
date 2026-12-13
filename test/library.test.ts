@@ -8,6 +8,7 @@ import {
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -165,7 +166,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     );
   });
 
-  it("saves a Highlight and a Note, reads them back, and removes the Item from the list and search when it is deleted", async () => {
+  it("saves a Highlight and a Note, reads them back, and removes the Item from the list and search when it is deleted, leaving its files to the file sweep", async () => {
     const { item: saved } = await paste("https://example.com/guides/highlight-me", {
       page: {
         ...PAGE,
@@ -211,9 +212,21 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(kept.note.body, note.body);
     assert.deepEqual(await listed(`?q=${DELETED_WORD}`), [saved.id]);
 
+    const key = postTextKey(saved.id);
+    const itemFiles = async () =>
+      (await instance.core.files.list(`items/${String(saved.id)}/`, null, 10)).keys;
+
+    await instance.core.files.put(key, new TextEncoder().encode(text));
+    itemTextAt(instance, saved.id, key);
+
     assert.equal((await instance.send("DELETE", `/api/items/${String(saved.id)}`)).status, 204);
     assert.equal((await instance.send("GET", `/api/items/${String(saved.id)}`)).status, 404);
     assert.equal((await listed("")).includes(saved.id), false);
     assert.deepEqual(await listed(`?q=${DELETED_WORD}`), []);
+    assert.deepEqual(await itemFiles(), [key]);
+
+    instance.database.exec("delete from scheduled_runs where task = 'sweep'");
+    await instance.tick();
+    assert.deepEqual(await itemFiles(), []);
   });
 });

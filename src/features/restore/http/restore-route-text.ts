@@ -89,6 +89,11 @@ export const PARTS_MISSING = {
   code: "incomplete-upload" as const,
 };
 
+export const TOO_MANY_ENTRIES = {
+  error: "The central directory lists too many entries",
+  code: "not-a-zip" as const,
+};
+
 export const PARTS_GONE = {
   error: "Some parts of the upload are gone",
   code: "incomplete-upload" as const,

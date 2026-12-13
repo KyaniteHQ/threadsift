@@ -36,7 +36,7 @@ interface RecordFile {
   readonly entry: ZipEntry;
 }
 
-function recordFiles({ directory, manifest }: Readonly<Release>): ReadonlyArray<RecordFile> {
+export function recordFiles({ directory, manifest }: Readonly<Release>): ReadonlyArray<RecordFile> {
   const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
 
   return RESTORE_ORDER.flatMap((table) => {
@@ -133,7 +133,8 @@ export async function tablesUnit(
     offset: at.offset + consumedBytes(window, size),
     line: at.line + size,
   };
-  const writes = runs.flatMap((part) => {
+  const written = spec.singleton === "reset" ? [] : runs;
+  const writes = written.flatMap((part) => {
     const inserted = sql`changes()`;
     const counts: Array<[string, SQL]> = [[spec.name, inserted]];
     if (part.missingTopic) counts.push([missingTopicTally(spec.name), inserted]);

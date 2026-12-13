@@ -201,6 +201,7 @@ Only the owner can promote an idea to a numbered item with a Check.
 - Two-way Obsidian sync.
 - Vault mirror support for Git hosts beyond GitHub.
 - Give all writes to the `items` table one owner so features can share the rules for derived data.
+- Write each Restore's files under keys of its own, so a put still in flight from a cancelled Restore or a stalled file sweep delete cannot replace or delete a newer Restore's file ([Cancel and resume](docs/architecture/export-backup-and-restore.md#cancel-and-resume)).
 
 ## How the list is run
 

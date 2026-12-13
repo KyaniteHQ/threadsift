@@ -20,13 +20,16 @@ import {
   RestoreStatusSchema,
   StartedRestoreSchema,
   entering,
+  restoreDirectoryLimits,
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
+import { startRestore } from "../src/features/restore/core/restore-start.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
+import { zipOfFiles } from "./zip-fixtures.ts";
 
 const ProgressSchema = z.object({
   state: z.string(),
@@ -49,7 +52,15 @@ export function restoreProgress(instance: Instance, id: number) {
   return row;
 }
 
-export function movedToPhase(instance: Instance, id: number, phase: "tables" | "finish"): void {
+const ArchiveSettingSchema = z.object({ archiveFill: z.boolean() });
+
+export function archiveSetting(instance: Instance) {
+  return instance.read("GET", "/api/settings/reddit", ArchiveSettingSchema);
+}
+
+export type MovedPhase = "tables" | "search" | "highlights" | "finish";
+
+export function movedToPhase(instance: Instance, id: number, phase: MovedPhase): void {
   instance.database.exec(
     "update restores set phase = ?, cursor = ? where id = ?",
     phase,
@@ -75,6 +86,24 @@ export async function uploadedRestore(instance: Instance, bytes: Uint8Array): Pr
   assert.equal((await putPart(instance, id, bytes)).status, 204);
 
   return id;
+}
+
+export async function startedOnCloudflare(instance: Instance) {
+  const empty = new Uint8Array(0);
+  const zip = zipOfFiles(
+    Array.from({ length: restoreDirectoryLimits("cloudflare").entries + 1 }, (_, at) => ({
+      name: `threadsift-export/items/${String(at)}/post-1-1.md`,
+      bytes: empty,
+    })),
+  );
+  const id = await uploadedRestore(instance, zip);
+  const { core } = instance;
+  const started = await startRestore(
+    { ...core, config: { ...core.config, installTarget: "cloudflare" } },
+    id,
+  );
+
+  return { id, started };
 }
 
 export async function startedRestore(instance: Instance, bytes: Uint8Array): Promise<number> {

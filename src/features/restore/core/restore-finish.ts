@@ -10,7 +10,7 @@ import {
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
   databaseIdentity,
@@ -22,7 +22,7 @@ import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
 import { restoredOverviews } from "../../wiki/core/topic-departure.ts";
 import { EMBEDDED_JOB_ID } from "./named-files.ts";
-import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
+import { tableSpec } from "./restore-registry.ts";
 import type { Release } from "./restore-source.ts";
 import { endedUnit, tallied } from "./restore-unit.ts";
 
@@ -89,16 +89,6 @@ function proposalsWithoutSubject(db: Database, run: Readonly<RestoreRow>) {
   ];
 }
 
-function singletonResets(db: Database, manifest: Readonly<Manifest>) {
-  return RESTORE_TABLES.flatMap((name) => {
-    const spec = tableSpec(name);
-
-    return spec?.singleton === "reset" && (manifest.tables[name]?.rows ?? 0) === 0
-      ? [db.delete(spec.table)]
-      : [];
-  });
-}
-
 function openWorkTally(db: Database, run: Readonly<RestoreRow>, manifest: Readonly<Manifest>) {
   return db
     .update(restoreRuns)
@@ -117,13 +107,14 @@ export function finishUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
   { manifest }: Readonly<Release>,
+  singletons: JobWrites,
 ): JobOutcome {
   const { db } = ports;
 
   const after = [
     ...sequenceWrites(db, manifest),
     ...jobKeyWrites(db),
-    ...singletonResets(db, manifest),
+    ...singletons,
     ...proposalsWithoutSubject(db, run),
     supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),

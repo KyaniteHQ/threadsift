@@ -1,4 +1,5 @@
 import { FILE_LIST_LIMIT } from "../contract/file-keys.ts";
+import { NOTHING } from "../contract/nothing.ts";
 import type { FileStore } from "./file-store.ts";
 
 type Listing = Pick<FileStore, "list">;
@@ -42,11 +43,16 @@ export async function deleteMatching(
   );
 }
 
-export async function removeUnder(files: Removal, prefix: string): Promise<void> {
+export async function removeUnder(
+  files: Removal,
+  prefix: string,
+  beforeDelete: () => void = NOTHING,
+): Promise<void> {
   const page = await files.list(prefix, null, FILE_LIST_LIMIT);
 
   if (page.keys.length === 0) return;
 
+  beforeDelete();
   await files.delete(page.keys);
-  await removeUnder(files, prefix);
+  await removeUnder(files, prefix, beforeDelete);
 }

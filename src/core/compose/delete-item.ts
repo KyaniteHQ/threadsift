@@ -1,31 +1,17 @@
 import { eq, sql } from "drizzle-orm";
 
 import { departedJobRows, departingOverview } from "../../features/wiki/core/topic-departure.ts";
-import { itemFilesPrefix } from "../contract/file-keys.ts";
-import { logFailure } from "../kernel/failure-log.ts";
-import { listedKeys } from "../kernel/file-pages.ts";
-import type { FileStore } from "../kernel/file-store.ts";
 import { enqueueRows } from "../kernel/job-rows.ts";
 import { wokenBotWaits } from "../kernel/job-waiting.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { items } from "../kernel/schema.ts";
 import { STALE } from "../kernel/vault-stale.ts";
 
-async function deleteFilesQuietly(files: FileStore, itemId: number): Promise<void> {
-  try {
-    const keys = await listedKeys(files, itemFilesPrefix(itemId));
-
-    if (keys.length > 0) await files.delete(keys);
-  } catch (error) {
-    logFailure("item-files-not-deleted", { itemId }, error);
-  }
-}
-
 export async function deleteItem(
-  ports: Readonly<Pick<Ports, "db" | "files" | "jobs">>,
+  ports: Readonly<Pick<Ports, "db" | "jobs">>,
   id: number,
 ): Promise<boolean> {
-  const { db, files } = ports;
+  const { db } = ports;
   const departure = departingOverview(db, id, sql`null`);
   const results = await db.batch([
     ...departure,
@@ -42,7 +28,6 @@ export async function deleteItem(
   if (!Array.isArray(deleted) || deleted.length === 0) return false;
 
   await enqueueRows(ports, departedJobRows(results, departure));
-  await deleteFilesQuietly(files, id);
 
   return true;
 }

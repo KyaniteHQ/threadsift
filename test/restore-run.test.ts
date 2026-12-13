@@ -185,4 +185,50 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal((await restoreStatus(target)).state, "done");
     });
   });
+
+  it("keeps a restored Item's post text when the delete of an earlier Item with the same id lists its files late", async (t) => {
+    const long = firstLongText(library);
+    const target = await Instance.start();
+
+    try {
+      await target.setUp();
+      target.database.exec("delete from sqlite_sequence where name = 'items'");
+      target.database.exec(
+        "insert into sqlite_sequence (name, seq) values ('items', ?)",
+        long.id - 1,
+      );
+      assert.equal(await paste(target, "same-id", { title: "Same id", noDigest: true }), long.id);
+
+      const { files } = target.core;
+      const list = files.list.bind(files);
+      const reached = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      let answered = false;
+
+      t.mock.method(files, "list", async (...args: Parameters<typeof files.list>) => {
+        if (!answered && args[0] === `items/${String(long.id)}/`) {
+          reached.resolve();
+          await release.promise;
+        }
+
+        return list(...args);
+      });
+
+      const deleting = target.send("DELETE", `/api/items/${String(long.id)}`).then((answer) => {
+        answered = true;
+
+        return answer;
+      });
+
+      await Promise.race([deleting, reached.promise]);
+      await startedRestore(target, zip);
+      await restoredDone(target);
+      release.resolve();
+
+      assert.equal((await deleting).status, 204);
+      assert.equal((await target.detail(long.id)).postText, long.text);
+    } finally {
+      await target.close();
+    }
+  });
 });

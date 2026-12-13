@@ -39,6 +39,7 @@ import {
   START_DESCRIPTION,
   STATUS_DESCRIPTION,
   SUPERSEDED,
+  TOO_MANY_ENTRIES,
   WRONG_PARTS,
 } from "./restore-route-text.ts";
 
@@ -116,7 +117,7 @@ const startRoute = createRoute({
     202: jsonBody(StartedRestoreSchema.pick({ id: true }), START_DESCRIPTION),
     400: jsonBody(
       RestoreErrorSchema,
-      "`code` is `incomplete-upload`: a part has not arrived, and the restore keeps its parts.",
+      "`code` is `incomplete-upload`: a part has not arrived, and the restore keeps its parts. Or `not-a-zip`: the zip lists more entries than this install target restores, so the restore is `failed` with `not-a-zip` and its parts are deleted.",
     ),
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
@@ -236,6 +237,8 @@ function registerRunRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ error: "The Vault mirror holds a write lease", code: started.kind }, 409);
       case "incomplete-upload":
         return c.json(PARTS_MISSING, 400);
+      case "too-many-entries":
+        return c.json(TOO_MANY_ENTRIES, 400);
       default:
         return started satisfies never;
     }
