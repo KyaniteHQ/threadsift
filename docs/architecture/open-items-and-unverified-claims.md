@@ -282,10 +282,12 @@ Not verified:
 Open:
 
 - An older Restore unit that starts a file operation after a newer Restore's first cleanup, on Cloudflare. workerd's `performance.now()` is the wall-clock `Date.now()`, so the unit deadline and the 2-second fence there narrow this window and do not close it ([Cancel and resume](export-backup-and-restore.md#cancel-and-resume)). It stays open until each Restore writes its files under keys of its own ([Later ideas](../../roadmap.md#later-ideas)). No run has checked the guards on a deployed Worker.
-- A file call of an older Restore unit that is already in the container's file store when a newer Restore starts its first cleanup. Besides a put in flight, this covers a delete of the older Restore's first cleanup or of its undo: the Node file store locates each file and then removes its path, and nothing ties the removal to the file it located, so the delete can remove the file that the newer Restore wrote at the same key. The owner accepts both, as the put in flight, until each Restore writes its files under keys of its own. No run staged the delete in flight.
 
 Waits for the owner's decision:
 
+- A delete of an older Restore's first cleanup or of its undo that is already in the container's file store when a newer Restore starts its first cleanup. The Node file store locates each file and then removes its path, and nothing ties the removal to the file it located, so the delete can remove the file that the newer Restore wrote at the same key. No run staged it. The two options:
+  - Accept it like the put in flight until each Restore writes its files under keys of its own ([Later ideas](../../roadmap.md#later-ideas)).
+  - Make the container's delete safe against it now, for example with one process-local order for the file calls of Restore units and the newer Restore's first cleanup.
 - The X withdrawal's immediate delete. After the withdrawal batch commits, the Daily check checks that no row names the withdrawn keys and that no Restore holds the library, then deletes the keys. A Restore that starts and brings the same key back between that check and the delete loses the file. Deleting only the withdrawn keys leaves a narrower window than deleting the Item's folder would, and it does not close the window. The two options:
   - Leave withdrawn files to the file sweep. The X content then stays in the file store for about one minute per 100 keys under `items/` ([Database and search, Files](database-and-search.md#files)), and the sweep keeps its own accepted window.
   - Keep the immediate exact-key delete, with this window, until each Restore writes its files under keys of its own.
