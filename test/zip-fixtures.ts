@@ -107,6 +107,16 @@ export function zipOf(entries: Entries): Uint8Array {
   return zipOfFiles([...entries].map(([name, bytes]) => ({ name, bytes })));
 }
 
+export function itemNotesOf(entries: Entries): ReadonlyArray<readonly [string, string]> {
+  const root = rootOf(entries);
+
+  return [...entries].flatMap(([name, bytes]) =>
+    name.startsWith(`${root}items/`) && name.endsWith(".md")
+      ? [[name.slice(root.length), new TextDecoder().decode(bytes)] as const]
+      : [],
+  );
+}
+
 export function nameEndingWith(entries: Entries, ending: string): string {
   const found = [...entries.keys()].find((name) => name.endsWith(ending));
 

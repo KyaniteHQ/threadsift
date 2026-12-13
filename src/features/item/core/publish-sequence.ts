@@ -4,6 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestAfterFetch } from "../../../core/kernel/digest-opening.ts";
+import { aheadDigestDeletes } from "../../../core/kernel/digest-stored.ts";
 import type {
   AnchoredOutcome,
   JobFiles,
@@ -60,8 +61,11 @@ function sequenced(
 
   return {
     writes: [
-      ...(title === undefined ? [] : STALE.fetchedTitle(db, where, title)),
+      ...(title === undefined && !replaces
+        ? []
+        : STALE.fetchedTitle(db, where, { title, replaces })),
       ...closing,
+      ...(replaces ? aheadDigestDeletes(db, owner) : []),
       db
         .update(items)
         .set({

@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 
@@ -15,6 +26,7 @@ import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const ProgressSchema = z.object({
   state: z.string(),
@@ -208,4 +220,39 @@ export async function restoreLibrary({
 }: Readonly<{ from: Instance; into: Instance }>): Promise<void> {
   await startedRestore(into, await exportedZip(from));
   await restoredDone(into);
+}
+
+export async function folderMirror(instance: Instance) {
+  using cleanup = new DisposableStack();
+  const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-")));
+  const saved = await instance.send("PUT", "/api/settings/obsidian", {
+    mode: "folder",
+    folder: folder.path,
+  });
+
+  assert.equal(saved.status, 200, saved.body);
+
+  const topics = join(folder.path, "Threadsift", "topics");
+  const topicPages = async () => {
+    await nextSweep(instance);
+
+    return existsSync(topics)
+      ? readdirSync(topics)
+          .map((name) => readFileSync(join(topics, name), "utf8"))
+          .join("\n")
+      : "";
+  };
+  const held = cleanup.move();
+
+  return {
+    topicPagesListing: (title: string, listed: boolean) =>
+      until(
+        `the Topic pages ${listed ? "list" : "leave out"} ${title}`,
+        topicPages,
+        (pages) => pages !== "" && pages.includes(title) === listed,
+      ),
+    [Symbol.dispose]: () => {
+      held.dispose();
+    },
+  };
 }

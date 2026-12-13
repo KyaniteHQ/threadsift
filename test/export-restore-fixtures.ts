@@ -8,6 +8,7 @@ import { bytesOfKey, exportKeys, movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { pasteInOrder, until, inOrder } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { directoryOf, entriesOf, manifestOf } from "./zip-fixtures.ts";
 
 export const MARKED_PASSAGE = "quartz seam";
@@ -249,4 +250,49 @@ export async function exactFitBytes(instance: Instance, postKey: string, cap: nu
   assert.ok(single !== undefined, "the Export holds a slice");
 
   return base + cap - sizeSum(single.filter(({ name }) => !name.endsWith(`/${postKey}`)));
+}
+
+const AHEAD_REPLY = `${FACT} Second.`;
+
+export function aheadThread(selftext: string, reply: string, title = "Post q7") {
+  const post = { title, is_self: true, url: redditAddressOf("q7"), selftext, num_comments: 2 };
+
+  return threadOf("q7", post, [
+    comment("c1", "t3_q7", "first", `${FACT} First garnet.`),
+    comment("c2", "t3_q7", "second", reply),
+  ]);
+}
+
+export async function libraryAhead(instance: Instance) {
+  const [id, articleId] = await pasteInOrder(instance, [
+    [
+      "ahead",
+      {
+        title: "The beryl thread",
+        url: redditAddressOf("q7"),
+        content: aheadThread("The first text of the post.", AHEAD_REPLY),
+        kept: ["c1"],
+        summary: "The zircon Summary.",
+        tags: ["tourmaline"],
+      },
+    ],
+    [
+      "ahead-article",
+      {
+        title: "An article",
+        url: "https://ahead.invalid/article",
+        postText: "An article whose Digest is ahead of it.",
+        tags: ["onyx"],
+      },
+    ],
+  ]);
+
+  assert.ok(id !== undefined && articleId !== undefined);
+  instance.database.exec(
+    "insert into pins (kind, from_key, from_name, from_item_id, into_item_id, from_digest, into_digest, created_at) select 'items-disagree', first.item_id || ':' || second.item_id, 'The spinel reason.', first.item_id, second.item_id, first.task_id, second.task_id, 1 from digests as first, digests as second where first.item_id = ? and second.item_id = ?",
+    id,
+    articleId,
+  );
+
+  return { id, articleId };
 }

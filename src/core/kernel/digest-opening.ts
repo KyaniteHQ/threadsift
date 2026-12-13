@@ -5,7 +5,7 @@ import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { Database } from "./database.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
-import { digestGeneration, digestStillOwed, hasDigest } from "./digest-stored.ts";
+import { digestGeneration, digestStillOwed, hasCurrentDigest } from "./digest-stored.ts";
 import { NOT_FAILED } from "./item-status.ts";
 import { hasOpenJob, opening } from "./job-rows.ts";
 import { wokenBotWaits } from "./job-waiting.ts";
@@ -97,7 +97,7 @@ export function owedDigests(
       sql`${provider}`,
       NOT_FAILED,
       or(isNull(items.digestFailure), sql`${retried}`),
-      not(hasDigest(items.id)),
+      not(hasCurrentDigest(items.id)),
       holdsNoRestore(db),
     ) ?? sql`0`;
 

@@ -1,4 +1,4 @@
-import { eq, isNotNull, not, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
@@ -8,7 +8,7 @@ import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
-import { digests, items, topics } from "./schema.ts";
+import { digests, items, itemTags, topics } from "./schema.ts";
 import { among } from "./sql-expressions.ts";
 
 export interface DigestRead {
@@ -88,8 +88,59 @@ export function digestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<num
   >`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${itemId})`;
 }
 
+function coversGeneration(itemGeneration: Readonly<SQLWrapper>): SQL {
+  return sql`${digests.generation} <= ${itemGeneration}`;
+}
+
+export type DigestRule = "current" | "stored";
+
+export function digestOn(rule: DigestRule): SQL {
+  const owned = eq(digests.itemId, items.id);
+
+  return rule === "stored" ? owned : (and(owned, coversGeneration(items.generation)) ?? sql`0`);
+}
+
+function generationOfItem(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`(select digested.generation from ${items} as digested where digested.id = ${itemId})`;
+}
+
+function currentDigestOf(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`from ${digests} where ${digests.itemId} = ${itemId} and ${coversGeneration(generationOfItem(itemId))}`;
+}
+
+export function hasCurrentDigest(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`exists (select 1 ${currentDigestOf(itemId)})`;
+}
+
+export function hasAheadDigest(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and not ${coversGeneration(generationOfItem(itemId))})`;
+}
+
+export function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
+  return sql<number | null>`(select ${digests.generation} ${currentDigestOf(itemId)})`;
+}
+
+export function digestGenerationBy(
+  itemId: number | Readonly<SQLWrapper>,
+  rule: DigestRule,
+): SQL<number | null> {
+  return rule === "stored" ? digestGeneration(itemId) : currentDigestGeneration(itemId);
+}
+
+export function aheadDigestDeletes(
+  db: Database,
+  owner: Readonly<{ id: Readonly<SQLWrapper>; generation: Readonly<SQLWrapper> }>,
+) {
+  return [
+    db.delete(itemTags).where(and(eq(itemTags.itemId, owner.id), hasAheadDigest(owner.id))),
+    db
+      .delete(digests)
+      .where(and(eq(digests.itemId, owner.id), not(coversGeneration(owner.generation)))),
+  ] as const;
+}
+
 export function digestStillOwed(): SQL {
-  return or(not(hasDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
+  return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
 }
 
 export function storedTaskIs(itemId: Readonly<SQLWrapper>, taskId: Readonly<SQLWrapper>): SQL {
