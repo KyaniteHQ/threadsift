@@ -13,7 +13,8 @@ import type {
   JobWrites,
   SettledOutcome,
 } from "./job-outcome.ts";
-import { isLastAttempt } from "./job-retry.ts";
+import { isLastAttempt, retryAfterDue } from "./job-retry.ts";
+import { CALLER_DIGEST_READY } from "./job-waiting.ts";
 
 interface Guarded {
   readonly taskId?: number | null;
@@ -89,12 +90,23 @@ export async function refusalOutcome(
       final?: boolean;
     }
   >,
-): Promise<SettledOutcome> {
+): Promise<JobOutcome> {
   const retriable = retriesAi(result);
   const { taskId } = result;
   const outcome = guardedOutcome(db, current, { taskId, writes, cleanup });
+  const retries = retriable && !final;
+  const waitUntil = retries ? retryAfterDue(job.attempts, result.retryAt, Date.now()) : null;
 
-  if (retriable && !final && !isLastAttempt(job.attempts)) {
+  if (waitUntil !== null) {
+    return {
+      deferredUntil: waitUntil,
+      wait: null,
+      countsAttempt: false,
+      readyWhen: CALLER_DIGEST_READY,
+    };
+  }
+
+  if (retries && !isLastAttempt(job.attempts)) {
     if (!(await outcome.currency.current())) return lostOutcome(db, { taskId, cleanup });
 
     throw new Error(`${label} ${result.reason}`);

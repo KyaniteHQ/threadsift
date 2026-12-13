@@ -8,7 +8,7 @@ import { hasDigestSource } from "./digest-source.ts";
 import { digestGeneration, digestStillOwed, hasCurrentDigest } from "./digest-stored.ts";
 import { NOT_FAILED } from "./item-status.ts";
 import { hasOpenJob, opening } from "./job-rows.ts";
-import { wokenBotWaits } from "./job-waiting.ts";
+import { wokenBotWaits, wokenCallerDigests } from "./job-waiting.ts";
 import { providerSet } from "./provider-saved.ts";
 import { holdsNoRestore } from "./restore-hold.ts";
 import { items } from "./schema.ts";
@@ -71,6 +71,7 @@ export function digestAfterFetch(
       now,
     }),
     wokenBotWaits(db, { moved: { kind: "item-content", itemId: job.itemId }, now }),
+    wokenCallerDigests(db, { itemId: job.itemId, now }),
     ...keptNotUpdated(
       db,
       job.itemId,

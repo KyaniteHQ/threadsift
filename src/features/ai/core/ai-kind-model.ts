@@ -39,7 +39,9 @@ async function refusedOutcome<Context, Result, Basis>(
     writes: refusal?.writes ?? [],
   });
 
-  if (refusal?.event !== undefined) report(refusal.event, { reason: result.reason });
+  if (refusal?.event !== undefined && !("deferredUntil" in outcome)) {
+    report(refusal.event, { reason: result.reason });
+  }
 
   return outcome;
 }

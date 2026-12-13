@@ -1,7 +1,11 @@
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { refusedAi } from "../src/core/contract/ai-contract.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { refusalOutcome } from "../src/core/kernel/guarded-outcome.ts";
+import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
 import type { Instance, Json } from "./instance.ts";
 import { redditAddressOf, listing, postListing } from "./reader-thread-fixtures.ts";
 
@@ -87,6 +91,13 @@ export function toolsOf(instance: Instance) {
       itemId,
     );
 
+  const digestTasks = (itemId: number) =>
+    instance.database.rows(
+      z.object({ executor: z.string() }),
+      "select executor from ai_tasks where item_id = ? and kind = 'digest'",
+      itemId,
+    );
+
   const pendingDigests = (itemId: number) =>
     instance.database.rows(
       z.object({ pending: z.number() }),
@@ -100,7 +111,16 @@ export function toolsOf(instance: Instance) {
     return instance.settledItem(itemId);
   };
 
-  return { paste, stored, candidates, digestJobs, aiTasks, pendingDigests, askForDigest };
+  return {
+    paste,
+    stored,
+    candidates,
+    digestJobs,
+    aiTasks,
+    digestTasks,
+    pendingDigests,
+    askForDigest,
+  };
 }
 
 export async function warningsDuring<Value>(
@@ -132,3 +152,11 @@ export function seedGithubCooldown(instance: Instance): void {
 
 export const hopResults = (warnings: ReadonlyArray<string>) =>
   hopLines(warnings).map((line) => z.object({ result: z.string() }).parse(JSON.parse(line)).result);
+
+export function retryAfterDeferral(instance: Instance, job: Readonly<ClaimedJob>) {
+  return refusalOutcome(instance.core.db, job, {
+    result: { ...refusedAi("provider-busy", 429), retryAt: Date.now() + DAY_MS, taskId: null },
+    current: sql`1`,
+    label: "digest",
+  });
+}

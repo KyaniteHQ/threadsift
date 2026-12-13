@@ -18,6 +18,8 @@ The Worker sets `limits.cpu_ms` to 300,000, the Workers Paid maximum, because a 
 
 The deadline sets only the length of the claim, and the engine aborts nothing. An Export slice, a Restore unit and a Digest attempt on the caller path take no signal. When the claim of such an attempt expires, a second runner can take over the job while the first still runs, and the first keeps its container loop slot until it ends.
 
+A wait that an HTTP Provider's `Retry-After` sets spends no attempt, so the attempt count does not end a job whose Provider keeps asking for a wait longer than the normal delay ([Refusal mapping](ai-tasks-and-providers.md#refusal-mapping)).
+
 ## Waiting for a vendor
 
 The Worker clamps a queue message delay to 86,400 seconds, the Queues maximum ([JavaScript APIs](https://developers.cloudflare.com/queues/configuration/javascript-apis/): "Must be an integer between 0 and 86400"). The sweep delivers a row that is due later than that.

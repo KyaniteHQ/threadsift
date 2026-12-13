@@ -66,6 +66,7 @@ interface Fixture {
   readonly postText?: string;
   readonly content?: Json;
   readonly noDigest?: boolean;
+  readonly unsettled?: boolean;
   readonly kept?: ReadonlyArray<string>;
   readonly url?: string;
 }
@@ -183,7 +184,7 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
 
   const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, request);
 
-  await instance.settledItem(item.id);
+  if (fixture.unsettled !== true) await instance.settledItem(item.id);
   if (fixture.noDigest !== true) {
     await until(
       `Item ${String(item.id)} has a Digest`,

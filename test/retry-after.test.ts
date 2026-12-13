@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { SECOND_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, SECOND_MS } from "../src/core/contract/time-units.ts";
+import { retryAfterDue } from "../src/core/kernel/job-retry.ts";
 import { retryAfterMs } from "../src/core/kernel/retry-after.ts";
 
 const NOW = Date.UTC(2026, 10, 20, 12, 0, 0);
 
-const YEAR_MS = 365 * 24 * 3600 * SECOND_MS;
+const YEAR_MS = 365 * DAY_MS;
 
 const at = (...parts: Parameters<typeof Date.UTC>) => Date.UTC(...parts) - NOW;
 
@@ -51,12 +52,49 @@ const READINGS: ReadonlyArray<readonly [string | null, number | null]> = [
   ["fri, 20 nov 2026 12:01:30 gmt", null],
   ["Fri, 20 Nov 2026 12:01:30 +0000", null],
   ["2026-11-20T12:01:30Z", null],
+  ["Foo, 20 Nov 2026 12:01:30 GMT", null],
+  ["Friday, 20 Nov 2026 12:01:30 GMT", null],
+  ["Foobar, 20-Nov-26 12:01:30 GMT", null],
+  ["Fri, 20-Nov-26 12:01:30 GMT", null],
+  ["Foo Nov 20 12:01:30 2026", null],
+  ["FRI, 20 Nov 2026 12:01:30 GMT", null],
 ];
 
+const JOB_WAITS: ReadonlyArray<readonly [number, string, number | null]> = [
+  [0, "3600", 3600 * SECOND_MS],
+  [0, "Fri, 20 Nov 2026 13:00:00 GMT", 3600 * SECOND_MS],
+  [0, "31", 31 * SECOND_MS],
+  [0, "30", null],
+  [0, "1", null],
+  [1, "121", 121 * SECOND_MS],
+  [1, "120", null],
+  [2, "121", 121 * SECOND_MS],
+  [2, "120", null],
+  [0, "86401", DAY_MS],
+  [2, "99999999999", DAY_MS],
+  [0, "Fri, 20 Nov 2026 11:00:00 GMT", null],
+  [0, "0", null],
+  [0, "soon", null],
+  [0, "Foo, 20 Nov 2026 13:00:00 GMT", null],
+  [0, "Foobar, 20-Nov-26 13:00:00 GMT", null],
+  [0, "Foo Nov 20 13:00:00 2026", null],
+];
+
+function jobWait(attempts: number, header: string): number | null {
+  const wait = retryAfterMs(header, NOW);
+  const due = retryAfterDue(attempts, wait === null ? undefined : NOW + wait, NOW);
+
+  return due === null ? null : due - NOW;
+}
+
 describe("Retry-After is read as RFC 9110 section 10.2.3 defines it: whole seconds or an HTTP-date", () => {
-  it("returns the wait in milliseconds, 0 for zero or a past date, at most one year, and null for any other value", () => {
+  it("returns the wait in milliseconds, 0 for zero or a past date, at most one year, and null for any other value, and a retrying job waits for it only past its normal delay, at most 24 hours", () => {
     for (const [header, wait] of READINGS) {
       assert.equal(retryAfterMs(header, NOW), wait, String(header));
+    }
+
+    for (const [attempts, header, wait] of JOB_WAITS) {
+      assert.equal(jobWait(attempts, header), wait, `${String(attempts)} ${header}`);
     }
   });
 
