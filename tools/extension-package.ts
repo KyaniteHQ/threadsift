@@ -217,7 +217,7 @@ async function packageExtension(work: string, held: Readonly<Resources>): Promis
   }
 
   lintFirefox(first.firefox);
-  await loadInChromium(first.chrome, manifests.chrome.version, work);
+  await loadInChromium(first.chrome, manifests.chrome.version, work, held);
   await saveInChromium(first.chrome, work, held);
 
   const sources = storeFile(target, "sources");

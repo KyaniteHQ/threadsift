@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { hostPattern } from "../extension/lib/instance-origin.ts";
 import { TEXT } from "../extension/lib/text.ts";
-import { STEP_MS, launchWithExtension, startedWorker } from "./extension-chrome-check.ts";
+import { STEP_MS, launchWithExtension, startedWorker, within } from "./extension-chrome-check.ts";
 import { ARTICLE_HOST, startSaveTarget } from "./extension-save-target.ts";
 import type { SaveTarget } from "./extension-save-target.ts";
 import type { Resources } from "./readme-images/resources.ts";
@@ -32,23 +32,6 @@ interface SaveStep {
   readonly popups: number;
   readonly step: string;
   readonly expected: string;
-}
-
-async function within<Result>(
-  step: string,
-  work: () => Promise<Result>,
-  ms = STEP_MS,
-): Promise<Result> {
-  const late = Promise.withResolvers<never>();
-  const timer = setTimeout(() => {
-    late.reject(new SaveCheckFailed(`${step} took longer than ${String(ms)} ms`));
-  }, ms);
-
-  try {
-    return await Promise.race([work(), late.promise]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function grantedCopy(folder: string, work: string, target: Readonly<SaveTarget>): string {
@@ -195,11 +178,12 @@ async function saveThroughPopups(
 ): Promise<void> {
   const target = await startSaveTarget(work, held);
   const extension = grantedCopy(folder, work, target);
-  const context = held.own(
+  const chromium = held.own(
     await launchWithExtension(extension, join(work, "save-profile"), [ARTICLE_HOST]),
     "Chromium",
-    (open) => within("Closing Chromium", () => open.close()),
+    (owned) => owned.close(),
   );
+  const { context } = chromium;
   const browser: Browser = {
     context,
     worker: await startedWorker(context),
@@ -213,6 +197,7 @@ async function saveThroughPopups(
     () => saveAndSpendBudget(browser, target),
     BUDGET_SEQUENCE_MS,
   );
+  await chromium.close();
 }
 
 export async function saveInChromium(
