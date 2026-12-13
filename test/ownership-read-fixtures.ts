@@ -25,6 +25,7 @@ export function heldOwnershipRead(t: TestContext, instance: Instance) {
   let watch: DeadlineWatch = "off";
   let offset = 0;
   let pinned: number | null = null;
+  let offsetBeforeDeadline: number | null = null;
   const clock = () => pinned ?? elapsed() + offset;
 
   const watched = () => {
@@ -85,9 +86,11 @@ export function heldOwnershipRead(t: TestContext, instance: Instance) {
       offset += MINUTE_MS;
     },
     release: () => {
+      offset = offsetBeforeDeadline ?? offset;
       release.resolve();
     },
     watchDeadline: () => {
+      offsetBeforeDeadline = offset;
       watch = "start";
     },
     deadline: () => ({ watch, pastDeadline: [...pastDeadline] }),
