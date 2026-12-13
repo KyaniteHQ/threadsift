@@ -101,7 +101,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
         await expect(root).not.toHaveAttribute("data-open-as");
         if (legacy.openAs === "page") {
           await page.locator("article.it .it-open").first().click();
-          await expect(page.locator("dialog.sheet:modal .rd-title")).toBeVisible();
+          await expect(page.locator("dialog.sheet:modal .rd-title:visible")).toBeVisible();
           await page.keyboard.press("Escape");
           await expect(page).toHaveURL(/\/$/u);
         }
