@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { putNote } from "./keeping-api.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { OldEntry } from "./note-draft.ts";
@@ -15,7 +15,7 @@ function useSend(
   dispatch: Dispatch<NoteAction>,
   { field, saved }: Readonly<NoteHooks>,
 ) {
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const sending = useRef(false);
 
   return useCallback(
@@ -63,7 +63,7 @@ function useKeptDraft(
   dirty: boolean,
   oldEntryRef: RefObject<OldEntry | null>,
 ) {
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const { revision } = saved;
 
   useEffect(() => {
@@ -91,7 +91,7 @@ function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>):
 
 export function useNote(itemId: number, read: Readonly<NoteView>, hooks: Readonly<NoteHooks>) {
   const { field } = hooks;
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const [recovery] = useState(() => recoverDraft(database, itemId));
   const oldEntryRef = useRef(recovery.oldEntry);
   const [state, dispatch] = useReducer(noteReducer, read, (saved) =>

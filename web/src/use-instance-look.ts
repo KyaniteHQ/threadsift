@@ -59,13 +59,12 @@ async function send(
 
 function synchronize(
   database: string,
+  memory: Readonly<Pick<Map<string, LookValues>, "entries" | "delete" | "set">>,
   adopt: (values: LookValues) => void,
-  signal: AbortSignal,
-  ready: () => void,
+  { signal, ready }: Readonly<{ signal: AbortSignal; ready: () => void }>,
 ) {
   const startup = AbortSignal.any([signal, AbortSignal.timeout(READ_DEADLINE_MS)]);
   const { start, picked } = changesDuringRead(database, signal);
-  const memory = new Map<string, LookValues>();
   async function load() {
     await send(database, memory, startup);
     const stored = await readLook(startup);
@@ -108,23 +107,29 @@ export function useInstanceLook(database: string | null, adopt: (values: LookVal
   if (loaded && database === null) setLoaded(false);
   const save = useRef<((values: LookValues) => void) | null>(null);
   const synced = useRef<string | null>(null);
+  const [memory] = useState(() => new Map<string, LookValues>());
   useLayoutEffect(() => {
     const controller = new AbortController();
-    if (database !== null && synced.current !== null && synced.current !== database) {
-      movePendingLook(synced.current, database);
+    const previous = synced.current;
+    if (database === null) memory.clear();
+    else if (previous !== null && previous !== database) {
+      movePendingLook(previous, database, memory);
     }
     synced.current = database;
     save.current =
       database === null
         ? null
-        : synchronize(database, adopt, controller.signal, () => {
-            setLoaded(true);
+        : synchronize(database, memory, adopt, {
+            signal: controller.signal,
+            ready: () => {
+              setLoaded(true);
+            },
           });
     return () => {
       controller.abort();
       save.current = null;
     };
-  }, [database, adopt]);
+  }, [database, adopt, memory]);
 
   const pick = useCallback((values: LookValues) => {
     if (Object.keys(values).length > 0) save.current?.(values);

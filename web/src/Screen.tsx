@@ -78,7 +78,7 @@ export function Screen({
       <DatabaseContext value={database}>
         <DemoNotice />
         <FieldAnnouncer>
-          <ScreenContent {...props} />
+          <ScreenContent key={database?.mount} {...props} />
         </FieldAnnouncer>
       </DatabaseContext>
     </NavigateContext>

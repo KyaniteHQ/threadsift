@@ -1,4 +1,4 @@
-import { createContext, use, useMemo } from "react";
+import { createContext, use, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
@@ -11,8 +11,9 @@ export interface SignedInDatabase {
   readonly name: string;
   readonly noItems: boolean;
   readonly spentResetCodeIn: ConfigHome | null;
+  readonly mount: number;
   readonly recheck: () => void;
-  readonly adopt: (database: string) => void;
+  readonly adopt: (database: string, askedAt: number) => void;
 }
 
 export const DatabaseContext = createContext<SignedInDatabase | null>(null);
@@ -29,8 +30,15 @@ export function useDatabase(): string {
   return useLibraryDatabase().name;
 }
 
+export function useLoadedDatabase(): string {
+  const current = useDatabase();
+  const [loaded] = useState(current);
+
+  return loaded;
+}
+
 export function useSessionDatabase(
-  view: View,
+  { view, mount }: Readonly<{ view: View; mount: number }>,
   { recheck, adopt }: Readonly<Pick<SignedInDatabase, "recheck" | "adopt">>,
 ): SignedInDatabase | null {
   const session = hasLibrary(view) ? view : null;
@@ -40,13 +48,14 @@ export function useSessionDatabase(
         ? null
         : {
             name: session.database,
+            mount,
             demo: session.state === "demo",
             recheck,
             adopt,
             noItems: session.noItems,
             spentResetCodeIn: session.state === "signed-in" ? session.spentResetCodeIn : null,
           },
-    [session, recheck, adopt],
+    [session, mount, recheck, adopt],
   );
 }
 

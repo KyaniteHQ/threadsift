@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { useDatabase, useDemoMode } from "./database-context.ts";
+import { useDemoMode, useLoadedDatabase } from "./database-context.ts";
 import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
 import type { HighlightsApi, Failure } from "./highlights-context.ts";
 import { dropHighlight, keepHighlight } from "./keeping-api.ts";
@@ -144,7 +144,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
 
 function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Outcome) {
   const serial = useSerial();
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const item = useMemo(() => ({ id: itemId, database }), [itemId, database]);
 
   return {

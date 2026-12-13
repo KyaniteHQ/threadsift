@@ -31,6 +31,7 @@ import {
   undoFailed,
 } from "../../../core/kernel/restore-hold.ts";
 import {
+  RENAMED_TALLY,
   UninitializedDatabase,
   databaseIdentity,
   restoreRuns,
@@ -108,6 +109,7 @@ function countsOf(run: Readonly<RestoreRow>) {
     [RESTORED_FILES]: files = 0,
     [missingTopicTally("items")]: items = 0,
     [missingTopicTally("log_entries")]: logEntries = 0,
+    [RENAMED_TALLY]: _renamed,
     ...restored
   } = CountsSchema.parse(JSON.parse(run.restored));
 

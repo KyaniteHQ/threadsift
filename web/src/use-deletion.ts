@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import type { Attention } from "./ItemRow.tsx";
 import type { Writes } from "./library.ts";
 import { forgetDrafts } from "./note-draft.ts";
@@ -26,7 +26,7 @@ export function useDeletion({
 }>): (item: Item) => Promise<void> {
   const { leave } = route;
   const opened = useLatest(route.openId);
-  const database = useDatabase();
+  const database = useLoadedDatabase();
 
   return useCallback(
     async (item: Item): Promise<void> => {

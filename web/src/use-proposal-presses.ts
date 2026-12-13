@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { Proposal } from "../../src/core/contract/proposal-contract.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { stateAfterWaiting } from "./proposal-check.ts";
 import { sendAccept, sendReject } from "./proposals-api.ts";
 import type { Answer, Busy, Failure } from "./proposals-api.ts";
@@ -88,7 +88,7 @@ interface Presses {
 }
 
 export function usePresses({ begin, finish }: Readonly<Presses>) {
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const busyId = useRef<number | null>(null);
   const [row, setRow] = useState<{ readonly id: number; readonly state: RowState } | null>(null);
 

@@ -8,7 +8,7 @@ import type {
 } from "../../src/core/contract/topic-overview-contract.ts";
 import { fetchTopicPage, retryTopicOverview } from "./api.ts";
 import type { TopicRead } from "./api.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { newerSaved, reaches } from "./list-paging.ts";
 import type { More } from "./list-paging.ts";
 import { readThrough } from "./read-through.ts";
@@ -164,7 +164,7 @@ function useWriteOverview(
   }: Readonly<{ setState: SetState; state: TopicState; reload: () => Promise<void> }>,
 ) {
   const { guard } = useGuard();
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const [refusedFor, setRefusedFor] = useState<Overview | null>(null);
   const latest = useLatest(state);
 

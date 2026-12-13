@@ -37,6 +37,24 @@ const idsFound = async (instance: Instance, query: string) =>
     .map(({ id }) => id)
     .toSorted((left, right) => left - right);
 
+async function identityChanges(zip: Uint8Array): Promise<number> {
+  const into = await Instance.start();
+
+  try {
+    await into.setUp();
+    into.database.exec("create table identity_changes (value text not null)");
+    into.database.exec(
+      "create trigger identity_changed after update of value on database_identity begin insert into identity_changes values (new.value); end",
+    );
+    await startedRestore(into, zip);
+    await restoredDone(into);
+
+    return into.database.rowCount("identity_changes");
+  } finally {
+    await into.close();
+  }
+}
+
 describe("a Restore of an Export that took several slices brings the library back under its own ids", () => {
   let source: Instance;
   let library: SavedLibrary;
@@ -181,7 +199,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal(fromTarget, fromSource);
     });
 
-    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it only once for a Restore that writes no record but the seeded ones", async (t) => {
+    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew for a Restore only where it inserts a record, a Reddit setting the destination lacked included, and not for the seeded ones", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
       await resumedReplaced(t, zip);
 
@@ -244,20 +262,20 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal((await restoreStatus(target)).database, await databaseNameOf(target));
 
       const empty = await Instance.start();
-      const into = await Instance.start();
 
       try {
         await empty.setUp();
-        await into.setUp();
-        into.database.exec("create table identity_changes (value text not null)");
-        into.database.exec(
-          "create trigger identity_changed after update of value on database_identity begin insert into identity_changes values (new.value); end",
+
+        const seededOnly = await identityChanges(await exportedZip(empty));
+
+        assert.equal(
+          (await empty.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
+          200,
         );
-        await startedRestore(into, await exportedZip(empty));
-        await restoredDone(into);
-        assert.equal(into.database.rowCount("identity_changes"), 1);
+
+        assert.deepEqual([seededOnly, await identityChanges(await exportedZip(empty))], [1, 2]);
       } finally {
-        await Promise.all([empty.close(), into.close()]);
+        await empty.close();
       }
     });
 

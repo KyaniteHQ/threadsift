@@ -1,6 +1,7 @@
 export {
   type AgentTokenRow,
   NEW_DATABASE_IDENTITY,
+  RENAMED_TALLY,
   agentTokens,
   databaseIdentity,
   instanceLook,

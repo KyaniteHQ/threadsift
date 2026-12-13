@@ -8,6 +8,7 @@ import {
   enterDatabase,
   forgetLibraryEntries,
   forgetTabDraftsOfOtherLibraries,
+  supersededEntry,
 } from "./database-storage.ts";
 import { UNREACHABLE, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent } from "./session-state.ts";
@@ -29,7 +30,7 @@ async function answer(check: Readonly<AbortController>, send: (event: SessionEve
   const askedAt = Date.now();
   const view = await readSession(check);
 
-  if (send({ kind: "answer", check, view }) && view.state === "signed-in") {
+  if (send({ kind: "answer", check, view, askedAt }) && view.state === "signed-in") {
     enterDatabase(view.database, askedAt);
   }
 }
@@ -92,15 +93,16 @@ export function useSessionView() {
   );
 
   const adopt = useAdopt(send);
-  const database = useSessionDatabase(flow.view, { recheck: refresh, adopt });
+  const database = useSessionDatabase(flow, { recheck: refresh, adopt });
 
   return { view: flow.view, loginNotice, database, refresh, signedIn, loggedOut };
 }
 
 function useAdopt(send: (event: SessionEvent) => boolean) {
   return useCallback(
-    (library: string) => {
-      if (send({ kind: "adopt", database: library })) enterDatabase(library, Date.now());
+    (library: string, askedAt: number) => {
+      if (supersededEntry(library, askedAt)) return;
+      if (send({ kind: "adopt", database: library, askedAt })) enterDatabase(library, askedAt);
     },
     [send],
   );

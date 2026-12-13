@@ -5,7 +5,7 @@ import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { watchOwnerScroll } from "./owner-scroll.ts";
 import type { Movement } from "./owner-scroll.ts";
 import { useArrivals } from "./place-arrival.ts";
@@ -201,7 +201,7 @@ export function useReadingPlace(
   progress: ProgressSender,
 ): void {
   const { pending } = useArrivals();
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
   const readable = shown.status === "ready" && holdsText(shown.detail);
   const measured = useLatest<Measuring>({ progress, database });

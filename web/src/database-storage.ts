@@ -62,11 +62,17 @@ function enteredBefore(): z.infer<typeof EnteredSchema> | null {
   }
 }
 
+export function supersededEntry(database: string, askedAt: number): boolean {
+  const entered = enteredBefore();
+
+  return entered !== null && entered.database !== database && entered.askedAt >= askedAt;
+}
+
 export function enterDatabase(database: string, askedAt: number): void {
   changeStorage(() => {
-    const entered = enteredBefore();
+    if (supersededEntry(database, askedAt)) return;
 
-    if (entered !== null && entered.database !== database && entered.askedAt >= askedAt) return;
+    const entered = enteredBefore();
 
     localStorage.setItem(
       ENTERED,

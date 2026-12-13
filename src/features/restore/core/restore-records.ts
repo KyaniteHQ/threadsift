@@ -14,9 +14,10 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import type { Cursor } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
+  RENAMED_TALLY,
   databaseIdentity,
   restoreRuns,
 } from "../../../core/kernel/schema.ts";
@@ -28,7 +29,6 @@ import type { Lines } from "./restore-lines.ts";
 import { logicalWindow, openRecorded } from "./restore-logical.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
 import type { RecordFile } from "./restore-record-entries.ts";
-import { tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { checkedOneRow, insertRows, knownTable, parkPages, rowRuns } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
@@ -102,22 +102,42 @@ async function windowLines(
   return windowLines(source, { entry, offset }, Math.min(length * 2, entry.size - offset));
 }
 
-function insertedRecords(restored: string): boolean {
-  return Object.entries(CountsSchema.parse(JSON.parse(restored))).some(
-    ([name, count]) => count > 0 && tableSpec(name)?.singleton === null,
-  );
+function renamedLibrary(run: Readonly<RestoreRow>): boolean {
+  return (CountsSchema.parse(JSON.parse(run.restored))[RENAMED_TALLY] ?? 0) > 0;
 }
 
-function firstRowsWrites(db: Database, run: Readonly<RestoreRow>, spec: Readonly<TableSpec>) {
-  if (spec.singleton !== null || insertedRecords(run.restored)) return [];
-
+function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
   return [
     db
       .update(databaseIdentity)
       .set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null })
-      .where(
-        sql`exists (select 1 from ${restoreRuns}, json_each(${restoreRuns.restored}) as tally where ${restoreRuns.id} = ${run.id} and tally.key = ${spec.name} and tally.value > 0)`,
-      ),
+      .where(inserts),
+    db
+      .update(restoreRuns)
+      .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]) })
+      .where(eq(restoreRuns.id, run.id)),
+  ];
+}
+
+function namedWrites(
+  db: Database,
+  run: Readonly<RestoreRow>,
+  spec: Readonly<TableSpec>,
+  writes: JobWrites,
+): JobWrites {
+  if (writes.length === 0 || renamedLibrary(run)) return writes;
+
+  if (spec.singleton !== null) {
+    return [...renaming(db, run, sql`not exists (select 1 from ${spec.table})`), ...writes];
+  }
+
+  return [
+    ...writes,
+    ...renaming(
+      db,
+      run,
+      sql`exists (select 1 from ${restoreRuns}, json_each(${restoreRuns.restored}) as tally where ${restoreRuns.id} = ${run.id} and tally.key = ${spec.name} and tally.value > 0)`,
+    ),
   ];
 }
 
@@ -177,8 +197,7 @@ export async function tablesUnit(
   const taken = runs.flatMap((part) => part.records);
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
-    ...writes,
-    ...firstRowsWrites(db, run, spec),
+    ...namedWrites(db, run, spec, writes),
     ...(await parkPages(db, spec, taken)),
   ]);
 }

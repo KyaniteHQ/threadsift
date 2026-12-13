@@ -18,6 +18,7 @@ export type StatusRead =
 interface UploadSteps {
   readonly progress: (progress: Progress) => void;
   readonly refresh: () => Promise<StatusRead>;
+  readonly follow: (id: number) => void;
 }
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified" | "slice">>;
@@ -137,6 +138,7 @@ export async function uploadZip(
 
   const { target } = prepared;
 
+  steps.follow(target.id);
   steps.progress({ kind: "sending", sent: target.received.length, parts: target.parts });
 
   const sent = await sendMissing(file, target, steps.progress);

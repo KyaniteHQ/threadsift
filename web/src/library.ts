@@ -6,7 +6,7 @@ import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
-import { useDatabase, useDemoMode } from "./database-context.ts";
+import { useDemoMode, useLoadedDatabase } from "./database-context.ts";
 import { isSearching, queryOf, useFilters } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
@@ -74,7 +74,7 @@ function usePolling(
 }
 
 function useSave(reads: Reads, setList: SetList) {
-  const database = useDatabase();
+  const database = useLoadedDatabase();
 
   return useCallback(
     async (target: SaveTarget): Promise<SaveResult> => {
@@ -112,7 +112,7 @@ function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): Progres
 
 function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {
   const { reads, latest } = upkeep;
-  const database = useDatabase();
+  const database = useLoadedDatabase();
 
   return useCallback(
     async (id: number, whenGone: (survivor: number | null) => void): Promise<number | null> => {

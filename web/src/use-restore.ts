@@ -15,20 +15,27 @@ import { useTicket } from "./use-ticket.ts";
 
 const SUPERSEDED: StatusRead = { kind: "superseded" };
 
+interface Observed {
+  readonly view: RestoreStatus;
+  readonly askedAt: number;
+}
+
 function useStatus() {
-  const [view, setView] = useState<RestoreStatus | null>(null);
+  const [observed, setObserved] = useState<Observed | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const ticket = useTicket();
+  const view = observed?.view ?? null;
 
   const refresh = useCallback(async (): Promise<StatusRead> => {
     const signal = ticket.take();
+    const askedAt = Date.now();
 
     try {
       const next = await fetchRestoreStatus(signal);
 
       if (signal.aborted) return SUPERSEDED;
 
-      setView(next);
+      setObserved({ view: next, askedAt });
       setLoadFailed(false);
 
       return { kind: "read", view: next };
@@ -51,17 +58,21 @@ function useStatus() {
 
   usePolling(view?.state === "running" || view?.state === "cancelling", refresh);
 
-  return { view, loadFailed: view === null && loadFailed, refresh };
+  return { observed, view, loadFailed: view === null && loadFailed, refresh };
 }
 
-function useRestoredLibrary(view: RestoreStatus | null) {
+function useRestoredLibrary(observed: Observed | null, followed: number | null) {
   const { name, adopt, recheck } = useLibraryDatabase();
-  const held = view?.database ?? name;
-  const finished = view?.state === "done" ? view.id : null;
+  const view = observed?.view;
+  const following = view !== undefined && view.state !== "none" && view.id === followed;
+  const finished = following && view.state === "done" ? view.id : null;
 
   useEffect(() => {
-    if (held !== name) adopt(held);
-  }, [held, name, adopt]);
+    if (observed === null || observed.view.database === name) return;
+
+    if (following) adopt(observed.view.database, observed.askedAt);
+    else recheck();
+  }, [observed, following, name, adopt, recheck]);
 
   useEffect(() => {
     if (finished !== null) recheck();
@@ -82,6 +93,7 @@ function useEnding(
   latest: Readonly<RefObject<RestoreStatus | null>>,
   refresh: () => Promise<StatusRead>,
   run: RunAction<Action>,
+  follow: (id: number) => void,
 ) {
   const end = useCallback(
     (action: "cancel" | "resume", request: (id: number) => Promise<void>) => {
@@ -91,6 +103,7 @@ function useEnding(
 
       const { id } = current;
 
+      follow(id);
       void run(action, async () => {
         await request(id);
         const next = await refresh();
@@ -98,7 +111,7 @@ function useEnding(
         return next.kind === "failed" ? { kind: "error", text: RESTORE_TEXT.loadFailed } : null;
       });
     },
-    [latest, refresh, run],
+    [latest, refresh, run, follow],
   );
 
   const cancel = useCallback(() => {
@@ -115,12 +128,13 @@ function useEnding(
 export type RestoreRead = () => Promise<StatusRead>;
 
 export function useRestore() {
-  const { view, loadFailed, refresh } = useStatus();
+  const { observed, view, loadFailed, refresh } = useStatus();
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [followed, follow] = useState<number | null>(null);
   const { flow, run } = useActionFlow<Action>(FAILED);
   const latest = useLatest(view);
-  const { cancel, resume } = useEnding(latest, refresh, run);
-  const database = useRestoredLibrary(view);
+  const { cancel, resume } = useEnding(latest, refresh, run, follow);
+  const database = useRestoredLibrary(observed, followed);
 
   const choose = useCallback(
     (file: Readonly<File>) => {
@@ -129,6 +143,7 @@ export function useRestore() {
           return await uploadZip(database, file, latest.current, {
             progress: setProgress,
             refresh,
+            follow,
           });
         } finally {
           setProgress(null);

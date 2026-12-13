@@ -27,6 +27,8 @@ export const databaseIdentity = sqliteTable(
 
 export const NEW_DATABASE_IDENTITY = sql<string>`lower(hex(randomblob(16)))`;
 
+export const RENAMED_TALLY = "library-renamed";
+
 export const sessions = sqliteTable("sessions", {
   digest: text("digest").primaryKey(),
   expiresAt: integer("expires_at").notNull(),

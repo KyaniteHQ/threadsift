@@ -39,15 +39,22 @@ export function pendingLookEntry(database: string, values: LookValues) {
   };
 }
 
-export function movePendingLook(from: string, to: string): void {
-  changeStorage(() => {
-    for (const { name, values } of pendingLook(from)) {
-      const entry = name.slice(pendingLookPrefix(from).length);
+export function movePendingLook(
+  from: string,
+  to: string,
+  unstored: Readonly<Pick<Map<string, LookValues>, "set">>,
+) {
+  for (const { name, values } of pendingLook(from)) {
+    const moved = `${pendingLookPrefix(to)}${name.slice(pendingLookPrefix(from).length)}`;
+    const copied = changeStorage(() => {
+      localStorage.setItem(moved, JSON.stringify(values));
+    });
 
-      localStorage.setItem(`${pendingLookPrefix(to)}${entry}`, JSON.stringify(values));
+    if (!copied) unstored.set(moved, values);
+    changeStorage(() => {
       localStorage.removeItem(name);
-    }
-  });
+    });
+  }
 }
 
 export function pendingLook(database: string) {
