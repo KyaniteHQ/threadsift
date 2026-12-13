@@ -5,6 +5,17 @@ import { z } from "zod";
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
 import {
+  WINNING_TEXT,
+  retitled,
+  taskOf,
+  withAgainLines,
+  withLine,
+  withReplaced,
+} from "./export-refresh-fixtures.ts";
+import type { Replacement } from "./export-refresh-fixtures.ts";
+import { firstLongText } from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
+import {
   centralRecordOf,
   dataStartOf,
   directoryOf,
@@ -115,7 +126,7 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
   [
     "format",
     "a manifest of another format",
-    (entries) => zipOf(withManifest(entries, (manifest) => ({ ...manifest, format: 2 }))),
+    (entries) => zipOf(withManifest(entries, (manifest) => ({ ...manifest, format: 3 }))),
   ],
   [
     "format",
@@ -252,3 +263,37 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
       }),
   ],
 ];
+
+export function replacedZips(entries: Entries, library: SavedLibrary) {
+  const { highlightedId, ids } = library;
+  const longId = firstLongText(library).id;
+  const [plainId = 0, keptId = 0] = ids.filter((id) => ![highlightedId, longId].includes(id));
+  const newTask = ids.length + 1;
+  const replacements: ReadonlyArray<Replacement> = [
+    { id: highlightedId, attempt: 2, newTask, change: retitled },
+    { id: longId, attempt: 1, files: [[`items/${String(longId)}/post-1-1.md`, WINNING_TEXT]] },
+  ];
+  const valid = withManifest(
+    withLine(withReplaced(entries, replacements), "items", highlightedId, (row) => ({
+      ...row,
+      open_work: "digest",
+    })),
+    (manifest) => ({ ...manifest, openItems: (manifest.openItems ?? 0) + 1 }),
+  );
+  const twoKept = withReplaced(entries, [...replacements, { id: keptId, attempt: 1 }]);
+  const oldTask = taskOf(entries, highlightedId);
+
+  return {
+    valid,
+    refused: [
+      withAgainLines(valid, [2, "digests"], (rows) =>
+        rows.map((row) => ({ ...row, item_id: longId })),
+      ),
+      withLine(valid, "digests", plainId, (row) => ({ ...row, task_id: oldTask })),
+      withLine(valid, "ai_tasks", oldTask, (row) => ({ ...row, id: newTask, result: null })),
+      withRecordLines(twoKept, "ai_tasks", (lines) =>
+        lines.map((line) => line.replace(`{"id":${String(longId)},`, `{"id":${String(keptId)},`)),
+      ),
+    ],
+  };
+}

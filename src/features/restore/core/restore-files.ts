@@ -1,12 +1,10 @@
 import { sql } from "drizzle-orm";
 
 import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
-import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import {
   FilesCursorSchema,
   MISSING_FILES,
   RESTORED_FILES,
-  RESTORE_FILE_BYTES,
   RESTORE_FILE_ENTRIES,
   entering,
 } from "../../../core/contract/restore-contract.ts";
@@ -15,36 +13,15 @@ import { removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { entriesBytes, entryKey, extentWith } from "../../export/core/zip-read.ts";
-import type {
-  ReadEntry,
-  ReadExtent,
-  ZipDirectory,
-  ZipEntry,
-  ZipSource,
-} from "../../export/core/zip-read.ts";
-import { NAMED_FILES } from "./named-files.ts";
-import { restorableFileOf } from "./restore-file-keys.ts";
+import { entriesBytes } from "../../export/core/zip-read.ts";
+import type { ZipDirectory, ZipSource } from "../../export/core/zip-read.ts";
+import { NAMED_FILES, clearedPostTexts } from "./named-files.ts";
+import { fileWindow } from "./restore-file-window.ts";
+import type { Named, StoredFile } from "./restore-file-window.ts";
 import type { Release } from "./restore-source.ts";
 import { olderFilesAt, waitAfter } from "./restore-state.ts";
 import { afterOlderUnits, steppedUnit, tallied } from "./restore-unit.ts";
 import type { UnitFence } from "./restore-unit.ts";
-
-const ITEM_FILE_BYTES = {
-  image: IMAGE_MAX_BYTES,
-  "post-text": ITEM_REQUEST_BYTES,
-} as const;
-
-interface Named {
-  readonly owner: number;
-  readonly key: string;
-}
-
-interface Batch {
-  readonly stored: ReadonlyArray<ZipEntry>;
-  readonly missing: number;
-  readonly last: Named;
-}
 
 function namedAfter(db: Database, after: Readonly<Named>) {
   return db
@@ -55,61 +32,32 @@ function namedAfter(db: Database, after: Readonly<Named>) {
     .limit(RESTORE_FILE_ENTRIES);
 }
 
-function restorable(
-  directory: Readonly<ZipDirectory>,
-  entries: Readonly<ReadonlyMap<string, Readonly<ZipEntry>>>,
-  { owner, key }: Readonly<Named>,
-): ZipEntry | null {
-  const entry = entries.get(`${directory.root}/${key}`);
-  const file = restorableFileOf(key);
-
-  if (entry === undefined || file === null || file.itemId !== String(owner)) return null;
-
-  return entry.size > ITEM_FILE_BYTES[file.kind] ? null : entry;
-}
-
-function windowOf(
-  directory: Readonly<ZipDirectory>,
-  rows: ReadonlyArray<Readonly<Named>>,
-): Batch | null {
-  const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
-  const stored: Array<ZipEntry> = [];
-  let missing = 0;
-  let last: Named | null = null;
-  let extent: ReadExtent | null = null;
-
-  for (const row of rows) {
-    const entry = restorable(directory, entries, row);
-
-    if (entry === null) {
-      missing += 1;
-    } else {
-      const next = extentWith(extent, entry);
-
-      if (stored.length > 0 && next.to - next.from > RESTORE_FILE_BYTES) break;
-
-      stored.push(entry);
-      extent = next;
-    }
-
-    last = row;
-  }
-
-  return last === null ? null : { stored, missing, last };
-}
-
-function putEach(
-  store: FileStore,
-  directory: Readonly<ZipDirectory>,
-  read: ReadonlyArray<Readonly<ReadEntry>>,
+async function putWindow(
+  {
+    files,
+    source,
+    directory,
+  }: Readonly<{ files: FileStore; source: ZipSource; directory: ZipDirectory }>,
+  stored: ReadonlyArray<StoredFile>,
   fence: UnitFence,
 ): Promise<void> {
+  const keys = new Map(stored.map(({ entry, key }) => [entry.name, key]));
+  const read = await entriesBytes(
+    source,
+    directory,
+    stored.map(({ entry }) => entry),
+  );
+
   return read.reduce(
     (previous, { entry, bytes }) =>
       previous.then(async () => {
+        const key = keys.get(entry.name);
+
+        if (key === undefined) throw new Error("A read zip entry names no stored file");
+
         await fence(entry.name);
 
-        return store.put(entryKey(directory, entry), bytes);
+        return files.put(key, bytes);
       }),
     Promise.resolve(),
   );
@@ -119,7 +67,7 @@ export async function filesUnit(
   { db, files }: JobPorts,
   run: Readonly<RestoreRow>,
   source: Readonly<ZipSource>,
-  { directory }: Readonly<Release>,
+  release: Readonly<Release>,
   fence: UnitFence,
 ): Promise<JobOutcome> {
   const olderAt = await olderFilesAt(db, run.id);
@@ -136,18 +84,22 @@ export async function filesUnit(
     await removeUnder(files, ITEM_FILES_ROOT, () => fence("the cleanup"));
   }
 
-  const rows = await namedAfter(db, after);
-  const window = windowOf(directory, rows);
+  const window = await fileWindow(source, release, await namedAfter(db, after));
 
   if (window === null) {
     return steppedUnit(db, run, entering("search"));
   }
 
-  await putEach(files, directory, await entriesBytes(source, directory, window.stored), fence);
+  await putWindow({ files, source, directory: release.directory }, window.stored, fence);
 
-  return steppedUnit(db, run, {
-    cursor: JSON.stringify(window.last),
-    restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
-    dropped: tallied("dropped", [[MISSING_FILES, window.missing]]),
-  });
+  return steppedUnit(
+    db,
+    run,
+    {
+      cursor: JSON.stringify(window.last),
+      restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
+      dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
+    },
+    clearedPostTexts(db, window.missing),
+  );
 }

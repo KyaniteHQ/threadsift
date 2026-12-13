@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
+import { START_CHECK } from "./restore-check-contract.ts";
+import type { CheckCursor } from "./restore-check-contract.ts";
 import { OpenWorkSchema } from "./restore-open-work.ts";
 import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
@@ -175,21 +177,6 @@ const START_FILES: z.infer<typeof FilesCursorSchema> = { owner: 0, key: "" };
 export const ItemsCursorSchema = z.object({ after: WholeCount }).readonly();
 
 const START_ITEMS: z.infer<typeof ItemsCursorSchema> = { after: 0 };
-
-export const CheckCursorSchema = z
-  .object({
-    entry: WholeCount,
-    offset: WholeCount,
-    line: WholeCount,
-    crc: WholeCount,
-    rows: CountsSchema,
-    open: WholeCount.default(0),
-  })
-  .readonly();
-
-export type CheckCursor = z.infer<typeof CheckCursorSchema>;
-
-const START_CHECK: CheckCursor = { entry: 0, offset: 0, line: 0, crc: 0, rows: {}, open: 0 };
 
 const PHASE_STARTS = {
   check: START_CHECK,

@@ -12,7 +12,6 @@ import {
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemsListed, openDigestJobs, saveProvider, until } from "./library-fixtures.ts";
 import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
@@ -25,16 +24,15 @@ import {
   restoredDone,
   startedRestore,
 } from "./restore-fixtures.ts";
+import { NO_TEXT, replacedRestored, storedText, withoutPostText } from "./session-fixtures.ts";
 import {
   aheadZip,
   entriesOf,
   itemNotesOf,
   manifestOf,
   nameEndingWith,
-  rootOf,
   withCopiedLines,
   withRecordLines,
-  withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -99,6 +97,9 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     assert.equal(failed.state === "failed" && failed.failure, "gave-up");
     assert.equal(restoreProgress(target, id).phase, "tables");
+
+    await target.close();
+    target = await replacedRestored(source, entries, library);
   });
 
   it("counts kept Items and Log entries without their Topic and drops a duplicate Log entry and an orphan Note", async () => {
@@ -137,16 +138,16 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
   it("counts a stored file the zip lacks as missing, keeps the Item and shows it with no text", async () => {
     const { id: longId } = firstLongText(library);
-    const lacking = withoutEntry(entries, `${rootOf(entries)}${postTextKey(longId)}`);
+    const [lacking, replacedLacking] = withoutPostText(entries, longId);
     const done = await restored(lacking);
 
-    assert.equal(done.missingFiles, 1);
-    assert.equal(done.files, 0);
+    assert.deepEqual([done.missingFiles, done.files], [1, 0]);
+    assert.deepEqual(await storedText(target, longId), NO_TEXT);
 
-    const item = await target.detail(longId);
+    await target.close();
+    const replaced = await restored(replacedLacking);
 
-    assert.equal(item.id, longId);
-    assert.equal(item.postText, null);
+    assert.deepEqual([replaced.missingFiles, await storedText(target, longId)], [1, NO_TEXT]);
   });
 
   it("takes the status of a Highlight from the restored text and not from the exported columns", async () => {

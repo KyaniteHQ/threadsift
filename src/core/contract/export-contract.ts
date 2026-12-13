@@ -26,6 +26,38 @@ export const EXPORT_KEEP_MS = DAY_MS;
 
 export const EXPORT_CLEANUP_BATCH = 5;
 
+export const REPLACED_PAGE_IDS = 1024;
+
+export const REPLACED_PAGE_BYTES = 128 * 1024;
+
+export const REPLACED_TASK_IDS = 2048;
+
+export const REPLACED_PAGES_MAX = 2048;
+
+export const REPLACED_TASK_PAGES_MAX = 4096;
+
+export const REPLACED_ATTEMPTS = 8;
+
+export const CATALOG_TABLES = ["items", "topics", "tags"] as const;
+
+export const ATTEMPT_TABLES = [
+  "github_repos",
+  "threads",
+  "thread_comments",
+  "media",
+  "ai_tasks",
+  "digests",
+  "item_tags",
+] as const;
+
+export const WINNING_TABLES = [...CATALOG_TABLES, ...ATTEMPT_TABLES] as const;
+
+export const TASK_ROLE = { superseded: 0, winning: 1, kept: 2 } as const;
+
+export const TASK_ROLES = [TASK_ROLE.superseded, TASK_ROLE.winning, TASK_ROLE.kept] as const;
+
+export type TaskRole = (typeof TASK_ROLES)[number];
+
 export const EXPORT_FAILURES = [
   "gave-up",
   "cancelled",

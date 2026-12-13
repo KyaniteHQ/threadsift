@@ -1,6 +1,16 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import {
+  ATTEMPT_TABLES,
+  CATALOG_TABLES,
+  REPLACED_ATTEMPTS,
+  REPLACED_PAGES_MAX,
+  REPLACED_TASK_IDS,
+  REPLACED_TASK_PAGES_MAX,
+  TASK_ROLES,
+  WINNING_TABLES,
+} from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { BACKUP_TABLES } from "../../../core/kernel/backup-tables.ts";
@@ -10,31 +20,91 @@ import type { ZipFile } from "./zip.ts";
 
 const EXPORT_FORMAT = 1;
 
+const REPLACING_FORMAT = 2;
+
 const TEXT = new TextEncoder();
 
 const RECORD_FOLDER = "records/";
 
 const MANIFEST_FILE = "threadsift.json";
 
-export const ManifestSchema = z
+const AGAIN_FOLDER = "again/";
+
+const Id = z.number().int().positive();
+
+const BOTH_FORMATS = {
+  migration: z.string().nullable(),
+  tables: z
+    .record(
+      z.string(),
+      z.object({ files: z.array(z.string()).readonly(), rows: WholeCount }).readonly(),
+    )
+    .readonly(),
+  sequences: z.record(z.string(), WholeCount).readonly(),
+};
+
+const PAGE = { first: Id, last: Id, count: z.number().int().min(1) };
+
+const ReplacedSchema = z
   .object({
-    format: z.literal(EXPORT_FORMAT),
-    migration: z.string().nullable(),
-    tables: z
-      .record(
-        z.string(),
-        z.object({ files: z.array(z.string()).readonly(), rows: WholeCount }).readonly(),
+    items: WholeCount,
+    openItems: WholeCount,
+    digests: WholeCount,
+    records: z
+      .array(
+        z
+          .object({
+            folder: z.number().int().min(0).max(REPLACED_ATTEMPTS),
+            table: z.enum(WINNING_TABLES),
+            files: z.number().int().min(1),
+            rows: WholeCount,
+          })
+          .readonly(),
       )
+      .max(CATALOG_TABLES.length + REPLACED_ATTEMPTS * ATTEMPT_TABLES.length)
       .readonly(),
-    sequences: z.record(z.string(), WholeCount).readonly(),
-    openItems: WholeCount.optional(),
-    recordsOpenWork: z.literal(true).optional(),
+    index: z.array(z.object(PAGE).readonly()).min(1).max(REPLACED_PAGES_MAX).readonly(),
+    tasks: z
+      .array(z.object({ ...PAGE, kept: WholeCount }).readonly())
+      .max(REPLACED_TASK_PAGES_MAX)
+      .readonly(),
   })
+  .readonly();
+
+export const ManifestSchema = z
+  .discriminatedUnion("format", [
+    z.object({
+      format: z.literal(EXPORT_FORMAT),
+      ...BOTH_FORMATS,
+      openItems: WholeCount.optional(),
+      recordsOpenWork: z.literal(true).optional(),
+    }),
+    z.object({
+      format: z.literal(REPLACING_FORMAT),
+      ...BOTH_FORMATS,
+      openItems: WholeCount,
+      recordsOpenWork: z.literal(true),
+      replaced: ReplacedSchema,
+    }),
+  ])
   .readonly();
 
 export type Manifest = z.infer<typeof ManifestSchema>;
 
-type WrittenManifest = Manifest &
+export type Replaced = z.infer<typeof ReplacedSchema>;
+
+export const IndexPageSchema = z
+  .array(z.tuple([Id, z.number().int().min(1).max(REPLACED_ATTEMPTS), WholeCount, WholeCount]))
+  .min(1)
+  .readonly();
+
+export const TaskPageSchema = z
+  .array(z.tuple([Id, Id, z.literal(TASK_ROLES)]))
+  .min(1)
+  .max(REPLACED_TASK_IDS)
+  .readonly();
+
+type WrittenManifest = Extract<Manifest, { format: typeof EXPORT_FORMAT }> &
   Readonly<{ exportedAt: string; openItems: number; recordsOpenWork: true }>;
 
 function exportDay(createdAt: number): string {
@@ -51,6 +121,48 @@ export function manifestName(root: string): string {
 
 export function recordPath(table: string, number: number): string {
   return `${RECORD_FOLDER}${table}.${String(number)}.jsonl`;
+}
+
+export function againRecordPath(folder: number, table: string, number: number): string {
+  const attempt = folder === 0 ? "" : `${String(folder)}/`;
+
+  return `${AGAIN_FOLDER}${attempt}${recordPath(table, number)}`;
+}
+
+export function replacedRecordFiles(replaced: Readonly<Replaced>) {
+  return replaced.records.flatMap(({ folder, table, files }) =>
+    Array.from({ length: files }, (_, at) => ({
+      folder,
+      table,
+      path: againRecordPath(folder, table, at + 1),
+    })),
+  );
+}
+
+export function againIndexPath(number: number): string {
+  return `${AGAIN_FOLDER}index.${String(number)}.json`;
+}
+
+export function againTasksPath(number: number): string {
+  return `${AGAIN_FOLDER}tasks.${String(number)}.json`;
+}
+
+export function attemptFolder(attempt: number): string {
+  return `${AGAIN_FOLDER}${String(attempt)}/`;
+}
+
+export function isAgainName(directory: Readonly<ZipDirectory>, name: string): boolean {
+  return name.startsWith(`${directory.root}/${AGAIN_FOLDER}`);
+}
+
+const ATTEMPT_FILE = /^again\/(?<attempt>[1-9][0-9]*)\/(?<key>items\/.+)$/u;
+
+export function attemptFileOf(key: string): { attempt: number; key: string } | null {
+  const groups = ATTEMPT_FILE.exec(key)?.groups;
+  const attempt = Number(groups?.["attempt"]);
+  const file = groups?.["key"];
+
+  return file === undefined || attempt > REPLACED_ATTEMPTS ? null : { attempt, key: file };
 }
 
 export function recordTableOf(directory: Readonly<ZipDirectory>, name: string): string | null {

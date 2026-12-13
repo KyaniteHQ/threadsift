@@ -1,15 +1,21 @@
+import { CATALOG_TABLES, REPLACED_PAGE_IDS } from "../../../core/contract/export-contract.ts";
 import {
   RESTORE_ID_LIMIT,
   RESTORE_MANIFEST_BYTES,
 } from "../../../core/contract/restore-contract.ts";
 import {
   ManifestSchema,
+  againIndexPath,
+  againTasksPath,
+  attemptFileOf,
+  isAgainName,
   manifestName,
   recordPath,
   recordTableOf,
+  replacedRecordFiles,
 } from "../../export/core/export-format.ts";
-import type { Manifest } from "../../export/core/export-format.ts";
-import { entryBytes } from "../../export/core/zip-read.ts";
+import type { Manifest, Replaced } from "../../export/core/export-format.ts";
+import { entryBytes, entryKey } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipSource } from "../../export/core/zip-read.ts";
 import { parsedJsonBytes } from "./restore-lines.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
@@ -74,6 +80,77 @@ function checkedManifest(manifest: Readonly<Manifest>): void {
   }
 }
 
+function refusedUnless(holds: boolean, message: string): void {
+  if (!holds) throw new RestoreRefused("format", message);
+}
+
+function checkedPages(
+  pages: ReadonlyArray<Readonly<{ first: number; last: number; count: number }>>,
+  full: (at: number) => boolean,
+): boolean {
+  return pages.every(
+    ({ first, last, count }, at) =>
+      last - first + 1 >= count &&
+      full(at) &&
+      (at === 0 || first > (pages[at - 1]?.last ?? Number.POSITIVE_INFINITY)),
+  );
+}
+
+function checkedReplaced({ items, digests, openItems, records, index, tasks }: Readonly<Replaced>) {
+  const pairs = new Set(records.map(({ folder, table }) => `${String(folder)}/${table}`));
+  const catalog = new Set<string>(CATALOG_TABLES);
+
+  refusedUnless(
+    pairs.size === records.length &&
+      records.every(({ folder, table }) => (folder === 0) === catalog.has(table)),
+    "The manifest names a record file of the replaced Items in another folder",
+  );
+  refusedUnless(
+    index.length === Math.ceil(items / REPLACED_PAGE_IDS) &&
+      checkedPages(
+        index,
+        (at) =>
+          index[at]?.count ===
+          (at === index.length - 1 ? items - at * REPLACED_PAGE_IDS : REPLACED_PAGE_IDS),
+      ) &&
+      checkedPages(tasks, (at) => (tasks[at]?.kept ?? 0) <= (tasks[at]?.count ?? 0)) &&
+      digests <= items &&
+      openItems <= items,
+    "The manifest counts the replaced Items in pages the format does not allow",
+  );
+}
+
+function againNames(manifest: Readonly<Manifest>): ReadonlySet<string> {
+  if (manifest.format === 1) return new Set();
+
+  const { replaced } = manifest;
+
+  return new Set([
+    ...replacedRecordFiles(replaced).map(({ path }) => path),
+    ...replaced.index.map((_, at) => againIndexPath(at + 1)),
+    ...replaced.tasks.map((_, at) => againTasksPath(at + 1)),
+  ]);
+}
+
+function checkedAgain(manifest: Readonly<Manifest>, directory: Readonly<ZipDirectory>): void {
+  if (manifest.format === 1) return;
+
+  const named = againNames(manifest);
+  const records = directory.entries.findLastIndex(
+    ({ name }) => recordTableOf(directory, name) !== null,
+  );
+  const again = directory.entries.flatMap((entry, at) =>
+    isAgainName(directory, entry.name) ? [{ at, key: entryKey(directory, entry) }] : [],
+  );
+  const held = new Set(again.map(({ key }) => key));
+
+  refusedUnless(
+    again.every(({ at, key }) => at > records && (named.has(key) || attemptFileOf(key) !== null)) &&
+      [...named].every((key) => held.has(key)),
+    "The zip holds other files of the replaced Items than the manifest names",
+  );
+}
+
 function checkedEntries(manifest: Readonly<Manifest>, directory: Readonly<ZipDirectory>): void {
   const listed = new Set(
     Object.values(manifest.tables).flatMap(({ files }) =>
@@ -115,5 +192,7 @@ export function checkedTables(
   directory: Readonly<ZipDirectory>,
 ): void {
   checkedManifest(manifest);
+  if (manifest.format === 2) checkedReplaced(manifest.replaced);
   checkedEntries(manifest, directory);
+  checkedAgain(manifest, directory);
 }
