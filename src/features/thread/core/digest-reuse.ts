@@ -11,10 +11,8 @@ export function digestReusedWrites(
   db: Database,
   owner: Readonly<Owner>,
   comparedAt: number,
-  { followsCompared = false }: Readonly<{ followsCompared?: boolean }> = {},
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const next = followsCompared ? sql`${items.generation} = ${comparedAt + 1}` : sql`1`;
-  const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and not ${digestStillOwed()} and ${next} and not exists ${hasOpenJob("digest")} and ${digestGeneration(items.id)} = ${comparedAt} and ${comparedAt} < ${items.generation})`;
+  const reused = sql`exists (select 1 from ${items} where ${items.id} = ${owner.id} and not ${digestStillOwed()} and ${items.generation} = ${comparedAt + 1} and not exists ${hasOpenJob("digest")} and ${digestGeneration(items.id)} = ${comparedAt})`;
   const published = sql`${digestGeneration(owner.id)} = (${owner.generation})`;
   const kept = sql`coalesce((select earlier.kept from ${threadComments} as earlier where earlier.item_id = ${threadComments.itemId} and earlier.id = ${threadComments.id} and earlier.generation = ${digestGeneration(threadComments.itemId)}), 0)`;
 

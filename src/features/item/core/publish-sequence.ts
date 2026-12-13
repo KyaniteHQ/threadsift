@@ -56,6 +56,7 @@ function sequenced(
 ): SettledOutcome {
   const { title } = fields;
   const replaces = postText !== undefined;
+  const comparedAt = unchangedAt ?? sameTextAt;
 
   return {
     writes: [
@@ -72,11 +73,7 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
       ...afterParts,
-      ...(unchangedAt === null
-        ? sameTextAt === null
-          ? []
-          : digestReusedWrites(db, owner, sameTextAt, { followsCompared: true })
-        : digestReusedWrites(db, owner, unchangedAt)),
+      ...(comparedAt === null ? [] : digestReusedWrites(db, owner, comparedAt)),
       ...(replaces
         ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
         : []),
