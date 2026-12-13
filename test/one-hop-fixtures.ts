@@ -91,6 +91,13 @@ export function toolsOf(instance: Instance) {
       itemId,
     );
 
+  const digestTasks = (itemId: number) =>
+    instance.database.rows(
+      z.object({ executor: z.string() }),
+      "select executor from ai_tasks where item_id = ? and kind = 'digest'",
+      itemId,
+    );
+
   const pendingDigests = (itemId: number) =>
     instance.database.rows(
       z.object({ pending: z.number() }),
@@ -104,7 +111,16 @@ export function toolsOf(instance: Instance) {
     return instance.settledItem(itemId);
   };
 
-  return { paste, stored, candidates, digestJobs, aiTasks, pendingDigests, askForDigest };
+  return {
+    paste,
+    stored,
+    candidates,
+    digestJobs,
+    aiTasks,
+    digestTasks,
+    pendingDigests,
+    askForDigest,
+  };
 }
 
 export async function warningsDuring<Value>(

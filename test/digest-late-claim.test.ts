@@ -50,7 +50,7 @@ describe("a Digest job claimed before a caller sent a Digest publishes it withou
 
       const refused = await openJobOfKind(instance, { kind: "digest", itemId: refusedItem.id });
       const deferral = await retryAfterDeferral(instance, refused);
-      const beforeRefusal = tools.aiTasks(refusedItem.id);
+      const beforeRefusal = tools.digestTasks(refusedItem.id);
 
       instance.database.exec(
         "update items set pending_digest = ? where id = ?",
@@ -64,7 +64,10 @@ describe("a Digest job claimed before a caller sent a Digest publishes it withou
         async () => (await instance.detail(refusedItem.id)).digestTitle,
         (title) => title === DIGEST.title,
       );
-      assert.deepEqual(tools.aiTasks(refusedItem.id), [...beforeRefusal, { executor: "caller" }]);
+      assert.deepEqual(tools.digestTasks(refusedItem.id), [
+        ...beforeRefusal,
+        { executor: "caller" },
+      ]);
     } finally {
       await instance.close();
     }
