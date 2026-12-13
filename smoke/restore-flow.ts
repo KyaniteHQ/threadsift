@@ -33,6 +33,28 @@ const RESTORE_MS = 120_000;
 
 interface RestoreRun {
   id: number | null;
+  read: Promise<void>;
+}
+
+async function registered(run: RestoreRun, response: Response): Promise<void> {
+  run.id = StartedRestoreSchema.parse(await response.json()).id;
+}
+
+function watchedRestore(other: Page): RestoreRun {
+  const run: RestoreRun = { id: null, read: Promise.resolve() };
+
+  other.on("response", (response) => {
+    const created =
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/restore" &&
+      response.status() === 201;
+
+    if (!created) return;
+
+    run.read = registered(run, response).catch(() => {});
+  });
+
+  return run;
 }
 
 async function exportedZip(page: Page): Promise<Buffer> {
@@ -62,18 +84,13 @@ async function exportedZip(page: Page): Promise<Buffer> {
   return zip;
 }
 
-async function restoredInAnotherTab(other: Page, zip: Buffer, run: RestoreRun): Promise<void> {
+async function restoredInAnotherTab(other: Page, zip: Buffer): Promise<void> {
   await other.goto("/settings");
 
   const chooser = other.waitForEvent("filechooser");
-  const created = other.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/restore",
-  );
 
   await other.getByRole("button", { name: RESTORE_TEXT.choose, exact: true }).click();
   await (await chooser).setFiles({ name: "export.zip", mimeType: "application/zip", buffer: zip });
-  run.id = StartedRestoreSchema.parse(await (await created).json()).id;
   await expect(shownText(other, RESTORE_TEXT.done, { exact: true })).toBeVisible({
     timeout: RESTORE_MS,
   });
@@ -141,10 +158,10 @@ export async function staleTabAfterRestore(page: Page): Promise<void> {
   expect(await removedItem(page.request, id)).toBe(204);
 
   const other = await page.context().newPage();
-  const run: RestoreRun = { id: null };
+  const run = watchedRestore(other);
 
   try {
-    await restoredInAnotherTab(other, zip, run);
+    await restoredInAnotherTab(other, zip);
 
     const refused = await savedNote(page, TYPED_NOTE);
 
@@ -163,6 +180,7 @@ export async function staleTabAfterRestore(page: Page): Promise<void> {
     expect((await itemDetail(page.request, id)).note.body).toBe(RESTORING_TAB_NOTE);
     expect(await removedItem(page.request, id)).toBe(204);
   } finally {
+    await run.read;
     await other.close();
     if (run.id !== null) await removedRestore(page, run.id);
   }
