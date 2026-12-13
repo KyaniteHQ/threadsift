@@ -93,15 +93,16 @@ export const STALE = {
     item: When,
     { title, replaces }: Readonly<{ title: string | null | undefined; replaces: boolean }>,
   ) {
-    const fetched = title === undefined ? items.title : sql`${title}`;
-    const kept = replaces
-      ? sql`case when ${hasAheadDigest(items.id)} then null else ${digests.title} end`
-      : digests.title;
+    const dropsDigest = replaces ? hasAheadDigest(items.id) : sql`0`;
+    const retitled =
+      title === undefined
+        ? sql`0`
+        : sql`${digests.title} is null and ${items.title} is not ${title}`;
     const changed = db
       .select({ id: items.id, topic: items.topicId })
       .from(items)
       .leftJoin(digests, eq(digests.itemId, items.id))
-      .where(sql`${item} and ${itemTitle()} is not coalesce(${kept}, ${fetched})`)
+      .where(sql`${item} and (${dropsDigest} or ${retitled})`)
       .as("changed_title");
 
     return [

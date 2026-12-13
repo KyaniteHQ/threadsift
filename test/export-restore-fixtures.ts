@@ -254,8 +254,10 @@ export async function exactFitBytes(instance: Instance, postKey: string, cap: nu
 
 const AHEAD_REPLY = `${FACT} Second.`;
 
-export function aheadThread(selftext: string, reply: string) {
-  return threadOf("q7", { is_self: true, url: redditAddressOf("q7"), selftext, num_comments: 2 }, [
+export function aheadThread(selftext: string, reply: string, title = "Post q7") {
+  const post = { title, is_self: true, url: redditAddressOf("q7"), selftext, num_comments: 2 };
+
+  return threadOf("q7", post, [
     comment("c1", "t3_q7", "first", `${FACT} First garnet.`),
     comment("c2", "t3_q7", "second", reply),
   ]);
@@ -286,6 +288,11 @@ export async function libraryAhead(instance: Instance) {
   ]);
 
   assert.ok(id !== undefined && articleId !== undefined);
+  instance.database.exec(
+    "insert into pins (kind, from_key, from_name, from_item_id, into_item_id, from_digest, into_digest, created_at) select 'items-disagree', first.item_id || ':' || second.item_id, 'The spinel reason.', first.item_id, second.item_id, first.task_id, second.task_id, 1 from digests as first, digests as second where first.item_id = ? and second.item_id = ?",
+    id,
+    articleId,
+  );
 
   return { id, articleId };
 }

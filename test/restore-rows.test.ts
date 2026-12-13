@@ -241,7 +241,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     assert.equal(openDigests(), 1);
 
     using mirror = await folderMirror(target);
-    await mirror.topicPagesListing("The beryl thread", true);
+    await mirror.topicPagesListing("The spinel reason.", true);
     assert.equal((await target.send("POST", "/api/items", { url: articleUrl })).status, 200);
     await until(
       "the article fetch fails",
@@ -256,7 +256,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     const pasted = await target.send("POST", "/api/items", {
       url,
-      content: aheadThread("The second text of the post.", `${FACT} Second, edited.`),
+      content: aheadThread("The second text.", `${FACT} Second, edited.`, "The beryl thread"),
     });
 
     assert.equal(pasted.status, 200, pasted.body);
@@ -264,7 +264,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     const fetched = await until(
       "the second Paste publishes",
       () => target.detail(id),
-      (item) => item.postText?.includes("The second text of the post.") === true,
+      (item) => item.postText?.includes("The second text.") === true,
     );
 
     assert.equal(target.database.rowCount("items", "id = ? and generation = ?", id, ahead), 1);
@@ -282,7 +282,9 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     );
     assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
     assert.equal(openDigests(), 1);
-    assert.ok((await mirror.topicPagesListing("The beryl thread", false)).includes("Post q7"));
+    assert.ok(
+      (await mirror.topicPagesListing("The spinel reason.", false)).includes("The beryl thread"),
+    );
 
     const again = await Instance.start();
     t.after(() => again.close());
