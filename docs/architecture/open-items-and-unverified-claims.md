@@ -269,7 +269,6 @@ Not verified:
 
 - The units of a zip of tens of GB or of millions of entries on a deployed Worker (each unit outside the undo reads the central directory, so each one gets slower), the R2 reads of one unit, and the D1 query count of the busiest unit against the 1,000 queries of one invocation. Only per-minute counts exist, with at most 395 read and 571 write queries in the busiest minute of a Worker Restore.
 - The memory of a `files` or `search` unit under the 128 MB limit. The bounds are arithmetic, and `wrangler dev --local` enforces no limit. `RESTORE_ANCHOR_BYTES` (256 KiB) was measured in Node under `--max-old-space-size=128`, not on workerd.
-- Whether `performance.now()` on a deployed Worker can move back. The Restore unit deadline and the 2-second fence of a unit rely on it. The High Resolution Time specification requires a monotonic clock, and Cloudflare's page does not say.
 - The cost of reading a slice's part on R2. A slice reads its part as a stream from the start and skips to its window, because the file store has no byte range, so a slice reads on average half a part of 32 MiB for 1.5 MB of records.
 - A browser uploading a zip of several GiB in 32 MiB parts, a slow link, a failed part, and a part of 32 MiB on a Worker.
 - The request body limit of the owner's reverse proxy or tunnel, and an upload above 1 GB through one. No run crossed a proxy.
@@ -279,6 +278,16 @@ Not verified:
 - A Restore whose Kept comments total more than 2,000,000 bytes on real D1 ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). `keptBodies` reads the comment bodies apart and `commentPartWrites` chunks them, but no run crossed that size.
 - Which Items of a zip made before `recordsOpenWork` had open work. The zip may report a count but names none. A zero count leaves the actual number unknown. The owner can paste each link that needs another read.
 - A captured page of about 1,000,000 bytes (`PAGE_BYTES`) as `pending_page` on real D1. The Item insert binds the JSON array of the unit's records once, and a record above `RESTORE_BIND_BYTES` is bound column by column. The page is parked by a separate statement that binds the same records once more. No run has measured either statement against the 2,000,000-byte limit of a bound string. No permanent test covers the round trip of `pending_page` through Export, Restore, a second Export and Try again; scratch runs covered it on the Node target only.
+
+Open:
+
+- An older Restore unit that starts a file operation after a newer Restore's first cleanup, on Cloudflare. workerd's `performance.now()` is the wall-clock `Date.now()`, so the unit deadline and the 2-second fence there narrow this window and do not close it ([Cancel and resume](export-backup-and-restore.md#cancel-and-resume)). It stays open until each Restore writes its files under keys of its own ([Later ideas](../../roadmap.md#later-ideas)). No run has checked the guards on a deployed Worker.
+
+Waits for the owner's decision:
+
+- The X withdrawal's immediate delete. After the withdrawal batch commits, the Daily check checks that no row names the withdrawn keys and that no Restore holds the library, then deletes the keys. A Restore that starts and brings the same key back between that check and the delete loses the file. Main listed and deleted the whole Item folder there, so the exact-key delete is narrower, but it does not close the window. The two options:
+  - Leave withdrawn files to the file sweep. The X content then stays in the file store for about one minute per 100 keys under `items/` ([Database and search, Files](database-and-search.md#files)), and the sweep keeps its own accepted window.
+  - Keep the immediate exact-key delete, with this window, until each Restore writes its files under keys of its own.
 
 The Restore checks only the CRC-32 and local header name of the Item note, image and post text entries, not their content.
 

@@ -19,6 +19,7 @@ import {
   startedToFiles,
 } from "./late-write-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { heldOwnershipRead } from "./ownership-read-fixtures.ts";
 import { restoreStatus } from "./restore-fixtures.ts";
 
 const CLOCK_STEP_BACK_MS = 3 * MINUTE_MS;
@@ -66,14 +67,18 @@ describe("a cancelled Restore's files unit that writes late", () => {
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 
-  it("starts no write after the Cancel once the next Restore is done, even when the clock steps back before the Cancel and forward past the wait while the unit is within its deadline", async (t) => {
+  it("starts no write after the Cancel once the next Restore is done, even when the clock steps back before the Cancel and forward past the wait and the unit's read of its Restore returns after the next Restore's cleanup", async (t) => {
     const failed = restoreAttemptFailures(t);
     const held = heldWrite(t, target, (name) => name.startsWith("items/") && inFiles(target, 1));
+    const read = heldOwnershipRead(t, target);
     const now = Date.now.bind(Date);
     let step = 0;
 
     const steppedBack = async () => {
       await held.reached;
+      read.arm();
+      held.release();
+      await read.seen;
       step = -CLOCK_STEP_BACK_MS;
     };
 
@@ -85,8 +90,7 @@ describe("a cancelled Restore's files unit that writes late", () => {
 
     const startedBefore = held.started.length;
 
-    held.release();
-    await held.landed;
+    read.release();
     await until(
       "the late unit fails or starts another write",
       () => Promise.resolve(failed().length + held.started.length - startedBefore),

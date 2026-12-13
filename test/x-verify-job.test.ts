@@ -30,7 +30,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the withdrawn post's files at once when X reports the post gone", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -71,8 +71,9 @@ describe("a thread waits as stored state until every post of it was judged, and 
     const withdrawn = await withdrawnFiles(t, verified, itemId, () => withdraw(FRESH));
 
     assert.deepEqual(withdrawn.answer, { kind: "applied", removed: 1, refreshed: 0 });
-    assert.equal(withdrawn.text, null);
-    assert.deepEqual(withdrawn.listed, [withdrawn.lateKey]);
+    assert.equal(withdrawn.withdrawn, null);
+    assert.equal(withdrawn.reclaimed, withdrawn.image);
+    assert.ok(withdrawn.listed.includes(withdrawn.late), withdrawn.listed.join(", "));
 
     assert.equal((await readToday()).first.older?.id, kept);
 

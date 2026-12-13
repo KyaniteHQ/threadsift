@@ -30,8 +30,23 @@ async function namedKeys(
   return [...texts, ...images].flatMap(({ key }) => (key === null ? [] : [key]));
 }
 
-export function itemFileKeys(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
-  return namedKeys(db, eq(items.id, itemId), eq(media.itemId, itemId));
+export function itemFileReads(db: Database, itemId: number) {
+  return [
+    db
+      .select({ key: items.postTextKey })
+      .from(items)
+      .where(and(eq(items.id, itemId), isNotNull(items.postTextKey))),
+    db
+      .select({ key: media.fileKey })
+      .from(media)
+      .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
+  ] as const;
+}
+
+export function keysRead(
+  ...reads: ReadonlyArray<ReadonlyArray<Readonly<{ key: string | null }>>>
+): ReadonlyArray<string> {
+  return reads.flat().flatMap(({ key }) => (key === null ? [] : [key]));
 }
 
 export async function deletedFilesQuietly(

@@ -17,6 +17,10 @@ const FENCE_MS = 2000;
 
 export type UnitFence = (step: string) => Promise<void>;
 
+function refused(reason: string, step: string): Error {
+  return new Error(`${reason} before ${step}`);
+}
+
 export function unitFence(
   db: Database,
   run: Readonly<RestoreRow>,
@@ -25,23 +29,31 @@ export function unitFence(
   let seenAt = deadline.startedAt;
 
   return async (step) => {
-    if (deadline.passed()) throw new Error(`The unit reached its deadline before ${step}`);
+    if (deadline.passed()) throw refused("The unit reached its deadline", step);
 
-    const checkedAt = performance.now();
+    const sentAt = performance.now();
+    const since = sentAt - seenAt;
 
-    if (checkedAt - seenAt < FENCE_MS) return;
+    if (since < 0) throw refused("The elapsed clock went back", step);
+
+    if (since < FENCE_MS) return;
 
     const current = await restoreById(db, run.id);
+    const took = performance.now() - sentAt;
+
+    if (took < 0 || took >= FENCE_MS) throw refused("The read of the Restore came too late", step);
 
     if (
       current?.state !== "running" ||
       current.phase !== run.phase ||
       current.cursor !== run.cursor
     ) {
-      throw new Error(`The Restore moved on before ${step}`);
+      throw refused("The Restore moved on", step);
     }
 
-    seenAt = checkedAt;
+    if (deadline.passed()) throw refused("The unit reached its deadline", step);
+
+    seenAt = sentAt;
   };
 }
 
