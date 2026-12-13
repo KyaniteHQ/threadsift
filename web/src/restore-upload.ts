@@ -46,6 +46,10 @@ function resumed(
 ): Prepared {
   const { id, parts, partBytes, received } = view;
 
+  if (view.database !== database) {
+    return { kind: "stop", outcome: failure(refusalLabel("restore-open")) };
+  }
+
   if (file.size !== view.bytes || !matchesFingerprint(database, id, file)) {
     return { kind: "stop", outcome: failure(RESTORE_TEXT.wrongFile) };
   }
