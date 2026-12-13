@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { InternalLink } from "./InternalLink.tsx";
@@ -33,6 +33,14 @@ function PageHead({
   );
 }
 
+function useShownLook(ready: boolean): boolean {
+  const [shown, setShown] = useState(ready);
+
+  if (ready && !shown) setShown(true);
+
+  return ready || shown;
+}
+
 export function PageFrame({
   title,
   ready = true,
@@ -47,7 +55,9 @@ export function PageFrame({
   children: ReactNode;
 }>) {
   const { look } = useShell();
-  if (!look.ready) return null;
+  const shown = useShownLook(look.ready);
+
+  if (!shown) return null;
 
   return (
     <>

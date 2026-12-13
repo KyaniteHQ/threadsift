@@ -1,6 +1,6 @@
 import { partsOf } from "../../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
-import { createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
+import { createRestore, sendPart, startRestore } from "./restore-api.ts";
 import type { Refused } from "./restore-api.ts";
 import { matchesFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
@@ -18,6 +18,8 @@ export type StatusRead =
 interface UploadSteps {
   readonly progress: (progress: Progress) => void;
   readonly refresh: () => Promise<StatusRead>;
+  readonly follow: (id: number) => void;
+  readonly reconcile: (id: number) => void;
 }
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified" | "slice">>;
@@ -44,6 +46,10 @@ function resumed(
 ): Prepared {
   const { id, parts, partBytes, received } = view;
 
+  if (view.database !== database) {
+    return { kind: "stop", outcome: failure(refusalLabel("restore-open")) };
+  }
+
   if (file.size !== view.bytes || !matchesFingerprint(database, id, file)) {
     return { kind: "stop", outcome: failure(RESTORE_TEXT.wrongFile) };
   }
@@ -57,16 +63,17 @@ async function prepare(
   database: string,
   file: Chosen,
   view: RestoreStatus | null,
+  refresh: UploadSteps["refresh"],
 ): Promise<Prepared> {
   if (view?.state === "uploading") return resumed(database, file, view);
 
   const created = await createRestore(file.size, partsOf(file.size));
 
   if (created.kind === "refused") {
-    const current = created.code === "restore-open" ? await fetchRestoreStatus() : null;
+    const current = created.code === "restore-open" ? await refresh() : null;
 
-    return current?.state === "uploading"
-      ? resumed(database, file, current)
+    return current?.kind === "read" && current.view.state === "uploading"
+      ? resumed(database, file, current.view)
       : { kind: "stop", outcome: failure(refusalLabel(created.code)) };
   }
 
@@ -114,8 +121,14 @@ async function sendMissing(
   return { kind: "sent" };
 }
 
-async function startedFrom({ id }: Target, { refresh }: UploadSteps): Promise<Outcome | null> {
+async function startedFrom(
+  { id }: Target,
+  { refresh, reconcile }: UploadSteps,
+): Promise<Outcome | null> {
   const started = await startRestore(id);
+
+  if (started.kind === "started") reconcile(id);
+
   const next = await refresh();
 
   if (started.kind === "started" || (next.kind === "read" && next.view.state === "failed")) {
@@ -131,12 +144,13 @@ export async function uploadZip(
   view: RestoreStatus | null,
   steps: UploadSteps,
 ): Promise<Outcome | null> {
-  const prepared = await prepare(database, file, view);
+  const prepared = await prepare(database, file, view, steps.refresh);
 
   if (prepared.kind === "stop") return prepared.outcome;
 
   const { target } = prepared;
 
+  steps.follow(target.id);
   steps.progress({ kind: "sending", sent: target.received.length, parts: target.parts });
 
   const sent = await sendMissing(file, target, steps.progress);

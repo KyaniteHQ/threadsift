@@ -5,6 +5,7 @@ import { POLL_MS } from "../web/src/poll-interval.ts";
 import { RELATED, REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { LOAD_FAILED, RETRY_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
 import { heldGet, listReads } from "./held-reads.ts";
+import { libraryHeader } from "./library-header.ts";
 import { keptElsewhere } from "./note-editors-flow.ts";
 import { FIRST_COPY, FIRST_TEXT } from "./reader-items.ts";
 import { ownUrls, relatedItem, runOnDatabase, savedItem } from "./saved-item.ts";
@@ -46,7 +47,7 @@ const shownText = (page: Page) => page.locator(".reader .rd-orig .md").filter({ 
 
 async function deletedElsewhere(page: Page, id: number): Promise<void> {
   const removed = await page.request.delete(`/api/items/${String(id)}`, {
-    headers: { origin: new URL(page.url()).origin },
+    headers: { origin: new URL(page.url()).origin, ...(await libraryHeader(page.request)) },
   });
 
   expect(removed.status()).toBe(204);

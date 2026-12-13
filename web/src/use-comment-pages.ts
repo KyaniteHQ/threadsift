@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 
 import type { CommentNode } from "../../src/core/contract/comment-view.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { useHighlights } from "./highlights-context.ts";
 import { placeOf } from "./reading-place.ts";
 
@@ -84,7 +84,7 @@ function commentPages(nodes: ReadonlyArray<CommentNode>) {
 }
 
 export function useCommentPages(nodes: ReadonlyArray<CommentNode>, itemId: number) {
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const { reveal } = useHighlights();
   const thread = useMemo(() => commentPages(nodes), [nodes]);
   const [pages, setPages] = useState(() => {

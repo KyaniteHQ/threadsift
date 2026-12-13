@@ -39,6 +39,32 @@ export function pendingLookEntry(database: string, values: LookValues) {
   };
 }
 
+function choiceStamp(name: string): string {
+  return name.slice(name.lastIndexOf(".") + 1);
+}
+
+export function inChoiceOrder(entries: ReadonlyArray<readonly [string, LookValues]>) {
+  return entries.toSorted(([one], [other]) => choiceStamp(one).localeCompare(choiceStamp(other)));
+}
+
+export function movePendingLook(
+  from: string,
+  to: string,
+  unstored: Readonly<Pick<Map<string, LookValues>, "set">>,
+) {
+  for (const { name, values } of pendingLook(from)) {
+    const moved = `${pendingLookPrefix(to)}${name.slice(pendingLookPrefix(from).length)}`;
+    const copied = changeStorage(() => {
+      localStorage.setItem(moved, JSON.stringify(values));
+    });
+
+    if (!copied) unstored.set(moved, values);
+    changeStorage(() => {
+      localStorage.removeItem(name);
+    });
+  }
+}
+
 export function pendingLook(database: string) {
   try {
     return Object.keys(localStorage)

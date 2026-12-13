@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { proposals } from "../../../core/kernel/schema.ts";
 import { acceptMerge } from "./merge-accept.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";
@@ -36,7 +37,8 @@ type MergePageRow = Awaited<ReturnType<typeof mergePage>>[number];
 export function mergeProposal<Kind extends MergeKind>(kind: Kind) {
   return {
     stage: MERGE[kind].stage,
-    accept: (ports: Parameters<typeof acceptMerge>[0], id: number) => acceptMerge(ports, id, kind),
+    accept: (ports: Parameters<typeof acceptMerge>[0], id: number, shown: ShownLibrary) =>
+      acceptMerge(ports, id, kind, shown),
     page: (db: Database, cursor: number | null) => mergePage(kind, db, cursor),
     pageEntry: (row: Readonly<MergePageRow>) => ({
       id: row.id,

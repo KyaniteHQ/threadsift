@@ -1,17 +1,22 @@
-import { createContext, use, useMemo } from "react";
+import { createContext, use, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
+import type { Observation } from "./database-storage.ts";
 import { provided } from "./provided.ts";
 import { hasLibrary } from "./session-state.ts";
 import type { View } from "./session-state.ts";
+
+export type Publish = (switching: () => boolean) => boolean;
 
 export interface SignedInDatabase {
   readonly demo: boolean;
   readonly name: string;
   readonly noItems: boolean;
   readonly spentResetCodeIn: ConfigHome | null;
+  readonly mount: number;
   readonly recheck: () => void;
+  readonly adopt: (observed: Readonly<Observation>, publish: Publish) => Promise<boolean>;
 }
 
 export const DatabaseContext = createContext<SignedInDatabase | null>(null);
@@ -28,11 +33,17 @@ export function useDatabase(): string {
   return useLibraryDatabase().name;
 }
 
-export function useDatabaseRecheck(): () => void {
-  return useLibraryDatabase().recheck;
+export function useLoadedDatabase(): string {
+  const current = useDatabase();
+  const [loaded] = useState(current);
+
+  return loaded;
 }
 
-export function useSessionDatabase(view: View, refresh: () => void): SignedInDatabase | null {
+export function useSessionDatabase(
+  { view, mount }: Readonly<{ view: View; mount: number }>,
+  { recheck, adopt }: Readonly<Pick<SignedInDatabase, "recheck" | "adopt">>,
+): SignedInDatabase | null {
   const session = hasLibrary(view) ? view : null;
   return useMemo(
     (): SignedInDatabase | null =>
@@ -40,12 +51,14 @@ export function useSessionDatabase(view: View, refresh: () => void): SignedInDat
         ? null
         : {
             name: session.database,
+            mount,
             demo: session.state === "demo",
-            recheck: refresh,
+            recheck,
+            adopt,
             noItems: session.noItems,
             spentResetCodeIn: session.state === "signed-in" ? session.spentResetCodeIn : null,
           },
-    [session, refresh],
+    [session, mount, recheck, adopt],
   );
 }
 

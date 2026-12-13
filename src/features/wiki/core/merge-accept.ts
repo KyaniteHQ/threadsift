@@ -5,6 +5,8 @@ import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
 import type { Acceptance, MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { showsLibrary } from "../../../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { pins, proposals } from "../../../core/kernel/schema.ts";
 import { applyUnit } from "./merge-apply.ts";
@@ -109,10 +111,13 @@ export async function acceptMerge(
   ports: JobPorts,
   id: number,
   kind: MergeKind,
+  shown: ShownLibrary,
 ): Promise<MergeAcceptance> {
   const { db } = ports;
   const before = await readRow(db, id, kind);
-  const claimed = await whileOpen(() => heldBatch(db, [proposalClaimed(db, id, kind)] as const));
+  const claimed = await whileOpen(() =>
+    heldBatch(db, [proposalClaimed(db, id, kind)] as const, showsLibrary(shown)),
+  );
 
   if (isClosed(claimed)) return "restoring";
 

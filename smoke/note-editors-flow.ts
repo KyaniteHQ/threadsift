@@ -6,8 +6,14 @@ import { selectorAt } from "../src/core/contract/highlight-anchor.ts";
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { NOTE_CHANGED, NOTE_SAVE } from "../web/src/reader-text.ts";
+import { libraryHeader } from "./library-header.ts";
 import { SIDE_VIEWPORT, afterTwoFrames, noteField } from "./reader-side-items.ts";
 import { itemDetail } from "./saved-item.ts";
+
+const ownerWrite = async (page: Page) => ({
+  origin: new URL(page.url()).origin,
+  ...(await libraryHeader(page.request)),
+});
 
 export async function keptElsewhere(page: Page, id: number, passage: string): Promise<number> {
   await expect.poll(async () => (await itemDetail(page.request, id)).postText).not.toBeNull();
@@ -27,7 +33,7 @@ export async function keptElsewhere(page: Page, id: number, passage: string): Pr
       revision: detail.highlights.revisions.post,
       selector: selectorAt(text, codePointCount(text, start), codePointCount(passage)),
     },
-    headers: { origin: new URL(page.url()).origin },
+    headers: await ownerWrite(page),
   });
 
   expect(kept.status(), "a Highlight kept in another browser").toBe(201);
@@ -69,7 +75,7 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
 
     const put = await page.request.put(`/api/items/${String(id)}/note`, {
       data: { body: newer, revision: note.revision },
-      headers: { origin: new URL(page.url()).origin },
+      headers: await ownerWrite(page),
     });
 
     expect(put.status(), "a Note saved in another browser").toBe(200);
@@ -90,7 +96,7 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
 
   const removed = await page.request.delete(
     `/api/items/${String(id)}/highlights/${String(highlight)}`,
-    { headers: { origin: new URL(page.url()).origin } },
+    { headers: await ownerWrite(page) },
   );
 
   expect(removed.status(), "the Highlight the check kept").toBe(204);

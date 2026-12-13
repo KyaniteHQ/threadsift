@@ -5,12 +5,13 @@ import { libraryScenario } from "./library-steps.ts";
 import { storeOwnerKey, startScenario, test } from "./owner-session.ts";
 import { readerScenario, refusedWhileRestoreHolds } from "./reader-flows.ts";
 import { readerFreshness } from "./reader-freshness-flow.ts";
+import { staleTabAfterRestore } from "./restore-flow.ts";
 import { pasteXLink } from "./saved-page-flow.ts";
 import { emptyScreenSteps } from "./screen-steps.ts";
 
 const CSP_STEP = "the page reported no Content-Security-Policy violation and reports a probe";
 
-test("a new Instance is set up, signed out of and into again, and keeps a pasted X link across a reload and calls it already saved when pasted again", async ({
+test("a new Instance is set up, signed out of and into again, refuses a Note save from a tab that read the library a restore replaced, and keeps a pasted X link across a reload and calls it already saved when pasted again", async ({
   page,
   browser,
 }) => {
@@ -22,6 +23,8 @@ test("a new Instance is set up, signed out of and into again, and keeps a pasted
   await storeOwnerKey(key);
   await emptyScreenSteps(page, browser);
   await test.step("sign out and sign in again", () => signOutAndIn(page, key));
+  await test.step("export an Item with a Note, open it, delete it and restore the export in another tab: a Note save from the open tab answers 412, keeps the typed text, offers no Save and no conflict choice, and leaves the restored Note as it was, while the tab that ran the restore saves the Note without a reload", () =>
+    staleTabAfterRestore(page));
   await test.step("paste an X link, find its Link-only row after a reload, and paste it again to see an already-saved card", () =>
     pasteXLink(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));

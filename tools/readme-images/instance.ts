@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import { OwnerKeyResponseSchema } from "../../src/core/contract/access-wire.ts";
 import { freePort } from "./loopback.ts";
 import type { Resources } from "./resources.ts";
@@ -21,6 +22,8 @@ const SESSION_POLL_MS = 250;
 const STDERR_TAIL = 1500;
 
 const SessionSchema = z.object({ state: z.string() });
+
+const LibrarySchema = z.object({ database: z.string().min(1) });
 
 const AnswerSchema = z.json();
 
@@ -170,16 +173,16 @@ async function signIn(
 
 async function call(
   base: string,
-  cookie: string,
+  session: Readonly<Record<string, string>>,
   method: string,
   path: string,
-  body: Json | undefined,
-  signal: AbortSignal | undefined,
+  body?: Json,
+  signal?: AbortSignal,
 ): Promise<Json> {
   const timeout = AbortSignal.timeout(REQUEST_MS);
   const init: RequestInit = {
     method,
-    headers: { cookie, "content-type": "application/json", origin: base },
+    headers: { ...session, "content-type": "application/json", origin: base },
     signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
   };
 
@@ -220,11 +223,13 @@ export async function startInstance(
 ): Promise<Instance> {
   const { base, code } = await startNewInstance(root, scratch, held);
   const { cookie, ownerKey } = await signIn(base, code);
+  const { database } = LibrarySchema.parse(await call(base, { cookie }, "GET", "/api/session"));
+  const session = { cookie, [DATABASE_HEADER]: database };
 
   return {
     base,
     cookie,
     ownerKey,
-    send: (method, path, body, signal) => call(base, cookie, method, path, body, signal),
+    send: (method, path, body, signal) => call(base, session, method, path, body, signal),
   };
 }

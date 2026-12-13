@@ -28,6 +28,7 @@ import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts
 import {
   itemDetail,
   itemStatus,
+  removedItem,
   savedItem,
   savedTopicItem,
   whileRestoreHolds,
@@ -189,11 +190,7 @@ export async function retryStaleReader(page: Page): Promise<void> {
   expect(reads.length - before).toBe(1);
 
   await page.unroute(detail, refuseLater);
-  const removed = await page.request.delete(`/api/items/${String(id)}`, {
-    headers: { origin: new URL(page.url()).origin },
-  });
-
-  expect(removed.status()).toBe(204);
+  expect(await removedItem(page.request, id)).toBe(204);
   await retry.click();
   await expect(page).toHaveURL(/\/$/u);
   await expect(page.locator("article.it").filter({ hasText: STALE_TITLE })).toHaveCount(0);

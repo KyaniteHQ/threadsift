@@ -14,6 +14,7 @@ import {
   PASTE_HELD,
   recordsOf,
   savedUnresolved,
+  staleDoors,
   throughDoors,
 } from "./restoring-fixtures.ts";
 import {
@@ -191,12 +192,23 @@ describe("an Item is refused through every door while a Restore holds the librar
 });
 
 describe("an owner write that adds a record the zip may hold is refused while a Restore holds the library", () => {
-  it("answers 503 restoring through each door and adds no record, and takes each write once the run no longer holds", async () => {
+  it("answers 503 restoring through each door and adds no record, and takes each write once the run no longer holds, while each write by id from a tab that read another library answers 412 library-changed", async () => {
     const library = await ownerLibrary();
     const stored = recordsOf(library.instance);
     const [held, released] = await closing(library.instance, () =>
-      heldThenReleased(library.instance, () => throughDoors(library)),
+      heldThenReleased(library.instance, async () => {
+        const stale = await staleDoors(library);
+
+        return { ...(await throughDoors(library)), stale };
+      }),
     );
+
+    for (const run of [held, released]) {
+      assert.deepEqual(
+        run.stale,
+        run.stale.map(([door]) => [door, 412]),
+      );
+    }
 
     for (const [door, answer] of held.answers) {
       assert.deepEqual(refusal(answer), HELD, door);

@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import {
+  CountsSchema,
   CursorSchema,
   RESTORE_BIND_BYTES,
   RESTORE_LINE_BYTES,
@@ -12,8 +13,14 @@ import {
   missingTopicTally,
 } from "../../../core/contract/restore-contract.ts";
 import type { Cursor } from "../../../core/contract/restore-contract.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
+import {
+  NEW_DATABASE_IDENTITY,
+  RENAMED_TALLY,
+  databaseIdentity,
+  restoreRuns,
+} from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
@@ -95,6 +102,45 @@ async function windowLines(
   return windowLines(source, { entry, offset }, Math.min(length * 2, entry.size - offset));
 }
 
+function renamedLibrary(run: Readonly<RestoreRow>): boolean {
+  return (CountsSchema.parse(JSON.parse(run.restored))[RENAMED_TALLY] ?? 0) > 0;
+}
+
+function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
+  return [
+    db
+      .update(databaseIdentity)
+      .set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null })
+      .where(inserts),
+    db
+      .update(restoreRuns)
+      .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]) })
+      .where(eq(restoreRuns.id, run.id)),
+  ];
+}
+
+function namedWrites(
+  db: Database,
+  run: Readonly<RestoreRow>,
+  spec: Readonly<TableSpec>,
+  writes: JobWrites,
+): JobWrites {
+  if (writes.length === 0 || renamedLibrary(run)) return writes;
+
+  if (spec.singleton !== null) {
+    return [...renaming(db, run, sql`not exists (select 1 from ${spec.table})`), ...writes];
+  }
+
+  return [
+    ...writes,
+    ...renaming(
+      db,
+      run,
+      sql`exists (select 1 from ${restoreRuns}, json_each(${restoreRuns.restored}) as tally where ${restoreRuns.id} = ${run.id} and tally.key = ${spec.name} and tally.value > 0)`,
+    ),
+  ];
+}
+
 function runWrites(
   { db }: JobPorts,
   run: Readonly<RestoreRow>,
@@ -151,7 +197,7 @@ export async function tablesUnit(
   const taken = runs.flatMap((part) => part.records);
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
-    ...writes,
+    ...namedWrites(db, run, spec, writes),
     ...(await parkPages(db, spec, taken)),
   ]);
 }

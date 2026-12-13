@@ -14,9 +14,15 @@ import {
 } from "../../../core/contract/topic-overview-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { accessNote, accessRefusals, jsonBody, restoringResponse } from "../../../http/openapi.ts";
-import { notFound, restoring } from "../../../http/refusals.ts";
-import { cursorParam } from "../../../http/route-input.ts";
+import {
+  accessNote,
+  accessRefusals,
+  jsonBody,
+  libraryChangedResponse,
+  restoringResponse,
+} from "../../../http/openapi.ts";
+import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
+import { cursorParam, shownLibrary } from "../../../http/route-input.ts";
 import { readTopicPage } from "../core/topic-page.ts";
 import { retryOverview } from "../core/topic-retry.ts";
 
@@ -66,6 +72,7 @@ const retryOverviewRoute = createRoute({
       ErrorResponseSchema,
       "No overview can run: no Provider is saved, or the Topic has no Item with a Digest.",
     ),
+    412: libraryChangedResponse("no overview run is queued."),
     503: restoringResponse("no overview run is queued."),
   },
 });
@@ -82,7 +89,7 @@ export function registerTopicRoutes(app: OpenAPIHono, ports: Ports): void {
 
   app.openapi(retryOverviewRoute, async (c) => {
     const { key } = c.req.valid("param");
-    const result = await retryOverview(ports, key);
+    const result = await retryOverview(ports, key, shownLibrary(c));
 
     switch (result.outcome) {
       case "unknown-topic":
@@ -95,6 +102,8 @@ export function registerTopicRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ overview: result.overview }, 202);
       case "restoring":
         return restoring(c);
+      case "library-changed":
+        return libraryChanged(c);
       default: {
         const exhaustive: never = result;
 

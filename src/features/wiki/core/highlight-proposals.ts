@@ -4,6 +4,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { showsLibrary } from "../../../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import {
   digests,
   highlightLostProposals,
@@ -69,7 +71,11 @@ function stillLost(db: Database, id: number) {
   );
 }
 
-async function acceptLostHighlight(db: Database, id: number): Promise<LostHighlightAcceptance> {
+async function acceptLostHighlight(
+  db: Database,
+  id: number,
+  shown: ShownLibrary,
+): Promise<LostHighlightAcceptance> {
   const [row] = await db
     .select({
       state: proposals.state,
@@ -90,7 +96,7 @@ async function acceptLostHighlight(db: Database, id: number): Promise<LostHighli
 
   const removed = await guardedBatch(
     db,
-    stillLost(db, id),
+    sql`${showsLibrary(shown)} and ${stillLost(db, id)}`,
     removalWrites(db, row.itemId, row.highlightId),
   );
 
@@ -134,7 +140,8 @@ function lostOf(row: Readonly<LostRow>) {
 
 export const LOST_HIGHLIGHT = {
   stage: "highlight-proposals",
-  accept: ({ db }: Readonly<JobPorts>, id: number) => acceptLostHighlight(db, id),
+  accept: ({ db }: Readonly<JobPorts>, id: number, shown: ShownLibrary) =>
+    acceptLostHighlight(db, id, shown),
   page: lostPage,
   pageEntry: lostOf,
   weekly: plainCheck("highlight-lost", { proposed: proposedRows, closedWhen: attachedAgain }),

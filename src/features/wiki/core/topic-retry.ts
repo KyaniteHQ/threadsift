@@ -1,4 +1,6 @@
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
+import { libraryChanged, showsLibrary } from "../../../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Side } from "./merge-unit.ts";
@@ -9,25 +11,46 @@ import { readTopicOverview } from "./topic-page.ts";
 
 type OverviewRetry =
   | { readonly outcome: "started"; readonly overview: Overview }
-  | { readonly outcome: "unknown-topic" | "no-provider" | "no-items" | "restoring" };
+  | {
+      readonly outcome:
+        | "unknown-topic"
+        | "no-provider"
+        | "no-items"
+        | "restoring"
+        | "library-changed";
+    };
 
-async function retryingTopic(ports: Ports, topic: Readonly<Side>): Promise<OverviewRetry> {
+async function held(ports: Ports, shown: ShownLibrary): Promise<OverviewRetry> {
+  return { outcome: (await libraryChanged(ports.db, shown)) ? "library-changed" : "restoring" };
+}
+
+async function retryingTopic(
+  ports: Ports,
+  topic: Readonly<Side>,
+  shown: ShownLibrary,
+): Promise<OverviewRetry> {
   const { db } = ports;
-  const result = await startOverview(ports, topic.id);
+  const result = await startOverview(ports, topic.id, { library: showsLibrary(shown) });
 
   switch (result.kind) {
     case "no-provider":
     case "no-items":
-    case "restoring":
+    case "library-changed":
       return { outcome: result.kind };
+    case "restoring":
+      return held(ports, shown);
     case "stale":
-      return retryingTopic(ports, topic);
+      return (await libraryChanged(db, shown))
+        ? { outcome: "library-changed" }
+        : retryingTopic(ports, topic, shown);
     case "open": {
       const retried = await whileOpen(() =>
-        heldBatch(db, [overviewRetried(db, topic.id, result.jobId)] as const),
+        heldBatch(db, [overviewRetried(db, topic.id, result.jobId)] as const, showsLibrary(shown)),
       );
 
-      if (isClosed(retried)) return { outcome: "restoring" };
+      if (isClosed(retried)) return held(ports, shown);
+
+      if (retried === null) return { outcome: "library-changed" };
       break;
     }
     case "started":
@@ -41,8 +64,14 @@ async function retryingTopic(ports: Ports, topic: Readonly<Side>): Promise<Overv
   return { outcome: "started", overview: (await readTopicOverview(db, topic.id)).overview };
 }
 
-export async function retryOverview(ports: Ports, keyText: string): Promise<OverviewRetry> {
+export async function retryOverview(
+  ports: Ports,
+  keyText: string,
+  shown: ShownLibrary,
+): Promise<OverviewRetry> {
   const topic = await topicOfKey(ports.db, keyText);
 
-  return topic === null ? { outcome: "unknown-topic" } : retryingTopic(ports, topic);
+  if (topic !== null) return retryingTopic(ports, topic, shown);
+
+  return { outcome: (await libraryChanged(ports.db, shown)) ? "library-changed" : "unknown-topic" };
 }

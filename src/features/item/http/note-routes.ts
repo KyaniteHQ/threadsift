@@ -14,10 +14,11 @@ import {
   accessRefusals,
   jsonBody,
   jsonRequest,
+  libraryChangedResponse,
   restoringResponse,
 } from "../../../http/openapi.ts";
-import { notFound, restoring } from "../../../http/refusals.ts";
-import { IdParamSchema } from "../../../http/route-input.ts";
+import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
+import { IdParamSchema, shownLibrary } from "../../../http/route-input.ts";
 import { saveNote } from "../core/notes.ts";
 
 const STALE =
@@ -42,13 +43,19 @@ const saveNoteRoute = createRoute({
       NoteConflictSchema,
       "`revision` is not the Note's revision any more. Nothing is saved. `note` holds the current Note and revision: send the text again with that revision to replace it. A Note that was never saved has revision 0.",
     ),
+    412: libraryChangedResponse("the Note is not saved."),
     503: restoringResponse("the Note is not saved."),
   },
 });
 
 export function registerNoteRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(saveNoteRoute, async (c) => {
-    const saved = await saveNote(ports.db, c.req.valid("param").id, c.req.valid("json"));
+    const saved = await saveNote(
+      ports.db,
+      c.req.valid("param").id,
+      c.req.valid("json"),
+      shownLibrary(c),
+    );
 
     switch (saved.kind) {
       case "no-item":
@@ -59,6 +66,8 @@ export function registerNoteRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ note: saved.note }, 200);
       case "restoring":
         return restoring(c);
+      case "library-changed":
+        return libraryChanged(c);
       default: {
         const exhaustive: never = saved;
 

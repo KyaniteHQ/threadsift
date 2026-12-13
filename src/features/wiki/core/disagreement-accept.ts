@@ -2,6 +2,8 @@ import { eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
+import { showsLibrary } from "../../../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { itemsDisagreeProposals, pins, proposals } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
@@ -57,6 +59,7 @@ function sidesOf(row: Readonly<typeof itemsDisagreeProposals.$inferSelect>): rea
 export async function acceptDisagreement(
   db: Database,
   id: number,
+  shown: ShownLibrary,
 ): Promise<DisagreementAcceptance> {
   const [row] = await db
     .select({
@@ -86,7 +89,7 @@ export async function acceptDisagreement(
         ...STALE.disagreementAccepted(db, sides[0].item),
         removedOpen(db, "items-disagree", eq(proposals.id, id)),
       ],
-      stillCurrent(id),
+      sql`${showsLibrary(shown)} and ${stillCurrent(id)}`,
     ),
   );
 

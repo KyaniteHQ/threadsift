@@ -14,7 +14,9 @@ const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINT
 
 const ENTERED = "threadsift.database";
 
-const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt: z.number() });
+const EnteredSchema = z
+  .object({ database: z.string().min(1).nullable(), askedAt: z.number() })
+  .transform(({ database, askedAt }) => ({ database, enteredAt: askedAt }));
 
 const WHOLE_ID = /^\d+$/u;
 
@@ -54,7 +56,15 @@ function removeEntriesWhere(removes: (key: string) => boolean): void {
   removeKeysWhere(tab, removes);
 }
 
-function enteredBefore(): z.infer<typeof EnteredSchema> | null {
+type Entered = z.output<typeof EnteredSchema>;
+
+export interface Observation {
+  readonly database: string;
+  readonly startedAt: number;
+  readonly arrivedAt: number;
+}
+
+function enteredBefore(): Entered | null {
   try {
     return EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null"));
   } catch {
@@ -62,39 +72,82 @@ function enteredBefore(): z.infer<typeof EnteredSchema> | null {
   }
 }
 
-export function enterDatabase(database: string, askedAt: number): void {
-  changeStorage(() => {
-    const entered = enteredBefore();
+function laterThan(entered: Readonly<Entered> | null, observed: Readonly<Observation>): boolean {
+  return (
+    entered === null ||
+    entered.database === observed.database ||
+    observed.startedAt > entered.enteredAt
+  );
+}
 
-    if (entered !== null && entered.database !== database && entered.askedAt >= askedAt) return;
+async function acrossTabs<Result>(step: () => Result): Promise<Result> {
+  if (!("locks" in navigator)) return step();
 
-    localStorage.setItem(
-      ENTERED,
-      JSON.stringify({ database, askedAt: Math.max(askedAt, entered?.askedAt ?? askedAt) }),
-    );
+  try {
+    return await navigator.locks.request(ENTERED, step);
+  } catch {
+    return step();
+  }
+}
 
+function markEntered(database: string | null, enteredAt: number): boolean {
+  return changeStorage(() => {
+    localStorage.setItem(ENTERED, JSON.stringify({ database, askedAt: enteredAt }));
+  });
+}
+
+function entering({ database, arrivedAt }: Readonly<Observation>): void {
+  const written = markEntered(database, arrivedAt);
+
+  if (written) {
     removeEntriesWhere((key) => {
       const owner = databaseOfKey(key);
 
       return owner !== undefined && owner !== database;
     });
+  }
+}
+
+export function enterDatabase(
+  observed: Readonly<Observation>,
+  publish: () => boolean,
+): Promise<boolean> {
+  return acrossTabs(() => {
+    const entered = enteredBefore();
+
+    if (!laterThan(entered, observed) || !publish()) return false;
+
+    if (entered?.database !== observed.database) entering(observed);
+
+    return true;
   });
 }
 
-export function forgetLibraryEntries(): void {
-  changeStorage(() => {
-    localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
-  });
+export function whenLater(
+  observed: Readonly<Observation>,
+  publish: () => boolean,
+): Promise<boolean> {
+  return acrossTabs(() => laterThan(enteredBefore(), observed) && publish());
+}
+
+function forget(): void {
+  markEntered(null, Date.now());
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
+export function forgetLibraryEntries(): Promise<void> {
+  return acrossTabs(forget);
+}
+
 export function forgetTabDraftsOfOtherLibraries(): void {
-  const entered = enteredBefore()?.database ?? null;
+  const entered = enteredBefore();
+
+  if (entered === null) return;
 
   removeKeysWhere(tab, (key) => {
     const owner = databaseOfKey(key);
 
-    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered;
+    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered.database;
   });
 }
 

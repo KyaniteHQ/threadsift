@@ -11,11 +11,18 @@ import {
 } from "../../../core/contract/proposal-contract.ts";
 import type { AcceptRefusal } from "../../../core/contract/proposal-contract.ts";
 import { ADDED_READ_LIMIT } from "../../../core/contract/topic-overview-contract.ts";
+import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { accessNote, accessRefusals, jsonBody, restoringResponse } from "../../../http/openapi.ts";
-import { notFound, restoring } from "../../../http/refusals.ts";
-import { IdParamSchema, cursorParam } from "../../../http/route-input.ts";
+import {
+  accessNote,
+  accessRefusals,
+  jsonBody,
+  libraryChangedResponse,
+  restoringResponse,
+} from "../../../http/openapi.ts";
+import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
+import { IdParamSchema, cursorParam, shownLibrary } from "../../../http/route-input.ts";
 import { acceptProposal, rejectProposal } from "../core/proposal-decision.ts";
 import { readProposalPage, readProposalState } from "../core/proposal-page.ts";
 
@@ -73,6 +80,7 @@ const rejectProposalRoute = createRoute({
       ErrorResponseSchema,
       "The Proposal is not open, so it cannot be rejected. The `error` is `not-open`.",
     ),
+    412: libraryChangedResponse("the Proposal stays as it is."),
   },
 });
 
@@ -97,6 +105,7 @@ const acceptProposalRoute = createRoute({
       ErrorResponseSchema,
       "The Proposal is not open (`not-open`); the row is not current (`not-current`: the subject changed, or a concurrent Accept already removed the row), because a concurrent Accept removed a lost-Highlight or disagreement row, the Highlight of a `highlight-lost` row is found in its Item again, the Topic of an `overview-gap` row has no Item left that its overview was not built from or already has an overview run open, or an `items-disagree` row names an Item that has a newer Digest or the two Items no longer sit under one Topic; no Provider is saved for an `overview-gap` row (`no-provider`: the row stays open); another Proposal is accepting (`merge-busy`: one merge runs at a time); while this request ran, a unit of the `merges` stage failed before the first unit of this merge committed, and the row is `open` again (`merge-failed`: Accept can run again).",
     ),
+    412: libraryChangedResponse("the Proposal stays as it is."),
     503: restoringResponse(
       "the Proposal stays open. A `highlight-lost` row is the removal of a Highlight and is accepted meanwhile.",
     ),
@@ -122,7 +131,9 @@ function registerState(app: OpenAPIHono, ports: Ports): void {
 function registerAccept(app: OpenAPIHono, ports: Ports): void {
   app.openapi(acceptProposalRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const outcome = await acceptProposal(ports, id);
+    const outcome = await acceptProposal(ports, id, shownLibrary(c));
+
+    if (isLibraryChanged(outcome)) return libraryChanged(c);
 
     if (outcome === "done") return c.json({ state: "done" as const }, 200);
 
@@ -141,7 +152,9 @@ function registerAccept(app: OpenAPIHono, ports: Ports): void {
 function registerReject(app: OpenAPIHono, ports: Ports): void {
   app.openapi(rejectProposalRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const outcome = await rejectProposal(ports.db, id);
+    const outcome = await rejectProposal(ports.db, id, shownLibrary(c));
+
+    if (isLibraryChanged(outcome)) return libraryChanged(c);
 
     switch (outcome) {
       case "rejected":

@@ -7,6 +7,7 @@ import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { DELETE_CONFIRM, DELETE_LABEL, REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { LIBRARY_LINK, LOAD_MORE } from "../web/src/text.ts";
 import { HIGHLIGHTS, NOTE, TITLE, keepHighlightsAndNote, sentence } from "./highlights-seed.ts";
+import { libraryHeader } from "./library-header.ts";
 import { itemDetail } from "./saved-item.ts";
 import {
   atPhoneWidth,
@@ -94,6 +95,7 @@ async function expectKindCounts(page: Page, item: number): Promise<void> {
   );
 
   const cleared = await page.request.put(`/api/items/${String(item)}/note`, {
+    headers: await libraryHeader(page.request),
     data: { body: "", revision: note.revision },
   });
 

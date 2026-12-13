@@ -14,7 +14,7 @@ import {
   checkTextReplaced,
   storedProgress,
 } from "./reading-progress-flow.ts";
-import { ownUrls, savedItem, whileRestoreHolds } from "./saved-item.ts";
+import { ownUrls, removedItem, savedItem, whileRestoreHolds } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 import { checkReducedMotion, motionOf, supportsMotion, watchMotion } from "./view-transition.ts";
 
@@ -281,10 +281,9 @@ export async function readerMotion(page: Page): Promise<void> {
     [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
   );
   await checkGridMotion(page, { opened: id, unopened }, card);
-  const removed = await page.request.delete(`/api/items/${String(unopened)}`, {
-    headers: { origin: new URL(page.url()).origin },
-  });
-  expect(removed.status(), "the removal of the Item no step opens").toBe(204);
+  expect(await removedItem(page.request, unopened), "the removal of the Item no step opens").toBe(
+    204,
+  );
 
   await page.evaluate(
     ([key, value]) => {

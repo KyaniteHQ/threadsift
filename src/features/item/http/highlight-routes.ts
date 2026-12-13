@@ -9,6 +9,7 @@ import {
   SELECTOR_MISMATCH,
   SelectorMismatchSchema,
 } from "../../../core/contract/highlight-contract.ts";
+import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
@@ -16,11 +17,12 @@ import {
   accessRefusals,
   jsonBody,
   jsonRequest,
+  libraryChangedResponse,
   noContent,
   restoringResponse,
 } from "../../../http/openapi.ts";
-import { notFound, restoring } from "../../../http/refusals.ts";
-import { HighlightParamsSchema, IdParamSchema } from "../../../http/route-input.ts";
+import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
+import { HighlightParamsSchema, IdParamSchema, shownLibrary } from "../../../http/route-input.ts";
 import { createHighlight, removeHighlight } from "../core/highlights.ts";
 import { registerHighlightsPageRoute } from "./highlights-page-route.ts";
 
@@ -61,6 +63,7 @@ const createHighlightRoute = createRoute({
       ErrorResponseSchema,
       "`revision` is not the revision of the target any more, because a refresh or a new Digest changed the text. Nothing is saved. Read `GET /api/items/{id}`, take `highlights.revisions.post` (or `.comments` for a comment) and the text it shows, and select the passage again.",
     ),
+    412: libraryChangedResponse("the Highlight is not saved."),
     503: restoringResponse("the Highlight is not saved."),
   },
 });
@@ -80,12 +83,18 @@ const removeHighlightRoute = createRoute({
       ErrorResponseSchema,
       "No Highlight with this `highlightId` belongs to the Item with this `id`.",
     ),
+    412: libraryChangedResponse("the Highlight is not removed."),
   },
 });
 
 export function registerHighlightRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(createHighlightRoute, async (c) => {
-    const created = await createHighlight(ports, c.req.valid("param").id, c.req.valid("json"));
+    const created = await createHighlight(
+      ports,
+      c.req.valid("param").id,
+      c.req.valid("json"),
+      shownLibrary(c),
+    );
 
     switch (created.kind) {
       case "no-item":
@@ -102,6 +111,8 @@ export function registerHighlightRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ highlight: created.highlight }, 201);
       case "restoring":
         return restoring(c);
+      case "library-changed":
+        return libraryChanged(c);
       default: {
         const exhaustive: never = created;
 
@@ -113,7 +124,11 @@ export function registerHighlightRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(removeHighlightRoute, async (c) => {
     const { id, highlightId } = c.req.valid("param");
 
-    return (await removeHighlight(ports.db, id, highlightId)) ? c.body(null, 204) : notFound(c);
+    const removed = await removeHighlight(ports.db, id, highlightId, shownLibrary(c));
+
+    if (isLibraryChanged(removed)) return libraryChanged(c);
+
+    return removed ? c.body(null, 204) : notFound(c);
   });
 
   registerHighlightsPageRoute(app, ports);

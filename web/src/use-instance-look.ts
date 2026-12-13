@@ -7,6 +7,8 @@ import { READ_DEADLINE_MS } from "./calls.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
 import {
   cachedValues,
+  inChoiceOrder,
+  movePendingLook,
   pendingLook,
   pendingLookEntry,
   pendingLookPrefix,
@@ -39,17 +41,19 @@ async function send(
   signal: AbortSignal,
 ) {
   async function flush() {
-    const entries = new Map(pendingLook(database).map(({ name, values }) => [name, values]));
-    for (const [name, values] of memory.entries()) entries.set(name, values);
-    await [...entries].reduce(async (previous, [name, values]) => {
-      await previous;
-      signal.throwIfAborted();
-      await saveLook(values, signal);
-      memory.delete(name);
-      changeStorage(() => {
-        localStorage.removeItem(name);
-      });
-    }, Promise.resolve());
+    const stored = pendingLook(database).map(({ name, values }) => [name, values] as const);
+    await inChoiceOrder([...stored, ...memory.entries()]).reduce(
+      async (previous, [name, values]) => {
+        await previous;
+        signal.throwIfAborted();
+        await saveLook(values, signal);
+        memory.delete(name);
+        changeStorage(() => {
+          localStorage.removeItem(name);
+        });
+      },
+      Promise.resolve(),
+    );
   }
   if ("locks" in navigator) {
     await navigator.locks.request(database + ".look", { signal }, flush);
@@ -58,13 +62,12 @@ async function send(
 
 function synchronize(
   database: string,
+  memory: Readonly<Pick<Map<string, LookValues>, "entries" | "delete" | "set">>,
   adopt: (values: LookValues) => void,
-  signal: AbortSignal,
-  ready: () => void,
+  { signal, ready }: Readonly<{ signal: AbortSignal; ready: () => void }>,
 ) {
   const startup = AbortSignal.any([signal, AbortSignal.timeout(READ_DEADLINE_MS)]);
   const { start, picked } = changesDuringRead(database, signal);
-  const memory = new Map<string, LookValues>();
   async function load() {
     await send(database, memory, startup);
     const stored = await readLook(startup);
@@ -106,19 +109,30 @@ export function useInstanceLook(database: string | null, adopt: (values: LookVal
   const [loaded, setLoaded] = useState<string | null>(null);
   if (loaded !== null && loaded !== database) setLoaded(null);
   const save = useRef<((values: LookValues) => void) | null>(null);
+  const synced = useRef<string | null>(null);
+  const [memory] = useState(() => new Map<string, LookValues>());
   useLayoutEffect(() => {
     const controller = new AbortController();
+    const previous = synced.current;
+    if (database === null) memory.clear();
+    else if (previous !== null && previous !== database) {
+      movePendingLook(previous, database, memory);
+    }
+    synced.current = database;
     save.current =
       database === null
         ? null
-        : synchronize(database, adopt, controller.signal, () => {
-            setLoaded(database);
+        : synchronize(database, memory, adopt, {
+            signal: controller.signal,
+            ready: () => {
+              setLoaded(database);
+            },
           });
     return () => {
       controller.abort();
       save.current = null;
     };
-  }, [database, adopt]);
+  }, [database, adopt, memory]);
 
   const pick = useCallback((values: LookValues) => {
     if (Object.keys(values).length > 0) save.current?.(values);

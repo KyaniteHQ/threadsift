@@ -3,7 +3,7 @@ import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "./keeping-api.ts";
 import type { NoteDraft } from "./note-draft.ts";
 
-type NoteAttempt = "idle" | "saving" | "failed" | "restoring" | "saved";
+type NoteAttempt = "idle" | "saving" | "failed" | "restoring" | "replaced" | "saved";
 
 export interface NoteState {
   readonly saved: NoteView;
@@ -35,7 +35,12 @@ export function noteFlags({ saved, draft, newer, attempt }: Readonly<NoteState>)
   const tooLong = exceedsNoteLimit(draft);
   const pending = attempt === "saving";
 
-  return { dirty, tooLong, pending, canSave: dirty && !tooLong && !pending && newer === null };
+  return {
+    dirty,
+    tooLong,
+    pending,
+    canSave: dirty && !tooLong && !pending && newer === null && attempt !== "replaced",
+  };
 }
 
 function answered(
@@ -47,6 +52,8 @@ function answered(
   switch (answer.kind) {
     case "restoring":
       return { ...state, attempt: "restoring" };
+    case "library-changed":
+      return { ...state, attempt: "replaced", newer: null };
     case "newer":
       return { ...state, attempt: "idle", newer: answer.note };
     case "saved":
@@ -74,6 +81,7 @@ function typedAttempt({ saved, attempt }: Readonly<NoteState>, text: string): No
       return storedNoteBody(text) === saved.body ? "idle" : attempt;
     case "idle":
     case "saving":
+    case "replaced":
       return attempt;
     default: {
       const exhaustive: never = attempt;
@@ -104,7 +112,7 @@ export function noteReducer(state: Readonly<NoteState>, action: Readonly<NoteAct
     case "answer":
       return answered(state, action);
     case "take-newer":
-      return state.newer === null || state.attempt === "saving"
+      return state.newer === null || state.attempt === "saving" || state.attempt === "replaced"
         ? state
         : {
             ...state,

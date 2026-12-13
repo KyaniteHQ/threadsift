@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
-import { useDatabase } from "./database-context.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { putNote } from "./keeping-api.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { OldEntry } from "./note-draft.ts";
@@ -15,6 +15,7 @@ function useSend(
   dispatch: Dispatch<NoteAction>,
   { field, saved }: Readonly<NoteHooks>,
 ) {
+  const database = useLoadedDatabase();
   const sending = useRef(false);
 
   return useCallback(
@@ -24,7 +25,7 @@ function useSend(
       sending.current = true;
       dispatch({ kind: "send" });
 
-      const answer = await putNote(itemId, { body: draft, revision }).catch(() => null);
+      const answer = await putNote(itemId, { body: draft, revision }, database).catch(() => null);
 
       sending.current = false;
       dispatch({ kind: "answer", answer, body: draft });
@@ -34,7 +35,7 @@ function useSend(
       saved();
       if (resolving) field.current?.focus();
     },
-    [itemId, draft, dispatch, field, saved],
+    [itemId, draft, dispatch, field, saved, database],
   );
 }
 
@@ -47,6 +48,7 @@ function view(state: Readonly<NoteState>) {
     pending,
     failed: state.attempt === "failed",
     held: state.attempt === "restoring",
+    replaced: state.attempt === "replaced",
     justSaved: state.attempt === "saved" && !dirty,
     tooLong,
     canSave,
@@ -61,7 +63,7 @@ function useKeptDraft(
   dirty: boolean,
   oldEntryRef: RefObject<OldEntry | null>,
 ) {
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const { revision } = saved;
 
   useEffect(() => {
@@ -89,7 +91,7 @@ function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>):
 
 export function useNote(itemId: number, read: Readonly<NoteView>, hooks: Readonly<NoteHooks>) {
   const { field } = hooks;
-  const database = useDatabase();
+  const database = useLoadedDatabase();
   const [recovery] = useState(() => recoverDraft(database, itemId));
   const oldEntryRef = useRef(recovery.oldEntry);
   const [state, dispatch] = useReducer(noteReducer, read, (saved) =>

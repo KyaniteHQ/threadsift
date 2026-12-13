@@ -6,7 +6,7 @@ import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
-import { useDemoMode } from "./database-context.ts";
+import { useDemoMode, useLoadedDatabase } from "./database-context.ts";
 import { isSearching, queryOf, useFilters } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
@@ -74,10 +74,14 @@ function usePolling(
 }
 
 function useSave(reads: Reads, setList: SetList) {
+  const database = useLoadedDatabase();
+
   return useCallback(
     async (target: SaveTarget): Promise<SaveResult> => {
       const result =
-        target.kind === "paste" ? await saveLink(target.url) : await regenerateDigest(target.id);
+        target.kind === "paste"
+          ? await saveLink(target.url)
+          : await regenerateDigest(target.id, database);
 
       if (result.kind !== "saved") return result;
 
@@ -86,7 +90,7 @@ function useSave(reads: Reads, setList: SetList) {
 
       return result;
     },
-    [reads, setList],
+    [database, reads, setList],
   );
 }
 
@@ -108,10 +112,11 @@ function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): Progres
 
 function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {
   const { reads, latest } = upkeep;
+  const database = useLoadedDatabase();
 
   return useCallback(
     async (id: number, whenGone: (survivor: number | null) => void): Promise<number | null> => {
-      await removeItem(id);
+      await removeItem(id, database);
 
       const survivor = survivorOf(latest.current, id);
 
@@ -124,7 +129,7 @@ function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {
 
       return survivor;
     },
-    [latest, reads, setList],
+    [database, latest, reads, setList],
   );
 }
 

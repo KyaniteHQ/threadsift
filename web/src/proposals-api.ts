@@ -27,7 +27,9 @@ export type Answer = Exclude<Acceptance, typeof RESTORING_CODE>;
 
 const answered = (answer: Answer) => ({ kind: "answer", answer }) as const;
 
-export type Accepted = ReturnType<typeof answered> | Restoring;
+const LIBRARY_CHANGED = { kind: "library-changed" } as const;
+
+export type Accepted = ReturnType<typeof answered> | typeof LIBRARY_CHANGED | Restoring;
 
 export function fetchProposals(cursor: string | null, signal: AbortSignal): Promise<ProposalPage> {
   return parsedFrom("GET", withCursor("/api/proposals", cursor), ProposalPageSchema, { signal });
@@ -37,26 +39,36 @@ export function fetchProposalState(id: number): Promise<ProposalState | "gone"> 
   return parsedOrGone(`/api/proposals/${String(id)}`, ProposalStateSchema, ({ state }) => state);
 }
 
-export async function sendReject(id: number): Promise<"rejected" | "unknown"> {
+export async function sendReject(
+  id: number,
+  database: string,
+): Promise<"rejected" | "library-changed" | "unknown"> {
   try {
     const response = await call(
       post(DATABASE_WRITE_DEADLINE_MS),
       `/api/proposals/${String(id)}/reject`,
+      { database },
     );
 
-    return response.ok ? "rejected" : "unknown";
+    if (response.ok) return "rejected";
+
+    return response.status === 412 ? "library-changed" : "unknown";
   } catch {
     return "unknown";
   }
 }
 
-export async function sendAccept(id: number): Promise<Accepted> {
+export async function sendAccept(id: number, database: string): Promise<Accepted> {
   try {
     const response = await unlessRestoring(
-      await call(post(DATABASE_WRITE_DEADLINE_MS), `/api/proposals/${String(id)}/accept`),
+      await call(post(DATABASE_WRITE_DEADLINE_MS), `/api/proposals/${String(id)}/accept`, {
+        database,
+      }),
     );
 
     if (isRestoring(response)) return response;
+
+    if (response.status === 412) return LIBRARY_CHANGED;
 
     const body: unknown = await response.json().catch(() => null);
 

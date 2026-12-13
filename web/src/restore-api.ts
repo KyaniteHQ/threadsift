@@ -21,7 +21,7 @@ const ENDPOINT = "/api/restore";
 
 export type Refused = Readonly<{ kind: "refused"; code: RestoreErrorCode }>;
 
-export function fetchRestoreStatus(signal?: AbortSignal) {
+export function fetchRestoreStatus(signal: AbortSignal) {
   return parsedFrom("GET", ENDPOINT, RestoreStatusSchema, { signal });
 }
 

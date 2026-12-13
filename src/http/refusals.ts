@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import type { HTTPResponseError } from "hono/types";
 import type { JSONParsed } from "hono/utils/types";
 
+import { LIBRARY_CHANGED_CODE } from "../core/contract/access-contract.ts";
 import { NOT_FOUND } from "../core/contract/error-wire.ts";
 import { RESTORING_REFUSAL } from "../core/contract/restore-contract.ts";
 import { logFailure } from "../core/kernel/failure-log.ts";
@@ -13,12 +14,22 @@ export const INTERNAL_ERROR = "Internal error";
 
 const METHOD_NOT_ALLOWED = "Method not allowed";
 
+const LIBRARY_CHANGED_REFUSAL = {
+  error:
+    "A Restore replaced the library after the caller read it, so the id may name another record now. Read GET /api/session and the record again",
+  code: LIBRARY_CHANGED_CODE,
+} as const;
+
 export function notFound(c: Context) {
   return c.json({ error: NOT_FOUND }, 404);
 }
 
 export function restoring(c: Context) {
   return c.json(RESTORING_REFUSAL, 503);
+}
+
+export function libraryChanged(c: Context) {
+  return c.json(LIBRARY_CHANGED_REFUSAL, 412);
 }
 
 export function notAllowed(c: Context, methods: ReadonlyArray<string>) {

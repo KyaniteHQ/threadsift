@@ -5,16 +5,28 @@ import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts"
 import { RESTORE_CHECK_BYTES, restoreAnswerSchema } from "../src/core/contract/restore-contract.ts";
 import {
   EXPORT_LIBRARY,
+  MARKED_PASSAGE,
   NOTE_BODY,
   exportedZip,
   firstLongText,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { paste, saveProvider } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { databaseNameOf, resumedReplaced } from "./session-fixtures.ts";
+import {
+  LIBRARY_CHANGED,
+  answersFromLibrary,
+  databaseNameOf,
+  deletedWithToken,
+  highlightOf,
+  identityChangesBySeededRestore,
+  proposedMerges,
+  resumedReplaced,
+  rowsWritesTouch,
+  sentFromLibrary,
+} from "./session-fixtures.ts";
 import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -33,6 +45,7 @@ describe("a Restore of an Export that took several slices brings the library bac
   let zip: Uint8Array;
   let entries: Entries;
   let topId: number;
+  let merges: ReturnType<typeof proposedMerges>;
 
   before(async () => {
     source = await Instance.start();
@@ -41,6 +54,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     topId = Math.max(...library.ids);
     assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
     assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
+    merges = proposedMerges(source);
     zip = await exportedZip(source);
     entries = await entriesOf(zip);
   });
@@ -84,7 +98,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     let databaseBefore: string;
 
     before(async () => {
-      target = await Instance.start();
+      target = await Instance.start({ secretKey: SECRET_KEY });
       await target.setUp();
       databaseBefore = await databaseNameOf(target);
       assert.equal(
@@ -169,9 +183,60 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal(fromTarget, fromSource);
     });
 
-    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item", async (t) => {
+    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew before the end only where a Restore inserts a record, not for the seeded ones or the Reddit setting that the end writes", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
       await resumedReplaced(t, zip);
+
+      const otherId = library.textedIds.find((id) => id !== library.highlightedId);
+
+      assert.ok(otherId !== undefined);
+      const linkOnly = library.ids.find((id) => !library.textedIds.includes(id));
+
+      assert.ok(linkOnly !== undefined);
+      target.database.exec("update items set reason = 'network' where id = ?", linkOnly);
+
+      const overview = ["POST", "/api/topics/Databases/overview", null] as const;
+      const unprovided = await sentFromLibrary(target, databaseBefore, overview);
+
+      await saveProvider(target);
+      target.database.exec("update items set digest_failure = 'gave-up' where id = ?", otherId);
+
+      const kept = await target.detail(library.highlightedId);
+      const other = await target.detail(otherId);
+      const [highlight] = kept.highlights.items;
+
+      assert.ok(highlight !== undefined);
+      const counted = rowsWritesTouch(target);
+      const typed = { body: "Typed in a tab that read the library before.", revision: 1 };
+      const writes = [
+        ["PUT", `/api/items/${String(kept.id)}/note`, typed],
+        ["POST", `/api/items/${String(otherId)}/highlights`, highlightOf(other, MARKED_PASSAGE)],
+        ["DELETE", `/api/items/${String(kept.id)}/highlights/${String(highlight.id)}`, null],
+        ["POST", `/api/items/${String(otherId)}/digest`, null],
+        ["POST", `/api/items/${String(linkOnly)}/digest`, null],
+        ["POST", "/api/items/999999/digest", null],
+        overview,
+        ["POST", "/api/topics/a-topic-the-restore-left-out/overview", null],
+        ["POST", `/api/proposals/${String(merges.accepted)}/accept`, null],
+        ["POST", `/api/proposals/${String(merges.rejected)}/reject`, null],
+        ["DELETE", `/api/items/${String(kept.id)}`, null],
+      ] as const;
+      const answers = [
+        ["a Topic overview before a Provider is saved", unprovided],
+        ...(await answersFromLibrary(target, databaseBefore, writes)),
+      ];
+
+      assert.deepEqual(
+        answers,
+        answers.map(([path]) => [path, LIBRARY_CHANGED]),
+      );
+      assert.equal(kept.note.body, NOTE_BODY);
+      assert.deepEqual(await target.detail(kept.id), kept);
+      assert.deepEqual(await target.detail(otherId), other);
+      assert.deepEqual(rowsWritesTouch(target), counted);
+      assert.equal(await deletedWithToken(target, linkOnly), 204);
+      assert.equal((await restoreStatus(target)).database, await databaseNameOf(target));
+      assert.deepEqual(await identityChangesBySeededRestore(), [1, 1]);
     });
 
     it("refuses a Cancel once the library holds the restored Items, and a Resume of a Restore that did not give up", async () => {

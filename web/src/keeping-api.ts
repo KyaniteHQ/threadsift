@@ -22,11 +22,12 @@ type KeepResult =
 export async function keepHighlight(
   id: number,
   request: Readonly<CreateHighlightRequest>,
+  database: string,
 ): Promise<KeepResult> {
   const response = await callUnlessRestoring(
     post(DATABASE_WRITE_DEADLINE_MS),
     `/api/items/${id}/highlights`,
-    { json: request, tolerates: [400, 404, 409] },
+    { json: request, tolerates: [400, 404, 409], database },
   );
 
   if (isRestoring(response)) return RESTORING;
@@ -45,28 +46,37 @@ export async function keepHighlight(
   };
 }
 
-export async function dropHighlight(id: number, highlightId: number): Promise<void> {
+export async function dropHighlight(
+  id: number,
+  highlightId: number,
+  database: string,
+): Promise<void> {
   await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/items/${id}/highlights/${highlightId}`, {
     tolerates: [404],
+    database,
   });
 }
 
 export type NoteSaveResult =
   | { readonly kind: "saved"; readonly note: NoteView }
   | { readonly kind: "newer"; readonly note: NoteView }
+  | { readonly kind: "library-changed" }
   | Restoring;
 
 export async function putNote(
   id: number,
   request: Readonly<SaveNoteRequest>,
+  database: string,
 ): Promise<NoteSaveResult> {
   const response = await callUnlessRestoring(
     put(DATABASE_WRITE_DEADLINE_MS),
     `/api/items/${id}/note`,
-    { json: request, tolerates: [409] },
+    { json: request, tolerates: [409, 412], database },
   );
 
   if (isRestoring(response)) return RESTORING;
+
+  if (response.status === 412) return { kind: "library-changed" };
 
   return response.status === 409
     ? { kind: "newer", note: (await parsedBody(response, NoteConflictSchema)).note }

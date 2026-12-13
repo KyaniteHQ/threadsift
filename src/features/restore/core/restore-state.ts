@@ -1,4 +1,4 @@
-import { and, eq, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, lt, notInArray, sql } from "drizzle-orm";
 
 import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
 import {
@@ -30,7 +30,13 @@ import {
   holding,
   undoFailed,
 } from "../../../core/kernel/restore-hold.ts";
-import { restoreRuns, scheduledRuns } from "../../../core/kernel/schema.ts";
+import {
+  RENAMED_TALLY,
+  UninitializedDatabase,
+  databaseIdentity,
+  restoreRuns,
+  scheduledRuns,
+} from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { SWEEP_TASK } from "../../../core/kernel/sweep-claim.ts";
 
@@ -103,6 +109,7 @@ function countsOf(run: Readonly<RestoreRow>) {
     [RESTORED_FILES]: files = 0,
     [missingTopicTally("items")]: items = 0,
     [missingTopicTally("log_entries")]: logEntries = 0,
+    [RENAMED_TALLY]: _renamed,
     ...restored
   } = CountsSchema.parse(JSON.parse(run.restored));
 
@@ -135,16 +142,34 @@ function countsOf(run: Readonly<RestoreRow>) {
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;
 
+type LibraryState = Readonly<{ libraryEmpty: boolean; database: string }>;
+
+async function newestWithLibrary(
+  db: Database,
+): Promise<readonly [run: RestoreRow | null, library: LibraryState]> {
+  const [[found], [run]] = await db.batch([
+    db
+      .select({ empty: sql<number>`${EMPTY_LIBRARY}`, database: databaseIdentity.value })
+      .from(databaseIdentity)
+      .where(eq(databaseIdentity.id, 1)),
+    db.select().from(restoreRuns).orderBy(desc(restoreRuns.id)).limit(1),
+  ]);
+
+  if (found === undefined) throw new UninitializedDatabase("database_identity");
+
+  return [run ?? null, { libraryEmpty: found.empty === 1, database: found.database }];
+}
+
 async function uploadingStatus(
   { files }: Pick<StatusPorts, "files">,
   run: Readonly<RestoreRow>,
-  libraryEmpty: boolean,
+  library: LibraryState,
 ): Promise<RestoreStatus> {
   const { id } = run;
 
   return {
     state: "uploading",
-    libraryEmpty,
+    ...library,
     id,
     bytes: run.bytes,
     parts: run.parts,
@@ -156,7 +181,7 @@ async function uploadingStatus(
 async function failedStatus(
   ports: Pick<StatusPorts, "db" | "files">,
   run: Readonly<RestoreRow>,
-  libraryEmpty: boolean,
+  library: LibraryState,
 ): Promise<RestoreStatus> {
   const { id } = run;
 
@@ -164,7 +189,7 @@ async function failedStatus(
 
   return {
     state: "failed",
-    libraryEmpty,
+    ...library,
     id,
     failure: run.failure,
     holdsLibrary: holding(run),
@@ -197,18 +222,17 @@ export async function fileWait(db: Database, id: number) {
 }
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
-  const libraryEmpty = await libraryIsEmpty(ports.db);
-  const run = await rowWithHighestId(ports.db, restoreRuns);
+  const [run, library] = await newestWithLibrary(ports.db);
 
-  if (run === null) return { state: "none", libraryEmpty };
+  if (run === null) return { state: "none", ...library };
 
   const { id } = run;
 
   switch (run.state) {
     case "uploading":
-      return uploadingStatus(ports, run, libraryEmpty);
+      return uploadingStatus(ports, run, library);
     case "running": {
-      if (cancelling(run)) return { state: "cancelling", libraryEmpty, id };
+      if (cancelling(run)) return { state: "cancelling", ...library, id };
 
       const phase = CopyPhaseSchema.parse(run.phase);
 
@@ -216,7 +240,7 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
 
       const { counts } = countsOf(run);
 
-      return { state: "running", libraryEmpty, id, phase, fileWait: wait, ...counts };
+      return { state: "running", ...library, id, phase, fileWait: wait, ...counts };
     }
 
     case "done": {
@@ -228,7 +252,7 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
 
       return {
         state: "done",
-        libraryEmpty,
+        ...library,
         id,
         finishedAt: run.finishedAt,
         ...counts,
@@ -237,10 +261,10 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
     }
 
     case "failed":
-      return failedStatus(ports, run, libraryEmpty);
+      return failedStatus(ports, run, library);
 
     case "cancelled":
-      return { state: "cancelled", libraryEmpty, id };
+      return { state: "cancelled", ...library, id };
 
     default:
       return run.state satisfies never;
