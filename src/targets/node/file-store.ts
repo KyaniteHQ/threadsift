@@ -140,16 +140,22 @@ class FileFolder {
 
   private async keysFrom(
     root: StoreRoot,
-    [first, ...rest]: ReadonlyArray<string>,
+    ownerIds: ReadonlyArray<string>,
     cursor: string | null,
     limit: number,
   ): Promise<Array<string>> {
-    if (first === undefined || limit < 1) return [];
+    const keys: Array<string> = [];
 
-    const found = (await this.keysIn(root, first)).filter((key) => cursor === null || key > cursor);
-    const later = await this.keysFrom(root, rest, cursor, limit - found.length);
+    for (const ownerId of ownerIds) {
+      if (keys.length >= limit) break;
 
-    return [...found, ...later].slice(0, limit);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- The folders are read in order, and the read stops once the page is full.
+      for (const key of await this.keysIn(root, ownerId)) {
+        if (cursor === null || key > cursor) keys.push(key);
+      }
+    }
+
+    return keys.slice(0, limit);
   }
 
   async keysAfter(

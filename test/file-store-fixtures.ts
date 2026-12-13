@@ -48,6 +48,9 @@ export async function movedToFile(instance: Instance, id: number, text: string):
   await db.batch([db.update(items).set(columns).where(at), ...fetchedPartWrites(db, at, text)]);
 }
 
+export const storedItemKeys = (instance: Instance): Promise<ReadonlyArray<string>> =>
+  listedKeys(instance.core.files, "items/");
+
 export const exportKeys = (instance: Instance, id: number): Promise<ReadonlyArray<string>> =>
   listedKeys(instance.core.files, exportFilesPrefix(id));
 
