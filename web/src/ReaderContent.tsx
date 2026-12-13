@@ -112,7 +112,7 @@ export function ReaderContent({
           onHeadings={side.report}
         />
       </XAttributionScope>
-      <ReaderSideContent item={item} detail={detail} side={side} ids={ids} />
+      <ReaderSideContent {...{ item, detail, side, ids }} noteSaved={actions.noteSaved} />
     </HighlightsProvider>
   );
 }

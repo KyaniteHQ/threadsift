@@ -13,7 +13,7 @@ function useSend(
   itemId: number,
   draft: string,
   dispatch: Dispatch<NoteAction>,
-  field: RefObject<HTMLTextAreaElement | null>,
+  { field, saved }: Readonly<NoteHooks>,
 ) {
   const sending = useRef(false);
 
@@ -29,9 +29,12 @@ function useSend(
       sending.current = false;
       dispatch({ kind: "answer", answer, body: draft });
 
-      if (resolving && answer?.kind === "saved") field.current?.focus();
+      if (answer?.kind !== "saved") return;
+
+      saved();
+      if (resolving) field.current?.focus();
     },
-    [itemId, draft, dispatch, field],
+    [itemId, draft, dispatch, field, saved],
   );
 }
 
@@ -70,19 +73,32 @@ function useKeptDraft(
   }, [database, itemId, dirty, draft, revision, oldEntryRef]);
 }
 
-export function useNote(
-  itemId: number,
-  initial: Readonly<NoteView>,
-  field: RefObject<HTMLTextAreaElement | null>,
-) {
+interface NoteHooks {
+  readonly field: RefObject<HTMLTextAreaElement | null>;
+  readonly saved: () => void;
+}
+
+function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>): void {
+  const [seen, setSeen] = useState(read);
+
+  if (seen !== read) {
+    setSeen(read);
+    dispatch({ kind: "read", note: read });
+  }
+}
+
+export function useNote(itemId: number, read: Readonly<NoteView>, hooks: Readonly<NoteHooks>) {
+  const { field } = hooks;
   const database = useDatabase();
   const [recovery] = useState(() => recoverDraft(database, itemId));
   const oldEntryRef = useRef(recovery.oldEntry);
-  const [state, dispatch] = useReducer(noteReducer, initial, (saved) =>
+  const [state, dispatch] = useReducer(noteReducer, read, (saved) =>
     noteStart(saved, recovery.draft),
   );
 
-  const send = useSend(itemId, state.draft, dispatch, field);
+  useAdoptRead(read, dispatch);
+
+  const send = useSend(itemId, state.draft, dispatch, hooks);
   const shown = view(state);
   const { saved, newer } = state;
   useKeptDraft(itemId, state, shown.dirty || shown.pending, oldEntryRef);

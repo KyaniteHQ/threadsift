@@ -97,6 +97,7 @@ describe("the served OpenAPI document", () => {
       "/api/items",
       "/api/items/{id}",
       "/api/items/{id}/status",
+      "/api/items/{id}/related-pick",
       "/api/highlights",
       "/api/log",
       "/api/proposals",

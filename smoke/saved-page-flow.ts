@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
+import { NOTE_SAVE } from "../web/src/reader-text.ts";
 import {
   ADD_LABEL,
   CARD_TITLES,
@@ -13,6 +15,35 @@ import { ownUrls, savedItem } from "./saved-item.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
 
 const NO_MATCH = "no item holds this text";
+
+const NOTE_WORD = "quillwort";
+
+async function noteLeavesSearch(page: Page, title: Locator): Promise<void> {
+  const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
+  const rows = page.locator("article.it");
+  const saved = async (text: string): Promise<void> => {
+    const answered = page.waitForResponse(
+      (answer) => answer.request().method() === "PUT" && answer.url().endsWith("/note"),
+    );
+
+    await note.fill(text);
+    await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
+    expect((await answered).status()).toBe(200);
+  };
+  const searched = page.waitForResponse(
+    (answer) => new URL(answer.url()).searchParams.get("q") === NOTE_WORD,
+  );
+
+  await saved(`Read the ${NOTE_WORD} first.`);
+  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NOTE_WORD);
+  await searched;
+  await expect(rows).toHaveCount(1);
+  await expect(title).toBeVisible();
+  await saved("Read the page first.");
+  await expect(rows).toHaveCount(0);
+  await page.getByRole("button", { name: CLEAR_SEARCH }).click();
+  await expect(title).toBeVisible();
+}
 
 export interface SavedPage {
   readonly link: string;
@@ -62,6 +93,7 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await clear.click();
   await expect(title).toBeVisible();
   await expect(page).toHaveURL(address);
+  await noteLeavesSearch(page, title);
 
   await atPhoneWidth(page, async () => {
     const pending = heldGet();

@@ -171,9 +171,12 @@ export async function retryStaleReader(page: Page): Promise<void> {
 
   await expect(retry).toBeVisible();
 
+  const reread = page.waitForRequest((request) => detail(new URL(request.url())));
+
   await page.evaluate(() => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  await reread;
   await expect(retry).toBeVisible();
 
   const before = reads.length;
@@ -218,7 +221,7 @@ export async function readerScenario(page: Page): Promise<void> {
     retryStaleReader(page));
   await test.step("save a page through the API and read its text in the Reader", () =>
     readSavedPage(page, ARTICLE));
-  await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, and clearing the search brings the same Item back at the same address", () =>
+  await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, clearing the search brings the same Item back at the same address, and a Note saved without the searched word takes its Item out of the results", () =>
     noReaderWithoutMatches(page, ARTICLE));
   await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion cross-fades in place", () =>
     readerMotion(page));

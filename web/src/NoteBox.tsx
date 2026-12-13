@@ -180,11 +180,15 @@ function useNoteField(
   return { change, press };
 }
 
-export function NoteBox({ itemId, initial }: Readonly<{ itemId: number; initial: NoteView }>) {
+export function NoteBox({
+  itemId,
+  read,
+  saved,
+}: Readonly<{ itemId: number; read: NoteView; saved: () => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
   const heading = useId();
   const keys = useId();
-  const note = useNote(itemId, initial, field);
+  const note = useNote(itemId, read, { field, saved });
   const offered = note.dirty && !note.pending;
   const { change, press } = useNoteField(field, note);
   const saveFromButton = useSaveButton(note, offered, field);

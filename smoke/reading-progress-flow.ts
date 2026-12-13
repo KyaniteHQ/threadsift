@@ -11,6 +11,8 @@ export const NEVER_OPENED = {
 
 const SessionSchema = z.object({ database: z.string() });
 
+const RevisionSchema = z.object({ revision: z.number() });
+
 const SHEET_SLOT = "dialog.sheet .reader-slot";
 
 function rowOf(page: Page, id: number): Locator {
@@ -114,6 +116,48 @@ export async function checkReopenWithoutScrolling(
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the value another browser stored").toBe(otherBrowser);
   expect(writes(), "no write for an Item opened and closed without a scroll").toEqual([]);
+}
+
+const LATER_COPY = "A later copy of this page replaced the text while it was open.";
+
+export async function checkTextReplaced(
+  page: Page,
+  card: Locator,
+  id: number,
+  saved: Readonly<{ url: string; page: { title: string; markdown: string } }>,
+): Promise<void> {
+  const slot = await restoredSheet(page, card);
+  const stored = await storedProgress(page, id);
+
+  await slot.hover();
+  await page.mouse.wheel(0, -200);
+  await expect.poll(() => storedProgress(page, id)).not.toBe(stored);
+
+  const writes = watchedWrites(page);
+  const replaced = await page.request.post("/api/items", {
+    data: {
+      url: saved.url,
+      page: { markdown: `${LATER_COPY}\n\n${saved.page.markdown}`, title: saved.page.title },
+    },
+    headers: { origin: new URL(page.url()).origin },
+  });
+
+  expect(replaced.ok(), "the Paste that replaces the text").toBe(true);
+  await expect.poll(() => storedProgress(page, id)).toBeNull();
+  const { highlights } = await itemDetail(page.request, id);
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(slot.locator(".rd-orig .md")).toContainText(LATER_COPY);
+  await page.keyboard.press("Escape");
+  await expect(slot).toHaveCount(0);
+  expect(await storedProgress(page, id), "the progress the replacement cleared").toBeNull();
+  expect(
+    writes().filter(
+      (body) => RevisionSchema.parse(JSON.parse(body)).revision === highlights.revisions.post,
+    ),
+    "no write names the replaced text",
+  ).toEqual([]);
 }
 
 export async function checkCloseRightAfterScrolling(

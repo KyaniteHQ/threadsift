@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
-import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { fetchItems, fetchItemsAfter } from "./api.ts";
 import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
+import { endCursor, loaded } from "./list-answers.ts";
+import type { Answer } from "./list-answers.ts";
 import { useMore } from "./list-more.ts";
-import { precedes, reaches } from "./list-paging.ts";
-import { failedList, loaded, readFor } from "./list-state.ts";
+import { failedList } from "./list-state.ts";
 import type { ListState, SetList, Wiring } from "./list-state.ts";
-import { readThrough } from "./read-through.ts";
 import { useTicket } from "./use-ticket.ts";
 import type { Ticket } from "./use-ticket.ts";
 
@@ -22,46 +20,20 @@ export interface Reads {
 
 interface Refresh {
   readonly signal: AbortSignal;
-  readonly latest: Readonly<RefObject<ListState>>;
   invalidated: boolean;
-}
-
-function edgeOf(list: Readonly<ListState>, asked: string): ListItem | undefined {
-  return readFor(list, asked) ? list.items.at(-1) : undefined;
 }
 
 async function readItems(
   filters: Readonly<ListQuery>,
-  asked: string,
-  refresh: Readonly<Refresh>,
-): Promise<ItemList | null> {
-  const { signal, latest } = refresh;
-  const first = await fetchItems(filters, signal);
-  const covers = (page: Readonly<ItemPage>) =>
-    signal.aborted ||
-    refresh.invalidated ||
-    reaches(
-      (left, right) => precedes(filters.sort, left, right),
-      page,
-      edgeOf(latest.current, asked),
-    );
-  if (first.next === null || covers(first)) return first;
+  latest: Readonly<RefObject<ListState>>,
+  signal: AbortSignal,
+): Promise<Answer> {
+  const first = { ...(await fetchItems(filters, signal)), filters };
+  const after = endCursor(latest.current, first);
 
-  const rows = new Map(first.items.map((item) => [item.id, item]));
-  const last = await readThrough<ItemPage, ItemPage>(first, {
-    read: (cursor) => fetchItemsAfter(filters, cursor, signal),
-    covers,
-    joined: (_, page) => {
-      for (const item of page.items) {
-        rows.delete(item.id);
-        rows.set(item.id, item);
-      }
-      return page;
-    },
-  });
-
-  if (last === null) return null;
-  return { ...first, items: [...rows.values()], next: last.next };
+  return after === null
+    ? { ...first, tail: null }
+    : { ...first, tail: { after, page: await fetchItemsAfter(filters, after, signal) } };
 }
 
 function useListRead(
@@ -74,10 +46,10 @@ function useListRead(
     const asked = queryOf(filters);
     let active: Refresh | null = null;
     const read = async (): Promise<void> => {
-      const refresh: Refresh = { signal: ticket.take(), latest, invalidated: false };
+      const refresh: Refresh = { signal: ticket.take(), invalidated: false };
       active = refresh;
       const before = latest.current.known;
-      const answer = await readItems(filters, asked, refresh).catch(() => null);
+      const answer = await readItems(filters, latest, refresh.signal).catch(() => null);
 
       if (refresh.signal.aborted) return;
       active = null;
@@ -86,7 +58,7 @@ function useListRead(
       } else if (answer === null) {
         setList((current) => failedList(current, asked));
       } else {
-        setList((current) => loaded(current, { ...answer, filters }, before));
+        setList((current) => loaded(current, answer, before));
       }
     };
 

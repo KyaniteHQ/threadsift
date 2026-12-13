@@ -152,20 +152,18 @@ function watchVisit(
 
 function progressSink(
   itemId: number,
+  revision: number,
   measured: Readonly<{ current: Readonly<Measuring> }>,
 ): ProgressSink {
-  let reachedAt: Readonly<{ database: string; revision: number }> | null = null;
+  let reachedAt: string | null = null;
   let owed = false;
 
   const via =
     (act: "keep" | "flush"): Measured =>
     (percent) => {
-      const { progress, database, revision } = measured.current;
-
-      if (revision === null) return;
-
+      const { progress, database } = measured.current;
       const request = { percent, database, revision };
-      const finished = reachedAt?.database === database && reachedAt.revision === revision;
+      const finished = reachedAt === database;
 
       progress[act](itemId, finished ? { ...request, readToEnd: true } : request);
       if (finished) owed = false;
@@ -176,10 +174,8 @@ function progressSink(
     flush: via("flush"),
     pending: () => measured.current.progress.pending(itemId),
     reached: () => {
-      const { database, revision } = measured.current;
-
-      reachedAt = revision === null ? null : { database, revision };
-      owed = revision !== null;
+      reachedAt = measured.current.database;
+      owed = true;
     },
     owes: () => owed,
   };
@@ -196,7 +192,6 @@ function holdsText({
 interface Measuring {
   readonly progress: ProgressSender;
   readonly database: string;
-  readonly revision: number | null;
 }
 
 export function useReadingPlace(
@@ -207,17 +202,19 @@ export function useReadingPlace(
 ): void {
   const { pending } = useArrivals();
   const database = useDatabase();
-  const ready = shown.status === "ready";
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
   const readable = shown.status === "ready" && holdsText(shown.detail);
-  const measured = useLatest<Measuring>({ progress, database, revision });
-  const sink = useMemo(() => progressSink(itemId, measured), [itemId, measured]);
+  const measured = useLatest<Measuring>({ progress, database });
+  const sink = useMemo(
+    () => (revision === null ? null : progressSink(itemId, revision, measured)),
+    [itemId, revision, measured],
+  );
 
   useLayoutEffect(() => {
     const element = slot.current;
 
-    return ready && element !== null
+    return sink !== null && element !== null
       ? watchVisit(element, { database, itemId }, pending(), sink, readable)
       : undefined;
-  }, [slot, database, itemId, ready, readable, pending, sink]);
+  }, [slot, database, itemId, readable, pending, sink]);
 }

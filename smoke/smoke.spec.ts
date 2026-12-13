@@ -4,6 +4,7 @@ import { gridRows } from "./grid-rows.ts";
 import { libraryScenario } from "./library-steps.ts";
 import { storeOwnerKey, startScenario, test } from "./owner-session.ts";
 import { readerScenario, refusedWhileRestoreHolds } from "./reader-flows.ts";
+import { readerFreshness } from "./reader-freshness-flow.ts";
 import { pasteXLink } from "./saved-page-flow.ts";
 import { emptyScreenSteps } from "./screen-steps.ts";
 
@@ -32,6 +33,8 @@ test("the Reader opens an X thread with its Kept replies, keeps an earlier copy 
   const expectNoCspViolations = await startScenario(page);
 
   await readerScenario(page);
+  await test.step("the open Reader shows a Related Item picked while it is open, and closes when another tab deletes its Item, both on a list reload and when the page is shown again", () =>
+    readerFreshness(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 

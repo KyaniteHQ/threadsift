@@ -10,7 +10,10 @@ import { detailReads } from "./detail-reads.ts";
 import { highlightsViewOf } from "./highlights.ts";
 import { noteViewOf } from "./notes.ts";
 
-type DetailResults = Awaited<ReturnType<typeof detailReads>>;
+type DetailResults =
+  Awaited<ReturnType<typeof detailReads>> extends readonly [...infer Shared, unknown]
+    ? Shared
+    : never;
 
 function readerDigest(
   id: number,
@@ -84,6 +87,11 @@ export type ItemDetail = NonNullable<Awaited<ReturnType<typeof getItem>>>;
 
 export async function getItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
   const first = await readDetail(ports, id, detailReads);
+  const read = first?.textLost === true ? await readDetail(ports, id, detailReads) : first;
 
-  return first?.textLost === true ? (await readDetail(ports, id, detailReads))?.item : first?.item;
+  if (read === undefined) return read;
+
+  const [openPick] = read.extra;
+
+  return { ...read.item, relatedPending: openPick.length > 0 };
 }
