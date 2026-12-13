@@ -9,10 +9,6 @@ import {
 } from "../src/core/contract/export-contract.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import {
-  RestoreStatusSchema,
-  StartedRestoreSchema,
-} from "../src/core/contract/restore-contract.ts";
-import {
   NOTE_KEEP_MINE,
   NOTE_REPLACED,
   NOTE_SAVE,
@@ -20,7 +16,8 @@ import {
 } from "../web/src/reader-text.ts";
 import { RESTORE_TEXT } from "../web/src/restore-text.ts";
 import { libraryHeader } from "./library-header.ts";
-import { itemDetail, itemStatus, removedItem, runOnDatabase, savedItem } from "./saved-item.ts";
+import { withRestoreTab } from "./restore-run.ts";
+import { itemDetail, itemStatus, removedItem, savedItem } from "./saved-item.ts";
 import { shownText } from "./screen-checks.ts";
 
 const EXPORTED_NOTE = "Kept in the export.";
@@ -30,32 +27,6 @@ const RESTORING_TAB_NOTE = "Saved from the tab that ran the restore, without a r
 const TYPED_NOTE = "Typed in a tab that read the library before the restore.";
 
 const RESTORE_MS = 120_000;
-
-interface RestoreRun {
-  id: number | null;
-  read: Promise<void>;
-}
-
-async function registered(run: RestoreRun, response: Response): Promise<void> {
-  run.id = StartedRestoreSchema.parse(await response.json()).id;
-}
-
-function watchedRestore(other: Page): RestoreRun {
-  const run: RestoreRun = { id: null, read: Promise.resolve() };
-
-  other.on("response", (response) => {
-    const created =
-      response.request().method() === "POST" &&
-      new URL(response.url()).pathname === "/api/restore" &&
-      response.status() === 201;
-
-    if (!created) return;
-
-    run.read = registered(run, response).catch(() => {});
-  });
-
-  return run;
-}
 
 async function exportedZip(page: Page): Promise<Buffer> {
   const headers = { origin: new URL(page.url()).origin };
@@ -123,17 +94,6 @@ async function savedInRestoringTab(other: Page, id: number): Promise<void> {
   );
 }
 
-async function removedRestore(page: Page, id: number): Promise<void> {
-  await expect
-    .poll(
-      async () =>
-        RestoreStatusSchema.parse(await (await page.request.get("/api/restore")).json()).state,
-      { timeout: RESTORE_MS },
-    )
-    .not.toMatch(/^(?:running|cancelling)$/u);
-  await runOnDatabase(`delete from restores where id = ${String(id)}`);
-}
-
 export async function staleTabAfterRestore(page: Page): Promise<void> {
   const id = await savedItem(page.request, {
     url: "https://example.com/guides/open-when-a-restore-ran",
@@ -157,10 +117,7 @@ export async function staleTabAfterRestore(page: Page): Promise<void> {
   await expect(note).toHaveValue(EXPORTED_NOTE);
   expect(await removedItem(page.request, id)).toBe(204);
 
-  const other = await page.context().newPage();
-  const run = watchedRestore(other);
-
-  try {
+  await withRestoreTab(page, async (other) => {
     await restoredInAnotherTab(other, zip);
 
     const refused = await savedNote(page, TYPED_NOTE);
@@ -179,11 +136,7 @@ export async function staleTabAfterRestore(page: Page): Promise<void> {
     await savedInRestoringTab(other, id);
     expect((await itemDetail(page.request, id)).note.body).toBe(RESTORING_TAB_NOTE);
     expect(await removedItem(page.request, id)).toBe(204);
-  } finally {
-    await run.read;
-    await other.close();
-    if (run.id !== null) await removedRestore(page, run.id);
-  }
+  });
 
   await page.goto("/");
 }
