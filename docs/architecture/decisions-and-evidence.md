@@ -386,6 +386,17 @@ On Node, a library of 4,000 Items held 88,000 indexed parts, with 1,000 words of
 
 In a separate in-memory SQLite comparison on the same generated vocabulary, evaluating the 26 prefixes once took 7,493 ms. Matching whole tokens took 1 ms. The generated words were all at least three letters long, so no Item matched. Ignoring the one-letter terms took less than 1 ms and returned every Item. Whole-token matching keeps standalone letters searchable. These timings describe the local Node and SQLite runs. Deployed Worker cost remains unmeasured.
 
+## Reloading the library list
+
+A reload of the library list reads from the first page through the loaded edge, one request per page, one after another, so its cost grows with how far the owner scrolled.
+
+On 2026-12-13 a scratch Playwright spec, kept outside the repository, measured one reload in Chromium on the Node target. The command was `THREADSIFT_TARGET=node pnpm exec playwright test -g "one refresh of a deep list"`, with a config that extends `playwright.config.ts` and runs that spec. The spec saved 220 Items, scrolled the List until 200 rows (4 pages of `PAGE_SIZE`) were loaded, dispatched a `visibilitychange` event to start a reload, and counted the browser's `GET /api/items` requests. That run made 4: the first page and 3 cursor pages. On the Instance, in the default order with no search, each request makes one D1 call: the first page's call is a batch of the page query and the filter counts, and each cursor page's call is one page query.
+
+The owner keeps this reload because it picks up changes to the deeper loaded rows and fills the range through the loaded edge. An Item whose posted date changes between two page reads can still be missed until the next reload ([Web app](web-app.md#pages-and-the-cursor)). Two cheaper reloads were weighed:
+
+- A bounded refresh reads the first page again and keeps the deeper rows as they are. A build of it left rows that changed elsewhere stale, out of order or missing. A row that another browser deleted, edited out of the search or moved out of the filters stayed below the first page. A status answer that changed a kept row's posted date put the rows out of order. More than one page of new Items between two reloads left a range of rows that scrolling could not reach. It was rejected.
+- A list API that answers the first N rows in one read would make a reload one request. The list contract would need a new parameter and a cap on the database work of one read. It was not taken.
+
 ## Export entry count on Node 26.13.1
 
 On Node 26.13.1 a `while` loop that counts the entries of an Item that fit in an Export slice returned a wrong `next` after the process had run it for many Items, so the Export ended `ready` without the post text file ([Export, backup and restore](export-backup-and-restore.md), Item notes, images and post text). The core tests of two files in one process (`node --test --test-isolation=none test/export-lifecycle.test.ts test/export-slices.test.ts`) showed it on every run. It did not appear with `--no-maglev` or `--no-maglev-loop-peeling`, and it still appeared with `--no-turbofan`, `--no-opt`, `--no-maglev-inlining`, `--no-maglev-truncation` and `--no-maglev-cons-string-elision`. Logging inside the loop hid it.
