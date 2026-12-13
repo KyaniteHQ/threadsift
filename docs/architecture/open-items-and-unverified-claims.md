@@ -148,6 +148,7 @@ Not built:
 
 - The ids of an Author thread's follow-ups for a thread read before `threads.follow_up_ids` existed. They are stored from the next read of the Item on; until then the [daily check](decisions-and-evidence.md#the-daily-check-of-stored-x-posts) cannot report a deleted follow-up of that thread.
 - Copies of a withdrawn post that the Instance cannot reach: an Export the owner already downloaded and the Vault's Git history keep what they held when X removes the post.
+- A bound on the withdrawals that the daily check applies in one invocation. It applies every withdrawal of a downloaded batch in one invocation (`appliedResults`), at 3 D1 calls for each withdrawn Item and 4 for the batch, so about 330 withdrawn Items in one batch pass the 1,000 D1 queries of one Worker invocation ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)), and the invocation can end after some withdrawals and before the check records its result. The per-Item count is measured on the Node target, with 1 to 4 Items in one batch and in the X withdrawal case of `test/x-verify-job.test.ts`. The limit is calculated, not run on deployed D1. A bound on the withdrawals of one invocation, with the counts kept across invocations, would fix it.
 
 ## Ingest pipeline on the Worker
 

@@ -142,7 +142,7 @@ export async function heldWithdrawal<Answer>(
   t: TestContext,
   instance: Instance,
   itemId: number,
-  { during, withdraw }: { during: "batch" | "delete"; withdraw: () => Promise<Answer> },
+  { during, withdraw }: { during: "batch" | "delete" | "listing"; withdraw: () => Promise<Answer> },
 ) {
   const { db, files } = instance.core;
   const keys = filesOf(instance, itemId);
@@ -159,10 +159,12 @@ export async function heldWithdrawal<Answer>(
 
   const batch = db.batch.bind(db);
   const remove = files.delete.bind(files);
+  let holding = false;
   const held = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
     const results = await batch(...args);
 
-    if (during === "batch" && withdrawalCommitted(instance, itemId)) {
+    if (during === "batch" && !holding && withdrawalCommitted(instance, itemId)) {
+      holding = true;
       instance.database.exec(HOLD_LIBRARY);
     }
 
@@ -175,10 +177,23 @@ export async function heldWithdrawal<Answer>(
 
     await pending;
   });
+  const list = files.list.bind(files);
+  let listed = false;
+  const listing = t.mock.method(files, "list", async (...args: Parameters<typeof list>) => {
+    const page = await list(...args);
+
+    if (during === "listing" && !listed && args[0] === exports) {
+      listed = true;
+      instance.database.exec(HOLD_LIBRARY);
+    }
+
+    return page;
+  });
   const answer = await withdraw();
 
   held.mock.restore();
   deleting.mock.restore();
+  listing.mock.restore();
 
   const kept = [
     ...(await files.list(`items/${String(itemId)}/`, null, 10)).keys,

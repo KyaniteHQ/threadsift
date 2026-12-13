@@ -1,11 +1,10 @@
 import { and, eq, isNotNull } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { removedRetiredObjects } from "../../../core/kernel/export-retire.ts";
+import { removedExportObjects, retiredExportRuns } from "../../../core/kernel/export-retire.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
+import { libraryHoldRead, restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 
@@ -15,25 +14,6 @@ class LibraryHeld extends Error {}
 
 async function libraryOpen(db: Database): Promise<void> {
   if (await restoreHoldsLibrary(db)) throw new LibraryHeld("A Restore holds the library");
-}
-
-async function namedKeys(
-  db: Database,
-  text: SQL | undefined,
-  image: SQL | undefined,
-): Promise<ReadonlyArray<string>> {
-  const [texts, images] = await db.batch([
-    db
-      .select({ key: items.postTextKey })
-      .from(items)
-      .where(and(text, isNotNull(items.postTextKey))),
-    db
-      .select({ key: media.fileKey })
-      .from(media)
-      .where(and(image, isNotNull(media.fileKey))),
-  ]);
-
-  return [...texts, ...images].flatMap(({ key }) => (key === null ? [] : [key]));
 }
 
 export function itemFileReads(db: Database, itemId: number) {
@@ -49,6 +29,19 @@ export function itemFileReads(db: Database, itemId: number) {
   ] as const;
 }
 
+function namedReads(db: Database, keys: ReadonlyArray<string>) {
+  return [
+    db
+      .select({ key: items.postTextKey })
+      .from(items)
+      .where(and(among(items.postTextKey, keys), isNotNull(items.postTextKey))),
+    db
+      .select({ key: media.fileKey })
+      .from(media)
+      .where(and(among(media.fileKey, keys), isNotNull(media.fileKey))),
+  ] as const;
+}
+
 export function keysRead(
   ...reads: ReadonlyArray<ReadonlyArray<Readonly<{ key: string | null }>>>
 ): ReadonlyArray<string> {
@@ -60,23 +53,39 @@ export async function deletedFilesQuietly(
   itemId: number,
   keys: ReadonlyArray<string>,
 ): Promise<void> {
+  if (keys.length === 0) return;
+
   const { db, files } = ports;
 
   try {
-    await libraryOpen(db);
+    const [held, texts, images] = await db.batch([
+      libraryHoldRead(db),
+      ...namedReads(db, keys),
+    ] as const);
 
-    if (keys.length > 0) {
-      const named = new Set(
-        await namedKeys(db, among(items.postTextKey, keys), among(media.fileKey, keys)),
-      );
-      const doomed = keys.filter((key) => !named.has(key));
+    if (held.length > 0) return;
 
-      if (doomed.length > 0) await files.delete(doomed);
-    }
+    const named = new Set(keysRead(texts, images));
+    const doomed = keys.filter((key) => !named.has(key));
 
-    await libraryOpen(db);
-    await removedRetiredObjects(ports, () => libraryOpen(db));
+    if (doomed.length > 0) await files.delete(doomed);
   } catch (error) {
-    if (!(error instanceof LibraryHeld)) logFailure("item-files-not-deleted", { itemId }, error);
+    logFailure("item-files-not-deleted", { itemId }, error);
+  }
+}
+
+export async function removedRetiredQuietly(ports: Readonly<FilePorts>): Promise<void> {
+  const { db, files } = ports;
+
+  try {
+    const [held, retired] = await db.batch([libraryHoldRead(db), retiredExportRuns(db)] as const);
+
+    if (held.length > 0) return;
+
+    await removedExportObjects(files, retired, () => libraryOpen(db));
+  } catch (error) {
+    if (!(error instanceof LibraryHeld)) {
+      logFailure("retired-export-objects-not-deleted", {}, error);
+    }
   }
 }

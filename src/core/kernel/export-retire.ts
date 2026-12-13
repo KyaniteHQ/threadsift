@@ -4,8 +4,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { exportFilesPrefix } from "../contract/file-keys.ts";
 import type { Database } from "./database.ts";
 import { removeUnder } from "./file-pages.ts";
+import type { FileStore } from "./file-store.ts";
 import { closeMatchingJobs } from "./job-close.ts";
-import type { JobPorts } from "./job-outcome.ts";
 import { exportRuns, jobs } from "./schema.ts";
 
 export function retiredExports(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
@@ -18,15 +18,18 @@ export function retiredExports(db: Database, now: number): ReadonlyArray<BatchIt
   ];
 }
 
-export async function removedRetiredObjects(
-  { db, files }: Readonly<Pick<JobPorts, "db" | "files">>,
-  beforeDelete?: () => Promise<void>,
-): Promise<void> {
-  const retired = await db
+export function retiredExportRuns(db: Database) {
+  return db
     .select({ id: exportRuns.id })
     .from(exportRuns)
     .where(and(eq(exportRuns.state, "failed"), eq(exportRuns.failure, "x-post-removed")));
+}
 
+export async function removedExportObjects(
+  files: Pick<FileStore, "list" | "delete">,
+  retired: ReadonlyArray<Readonly<{ id: number }>>,
+  beforeDelete: () => Promise<void>,
+): Promise<void> {
   await Promise.all(
     retired.map(({ id }) => removeUnder(files, exportFilesPrefix(id), beforeDelete)),
   );
