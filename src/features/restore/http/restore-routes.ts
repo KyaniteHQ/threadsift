@@ -117,7 +117,7 @@ const startRoute = createRoute({
     202: jsonBody(StartedRestoreSchema.pick({ id: true }), START_DESCRIPTION),
     400: jsonBody(
       RestoreErrorSchema,
-      "`code` is `incomplete-upload`: a part has not arrived, and the restore keeps its parts. Or `too-many-entries`: the zip lists more entries than this install target restores, so the restore is `failed` with `too-many-entries` and its parts are deleted.",
+      "`code` is `incomplete-upload`: a part has not arrived, and the restore keeps its parts. Or `too-many-entries`: the zip lists more entries than this install target restores. The restore ends `failed` with `too-many-entries`, and Start tries to delete its parts. If that delete fails, the restore sweep deletes them later.",
     ),
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
