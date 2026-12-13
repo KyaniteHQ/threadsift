@@ -9,7 +9,7 @@ import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
 import { completeLines, rowsOf } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
-import { recordFiles } from "./restore-records.ts";
+import { firstRecordFile } from "./restore-record-entries.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { insertRows } from "./restore-rows.ts";
@@ -32,7 +32,8 @@ async function firstRecord(
   release: Readonly<Release>,
   name: string,
 ): Promise<Row | null> {
-  const entry = recordFiles(release).find(
+  const entry = firstRecordFile(
+    release,
     ({ table, entry: { size } }) => table === name && size > 0,
   )?.entry;
 

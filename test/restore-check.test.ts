@@ -7,7 +7,7 @@ import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { REPLACED_MANIFESTS, VARIANTS } from "./restore-check-variants.ts";
+import { REFUSED_ZIPS, VARIANTS } from "./restore-check-variants.ts";
 import {
   restoredDone,
   settledRestore,
@@ -84,7 +84,7 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
   });
 
   it("accepts the unmodified zip after every refusal, because a refusal holds no library", async () => {
-    await REPLACED_MANIFESTS.reduce(async (earlier, variant) => {
+    await REFUSED_ZIPS.reduce(async (earlier, variant) => {
       await earlier;
       await expectRefused(await startedRestore(target, variant(entries)), "format");
     }, Promise.resolve());

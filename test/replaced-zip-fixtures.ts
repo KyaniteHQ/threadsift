@@ -34,10 +34,10 @@ const WINNING_CHILDREN = ATTEMPT_TABLES.filter((table) => table !== "ai_tasks");
 export const againPath = (folder: number, table: string): string =>
   `again/${folder === 0 ? "" : `${String(folder)}/`}records/${table}.1.jsonl`;
 
-const rowsOf = (entries: Entries, table: string): ReadonlyArray<Row> =>
+export const rowsOf = (entries: Entries, table: string): ReadonlyArray<Row> =>
   recordLines(entries, table).map((line) => RowSchema.parse(JSON.parse(line)));
 
-const jsonl = (rows: ReadonlyArray<unknown>) =>
+export const jsonl = (rows: ReadonlyArray<unknown>) =>
   TEXT.encode(rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
 
 const chunks = <Held>(

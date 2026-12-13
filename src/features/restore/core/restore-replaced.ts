@@ -11,7 +11,7 @@ import {
 } from "../../export/core/export-format.ts";
 import type { Replaced } from "../../export/core/export-format.ts";
 import { entryBytes } from "../../export/core/zip-read.ts";
-import type { ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
+import type { ZipSource } from "../../export/core/zip-read.ts";
 import { parsedJsonBytes } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
@@ -132,14 +132,13 @@ function pageReader(
   source: Readonly<ZipSource>,
   directory: Readonly<Release["directory"]>,
 ): PageRead {
-  let named: ReadonlyMap<string, ZipEntry> | null = null;
   let loads = 0;
 
   return (path) => {
     if (loads >= REPLACED_PAGES_PER_UNIT) throw new PagesSpent();
 
-    named ??= new Map(directory.entries.map((entry) => [entry.name, entry]));
-    const entry = named.get(`${directory.root}/${path}`);
+    const name = `${directory.root}/${path}`;
+    const entry = directory.entries.find((held) => held.name === name);
 
     if (entry === undefined || entry.size > REPLACED_PAGE_BYTES) throw refusedPage("page size");
 

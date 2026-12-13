@@ -8,7 +8,6 @@ import {
   RESTORE_LINE_BYTES,
 } from "../../../core/contract/restore-contract.ts";
 import { crc32 } from "../../export/core/crc32.ts";
-import { recordTableOf, replacedRecordFiles } from "../../export/core/export-format.ts";
 import type { Manifest, Replaced } from "../../export/core/export-format.ts";
 import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../export/core/zip-read.ts";
@@ -16,6 +15,7 @@ import { isAbsent } from "./restore-cells.ts";
 import type { ReplacedCheck, Stream } from "./restore-check-replaced.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
+import type { RecordLayout } from "./restore-record-entries.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
@@ -26,7 +26,7 @@ export interface Env {
   readonly directory: Readonly<ZipDirectory>;
   readonly manifest: Readonly<Manifest>;
   readonly check: ReplacedCheck | null;
-  readonly streams: Readonly<ReadonlyMap<string, Stream>>;
+  readonly layout: RecordLayout;
 }
 
 interface Scanned {
@@ -34,26 +34,11 @@ interface Scanned {
   readonly stream: Stream;
 }
 
-export function againStreams(
-  directory: Readonly<ZipDirectory>,
-  manifest: Readonly<Manifest>,
-): Readonly<ReadonlyMap<string, Stream>> {
-  return new Map(
-    manifest.format === 1
-      ? []
-      : replacedRecordFiles(manifest.replaced).map(({ folder, table, path }) => [
-          `${directory.root}/${path}`,
-          { folder, table },
-        ]),
-  );
-}
+function scannedOf(env: Readonly<Env>, entry: Readonly<ZipEntry>): Scanned | undefined {
+  const stream = env.layout(entry);
+  const spec = stream === null ? undefined : tableSpec(stream.table);
 
-function scannedOf(env: Readonly<Env>, { name }: Readonly<ZipEntry>): Scanned | undefined {
-  const table = recordTableOf(env.directory, name);
-  const stream = table === null ? env.streams.get(name) : { table, folder: null };
-  const spec = stream === undefined ? undefined : tableSpec(stream.table);
-
-  return spec === undefined || stream === undefined ? undefined : { spec, stream };
+  return spec === undefined || stream === null ? undefined : { spec, stream };
 }
 
 function openWorkOf(row: Readonly<Row>): number {

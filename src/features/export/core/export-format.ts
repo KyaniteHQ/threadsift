@@ -123,22 +123,6 @@ export function recordPath(table: string, number: number): string {
   return `${RECORD_FOLDER}${table}.${String(number)}.jsonl`;
 }
 
-export function againRecordPath(folder: number, table: string, number: number): string {
-  const attempt = folder === 0 ? "" : `${String(folder)}/`;
-
-  return `${AGAIN_FOLDER}${attempt}${recordPath(table, number)}`;
-}
-
-export function replacedRecordFiles(replaced: Readonly<Replaced>) {
-  return replaced.records.flatMap(({ folder, table, files }) =>
-    Array.from({ length: files }, (_, at) => ({
-      folder,
-      table,
-      path: againRecordPath(folder, table, at + 1),
-    })),
-  );
-}
-
 export function againIndexPath(number: number): string {
   return `${AGAIN_FOLDER}index.${String(number)}.json`;
 }
@@ -162,23 +146,50 @@ export function replacedFileCount({ records, index, tasks }: Readonly<Replaced>)
   return records.reduce((count, { files }) => count + files, index.length + tasks.length);
 }
 
-export function namesReplacedFile(
-  { records, index, tasks }: Readonly<Replaced>,
+export interface NumberedRecordFile {
+  readonly table: string;
+  readonly folder: number | null;
+  readonly number: number;
+}
+
+export function replacedRecordOf(
+  { records }: Readonly<Replaced>,
   key: string,
-): boolean {
+): NumberedRecordFile | null {
+  const groups = REPLACED_FILE.exec(key)?.groups;
+  const folder = Number(groups?.["folder"] ?? 0);
+  const number = Number(groups?.["file"]);
+  const table = groups?.["table"];
+  const listed = records.some(
+    (record) => record.folder === folder && record.table === table && number <= record.files,
+  );
+
+  return table === undefined || !listed ? null : { table, folder, number };
+}
+
+export function namesReplacedFile(replaced: Readonly<Replaced>, key: string): boolean {
   const groups = REPLACED_FILE.exec(key)?.groups;
 
-  if (groups?.["pages"] !== undefined) {
-    return Number(groups["page"]) <= (groups["pages"] === "index" ? index : tasks).length;
-  }
+  if (groups?.["pages"] === undefined) return replacedRecordOf(replaced, key) !== null;
 
-  const folder = Number(groups?.["folder"] ?? 0);
-  const file = Number(groups?.["file"]);
-
-  return records.some(
-    (record) =>
-      record.folder === folder && record.table === groups?.["table"] && file <= record.files,
+  return (
+    Number(groups["page"]) <= (groups["pages"] === "index" ? replaced.index : replaced.tasks).length
   );
+}
+
+const RECORD_FILE = /^records\/(?<table>[a-z_]+)\.(?<file>[1-9][0-9]*)\.jsonl$/u;
+
+export function recordFileOf(
+  { tables }: Readonly<Pick<Manifest, "tables">>,
+  key: string,
+): NumberedRecordFile | null {
+  const groups = RECORD_FILE.exec(key)?.groups;
+  const table = groups?.["table"];
+  const number = Number(groups?.["file"]);
+
+  return table === undefined || number > (tables[table]?.files.length ?? 0)
+    ? null
+    : { table, folder: null, number };
 }
 
 const ATTEMPT_FILE = /^again\/(?<attempt>[1-9][0-9]*)\/(?<key>items\/.+)$/u;

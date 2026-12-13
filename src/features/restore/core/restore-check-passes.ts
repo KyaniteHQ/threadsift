@@ -2,7 +2,7 @@ import { RESTORE_RESCAN_ENTRIES } from "../../../core/contract/restore-check-con
 import type { ReplacedCheckState } from "../../../core/contract/restore-check-contract.ts";
 import { RESTORE_CHECK_BYTES } from "../../../core/contract/restore-contract.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import type { ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
+import type { ZipSource } from "../../export/core/zip-read.ts";
 import { replacedCheck } from "./restore-check-replaced.ts";
 import type { ReplacedCheck } from "./restore-check-replaced.ts";
 import type { Env } from "./restore-check-scan.ts";
@@ -45,7 +45,6 @@ async function stoppedAt(
 
 async function rescannedWindow(
   env: Readonly<Env>,
-  entries: Readonly<ReadonlyMap<string, ZipEntry>>,
   check: ReplacedCheck,
   { file, offset }: Readonly<{ file: number; offset: number }>,
 ): Promise<number | null> {
@@ -57,7 +56,8 @@ async function rescannedWindow(
     return 0;
   }
 
-  const entry = entries.get(`${env.directory.root}/${name}`);
+  const path = `${env.directory.root}/${name}`;
+  const entry = env.directory.entries.find((held) => held.name === path);
 
   if (entry === undefined) throw new Error("A record file of the zip is missing");
 
@@ -93,7 +93,8 @@ async function rescannedWindow(
 }
 
 export async function rescanned(env: Readonly<Env>, check: ReplacedCheck): Promise<boolean> {
-  const entries = new Map(env.directory.entries.map((entry) => [entry.name, entry]));
+  if (check.rescan === null) return true;
+
   let read = 0;
   let windows = 0;
 
@@ -101,7 +102,7 @@ export async function rescanned(env: Readonly<Env>, check: ReplacedCheck): Promi
     if (read >= RESTORE_CHECK_BYTES || windows >= RESTORE_RESCAN_ENTRIES) return false;
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- each window starts where the one before it ended.
-    const length = await rescannedWindow(env, entries, check, at);
+    const length = await rescannedWindow(env, check, at);
 
     if (length === null) return false;
 

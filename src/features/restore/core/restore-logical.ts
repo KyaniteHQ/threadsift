@@ -141,6 +141,7 @@ export async function logicalWindow(
             release.directory,
             rows,
             kept.map(({ prefix }) => prefix),
+            release.manifest.format === 2,
           )
         : rows,
     lines: kept.map(({ line }) => line),

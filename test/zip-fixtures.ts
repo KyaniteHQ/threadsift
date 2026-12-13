@@ -174,6 +174,9 @@ export function recordLines(entries: Entries, table: string): ReadonlyArray<stri
   );
 }
 
+const encoded = (lines: ReadonlyArray<string>) =>
+  TEXT.encode(lines.map((line) => `${line}\n`).join(""));
+
 export function withRecordLines(
   entries: Entries,
   table: string,
@@ -182,7 +185,7 @@ export function withRecordLines(
   const name = nameEndingWith(entries, `/records/${table}.1.jsonl`);
   const old = linesOf(entryOf(entries, name));
   const lines = change(old);
-  const next = withEntry(entries, name, TEXT.encode(lines.map((line) => `${line}\n`).join("")));
+  const next = withEntry(entries, name, encoded(lines));
 
   return withManifest(next, (manifest) => ({
     ...manifest,
@@ -194,6 +197,24 @@ export function withRecordLines(
       },
     },
   }));
+}
+
+export function withMovedLine(entries: Entries, table: string, id: number): Entries {
+  const name = nameEndingWith(entries, `/records/${table}.1.jsonl`);
+  const lines = linesOf(entryOf(entries, name));
+  const moved = lines.filter((line) => z.looseObject({}).parse(JSON.parse(line))["id"] === id);
+  assert.equal(moved.length, 1, `the records of ${table} hold the line ${String(id)}`);
+
+  return new Map(
+    [...entries].flatMap(([held, bytes]) =>
+      held === name
+        ? [
+            [name, encoded(lines.filter((line) => !moved.includes(line)))] as const,
+            [`${name.slice(0, -"1.jsonl".length)}2.jsonl/`, encoded(moved)] as const,
+          ]
+        : [[held, bytes] as const],
+    ),
+  );
 }
 
 export function withCopiedLines(entries: Entries, table: string, from: string, to: string) {

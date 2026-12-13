@@ -7,7 +7,7 @@ import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { appliedMigration } from "../../export/core/export-format.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
 import { replacedCheckOf, rescanned } from "./restore-check-passes.ts";
-import { advance, againStreams, rowsMatch } from "./restore-check-scan.ts";
+import { advance, rowsMatch } from "./restore-check-scan.ts";
 import type { Env } from "./restore-check-scan.ts";
 import { checkedTables, readManifest } from "./restore-check.ts";
 import { RestoreRefused, restoreRefusalOf } from "./restore-refusal.ts";
@@ -42,14 +42,14 @@ async function environment(
   const release = await readRelease(ports, source);
   const { directory, manifest } = release;
 
-  checkedTables(manifest, directory);
+  const layout = checkedTables(release);
 
   return {
     source,
     directory,
     manifest,
     check: replacedCheckOf(source, release, cursor.replaced),
-    streams: againStreams(directory, manifest),
+    layout,
   };
 }
 

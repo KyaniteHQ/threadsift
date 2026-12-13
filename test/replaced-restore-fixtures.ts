@@ -2,13 +2,8 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
-import {
-  KEPT_PASS_IDS,
-  RESTORE_RESCAN_ENTRIES,
-} from "../src/core/contract/restore-check-contract.ts";
 import { firstLongText } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import {
   missingTextZips,
@@ -16,119 +11,17 @@ import {
   repairedInBoundUnits,
   watchedRepairs,
 } from "./missing-text-fixtures.ts";
-import {
-  RowSchema,
-  WINNING_TEXT,
-  WINNING_TITLE,
-  againPath,
-  retitled,
-  taskOf,
-  withAgainLines,
-  withKeptItems,
-  withLine,
-  withReplaced,
-  withSplitRecords,
-} from "./replaced-zip-fixtures.ts";
-import type { Replacement, Row } from "./replaced-zip-fixtures.ts";
+import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
+import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
 import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
-import {
-  entryOf,
-  linesOf,
-  manifestOf,
-  rootOf,
-  withManifest,
-  withRecordLines,
-  zipOf,
-} from "./zip-fixtures.ts";
+import { manifestOf, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
-const KEPT_IDS = Array.from({ length: KEPT_PASS_IDS + 8 }, (_, at) => 5000 + at);
-
-const RESCAN_FILES = RESTORE_RESCAN_ENTRIES + 8;
-
-const DANGLING = 999_999;
-
-const LOGICAL_TABLES = ["items", "digests", "ai_tasks"];
+const LOGICAL_TABLES = ["items", "digests", "ai_tasks", "item_tags"];
 
 const CursorSeen = z.object({
   replaced: z.object({ pass: z.number(), rescan: z.object({ file: z.number() }) }).optional(),
 });
-
-const ownerless = (table: string, row: Row): Row =>
-  table === "ai_tasks" ? { ...row, item_id: null } : retitled(table, row);
-
-const split = (zip: Entries) => withSplitRecords(zip, "ai_tasks", RESCAN_FILES);
-
-function lineOf(lines: ReadonlyArray<string>, id: number): string {
-  const line = lines.find((held) => RowSchema.parse(JSON.parse(held))["id"] === id);
-
-  assert.ok(line !== undefined, `the records hold the AI task ${String(id)}`);
-
-  return line;
-}
-
-function withTaskLine(entries: Entries, id: number, copied: number | null): Entries {
-  return withRecordLines(entries, "ai_tasks", (lines) => {
-    const old = lineOf(lines, id);
-    const copy = copied === null ? [] : [lineOf(lines, copied)];
-
-    return lines.flatMap((line) => (line === old ? copy : [line]));
-  });
-}
-
-function withOpenWork(entries: Entries, id: number): Entries {
-  return withManifest(
-    withLine(entries, "items", id, (row) => ({ ...row, open_work: "digest" })),
-    (manifest) => ({ ...manifest, openItems: (manifest.openItems ?? 0) + 1 }),
-  );
-}
-
-export function replacedZips(entries: Entries, library: SavedLibrary) {
-  const { highlightedId, ids } = library;
-  const longId = firstLongText(library).id;
-  const [plainId = 0, keptId = 0] = ids.filter((id) => ![highlightedId, longId].includes(id));
-  const kept = withKeptItems(entries, KEPT_IDS);
-  const [lastKept = 0, beforeLast = 0] = [KEPT_IDS.at(-1), KEPT_IDS.at(-2)].map((id) =>
-    taskOf(kept, id ?? 0),
-  );
-  const newTask = lastKept + 1;
-  const [oldTask, longTask, keptTask] = [highlightedId, longId, keptId].map((id) =>
-    taskOf(entries, id),
-  );
-  const replacements: ReadonlyArray<Replacement> = [
-    { id: highlightedId, attempt: 2, newTask, change: ownerless },
-    { id: longId, attempt: 1, files: [[postTextKey(longId), WINNING_TEXT]] },
-  ];
-  const small = withOpenWork(withReplaced(entries, replacements), highlightedId);
-  const big = withOpenWork(
-    withReplaced(kept, [...replacements, ...KEPT_IDS.map((id) => ({ id, attempt: 1 }))]),
-    highlightedId,
-  );
-  const [winning = ""] = linesOf(entryOf(small, `${rootOf(small)}${againPath(2, "ai_tasks")}`));
-  const conflicting = JSON.stringify({ ...RowSchema.parse(JSON.parse(winning)), result: null });
-  const twoKept = withReplaced(entries, [...replacements, { id: keptId, attempt: 1 }]);
-
-  return {
-    newTask,
-    small,
-    big: split(big),
-    refused: [
-      withAgainLines(small, [2, "digests"], (rows) =>
-        rows.map((row) => ({ ...row, item_id: longId })),
-      ),
-      withLine(small, "digests", plainId, (row) => ({ ...row, task_id: oldTask })),
-      withRecordLines(small, "ai_tasks", (lines) => [...lines, winning, conflicting]),
-      withRecordLines(small, "ai_tasks", (lines) => [...lines, conflicting, winning]),
-      withTaskLine(twoKept, longTask ?? 0, keptTask ?? 0),
-      withAgainLines(small, [2, "ai_tasks"], (rows) =>
-        rows.map((row) => ({ ...row, item_id: DANGLING })),
-      ),
-      withLine(small, "ai_tasks", longTask ?? 0, (row) => ({ ...row, item_id: DANGLING })),
-      split(withTaskLine(big, lastKept, null)),
-      split(withTaskLine(big, lastKept, beforeLast)),
-    ],
-  };
-}
 
 type Settled = Awaited<ReturnType<typeof settledRestore>>;
 
@@ -183,12 +76,14 @@ async function restoredLogicalRows(
   const settled = await restoredInTurn(into, refused);
   const passed = cursorsOf(await checkedThenCancelled(into, big));
   const [missing, twice] = settled.slice(-2).map(({ id }) => cursorsOf(id));
+  const empty = await into.itemTotal();
   const [finished] = (await restoredInTurn(into, [small])).map(({ status }) => status);
 
   assert.deepEqual(
     settled.map(({ status }) => status.state === "failed" && status.failure),
     refused.map(() => "format"),
   );
+  assert.equal(empty, 0);
   assert.ok([missing, twice].every((passes) => passes?.some(({ pass }) => pass === 1) === true));
   assert.ok(
     passed.some(({ pass, rescan }) => pass === 1 && rescan.file > 0 && rescan.file < RESCAN_FILES),
@@ -223,6 +118,7 @@ async function restoredLogicalRows(
     ),
     [{ task_id: newTask, item_id: null }],
   );
+  await assertPublished(source, into, firstLongText(library).id);
 }
 
 export async function replacedRestored(

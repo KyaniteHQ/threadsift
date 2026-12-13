@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { ManifestSchema } from "../src/features/export/core/export-format.ts";
 import type { Replaced } from "../src/features/export/core/export-format.ts";
+import { postTextKey } from "./file-store-fixtures.ts";
 import { withReplaced } from "./replaced-zip-fixtures.ts";
 import {
   TEXT,
@@ -72,3 +73,30 @@ export const withLongKeys = (entries: Entries) =>
     ),
     (replaced) => replaced,
   );
+
+export function withLongAlternative(entries: Entries): Entries {
+  const [, line = "{}"] = recordLines(entries, "items");
+  const id = Number(RowSchema.parse(JSON.parse(line))["id"]);
+  const changed = withChangedReplaced(
+    withRecordLines(entries, "items", (lines) =>
+      lines.map((held) =>
+        held === line
+          ? JSON.stringify(
+              Object.assign(RowSchema.parse(JSON.parse(held)), {
+                post_text: null,
+                post_text_key: postTextKey(id),
+                article_words: null,
+              }),
+            )
+          : held,
+      ),
+    ),
+    (replaced) => replaced,
+  );
+
+  return withEntry(
+    changed,
+    `${rootOf(changed)}items/${String(id)}/post-1-${"7".repeat(300)}.md`,
+    TEXT.encode("An alternative text."),
+  );
+}
