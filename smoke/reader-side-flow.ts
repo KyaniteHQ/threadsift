@@ -17,6 +17,7 @@ import {
 } from "../web/src/reader-text.ts";
 import { heldGet } from "./held-reads.ts";
 import {
+  draftKeptPerEditor,
   headingsListed,
   headingsWithinBudget,
   keysFocusNoteAndContents,
@@ -281,6 +282,8 @@ export async function readerSideColumn(page: Page): Promise<void> {
       await noteSaveWhileSaving(page, article);
       await savedNoteKeepsItsBox(page, open);
     });
+    await test.step("a Reader's unsaved Note text comes back after a reload when a second Reader of the Item goes back to the saved Note", () =>
+      draftKeptPerEditor(page, many));
     await test.step("the Sheet keeps one column with the bar's Comments button and the Highlights list after the comments", () =>
       inSheet(page, () => expectOneColumn(page, thread)));
     await test.step("the key n scrolls the whole Note into view in the Sheet", () =>

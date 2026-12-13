@@ -4,7 +4,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useDatabase } from "./database-context.ts";
 import type { Attention } from "./ItemRow.tsx";
 import type { Writes } from "./library.ts";
-import { keepDraft } from "./note-draft.ts";
+import { forgetDrafts } from "./note-draft.ts";
 import { DELETED } from "./reader-text.ts";
 import type { Route } from "./routing.ts";
 import { useLatest } from "./use-latest.ts";
@@ -35,7 +35,7 @@ export function useDeletion({
       let left = false;
 
       const survivor = await remove(item.id, (next) => {
-        keepDraft(database, item.id, null);
+        forgetDrafts(database, item.id);
 
         if (opened.current !== item.id) return;
 

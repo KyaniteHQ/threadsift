@@ -18,19 +18,36 @@ const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt
 
 const WHOLE_ID = /^\d+$/u;
 
-function databaseOfKey(key: string): string | null | undefined {
+const EDITOR_ID = /^[\da-f]{32}$/u;
+
+const EDITOR_BYTES = 16;
+
+interface EntryOwner {
+  readonly prefix: StoragePrefix;
+  readonly database: string | null;
+  readonly id: number;
+}
+
+function ownerOfKey(key: string): EntryOwner | undefined {
   const prefix = PREFIXES.find((each) => key.startsWith(each));
 
   if (prefix === undefined) return undefined;
 
   const parts = key.slice(prefix.length).split(".");
-  const [database, id] = parts.length === 1 ? [null, parts[0]] : parts;
+  const [first, second, editor] = parts;
+  const [database, id] = second === undefined ? [null, first] : [first, second];
 
-  if (parts.length > 2 || database === "" || id === undefined || !WHOLE_ID.test(id)) {
+  if (
+    parts.length > (prefix === NOTE_DRAFTS ? 3 : 2) ||
+    database === "" ||
+    id === undefined ||
+    !WHOLE_ID.test(id) ||
+    (editor !== undefined && !EDITOR_ID.test(editor))
+  ) {
     return undefined;
   }
 
-  return database ?? null;
+  return { prefix, database: database ?? null, id: Number(id) };
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
@@ -59,9 +76,9 @@ export function enterDatabase(database: string, askedAt: number): void {
     );
 
     removeEntriesWhere((key) => {
-      const owner = databaseOfKey(key);
+      const owner = ownerOfKey(key);
 
-      return owner !== undefined && owner !== database;
+      return owner !== undefined && owner.database !== database;
     });
   });
 }
@@ -73,28 +90,66 @@ export function forgetLibraryEntries(): void {
   });
 }
 
-function keyOf(prefix: StoragePrefix, database: string, id: number): string {
-  return `${prefix}${database}.${String(id)}`;
+export function newEditorId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(EDITOR_BYTES)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
-export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
+export function isEditorId(text: string): boolean {
+  return EDITOR_ID.test(text);
+}
+
+function keyOf(prefix: StoragePrefix, database: string, id: number, editor?: string): string {
+  const key = `${prefix}${database}.${String(id)}`;
+
+  return editor === undefined ? key : `${key}.${editor}`;
+}
+
+export function readEntry(
+  prefix: StoragePrefix,
+  database: string,
+  id: number,
+  editor?: string,
+): string | null {
   try {
-    return localStorage.getItem(keyOf(prefix, database, id));
+    return localStorage.getItem(keyOf(prefix, database, id, editor));
   } catch {
     return null;
   }
 }
 
-export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
+export function writeEntry(
+  prefix: StoragePrefix,
+  database: string,
+  id: number,
+  text: string,
+  editor?: string,
+) {
   changeStorage(() => {
     if (enteredBefore()?.database !== database) return;
 
-    localStorage.setItem(keyOf(prefix, database, id), text);
+    localStorage.setItem(keyOf(prefix, database, id, editor), text);
   });
 }
 
-export function removeEntry(prefix: StoragePrefix, database: string, id: number): void {
+export function removeEntry(
+  prefix: StoragePrefix,
+  database: string,
+  id: number,
+  editor?: string,
+): void {
   changeStorage(() => {
-    localStorage.removeItem(keyOf(prefix, database, id));
+    localStorage.removeItem(keyOf(prefix, database, id, editor));
+  });
+}
+
+export function removeEntriesOf(prefix: StoragePrefix, database: string, id: number): void {
+  changeStorage(() => {
+    removeEntriesWhere((key) => {
+      const owner = ownerOfKey(key);
+
+      return owner?.prefix === prefix && owner.database === database && owner.id === id;
+    });
   });
 }
