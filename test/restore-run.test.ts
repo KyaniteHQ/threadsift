@@ -17,13 +17,15 @@ import { paste, saveProvider } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
 import {
   LIBRARY_CHANGED,
+  answersFromLibrary,
   databaseNameOf,
   deletedWithToken,
   highlightOf,
+  identityChangesBySeededRestore,
   proposedMerges,
   resumedReplaced,
+  rowsWritesTouch,
   sentFromLibrary,
-  sentWithoutLibrary,
 } from "./session-fixtures.ts";
 import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -36,24 +38,6 @@ const idsFound = async (instance: Instance, query: string) =>
   (await instance.read("GET", `/api/items${query}`, ItemListResponseSchema)).items
     .map(({ id }) => id)
     .toSorted((left, right) => left - right);
-
-async function identityChanges(zip: Uint8Array): Promise<number> {
-  const into = await Instance.start();
-
-  try {
-    await into.setUp();
-    into.database.exec("create table identity_changes (value text not null)");
-    into.database.exec(
-      "create trigger identity_changed after update of value on database_identity begin insert into identity_changes values (new.value); end",
-    );
-    await startedRestore(into, zip);
-    await restoredDone(into);
-
-    return into.database.rowCount("identity_changes");
-  } finally {
-    await into.close();
-  }
-}
 
 describe("a Restore of an Export that took several slices brings the library back under its own ids", () => {
   let source: Instance;
@@ -199,7 +183,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal(fromTarget, fromSource);
     });
 
-    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew for a Restore only where it inserts a record, a Reddit setting the destination lacked included, and not for the seeded ones", async (t) => {
+    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew before the end only where a Restore inserts a record, not for the seeded ones or the Reddit setting that the end writes", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
       await resumedReplaced(t, zip);
 
@@ -222,17 +206,10 @@ describe("a Restore of an Export that took several slices brings the library bac
       const [highlight] = kept.highlights.items;
 
       assert.ok(highlight !== undefined);
-
-      const unchanged = () => ({
-        jobs: target.database.rowCount("jobs"),
-        tags: target.database.rowCount("tags"),
-        open: target.database.rowCount("proposals", "state = 'open'"),
-      });
-      const counted = unchanged();
-      const notePath = `/api/items/${String(kept.id)}/note`;
+      const counted = rowsWritesTouch(target);
       const typed = { body: "Typed in a tab that read the library before.", revision: 1 };
       const writes = [
-        ["PUT", notePath, typed],
+        ["PUT", `/api/items/${String(kept.id)}/note`, typed],
         ["POST", `/api/items/${String(otherId)}/highlights`, highlightOf(other, MARKED_PASSAGE)],
         ["DELETE", `/api/items/${String(kept.id)}/highlights/${String(highlight.id)}`, null],
         ["POST", `/api/items/${String(otherId)}/digest`, null],
@@ -244,17 +221,10 @@ describe("a Restore of an Export that took several slices brings the library bac
         ["POST", `/api/proposals/${String(merges.rejected)}/reject`, null],
         ["DELETE", `/api/items/${String(kept.id)}`, null],
       ] as const;
-      const answers = [["a Topic overview before a Provider is saved", unprovided]];
-
-      for (const write of writes) {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- Each write must meet the library the writes before it left.
-        answers.push([write[1], await sentFromLibrary(target, databaseBefore, write)]);
-      }
-
-      answers.push(
-        ["an empty library name", await sentFromLibrary(target, "", writes[0])],
-        ["no library header", await sentWithoutLibrary(target, writes[0])],
-      );
+      const answers = [
+        ["a Topic overview before a Provider is saved", unprovided],
+        ...(await answersFromLibrary(target, databaseBefore, writes)),
+      ];
 
       assert.deepEqual(
         answers,
@@ -263,27 +233,10 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal(kept.note.body, NOTE_BODY);
       assert.deepEqual(await target.detail(kept.id), kept);
       assert.deepEqual(await target.detail(otherId), other);
-      assert.deepEqual(unchanged(), counted);
-
+      assert.deepEqual(rowsWritesTouch(target), counted);
       assert.equal(await deletedWithToken(target, linkOnly), 204);
       assert.equal((await restoreStatus(target)).database, await databaseNameOf(target));
-
-      const empty = await Instance.start();
-
-      try {
-        await empty.setUp();
-
-        const seededOnly = await identityChanges(await exportedZip(empty));
-
-        assert.equal(
-          (await empty.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
-          200,
-        );
-
-        assert.deepEqual([seededOnly, await identityChanges(await exportedZip(empty))], [1, 2]);
-      } finally {
-        await empty.close();
-      }
+      assert.deepEqual(await identityChangesBySeededRestore(), [1, 1]);
     });
 
     it("refuses a Cancel once the library holds the restored Items, and a Resume of a Restore that did not give up", async () => {

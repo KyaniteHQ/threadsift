@@ -2,17 +2,15 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import type { TestContext } from "node:test";
 
-import { restoreAnswerSchema } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
+import { ControlAnswerSchema, refusedInPhases } from "./restore-cancel-fixtures.ts";
 import {
   archiveOff,
   archiveSetting,
   gaveUpInFiles,
-  movedToPhase,
-  restoreProgress,
   restoreStatus,
   restoredDone,
   failedAfterRetries,
@@ -22,16 +20,10 @@ import {
   unblockItemFiles,
   uploadedRestore,
 } from "./restore-fixtures.ts";
-import type { MovedPhase } from "./restore-fixtures.ts";
 import { LIBRARY_CHANGED, databaseNameOf, sentFromLibrary } from "./session-fixtures.ts";
-import { withInstance } from "./topic-accept-fixtures.ts";
 import { holdClaim } from "./weekly-claim-fixtures.ts";
 
 const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
-
-const HELD_LINK = "https://x.com/someone/status/3500000009";
-
-const AnswerSchema = restoreAnswerSchema("superseded", "not-resumable");
 
 describe("the owner cancels, resumes and undoes a Restore", () => {
   let source: Instance;
@@ -114,7 +106,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
 
     assert.deepEqual([cancel.status, resume.status], [409, 409]);
     assert.deepEqual(
-      [cancel.body, resume.body].map((body) => AnswerSchema.parse(JSON.parse(body)).code),
+      [cancel.body, resume.body].map((body) => ControlAnswerSchema.parse(JSON.parse(body)).code),
       ["superseded", "superseded"],
     );
 
@@ -206,42 +198,11 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal(target.database.rowCount("items"), 2);
   });
 
-  const refusedInPhase = async (t: TestContext, instance: Instance, phase: MovedPhase) => {
-    const sent = (method: string, id: number, action = "") =>
-      instance.send(method, `/api/restore/${String(id)}${action}`);
-    const id = await gaveUpInFiles(t, instance, zip);
-
-    unblockItemFiles(instance);
-    movedToPhase(instance, id, phase);
-    instance.database.exec("insert into d1_migrations (name) values ('9999_newer.sql')");
-
-    const held = restoreProgress(instance, id);
-
-    assert.equal((await sent("POST", id, "/resume")).status, 202);
-
-    const failed = await settledRestore(instance, ["failed"]);
-
-    assert.equal(failed.failure, "other-release", phase);
-    assert.deepEqual(restoreProgress(instance, id), { ...held, state: "failed" }, phase);
-    assert.deepEqual(await listedKeys(instance.core.files, "items/"), []);
-    assert.equal(instance.database.rowCount("items"), 2);
-    assert.equal((await instance.send("POST", "/api/items", { url: HELD_LINK })).status, 503);
-    assert.equal((await sent("DELETE", id)).status, 202);
-    await settledRestore(instance, ["cancelled"]);
-    assert.equal((await instance.send("POST", "/api/items", { url: HELD_LINK })).status, 201);
-  };
-
-  it("checks the release again in the tables, search and highlights phases, so a newer migration ends a resumed Restore with other-release and writes nothing further", async (t) => {
-    await refusedInPhase(t, target, "tables");
-    await (["search", "highlights"] as const).reduce(
-      (previous, phase) =>
-        previous.then(() => withInstance((other) => refusedInPhase(t, other, phase))),
-      Promise.resolve(),
-    );
-  });
+  it("checks the release again in the tables, search and highlights phases, so a newer migration ends a resumed Restore with other-release and writes nothing further", (t) =>
+    refusedInPhases(t, target, zip, ["tables", "search", "highlights"]));
 
   it("checks the release again in the finish phase, so a newer migration ends a resumed Restore with other-release and writes nothing further", (t) =>
-    refusedInPhase(t, target, "finish"));
+    refusedInPhases(t, target, zip, ["finish"]));
 
   const undone = async (t: TestContext, beforeCancel = () => Promise.resolve()) => {
     const loaded = await databaseNameOf(target);
@@ -317,7 +278,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     const resume = await send("POST", id, "/resume");
 
     assert.equal(resume.status, 409);
-    assert.equal(AnswerSchema.parse(JSON.parse(resume.body)).code, "not-resumable");
+    assert.equal(ControlAnswerSchema.parse(JSON.parse(resume.body)).code, "not-resumable");
 
     unblockItemFiles(target);
     assert.equal((await send("DELETE", id)).status, 202);
