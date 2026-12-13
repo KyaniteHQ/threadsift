@@ -6,7 +6,11 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { codePointCount, startsPair } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { holdsTitleAndSummary } from "../../../core/kernel/digest-stored.ts";
+import {
+  currentDigestOn,
+  hasCurrentDigest,
+  holdsTitleAndSummary,
+} from "../../../core/kernel/digest-stored.ts";
 import {
   digests,
   githubRepos,
@@ -153,7 +157,7 @@ function digestFieldPart(
     db
       .select(partOf(kind, sql`json_extract(${digests.digest}, ${`$.${field}`})`))
       .from(items)
-      .innerJoin(digests, sql`${digests.itemId} = ${items.id}`)
+      .innerJoin(digests, currentDigestOn())
       .where(and(sql`${scope}`, holdsTitleAndSummary())),
   );
 }
@@ -165,7 +169,7 @@ function tagsPart(db: Database, scope: Readonly<SQLWrapper>) {
       .from(items)
       .innerJoin(itemTags, sql`${itemTags.itemId} = ${items.id}`)
       .innerJoin(tags, sql`${tags.id} = ${itemTags.tagId}`)
-      .where(sql`${scope}`)
+      .where(and(sql`${scope}`, hasCurrentDigest(items.id)))
       .groupBy(items.id),
   );
 }
@@ -276,5 +280,20 @@ export function repositoryPartWrites(
         .innerJoin(githubRepos, sql`${githubRepos.itemId} = ${items.id}`)
         .where(and(sql`${scope}`, ne(repositoryText(), ""))),
     ),
+  ];
+}
+
+export function rebuiltPartWrites(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  { postText, comments }: Readonly<{ postText: string | null; comments: ReadonlyArray<string> }>,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  return [
+    ...fetchedPartWrites(db, scope, postText),
+    ...digestPartWrites(db, scope),
+    ...commentPartWrites(db, scope, comments),
+    ...repositoryPartWrites(db, scope),
+    ...highlightPartWrites(db, scope),
+    ...notePartWrites(db, scope),
   ];
 }

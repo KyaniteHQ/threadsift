@@ -16,7 +16,7 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
-import { commentReadable } from "./thread-store.ts";
+import { commentReadable, keptByDigest } from "./thread-store.ts";
 
 export function readableBody(
   db: Database,
@@ -48,7 +48,7 @@ function threadRows(db: Database, itemId: number) {
       depth: threadComments.depth,
       kind: threadComments.kind,
       eligible: threadComments.eligible,
-      kept: threadComments.kept,
+      kept: sql<boolean>`${keptByDigest()}`.mapWith(Boolean),
       readable: sql<boolean>`${readable}`.mapWith(Boolean),
       author: sql<string | null>`case when ${readable} then ${threadComments.author} end`,
       body: sql<string | null>`case when ${readable} then ${threadComments.body} end`,

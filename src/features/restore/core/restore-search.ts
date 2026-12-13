@@ -9,11 +9,11 @@ import {
   entering,
 } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { currentDigestOn } from "../../../core/kernel/digest-stored.ts";
 import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { digests, githubRepos, itemTags, items, tags } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { rebuiltPartWrites } from "../../item/core/search-parts.ts";
-import { repositoryText } from "../../item/core/search.ts";
+import { rebuiltPartWrites, repositoryText } from "../../item/core/search.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
 import { keptBodies, keptCommentIds } from "../../thread/core/thread-selection.ts";
 import { restoredAttribution } from "./restore-attribution.ts";
@@ -43,7 +43,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
       comments: keptCommentIds(),
     })
     .from(items)
-    .leftJoin(digests, eq(digests.itemId, items.id))
+    .leftJoin(digests, currentDigestOn())
     .where(where)
     .orderBy(asc(items.id))
     .limit(limit);
@@ -52,7 +52,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
 type ItemToIndex = Awaited<ReturnType<typeof itemsToIndex>>[number];
 
 function snapshotHolds(row: Readonly<ItemToIndex>) {
-  return sql`exists (select 1 from ${items} where ${items.id} = ${row.id} and ${items.title} is ${row.title} and ${items.postText} is ${row.postText} and ${items.postTextKey} is ${row.postTextKey} and (select ${digests.digest} from ${digests} where ${digests.itemId} = ${items.id}) is ${row.digest} and (select ${digests.generation} from ${digests} where ${digests.itemId} = ${items.id}) is ${row.digestGeneration} and ${tagNamesOfItem()} = ${row.tagNames} and ${repositoryOfItem()} is ${row.repository} and ${keptCommentIds()} = ${row.comments})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${row.id} and ${items.title} is ${row.title} and ${items.postText} is ${row.postText} and ${items.postTextKey} is ${row.postTextKey} and (select ${digests.digest} from ${digests} where ${currentDigestOn()}) is ${row.digest} and (select ${digests.generation} from ${digests} where ${currentDigestOn()}) is ${row.digestGeneration} and ${tagNamesOfItem()} = ${row.tagNames} and ${repositoryOfItem()} is ${row.repository} and ${keptCommentIds()} = ${row.comments})`;
 }
 
 async function restoredPartWrites(

@@ -1,39 +1,15 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { itemTitle } from "../../../core/kernel/item-title.ts";
-import {
-  digests,
-  githubRepos,
-  itemTags,
-  items,
-  media,
-  relatedItems,
-  tags,
-  threads,
-} from "../../../core/kernel/schema.ts";
+import { githubRepos, itemTags, items, media, tags, threads } from "../../../core/kernel/schema.ts";
 import { sizedImageRows } from "../../media/core/media-reads.ts";
 import { threadReads } from "../../thread/core/thread-read.ts";
+import { currentDigestRows, relatedRows } from "./current-digest-reads.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
 import { ITEM_TAG_ORDER } from "./item-view-columns.ts";
 import { noteRows } from "./notes.ts";
 import { REPOSITORY_COLUMNS } from "./repositories.ts";
-
-function relatedRows(db: Database, itemId: number) {
-  return db
-    .select({
-      id: items.id,
-      title: itemTitle(),
-      source: items.source,
-      reason: relatedItems.reason,
-    })
-    .from(relatedItems)
-    .innerJoin(items, eq(items.id, relatedItems.relatedId))
-    .leftJoin(digests, eq(digests.itemId, items.id))
-    .where(eq(relatedItems.itemId, itemId))
-    .orderBy(asc(relatedItems.position));
-}
 
 function storedFileRows(db: Database, itemId: number) {
   return db
@@ -57,7 +33,7 @@ function itemRead(db: Database, id: number) {
 
 function readerReads(db: Database, id: number) {
   return [
-    db.select({ digest: digests.digest }).from(digests).where(eq(digests.itemId, id)),
+    currentDigestRows(db, id),
     db
       .select({ name: tags.name })
       .from(itemTags)

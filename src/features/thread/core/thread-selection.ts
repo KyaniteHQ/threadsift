@@ -4,7 +4,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { CommentId } from "../../../core/contract/comment-id.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { currentDigestGeneration } from "../../../core/kernel/digest-stored.ts";
+import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 
 export interface CommentCandidate {
@@ -14,7 +15,7 @@ export interface CommentCandidate {
 }
 
 export function keptCommentIds(): SQL<string> {
-  return sql<string>`(select coalesce(json_group_array(id), '[]') from (select ${threadComments.id} as id from ${threadComments} join ${digests} on ${digests.itemId} = ${threadComments.itemId} and ${digests.generation} = ${threadComments.generation} where ${threadComments.itemId} = ${items.id} and ${threadComments.kept} = 1 order by ${threadComments.position}))`;
+  return sql<string>`(select coalesce(json_group_array(id), '[]') from (select ${threadComments.id} as id from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${currentDigestGeneration(items.id)} and ${threadComments.kept} = 1 order by ${threadComments.position}))`;
 }
 
 function selected(kept: ReadonlyArray<string>): SQL {

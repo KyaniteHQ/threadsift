@@ -14,11 +14,18 @@ import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, publishedGeneration, readGeneration } from "./thread-generation.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
 
+function covered(): SQL {
+  return sql`${threadComments}.generation in (${publishedGeneration(sql`${threadComments}.item_id`)})`;
+}
+
+export function keptByDigest(): SQL<boolean> {
+  return sql<boolean>`(${threadComments.kept} = 1 and ${covered()})`;
+}
+
 export function commentReadable(): SQL<boolean> {
-  const covered = sql`${threadComments}.generation in (${publishedGeneration(sql`${threadComments}.item_id`)})`;
   const held = sql`exists (select 1 from ${highlights} where ${highlights.itemId} = ${threadComments}.item_id and ${highlights.status} = 'attached' and ${highlights.commentId} = ${threadComments}.id)`;
 
-  return sql<boolean>`(${threadComments.kept} = 1 or ${held} or (${threadComments.eligible} = 1 and not ${covered}))`;
+  return sql<boolean>`(${keptByDigest()} or ${held} or (${threadComments.eligible} = 1 and not ${covered()}))`;
 }
 
 export interface Owner {
@@ -217,7 +224,7 @@ export const COMMENT_COUNT_COLUMNS = {
     .as("comments_published"),
   commentsReceived: countComments().as("comments_received"),
   commentsShown: countComments(commentReadable()).as("comments_shown"),
-  commentsKept: countComments(eq(threadComments.kept, true)).as("comments_kept"),
+  commentsKept: countComments(keptByDigest()).as("comments_kept"),
   commentsReported: sql<
     number | null
   >`(select ${threads.reported} from ${threads} where ${threads.itemId} = ${items.id} and ${threads.generation} = (${readGeneration(items.id)}))`.as(

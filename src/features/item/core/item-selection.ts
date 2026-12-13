@@ -6,7 +6,7 @@ import { cursorAfter, formatCursor } from "../../../core/contract/item-cursor.ts
 import type { ItemCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { DIGEST_VIEW_COLUMNS } from "../../../core/kernel/digest-stored.ts";
+import { DIGEST_VIEW_COLUMNS, currentDigestOn } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
 import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
@@ -56,7 +56,7 @@ export function selectItems<Fields extends typeof LISTED_COLUMNS>(db: Database, 
       stars: githubRepos.stars,
     })
     .from(items)
-    .leftJoin(digests, eq(digests.itemId, items.id))
+    .leftJoin(digests, currentDigestOn())
     .leftJoin(githubRepos, eq(githubRepos.itemId, items.id));
 }
 

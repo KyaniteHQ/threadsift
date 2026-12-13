@@ -11,7 +11,9 @@ import {
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
-import { Instance } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
   entriesOf,
@@ -23,6 +25,12 @@ import {
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
+
+const ListedSchema = z.object({
+  items: z.array(
+    z.looseObject({ id: z.number(), summary: z.string().nullable(), tags: z.array(z.string()) }),
+  ),
+});
 
 describe("a Restore counts the rows and the files it leaves out, and anchors Highlights again in the restored text", () => {
   let source: Instance;
@@ -135,5 +143,116 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       highlights.items.map((highlight) => ("start" in highlight ? highlight.start : null)),
       [postText?.indexOf(MARKED_PASSAGE)],
     );
+  });
+
+  it("Restore with a Digest ahead of its Item", async (t) => {
+    const own = await Instance.start();
+    t.after(() => own.close());
+    await own.setUp();
+
+    const url = redditAddressOf("q7");
+    const threadWith = (selftext: string, reply: string) =>
+      threadOf("q7", { is_self: true, url, selftext, num_comments: 2 }, [
+        comment("c1", "t3_q7", "first", `${FACT} First.`),
+        comment("c2", "t3_q7", "second", reply),
+      ]);
+
+    const id = await paste(own, "ahead", {
+      title: "A thread",
+      url,
+      content: threadWith("The first text of the post.", `${FACT} Second.`),
+      kept: ["c1"],
+      summary: "The zircon Summary.",
+      tags: ["tourmaline"],
+    });
+    const ahead = own.database.count("select generation + 1 as n from items where id = ?", id);
+
+    const raised = (lines: ReadonlyArray<string>) =>
+      lines.map((line) => {
+        const row = z.looseObject({ item_id: z.number() }).parse(JSON.parse(line));
+        return row.item_id === id ? JSON.stringify({ ...row, generation: ahead }) : line;
+      });
+    const zipped = ["threads", "thread_comments", "digests"].reduce<Entries>(
+      (changed, table) => withRecordLines(changed, table, raised),
+      await entriesOf(await exportedZip(own)),
+    );
+
+    target = await Instance.start({ secretKey: SECRET_KEY });
+    await target.setUp();
+    await saveProvider(target);
+    await startedRestore(target, zipOf(zipped));
+    const done = await restoredDone(target);
+
+    assert.equal(done.restored["items"], 1);
+    assert.equal(done.restored["threads"], 1);
+    assert.equal(done.restored["thread_comments"], 2);
+    assert.equal(done.restored["digests"], 1);
+    assert.deepEqual(
+      Object.entries(done.dropped).filter(([, count]) => count > 0),
+      [],
+    );
+    assert.equal(
+      target.database.rowCount("thread_comments", "item_id = ? and generation = ?", id, ahead),
+      2,
+    );
+
+    const openDigests = () =>
+      target.database.rowCount("jobs", "item_id = ? and kind = 'digest' and state <> 'done'", id);
+    const reader = await target.detail(id);
+
+    assert.equal(reader.digest, null);
+    assert.equal(reader.comments.kept, 0);
+    assert.deepEqual(
+      reader.comments.nodes.map((node) => `${node.kind}:${node.id}`),
+      ["comment:c1", "comment:c2"],
+    );
+
+    const [listed, ...searched] = await Promise.all(
+      ["", "?q=zircon", "?q=tourmaline"].map((query) =>
+        target.read("GET", `/api/items${query}`, ListedSchema),
+      ),
+    );
+
+    assert.deepEqual(
+      listed?.items.map(({ id: listedId, summary, tags }) => ({ id: listedId, summary, tags })),
+      [{ id, summary: null, tags: [] }],
+    );
+    assert.deepEqual(
+      searched.map(({ items }) => items),
+      [[], []],
+    );
+    assert.ok(done.queuedDigests >= 1, JSON.stringify(done));
+    assert.equal(openDigests(), 1);
+
+    const pasted = await target.send("POST", "/api/items", {
+      url,
+      content: threadWith("The second text of the post.", `${FACT} Second, edited.`),
+    });
+
+    assert.equal(pasted.status, 200, pasted.body);
+
+    const fetched = await until(
+      "the second Paste publishes",
+      () => target.detail(id),
+      (item) => item.postText?.includes("The second text of the post.") === true,
+    );
+
+    assert.equal(target.database.rowCount("items", "id = ? and generation = ?", id, ahead), 1);
+
+    assert.deepEqual(
+      fetched.comments.nodes.map((node) => (node.kind === "comment" ? node.body : node.id)),
+      [`${FACT} First.`, `${FACT} Second, edited.`],
+    );
+    assert.equal(
+      target.database.rowCount(
+        "thread_comments",
+        "item_id = ? and generation = ? and id = 'c2' and eligible = 1",
+        id,
+        ahead,
+      ),
+      1,
+    );
+    assert.equal(target.database.rowCount("digests", "item_id = ?", id), 0);
+    assert.equal(openDigests(), 1);
   });
 });
