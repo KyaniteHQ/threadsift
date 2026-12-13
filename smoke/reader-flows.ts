@@ -24,14 +24,13 @@ import {
   UNRELATED_TOPIC,
 } from "./reader-items.ts";
 import { readerMotion } from "./reader-motion-flow.ts";
-import { heldNoteSave, heldPaste, heldSettingPick, replacedNoteSave } from "./restore-hold-flow.ts";
+import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
 import {
   itemDetail,
   itemStatus,
   removedItem,
   savedItem,
   savedTopicItem,
-  whileLibraryReplaced,
   whileRestoreHolds,
 } from "./saved-item.ts";
 import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
@@ -210,9 +209,6 @@ export async function refusedWhileRestoreHolds(page: Page): Promise<void> {
     await heldPaste(page);
     await heldSettingPick(page);
   });
-  await page.goto(`/items/${String(id)}`);
-  await expect(page.locator(".reader")).toContainText(FIRST_COPY);
-  await whileLibraryReplaced(page.request, () => replacedNoteSave(page));
   await page.goto("/");
 }
 

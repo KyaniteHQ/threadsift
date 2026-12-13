@@ -1,4 +1,4 @@
-import { and, eq, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, lt, notInArray, sql } from "drizzle-orm";
 
 import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
 import {
@@ -142,15 +142,20 @@ type StatusPorts = Pick<JobPorts, "db" | "files">;
 
 type LibraryState = Readonly<{ libraryEmpty: boolean; database: string }>;
 
-async function libraryState(db: Database): Promise<LibraryState> {
-  const [found] = await db
-    .select({ empty: sql<number>`${EMPTY_LIBRARY}`, database: databaseIdentity.value })
-    .from(databaseIdentity)
-    .where(eq(databaseIdentity.id, 1));
+async function newestWithLibrary(
+  db: Database,
+): Promise<readonly [run: RestoreRow | null, library: LibraryState]> {
+  const [[found], [run]] = await db.batch([
+    db
+      .select({ empty: sql<number>`${EMPTY_LIBRARY}`, database: databaseIdentity.value })
+      .from(databaseIdentity)
+      .where(eq(databaseIdentity.id, 1)),
+    db.select().from(restoreRuns).orderBy(desc(restoreRuns.id)).limit(1),
+  ]);
 
   if (found === undefined) throw new UninitializedDatabase("database_identity");
 
-  return { libraryEmpty: found.empty === 1, database: found.database };
+  return [run ?? null, { libraryEmpty: found.empty === 1, database: found.database }];
 }
 
 async function uploadingStatus(
@@ -215,8 +220,7 @@ export async function fileWait(db: Database, id: number) {
 }
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
-  const library = await libraryState(ports.db);
-  const run = await rowWithHighestId(ports.db, restoreRuns);
+  const [run, library] = await newestWithLibrary(ports.db);
 
   if (run === null) return { state: "none", ...library };
 

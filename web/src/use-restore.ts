@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
-import { useDatabase, useDatabaseRecheck } from "./database-context.ts";
+import { useLibraryDatabase } from "./database-context.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadZip } from "./restore-upload.ts";
@@ -54,13 +54,20 @@ function useStatus() {
   return { view, loadFailed: view === null && loadFailed, refresh };
 }
 
-function useAdoptRestoredLibrary(view: RestoreStatus | null, database: string) {
-  const recheck = useDatabaseRecheck();
-  const held = view?.database ?? database;
+function useRestoredLibrary(view: RestoreStatus | null) {
+  const { name, adopt, recheck } = useLibraryDatabase();
+  const held = view?.database ?? name;
+  const finished = view?.state === "done" ? view.id : null;
 
   useEffect(() => {
-    if (held !== database) recheck();
-  }, [held, database, recheck]);
+    if (held !== name) adopt(held);
+  }, [held, name, adopt]);
+
+  useEffect(() => {
+    if (finished !== null) recheck();
+  }, [finished, recheck]);
+
+  return name;
 }
 
 type Action = "choose" | "cancel" | "resume";
@@ -113,9 +120,7 @@ export function useRestore() {
   const { flow, run } = useActionFlow<Action>(FAILED);
   const latest = useLatest(view);
   const { cancel, resume } = useEnding(latest, refresh, run);
-  const database = useDatabase();
-
-  useAdoptRestoredLibrary(view, database);
+  const database = useRestoredLibrary(view);
 
   const choose = useCallback(
     (file: Readonly<File>) => {

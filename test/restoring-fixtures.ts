@@ -1,3 +1,4 @@
+import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { UnavailableResponseSchema } from "../src/core/contract/error-wire.ts";
 import {
   PASTE_RESTORING_REFUSAL,
@@ -60,14 +61,19 @@ export async function ownerLibrary(): Promise<OwnerLibrary> {
   };
 }
 
-type Door = readonly [name: string, send: () => Promise<Answer>, success: number];
+type Door = readonly [
+  name: string,
+  send: () => Promise<Answer>,
+  success: number,
+  namesLibrary?: boolean,
+];
 
-export async function ownerDoors({
-  instance,
-  one,
-  two,
-  proposals,
-}: Readonly<OwnerLibrary>): Promise<ReadonlyArray<Door>> {
+const STALE_LIBRARY = { [DATABASE_HEADER]: "a-library-a-restore-replaced" };
+
+export async function ownerDoors(
+  { instance, one, two, proposals }: Readonly<OwnerLibrary>,
+  library: Readonly<Record<string, string>> = {},
+): Promise<ReadonlyArray<Door>> {
   const reader = await instance.detail(one);
   const text = reader.postText ?? "";
   const item = (path: string) => `/api/items/${String(one)}${path}`;
@@ -76,24 +82,48 @@ export async function ownerDoors({
     [
       "keep a Highlight",
       () =>
-        instance.send("POST", item("/highlights"), {
-          target: { kind: "post" },
-          revision: reader.highlights.revisions.post,
-          selector: { exact: text.slice(0, 20), prefix: "", suffix: text.slice(20, 52), hint: 0 },
-        }),
+        instance.send(
+          "POST",
+          item("/highlights"),
+          {
+            target: { kind: "post" },
+            revision: reader.highlights.revisions.post,
+            selector: { exact: text.slice(0, 20), prefix: "", suffix: text.slice(20, 52), hint: 0 },
+          },
+          library,
+        ),
       201,
+      true,
     ],
     [
       "save a Note",
-      () => instance.send("PUT", item("/note"), { body: "typed", revision: reader.note.revision }),
+      () =>
+        instance.send(
+          "PUT",
+          item("/note"),
+          { body: "typed", revision: reader.note.revision },
+          library,
+        ),
       200,
+      true,
     ],
-    ["ask for a Digest", () => instance.send("POST", `/api/items/${String(two)}/digest`), 200],
-    ["ask for a Topic overview", () => instance.send("POST", "/api/topics/reading/overview"), 202],
+    [
+      "ask for a Digest",
+      () => instance.send("POST", `/api/items/${String(two)}/digest`, null, library),
+      200,
+      true,
+    ],
+    [
+      "ask for a Topic overview",
+      () => instance.send("POST", "/api/topics/reading/overview", null, library),
+      202,
+      true,
+    ],
     ...proposals.map((id): Door => [
       `accept Proposal ${String(id)}`,
-      () => instance.send("POST", `/api/proposals/${String(id)}/accept`),
+      () => instance.send("POST", `/api/proposals/${String(id)}/accept`, null, library),
       200,
+      true,
     ]),
     ["verify the Provider", () => instance.send("POST", "/api/settings/ai/verify"), 200],
     [
@@ -179,6 +209,20 @@ export interface DoorRun {
 
 export function recordsOf(instance: Instance): ReadonlyArray<number> {
   return RECORDS.map(([table, where]) => instance.database.rowCount(table, where));
+}
+
+export async function staleDoors(
+  library: Readonly<OwnerLibrary>,
+): Promise<ReadonlyArray<readonly [door: string, status: number]>> {
+  const answers: Array<[string, number]> = [];
+  const doors = await ownerDoors(library, STALE_LIBRARY);
+
+  for (const [door, send] of doors.filter(([, , , namesLibrary]) => namesLibrary === true)) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Each door answers on its own, in the order listed.
+    answers.push([door, (await send()).status]);
+  }
+
+  return answers;
 }
 
 export async function throughDoors(library: Readonly<OwnerLibrary>): Promise<DoorRun> {

@@ -13,6 +13,7 @@ import {
   LIBRARY_CHANGED,
   libraryChanged,
   showsLibrary,
+  unlessChangedWhileHeld,
 } from "../../../core/kernel/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -94,8 +95,14 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
   return item === undefined ? undefined : { kind: "answered", item };
 }
 
-export function retryDigest(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
-  return whileOpen(async () =>
+export async function retryDigest(
+  ports: Ports,
+  id: number,
+  shown: ShownLibrary,
+): Promise<DigestRetry> {
+  const retried = await whileOpen(async () =>
     (await libraryChanged(ports.db, shown)) ? LIBRARY_CHANGED : queuedDigest(ports, id, shown),
   );
+
+  return unlessChangedWhileHeld(ports.db, shown, retried);
 }

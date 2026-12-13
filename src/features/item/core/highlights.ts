@@ -12,8 +12,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import {
   LIBRARY_CHANGED,
   isLibraryChanged,
-  libraryChanged,
+  libraryRead,
+  readShows,
   showingLibrary,
+  unlessChangedWhileHeld,
 } from "../../../core/kernel/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -89,6 +91,7 @@ function readCreateInputs(db: Database, itemId: number, request: Readonly<Create
       .where(eq(items.id, itemId)),
     readableBody(db, itemId, target.kind === "comment" ? target.commentId : null, revision),
     existingHighlight(db, itemId, request),
+    libraryRead(db),
   ]);
 }
 
@@ -101,9 +104,9 @@ export async function createHighlight(
   const { db } = ports;
   const { target, revision, selector } = request;
 
-  if (await libraryChanged(db, shown)) return LIBRARY_CHANGED;
+  const [[item], [comment], [known], identity] = await readCreateInputs(db, itemId, request);
 
-  const [[item], [comment], [known]] = await readCreateInputs(db, itemId, request);
+  if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 
   if (item === undefined) return { kind: "no-item" };
 
@@ -128,7 +131,11 @@ export async function createHighlight(
     return { kind: "existing", highlight: highlightOf(known, revisions) };
   }
 
-  const saved = await saveHighlight(db, itemId, request, shown);
+  const saved = await unlessChangedWhileHeld(
+    db,
+    shown,
+    await saveHighlight(db, itemId, request, shown),
+  );
 
   if (saved === null) return createHighlight(ports, itemId, request, shown);
 

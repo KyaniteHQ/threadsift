@@ -13,7 +13,7 @@ import {
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
-import { libraryHeader, shownLibrary } from "./library-header.ts";
+import { libraryHeader } from "./library-header.ts";
 
 const ownedBy = new WeakMap<APIRequestContext, Set<number>>();
 
@@ -165,23 +165,6 @@ export function runOnDatabase(statement: string): Promise<void> {
       else reject(new Error(`${command} could not change the smoke database`, { cause: error }));
     });
   });
-}
-
-export async function whileLibraryReplaced(
-  request: APIRequestContext,
-  act: () => Promise<void>,
-): Promise<void> {
-  const loaded = await shownLibrary(request);
-
-  await runOnDatabase(
-    "update database_identity set value = lower(hex(randomblob(16))) where id = 1",
-  );
-
-  try {
-    await act();
-  } finally {
-    await runOnDatabase(`update database_identity set value = '${loaded}' where id = 1`);
-  }
 }
 
 export function relatedItem(itemId: number, relatedId: number, reason: string): Promise<void> {

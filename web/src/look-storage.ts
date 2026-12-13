@@ -39,6 +39,17 @@ export function pendingLookEntry(database: string, values: LookValues) {
   };
 }
 
+export function movePendingLook(from: string, to: string): void {
+  changeStorage(() => {
+    for (const { name, values } of pendingLook(from)) {
+      const entry = name.slice(pendingLookPrefix(from).length);
+
+      localStorage.setItem(`${pendingLookPrefix(to)}${entry}`, JSON.stringify(values));
+      localStorage.removeItem(name);
+    }
+  });
+}
+
 export function pendingLook(database: string) {
   try {
     return Object.keys(localStorage)

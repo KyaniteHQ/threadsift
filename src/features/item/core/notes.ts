@@ -6,8 +6,10 @@ import type { NoteView, SaveNoteRequest } from "../../../core/contract/note-cont
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   LIBRARY_CHANGED,
-  libraryChanged,
+  libraryRead,
+  readShows,
   showsLibrary,
+  unlessChangedWhileHeld,
 } from "../../../core/kernel/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
@@ -48,13 +50,17 @@ function noteUpsert(db: Database, itemId: number, { body, revision }: Readonly<N
     .onConflictDoUpdate({ target: notes.itemId, set: { body, revision, updatedAt: now } });
 }
 
-export function saveNote(
+export async function saveNote(
   db: Database,
   itemId: number,
   request: Readonly<SaveNoteRequest>,
   shown: ShownLibrary,
 ): Promise<SavedNote> {
-  return whileOpen(() => writtenNote(db, itemId, request, shown));
+  return unlessChangedWhileHeld(
+    db,
+    shown,
+    await whileOpen(() => writtenNote(db, itemId, request, shown)),
+  );
 }
 
 async function writtenNote(
@@ -78,12 +84,13 @@ async function writtenNote(
 
   if (written !== null) return { kind: "saved", note: next };
 
-  if (await libraryChanged(db, shown)) return LIBRARY_CHANGED;
-
-  const [[held], [current]] = await db.batch([
+  const [[held], [current], identity] = await db.batch([
     db.select({ id: items.id }).from(items).where(item),
     noteRows(db, itemId),
+    libraryRead(db),
   ]);
+
+  if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 
   return held === undefined ? { kind: "no-item" } : { kind: "stale", note: noteViewOf(current) };
 }

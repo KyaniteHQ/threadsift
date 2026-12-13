@@ -53,7 +53,7 @@ function answered(
     case "restoring":
       return { ...state, attempt: "restoring" };
     case "library-changed":
-      return { ...state, attempt: "replaced" };
+      return { ...state, attempt: "replaced", newer: null };
     case "newer":
       return { ...state, attempt: "idle", newer: answer.note };
     case "saved":
@@ -112,7 +112,7 @@ export function noteReducer(state: Readonly<NoteState>, action: Readonly<NoteAct
     case "answer":
       return answered(state, action);
     case "take-newer":
-      return state.newer === null || state.attempt === "saving"
+      return state.newer === null || state.attempt === "saving" || state.attempt === "replaced"
         ? state
         : {
             ...state,

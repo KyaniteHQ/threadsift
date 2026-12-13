@@ -23,6 +23,7 @@ import {
   proposedMerges,
   resumedReplaced,
   sentFromLibrary,
+  sentWithoutLibrary,
 } from "./session-fixtures.ts";
 import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -180,7 +181,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal(fromTarget, fromSource);
     });
 
-    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, and refuses each write a tab that read the earlier library sends by id", async (t) => {
+    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it only once for a Restore that writes no record but the seeded ones", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
       await resumedReplaced(t, zip);
 
@@ -210,6 +211,7 @@ describe("a Restore of an Export that took several slices brings the library bac
         ["DELETE", `/api/items/${String(kept.id)}/highlights/${String(highlight.id)}`, null],
         ["POST", `/api/items/${String(otherId)}/digest`, null],
         ["POST", "/api/topics/Databases/overview", null],
+        ["POST", "/api/topics/a-topic-the-restore-left-out/overview", null],
         ["POST", `/api/proposals/${String(merges.accepted)}/accept`, null],
         ["POST", `/api/proposals/${String(merges.rejected)}/reject`, null],
         ["DELETE", `/api/items/${String(kept.id)}`, null],
@@ -221,7 +223,10 @@ describe("a Restore of an Export that took several slices brings the library bac
         answers.push([write[1], await sentFromLibrary(target, databaseBefore, write)]);
       }
 
-      answers.push(["no library named", await sentFromLibrary(target, "", writes[0])]);
+      answers.push(
+        ["an empty library name", await sentFromLibrary(target, "", writes[0])],
+        ["no library header", await sentWithoutLibrary(target, writes[0])],
+      );
 
       assert.deepEqual(
         answers,
@@ -236,6 +241,24 @@ describe("a Restore of an Export that took several slices brings the library bac
 
       assert.ok(linkOnly !== undefined);
       assert.equal(await deletedWithToken(target, linkOnly), 204);
+      assert.equal((await restoreStatus(target)).database, await databaseNameOf(target));
+
+      const empty = await Instance.start();
+      const into = await Instance.start();
+
+      try {
+        await empty.setUp();
+        await into.setUp();
+        into.database.exec("create table identity_changes (value text not null)");
+        into.database.exec(
+          "create trigger identity_changed after update of value on database_identity begin insert into identity_changes values (new.value); end",
+        );
+        await startedRestore(into, await exportedZip(empty));
+        await restoredDone(into);
+        assert.equal(into.database.rowCount("identity_changes"), 1);
+      } finally {
+        await Promise.all([empty.close(), into.close()]);
+      }
     });
 
     it("refuses a Cancel once the library holds the restored Items, and a Resume of a Restore that did not give up", async () => {

@@ -7,6 +7,7 @@ import { READ_DEADLINE_MS } from "./calls.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
 import {
   cachedValues,
+  movePendingLook,
   pendingLook,
   pendingLookEntry,
   pendingLookPrefix,
@@ -103,16 +104,21 @@ function synchronize(
 }
 
 export function useInstanceLook(database: string | null, adopt: (values: LookValues) => void) {
-  const [loaded, setLoaded] = useState<string | null>(null);
-  if (loaded !== null && loaded !== database) setLoaded(null);
+  const [loaded, setLoaded] = useState(false);
+  if (loaded && database === null) setLoaded(false);
   const save = useRef<((values: LookValues) => void) | null>(null);
+  const synced = useRef<string | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
+    if (database !== null && synced.current !== null && synced.current !== database) {
+      movePendingLook(synced.current, database);
+    }
+    synced.current = database;
     save.current =
       database === null
         ? null
         : synchronize(database, adopt, controller.signal, () => {
-            setLoaded(database);
+            setLoaded(true);
           });
     return () => {
       controller.abort();
@@ -123,5 +129,5 @@ export function useInstanceLook(database: string | null, adopt: (values: LookVal
   const pick = useCallback((values: LookValues) => {
     if (Object.keys(values).length > 0) save.current?.(values);
   }, []);
-  return { save: pick, ready: database === null || loaded === database };
+  return { save: pick, ready: database === null || loaded };
 }

@@ -91,9 +91,19 @@ export function useSessionView() {
     [send],
   );
 
-  const database = useSessionDatabase(flow.view, refresh);
+  const adopt = useAdopt(send);
+  const database = useSessionDatabase(flow.view, { recheck: refresh, adopt });
 
   return { view: flow.view, loginNotice, database, refresh, signedIn, loggedOut };
+}
+
+function useAdopt(send: (event: SessionEvent) => boolean) {
+  return useCallback(
+    (library: string) => {
+      if (send({ kind: "adopt", database: library })) enterDatabase(library, Date.now());
+    },
+    [send],
+  );
 }
 
 function useUnauthorized(listener: () => void) {

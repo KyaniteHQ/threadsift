@@ -12,6 +12,7 @@ export interface SignedInDatabase {
   readonly noItems: boolean;
   readonly spentResetCodeIn: ConfigHome | null;
   readonly recheck: () => void;
+  readonly adopt: (database: string) => void;
 }
 
 export const DatabaseContext = createContext<SignedInDatabase | null>(null);
@@ -28,11 +29,10 @@ export function useDatabase(): string {
   return useLibraryDatabase().name;
 }
 
-export function useDatabaseRecheck(): () => void {
-  return useLibraryDatabase().recheck;
-}
-
-export function useSessionDatabase(view: View, refresh: () => void): SignedInDatabase | null {
+export function useSessionDatabase(
+  view: View,
+  { recheck, adopt }: Readonly<Pick<SignedInDatabase, "recheck" | "adopt">>,
+): SignedInDatabase | null {
   const session = hasLibrary(view) ? view : null;
   return useMemo(
     (): SignedInDatabase | null =>
@@ -41,11 +41,12 @@ export function useSessionDatabase(view: View, refresh: () => void): SignedInDat
         : {
             name: session.database,
             demo: session.state === "demo",
-            recheck: refresh,
+            recheck,
+            adopt,
             noItems: session.noItems,
             spentResetCodeIn: session.state === "signed-in" ? session.spentResetCodeIn : null,
           },
-    [session, refresh],
+    [session, recheck, adopt],
   );
 }
 

@@ -12,7 +12,7 @@ import { REPLACED_PAGES_PER_UNIT } from "../src/core/contract/restore-check-cont
 import { CursorSchema } from "../src/core/contract/restore-contract.ts";
 import { propose } from "./accept-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
-import { Instance } from "./instance.ts";
+import { Instance, ORIGIN } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { RowSchema, taskOf, withKeptItems, withReplaced } from "./replaced-zip-fixtures.ts";
 import {
@@ -217,6 +217,19 @@ export async function sentFromLibrary(
   const answer = await instance.send(method, path, body, { [DATABASE_HEADER]: database });
 
   return { status: answer.status, code: CodeSchema.parse(JSON.parse(answer.body || "{}")).code };
+}
+
+export async function sentWithoutLibrary(
+  instance: Instance,
+  [method, path, body]: readonly [string, string, Json],
+) {
+  const answer = await instance.fetch(path, {
+    method,
+    headers: { origin: ORIGIN, cookie: instance.ownerCookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  return { status: answer.status, code: CodeSchema.parse(await answer.json()).code };
 }
 
 export function proposedMerges(instance: Instance) {
