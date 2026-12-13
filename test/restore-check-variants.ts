@@ -3,13 +3,17 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
+import { ManifestSchema } from "../src/features/export/core/export-format.ts";
+import type { Replaced } from "../src/features/export/core/export-format.ts";
 import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
+import { withReplaced } from "./replaced-zip-fixtures.ts";
 import {
   centralRecordOf,
   dataStartOf,
   directoryOf,
   entryMatching,
   nameEndingWith,
+  recordLines,
   rootOf,
   withEntry,
   withManifest,
@@ -116,38 +120,6 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
     "format",
     "a manifest of another format",
     (entries) => zipOf(withManifest(entries, (manifest) => ({ ...manifest, format: 3 }))),
-  ],
-  [
-    "format",
-    "a manifest that names more files of the replaced Items than the zip holds",
-    (entries) =>
-      zipOf(
-        withManifest(entries, (manifest) => ({
-          ...manifest,
-          format: 2,
-          replaced: {
-            items: 1,
-            openItems: 0,
-            digests: 0,
-            tasks: [],
-            records: [
-              {
-                folder: 1,
-                table: "digests",
-                files: 2 ** 32,
-                rows: 0,
-              },
-            ],
-            index: [
-              {
-                first: 1,
-                last: 1,
-                count: 1,
-              },
-            ],
-          },
-        })),
-      ),
   ],
   [
     "format",
@@ -283,4 +255,46 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
         );
       }),
   ],
+];
+
+const HUGE = 2 ** 40;
+
+function withChangedReplaced(entries: Entries, change: (replaced: Replaced) => Replaced): Entries {
+  const [line = "{}"] = recordLines(entries, "items");
+  const id = Number(RowSchema.parse(JSON.parse(line))["id"]);
+
+  return withManifest(withReplaced(entries, [{ id, attempt: 1 }]), (manifest) => {
+    const read = ManifestSchema.parse(manifest);
+    assert.ok(read.format === 2, "the zip is of format 2");
+    return { ...manifest, replaced: change(read.replaced) };
+  });
+}
+
+function withUnreadTaskPage(entries: Entries): Entries {
+  let page = 0;
+  const changed = withChangedReplaced(entries, (replaced) => {
+    const first = HUGE * 2;
+    page = replaced.tasks.length + 1;
+    return {
+      ...replaced,
+      tasks: [...replaced.tasks, { first, last: first + HUGE, count: HUGE, kept: HUGE }],
+    };
+  });
+
+  return withEntry(
+    changed,
+    `${rootOf(changed)}again/tasks.${String(page)}.json`,
+    TEXT.encode("[]"),
+  );
+}
+
+export const REPLACED_MANIFESTS: ReadonlyArray<(entries: Entries) => Uint8Array> = [
+  (entries) =>
+    zipOf(
+      withChangedReplaced(entries, (replaced) => ({
+        ...replaced,
+        records: replaced.records.map((record) => Object.assign({}, record, { files: HUGE })),
+      })),
+    ),
+  (entries) => zipOf(withUnreadTaskPage(entries)),
 ];

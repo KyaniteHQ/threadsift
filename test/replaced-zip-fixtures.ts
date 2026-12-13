@@ -223,39 +223,49 @@ export const withLine = (entries: Entries, table: string, id: number, change: (r
     }),
   );
 
-export function withKeptItems(entries: Entries, ids: ReadonlyArray<number>): Entries {
+type Ids = ReadonlyArray<number>;
+
+const withAdded = (
+  entries: Entries,
+  table: string,
+  ids: Ids,
+  row: (id: number, at: number) => Row,
+) =>
+  withRecordLines(entries, table, (lines) => [
+    ...lines,
+    ...ids.map((id, at) => JSON.stringify(row(id, at))),
+  ]);
+
+const url = (id: number) => `https://example.com/${String(id)}`;
+
+export function withItemCopies(entries: Entries, ids: Ids, fields: (id: number) => Row): Entries {
   const [item = {}] = rowsOf(entries, "items");
+  return withAdded(entries, "items", ids, (id) =>
+    Object.assign({}, item, fields(id), {
+      id,
+      normalized_url: url(id),
+      original_url: url(id),
+      title: null,
+      topic_id: null,
+      article_words: null,
+    }),
+  );
+}
+
+const KEPT = { title: "Kept", topic: "Kept", tags: [], summary: "Kept.", keyPoints: ["Kept."] };
+const KEPT_DIGEST = JSON.stringify(KEPT);
+
+export function withKeptItems(entries: Entries, ids: Ids): Entries {
   const [digest = {}] = rowsOf(entries, "digests");
   const [task = {}] = rowsOf(entries, "ai_tasks");
-  const firstTask = Math.max(0, ...rowsOf(entries, "ai_tasks").map(({ id }) => Number(id))) + 1;
-  const added = (row: (id: number, taskId: number) => Row) => (lines: ReadonlyArray<string>) => [
-    ...lines,
-    ...ids.map((id, at) => JSON.stringify(row(id, firstTask + at))),
-  ];
-  const withItems = withRecordLines(
-    entries,
-    "items",
-    added((id) => ({
-      ...item,
-      id,
-      normalized_url: `https://example.com/kept/${String(id)}`,
-      original_url: `https://example.com/kept/${String(id)}`,
-      topic_id: null,
-      post_text: "A kept Item.",
-      post_text_key: null,
-      article_words: null,
-    })),
-  );
-  const withDigests = withRecordLines(
-    withItems,
-    "digests",
-    added((id, taskId) => ({ ...digest, item_id: id, task_id: taskId })),
+  const first = Math.max(0, ...rowsOf(entries, "ai_tasks").map(({ id }) => Number(id))) + 1;
+  const items = withItemCopies(entries, ids, () => ({ post_text: "Kept.", post_text_key: null }));
+  const digests = withAdded(items, "digests", ids, (id, at) =>
+    Object.assign({}, digest, { item_id: id, task_id: first + at, digest: KEPT_DIGEST }),
   );
 
-  return withRecordLines(
-    withDigests,
-    "ai_tasks",
-    added((id, taskId) => ({ ...task, id: taskId, item_id: id })),
+  return withAdded(digests, "ai_tasks", ids, (id, at) =>
+    Object.assign({}, task, { id: first + at, item_id: id, inputs: "{}", result: KEPT_DIGEST }),
   );
 }
 

@@ -1,4 +1,8 @@
-import { CATALOG_TABLES, REPLACED_PAGE_IDS } from "../../../core/contract/export-contract.ts";
+import {
+  CATALOG_TABLES,
+  REPLACED_PAGE_IDS,
+  REPLACED_TASK_IDS,
+} from "../../../core/contract/export-contract.ts";
 import {
   RESTORE_ID_LIMIT,
   RESTORE_MANIFEST_BYTES,
@@ -95,8 +99,20 @@ function checkedPages(
   );
 }
 
+const TASKS_PER_ITEM = 2;
+
+function tasksFit({ items, tasks }: Readonly<Replaced>): boolean {
+  return (
+    checkedPages(tasks, (at) => {
+      const page = tasks[at];
+
+      return page !== undefined && page.kept <= page.count && page.count <= REPLACED_TASK_IDS;
+    }) && tasks.reduce((total, { count }) => total + count, 0) <= items * TASKS_PER_ITEM
+  );
+}
+
 function checkedReplaced(replaced: Readonly<Replaced>, directory: Readonly<ZipDirectory>) {
-  const { items, digests, openItems, records, index, tasks } = replaced;
+  const { items, digests, openItems, records, index } = replaced;
 
   refusedUnless(
     replacedFileCount(replaced) <= directory.entries.length,
@@ -119,7 +135,7 @@ function checkedReplaced(replaced: Readonly<Replaced>, directory: Readonly<ZipDi
           index[at]?.count ===
           (at === index.length - 1 ? items - at * REPLACED_PAGE_IDS : REPLACED_PAGE_IDS),
       ) &&
-      checkedPages(tasks, (at) => (tasks[at]?.kept ?? 0) <= (tasks[at]?.count ?? 0)) &&
+      tasksFit(replaced) &&
       digests <= items &&
       openItems <= items,
     "The manifest counts the replaced Items in pages the format does not allow",

@@ -1,8 +1,10 @@
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
-import { RESTORE_FILE_BYTES } from "../../../core/contract/restore-contract.ts";
+import { RESTORE_BIND_BYTES, RESTORE_FILE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { attemptFolder } from "../../export/core/export-format.ts";
 import { extentWith } from "../../export/core/zip-read.ts";
 import type { ReadExtent, ZipDirectory, ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
+import { repairBytes } from "./named-files.ts";
+import type { Named } from "./named-files.ts";
 import { restorableFileOf } from "./restore-file-keys.ts";
 import { PagesSpent, replacedLookup } from "./restore-replaced.ts";
 import type { ReplacedLookup } from "./restore-replaced.ts";
@@ -12,11 +14,6 @@ const ITEM_FILE_BYTES = {
   image: IMAGE_MAX_BYTES,
   "post-text": ITEM_REQUEST_BYTES,
 } as const;
-
-export interface Named {
-  readonly owner: number;
-  readonly key: string;
-}
 
 export interface StoredFile {
   readonly entry: ZipEntry;
@@ -67,6 +64,7 @@ export async function fileWindow(
   const missing: Array<Named> = [];
   let last: Named | null = null;
   let extent: ReadExtent | null = null;
+  let repair = 1;
 
   for (const row of rows) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- the files are taken in order, and a row whose page lookup passes the unit's page limit ends the window before it.
@@ -77,7 +75,12 @@ export async function fileWindow(
     const entry = restorable(directory, entries, row, folder);
 
     if (entry === null) {
+      const bytes = repairBytes(row);
+
+      if (missing.length > 0 && repair + bytes > RESTORE_BIND_BYTES) break;
+
       missing.push(row);
+      repair += bytes;
     } else {
       const next = extentWith(extent, entry);
 

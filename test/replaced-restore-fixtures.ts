@@ -11,6 +11,12 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import {
+  missingTextZips,
+  noTextStored,
+  repairedInBoundUnits,
+  watchedRepairs,
+} from "./missing-text-fixtures.ts";
+import {
   RowSchema,
   WINNING_TEXT,
   WINNING_TITLE,
@@ -32,7 +38,6 @@ import {
   rootOf,
   withManifest,
   withRecordLines,
-  withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -42,6 +47,8 @@ const KEPT_IDS = Array.from({ length: KEPT_PASS_IDS + 8 }, (_, at) => 5000 + at)
 const RESCAN_FILES = RESTORE_RESCAN_ENTRIES + 8;
 
 const DANGLING = 999_999;
+
+const KEPT_RESTORE_MS = 300_000;
 
 const LOGICAL_TABLES = ["items", "digests", "ai_tasks"];
 
@@ -151,7 +158,9 @@ function restoredInTurn(into: Instance, zips: ReadonlyArray<Entries>) {
     const statuses = await before;
     const id = await startedRestore(into, zipOf(zip));
 
-    return [...statuses, { id, status: await settledRestore(into, ["done", "failed"]) }];
+    const status = await settledRestore(into, ["done", "failed"], KEPT_RESTORE_MS);
+
+    return [...statuses, { id, status }];
   }, Promise.resolve<ReadonlyArray<{ id: number; status: Settled }>>([]));
 }
 
@@ -231,21 +240,43 @@ export async function replacedRestored(
   }
 }
 
-export const withoutPostText = (entries: Entries, id: number) =>
-  [
-    withoutEntry(entries, `${rootOf(entries)}${postTextKey(id)}`),
-    withReplaced(entries, [{ id, attempt: 1 }]),
-  ] as const;
+type Restore = (
+  changed: Entries,
+  prepare: (into: Instance) => Promise<void>,
+) => Promise<Readonly<{ missingFiles: number; files: number }>>;
 
-export async function noTextStored(instance: Instance, id: number): Promise<void> {
-  const columns = instance.database.rows(
-    RowSchema,
-    "select post_text_key, article_words from items where id = ?",
-    id,
-  );
+export async function missingTextRestored(
+  entries: Entries,
+  id: number,
+  restore: Restore,
+): Promise<void> {
+  const held: Array<Instance> = [];
+  const restoredInto = async (zip: Entries) => {
+    await held.at(-1)?.close();
+    const done = await restore(zip, (into) => {
+      held.push(into);
+      watchedRepairs(into);
 
-  assert.deepEqual(
-    [columns, (await instance.detail(id)).postText],
-    [[{ post_text_key: null, article_words: null }], null],
-  );
+      return Promise.resolve();
+    });
+    const into = held.at(-1);
+
+    assert.ok(into !== undefined);
+
+    return { done, into };
+  };
+  const [lacking, replacedLacking, longKeys] = missingTextZips(entries, id);
+  const first = await restoredInto(lacking);
+
+  assert.deepEqual([first.done.missingFiles, first.done.files], [1, 0]);
+  await noTextStored(first.into, id);
+
+  const second = await restoredInto(replacedLacking);
+
+  assert.equal(second.done.missingFiles, 1);
+  await noTextStored(second.into, id);
+
+  const third = await restoredInto(longKeys);
+
+  repairedInBoundUnits(third.into, third.done.missingFiles);
 }

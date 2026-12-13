@@ -115,11 +115,13 @@ const isSettled =
 export function settledRestore<State extends Settled>(
   instance: Instance,
   states: ReadonlyArray<State>,
+  deadlineMs?: number,
 ) {
   return until(
     `the Restore is ${states.join(" or ")}`,
     () => restoreStatus(instance),
     isSettled(states),
+    deadlineMs,
   );
 }
 
