@@ -8,7 +8,7 @@ import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
-import { digests, items, topics } from "./schema.ts";
+import { digests, items, itemTags, topics } from "./schema.ts";
 import { among } from "./sql-expressions.ts";
 
 export interface DigestRead {
@@ -127,13 +127,16 @@ export function digestGenerationBy(
   return rule === "stored" ? digestGeneration(itemId) : currentDigestGeneration(itemId);
 }
 
-export function aheadDigestDelete(
+export function aheadDigestDeletes(
   db: Database,
   owner: Readonly<{ id: Readonly<SQLWrapper>; generation: Readonly<SQLWrapper> }>,
 ) {
-  return db
-    .delete(digests)
-    .where(and(eq(digests.itemId, owner.id), not(coversGeneration(owner.generation))));
+  return [
+    db.delete(itemTags).where(and(eq(itemTags.itemId, owner.id), hasAheadDigest(owner.id))),
+    db
+      .delete(digests)
+      .where(and(eq(digests.itemId, owner.id), not(coversGeneration(owner.generation)))),
+  ] as const;
 }
 
 export function digestStillOwed(): SQL {

@@ -8,6 +8,7 @@ import { bytesOfKey, exportKeys, movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { pasteInOrder, until, inOrder } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { directoryOf, entriesOf, manifestOf } from "./zip-fixtures.ts";
 
 export const MARKED_PASSAGE = "quartz seam";
@@ -249,4 +250,42 @@ export async function exactFitBytes(instance: Instance, postKey: string, cap: nu
   assert.ok(single !== undefined, "the Export holds a slice");
 
   return base + cap - sizeSum(single.filter(({ name }) => !name.endsWith(`/${postKey}`)));
+}
+
+const AHEAD_REPLY = `${FACT} Second.`;
+
+export function aheadThread(selftext: string, reply: string) {
+  return threadOf("q7", { is_self: true, url: redditAddressOf("q7"), selftext, num_comments: 2 }, [
+    comment("c1", "t3_q7", "first", `${FACT} First garnet.`),
+    comment("c2", "t3_q7", "second", reply),
+  ]);
+}
+
+export async function libraryAhead(instance: Instance) {
+  const [id, articleId] = await pasteInOrder(instance, [
+    [
+      "ahead",
+      {
+        title: "The beryl thread",
+        url: redditAddressOf("q7"),
+        content: aheadThread("The first text of the post.", AHEAD_REPLY),
+        kept: ["c1"],
+        summary: "The zircon Summary.",
+        tags: ["tourmaline"],
+      },
+    ],
+    [
+      "ahead-article",
+      {
+        title: "An article",
+        url: "https://ahead.invalid/article",
+        postText: "An article whose Digest is ahead of it.",
+        tags: ["onyx"],
+      },
+    ],
+  ]);
+
+  assert.ok(id !== undefined && articleId !== undefined);
+
+  return { id, articleId };
 }

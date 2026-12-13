@@ -5,16 +5,18 @@ import { z } from "zod";
 
 import {
   MARKED_PASSAGE,
+  aheadThread,
   exportedZip,
   firstLongText,
+  libraryAhead,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
-import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { saveProvider, until } from "./library-fixtures.ts";
+import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
+import { restoreLibrary, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
   entriesOf,
   itemNotesOf,
@@ -156,27 +158,9 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     t.after(() => own.close());
     await own.setUp();
 
+    const { id, articleId } = await libraryAhead(own);
     const url = redditAddressOf("q7");
-    const threadWith = (selftext: string, reply: string) =>
-      threadOf("q7", { is_self: true, url, selftext, num_comments: 2 }, [
-        comment("c1", "t3_q7", "first", `${FACT} First garnet.`),
-        comment("c2", "t3_q7", "second", reply),
-      ]);
-
-    const id = await paste(own, "ahead", {
-      title: "The beryl thread",
-      url,
-      content: threadWith("The first text of the post.", `${FACT} Second.`),
-      kept: ["c1"],
-      summary: "The zircon Summary.",
-      tags: ["tourmaline"],
-    });
     const articleUrl = "https://ahead.invalid/article";
-    const articleId = await paste(own, "ahead-article", {
-      title: "An article",
-      url: articleUrl,
-      postText: "An article whose Digest is ahead of it.",
-    });
     const aheadOf = (itemId: number) =>
       own.database.count("select generation + 1 as n from items where id = ?", itemId);
     const ahead = aheadOf(id);
@@ -270,7 +254,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     const pasted = await target.send("POST", "/api/items", {
       url,
-      content: threadWith("The second text of the post.", `${FACT} Second, edited.`),
+      content: aheadThread("The second text of the post.", `${FACT} Second, edited.`),
     });
 
     assert.equal(pasted.status, 200, pasted.body);
@@ -296,5 +280,13 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     );
     assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
     assert.equal(openDigests(), 1);
+
+    const again = await Instance.start();
+    t.after(() => again.close());
+    await again.setUp();
+    await restoreLibrary({ from: target, into: again });
+
+    assert.deepEqual((await again.read("GET", "/api/items?q=tourmaline", ListedSchema)).items, []);
+    assert.deepEqual(stored("select item_id from item_tags"), [{ item_id: articleId }]);
   });
 });
