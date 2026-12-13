@@ -72,7 +72,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 
 ### Limit of 100 links
 
-The number is our choice, not a platform limit. The counts below justify it against the paid-plan limits: 10,000 subrequests per invocation, which count `fetch` calls, each hop of a redirect chain, and requests to D1 and other Cloudflare services ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), and 1,000 queries per invocation, where one `db.batch()` call counts as one query however many statements it holds ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)).
+The number is our choice, not a platform limit. The counts below justify it against the paid-plan limits: 10,000 subrequests per invocation by default, which `limits.subrequests` raises for the Export download ([Limit of the download on the Worker](export-backup-and-restore.md#limit-of-the-download-on-the-worker)) and which count `fetch` calls, each hop of a redirect chain, and requests to D1 and other Cloudflare services ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), and 1,000 queries per invocation, where one `db.batch()` call counts as one query however many statements it holds ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)).
 
 Measured on 2026-11-11 on the Worker (`wrangler dev --local`, with a wrapper that counts `env.DB.prepare` and `batch` calls, `fetch` calls and `env.JOBS.sendBatch` calls inside one request), one call of 100 links with an agent token:
 

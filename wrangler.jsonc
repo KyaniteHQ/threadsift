@@ -25,7 +25,7 @@
     "consumers": [{ "queue": "threadsift-jobs", "max_batch_size": 1 }],
   },
   "triggers": { "crons": ["* * * * *"] },
-  "limits": { "cpu_ms": 300000 },
+  "limits": { "cpu_ms": 300000, "subrequests": 30000 },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
