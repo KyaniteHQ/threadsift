@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
@@ -6,6 +7,7 @@ import type { OverviewGapProposal, ProposalPage } from "../src/core/contract/pro
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder, pasteInOrder } from "./library-fixtures.ts";
+import { listening } from "./loopback-server.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import { topicId } from "./topic-accept-fixtures.ts";
@@ -159,12 +161,19 @@ export const runningOverview = (instance: Instance): number | undefined =>
     "select id from jobs where kind = 'topic_overview' and state = 'running'",
   )[0]?.id;
 
-export const digestDueAt = (instance: Instance, itemId: number): number | undefined =>
+export const digestWait = (instance: Instance, itemId: number) =>
   instance.database.rows(
-    z.object({ next_attempt_at: z.number() }),
-    "select next_attempt_at from jobs where kind = 'digest' and item_id = ? and state = 'queued'",
+    z.object({ attempts: z.number(), next_attempt_at: z.number() }),
+    "select attempts, next_attempt_at from jobs where kind = 'digest' and item_id = ? and state = 'queued'",
     itemId,
-  )[0]?.next_attempt_at;
+  )[0];
+
+export const generationOf = (instance: Instance, itemId: number): number | undefined =>
+  instance.database.rows(
+    z.object({ generation: z.number() }),
+    "select generation from items where id = ?",
+    itemId,
+  )[0]?.generation;
 
 export const failureOf = (instance: Instance, topic: string): string | null | undefined =>
   instance.database.rows(
@@ -184,3 +193,46 @@ export function sole(gaps: ReadonlyArray<OverviewGapProposal>): OverviewGapPropo
 
   return first;
 }
+
+export const HELD_TEXT = "The held Item's own text";
+
+export const retryAfterProvider = async (instance: Instance) => {
+  let open = 0;
+  let peak = 0;
+  let heldRequests = 0;
+  const answers = new Map<number, number>();
+  const held = Promise.withResolvers<void>();
+
+  const server = await listening(async (request) => {
+    const prompt = await request.text();
+    const overviewJob = prompt.includes("Revise the overview of one Topic")
+      ? runningOverview(instance)
+      : undefined;
+
+    if (prompt.includes(HELD_TEXT)) {
+      heldRequests += 1;
+      await held.promise;
+    }
+
+    if (overviewJob !== undefined) {
+      open += 1;
+      peak = Math.max(peak, open);
+      await delay(1500);
+      open -= 1;
+      answers.set(overviewJob, Date.now());
+    }
+
+    return new Response("{}", {
+      status: 429,
+      headers: { "retry-after": String(RETRY_AFTER_SECONDS) },
+    });
+  });
+
+  return {
+    server,
+    answers,
+    release: held.resolve,
+    peak: () => peak,
+    heldRequests: () => heldRequests,
+  };
+};

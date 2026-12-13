@@ -97,17 +97,17 @@ export async function refusalOutcome(
   const retries = retriable && !final;
   const waitUntil = retries ? retryAfterDue(job.attempts, result.retryAt, Date.now()) : null;
 
-  if (waitUntil !== null || (retries && !isLastAttempt(job.attempts))) {
-    if (!(await outcome.currency.current())) return lostOutcome(db, { taskId, cleanup });
+  if (waitUntil !== null) {
+    return {
+      deferredUntil: waitUntil,
+      wait: null,
+      countsAttempt: false,
+      readyWhen: CALLER_DIGEST_READY,
+    };
+  }
 
-    if (waitUntil !== null) {
-      return {
-        deferredUntil: waitUntil,
-        wait: null,
-        countsAttempt: false,
-        readyWhen: CALLER_DIGEST_READY,
-      };
-    }
+  if (retries && !isLastAttempt(job.attempts)) {
+    if (!(await outcome.currency.current())) return lostOutcome(db, { taskId, cleanup });
 
     throw new Error(`${label} ${result.reason}`);
   }
