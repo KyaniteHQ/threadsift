@@ -30,7 +30,7 @@ import {
   withSplitRecords,
 } from "./replaced-zip-fixtures.ts";
 import type { Replacement, Row } from "./replaced-zip-fixtures.ts";
-import { settledRestore, startedRestore } from "./restore-fixtures.ts";
+import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
 import {
   entryOf,
   linesOf,
@@ -47,8 +47,6 @@ const KEPT_IDS = Array.from({ length: KEPT_PASS_IDS + 8 }, (_, at) => 5000 + at)
 const RESCAN_FILES = RESTORE_RESCAN_ENTRIES + 8;
 
 const DANGLING = 999_999;
-
-const KEPT_RESTORE_MS = 300_000;
 
 const LOGICAL_TABLES = ["items", "digests", "ai_tasks"];
 
@@ -112,7 +110,8 @@ export function replacedZips(entries: Entries, library: SavedLibrary) {
 
   return {
     newTask,
-    valid: split(big),
+    small,
+    big: split(big),
     refused: [
       withAgainLines(small, [2, "digests"], (rows) =>
         rows.map((row) => ({ ...row, item_id: longId })),
@@ -158,10 +157,19 @@ function restoredInTurn(into: Instance, zips: ReadonlyArray<Entries>) {
     const statuses = await before;
     const id = await startedRestore(into, zipOf(zip));
 
-    const status = await settledRestore(into, ["done", "failed"], KEPT_RESTORE_MS);
-
-    return [...statuses, { id, status }];
+    return [...statuses, { id, status: await settledRestore(into, ["done", "failed"]) }];
   }, Promise.resolve<ReadonlyArray<{ id: number; status: Settled }>>([]));
+}
+
+async function checkedThenCancelled(into: Instance, zip: Entries): Promise<number> {
+  const id = await startedRestore(into, zipOf(zip));
+  const past = await pastCheck(into);
+
+  assert.ok(past.state === "running", JSON.stringify(past));
+  assert.ok([202, 204].includes((await into.send("DELETE", `/api/restore/${String(id)}`)).status));
+  assert.equal((await settledRestore(into, ["cancelled", "failed"])).state, "cancelled");
+
+  return id;
 }
 
 async function restoredLogicalRows(
@@ -170,29 +178,25 @@ async function restoredLogicalRows(
   entries: Entries,
   library: SavedLibrary,
 ) {
-  const { valid, refused, newTask } = replacedZips(entries, library);
+  const { small, big, refused, newTask } = replacedZips(entries, library);
   const cursorsOf = watchedCursors(into);
-  const settled = await restoredInTurn(into, [...refused, valid]);
-  const [missing, twice, done] = settled
-    .slice(-3)
-    .map(({ id, status }) => ({ status, passes: cursorsOf(id) }));
+  const settled = await restoredInTurn(into, refused);
+  const passed = cursorsOf(await checkedThenCancelled(into, big));
+  const [missing, twice] = settled.slice(-2).map(({ id }) => cursorsOf(id));
+  const [finished] = (await restoredInTurn(into, [small])).map(({ status }) => status);
 
   assert.deepEqual(
     settled.map(({ status }) => status.state === "failed" && status.failure),
-    [...refused.map(() => "format"), false],
+    refused.map(() => "format"),
   );
-  const finished = done?.status;
-
-  assert.ok([missing, twice].every((run) => run?.passes.some(({ pass }) => pass === 1) === true));
+  assert.ok([missing, twice].every((passes) => passes?.some(({ pass }) => pass === 1) === true));
   assert.ok(
-    done?.passes.some(
-      ({ pass, rescan }) => pass === 1 && rescan.file > 0 && rescan.file < RESCAN_FILES,
-    ) === true,
+    passed.some(({ pass, rescan }) => pass === 1 && rescan.file > 0 && rescan.file < RESCAN_FILES),
   );
   assert.ok(finished?.state === "done");
   assert.deepEqual(
     LOGICAL_TABLES.map((table) => finished.restored[table]),
-    LOGICAL_TABLES.map((table) => manifestOf(valid).tables[table]?.rows),
+    LOGICAL_TABLES.map((table) => manifestOf(small).tables[table]?.rows),
   );
   assert.deepEqual(
     Object.values(finished.dropped).filter((count) => count > 0),

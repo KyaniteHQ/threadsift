@@ -60,7 +60,12 @@ function openWorkOf(row: Readonly<Row>): number {
   return isAbsent(row[OPEN_WORK_FIELD]) ? 0 : 1;
 }
 
-function checkedLine(spec: Readonly<TableSpec>, line: Uint8Array, number: number): Row {
+function checkedLine(
+  { manifest }: Readonly<Env>,
+  spec: Readonly<TableSpec>,
+  line: Uint8Array,
+  number: number,
+): Row {
   const where = `line ${String(number)} of a record file of the table ${spec.name}`;
   const row = parsedRow(line);
 
@@ -68,7 +73,7 @@ function checkedLine(spec: Readonly<TableSpec>, line: Uint8Array, number: number
     throw new RestoreRefused("format", `The ${where} is not a record that fits the table`);
   }
 
-  const verdict = lineVerdict(spec, row);
+  const verdict = lineVerdict(spec, row, manifest.format === 2);
 
   if (verdict !== "valid") {
     throw new RestoreRefused(verdict, `The ${where} does not match the table`);
@@ -86,7 +91,7 @@ async function checkedLines(
   let open = 0;
 
   for (const [position, line] of lines.entries()) {
-    const row = checkedLine(spec, line, from + position + 1);
+    const row = checkedLine(env, spec, line, from + position + 1);
 
     try {
       // oxlint-disable-next-line eslint/no-await-in-loop -- the lines are checked in order, and a line whose page lookup passes the unit's page limit ends the unit before it.

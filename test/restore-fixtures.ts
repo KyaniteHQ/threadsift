@@ -115,13 +115,19 @@ const isSettled =
 export function settledRestore<State extends Settled>(
   instance: Instance,
   states: ReadonlyArray<State>,
-  deadlineMs?: number,
 ) {
   return until(
     `the Restore is ${states.join(" or ")}`,
     () => restoreStatus(instance),
     isSettled(states),
-    deadlineMs,
+  );
+}
+
+export function pastCheck(instance: Instance) {
+  return until(
+    "the Restore leaves its check",
+    () => restoreStatus(instance),
+    (status) => status.state !== "running" || status.phase !== "check",
   );
 }
 
