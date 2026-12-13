@@ -486,6 +486,37 @@ The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's
 
 Layout and Text size stay with each browser, because screen width and reading distance differ between a phone and a desktop.
 
+The owner chose to keep the library's wait for the Instance's shared Look settings before showing Items (`useInstanceLook`). In the local measurements below, the Look and list answers finished within 1 ms of each other in 158 of 160 loads.
+
+### Timing of the Look read beside the list read
+
+Measured on 2026-12-13 at `ddc3ce31`, with a script that the repository does not keep, on the Node target and on the local Worker. The script starts the target, saves the Items and drives Chromium. It ran once for each target, in the devenv shell after `devenv tasks run web:build`:
+
+```sh
+node measure-look-read.ts <node|worker> <port> 40 <worktree> <output folder>
+```
+
+Each target started as the browser smoke starts it: the Node target with `NODE_ENV=production`, and `worker-local`, which runs `wrangler dev --local`, so workerd and a local D1 ran on the same machine. These numbers therefore hold no Cloudflare network time ([Open items and unverified claims](open-items-and-unverified-claims.md#access-http-and-screens)). The library held 60 Items, each saved by a Paste with page text and a Digest, so the first list page held 50 rows. The Instance had no stored Look settings, so the Look read (`GET /api/settings/look`) answered `{}`, and the browser held no pending Look changes. The browser was Chromium 156 at 1440 × 900 px. The host was a 16-thread Ryzen 7 7800X3D. The 1-minute load averages sampled at the start and end of each run ranged from 8.75 to 13.36.
+
+Request round-trip time on loopback: one client sent 100 rounds of the three requests below, one request at a time, after 10 rounds of warm-up. The client timed each request from the call to the end of the answer's body. Each cell is the median in ms, with the 10th and 90th percentiles in brackets.
+
+| Request | Node | Local Worker |
+|---|---|---|
+| `GET /api/session` | 1.08 (0.92 to 1.29) | 4.25 (3.93 to 4.92) |
+| `GET /api/settings/look` | 0.89 (0.76 to 1.07) | 4.09 (3.83 to 4.68) |
+| `GET /api/items?sort=saved-newest`, the list's first page | 26.75 (23.61 to 34.79) | 23.45 (22.76 to 26.28) |
+
+Page loads: Chromium loaded `/` 40 times, each in a new context with the session cookie and an empty HTTP cache, then 40 times in one context with a warm cache. Each series followed 3 loads of warm-up. Times are in ms from navigation start. A request's time is the end of its answer in Resource Timing, and the first row's time comes from a MutationObserver that saw the first Item row inserted into the DOM. The runs did not measure when the browser painted the row. Each cell is the median, with the 10th and 90th percentiles in brackets, except the last row, which is the largest value.
+
+| Measure | Node, new context | Node, warm cache | Local Worker, new context | Local Worker, warm cache |
+|---|---|---|---|---|
+| Look answer | 121.7 (116.2 to 127.7) | 55.9 (51.4 to 73.8) | 127.1 (121.9 to 136.5) | 58.5 (54.9 to 63.9) |
+| List answer | 121.9 (116.4 to 127.9) | 55.6 (51.6 to 73.1) | 127.0 (121.7 to 136.3) | 58.2 (54.8 to 63.7) |
+| First Item row inserted into the DOM | 159.6 (152.3 to 167.4) | 79.3 (73.4 to 99.6) | 159.9 (154.4 to 171.8) | 80.4 (74.7 to 87.1) |
+| Look answer after the list answer, largest | 0.1 | 0.9 | 5.3 | 2.4 |
+
+The browser started both reads after the session answered, with the list read first in every load. Alone, a Look request's round trip took about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms. In 158 of the 160 loads the Look and list answers finished within 1 ms of each other. In the other two, the Look answer finished 2.4 and 5.3 ms after the list answer. The first row was inserted a median of 22 to 38 ms after the later answer. These runs did not measure how much earlier the first row would appear without the wait. They also hold no server-side timing, so they do not show why the two answers overlap. On Node, one possible explanation is that `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)) on the thread that serves both requests.
+
 ## Contrast of the palette tokens
 
 Measured on 2026-12-07 on the design system's palette tokens as of commit `47172673`, with a script that the repository does not keep. No check in the gate repeats it ([Testing](../testing.md#what-no-check-covers)).
