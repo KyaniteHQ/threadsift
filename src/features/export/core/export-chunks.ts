@@ -8,11 +8,15 @@ import type { FileStore } from "../../../core/kernel/file-store.ts";
 
 const CHUNK_BYTES = 1024 * 1024;
 
-const SEEN_CHUNK_IDS = 4096;
+export const SEEN_CHUNK_IDS = 4096;
+
+export const PRIVATE_ROWS = 131_072;
+
+export const OBJECT_ROWS = 1024;
 
 const TEXT = new TextEncoder();
 
-export type ChunkKind = "seen-open" | "seen-digests" | "seen-tasks" | "tasks";
+export type ChunkKind = "seen-items" | "seen-digests" | "task-runs" | "tasks";
 
 export type ChunkRow = ReadonlyArray<number>;
 
@@ -36,6 +40,19 @@ export interface ChunkStore {
   readonly supersede: (keys: ReadonlyArray<string>) => void;
   readonly objects: () => ReadonlyArray<ChunkObject>;
   readonly superseded: () => ReadonlyArray<string>;
+  readonly spent: () => number;
+}
+
+async function storedRows(
+  files: Readonly<Pick<FileStore, "get">>,
+  key: string,
+): Promise<ReadonlyArray<ChunkRow>> {
+  const body = await files.get(key);
+  const bytes = body === null ? null : await readWithin(body, CHUNK_BYTES);
+
+  if (bytes === null) throw new Error(`The Export object ${key} is missing or too large`);
+
+  return RowsSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
 }
 
 export function chunkStore(
@@ -44,20 +61,21 @@ export function chunkStore(
 ): ChunkStore {
   const written: Array<ChunkObject> = [];
   const superseded: Array<string> = [];
+  const held = new Map<string, ReadonlyArray<ChunkRow>>();
+  let rows = 0;
+  const kept = (key: string, read: ReadonlyArray<ChunkRow>) => {
+    rows += read.length + OBJECT_ROWS;
+    held.set(key, read);
+
+    return read;
+  };
 
   return {
-    rowsOf: async (key) => {
-      const body = await files.get(key);
-      const bytes = body === null ? null : await readWithin(body, CHUNK_BYTES);
-
-      if (bytes === null) throw new Error(`The Export object ${key} is missing or too large`);
-
-      return RowsSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
-    },
-    put: (kind, rows) => {
+    rowsOf: async (key) => held.get(key) ?? kept(key, await storedRows(files, key)),
+    put: (kind, put) => {
       const key = `${exportFilesPrefix(exportId)}${kind}-${String(written.length + 1)}-${String(part)}-${String(job)}-${String(attempt)}`;
 
-      written.push({ key, bytes: TEXT.encode(JSON.stringify(rows)) });
+      written.push({ key, bytes: TEXT.encode(JSON.stringify(kept(key, put))) });
 
       return key;
     },
@@ -66,6 +84,7 @@ export function chunkStore(
     },
     objects: () => [...written],
     superseded: () => [...superseded],
+    spent: () => rows,
   };
 }
 
@@ -98,6 +117,12 @@ function at<Row>(rows: ReadonlyArray<Row>, key: (row: Row) => number, wanted: nu
   return low;
 }
 
+export function foundRow(rows: ReadonlyArray<ChunkRow>, wanted: number): ChunkRow | null {
+  const row = rows[at(rows, keyOf, wanted)];
+
+  return row !== undefined && keyOf(row) === wanted ? row : null;
+}
+
 function split(rows: ReadonlyArray<ChunkRow>, cap: number): ReadonlyArray<ReadonlyArray<ChunkRow>> {
   const parts = Math.max(1, Math.ceil(rows.length / cap));
   const size = Math.ceil(rows.length / parts);
@@ -121,7 +146,6 @@ export interface ChunkList {
   readonly find: (wanted: number) => Promise<ChunkRow | null>;
   readonly append: (rows: ReadonlyArray<ChunkRow>) => Promise<void>;
   readonly insert: (rows: ReadonlyArray<ChunkRow>) => Promise<boolean>;
-  readonly counted: (keys: ReadonlyArray<number>) => Promise<void>;
   readonly flush: () => ReadonlyArray<Chunk>;
   readonly bounds: () => ReadonlyArray<Omit<Chunk, "key">>;
 }
@@ -169,11 +193,7 @@ class HeldChunks implements ChunkList {
   }
 
   async find(wanted: number): Promise<ChunkRow | null> {
-    const index = at(this.#held, lastOf, wanted);
-    const rows = await this.rowsAt(index);
-    const row = rows[at(rows, keyOf, wanted)];
-
-    return row !== undefined && keyOf(row) === wanted ? row : null;
+    return foundRow(await this.rowsAt(at(this.#held, lastOf, wanted)), wanted);
   }
 
   async append(rows: ReadonlyArray<ChunkRow>): Promise<void> {
@@ -194,33 +214,15 @@ class HeldChunks implements ChunkList {
     );
   }
 
-  counted(keys: ReadonlyArray<number>): Promise<void> {
-    return keys.reduce<Promise<void>>(async (before, key) => {
-      await before;
-      await this.#placed(key, (found) => [key, (found?.[1] ?? 0) + 1]);
-    }, Promise.resolve());
-  }
-
-  #inserted(row: ChunkRow): Promise<boolean> {
-    return this.#placed(keyOf(row), (found) => (found === null ? row : null));
-  }
-
-  async #placed(
-    wanted: number,
-    next: (found: ChunkRow | null) => ChunkRow | null,
-  ): Promise<boolean> {
+  async #inserted(row: ChunkRow): Promise<boolean> {
+    const wanted = keyOf(row);
     const index = Math.min(at(this.#held, lastOf, wanted), Math.max(0, this.#held.length - 1));
     const rows = await this.rowsAt(index);
     const place = at(rows, keyOf, wanted);
-    const held = rows[place];
-    const found = held !== undefined && keyOf(held) === wanted ? held : null;
-    const row = next(found);
 
-    if (row === null) return false;
+    if (keyOf(rows[place] ?? []) === wanted && rows[place] !== undefined) return false;
 
-    const placed = found === null ? rows.toSpliced(place, 0, row) : rows.with(place, row);
-
-    this.#replace(index, this.#held.length === 0 ? 0 : 1, placed);
+    this.#replace(index, this.#held.length === 0 ? 0 : 1, rows.toSpliced(place, 0, row));
 
     return true;
   }

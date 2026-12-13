@@ -3,12 +3,14 @@ import { sql } from "drizzle-orm";
 import {
   EXPORT_PAGE_ROWS,
   EXPORT_SLICE_BYTES,
+  REPLACED_TASK_IDS,
   REPLACED_TASK_PAGES_MAX,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { RESTORE_MANIFEST_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { indexPaged } from "./export-changed.ts";
+import { OBJECT_ROWS } from "./export-chunks.ts";
 import {
   ExportReplacementRefused,
   FINALIZE_STATEMENTS,
@@ -73,6 +75,9 @@ async function taskPaged(
   const at = progress.replaced.taskPages;
 
   if (at >= ctx.tasks.length) return progress;
+  if (!roomFor(ctx, progress, { statements: 0, rows: REPLACED_TASK_IDS + OBJECT_ROWS })) {
+    return paused(progress);
+  }
 
   const rows = await ctx.tasks.rowsAt(at);
 

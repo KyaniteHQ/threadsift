@@ -3,13 +3,19 @@ import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
-import { ExportStatusSchema, REPLACED_ATTEMPTS } from "../src/core/contract/export-contract.ts";
+import {
+  ExportStatusSchema,
+  REPLACED_ATTEMPTS,
+  StartedExportSchema,
+} from "../src/core/contract/export-contract.ts";
+import { MAX_ATTEMPTS } from "../src/core/contract/job-contract.ts";
 import type { UnownedJobKind } from "../src/core/contract/job-contract.ts";
-import { downloadedManifest, downloadedZip, readyExport } from "./export-restore-fixtures.ts";
-import { postTextKey } from "./file-store-fixtures.ts";
+import { AHEAD_MS, MIB, ahead, exportKeys, imagesOf, storeImages } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { entriesOf } from "./zip-fixtures.ts";
+import { entriesOf, recordLines } from "./zip-fixtures.ts";
+
+export { AHEAD_MS, ahead } from "./file-store-fixtures.ts";
 
 const AttemptLineSchema = z.object({
   event: z.literal("job-attempt-failed"),
@@ -124,28 +130,22 @@ export function loggedRefusals(t: TestContext) {
     });
 }
 
-type Refusals = ReturnType<typeof loggedRefusals>;
+export type Refusals = ReturnType<typeof loggedRefusals>;
 
-interface Pair {
+export interface Pair {
   readonly itemId: number;
   readonly otherId: number;
 }
-
-const AHEAD_MS = 3_600_000;
 
 const MISS_ROUNDS = 40;
 
 const PART = /\/part-\d+-\d+$/u;
 
-const AGAIN_ITEMS = /\/again\/records\/items\.\d+\.jsonl$/u;
+const PARTIAL_TOUCHES = 3;
 
-function ahead(instance: Instance, ids: ReadonlyArray<number>, ms = AHEAD_MS): void {
-  for (const id of ids) {
-    instance.database.exec("update items set fetched_at = fetched_at + ? where id = ?", ms, id);
-  }
-}
+export const TaskSchema = z.object({ task_id: z.number() });
 
-async function refusedExport(
+export async function refusedExport(
   instance: Instance,
   refusals: Refusals,
   expected: Readonly<{ itemId: number | null; reason: string }>,
@@ -164,71 +164,43 @@ async function refusedExport(
   );
 }
 
-export async function refusedOnFileKey(
+async function refusedAfterPartial(
+  t: TestContext,
   instance: Instance,
   refusals: Refusals,
-  { itemId, otherId }: Pair,
+  itemId: number,
 ): Promise<void> {
-  const key = `items/${String(otherId)}/img-1-0-${"9".repeat(250)}.png`;
+  const files = instance.core.files;
+  const put = files.put.bind(files);
+  const held = new RegExp(`/again/\\d+/items/${String(itemId)}/img-903-`, "u");
+  const touches = { partial: 0, publish: 0 };
+  const mocked = t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
+    const text = PART.test(key) ? new TextDecoder("latin1").decode(bytes) : "";
+    const touch = text.includes("/again/records/items.")
+      ? "publish"
+      : held.test(text) && touches.partial < PARTIAL_TOUCHES && "partial";
 
-  instance.database.exec(
-    "insert into media (item_id, kind, source_url, position, outcome, reason, file_key) values (?, 'image', ?, 99, 'failed', 'too-large', ?)",
-    otherId,
-    `https://example.com/${key}`,
-    key,
-  );
-  assert.equal((await downloadedManifest(instance, (await readyExport(instance)).id)).format, 1);
+    if (touch !== false) {
+      touches[touch] += 1;
+      ahead(instance, [itemId], 1);
+    }
+
+    await put(key, bytes);
+  });
+
+  await storeImages(instance, imagesOf(itemId, 903, 2, 5 * MIB));
   ahead(instance, [itemId]);
-  await refusedExport(instance, refusals, { itemId: otherId, reason: "file-key" });
-  ahead(instance, [itemId], -AHEAD_MS);
-  instance.database.exec("delete from media where file_key = ?", key);
-}
 
-const HeldSchema = z.object({
-  id: z.number(),
-  title: z.string().nullable(),
-  post_text: z.string().nullable(),
-  post_text_key: z.string().nullable(),
-});
-
-export async function refusedOnGuard(
-  instance: Instance,
-  refusals: Refusals,
-  { itemId, otherId }: Pair,
-): Promise<void> {
-  const held = instance.database.rows(
-    HeldSchema,
-    "select id, title, post_text, post_text_key from items where id in (?, ?)",
-    itemId,
-    otherId,
-  );
-  const titled = (id: number, length: number) => {
-    instance.database.exec("update items set title = ? where id = ?", "t".repeat(length), id);
-  };
-
-  instance.database.exec(
-    "update items set post_text = 'A short text.', post_text_key = null where id = ?",
-    itemId,
-  );
-  ahead(instance, [itemId, otherId]);
-  titled(itemId, 550_000);
-  titled(otherId, 550_000);
-
-  const entries = await entriesOf(await downloadedZip(instance, (await readyExport(instance)).id));
-
-  assert.equal([...entries.keys()].filter((name) => AGAIN_ITEMS.test(name)).length, 2);
-  titled(itemId, 1_100_000);
-  await refusedExport(instance, refusals, { itemId, reason: "stamp" });
-  ahead(instance, [itemId, otherId], -AHEAD_MS);
-
-  for (const { id, title, post_text: text, post_text_key: textKey } of held) {
-    instance.database.exec(
-      "update items set title = ?, post_text = ?, post_text_key = ? where id = ?",
-      title,
-      text,
-      textKey,
-      id,
-    );
+  try {
+    await refusedExport(instance, refusals, { itemId, reason: "attempts" });
+    assert.deepEqual(touches, {
+      partial: PARTIAL_TOUCHES,
+      publish: Math.ceil((REPLACED_ATTEMPTS - PARTIAL_TOUCHES) / 2),
+    });
+  } finally {
+    mocked.mock.restore();
+    ahead(instance, [itemId], -AHEAD_MS);
+    instance.database.exec("delete from media where item_id = ?", itemId);
   }
 }
 
@@ -238,6 +210,8 @@ export async function refusedOnMisses(
   refusals: Refusals,
   { itemId, otherId }: Pair,
 ): Promise<void> {
+  await refusedAfterPartial(t, instance, refusals, itemId);
+
   const files = instance.core.files;
   const put = files.put.bind(files);
   let rounds = 0;
@@ -261,39 +235,63 @@ export async function refusedOnMisses(
   }
 }
 
-export async function refusedOnSharedTask(
-  t: TestContext,
-  instance: Instance,
-  refusals: Refusals,
-  { itemId, otherId }: Pair,
-): Promise<void> {
-  const files = instance.core.files;
-  const get = files.get.bind(files);
-  let deleted = false;
+const RunRowsSchema = z.array(z.tuple([z.number(), z.number()]));
 
-  instance.database.exec(
-    "update digests set task_id = (select task_id from digests where item_id = ?) where item_id = ?",
-    itemId,
-    otherId,
+const STRAY_PIECE = /\/(?:part|dir|tail)-(?:\d+-)?(\d+)$/u;
+
+const sorted = (list: ReadonlyArray<number>) => list.toSorted((left, right) => left - right);
+
+const heldRuns = (instance: Instance) =>
+  instance.database.rows(
+    z.object({ key: z.string() }),
+    "select json_extract(chunk.value, '$.key') as key from exports, json_each(tally, '$.replaced.taskRuns') as run, json_each(run.value) as chunk where exports.id = (select max(id) from exports)",
   );
 
-  const mocked = t.mock.method(files, "get", async (name: string) => {
-    const body = await get(name);
+export function restartedOnFirstRun(t: TestContext, instance: Instance) {
+  const files = instance.core.files;
+  const put = files.put.bind(files);
+  const attempts = loggedAttempts(t, "export");
+  const stored = new Map<string, string>();
+  let held: ReadonlyArray<{ key: string }> = [];
+  let stopped: number | null = null;
 
-    if (name === postTextKey(itemId) && !deleted) {
-      deleted = true;
-      assert.equal((await instance.send("DELETE", `/api/items/${String(otherId)}`)).status, 204);
-    }
+  t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
+    held = [heldRuns(instance)].find((runs) => runs.length > 0) ?? held;
+    await put(key, bytes);
+    if (!key.includes("/task-runs-")) return;
 
-    return body;
+    stored.set(key, new TextDecoder().decode(bytes));
+    if (stopped !== null) return;
+
+    const [job = 0, attempt = 0] = key.split("-").slice(-2).map(Number);
+
+    stopped = job * (MAX_ATTEMPTS + 1) + attempt;
+    throw new Error("The slice stopped after it stored its run of task references");
   });
 
-  ahead(instance, [itemId]);
+  return {
+    ready: async () => {
+      const answer = await instance.send("POST", "/api/export");
+      const { id } = StartedExportSchema.parse(JSON.parse(answer.body));
+      const status = () => instance.read("GET", "/api/export", ExportStatusSchema);
 
-  try {
-    await refusedExport(instance, refusals, { itemId, reason: "task-shared" });
-  } finally {
-    mocked.mock.restore();
-    ahead(instance, [itemId], -AHEAD_MS);
-  }
+      await untilRetried(instance, "export", "a ready Export", status, (s) => s.state === "ready");
+      const keys = await exportKeys(instance, id);
+
+      await files.delete(keys.filter((key) => Number(STRAY_PIECE.exec(key)?.[1]) === stopped));
+
+      return { id };
+    },
+    assertCounted: async (zip: Uint8Array) => {
+      const runs = held
+        .flatMap(({ key }) => RunRowsSchema.parse(JSON.parse(stored.get(key) ?? "[]")))
+        .flatMap(([task, count]) => Array.from({ length: count }, () => task));
+      const tasks = recordLines(await entriesOf(zip), "digests").map(
+        (line) => TaskSchema.parse(JSON.parse(line)).task_id,
+      );
+
+      assert.deepEqual([attempts(), held.length > 1], [[1], true], `${String(held.length)} runs`);
+      assert.deepEqual(sorted(runs), sorted(tasks));
+    },
+  };
 }

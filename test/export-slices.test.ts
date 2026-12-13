@@ -12,7 +12,6 @@ import {
   exportRefreshedTwice,
   exportRetitled,
   instanceWithLongText,
-  notesOf,
 } from "./export-refresh-fixtures.ts";
 import {
   EXPORT_LIBRARY,
@@ -29,7 +28,7 @@ import {
   sliceEntries,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { MIB, bytesOfKey, imagesOf, postTextKey } from "./file-store-fixtures.ts";
+import { MIB, bytesOfKey, imagesOf, notesOf, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import {
   assertSameBytes,
@@ -289,10 +288,10 @@ describe("an Item changed between two slices of its own entries", () => {
   });
 
   it("holds one note of the Item when its title changes after a slice wrote the note", async (t) => {
-    const { entries } = await exportRetitled(t, instance, itemId);
+    const exported = await exportRetitled(t, instance, itemId);
 
-    assert.equal(notesOf(entries, itemId).length, 1);
-    await assertSupersededTask(entries, itemId);
+    assert.equal(notesOf(exported.entries, itemId).length, 1);
+    await assertSupersededTask(exported, itemId);
     await assertRefusedReplacements(t, instance, { itemId, otherId });
   });
 });

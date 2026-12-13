@@ -46,6 +46,18 @@ function capturesAnItem(row: Cells): boolean {
   );
 }
 
+export const ITEM_MARKS = { open: 1, digest: 2, page: 4 } as const;
+
+const MARKED_FIELDS = [
+  [OPEN_WORK_FIELD, ITEM_MARKS.open],
+  [PENDING_DIGEST_FIELD, ITEM_MARKS.digest],
+  [PENDING_PAGE_FIELD, ITEM_MARKS.page],
+] as const;
+
+export function marksOf(row: Cells): number {
+  return MARKED_FIELDS.reduce((marks, [field, mark]) => (field in row ? marks | mark : marks), 0);
+}
+
 export function storableRow(table: string, row: Cells): boolean {
   const reference = fileReferenceOf(table);
 

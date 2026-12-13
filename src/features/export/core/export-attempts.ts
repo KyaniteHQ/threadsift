@@ -18,6 +18,7 @@ export function firstAttempt(id: number, listedAt: number, missed: number): Chan
     id,
     attempt: 1,
     tries: allowed(id, 1 + missed),
+    missed,
     listedAt,
     stamp: null,
     tOld: 0,
@@ -25,6 +26,7 @@ export function firstAttempt(id: number, listedAt: number, missed: number): Chan
     written: [],
     table: 0,
     after: 0,
+    refs: [0, 0, 0],
   };
 }
 
@@ -37,11 +39,18 @@ export function againAttempt(partial: Readonly<ChangedPartial>): ChangedPartial 
     ...firstAttempt(partial.id, partial.listedAt, 0),
     attempt: partial.attempt + 1,
     tries: partial.tries + 1,
+    missed: partial.missed,
   };
 }
 
 export function chargedPartial(partial: Readonly<ChangedPartial>, missed: number): ChangedPartial {
-  return { ...partial, tries: allowed(partial.id, Math.max(partial.tries, 1 + missed)) };
+  const owed = Math.max(0, missed - partial.missed);
+
+  return {
+    ...partial,
+    tries: allowed(partial.id, partial.tries + owed),
+    missed: partial.missed + owed,
+  };
 }
 
 export function pausedAt(

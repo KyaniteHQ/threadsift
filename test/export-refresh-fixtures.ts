@@ -14,26 +14,24 @@ import {
   MIB,
   bytesOfKey,
   imagesOf,
+  notesOf,
   postTextKey,
   savedFileItem,
   storeImages,
 } from "./file-store-fixtures.ts";
 import type { StagedImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
-import {
-  loggedRefusals,
-  refusedOnFileKey,
-  refusedOnGuard,
-  refusedOnMisses,
-  refusedOnSharedTask,
-} from "./job-fixtures.ts";
+import { loggedRefusals, refusedOnMisses } from "./job-fixtures.ts";
 import {
   changedAfterOf,
   publishedSoFar,
+  refusedOnFileKey,
+  refusedOnGuard,
   replacedOf,
   restoredCopy,
 } from "./replaced-restore-fixtures.ts";
 import { taskOf } from "./replaced-zip-fixtures.ts";
+import { refusedOnSharedTask, refusedOnTaskId } from "./replaced-zip-sets.ts";
 import {
   againLines,
   assertSameBytes,
@@ -54,6 +52,7 @@ export interface ChangedExport {
   readonly id: number;
   readonly zip: Uint8Array;
   readonly entries: Entries;
+  readonly status: Awaited<ReturnType<typeof readyExport>>["status"];
 }
 
 export async function exportChangedOnRead(
@@ -94,7 +93,7 @@ export async function exportChangedOnRead(
     await put(key, bytes);
   });
 
-  const { id } = await readyExport(instance);
+  const { id, status } = await readyExport(instance);
 
   t.mock.restoreAll();
   assert.ok(changed, `a slice read ${first.key}`);
@@ -102,7 +101,7 @@ export async function exportChangedOnRead(
 
   const zip = await downloadedZip(instance, id);
 
-  return { id, zip, entries: await entriesOf(zip) };
+  return { id, zip, status, entries: await entriesOf(zip) };
 }
 
 function touched(instance: Instance, ids: ReadonlyArray<number>): void {
@@ -181,7 +180,13 @@ export function exportRetitled(
   instance: Instance,
   itemId: number,
 ): Promise<ChangedExport> {
+  instance.database.exec(
+    "update items set pending_digest = (select digest from digests where item_id = id) where id = ?",
+    itemId,
+  );
+
   return exportChangedOnRead(t, instance, imagesOf(itemId, 902, 3, 5 * MIB), () => {
+    instance.database.exec("update items set pending_digest = null where id = ?", itemId);
     instance.database.exec(
       "insert into ai_tasks (kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id) select kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id from ai_tasks where id = (select task_id from digests where item_id = ?)",
       itemId,
@@ -235,7 +240,8 @@ export async function assertKeptReplacement(
   });
 }
 
-export async function assertSupersededTask(entries: Entries, itemId: number): Promise<void> {
+export async function assertSupersededTask(changed: ChangedExport, itemId: number): Promise<void> {
+  const { entries, status: ready } = changed;
   const tOld = taskOf(entries, itemId);
   const { entry, tasks, winningTasks } = replacedOf(entries, itemId);
   const tNew = entry?.[3] ?? 0;
@@ -246,7 +252,7 @@ export async function assertSupersededTask(entries: Entries, itemId: number): Pr
     [tOld, itemId, 0],
     [tNew, itemId, 1],
   ]);
-  assert.equal(winningTasks, 1);
+  assert.deepEqual([winningTasks, ready], [1, { ...ready, pendingDigests: false }]);
   const withoutImages = new Map([...entries].filter(([name]) => !name.endsWith(".png")));
 
   await restoredCopy(withoutImages, (into, status) => {
@@ -255,13 +261,8 @@ export async function assertSupersededTask(entries: Entries, itemId: number): Pr
       [tOld, tNew].map((task) => into.database.rowCount("ai_tasks", "id = ?", task)),
       [0, 1],
     );
+    assert.equal(into.database.rowCount("items", "id = ? and pending_digest is null", itemId), 1);
   });
-}
-
-export function notesOf(entries: Entries, itemId: number, folder = ""): ReadonlyArray<string> {
-  const note = new RegExp(`^[^/]+/${folder}items/${String(itemId)}/note-[^/]+\\.md$`, "u");
-
-  return [...entries.keys()].filter((name) => note.test(name));
 }
 
 export async function instanceWithLongText() {
@@ -290,4 +291,5 @@ export async function assertRefusedReplacements(
   await refusedOnGuard(instance, refusals, ids);
   await refusedOnMisses(t, instance, refusals, ids);
   await refusedOnSharedTask(t, instance, refusals, ids);
+  await refusedOnTaskId(instance, refusals, ids);
 }

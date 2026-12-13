@@ -6,6 +6,7 @@ import type { ItemOutcome } from "./export-attempts.ts";
 import { resumed, started } from "./export-changed-item.ts";
 import {
   ExportReplacementRefused,
+  ITEM_ROWS,
   PLAN_STATEMENTS,
   PUBLISH_STATEMENTS,
   paused,
@@ -21,7 +22,11 @@ const LIST_IDS = 20;
 
 const MARKS_MAX = 2000;
 
-const ITEM_STATEMENTS = PLAN_STATEMENTS + PUBLISH_STATEMENTS + 7;
+const ITEM_ROOM = {
+  statements: PLAN_STATEMENTS + PUBLISH_STATEMENTS + 7,
+  items: 1,
+  rows: ITEM_ROWS,
+};
 
 interface Listing {
   readonly ids: ReadonlyArray<number>;
@@ -112,7 +117,7 @@ async function step(
   const { partial } = progress.replaced;
 
   if (partial !== null) {
-    if (!roomFor(ctx, progress, { statements: ITEM_STATEMENTS, items: 1 })) return stopped;
+    if (!roomFor(ctx, progress, ITEM_ROOM)) return stopped;
 
     return after(ctx, await resumed(ctx, working(progress, partial.listedAt), partial), listing);
   }
@@ -126,7 +131,7 @@ async function step(
     return step(ctx, spent(progress, 1), await listed(ctx, progress.cursor));
   }
 
-  if (!roomFor(ctx, progress, { statements: ITEM_STATEMENTS, items: 1 })) return stopped;
+  if (!roomFor(ctx, progress, ITEM_ROOM)) return stopped;
 
   const outcome = await started(ctx, working(progress, listing.listedAt), id, listing.listedAt);
 

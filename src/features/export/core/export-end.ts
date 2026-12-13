@@ -1,6 +1,5 @@
 import { END_STREAMS, EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
 import type { ExportTally, ReplacedTally } from "../../../core/contract/export-contract.ts";
-import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { changedItems } from "./export-changed.ts";
 import { chunkList, chunkStore } from "./export-chunks.ts";
@@ -8,13 +7,14 @@ import type { ChunkNaming, ChunkObject, ChunkRow, ChunkStore } from "./export-ch
 import { ExportReplacementRefused, againWriter } from "./export-end-slice.ts";
 import type { EndContext, EndProgress } from "./export-end-slice.ts";
 import { catalogStream, finalize } from "./export-finalize.ts";
-import { unstorableItem } from "./export-record-line.ts";
+import { marksOf, unstorableItem } from "./export-record-line.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { Published } from "./export-stamp.ts";
+import { taskRunList } from "./export-task-runs.ts";
 import type { ZipFile } from "./zip.ts";
 
 export interface Seen {
-  readonly seenOpen: ReadonlyArray<ChunkRow>;
+  readonly seenItems: ReadonlyArray<ChunkRow>;
   readonly seenDigests: ReadonlyArray<ChunkRow>;
   readonly catalogLast: Readonly<{ topics: number; tags: number }>;
   readonly unstorable: number | null;
@@ -40,10 +40,14 @@ export function seenIn(
   }
 
   if (table === "items") {
-    const open = page.rows.flatMap((row) => (OPEN_WORK_FIELD in row ? [[Number(row["id"])]] : []));
+    const marked = page.rows.flatMap((row) => {
+      const marks = marksOf(row);
+
+      return marks > 0 ? [[Number(row["id"]), marks]] : [];
+    });
 
     return {
-      seenOpen: [...progress.seenOpen, ...open],
+      seenItems: [...progress.seenItems, ...marked],
       ...unstorableIn(progress, table, page.rows),
     };
   }
@@ -72,7 +76,7 @@ export interface EndInput {
   readonly used: number;
   readonly items: number;
   readonly statements: number;
-  readonly seen: Readonly<{ open: ReadonlyArray<ChunkRow>; digests: ReadonlyArray<ChunkRow> }>;
+  readonly seen: Readonly<{ items: ReadonlyArray<ChunkRow>; digests: ReadonlyArray<ChunkRow> }>;
 }
 
 export interface EndOutput {
@@ -144,32 +148,39 @@ async function endContext(
     root: input.root,
     createdAt: input.createdAt,
     writer: againWriter(input.root, input.used),
-    seenOpen: chunkList(store, "seen-open", replaced.seenOpen),
+    store,
+    seenItems: chunkList(store, "seen-items", replaced.seenItems),
     seenDigests: chunkList(store, "seen-digests", replaced.seenDigests),
-    seenTasks: chunkList(store, "seen-tasks", replaced.seenTasks),
+    taskRuns: taskRunList(
+      store,
+      replaced.taskRuns,
+      input.seen.digests.map(([, task = 0]) => task),
+    ),
     tasks: chunkList(store, "tasks", replaced.taskChunks),
     misses: replaced.misses,
   };
 
-  await ctx.seenOpen.append(input.seen.open);
+  await ctx.seenItems.append(input.seen.items);
   await ctx.seenDigests.append(input.seen.digests);
-  await ctx.seenTasks.counted(
-    input.seen.digests.flatMap(([, task = 0]) => (task > 0 ? [task] : [])),
-  );
 
   return ctx;
 }
 
 function flushedLists(ctx: Readonly<EndContext>, store: Readonly<ChunkStore>, finished: boolean) {
-  const lists = [ctx.seenOpen, ctx.seenDigests, ctx.seenTasks, ctx.tasks] as const;
+  const lists = [ctx.seenItems, ctx.seenDigests, ctx.tasks] as const;
 
-  if (finished) store.supersede(lists.flatMap(({ keys }) => keys));
+  if (finished) {
+    store.supersede([
+      ...lists.flatMap(({ keys }) => keys),
+      ...ctx.taskRuns.runs.flat().map(({ key }) => key),
+    ]);
+  }
 
-  const [seenOpen = [], seenDigests = [], seenTasks = [], taskChunks = []] = finished
+  const [seenItems = [], seenDigests = [], taskChunks = []] = finished
     ? []
     : lists.map((list) => list.flush());
 
-  return { seenOpen, seenDigests, seenTasks, taskChunks };
+  return { seenItems, seenDigests, taskRuns: finished ? [] : ctx.taskRuns.runs, taskChunks };
 }
 
 export async function endOfSlice(

@@ -25,13 +25,14 @@ import {
   fetchedAnHourAhead,
   grownOnFirstTaskRead,
   grownToSplitTaskPages,
+  paddedCloneTasks,
   postTextKey,
   removedClones,
   savedFileItem,
   strayExportObject,
 } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
+import { loggedAttempts, restartedOnFirstRun, untilRetried } from "./job-fixtures.ts";
 import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
 
@@ -180,9 +181,11 @@ describe("one Export exists at a time and a stopped slice is retried, then given
       const later = await savedFileItem(instance);
 
       restoreFetched = fetchedAnHourAhead(instance);
+      paddedCloneTasks(instance, padded, CLONES);
       deletedOnSecondRead(t, instance, later, grownOnFirstTaskRead(instance, padded, grown));
+      const runs = restartedOnFirstRun(t, instance);
 
-      const split = await readyExport(instance);
+      const split = await runs.ready();
       const zip = await downloadedZip(instance, split.id);
       const pages = (await sliceEntries(instance, split.id, zip)).map((slice) =>
         slice.flatMap(({ name }) => TASK_PAGE.exec(name)?.[1] ?? []),
@@ -190,6 +193,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
       assert.deepEqual(pages.flat(), ["tasks.1.json", "tasks.2.json"]);
       assert.deepEqual(pages.slice(-2), [["tasks.1.json"], ["tasks.2.json"]]);
+      await runs.assertCounted(zip);
       assert.equal((await restoredInto(zip)).state, "done");
     } finally {
       t.mock.restoreAll();

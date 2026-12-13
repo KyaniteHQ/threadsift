@@ -2,7 +2,6 @@ import { eq, sql } from "drizzle-orm";
 
 import { EXPORT_PAGE_ROWS, EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
 import type { ChangedPartial, IndexEntry } from "../../../core/contract/export-contract.ts";
-import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
 import {
   againAttempt,
@@ -18,12 +17,14 @@ import {
   ExportReplacementRefused,
   PLAN_STATEMENTS,
   PUBLISH_STATEMENTS,
+  RUN_ROWS,
   roomFor,
   spent,
 } from "./export-end-slice.ts";
 import type { EndContext, EndProgress, WinningTable } from "./export-end-slice.ts";
 import { attemptFolder } from "./export-format.ts";
 import { itemEntries } from "./export-items.ts";
+import { ITEM_MARKS, marksOf } from "./export-record-line.ts";
 import { tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import { guardFits, stampOfId, stampedPlan, taskOfStamp } from "./export-stamp.ts";
@@ -44,12 +45,16 @@ type Stage = (
   partial: Readonly<ChangedPartial>,
 ) => Promise<ItemOutcome>;
 
-async function oldTaskOf(ctx: Readonly<EndContext>, id: number): Promise<number> {
-  return (await ctx.seenDigests.find(id))?.[1] ?? 0;
+function represented(task: number | null, id: number): number {
+  if (task !== null && task <= 0) throw new ExportReplacementRefused("task-id", id);
+
+  return task ?? 0;
 }
 
-async function exportedRefs(ctx: Readonly<EndContext>, task: number): Promise<number> {
-  return task > 0 ? ((await ctx.seenTasks.find(task))?.[1] ?? 0) : 0;
+async function oldTaskOf(ctx: Readonly<EndContext>, id: number): Promise<number> {
+  const row = await ctx.seenDigests.find(id);
+
+  return represented(row === null ? null : (row[1] ?? 0), id);
 }
 
 function missedOf(ctx: Readonly<EndContext>, id: number): number {
@@ -74,6 +79,8 @@ const filesStage: Stage = async (ctx, progress, partial) => {
   }
 
   if (!guardFits([[partial.id, stamp]])) throw new ExportReplacementRefused("stamp", partial.id);
+
+  represented(taskOfStamp(stamp), partial.id);
 
   const begun =
     partial.stamp === null
@@ -105,10 +112,14 @@ function taken(
   return refused === -1 ? rows.length : refused;
 }
 
-function winningTask({ stamp, tOld }: Readonly<ChangedPartial>): number {
-  const task = stamp === null ? 0 : taskOfStamp(stamp);
+function newTaskOf({ stamp }: Readonly<ChangedPartial>): number {
+  return stamp === null ? 0 : (taskOfStamp(stamp) ?? 0);
+}
 
-  return task === tOld ? 0 : task;
+function winningTask(partial: Readonly<ChangedPartial>): number {
+  const task = newTaskOf(partial);
+
+  return task === partial.tOld ? 0 : task;
 }
 
 const recordsStage: Stage = async (ctx, progress, partial) => {
@@ -152,31 +163,51 @@ function publishReads(ctx: Readonly<EndContext>, id: number, tNew: number) {
   ] as const);
 }
 
-async function refusedPublication(
+async function countedRefs(
   ctx: Readonly<EndContext>,
+  progress: Readonly<EndProgress>,
+  partial: Readonly<ChangedPartial>,
+  tNew: number,
+): Promise<ChangedPartial> {
+  const [run, newRefs, oldRefs] = partial.refs;
+
+  if (run >= ctx.taskRuns.runs.length) return partial;
+  if (!roomFor(ctx, progress, { statements: 0, rows: RUN_ROWS })) return partial;
+
+  const [inNew, inOld] = await Promise.all([
+    ctx.taskRuns.referencesIn(run, tNew),
+    ctx.taskRuns.referencesIn(run, partial.tOld),
+  ]);
+  const refs = [run + 1, newRefs + inNew, oldRefs + inOld] as const;
+
+  return countedRefs(ctx, progress, { ...partial, refs }, tNew);
+}
+
+function refusedPublication(
   { replaced }: Readonly<EndProgress>,
   partial: Readonly<ChangedPartial>,
   { tNew, owner }: Readonly<{ tNew: number; owner: number | null }>,
-): Promise<void> {
+): void {
   if (replaced.unstorable !== null) {
     throw new ExportReplacementRefused("file-key", replaced.unstorable);
   }
 
-  const [newRefs, oldRefs] = await Promise.all([
-    exportedRefs(ctx, tNew),
-    exportedRefs(ctx, partial.tOld),
-  ]);
+  const [, newRefs, oldRefs] = partial.refs;
 
   refusedTask(partial, tNew, { tNew: newRefs, tOld: oldRefs, owner });
 }
 
-const publishStage: Stage = async (ctx, progress, partial) => {
+const publishStage: Stage = async (ctx, progress, held) => {
   if (!roomFor(ctx, progress, { statements: PUBLISH_STATEMENTS })) {
-    return pausedAt(progress, partial);
+    return pausedAt(progress, held);
   }
 
-  const { id, attempt, tOld, stamp } = partial;
-  const tNew = stamp === null ? 0 : taskOfStamp(stamp);
+  const { id, attempt, tOld, stamp } = held;
+  const tNew = newTaskOf(held);
+  const partial = await countedRefs(ctx, progress, held, tNew);
+
+  if (partial.refs[0] < ctx.taskRuns.runs.length) return pausedAt(progress, partial);
+
   const line = await tablePage(ctx.ports.db, "items", {
     after: 0,
     limit: 1,
@@ -192,7 +223,7 @@ const publishStage: Stage = async (ctx, progress, partial) => {
   }
   if (stamped.stamp !== stamp) return filesStage(ctx, after, againAttempt(partial));
 
-  await refusedPublication(ctx, progress, partial, { tNew, owner: owner?.itemId ?? null });
+  refusedPublication(progress, partial, { tNew, owner: owner?.itemId ?? null });
 
   if (!guardFits([...progress.published, [id, stamp]])) return pausedAt(after, partial);
   if (!ctx.writer.line([0, "items"], row, id)) return pausedAt(after, partial);
@@ -210,8 +241,11 @@ async function published(
     throw new ExportReplacementRefused("task-shared", id);
   }
 
-  const wasOpen = (await ctx.seenOpen.find(id)) !== null;
+  const was = (await ctx.seenItems.find(id))?.[1] ?? 0;
+  const is = marksOf(row);
   const { replaced } = progress;
+  const [digests, pages] = replaced.pendingChange;
+  const change = (mark: number) => (is & mark ? 1 : 0) - (was & mark ? 1 : 0);
   const counted = {
     ...progress,
     published: [...progress.published, [id, stamp] as const],
@@ -219,8 +253,12 @@ async function published(
       ...replaced,
       published: replaced.published + 1,
       digests: replaced.digests + (tNew > 0 ? 1 : 0),
-      openItems: replaced.openItems + (OPEN_WORK_FIELD in row ? 1 : 0),
-      supersededOpen: replaced.supersededOpen + (wasOpen ? 1 : 0),
+      openItems: replaced.openItems + (is & ITEM_MARKS.open ? 1 : 0),
+      supersededOpen: replaced.supersededOpen + (was & ITEM_MARKS.open ? 1 : 0),
+      pendingChange: [
+        digests + change(ITEM_MARKS.digest),
+        pages + change(ITEM_MARKS.page),
+      ] as const,
       pending: [...replaced.pending, entry],
     },
   };

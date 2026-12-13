@@ -13,6 +13,7 @@ import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import type { SliceEntry } from "./export-restore-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 export const postTextKey = (id: number): string => `items/${String(id)}/post-1-1.md`;
 
@@ -68,6 +69,14 @@ export async function savedFileItem(instance: Instance): Promise<number> {
   await movedToFile(instance, id, "x".repeat(INLINE_TEXT_BYTES + 1));
 
   return id;
+}
+
+export const AHEAD_MS = 3_600_000;
+
+export function ahead(instance: Instance, ids: ReadonlyArray<number>, ms = AHEAD_MS): void {
+  for (const id of ids) {
+    instance.database.exec("update items set fetched_at = fetched_at + ? where id = ?", ms, id);
+  }
 }
 
 export function fetchedAnHourAhead(instance: Instance): () => void {
@@ -176,7 +185,7 @@ export async function clonedItems(instance: Instance, sourceId: number, count: n
       sourceId,
     ],
     [`update task_clones set id = null, item_id = ${first}`, last],
-    ["insert into ai_tasks select * from task_clones order by rowid"],
+    ["insert into ai_tasks select * from task_clones order by rowid desc"],
     [
       "create table digest_clones as select digests.* from digests, item_clones where digests.item_id = ? order by item_clones.rowid",
       sourceId,
@@ -198,6 +207,14 @@ export async function clonedItems(instance: Instance, sourceId: number, count: n
   await movedToFile(instance, padded, "x".repeat(INLINE_TEXT_BYTES + 1));
 
   return padded;
+}
+
+export function paddedCloneTasks(instance: Instance, padded: number, count: number): void {
+  instance.database.exec(
+    "update ai_tasks set model = replace(hex(zeroblob(2250)), '0', 'm') where item_id > ? and item_id <= ?",
+    padded - count,
+    padded,
+  );
 }
 
 export async function removedClones(instance: Instance, padded: number, count: number) {
@@ -241,4 +258,10 @@ export function grownToSplitTaskPages(
   ).length;
 
   return text.size + Math.floor((cap - others - first.size - SPARE_BYTES) / holdingText);
+}
+
+export function notesOf(entries: Entries, itemId: number, folder = ""): ReadonlyArray<string> {
+  const note = new RegExp(`^[^/]+/${folder}items/${String(itemId)}/note-[^/]+\\.md$`, "u");
+
+  return [...entries.keys()].filter((name) => note.test(name));
 }

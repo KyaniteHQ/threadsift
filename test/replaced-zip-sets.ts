@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { TestContext } from "node:test";
 
 import { ATTEMPT_TABLES } from "../src/core/contract/export-contract.ts";
 import {
@@ -6,10 +7,12 @@ import {
   RESTORE_RESCAN_ENTRIES,
 } from "../src/core/contract/restore-check-contract.ts";
 import { ManifestSchema } from "../src/features/export/core/export-format.ts";
-import { firstLongText } from "./export-restore-fixtures.ts";
+import { downloadedManifest, firstLongText, readyExport } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { postTextKey, storedBytes } from "./file-store-fixtures.ts";
+import { AHEAD_MS, ahead, postTextKey, storedBytes } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
+import { TaskSchema, refusedExport } from "./job-fixtures.ts";
+import type { Pair, Refusals } from "./job-fixtures.ts";
 import {
   RowSchema,
   WINNING_TEXT,
@@ -220,4 +223,66 @@ export async function assertPublished(source: Instance, into: Instance, id: numb
     [[], []],
   );
   assert.deepEqual(await storedBytes(into, postTextKey(id)), TEXT.encode(WINNING_TEXT));
+}
+
+export async function refusedOnSharedTask(
+  t: TestContext,
+  instance: Instance,
+  refusals: Refusals,
+  { itemId, otherId }: Pair,
+): Promise<void> {
+  const files = instance.core.files;
+  const get = files.get.bind(files);
+  let deleted = false;
+
+  instance.database.exec(
+    "update digests set task_id = (select task_id from digests where item_id = ?) where item_id = ?",
+    itemId,
+    otherId,
+  );
+
+  const mocked = t.mock.method(files, "get", async (name: string) => {
+    const body = await get(name);
+
+    if (name === postTextKey(itemId) && !deleted) {
+      deleted = true;
+      assert.equal((await instance.send("DELETE", `/api/items/${String(otherId)}`)).status, 204);
+    }
+
+    return body;
+  });
+
+  ahead(instance, [itemId]);
+
+  try {
+    await refusedExport(instance, refusals, { itemId, reason: "task-shared" });
+  } finally {
+    mocked.mock.restore();
+    ahead(instance, [itemId], -AHEAD_MS);
+  }
+}
+
+export async function refusedOnTaskId(
+  instance: Instance,
+  refusals: Refusals,
+  { itemId }: Pair,
+): Promise<void> {
+  const [held] = instance.database.rows(
+    TaskSchema,
+    "select task_id from digests where item_id = ?",
+    itemId,
+  );
+
+  assert.ok(held !== undefined, "the Item holds a Digest");
+  instance.database.exec(
+    "insert into ai_tasks (id, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id) select 0, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id from ai_tasks where id = ?",
+    held.task_id,
+  );
+  instance.database.exec("update digests set task_id = 0 where item_id = ?", itemId);
+  assert.equal((await downloadedManifest(instance, (await readyExport(instance)).id)).format, 1);
+  ahead(instance, [itemId]);
+  await refusedExport(instance, refusals, { itemId, reason: "task-id" });
+  ahead(instance, [itemId], -AHEAD_MS);
+  instance.database.exec("update digests set task_id = ? where item_id = ?", held.task_id, itemId);
+  instance.database.exec("delete from ai_tasks where id = 0");
 }

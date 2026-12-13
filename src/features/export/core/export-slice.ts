@@ -16,6 +16,7 @@ import { caughtUp, endOfSlice, seenIn } from "./export-end.ts";
 import type { Seen } from "./export-end.ts";
 import { exportRootName, recordPath } from "./export-format.ts";
 import { takeItems } from "./export-items.ts";
+import { privatePage } from "./export-private.ts";
 import { STREAMS, STREAM_LIST, recordEntries, tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { Published } from "./export-stamp.ts";
@@ -37,8 +38,9 @@ interface Progress extends Seen {
   readonly cursor: number;
   readonly bytes: number;
   readonly openItems: number;
-  readonly pendingDigests: boolean;
-  readonly pendingPages: boolean;
+  readonly pendingDigests: number;
+  readonly pendingPages: number;
+  readonly privateRows: number;
   readonly perRow: number;
   readonly taken: ReadonlyArray<Taken>;
   readonly finished: ReadonlyArray<string>;
@@ -104,12 +106,14 @@ function rowsToRead({ bytes, perRow }: Readonly<Pick<Progress, "bytes" | "perRow
 
 async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Progress> {
   const table = STREAMS[progress.position] ?? "";
-
-  const page = await tablePage(db, table, {
+  const read = await tablePage(db, table, {
     after: progress.cursor,
     limit: rowsToRead(progress),
     budget: EXPORT_SLICE_BYTES - progress.bytes,
   });
+  const { page, rows: privateRows, full } = privatePage(table, read, progress.privateRows);
+
+  if (page.rows.length === 0 && read.rows.length > 0) return { ...progress, full: true };
 
   const taken = [takenFrom(table, page.rows)];
   if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
@@ -122,8 +126,10 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     cursor: page.done ? 0 : page.last,
     bytes: progress.bytes + bytes,
     openItems: progress.openItems + page.openItems,
-    pendingDigests: progress.pendingDigests || page.pendingDigests,
-    pendingPages: progress.pendingPages || page.pendingPages,
+    pendingDigests: progress.pendingDigests + page.pendingDigests,
+    pendingPages: progress.pendingPages + page.pendingPages,
+    privateRows,
+    full,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
     statements: progress.statements + 1,
     taken: [...progress.taken, ...taken],
@@ -189,8 +195,9 @@ function startOf({
     partial,
     bytes: 0,
     openItems: 0,
-    pendingDigests: false,
-    pendingPages: false,
+    pendingDigests: 0,
+    pendingPages: 0,
+    privateRows: 0,
     perRow: 0,
     taken: [],
     finished: [],
@@ -198,7 +205,7 @@ function startOf({
     itemCount: 0,
     full: false,
     statements: 0,
-    seenOpen: [],
+    seenItems: [],
     seenDigests: [],
     catalogLast: { topics: 0, tags: 0 },
     unstorable: null,
@@ -212,7 +219,7 @@ function endOf(progress: Readonly<Progress>) {
     used: progress.bytes,
     items: progress.itemCount,
     statements: progress.statements,
-    seen: { open: progress.seenOpen, digests: progress.seenDigests },
+    seen: { items: progress.seenItems, digests: progress.seenDigests },
   };
 }
 
@@ -222,8 +229,10 @@ function countedTally(tally: Readonly<ExportTally>, progress: Readonly<Progress>
     list: STREAM_LIST,
     recordsOpenWork: true,
     openItems: tally.openItems + progress.openItems,
-    pendingDigests: tally.pendingDigests || progress.pendingDigests,
-    pendingPages: tally.pendingPages || progress.pendingPages,
+    pendingCounts: [
+      (tally.pendingCounts?.[0] ?? 0) + progress.pendingDigests,
+      (tally.pendingCounts?.[1] ?? 0) + progress.pendingPages,
+    ],
     partial: progress.partial,
     replaced: {
       ...tally.replaced,

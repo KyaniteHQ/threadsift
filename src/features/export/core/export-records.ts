@@ -34,6 +34,10 @@ function carriedBy(table: string) {
   return carriedTables.find(({ parent }) => parent === table);
 }
 
+export function carriedColumn(table: string): string | undefined {
+  return carriedBy(table)?.column;
+}
+
 const ROW = "__row";
 
 const COUNT = "__count";
@@ -168,15 +172,25 @@ export function recordEntries(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<U
   return bytes === 0 ? entries : [...entries, joinedBytes(current)];
 }
 
-interface TablePage {
+export interface TablePage {
   readonly rows: ReadonlyArray<RecordRow>;
   readonly rowids: ReadonlyArray<number>;
   readonly openItems: number;
-  readonly pendingDigests: boolean;
-  readonly pendingPages: boolean;
+  readonly pendingDigests: number;
+  readonly pendingPages: number;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
   readonly last: number;
   readonly done: boolean;
+}
+
+export function countsOf(rows: ReadonlyArray<RecordRow>) {
+  const count = (field: string) => rows.filter((row) => field in row).length;
+
+  return {
+    openItems: count(OPEN_WORK_FIELD),
+    pendingDigests: count(PENDING_DIGEST_FIELD),
+    pendingPages: count(PENDING_PAGE_FIELD),
+  };
 }
 
 function carriedRows(
@@ -266,11 +280,7 @@ export async function tablePage(
 
   return {
     carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
-    openItems: found.filter(
-      (row) => row[OPEN_WORK_FIELD] !== undefined && row[OPEN_WORK_FIELD] !== null,
-    ).length,
-    pendingDigests: rows.some((row) => PENDING_DIGEST_FIELD in row),
-    pendingPages: rows.some((row) => PENDING_PAGE_FIELD in row),
+    ...countsOf(rows),
     rows,
     rowids: found.map((row) => z.number().parse(row[ROW])),
     last: last.success ? last.data : after,

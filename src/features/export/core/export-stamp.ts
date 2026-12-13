@@ -43,10 +43,10 @@ export function stampedPlan(ports: Readonly<Pick<Ports, "db" | "files">>, id: nu
   return readStampedPlan(ports, id, stampOfId);
 }
 
-export function taskOfStamp(stamp: string): number {
+export function taskOfStamp(stamp: string): number | null {
   const read = StampSchema.safeParse(JSON.parse(stamp));
 
-  return read.success ? (read.data[5]?.[0] ?? 0) : 0;
+  return read.success ? (read.data[5]?.[0] ?? null) : null;
 }
 
 function publishedJson(published: Published): string {

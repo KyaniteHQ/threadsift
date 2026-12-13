@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
-import { firstLongText } from "./export-restore-fixtures.ts";
+import {
+  downloadedManifest,
+  downloadedZip,
+  firstLongText,
+  readyExport,
+} from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { AHEAD_MS, ahead, refusedExport } from "./job-fixtures.ts";
+import type { Pair, Refusals } from "./job-fixtures.ts";
 import {
   missingTextZips,
   noTextStored,
@@ -14,8 +21,10 @@ import {
 import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
 import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
 import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { againLines, replacedPages, zipOf } from "./zip-fixtures.ts";
+import { againLines, entriesOf, replacedPages, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
+
+const AGAIN_ITEMS = /\/again\/records\/items\.\d+\.jsonl$/u;
 
 const CursorSeen = z.object({
   replaced: z.object({ pass: z.number(), rescan: z.object({ file: z.number() }) }).optional(),
@@ -217,4 +226,72 @@ export async function missingTextRestored(
   const third = await restoredInto(longKeys);
 
   repairedInBoundUnits(third.into, third.done.missingFiles);
+}
+
+export async function refusedOnFileKey(
+  instance: Instance,
+  refusals: Refusals,
+  { itemId, otherId }: Pair,
+): Promise<void> {
+  const key = `items/${String(otherId)}/img-1-0-${"9".repeat(250)}.png`;
+
+  instance.database.exec(
+    "insert into media (item_id, kind, source_url, position, outcome, reason, file_key) values (?, 'image', ?, 99, 'failed', 'too-large', ?)",
+    otherId,
+    `https://example.com/${key}`,
+    key,
+  );
+  assert.equal((await downloadedManifest(instance, (await readyExport(instance)).id)).format, 1);
+  ahead(instance, [itemId]);
+  await refusedExport(instance, refusals, { itemId: otherId, reason: "file-key" });
+  ahead(instance, [itemId], -AHEAD_MS);
+  instance.database.exec("delete from media where file_key = ?", key);
+}
+
+const HeldSchema = z.object({
+  id: z.number(),
+  title: z.string().nullable(),
+  post_text: z.string().nullable(),
+  post_text_key: z.string().nullable(),
+});
+
+export async function refusedOnGuard(
+  instance: Instance,
+  refusals: Refusals,
+  { itemId, otherId }: Pair,
+): Promise<void> {
+  const held = instance.database.rows(
+    HeldSchema,
+    "select id, title, post_text, post_text_key from items where id in (?, ?)",
+    itemId,
+    otherId,
+  );
+  const titled = (id: number, length: number) => {
+    instance.database.exec("update items set title = ? where id = ?", "t".repeat(length), id);
+  };
+
+  instance.database.exec(
+    "update items set post_text = 'A short text.', post_text_key = null where id = ?",
+    itemId,
+  );
+  ahead(instance, [itemId, otherId]);
+  titled(itemId, 550_000);
+  titled(otherId, 550_000);
+
+  const entries = await entriesOf(await downloadedZip(instance, (await readyExport(instance)).id));
+
+  assert.equal([...entries.keys()].filter((name) => AGAIN_ITEMS.test(name)).length, 2);
+  titled(itemId, 1_100_000);
+  await refusedExport(instance, refusals, { itemId, reason: "stamp" });
+  ahead(instance, [itemId, otherId], -AHEAD_MS);
+
+  for (const { id, title, post_text: text, post_text_key: textKey } of held) {
+    instance.database.exec(
+      "update items set title = ?, post_text = ?, post_text_key = ? where id = ?",
+      title,
+      text,
+      textKey,
+      id,
+    );
+  }
 }

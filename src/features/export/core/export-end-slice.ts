@@ -6,12 +6,14 @@ import type {
 } from "../../../core/contract/export-contract.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { ChunkList } from "./export-chunks.ts";
+import { OBJECT_ROWS, PRIVATE_ROWS, SEEN_CHUNK_IDS } from "./export-chunks.ts";
+import type { ChunkList, ChunkStore } from "./export-chunks.ts";
 import { againRecordPath } from "./export-format.ts";
 import { storableRow } from "./export-record-line.ts";
 import { recordEntries } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { Published } from "./export-stamp.ts";
+import type { TaskRunList } from "./export-task-runs.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
@@ -23,6 +25,10 @@ export const PLAN_STATEMENTS = 24;
 export const PUBLISH_STATEMENTS = 5;
 
 export const FINALIZE_STATEMENTS = 3;
+
+export const ITEM_ROWS = 5 * (SEEN_CHUNK_IDS + OBJECT_ROWS);
+
+export const RUN_ROWS = 2 * (SEEN_CHUNK_IDS + OBJECT_ROWS);
 
 export type WinningTable = (typeof WINNING_TABLES)[number];
 
@@ -169,9 +175,10 @@ export interface EndContext {
   readonly root: string;
   readonly createdAt: number;
   readonly writer: AgainWriter;
-  readonly seenOpen: ChunkList;
+  readonly store: ChunkStore;
+  readonly seenItems: ChunkList;
   readonly seenDigests: ChunkList;
-  readonly seenTasks: ChunkList;
+  readonly taskRuns: TaskRunList;
   readonly tasks: ChunkList;
   readonly misses: ReplacedTally["misses"];
 }
@@ -189,14 +196,19 @@ export interface EndProgress {
 }
 
 export function roomFor(
-  { writer }: Readonly<Pick<EndContext, "writer">>,
+  { writer, store }: Readonly<Pick<EndContext, "writer" | "store">>,
   progress: Readonly<EndProgress>,
-  { statements, items = 0 }: Readonly<{ statements: number; items?: number }>,
+  {
+    statements,
+    items = 0,
+    rows = 0,
+  }: Readonly<{ statements: number; items?: number; rows?: number }>,
 ): boolean {
   return (
     progress.statements + statements <= SLICE_STATEMENTS &&
     progress.items + items <= EXPORT_SLICE_ITEMS &&
-    writer.used() < EXPORT_SLICE_BYTES
+    writer.used() < EXPORT_SLICE_BYTES &&
+    store.spent() + rows <= PRIVATE_ROWS
   );
 }
 
