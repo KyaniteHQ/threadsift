@@ -1,6 +1,5 @@
-import { joinedBytes } from "../../../core/contract/encoding.ts";
 import {
-  EXPORT_ENTRY_BYTES,
+  END_STREAMS,
   EXPORT_PAGE_ROWS,
   EXPORT_SLICE_BYTES,
   EXPORT_SLICE_ITEMS,
@@ -11,22 +10,29 @@ import type { ExportTally, PartialItem } from "../../../core/contract/export-con
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
-import { exportRootName, manifestFile, recordPath } from "./export-format.ts";
+import type { ChunkNaming, ChunkObject } from "./export-chunks.ts";
+import { PLAN_STATEMENTS } from "./export-end-slice.ts";
+import { caughtUp, endOfSlice, seenIn } from "./export-end.ts";
+import type { Seen } from "./export-end.ts";
+import { exportRootName, recordPath } from "./export-format.ts";
 import { takeItems } from "./export-items.ts";
-import { STREAMS, STREAM_LIST, tablePage } from "./export-records.ts";
+import { STREAMS, STREAM_LIST, recordEntries, tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
+import type { Published } from "./export-stamp.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
 
 const FIRST_PAGE_ROWS = 20;
 
+const FIRST_END = STREAMS.indexOf(END_STREAMS[0]);
+
 interface Taken {
   readonly table: string;
   readonly lines: ReadonlyArray<Uint8Array>;
 }
 
-interface Progress {
+interface Progress extends Seen {
   readonly position: number;
   readonly cursor: number;
   readonly bytes: number;
@@ -40,6 +46,7 @@ interface Progress {
   readonly itemCount: number;
   readonly partial: PartialItem | null;
   readonly full: boolean;
+  readonly statements: number;
 }
 
 function takenFrom(table: string, rows: ReadonlyArray<RecordRow>): Taken {
@@ -48,25 +55,6 @@ function takenFrom(table: string, rows: ReadonlyArray<RecordRow>): Taken {
 
 function sizeOf({ lines }: Readonly<Taken>): number {
   return lines.reduce((sum, line) => sum + line.length, 0);
-}
-
-function entriesOf(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<Uint8Array> {
-  const entries: Array<Uint8Array> = [];
-  let current: Array<Uint8Array> = [];
-  let bytes = 0;
-
-  for (const line of lines) {
-    if (bytes > 0 && bytes + line.length > EXPORT_ENTRY_BYTES) {
-      entries.push(joinedBytes(current));
-      current = [];
-      bytes = 0;
-    }
-
-    current.push(line);
-    bytes += line.length;
-  }
-
-  return bytes === 0 ? entries : [...entries, joinedBytes(current)];
 }
 
 function recordFiles(
@@ -81,7 +69,7 @@ function recordFiles(
   for (const table of tables) {
     const lines = taken.filter((one) => one.table === table).flatMap((one) => one.lines);
     const before = counted[table] ?? { files: 0, rows: 0 };
-    const entries = entriesOf(lines);
+    const entries = recordEntries(lines);
 
     const written =
       entries.length === 0 && before.files === 0 && finished.includes(table)
@@ -129,6 +117,7 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
 
   return {
     ...progress,
+    ...seenIn(progress, table, page),
     position: page.done ? progress.position + 1 : progress.position,
     cursor: page.done ? 0 : page.last,
     bytes: progress.bytes + bytes,
@@ -136,6 +125,7 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     pendingDigests: progress.pendingDigests || page.pendingDigests,
     pendingPages: progress.pendingPages || page.pendingPages,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
+    statements: progress.statements + 1,
     taken: [...progress.taken, ...taken],
     finished: page.done
       ? [...progress.finished, ...taken.map((part) => part.table)]
@@ -164,15 +154,13 @@ async function takeItemFiles(
     itemCount: progress.itemCount + taken.count,
     partial: taken.partial,
     full: taken.full,
+    statements: progress.statements + 1 + taken.count * PLAN_STATEMENTS,
   };
 }
 
 function hasRoom({ position, bytes, itemCount, full }: Readonly<Progress>): boolean {
   return (
-    position < STREAMS.length &&
-    bytes < EXPORT_SLICE_BYTES &&
-    itemCount < EXPORT_SLICE_ITEMS &&
-    !full
+    position < FIRST_END && bytes < EXPORT_SLICE_BYTES && itemCount < EXPORT_SLICE_ITEMS && !full
   );
 }
 
@@ -209,6 +197,37 @@ function startOf({
     itemFiles: [],
     itemCount: 0,
     full: false,
+    statements: 0,
+    seenOpen: [],
+    seenDigests: [],
+    catalogLast: { topics: 0, tags: 0 },
+  };
+}
+
+function endOf(progress: Readonly<Progress>) {
+  return {
+    position: progress.position,
+    cursor: progress.cursor,
+    used: progress.bytes,
+    items: progress.itemCount,
+    statements: progress.statements,
+    seen: { open: progress.seenOpen, digests: progress.seenDigests },
+  };
+}
+
+function countedTally(tally: Readonly<ExportTally>, progress: Readonly<Progress>): ExportTally {
+  return {
+    ...tally,
+    list: STREAM_LIST,
+    recordsOpenWork: true,
+    openItems: tally.openItems + progress.openItems,
+    pendingDigests: tally.pendingDigests || progress.pendingDigests,
+    pendingPages: tally.pendingPages || progress.pendingPages,
+    partial: progress.partial,
+    replaced: {
+      ...tally.replaced,
+      catalogLast: caughtUp(tally.replaced.catalogLast, progress.catalogLast),
+    },
   };
 }
 
@@ -218,13 +237,16 @@ export interface BuiltSlice {
   readonly cursor: number;
   readonly tally: ExportTally;
   readonly finished: boolean;
+  readonly objects: ReadonlyArray<ChunkObject>;
+  readonly superseded: ReadonlyArray<string>;
+  readonly published: Published;
 }
 
 export async function buildSlice(
   ports: Readonly<Pick<Ports, "db" | "files">>,
-  run: Readonly<Pick<ExportRow, "createdAt" | "stream" | "cursor" | "tally">>,
+  run: Readonly<Pick<ExportRow, "id" | "createdAt" | "stream" | "cursor" | "tally" | "parts">>,
+  naming: Readonly<Pick<ChunkNaming, "job" | "attempt">>,
 ): Promise<BuiltSlice | null> {
-  const { db } = ports;
   const root = exportRootName(run.createdAt);
   const before = resumableTally(run);
   const position = streamPosition(run.stream);
@@ -240,27 +262,28 @@ export async function buildSlice(
 
   const { files, tally } = recordFiles(root, before, progress);
 
-  const counted = {
-    ...tally,
-    list: STREAM_LIST,
-    recordsOpenWork: true,
-    openItems: tally.openItems + progress.openItems,
-    pendingDigests: tally.pendingDigests || progress.pendingDigests,
-    pendingPages: tally.pendingPages || progress.pendingPages,
-    partial: progress.partial,
-  };
+  const counted = countedTally(tally, progress);
 
-  const finished = progress.position >= STREAMS.length;
+  const ended = await endOfSlice(
+    ports,
+    {
+      naming: { exportId: run.id, part: run.parts + 1, ...naming },
+      createdAt: run.createdAt,
+      root,
+      tally: counted,
+      ...endOf(progress),
+    },
+    FIRST_END,
+  );
 
   return {
-    files: [
-      ...files,
-      ...progress.itemFiles,
-      ...(finished ? [await manifestFile(db, { createdAt: run.createdAt, tally: counted })] : []),
-    ],
-    stream: STREAMS[progress.position] ?? "",
-    cursor: progress.cursor,
-    tally: counted,
-    finished,
+    files: [...files, ...progress.itemFiles, ...ended.files],
+    stream: STREAMS[ended.position] ?? "",
+    cursor: ended.cursor,
+    tally: { ...counted, replaced: ended.replaced },
+    finished: ended.finished,
+    objects: ended.objects,
+    superseded: ended.superseded,
+    published: ended.published,
   };
 }

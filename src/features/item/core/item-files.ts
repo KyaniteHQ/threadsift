@@ -43,7 +43,7 @@ export interface ItemFilePlan {
   readonly stored: ReadonlyArray<StoredFile>;
 }
 
-type PlannedItemFiles =
+export type PlannedItemFiles =
   | { readonly kind: "missing"; readonly key: string }
   | { readonly kind: "planned"; readonly plan: ItemFilePlan };
 

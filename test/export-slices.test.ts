@@ -6,11 +6,13 @@ import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
 import {
   MIB,
-  exportChangedOnRead,
+  assertKeptReplacement,
+  assertSupersededTask,
+  exportRefreshedTwice,
+  exportRetitled,
   imagesOf,
   instanceWithLongText,
   notesOf,
-  storeImages,
 } from "./export-refresh-fixtures.ts";
 import {
   EXPORT_LIBRARY,
@@ -127,6 +129,8 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     const entries = await entriesOf(zip);
     const manifest = manifestOf(entries);
     assert.equal(manifest.format, 1);
+    assert.ok(!("replaced" in manifest));
+    assert.ok([...entries.keys()].every((name) => !name.startsWith(`${rootOf(entries)}again/`)));
     assert.equal(manifest.migration, instance.database.latestMigration());
     assert.equal(manifest.openItems, 0);
     assert.deepEqual(
@@ -264,35 +268,29 @@ describe("a slice ends where the next entry of an Item would pass 8 MiB", () => 
 describe("an Item changed between two slices of its own entries", () => {
   let instance: Instance;
   let itemId: number;
+  let otherId: number;
 
   before(async () => {
-    ({ instance, itemId } = await instanceWithLongText());
+    ({ instance, itemId, otherId } = await instanceWithLongText());
   });
 
   after(() => instance.close());
 
   it("holds every image of the refreshed version when a slice wrote the note, the post text and the first old image", async (t) => {
     const fresh = imagesOf(itemId, 901, 5, MIB);
-    const entries = await exportChangedOnRead(t, instance, imagesOf(itemId, 900, 3, 5 * MIB), () =>
-      storeImages(instance, fresh),
-    );
+    const exported = await exportRefreshedTwice(t, instance, { itemId, otherId }, fresh);
+    const { entries } = exported;
 
     for (const { key, bytes } of fresh.images) {
       assertSameBytes(entryOf(entries, `${rootOf(entries)}${key}`), bytes, key);
     }
+    await assertKeptReplacement(instance, exported, { itemId, otherId, fresh });
   });
 
   it("holds one note of the Item when its title changes after a slice wrote the note", async (t) => {
-    const retitle = () => {
-      instance.database.exec("update digests set title = 'A new title' where item_id = ?", itemId);
-    };
-    const entries = await exportChangedOnRead(
-      t,
-      instance,
-      imagesOf(itemId, 902, 3, 5 * MIB),
-      retitle,
-    );
+    const { entries } = await exportRetitled(t, instance, itemId);
 
     assert.equal(notesOf(entries, itemId).length, 1);
+    await assertSupersededTask(entries, itemId);
   });
 });

@@ -13,14 +13,13 @@ const FILE_NAME_MAX = FOLDER_NAME_MAX - temporaryPrefix("0".repeat(TEMPORARY_BYT
 
 const OWNER_ID = CANONICAL_NUMBER_SOURCE;
 
-const EXPORT_NAME = /^(?:(?:part|dir)-[1-9][0-9]{0,9}-[0-9]{1,10}|tail-[0-9]{1,10})$/u;
-
-const RESTORE_NAME = /^part-[1-9][0-9]{0,9}$/u;
+const EXPORT_NAME =
+  /^(?:(?:part|dir)-[1-9][0-9]{0,9}-[0-9]{1,10}|tail-[0-9]{1,10}|(?:seen-open|seen-digests|tasks)-[1-9][0-9]{0,9}-[1-9][0-9]{0,9}-[1-9][0-9]{0,15}-[0-9]{1,10})$/u;
 
 const ROOTS = [
   { root: "items", name: null },
   { root: "exports", name: EXPORT_NAME },
-  { root: "restores", name: RESTORE_NAME },
+  { root: "restores", name: /^part-[1-9][0-9]{0,9}$/u },
 ] as const;
 
 export type StoreRoot = (typeof ROOTS)[number]["root"];

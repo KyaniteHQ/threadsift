@@ -25,6 +25,14 @@ const ManifestSchema = z.looseObject({
   tables: z.record(z.string(), z.object({ files: z.array(z.string()), rows: z.number() })),
   sequences: z.record(z.string(), z.number()),
   openItems: z.number(),
+  replaced: z
+    .looseObject({
+      items: z.number(),
+      index: z
+        .array(z.object({ first: z.number(), last: z.number(), count: z.number() }).readonly())
+        .readonly(),
+    })
+    .optional(),
 });
 
 type Manifest = z.infer<typeof ManifestSchema>;
@@ -257,4 +265,35 @@ export function assertSameBytes(actual: Uint8Array, expected: Uint8Array, what: 
   assert.fail(
     `${what}: ${String(actual.length)} bytes, expected ${String(expected.length)}, first difference at byte ${String(offset)}`,
   );
+}
+
+const IndexPageSchema = z.array(z.tuple([z.number(), z.number(), z.number(), z.number()]));
+
+const TaskPageSchema = z.array(z.tuple([z.number(), z.number(), z.number()]));
+
+function pagesOf<Row>(entries: Entries, name: string, schema: z.ZodType<ReadonlyArray<Row>>) {
+  const page = new RegExp(`^[^/]+/again/${name}\\.\\d+\\.json$`, "u");
+
+  return [...entries]
+    .filter(([entry]) => page.test(entry))
+    .flatMap(([, bytes]) => schema.parse(JSON.parse(new TextDecoder().decode(bytes))));
+}
+
+export const replacedPages = (entries: Entries) => ({
+  index: pagesOf(entries, "index", IndexPageSchema),
+  tasks: pagesOf(entries, "tasks", TaskPageSchema),
+});
+
+export function againLines(entries: Entries, table: string): ReadonlyArray<string> {
+  const name = `${rootOf(entries)}again/1/records/${table}.1.jsonl`;
+
+  return entries.has(name) ? linesOf(entryOf(entries, name)) : [];
+}
+
+export function withIndexNaming(entries: Entries, from: number, to: number): Entries {
+  const name = `${rootOf(entries)}again/index.1.json`;
+  const index = IndexPageSchema.parse(JSON.parse(new TextDecoder().decode(entryOf(entries, name))));
+  const renamed = index.map((entry) => entry.with(0, entry[0] === from ? to : entry[0]));
+
+  return withEntry(entries, name, TEXT.encode(JSON.stringify(renamed)));
 }

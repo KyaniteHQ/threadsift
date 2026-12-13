@@ -20,6 +20,10 @@ export const EXPORT_SLICE_ITEMS = 40;
 
 export const ITEM_FILES_STREAM = "item-files";
 
+export const END_STREAMS = ["changed-items", "changed-topics", "changed-tags", "finalize"] as const;
+
+export type EndStream = (typeof END_STREAMS)[number];
+
 export const EXPORT_ENTRY_BYTES = 8 * 1024 * 1024;
 
 export const EXPORT_KEEP_MS = DAY_MS;
@@ -37,6 +41,10 @@ export const REPLACED_PAGES_MAX = 2048;
 export const REPLACED_TASK_PAGES_MAX = 4096;
 
 export const REPLACED_ATTEMPTS = 8;
+
+export const SEEN_CHUNK_IDS = 4096;
+
+export const EXPORT_TALLY_BYTES = 1_900_000;
 
 export const CATALOG_TABLES = ["items", "topics", "tags"] as const;
 
@@ -65,6 +73,7 @@ export const EXPORT_FAILURES = [
   "list-changed",
   "x-post-removed",
   "record-refused",
+  "replacement-refused",
 ] as const;
 
 export type ExportFailure = (typeof EXPORT_FAILURES)[number];
@@ -74,6 +83,7 @@ const SHOWN_EXPORT_FAILURES = [
   "list-changed",
   "x-post-removed",
   "record-refused",
+  "replacement-refused",
 ] as const satisfies ReadonlyArray<ExportFailure>;
 
 export type ShownExportFailure = (typeof SHOWN_EXPORT_FAILURES)[number];
@@ -91,6 +101,113 @@ const PartialItemSchema = z
 
 export type PartialItem = z.infer<typeof PartialItemSchema>;
 
+export const REPLACEMENT_REFUSALS = [
+  "line",
+  "attempts",
+  "task-shared",
+  "task-owner",
+  "pages",
+  "tally",
+  "manifest",
+] as const;
+
+export type ReplacementRefusal = (typeof REPLACEMENT_REFUSALS)[number];
+
+const Id = z.number().int().positive();
+
+const ChunkSchema = z
+  .object({
+    first: WholeCount,
+    last: WholeCount,
+    count: WholeCount,
+    kept: WholeCount,
+    key: z.string().min(1),
+  })
+  .readonly();
+
+export type Chunk = z.infer<typeof ChunkSchema>;
+
+const Attempt = z.number().int().min(1).max(REPLACED_ATTEMPTS);
+
+const IndexEntrySchema = z.tuple([Id, Attempt, WholeCount, WholeCount]).readonly();
+
+export type IndexEntry = z.infer<typeof IndexEntrySchema>;
+
+export const CHANGED_STAGES = ["note", "files", "records", "publish"] as const;
+
+const ChangedPartialSchema = z
+  .object({
+    id: Id,
+    attempt: Attempt,
+    tries: Attempt,
+    listedAt: z.number().int(),
+    stamp: z.string().nullable(),
+    tOld: WholeCount,
+    stage: z.enum(CHANGED_STAGES),
+    written: z.array(z.string().min(1)).readonly(),
+    table: WholeCount,
+    after: WholeCount,
+  })
+  .readonly();
+
+export type ChangedPartial = z.infer<typeof ChangedPartialSchema>;
+
+const ReplacedTallySchema = z
+  .object({
+    catalogLast: z.object({ topics: WholeCount, tags: WholeCount }).readonly(),
+    seenOpen: z.array(ChunkSchema).readonly(),
+    seenDigests: z.array(ChunkSchema).readonly(),
+    taskChunks: z.array(ChunkSchema).readonly(),
+    published: WholeCount,
+    digests: WholeCount,
+    openItems: WholeCount,
+    supersededOpen: WholeCount,
+    pending: z.array(IndexEntrySchema).max(REPLACED_PAGE_IDS).readonly(),
+    pages: z
+      .array(z.object({ first: Id, last: Id, count: z.number().int().min(1) }).readonly())
+      .max(REPLACED_PAGES_MAX)
+      .readonly(),
+    records: z
+      .array(
+        z
+          .object({
+            folder: z.number().int().min(0).max(REPLACED_ATTEMPTS),
+            table: z.enum(WINNING_TABLES),
+            files: z.number().int().min(1),
+            rows: WholeCount,
+          })
+          .readonly(),
+      )
+      .readonly(),
+    partial: ChangedPartialSchema.nullable(),
+    guardMiss: z.object({ id: Id, count: Attempt }).readonly().nullable(),
+    marks: z.array(z.tuple([WholeCount, WholeCount, z.number().int()]).readonly()).readonly(),
+    taskPages: WholeCount,
+    changedAfter: WholeCount.nullable(),
+  })
+  .readonly();
+
+export type ReplacedTally = z.infer<typeof ReplacedTallySchema>;
+
+export const NO_REPLACED: ReplacedTally = {
+  catalogLast: { topics: 0, tags: 0 },
+  seenOpen: [],
+  seenDigests: [],
+  taskChunks: [],
+  published: 0,
+  digests: 0,
+  openItems: 0,
+  supersededOpen: 0,
+  pending: [],
+  pages: [],
+  records: [],
+  partial: null,
+  guardMiss: null,
+  marks: [],
+  taskPages: 0,
+  changedAfter: null,
+};
+
 const ExportTallySchema = z
   .object({
     tables: z
@@ -103,6 +220,7 @@ const ExportTallySchema = z
     generations: z.array(WholeCount).readonly(),
     list: z.string(),
     partial: PartialItemSchema.nullable().default(null),
+    replaced: ReplacedTallySchema.default(NO_REPLACED),
   })
   .readonly();
 
@@ -127,6 +245,7 @@ export const NO_TALLY: ExportTally = {
   generations: [],
   list: "",
   partial: null,
+  replaced: NO_REPLACED,
 };
 
 const RunningExportSchema = z.object({

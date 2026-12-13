@@ -8,6 +8,7 @@ import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item/core/item-files.ts";
+import type { PlannedItemFiles } from "../../item/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item/core/item-note.ts";
 import { readAgainOnce, readPlannedItem } from "../../item/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
@@ -22,9 +23,14 @@ function missingFile(key: string, itemId: number): ExportFileMissing {
 
 type ItemPorts = Pick<Ports, "db" | "files">;
 
-interface Place {
-  readonly resume: PartialItem | null;
+export interface Place {
+  readonly noteDue: boolean;
+  readonly written: ReadonlyArray<string>;
   readonly used: number;
+}
+
+function placeOf(resume: PartialItem | null, used: number): Place {
+  return { noteDue: resume === null, written: resume?.written ?? [], used };
 }
 
 type Reading =
@@ -61,14 +67,13 @@ function noteFile(note: ItemFilePlan["note"]): ZipFile {
   };
 }
 
-function headOf({ note, postText }: Readonly<ItemFilePlan>, resume: PartialItem | null) {
-  const written = resume?.written ?? [];
+function headOf({ note, postText }: Readonly<ItemFilePlan>, { noteDue, written }: Readonly<Place>) {
   const post =
     postText === null || written.includes(postText.key)
       ? []
       : [{ name: postText.key, bytes: TEXT.encode(postText.text) }];
 
-  return resume === null ? [noteFile(note), ...post] : post;
+  return noteDue ? [noteFile(note), ...post] : post;
 }
 
 function fitting(sizes: ReadonlyArray<number>, used: number): number {
@@ -85,9 +90,9 @@ function fitting(sizes: ReadonlyArray<number>, used: number): number {
   return refused === -1 ? sizes.length : refused;
 }
 
-function choose(plan: Readonly<ItemFilePlan>, { resume, used }: Readonly<Place>): Chosen {
-  const before = resume?.written ?? [];
-  const pendingHead = headOf(plan, resume);
+function choose(plan: Readonly<ItemFilePlan>, place: Readonly<Place>): Chosen {
+  const { written: before, used } = place;
+  const pendingHead = headOf(plan, place);
   const pendingStored = plan.stored.filter(({ key }) => !before.includes(key));
   const sizes = [
     ...pendingHead.map(({ bytes }) => bytes.length),
@@ -107,21 +112,28 @@ function choose(plan: Readonly<ItemFilePlan>, { resume, used }: Readonly<Place>)
   };
 }
 
-type Gathered =
+type Gathered<Read> =
   | { readonly kind: "gone" }
   | { readonly kind: "missing"; readonly key: string }
   | {
       readonly kind: "ready";
       readonly files: ReadonlyArray<ZipFile>;
       readonly written: ReadonlyArray<string> | null;
+      readonly read: Read;
     };
 
-async function gather(
+export type PlanSource<Read> = (
+  ports: Readonly<ItemPorts>,
+  itemId: number,
+) => Promise<(Read & { readonly planned: PlannedItemFiles }) | null>;
+
+async function gather<Read>(
   ports: Readonly<ItemPorts>,
   itemId: number,
   place: Readonly<Place>,
-): Promise<Gathered> {
-  const read = await readPlannedItem(ports, itemId);
+  source: PlanSource<Read>,
+): Promise<Gathered<Read>> {
+  const read = await source(ports, itemId);
 
   if (read === null) return { kind: "gone" };
 
@@ -132,16 +144,17 @@ async function gather(
 
   return images.kind === "missing"
     ? images
-    : { kind: "ready", files: [...chosen.head, ...images.files], written: chosen.written };
+    : { kind: "ready", files: [...chosen.head, ...images.files], written: chosen.written, read };
 }
 
-async function itemEntries(
+export async function itemEntries<Read>(
   ports: Readonly<ItemPorts>,
   itemId: number,
   place: Readonly<Place>,
-): Promise<Exclude<Gathered, { kind: "missing" }>> {
+  source: PlanSource<Read>,
+): Promise<Exclude<Gathered<Read>, { kind: "missing" }>> {
   const settled = await readAgainOnce(
-    () => gather(ports, itemId, place),
+    () => gather(ports, itemId, place, source),
     ({ kind }) => kind === "missing",
   );
 
@@ -176,7 +189,7 @@ async function takeEach(
   if (id === undefined) return taking;
 
   const resume = taker.resume?.id === id ? taker.resume : null;
-  const gathered = await itemEntries(ports, id, { resume, used: taking.usedBytes });
+  const gathered = await itemEntries(ports, id, placeOf(resume, taking.usedBytes), readPlannedItem);
 
   if (gathered.kind === "gone") {
     return takeEach(ports, taker, rest, { ...taking, count: taking.count + 1, last: id });

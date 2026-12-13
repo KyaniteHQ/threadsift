@@ -51,6 +51,8 @@ const FAILURE_TEXT = {
   "list-changed": "The export stopped because this instance was updated while it ran.",
   "record-refused":
     "The export stopped because one item holds a saved page that a restore could not read back. The log line export-record-refused names that item and the reason.",
+  "replacement-refused":
+    "The export stopped because items that changed while it ran could not be added in a form a restore reads back. The log line export-replacement-refused names the reason and, when one item caused it, that item.",
   "x-post-removed":
     "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it, but you can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;
