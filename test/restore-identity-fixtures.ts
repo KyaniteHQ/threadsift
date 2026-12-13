@@ -84,6 +84,12 @@ function withReplacedThread(entries: Entries): Entries {
   const changes: ReadonlyArray<Change> = [
     ["topics", () => []],
     [
+      "proposals",
+      (lines) =>
+        lines.filter((line) => RowSchema.parse(JSON.parse(line))["kind"] !== "topic-merge"),
+    ],
+    ["topic_merge_proposals", () => []],
+    [
       "items",
       (lines) => [...lines.slice(held).map((line) => redditFirst(line)), ...lines.slice(0, held)],
     ],
@@ -150,10 +156,11 @@ export async function resumedReplaced(t: TestContext, zip: Uint8Array): Promise<
     "/again/1/records/thread_comments.1.jsonl",
   );
   const { entry, line, offset } = cursorOf();
+  const renamed = await databaseNameOf(into);
 
   assert.deepEqual(
-    [entry?.table, entry?.start, line],
-    ["thread_comments", dataStartOf(winning), 500],
+    [entry?.table, entry?.start, line, renamed === named],
+    ["thread_comments", dataStartOf(winning), 500, false],
   );
   assert.ok(offset > 0);
 
@@ -166,7 +173,10 @@ export async function resumedReplaced(t: TestContext, zip: Uint8Array): Promise<
     resumed,
     `ai_tasks when (select count(*) from ai_tasks) >= ${String(cut)}`,
   );
-  assert.deepEqual([cursorOf().entry?.table, cursorOf().line, stored()], ["ai_tasks", cut, [1, 0]]);
+  assert.deepEqual(
+    [cursorOf().entry?.table, cursorOf().line, stored(), await databaseNameOf(into)],
+    ["ai_tasks", cut, [1, 0], renamed],
+  );
   await resumed();
 
   const done = await restoredDone(into);
@@ -185,7 +195,10 @@ export async function resumedReplaced(t: TestContext, zip: Uint8Array): Promise<
     Object.values(done.dropped).filter((count) => count > 0),
     [],
   );
-  assert.notEqual(await databaseNameOf(into), named);
+
+  const last = await databaseNameOf(into);
+
+  assert.deepEqual([last === named, last === renamed], [false, false]);
 }
 
 async function identityChanges(zip: Uint8Array): Promise<number> {
