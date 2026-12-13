@@ -57,36 +57,13 @@ async function exportedZip(page: Page): Promise<Buffer> {
 
 async function restoredInAnotherTab(page: Page, zip: Buffer): Promise<Page> {
   const other = await page.context().newPage();
-  const lostStarts: Array<string> = [];
 
-  await other.route(
-    "**/api/restore/*/start",
-    async (route) => {
-      lostStarts.push(route.request().url());
-      await route.abort("connectionreset");
-    },
-    { times: 1 },
-  );
   await other.goto("/settings");
 
   const chooser = other.waitForEvent("filechooser");
 
   await other.getByRole("button", { name: RESTORE_TEXT.choose, exact: true }).click();
   await (await chooser).setFiles({ name: "export.zip", mimeType: "application/zip", buffer: zip });
-  await expect(shownText(other, RESTORE_TEXT.failed, { exact: true })).toBeVisible();
-
-  const [lostStart] = lostStarts;
-
-  if (lostStart === undefined) throw new Error("the tab sent no Start");
-
-  const started = await other.request.post(lostStart, {
-    headers: { origin: new URL(other.url()).origin },
-  });
-
-  expect(
-    started.status(),
-    "the Start that reaches the Instance after the tab read the status",
-  ).toBe(202);
   await expect(shownText(other, RESTORE_TEXT.done, { exact: true })).toBeVisible({
     timeout: RESTORE_MS,
   });

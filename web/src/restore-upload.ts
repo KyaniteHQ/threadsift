@@ -1,7 +1,7 @@
 import { partsOf } from "../../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
-import { LOST, createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
-import type { Lost, Refused } from "./restore-api.ts";
+import { createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
+import type { Refused } from "./restore-api.ts";
 import { matchesFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
 import type { Outcome } from "./use-settings-action.ts";
@@ -12,7 +12,6 @@ export type Progress =
 
 export type StatusRead =
   | Readonly<{ kind: "read"; view: RestoreStatus }>
-  | Readonly<{ kind: "discarded" }>
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "superseded" }>;
 
@@ -21,7 +20,6 @@ interface UploadSteps {
   readonly refresh: () => Promise<StatusRead>;
   readonly follow: (id: number) => void;
   readonly reconcile: (id: number) => void;
-  readonly recover: (id: number, from: "uploading") => Promise<void>;
 }
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified" | "slice">>;
@@ -84,13 +82,13 @@ async function prepare(
   };
 }
 
-type Sent = Readonly<{ kind: "sent" }> | Lost | Refused;
+type Sent = Readonly<{ kind: "sent" }> | Readonly<{ kind: "lost" }> | Refused;
 
 async function sendOnce(id: number, part: number, bytes: Readonly<Blob>): Promise<Sent> {
   try {
     return await sendPart(id, part, bytes);
   } catch {
-    return LOST;
+    return { kind: "lost" };
   }
 }
 
@@ -120,15 +118,9 @@ async function sendMissing(
 
 async function startedFrom(
   { id }: Target,
-  { refresh, reconcile, recover }: UploadSteps,
+  { refresh, reconcile }: UploadSteps,
 ): Promise<Outcome | null> {
   const started = await startRestore(id);
-
-  if (started.kind === "lost") {
-    await recover(id, "uploading");
-
-    return failure(RESTORE_TEXT.failed);
-  }
 
   if (started.kind === "started") reconcile(id);
 

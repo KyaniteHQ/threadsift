@@ -15,24 +15,11 @@ import {
   put,
   unexpected,
 } from "./calls.ts";
-import type { Method } from "./calls.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 const ENDPOINT = "/api/restore";
 
 export type Refused = Readonly<{ kind: "refused"; code: RestoreErrorCode }>;
-
-export const LOST = { kind: "lost" } as const;
-
-export type Lost = typeof LOST;
-
-const ANSWERED = { kind: "answered" } as const;
-
-export type ControlAnswer = typeof ANSWERED | Lost;
-
-function answerOf(method: Method, path: string): Promise<Response | null> {
-  return call(method, path).catch(() => null);
-}
 
 export function fetchRestoreStatus(signal?: AbortSignal) {
   return parsedFrom("GET", ENDPOINT, RestoreStatusSchema, { signal });
@@ -77,14 +64,10 @@ export async function sendPart(
   return response.status === 409 ? refusalOf(response) : { kind: "sent" };
 }
 
-export async function startRestore(
-  id: number,
-): Promise<Readonly<{ kind: "started" }> | Refused | Lost> {
+export async function startRestore(id: number): Promise<Readonly<{ kind: "started" }> | Refused> {
   const method = post(NO_DEADLINE);
   const path = `${ENDPOINT}/${String(id)}/start`;
-  const response = await answerOf(method, path);
-
-  if (response === null) return LOST;
+  const response = await call(method, path);
 
   if (response.ok) return { kind: "started" };
 
@@ -93,26 +76,14 @@ export async function startRestore(
   throw unexpected(method, path, response.status);
 }
 
-async function control(
-  method: Method,
-  path: string,
-  tolerates: ReadonlyArray<number>,
-): Promise<ControlAnswer> {
-  const response = await answerOf(method, path);
-
-  if (response === null) return LOST;
-
-  if (!response.ok && !tolerates.includes(response.status)) {
-    throw unexpected(method, path, response.status);
-  }
-
-  return ANSWERED;
+export async function cancelRestore(id: number): Promise<void> {
+  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}/${String(id)}`, {
+    tolerates: [404, 409],
+  });
 }
 
-export function cancelRestore(id: number): Promise<ControlAnswer> {
-  return control(del(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}/${String(id)}`, [404, 409]);
-}
-
-export function resumeRestore(id: number): Promise<ControlAnswer> {
-  return control(post(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}/${String(id)}/resume`, [400, 409]);
+export async function resumeRestore(id: number): Promise<void> {
+  await callOk(post(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}/${String(id)}/resume`, {
+    tolerates: [400, 409],
+  });
 }
