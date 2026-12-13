@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import type { ClaimedJob, JobOutcome } from "../src/core/kernel/job-outcome.ts";
-import { botInstance, reclaimedJob } from "./bot-task-fixtures.ts";
-import { applied } from "./bot-task-lifecycle.ts";
+import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
+import { botInstance } from "./bot-task-fixtures.ts";
 import { jobRow, taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -39,12 +38,17 @@ export function setAside(instance: Instance, job: Readonly<ClaimedJob>): void {
   );
 }
 
-export async function appliedLate(
-  instance: Instance,
-  job: Readonly<ClaimedJob>,
-  outcome: JobOutcome,
-): Promise<void> {
-  await applied(instance, await reclaimedJob(instance, job), outcome);
+export function outlivesClaimWhileDigestWaits(instance: Instance, job: Readonly<ClaimedJob>): void {
+  instance.database.exec(
+    "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at) select 'digest', id, original_url, 'queued', 0, ? from items where id = ?",
+    Date.now() + HOUR_MS,
+    job.itemId,
+  );
+  instance.database.exec(
+    "update jobs set claim_expires = ? where id = ? and state = 'running'",
+    Date.now() - 1,
+    job.id,
+  );
 }
 
 export async function waitingOn(instance: Instance, job: Readonly<ClaimedJob>): Promise<void> {

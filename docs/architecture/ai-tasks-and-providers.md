@@ -126,4 +126,4 @@ The Digest records how many comments reached the agent. A caller-sent Digest and
 
 #### Continuation
 
-- **Cost.** Covering N moved Items with valid Digests takes at least ceil(N / 40) successful model calls. A failed run writes the failure marker and does not continue, and a Provider removed mid-chain stops it, so the calls attempted, the calls that succeeded and whether coverage completed are three different numbers.
+- **Cost.** Covering N moved Items with valid Digests takes at least ceil(N / 40) successful model calls. A failed run does not continue, and a Provider removed mid-chain stops it, so the calls attempted, the calls that succeeded and whether coverage completed are three different numbers. A refused run writes the failure marker. A run that gives up writes it only while the stored page leaves an Item out ([The library wiki](../wiki.md#the-overview-runs-state)).

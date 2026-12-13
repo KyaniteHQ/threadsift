@@ -4,11 +4,11 @@ import { describe, it } from "node:test";
 import { topicOverviewKind } from "../src/features/wiki/core/topic-overview-kind.ts";
 import { accept, propose } from "./accept-fixtures.ts";
 import { jobRow, openJobOf, selectGrokBot, sentTask } from "./bot-kinds-fixtures.ts";
+import { applied } from "./bot-task-lifecycle.ts";
 import {
-  appliedLate,
   endsStale,
   inInstance,
-  setAside,
+  outlivesClaimWhileDigestWaits,
   waitingOn,
   waitsForBot,
 } from "./bot-wait-fixtures.ts";
@@ -110,7 +110,7 @@ describe("a library write that moves the input of a job waiting on the Grok Bot 
       const keeper = await openJobOf(instance, { kind: "topic_overview", itemId: 104 });
       const kept = await topicOverviewKind.attempt(instance.core, keeper);
 
-      setAside(instance, keeper);
+      outlivesClaimWhileDigestWaits(instance, keeper);
       instance.database.exec("update items set topic_id = 1 where id = 102");
 
       const sent = await sentTask(
@@ -119,7 +119,7 @@ describe("a library write that moves the input of a job waiting on the Grok Bot 
       );
 
       await waitingOn(instance, sent.job);
-      await appliedLate(instance, keeper, kept);
+      await applied(instance, keeper, kept);
       await endsStale(instance, sent.id);
     }));
 });
