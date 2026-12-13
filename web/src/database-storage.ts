@@ -57,7 +57,15 @@ function removeEntriesWhere(removes: (key: string) => boolean): void {
   removeKeysWhere(tab, removes);
 }
 
-function enteredBefore(): z.infer<typeof EnteredSchema> | null {
+type Entered = z.infer<typeof EnteredSchema>;
+
+export interface Observation {
+  readonly database: string;
+  readonly startedAt: number;
+  readonly arrivedAt: number;
+}
+
+function enteredBefore(): Entered | null {
   try {
     return EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null"));
   } catch {
@@ -65,41 +73,69 @@ function enteredBefore(): z.infer<typeof EnteredSchema> | null {
   }
 }
 
-export function observedLater(database: string, startedAt: number): boolean {
-  const entered = enteredBefore();
-
-  return entered === null || entered.database === database || startedAt > entered.enteredAt;
+function laterThan(entered: Readonly<Entered> | null, observed: Readonly<Observation>): boolean {
+  return (
+    entered === null ||
+    entered.database === observed.database ||
+    observed.startedAt > entered.enteredAt
+  );
 }
 
-export function enterDatabase(database: string, startedAt: number): boolean {
-  let taken = true;
+export function observedLater(observed: Readonly<Observation>): boolean {
+  return laterThan(enteredBefore(), observed);
+}
 
-  changeStorage(() => {
-    const entered = enteredBefore();
+async function acrossTabs<Result>(change: () => Result, alone: () => Result): Promise<Result> {
+  if (!("locks" in navigator)) return alone();
 
-    if (entered?.database === database) return;
+  try {
+    return await navigator.locks.request(ENTERED, change);
+  } catch {
+    return alone();
+  }
+}
 
-    if (!observedLater(database, startedAt)) {
-      taken = false;
-      return;
-    }
+function entering({ database, arrivedAt }: Readonly<Observation>): void {
+  const written = changeStorage(() => {
+    localStorage.setItem(ENTERED, JSON.stringify({ database, enteredAt: arrivedAt }));
+  });
 
-    localStorage.setItem(ENTERED, JSON.stringify({ database, enteredAt: Date.now() }));
+  if (written) {
     removeEntriesWhere((key) => {
       const owner = databaseOfKey(key);
 
       return owner !== undefined && owner !== database;
     });
-  });
-
-  return taken;
+  }
 }
 
-export function forgetLibraryEntries(): void {
+export function enterDatabase(
+  observed: Readonly<Observation>,
+  publish: () => boolean,
+): Promise<boolean> {
+  return acrossTabs(
+    () => {
+      const entered = enteredBefore();
+
+      if (!laterThan(entered, observed) || !publish()) return false;
+
+      if (entered?.database !== observed.database) entering(observed);
+
+      return true;
+    },
+    () => observedLater(observed) && publish(),
+  );
+}
+
+function forget(): void {
   changeStorage(() => {
     localStorage.setItem(ENTERED, JSON.stringify({ database: null, enteredAt: Date.now() }));
   });
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
+}
+
+export function forgetLibraryEntries(): Promise<void> {
+  return acrossTabs(forget, forget);
 }
 
 export function forgetTabDraftsOfOtherLibraries(): void {

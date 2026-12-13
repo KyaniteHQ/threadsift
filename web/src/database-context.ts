@@ -2,6 +2,7 @@ import { createContext, use, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
+import type { Observation } from "./database-storage.ts";
 import { provided } from "./provided.ts";
 import { hasLibrary } from "./session-state.ts";
 import type { View } from "./session-state.ts";
@@ -13,7 +14,7 @@ export interface SignedInDatabase {
   readonly spentResetCodeIn: ConfigHome | null;
   readonly mount: number;
   readonly recheck: () => void;
-  readonly adopt: (database: string, startedAt: number) => boolean;
+  readonly adopt: (observed: Readonly<Observation>) => Promise<boolean>;
 }
 
 export const DatabaseContext = createContext<SignedInDatabase | null>(null);

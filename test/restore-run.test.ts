@@ -206,6 +206,10 @@ describe("a Restore of an Export that took several slices brings the library bac
       const otherId = library.textedIds.find((id) => id !== library.highlightedId);
 
       assert.ok(otherId !== undefined);
+      const linkOnly = library.ids.find((id) => !library.textedIds.includes(id));
+
+      assert.ok(linkOnly !== undefined);
+      target.database.exec("update items set reason = 'network' where id = ?", linkOnly);
 
       const overview = ["POST", "/api/topics/Databases/overview", null] as const;
       const unprovided = await sentFromLibrary(target, databaseBefore, overview);
@@ -232,6 +236,8 @@ describe("a Restore of an Export that took several slices brings the library bac
         ["POST", `/api/items/${String(otherId)}/highlights`, highlightOf(other, MARKED_PASSAGE)],
         ["DELETE", `/api/items/${String(kept.id)}/highlights/${String(highlight.id)}`, null],
         ["POST", `/api/items/${String(otherId)}/digest`, null],
+        ["POST", `/api/items/${String(linkOnly)}/digest`, null],
+        ["POST", "/api/items/999999/digest", null],
         overview,
         ["POST", "/api/topics/a-topic-the-restore-left-out/overview", null],
         ["POST", `/api/proposals/${String(merges.accepted)}/accept`, null],
@@ -259,9 +265,6 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.deepEqual(await target.detail(otherId), other);
       assert.deepEqual(unchanged(), counted);
 
-      const linkOnly = library.ids.find((id) => !library.textedIds.includes(id));
-
-      assert.ok(linkOnly !== undefined);
       assert.equal(await deletedWithToken(target, linkOnly), 204);
       assert.equal((await restoreStatus(target)).database, await databaseNameOf(target));
 

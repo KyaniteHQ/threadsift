@@ -24,7 +24,6 @@ export type SessionEvent =
       readonly kind: "answer";
       readonly check: Readonly<AbortController>;
       readonly view: View;
-      readonly stale: boolean;
     })
   | { readonly kind: "unauthorized"; readonly check: Readonly<AbortController> }
   | { readonly kind: "logged-out"; readonly check: Readonly<AbortController> }
@@ -50,19 +49,12 @@ function dropped(flow: SessionFlow, library: string | null, startedAt: number): 
 
 function settled(
   flow: SessionFlow,
-  {
-    view: answered,
-    stale,
-    startedAt,
-    arrivedAt,
-  }: Readonly<Extract<SessionEvent, { kind: "answer" }>>,
+  { view: answered, startedAt, arrivedAt }: Readonly<Extract<SessionEvent, { kind: "answer" }>>,
 ): SessionFlow {
   const before = libraryOf(flow.view);
   const after = libraryOf(answered);
   const kept =
-    (stale && after !== before) ||
-    dropped(flow, after, startedAt) ||
-    (hasLibrary(flow.view) && answered.state === "unreachable");
+    dropped(flow, after, startedAt) || (hasLibrary(flow.view) && answered.state === "unreachable");
   const view = kept ? flow.view : answered;
   const moved = libraryOf(view) !== before;
 

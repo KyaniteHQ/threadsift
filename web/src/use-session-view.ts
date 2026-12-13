@@ -8,8 +8,8 @@ import {
   enterDatabase,
   forgetLibraryEntries,
   forgetTabDraftsOfOtherLibraries,
-  observedLater,
 } from "./database-storage.ts";
+import type { Observation } from "./database-storage.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
@@ -32,20 +32,29 @@ interface Flow {
   readonly live: RefObject<Readonly<AbortController> | null>;
 }
 
-function heldLibrary(flow: Readonly<Flow>, library: string, startedAt: number): boolean {
-  return libraryOf(flow.read().view) === library && enterDatabase(library, startedAt);
+function shows(flow: Readonly<Flow>, event: SessionEvent, library: string): boolean {
+  flow.send(event);
+
+  return libraryOf(flow.read().view) === library;
 }
 
 async function answer(check: Readonly<AbortController>, flow: Readonly<Flow>) {
   const startedAt = Date.now();
   const view = await readSession(check);
-  const library = view.state === "signed-in" ? view.database : null;
-  const stale = library !== null && !observedLater(library, startedAt);
-  const event = { kind: "answer", check, view, stale, startedAt, arrivedAt: Date.now() } as const;
+  const arrivedAt = Date.now();
+  const event = { kind: "answer", check, view, startedAt, arrivedAt } as const;
 
-  if (!flow.send(event) || library === null) return;
+  if (view.state !== "signed-in") {
+    flow.send(event);
+    return;
+  }
 
-  if (!heldLibrary(flow, library, startedAt)) begin(flow, "check");
+  const { database } = view;
+  const entered = await enterDatabase({ database, startedAt, arrivedAt }, () =>
+    shows(flow, event, database),
+  );
+
+  if (!entered && flow.live.current === check) begin(flow, "check");
 }
 
 function begin(flow: Readonly<Flow>, kind: "check" | "logged-out" | "signed-in") {
@@ -104,7 +113,7 @@ export function useSessionView() {
     (notice?: string) => {
       setLoginNotice(notice);
       begin(observing, "logged-out");
-      forgetLibraryEntries();
+      void forgetLibraryEntries();
     },
     [observing],
   );
@@ -117,13 +126,8 @@ export function useSessionView() {
 
 function useAdopt(flow: Readonly<Flow>) {
   return useCallback(
-    (library: string, startedAt: number): boolean => {
-      if (!observedLater(library, startedAt)) return false;
-
-      flow.send({ kind: "adopt", database: library, startedAt, arrivedAt: Date.now() });
-
-      return heldLibrary(flow, library, startedAt);
-    },
+    (observed: Readonly<Observation>): Promise<boolean> =>
+      enterDatabase(observed, () => shows(flow, { kind: "adopt", ...observed }, observed.database)),
     [flow],
   );
 }

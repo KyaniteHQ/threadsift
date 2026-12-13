@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { useLibraryDatabase } from "./database-context.ts";
+import { observedLater } from "./database-storage.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadZip } from "./restore-upload.ts";
@@ -17,13 +18,16 @@ const SUPERSEDED: StatusRead = { kind: "superseded" };
 
 interface Observed {
   readonly view: RestoreStatus;
-  readonly askedAt: number;
 }
 
 interface Reconciling {
   readonly id: number;
   readonly after: Observed | null;
 }
+
+type Verdict = "accepted" | "dropped" | "read-again";
+
+type Accept = (view: RestoreStatus, startedAt: number, arrivedAt: number) => Promise<Verdict>;
 
 function useReconciling(observed: Observed | null) {
   const [reconciling, settle] = useState<Reconciling | null>(null);
@@ -38,23 +42,42 @@ function useReconciling(observed: Observed | null) {
   return { reconciling, reconcile, settle };
 }
 
-function useStatus() {
+function useStatusReads(refresh: () => Promise<StatusRead>, polling: boolean) {
+  useEffect(() => {
+    const load = async (): Promise<void> => {
+      await refresh();
+    };
+
+    void load();
+  }, [refresh]);
+
+  usePolling(polling, refresh);
+}
+
+function useStatus(accept: Accept) {
   const [observed, setObserved] = useState<Observed | null>(null);
   const reconciliation = useReconciling(observed);
+  const { reconcile } = reconciliation;
   const [loadFailed, setLoadFailed] = useState(false);
   const ticket = useTicket();
+  const accepting = useLatest(accept);
   const view = observed?.view ?? null;
 
   const refresh = useCallback(async (): Promise<StatusRead> => {
     const signal = ticket.take();
-    const askedAt = Date.now();
+    const startedAt = Date.now();
 
     try {
       const next = await fetchRestoreStatus(signal);
+      const verdict = signal.aborted
+        ? "dropped"
+        : await accepting.current(next, startedAt, Date.now());
 
-      if (signal.aborted) return SUPERSEDED;
+      if (verdict === "read-again" && next.state !== "none") reconcile(next.id);
 
-      setObserved({ view: next, askedAt });
+      if (verdict !== "accepted" || signal.aborted) return SUPERSEDED;
+
+      setObserved({ view: next });
       setLoadFailed(false);
 
       return { kind: "read", view: next };
@@ -65,44 +88,44 @@ function useStatus() {
 
       return { kind: "failed" };
     }
-  }, [ticket]);
+  }, [ticket, accepting, reconcile]);
 
-  useEffect(() => {
-    const load = async (): Promise<void> => {
-      await refresh();
-    };
-
-    void load();
-  }, [refresh]);
-
-  usePolling(
+  useStatusReads(
+    refresh,
     view?.state === "running" ||
       view?.state === "cancelling" ||
       reconciliation.reconciling !== null,
-    refresh,
   );
 
   return { observed, view, loadFailed: view === null && loadFailed, refresh, ...reconciliation };
 }
 
-function useRestoredLibrary(
-  observed: Observed | null,
-  followed: number | null,
-  reconcile: (id: number) => void,
-) {
+function useAccept(followed: number | null): Accept {
   const { name, adopt, recheck } = useLibraryDatabase();
+
+  return useCallback(
+    async (view, startedAt, arrivedAt) => {
+      if (view.database === name) return "accepted";
+
+      const observed = { database: view.database, startedAt, arrivedAt };
+
+      if (view.state === "none" || view.id !== followed) {
+        recheck();
+
+        return observedLater(observed) ? "accepted" : "dropped";
+      }
+
+      return (await adopt(observed)) ? "accepted" : "read-again";
+    },
+    [name, followed, adopt, recheck],
+  );
+}
+
+function useRestoredLibrary(observed: Observed | null, followed: number | null) {
+  const { name, recheck } = useLibraryDatabase();
   const view = observed?.view;
-  const following = view !== undefined && view.state !== "none" && view.id === followed;
-  const finished = following && view.state === "done" ? view.id : null;
-
-  useEffect(() => {
-    if (observed === null || observed.view.database === name) return;
-
-    if (!following) recheck();
-    else if (followed !== null && !adopt(observed.view.database, observed.askedAt)) {
-      reconcile(followed);
-    }
-  }, [observed, following, followed, name, adopt, recheck, reconcile]);
+  const finished =
+    view !== undefined && view.state === "done" && view.id === followed ? view.id : null;
 
   useEffect(() => {
     if (finished !== null) recheck();
@@ -175,13 +198,14 @@ function useEnding(
 export type RestoreRead = () => Promise<StatusRead>;
 
 export function useRestore() {
-  const { observed, view, loadFailed, refresh, reconciling, reconcile, settle } = useStatus();
-  const [progress, setProgress] = useState<Progress | null>(null);
   const [followed, follow] = useState<number | null>(null);
+  const accept = useAccept(followed);
+  const { observed, view, loadFailed, refresh, reconciling, reconcile, settle } = useStatus(accept);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const { flow, run } = useActionFlow<Action>(FAILED);
   const latest = useLatest(view);
   const { cancel, resume } = useEnding(latest, refresh, run, follow, reconcile);
-  const database = useRestoredLibrary(observed, followed, reconcile);
+  const database = useRestoredLibrary(observed, followed);
 
   useReconciled(observed, reconciling, database, settle);
 

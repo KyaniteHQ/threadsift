@@ -7,6 +7,8 @@ import {
   LIBRARY_CHANGED,
   isLibraryChanged,
   libraryChanged,
+  libraryRead,
+  readShows,
   showingLibrary,
 } from "../../../core/kernel/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
@@ -54,10 +56,15 @@ export async function rejectProposal(
 
   if (Array.isArray(moved) && moved.length > 0) return "rejected";
 
-  const [found] = await db
-    .select({ id: proposals.id })
-    .from(proposals)
-    .where(and(eq(proposals.id, id), hasSubject()));
+  const [identity, [found]] = await db.batch([
+    libraryRead(db),
+    db
+      .select({ id: proposals.id })
+      .from(proposals)
+      .where(and(eq(proposals.id, id), hasSubject())),
+  ] as const);
+
+  if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 
   return found === undefined ? "unknown" : "not-open";
 }
