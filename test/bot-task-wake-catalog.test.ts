@@ -3,12 +3,13 @@ import { describe, it } from "node:test";
 
 import { topicOverviewKind } from "../src/features/wiki/core/topic-overview-kind.ts";
 import { accept, propose } from "./accept-fixtures.ts";
-import { jobRow, openJobOf, selectGrokBot, sentTask } from "./bot-kinds-fixtures.ts";
+import { jobRow, openJobOf, selectGrokBot, sentTask, taskRow } from "./bot-kinds-fixtures.ts";
 import { applied } from "./bot-task-lifecycle.ts";
 import {
   endsStale,
   inInstance,
   outlivesClaimWhileDigestWaits,
+  takenOver,
   waitingOn,
   waitsForBot,
 } from "./bot-wait-fixtures.ts";
@@ -22,6 +23,46 @@ const tagItems = (instance: Instance, name: string): number =>
     "select count(*) as n from item_tags join tags on tags.id = item_tags.tag_id where tags.name = ?",
     name,
   );
+
+async function lateAnswerWhileTaskWaits(instance: Instance, topic: number) {
+  const base = topic * 100;
+  const member = base + 1;
+  const joining = base + 2;
+  const left = base + 3;
+  const owner = base + 4;
+
+  seedDigested(instance, [
+    { id: member, topic },
+    { id: joining, topic: null },
+    { id: left, topic: null },
+    { id: owner, topic },
+  ]);
+  instance.database.exec(
+    "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values (?, 'Covers lattices.', 1, json_array(json_object('item', ?, 'digest', ?), json_object('item', ?, 'digest', ?), json_object('item', ?, 'digest', ?)), 1)",
+    topic,
+    member,
+    member,
+    left,
+    left,
+    owner,
+    owner,
+  );
+
+  const keeper = await openJobOf(instance, { kind: "topic_overview", itemId: owner });
+  const kept = await topicOverviewKind.attempt(instance.core, keeper);
+
+  outlivesClaimWhileDigestWaits(instance, keeper);
+  instance.database.exec("update items set topic_id = ? where id = ?", topic, joining);
+
+  const sent = await sentTask(
+    instance,
+    await openJobOf(instance, { kind: "topic_overview", itemId: member }),
+  );
+
+  await waitingOn(instance, sent.job);
+
+  return { keeper, kept, sent };
+}
 
 describe("a library write that moves the input of a job waiting on the Grok Bot makes that job due", () => {
   it("retiring a sent Tag that no Item carries any more ends the stale task of the waiting Proposals job", () =>
@@ -95,31 +136,21 @@ describe("a library write that moves the input of a job waiting on the Grok Bot 
 
   it("a Topic page another overview job stores ends the stale task of the overview job waiting on the same Topic", () =>
     inInstance(async (instance) => {
-      seedTopics(instance, { 1: "Alpha" });
-      seedDigested(instance, [
-        { id: 101, topic: 1 },
-        { id: 102, topic: null },
-        { id: 103, topic: null },
-        { id: 104, topic: 1 },
-      ]);
-      instance.database.exec(
-        "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values (1, 'Alpha covers lattices.', 1, json_array(json_object('item', 101, 'digest', 101), json_object('item', 103, 'digest', 103), json_object('item', 104, 'digest', 104)), 1)",
-      );
+      seedTopics(instance, { 1: "Alpha", 2: "Beta" });
       await selectGrokBot(instance);
 
-      const keeper = await openJobOf(instance, { kind: "topic_overview", itemId: 104 });
-      const kept = await topicOverviewKind.attempt(instance.core, keeper);
+      const superseded = await lateAnswerWhileTaskWaits(instance, 2);
+      await takenOver(instance, superseded.keeper);
+      await applied(instance, superseded.keeper, superseded.kept);
 
-      outlivesClaimWhileDigestWaits(instance, keeper);
-      instance.database.exec("update items set topic_id = 1 where id = 102");
-
-      const sent = await sentTask(
-        instance,
-        await openJobOf(instance, { kind: "topic_overview", itemId: 101 }),
+      assert.equal(
+        instance.database.count("select revision as n from topic_pages where topic_id = 2"),
+        1,
       );
+      assert.equal(taskRow(instance, superseded.sent.id).state, "running");
 
-      await waitingOn(instance, sent.job);
-      await applied(instance, keeper, kept);
-      await endsStale(instance, sent.id);
+      const late = await lateAnswerWhileTaskWaits(instance, 1);
+      await applied(instance, late.keeper, late.kept);
+      await endsStale(instance, late.sent.id);
     }));
 });

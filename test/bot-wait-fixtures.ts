@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
-import { botInstance } from "./bot-task-fixtures.ts";
+import { botInstance, claimedBotJob } from "./bot-task-fixtures.ts";
 import { jobRow, taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -49,6 +49,15 @@ export function outlivesClaimWhileDigestWaits(instance: Instance, job: Readonly<
     Date.now() - 1,
     job.id,
   );
+}
+
+export function takenOver(instance: Instance, job: Readonly<ClaimedJob>): Promise<ClaimedJob> {
+  instance.database.exec(
+    "update jobs set state = 'done', claim_expires = null where kind = 'digest' and item_id = ? and state <> 'done'",
+    job.itemId,
+  );
+
+  return claimedBotJob(instance, job.id);
 }
 
 export async function waitingOn(instance: Instance, job: Readonly<ClaimedJob>): Promise<void> {
