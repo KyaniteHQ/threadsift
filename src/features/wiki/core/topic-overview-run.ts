@@ -139,7 +139,7 @@ export function overviewGaveUp(
   const owned = db
     .select({ topicId: sql<number>`${topics.id}`.as("topic_id") })
     .from(topics)
-    .where(and(eq(topics.id, topicId), sql`not ${ownedByJob(id)}`))
+    .where(and(eq(topics.id, topicId), sql`not ${ownedByJob(id)}`, coverageGaps(topicId)))
     .as("failing");
 
   return [failed(db, owned, "gave-up"), marked];
@@ -151,7 +151,7 @@ function markTopicOverviewFailed(db: Database, jobId: number, failure: OverviewF
     .from(aiTasks)
     .innerJoin(topics, sql`${topics.id} = ${overviewContextField("topicId")}`)
     .where(
-      sql`${aiTasks.id} = (select max(latest.id) from ${aiTasks} as latest where latest.job_id = ${jobId} and latest.kind = 'topic_overview') and not exists (select 1 from ${topicPages} where ${topicPages.topicId} = ${topics.id} and ${topicPages.revision} > ${overviewContextField("revision")})`,
+      sql`${aiTasks.id} = (select max(latest.id) from ${aiTasks} as latest where latest.job_id = ${jobId} and latest.kind = 'topic_overview') and not exists (select 1 from ${topicPages} where ${topicPages.topicId} = ${topics.id} and ${topicPages.revision} > ${overviewContextField("revision")}) and ${coverageGaps(topics.id)}`,
     )
     .as("failing");
 

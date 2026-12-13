@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
-import { botInstance } from "./bot-task-fixtures.ts";
+import type { ClaimedJob, JobOutcome } from "../src/core/kernel/job-outcome.ts";
+import { botInstance, reclaimedJob } from "./bot-task-fixtures.ts";
+import { applied } from "./bot-task-lifecycle.ts";
 import { jobRow, taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -28,6 +29,22 @@ export async function inInstance(body: (instance: Instance) => Promise<void>): P
   } finally {
     await instance.close();
   }
+}
+
+export function setAside(instance: Instance, job: Readonly<ClaimedJob>): void {
+  instance.database.exec(
+    "update jobs set state = 'queued', claim_expires = null, next_attempt_at = ? where id = ?",
+    Date.now() + HOUR_MS,
+    job.id,
+  );
+}
+
+export async function appliedLate(
+  instance: Instance,
+  job: Readonly<ClaimedJob>,
+  outcome: JobOutcome,
+): Promise<void> {
+  await applied(instance, await reclaimedJob(instance, job), outcome);
 }
 
 export async function waitingOn(instance: Instance, job: Readonly<ClaimedJob>): Promise<void> {

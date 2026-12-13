@@ -16,6 +16,8 @@
 
 When an overview job gives up and no AI task has its id, the failure marker goes to the Topic the job names. A job can give up at its claim, before any attempt.
 
+A job that gives up writes no marker when the stored page covers the current Digest of every Item in the Topic and names no Item that left it. Another job of the Topic can store such a page while this one retries, and the marker would then report a failure the page does not show.
+
 ### Item departure
 
 The Topic page and the Vault mirror must stop carrying lines about an Item that left, whether or not a Provider is saved. The revision in `departingOverview` prevents an answer prepared against the former overview from restoring those lines.

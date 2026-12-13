@@ -48,6 +48,7 @@ describe("a Topic overview that gave up after the third unanswered send marks th
 
   it("marks the Topic the job was opened for when the job never sent a bot task", async () => {
     instance.database.exec("delete from topic_pages");
+    instance.database.exec("update items set topic_id = 1 where id = 101");
 
     const job = await openJobOf(instance, {
       kind: "topic_overview",
@@ -60,6 +61,21 @@ describe("a Topic overview that gave up after the third unanswered send marks th
     await exhaust(instance.core, job, HANDLERS.topic_overview, THIRD_SEND + 1);
 
     assert.deepEqual(topicFailures(instance), [{ topic_id: 1, failure: "gave-up" }]);
+
+    instance.database.exec("delete from topic_pages");
+    instance.database.exec(
+      "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) select 1, 'Covers every Item', 3, json_group_array(json_object('item', member.id, 'digest', kept.task_id)), 1 from items as member join digests as kept on kept.item_id = member.id where member.topic_id = 1",
+    );
+
+    const covered = await openJobOf(instance, {
+      kind: "topic_overview",
+      itemId: 101,
+      attempts: THIRD_SEND,
+    });
+
+    await exhaust(instance.core, covered, HANDLERS.topic_overview, THIRD_SEND + 1);
+
+    assert.deepEqual(topicFailures(instance), [{ topic_id: 1, failure: null }]);
   });
 
   it("leaves a page that a newer overview stored since the task was sent unmarked", async () => {

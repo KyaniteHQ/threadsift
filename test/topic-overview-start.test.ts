@@ -6,6 +6,7 @@ import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { caseOf } from "./bot-kinds-cases.ts";
 import { botInstance, jobRow, openJobOf, selectGrokBot, sentTask } from "./bot-kinds-fixtures.ts";
 import { digestOfToken, taskRows } from "./bot-task-rows.ts";
+import { setAside } from "./bot-wait-fixtures.ts";
 import { seedTopics } from "./disagreement-fixtures.ts";
 import { lockedWriter } from "./locked-writer.ts";
 
@@ -17,9 +18,10 @@ describe("a second overview job for a Topic that has a task at the bot", () => {
       await caseOf("topic_overview").library(instance);
       await selectGrokBot(instance);
       const first = await openJobOf(instance, { kind: "topic_overview", itemId: 101 });
-      const second = await openJobOf(instance, { kind: "topic_overview", itemId: 102 });
 
       await sentTask(instance, first);
+      setAside(instance, first);
+      const second = await openJobOf(instance, { kind: "topic_overview", itemId: 102 });
       await executeClaimed(instance.core, second);
 
       assert.equal(

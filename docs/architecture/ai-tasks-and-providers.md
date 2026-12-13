@@ -121,6 +121,7 @@ The Digest records how many comments reached the agent. A caller-sent Digest and
 ### The `topic_overview` task
 
 - **Result.** The result schema refuses a line with brackets, braces, quotation marks, a line break, a control character or a lone surrogate, because a model once returned one free-text string with its own `JSON_OUTPUT{` fragment inside it.
+- **One request per Topic.** With any Provider, the engine claims no job of a Topic while another job of that Topic holds an unexpired claim. Two Items of one Topic that publish together would otherwise send the Provider two identical overview requests at once. An expired claim holds nothing, so a runner that died blocks its Topic only until its claim ends.
 - **One task per Topic at the bot.** With Grok Bot as the Provider, each `topic_overview` task is a full bot run of minutes, and a burst of Digests into one Topic opens one job for each Item. A job whose Topic already has a task at the bot therefore waits (`topic-busy`). That turns the burst into a few runs, each covering the Items that arrived while the one before it ran.
 
 #### Continuation
