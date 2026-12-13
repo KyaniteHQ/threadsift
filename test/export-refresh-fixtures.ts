@@ -5,67 +5,45 @@ import { z } from "zod";
 
 import {
   downloadedZip,
+  exportPieces,
   firstLongText,
   readyExport,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
-import { bytesOfKey, postTextKey } from "./file-store-fixtures.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import {
+  MIB,
+  bytesOfKey,
+  imagesOf,
+  postTextKey,
+  savedFileItem,
+  storeImages,
+} from "./file-store-fixtures.ts";
+import type { StagedImages } from "./file-store-fixtures.ts";
+import { Instance } from "./instance.ts";
+import {
+  loggedRefusals,
+  refusedOnFileKey,
+  refusedOnGuard,
+  refusedOnMisses,
+  refusedOnSharedTask,
+} from "./job-fixtures.ts";
+import {
+  changedAfterOf,
+  publishedSoFar,
+  replacedOf,
+  restoredCopy,
+} from "./replaced-restore-fixtures.ts";
 import { taskOf } from "./replaced-zip-fixtures.ts";
-import { settledRestore, startedRestore } from "./restore-fixtures.ts";
 import {
   againLines,
   assertSameBytes,
   entriesOf,
   entryOf,
   manifestOf,
-  replacedPages,
   rootOf,
   withIndexNaming,
-  zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
-
-export const MIB = 1024 * 1024;
-
-interface StagedImage {
-  readonly key: string;
-  readonly bytes: Uint8Array;
-}
-
-export interface StagedImages {
-  readonly itemId: number;
-  readonly images: ReadonlyArray<StagedImage>;
-}
-
-export function imagesOf(itemId: number, job: number, count: number, size: number): StagedImages {
-  return {
-    itemId,
-    images: Array.from({ length: count }, (_, at) => ({
-      key: `items/${String(itemId)}/img-${String(job)}-0-${String(at + 1)}.png`,
-      bytes: new Uint8Array(size).fill(job + at),
-    })),
-  };
-}
-
-export async function storeImages(
-  instance: Instance,
-  { itemId, images }: Readonly<StagedImages>,
-): Promise<void> {
-  await Promise.all(images.map(({ key, bytes }) => instance.core.files.put(key, bytes)));
-  instance.database.exec("delete from media where item_id = ?", itemId);
-
-  for (const [at, { key, bytes }] of images.entries()) {
-    instance.database.exec(
-      "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', ?, ?, 'stored', ?, 'image/png', ?)",
-      itemId,
-      `https://example.com/${key}`,
-      at,
-      key,
-      bytes.length,
-    );
-  }
-}
 
 export interface LaterChange {
   readonly key: string;
@@ -78,20 +56,12 @@ export interface ChangedExport {
   readonly entries: Entries;
 }
 
-const PublishedSchema = z.object({ published: z.number().nullable() });
-
-const publishedSoFar = (instance: Instance): number =>
-  instance.database.rows(
-    PublishedSchema,
-    "select json_extract(tally, '$.replaced.published') as published from exports order by id desc limit 1",
-  )[0]?.published ?? 0;
-
 export async function exportChangedOnRead(
   t: TestContext,
   instance: Instance,
   staged: Readonly<StagedImages>,
   change: () => Promise<void> | void,
-  later?: LaterChange,
+  { later, onPut }: Readonly<{ later?: LaterChange; onPut?: (key: string) => void }> = {},
 ): Promise<ChangedExport> {
   const [first] = staged.images;
 
@@ -100,6 +70,7 @@ export async function exportChangedOnRead(
 
   const files = instance.core.files;
   const get = files.get.bind(files);
+  const put = files.put.bind(files);
   let changed = false;
   let changedLater = false;
 
@@ -118,6 +89,10 @@ export async function exportChangedOnRead(
 
     return body;
   });
+  t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
+    onPut?.(key);
+    await put(key, bytes);
+  });
 
   const { id } = await readyExport(instance);
 
@@ -131,20 +106,32 @@ export async function exportChangedOnRead(
 }
 
 function touched(instance: Instance, ids: ReadonlyArray<number>): void {
-  for (const id of ids) {
-    instance.database.exec("update items set fetched_at = ? where id = ?", Date.now(), id);
-  }
+  instance.database.exec(
+    "update items set fetched_at = ? where id in (select value from json_each(?))",
+    Date.now(),
+    JSON.stringify(ids),
+  );
 }
 
-export function exportRefreshedTwice(
+const PIECE = /\/(?:part|dir|tail)-(?:\d+-)?(\d+)$/u;
+
+export interface RebuiltExport extends ChangedExport {
+  readonly laterId: number;
+  readonly missed: ReadonlyArray<string>;
+}
+
+export async function exportRefreshedTwice(
   t: TestContext,
   instance: Instance,
   { itemId, otherId }: Readonly<{ itemId: number; otherId: number }>,
   fresh: Readonly<StagedImages>,
-): Promise<ChangedExport> {
+): Promise<RebuiltExport> {
+  const laterId = await savedFileItem(instance);
+  const pieces: Array<string> = [];
+  let missedGeneration: string | null = null;
   const refreshed = async () => {
     await storeImages(instance, fresh);
-    touched(instance, [itemId, otherId]);
+    touched(instance, [itemId, otherId, laterId]);
   };
   const later = {
     key: postTextKey(itemId),
@@ -152,8 +139,41 @@ export function exportRefreshedTwice(
       touched(instance, [otherId]);
     },
   };
+  const onPut = (key: string) => {
+    const generation = PIECE.exec(key)?.[1];
 
-  return exportChangedOnRead(t, instance, imagesOf(itemId, 900, 3, 5 * MIB), refreshed, later);
+    if (generation === undefined) return;
+
+    pieces.push(key);
+
+    if (missedGeneration === null && key.includes("/tail-")) {
+      missedGeneration = generation;
+      touched(instance, [laterId]);
+    }
+  };
+  const staged = imagesOf(itemId, 900, 3, 5 * MIB);
+  const exported = await exportChangedOnRead(t, instance, staged, refreshed, { later, onPut });
+  const missed = pieces.filter((key) => PIECE.exec(key)?.[1] === missedGeneration);
+
+  return { ...exported, laterId, missed };
+}
+
+export async function assertUntouchedByLateRunner(
+  instance: Instance,
+  { id, zip, entries, laterId, missed }: Readonly<RebuiltExport>,
+): Promise<void> {
+  const committed = Object.values(await exportPieces(instance, id)).flat();
+
+  assert.ok(replacedOf(entries, laterId).entry !== undefined, "the Item the guard missed is in");
+  assert.equal(missed.length, 3, "the missed slice put a part, a directory and a tail");
+  assert.ok(
+    missed.every((key) => !committed.includes(key)),
+    JSON.stringify({ missed, committed }),
+  );
+  await Promise.all(missed.map((key) => instance.core.files.put(key, new Uint8Array(1))));
+  assertSameBytes(await downloadedZip(instance, id), zip, "the zip after a late runner wrote");
+  await instance.core.files.delete(missed);
+  assertSameBytes(await downloadedZip(instance, id), zip, "the zip after a late runner deleted");
 }
 
 export function exportRetitled(
@@ -174,41 +194,7 @@ export function exportRetitled(
   });
 }
 
-const ChangedAfterSchema = z.object({ changedAfter: z.number().nullable() });
-
-const changedAfterOf = (instance: Instance, id: number): number | null =>
-  instance.database.rows(
-    ChangedAfterSchema,
-    "select json_extract(tally, '$.replaced.changedAfter') as changedAfter from exports where id = ?",
-    id,
-  )[0]?.changedAfter ?? null;
-
-function replacedOf(entries: Entries, itemId: number) {
-  return {
-    entry: replacedPages(entries).index.find(([id]) => id === itemId),
-    tasks: replacedPages(entries).tasks.filter(([, id]) => id === itemId),
-    winningTasks: againLines(entries, "ai_tasks").length,
-  };
-}
-
 const FileKeySchema = z.looseObject({ file_key: z.unknown() });
-
-type Settled = Awaited<ReturnType<typeof settledRestore<"done" | "failed">>>;
-
-async function restoredCopy(
-  entries: Entries,
-  check: (into: Instance, status: Settled) => Promise<void> | void,
-): Promise<void> {
-  const into = await Instance.start({ secretKey: SECRET_KEY });
-
-  try {
-    await into.setUp();
-    await startedRestore(into, zipOf(entries));
-    await check(into, await settledRestore(into, ["done", "failed"]));
-  } finally {
-    await into.close();
-  }
-}
 
 export async function assertKeptReplacement(
   instance: Instance,
@@ -231,7 +217,7 @@ export async function assertKeptReplacement(
     againLines(entries, "media").map((line) => FileKeySchema.parse(JSON.parse(line)).file_key),
     keys,
   );
-  assert.equal(changedAfterOf(instance, id), 1);
+  assert.equal(changedAfterOf(instance, id), 2);
   await restoredCopy(entries, async (into, status) => {
     assert.equal(status.state, "done", JSON.stringify(status));
     assert.equal(into.database.rowCount("ai_tasks", "id = ?", task), 1);
@@ -290,4 +276,18 @@ export async function instanceWithLongText() {
   assert.ok(otherId !== undefined, "the library holds a second Item");
 
   return { instance, itemId: id, otherId };
+}
+
+export async function assertRefusedReplacements(
+  t: TestContext,
+  instance: Instance,
+  ids: Readonly<{ itemId: number; otherId: number }>,
+): Promise<void> {
+  const refusals = loggedRefusals(t);
+
+  instance.database.exec("delete from media where item_id = ?", ids.itemId);
+  await refusedOnFileKey(instance, refusals, ids);
+  await refusedOnGuard(instance, refusals, ids);
+  await refusedOnMisses(t, instance, refusals, ids);
+  await refusedOnSharedTask(t, instance, refusals, ids);
 }

@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import {
-  REPLACED_TASK_IDS,
-  SEEN_CHUNK_IDS,
-  TASK_ROLE,
-} from "../../../core/contract/export-contract.ts";
+import { REPLACED_TASK_IDS, TASK_ROLE } from "../../../core/contract/export-contract.ts";
 import type { Chunk } from "../../../core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../../../core/contract/file-keys.ts";
 import { readWithin } from "../../../core/kernel/capped.ts";
@@ -12,9 +8,11 @@ import type { FileStore } from "../../../core/kernel/file-store.ts";
 
 const CHUNK_BYTES = 1024 * 1024;
 
+const SEEN_CHUNK_IDS = 4096;
+
 const TEXT = new TextEncoder();
 
-export type ChunkKind = "seen-open" | "seen-digests" | "tasks";
+export type ChunkKind = "seen-open" | "seen-digests" | "seen-tasks" | "tasks";
 
 export type ChunkRow = ReadonlyArray<number>;
 
@@ -123,6 +121,7 @@ export interface ChunkList {
   readonly find: (wanted: number) => Promise<ChunkRow | null>;
   readonly append: (rows: ReadonlyArray<ChunkRow>) => Promise<void>;
   readonly insert: (rows: ReadonlyArray<ChunkRow>) => Promise<boolean>;
+  readonly counted: (keys: ReadonlyArray<number>) => Promise<void>;
   readonly flush: () => ReadonlyArray<Chunk>;
   readonly bounds: () => ReadonlyArray<Omit<Chunk, "key">>;
 }
@@ -195,15 +194,33 @@ class HeldChunks implements ChunkList {
     );
   }
 
-  async #inserted(row: ChunkRow): Promise<boolean> {
-    const wanted = keyOf(row);
+  counted(keys: ReadonlyArray<number>): Promise<void> {
+    return keys.reduce<Promise<void>>(async (before, key) => {
+      await before;
+      await this.#placed(key, (found) => [key, (found?.[1] ?? 0) + 1]);
+    }, Promise.resolve());
+  }
+
+  #inserted(row: ChunkRow): Promise<boolean> {
+    return this.#placed(keyOf(row), (found) => (found === null ? row : null));
+  }
+
+  async #placed(
+    wanted: number,
+    next: (found: ChunkRow | null) => ChunkRow | null,
+  ): Promise<boolean> {
     const index = Math.min(at(this.#held, lastOf, wanted), Math.max(0, this.#held.length - 1));
     const rows = await this.rowsAt(index);
     const place = at(rows, keyOf, wanted);
+    const held = rows[place];
+    const found = held !== undefined && keyOf(held) === wanted ? held : null;
+    const row = next(found);
 
-    if (keyOf(rows[place] ?? []) === wanted && rows[place] !== undefined) return false;
+    if (row === null) return false;
 
-    this.#replace(index, this.#held.length === 0 ? 0 : 1, rows.toSpliced(place, 0, row));
+    const placed = found === null ? rows.toSpliced(place, 0, row) : rows.with(place, row);
+
+    this.#replace(index, this.#held.length === 0 ? 0 : 1, placed);
 
     return true;
   }

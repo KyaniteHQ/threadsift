@@ -8,6 +8,7 @@ import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ChunkList } from "./export-chunks.ts";
 import { againRecordPath } from "./export-format.ts";
+import { storableRow } from "./export-record-line.ts";
 import { recordEntries } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { Published } from "./export-stamp.ts";
@@ -104,6 +105,15 @@ function flushed(root: string, held: ReadonlyArray<Readonly<Lines>>, records: Re
   return { records: next, files };
 }
 
+function checkedLine(table: WinningTable, record: RecordRow, itemId: number | null): Uint8Array {
+  const bytes = TEXT.encode(`${JSON.stringify(record)}\n`);
+
+  if (bytes.length > RESTORE_LINE_BYTES) throw new ExportReplacementRefused("line", itemId);
+  if (!storableRow(table, record)) throw new ExportReplacementRefused("file-key", itemId);
+
+  return bytes;
+}
+
 export function againWriter(root: string, start: number): AgainWriter {
   let used = start;
   const written: Array<ZipFile> = [];
@@ -117,9 +127,8 @@ export function againWriter(root: string, start: number): AgainWriter {
     used: () => used,
     fits,
     line: ([folder, table], record, itemId) => {
-      const bytes = TEXT.encode(`${JSON.stringify(record)}\n`);
+      const bytes = checkedLine(table, record, itemId);
 
-      if (bytes.length > RESTORE_LINE_BYTES) throw new ExportReplacementRefused("line", itemId);
       if (!fits(bytes.length)) return false;
 
       const key = `${String(folder)}/${table}`;
@@ -162,7 +171,9 @@ export interface EndContext {
   readonly writer: AgainWriter;
   readonly seenOpen: ChunkList;
   readonly seenDigests: ChunkList;
+  readonly seenTasks: ChunkList;
   readonly tasks: ChunkList;
+  readonly misses: ReplacedTally["misses"];
 }
 
 export interface EndProgress {

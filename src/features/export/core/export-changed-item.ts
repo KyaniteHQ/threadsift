@@ -1,11 +1,12 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { EXPORT_PAGE_ROWS, EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
 import type { ChangedPartial, IndexEntry } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
-import { aiTasks, digests } from "../../../core/kernel/schema.ts";
+import { aiTasks } from "../../../core/kernel/schema.ts";
 import {
   againAttempt,
+  chargedPartial,
   consumed,
   firstAttempt,
   pausedAt,
@@ -25,7 +26,7 @@ import { attemptFolder } from "./export-format.ts";
 import { itemEntries } from "./export-items.ts";
 import { tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
-import { stampOfId, stampedPlan, taskOfStamp } from "./export-stamp.ts";
+import { guardFits, stampOfId, stampedPlan, taskOfStamp } from "./export-stamp.ts";
 
 const CHILD_TABLES = [
   "github_repos",
@@ -47,6 +48,14 @@ async function oldTaskOf(ctx: Readonly<EndContext>, id: number): Promise<number>
   return (await ctx.seenDigests.find(id))?.[1] ?? 0;
 }
 
+async function exportedRefs(ctx: Readonly<EndContext>, task: number): Promise<number> {
+  return task > 0 ? ((await ctx.seenTasks.find(task))?.[1] ?? 0) : 0;
+}
+
+function missedOf(ctx: Readonly<EndContext>, id: number): number {
+  return ctx.misses.find(([missed]) => missed === id)?.[1] ?? 0;
+}
+
 const filesStage: Stage = async (ctx, progress, partial) => {
   if (!roomFor(ctx, progress, { statements: PLAN_STATEMENTS })) return pausedAt(progress, partial);
 
@@ -63,6 +72,8 @@ const filesStage: Stage = async (ctx, progress, partial) => {
   if (partial.stamp !== null && stamp !== partial.stamp) {
     return filesStage(ctx, after, againAttempt(partial));
   }
+
+  if (!guardFits([[partial.id, stamp]])) throw new ExportReplacementRefused("stamp", partial.id);
 
   const begun =
     partial.stamp === null
@@ -132,24 +143,31 @@ const recordsStage: Stage = async (ctx, progress, partial) => {
   return recordsStage(ctx, after, page.done ? next : { ...partial, after: page.last });
 };
 
-function publishReads(
-  ctx: Readonly<EndContext>,
-  { id, tOld }: Readonly<ChangedPartial>,
-  tNew: number,
-) {
+function publishReads(ctx: Readonly<EndContext>, id: number, tNew: number) {
   const { db } = ctx.ports;
 
   return db.batch([
     db.select({ stamp: sql<string | null>`${stampOfId(id)}` }).from(sql`(select 1)`),
-    db
-      .select({
-        tNew: sql<number>`count(*) filter (where ${digests.taskId} = ${tNew})`,
-        tOld: sql<number>`count(*) filter (where ${digests.taskId} = ${tOld})`,
-      })
-      .from(digests)
-      .where(inArray(digests.taskId, [tNew, tOld])),
     db.select({ itemId: aiTasks.itemId }).from(aiTasks).where(eq(aiTasks.id, tNew)),
   ] as const);
+}
+
+async function refusedPublication(
+  ctx: Readonly<EndContext>,
+  { replaced }: Readonly<EndProgress>,
+  partial: Readonly<ChangedPartial>,
+  { tNew, owner }: Readonly<{ tNew: number; owner: number | null }>,
+): Promise<void> {
+  if (replaced.unstorable !== null) {
+    throw new ExportReplacementRefused("file-key", replaced.unstorable);
+  }
+
+  const [newRefs, oldRefs] = await Promise.all([
+    exportedRefs(ctx, tNew),
+    exportedRefs(ctx, partial.tOld),
+  ]);
+
+  refusedTask(partial, tNew, { tNew: newRefs, tOld: oldRefs, owner });
 }
 
 const publishStage: Stage = async (ctx, progress, partial) => {
@@ -165,7 +183,7 @@ const publishStage: Stage = async (ctx, progress, partial) => {
     budget: EXPORT_SLICE_BYTES,
     scope: { column: "id", id },
   });
-  const [[stamped], [refs], [owner]] = await publishReads(ctx, partial, tNew);
+  const [[stamped], [owner]] = await publishReads(ctx, id, tNew);
   const after = spent(progress, PUBLISH_STATEMENTS);
   const row = line.rows[0];
 
@@ -174,12 +192,9 @@ const publishStage: Stage = async (ctx, progress, partial) => {
   }
   if (stamped.stamp !== stamp) return filesStage(ctx, after, againAttempt(partial));
 
-  refusedTask(partial, tNew, {
-    tNew: refs?.tNew ?? 0,
-    tOld: refs?.tOld ?? 0,
-    owner: owner?.itemId ?? null,
-  });
+  await refusedPublication(ctx, progress, partial, { tNew, owner: owner?.itemId ?? null });
 
+  if (!guardFits([...progress.published, [id, stamp]])) return pausedAt(after, partial);
   if (!ctx.writer.line([0, "items"], row, id)) return pausedAt(after, partial);
 
   return published(ctx, after, { row, entry: [id, attempt, tOld, tNew], stamp });
@@ -216,8 +231,10 @@ async function published(
 export async function resumed(
   ctx: Readonly<EndContext>,
   progress: Readonly<EndProgress>,
-  partial: Readonly<ChangedPartial>,
+  held: Readonly<ChangedPartial>,
 ): Promise<ItemOutcome> {
+  const partial = chargedPartial(held, missedOf(ctx, held.id));
+
   if (partial.stage === "note" || partial.stage === "files") {
     return filesStage(ctx, progress, partial);
   }
@@ -241,5 +258,5 @@ export function started(
   id: number,
   listedAt: number,
 ): Promise<ItemOutcome> {
-  return filesStage(ctx, progress, firstAttempt(id, listedAt));
+  return filesStage(ctx, progress, firstAttempt(id, listedAt, missedOf(ctx, id)));
 }

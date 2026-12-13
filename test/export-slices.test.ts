@@ -5,12 +5,12 @@ import { readStoredZip } from "../smoke/zip-read.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
 import {
-  MIB,
   assertKeptReplacement,
+  assertRefusedReplacements,
   assertSupersededTask,
+  assertUntouchedByLateRunner,
   exportRefreshedTwice,
   exportRetitled,
-  imagesOf,
   instanceWithLongText,
   notesOf,
 } from "./export-refresh-fixtures.ts";
@@ -29,7 +29,7 @@ import {
   sliceEntries,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { bytesOfKey, postTextKey } from "./file-store-fixtures.ts";
+import { MIB, bytesOfKey, imagesOf, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import {
   assertSameBytes,
@@ -285,6 +285,7 @@ describe("an Item changed between two slices of its own entries", () => {
       assertSameBytes(entryOf(entries, `${rootOf(entries)}${key}`), bytes, key);
     }
     await assertKeptReplacement(instance, exported, { itemId, otherId, fresh });
+    await assertUntouchedByLateRunner(instance, exported);
   });
 
   it("holds one note of the Item when its title changes after a slice wrote the note", async (t) => {
@@ -292,5 +293,6 @@ describe("an Item changed between two slices of its own entries", () => {
 
     assert.equal(notesOf(entries, itemId).length, 1);
     await assertSupersededTask(entries, itemId);
+    await assertRefusedReplacements(t, instance, { itemId, otherId });
   });
 });

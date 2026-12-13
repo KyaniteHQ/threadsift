@@ -2,12 +2,15 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
+import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readStampedPlan } from "../../item/core/plan-source.ts";
 import { rowBytes } from "./export-records.ts";
 
 export type Published = ReadonlyArray<readonly [id: number, stamp: string]>;
+
+const GUARD_BYTES = 1_000_000;
 
 const StampSchema = z
   .tuple([
@@ -50,22 +53,24 @@ function publishedJson(published: Published): string {
   return JSON.stringify(published);
 }
 
-export function stampsHold(published: Published): SQL {
-  const list = publishedJson(published);
-
-  return sql`(select count(*) from json_each(${list}) as held where ${stampOf(sql`json_extract(held.value, '$[0]')`)} = json_extract(held.value, '$[1]')) = json_array_length(${list})`;
+export function guardFits(published: Published): boolean {
+  return utf8Length(publishedJson(published)) <= GUARD_BYTES;
 }
 
-export async function firstMissed(db: Database, published: Published): Promise<number | null> {
-  const list = publishedJson(published);
-  const [missed] = await db
+export function stampsHold(published: Published): SQL {
+  return sql`(select count(*) from json_each(${publishedJson(published)}) as held where ${stampOf(sql`json_extract(held.value, '$[0]')`)} = json_extract(held.value, '$[1]')) = ${published.length}`;
+}
+
+export async function missedIds(
+  db: Database,
+  published: Published,
+): Promise<ReadonlyArray<number>> {
+  const missed = await db
     .select({ id: sql<number>`json_extract(held.value, '$[0]')` })
-    .from(sql`json_each(${list}) as held`)
+    .from(sql`json_each(${publishedJson(published)}) as held`)
     .where(
       sql`${stampOf(sql`json_extract(held.value, '$[0]')`)} is not json_extract(held.value, '$[1]')`,
-    )
-    .orderBy(sql`held.key`)
-    .limit(1);
+    );
 
-  return missed?.id ?? published[0]?.[0] ?? null;
+  return missed.map(({ id }) => id);
 }

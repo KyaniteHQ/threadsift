@@ -19,17 +19,40 @@ import {
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import {
   bytesOfKey,
+  clonedItems,
   deletedOnSecondRead,
   exportKeys,
   fetchedAnHourAhead,
+  grownOnFirstTaskRead,
+  grownToSplitTaskPages,
   postTextKey,
+  removedClones,
   savedFileItem,
   strayExportObject,
 } from "./file-store-fixtures.ts";
-import { Instance } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
-import { refusal, whileHeld } from "./restore-fixtures.ts";
+import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
+
+const CLONES = 2047;
+
+const RESTORE_DEADLINE_MS = 300_000;
+
+const TASK_PAGE = /\/again\/(tasks\.\d+\.json)$/u;
+
+async function restoredInto(zip: Uint8Array) {
+  const into = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await into.setUp();
+    await startedRestore(into, zip);
+
+    return await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS);
+  } finally {
+    await into.close();
+  }
+}
 
 describe("one Export exists at a time and a stopped slice is retried, then given up", () => {
   let instance: Instance;
@@ -126,8 +149,9 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
     await instance.core.files.put(key(), text);
 
+    const padded = await clonedItems(instance, library.highlightedId, CLONES);
     const extra = await savedFileItem(instance);
-    const restoreFetched = fetchedAnHourAhead(instance);
+    let restoreFetched = fetchedAnHourAhead(instance);
     const reads = deletedOnSecondRead(t, instance, extra);
 
     try {
@@ -141,15 +165,36 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
       assert.notEqual(again.id, id);
       assert.equal(reads(), 2);
-      assert.equal(manifest.tables["items"]?.rows, library.ids.length + 1);
-      assert.equal(manifest.replaced?.items, library.ids.length);
+      assert.equal(manifest.tables["items"]?.rows, library.ids.length + CLONES + 1);
+      assert.equal(manifest.replaced?.items, library.ids.length + CLONES);
       assert.ok((manifest.replaced?.index.at(-1)?.last ?? extra) < extra);
       slices.forEach((slice, at) => {
         assertWithinCap(slice, EXPORT_SLICE_BYTES, `slice ${String(at + 1)}`);
       });
+
+      const grown = grownToSplitTaskPages(slices, padded, EXPORT_SLICE_BYTES);
+
+      t.mock.restoreAll();
+      restoreFetched();
+
+      const later = await savedFileItem(instance);
+
+      restoreFetched = fetchedAnHourAhead(instance);
+      deletedOnSecondRead(t, instance, later, grownOnFirstTaskRead(instance, padded, grown));
+
+      const split = await readyExport(instance);
+      const zip = await downloadedZip(instance, split.id);
+      const pages = (await sliceEntries(instance, split.id, zip)).map((slice) =>
+        slice.flatMap(({ name }) => TASK_PAGE.exec(name)?.[1] ?? []),
+      );
+
+      assert.deepEqual(pages.flat(), ["tasks.1.json", "tasks.2.json"]);
+      assert.deepEqual(pages.slice(-2), [["tasks.1.json"], ["tasks.2.json"]]);
+      assert.equal((await restoredInto(zip)).state, "done");
     } finally {
       t.mock.restoreAll();
       restoreFetched();
+      await removedClones(instance, padded, CLONES);
     }
   });
 

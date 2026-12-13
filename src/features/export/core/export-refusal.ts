@@ -1,9 +1,10 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { EXPORT_TALLY_BYTES } from "../../../core/contract/export-contract.ts";
 import type { ExportFailure, ExportTally } from "../../../core/contract/export-contract.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { ExportReplacementRefused } from "./export-end-slice.ts";
 import { ExportRecordRefused } from "./export-record-line.ts";
+
+const EXPORT_TALLY_BYTES = 1_900_000;
 
 export type Refused = Extract<ExportFailure, "record-refused" | "replacement-refused">;
 

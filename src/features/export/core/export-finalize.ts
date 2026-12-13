@@ -69,14 +69,16 @@ async function changedAfterOf(db: Database, marks: Marks): Promise<number> {
 async function taskPaged(
   ctx: Readonly<EndContext>,
   progress: Readonly<EndProgress>,
-): Promise<EndProgress | null> {
+): Promise<EndProgress> {
   const at = progress.replaced.taskPages;
 
   if (at >= ctx.tasks.length) return progress;
 
   const rows = await ctx.tasks.rowsAt(at);
 
-  if (!ctx.writer.file(againTasksPath(at + 1), TEXT.encode(JSON.stringify(rows)))) return null;
+  if (!ctx.writer.file(againTasksPath(at + 1), TEXT.encode(JSON.stringify(rows)))) {
+    return paused(progress);
+  }
 
   return taskPaged(ctx, { ...progress, replaced: { ...progress.replaced, taskPages: at + 1 } });
 }
@@ -137,7 +139,7 @@ export async function finalize(
 
   const tasked = await taskPaged(ctx, indexed);
 
-  if (tasked === null) return paused(indexed);
+  if (tasked.full) return tasked;
   if (!roomFor(ctx, tasked, { statements: FINALIZE_STATEMENTS })) return paused(tasked);
 
   return manifestWritten(ctx, tasked, tally);

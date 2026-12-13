@@ -42,10 +42,6 @@ export const REPLACED_TASK_PAGES_MAX = 4096;
 
 export const REPLACED_ATTEMPTS = 8;
 
-export const SEEN_CHUNK_IDS = 4096;
-
-export const EXPORT_TALLY_BYTES = 1_900_000;
-
 export const CATALOG_TABLES = ["items", "topics", "tags"] as const;
 
 export const ATTEMPT_TABLES = [
@@ -104,6 +100,8 @@ export type PartialItem = z.infer<typeof PartialItemSchema>;
 export const REPLACEMENT_REFUSALS = [
   "line",
   "attempts",
+  "stamp",
+  "file-key",
   "task-shared",
   "task-owner",
   "pages",
@@ -158,6 +156,8 @@ const ReplacedTallySchema = z
     seenOpen: z.array(ChunkSchema).readonly(),
     seenDigests: z.array(ChunkSchema).readonly(),
     taskChunks: z.array(ChunkSchema).readonly(),
+    seenTasks: z.array(ChunkSchema).readonly(),
+    unstorable: Id.nullable(),
     published: WholeCount,
     digests: WholeCount,
     openItems: WholeCount,
@@ -180,7 +180,7 @@ const ReplacedTallySchema = z
       )
       .readonly(),
     partial: ChangedPartialSchema.nullable(),
-    guardMiss: z.object({ id: Id, count: Attempt }).readonly().nullable(),
+    misses: z.array(z.tuple([Id, z.number().int().min(1)]).readonly()).readonly(),
     marks: z.array(z.tuple([WholeCount, WholeCount, z.number().int()]).readonly()).readonly(),
     taskPages: WholeCount,
     changedAfter: WholeCount.nullable(),
@@ -194,6 +194,8 @@ export const NO_REPLACED: ReplacedTally = {
   seenOpen: [],
   seenDigests: [],
   taskChunks: [],
+  seenTasks: [],
+  unstorable: null,
   published: 0,
   digests: 0,
   openItems: 0,
@@ -202,7 +204,7 @@ export const NO_REPLACED: ReplacedTally = {
   pages: [],
   records: [],
   partial: null,
-  guardMiss: null,
+  misses: [],
   marks: [],
   taskPages: 0,
   changedAfter: null,

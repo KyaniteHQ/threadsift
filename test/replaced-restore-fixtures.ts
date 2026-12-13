@@ -14,7 +14,7 @@ import {
 import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
 import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
 import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { zipOf } from "./zip-fixtures.ts";
+import { againLines, replacedPages, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 const CursorSeen = z.object({
@@ -22,6 +22,46 @@ const CursorSeen = z.object({
 });
 
 type Settled = Awaited<ReturnType<typeof settledRestore>>;
+
+const PublishedSchema = z.object({ published: z.number().nullable() });
+
+export const publishedSoFar = (instance: Instance): number =>
+  instance.database.rows(
+    PublishedSchema,
+    "select json_extract(tally, '$.replaced.published') as published from exports order by id desc limit 1",
+  )[0]?.published ?? 0;
+
+const ChangedAfterSchema = z.object({ changedAfter: z.number().nullable() });
+
+export const changedAfterOf = (instance: Instance, id: number): number | null =>
+  instance.database.rows(
+    ChangedAfterSchema,
+    "select json_extract(tally, '$.replaced.changedAfter') as changedAfter from exports where id = ?",
+    id,
+  )[0]?.changedAfter ?? null;
+
+export function replacedOf(entries: Entries, itemId: number) {
+  return {
+    entry: replacedPages(entries).index.find(([id]) => id === itemId),
+    tasks: replacedPages(entries).tasks.filter(([, id]) => id === itemId),
+    winningTasks: againLines(entries, "ai_tasks").length,
+  };
+}
+
+export async function restoredCopy(
+  entries: Entries,
+  check: (into: Instance, status: Settled) => Promise<void> | void,
+): Promise<void> {
+  const into = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await into.setUp();
+    await startedRestore(into, zipOf(entries));
+    await check(into, await settledRestore(into, ["done", "failed"]));
+  } finally {
+    await into.close();
+  }
+}
 
 function watchedCursors(instance: Instance) {
   instance.database.exec("create table seen_cursors (restore_id integer, cursor text)");

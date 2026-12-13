@@ -201,6 +201,7 @@ function startOf({
     seenOpen: [],
     seenDigests: [],
     catalogLast: { topics: 0, tags: 0 },
+    unstorable: null,
   };
 }
 
@@ -227,6 +228,7 @@ function countedTally(tally: Readonly<ExportTally>, progress: Readonly<Progress>
     replaced: {
       ...tally.replaced,
       catalogLast: caughtUp(tally.replaced.catalogLast, progress.catalogLast),
+      unstorable: tally.replaced.unstorable ?? progress.unstorable,
     },
   };
 }

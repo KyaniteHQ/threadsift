@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
@@ -10,6 +10,7 @@ import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { items } from "../src/core/kernel/schema.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import { placePostText } from "../src/features/thread/core/post-text-files.ts";
+import type { SliceEntry } from "./export-restore-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 
@@ -81,13 +82,20 @@ export function fetchedAnHourAhead(instance: Instance): () => void {
   };
 }
 
-export function deletedOnSecondRead(t: TestContext, instance: Instance, id: number): () => number {
+export function deletedOnSecondRead(
+  t: TestContext,
+  instance: Instance,
+  id: number,
+  alsoOnRead: (name: string) => Promise<void> = async () => {},
+): () => number {
   const files = instance.core.files;
   const get = files.get.bind(files);
   let reads = 0;
 
   t.mock.method(files, "get", async (name: string) => {
     const body = await get(name);
+
+    await alsoOnRead(name);
 
     if (name === postTextKey(id)) {
       reads += 1;
@@ -101,4 +109,136 @@ export function deletedOnSecondRead(t: TestContext, instance: Instance, id: numb
   });
 
   return () => reads;
+}
+
+export const MIB = 1024 * 1024;
+
+interface StagedImage {
+  readonly key: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface StagedImages {
+  readonly itemId: number;
+  readonly images: ReadonlyArray<StagedImage>;
+}
+
+export function imagesOf(itemId: number, job: number, count: number, size: number): StagedImages {
+  return {
+    itemId,
+    images: Array.from({ length: count }, (_, at) => ({
+      key: `items/${String(itemId)}/img-${String(job)}-0-${String(at + 1)}.png`,
+      bytes: new Uint8Array(size).fill(job + at),
+    })),
+  };
+}
+
+export async function storeImages(
+  instance: Instance,
+  { itemId, images }: Readonly<StagedImages>,
+): Promise<void> {
+  await Promise.all(images.map(({ key, bytes }) => instance.core.files.put(key, bytes)));
+  instance.database.exec("delete from media where item_id = ?", itemId);
+
+  for (const [at, { key, bytes }] of images.entries()) {
+    instance.database.exec(
+      "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', ?, ?, 'stored', ?, 'image/png', ?)",
+      itemId,
+      `https://example.com/${key}`,
+      at,
+      key,
+      bytes.length,
+    );
+  }
+}
+
+async function lastItemId(instance: Instance): Promise<number> {
+  const [last] = await instance.core.db.select({ id: sql<number>`max(${items.id})` }).from(items);
+
+  return last?.id ?? 0;
+}
+
+export async function clonedItems(instance: Instance, sourceId: number, count: number) {
+  const last = await lastItemId(instance);
+  const first = "(select min(id) from items where id > ?) + rowid - 1";
+  const steps: ReadonlyArray<readonly [string, ...ReadonlyArray<number>]> = [
+    [
+      "create table item_clones as with recursive clone(n) as (select 1 union all select n + 1 from clone where n < ?) select items.* from items, clone where items.id = ? order by n",
+      count,
+      sourceId,
+    ],
+    [
+      "update item_clones set id = null, normalized_url = normalized_url || '#clone-' || rowid, original_url = original_url || '#clone-' || rowid",
+    ],
+    ["insert into items select * from item_clones order by rowid"],
+    [
+      "create table task_clones as select ai_tasks.* from ai_tasks, item_clones where ai_tasks.id = (select task_id from digests where item_id = ?) order by item_clones.rowid",
+      sourceId,
+    ],
+    [`update task_clones set id = null, item_id = ${first}`, last],
+    ["insert into ai_tasks select * from task_clones order by rowid"],
+    [
+      "create table digest_clones as select digests.* from digests, item_clones where digests.item_id = ? order by item_clones.rowid",
+      sourceId,
+    ],
+    [`update digest_clones set item_id = ${first}`, last],
+    [
+      "update digest_clones set task_id = (select id from ai_tasks where ai_tasks.item_id = digest_clones.item_id)",
+    ],
+    ["insert into digests select * from digest_clones order by rowid"],
+    ["drop table item_clones"],
+    ["drop table task_clones"],
+    ["drop table digest_clones"],
+  ];
+
+  for (const [statement, ...params] of steps) instance.database.exec(statement, ...params);
+
+  const padded = await lastItemId(instance);
+
+  await movedToFile(instance, padded, "x".repeat(INLINE_TEXT_BYTES + 1));
+
+  return padded;
+}
+
+export async function removedClones(instance: Instance, padded: number, count: number) {
+  instance.database.exec("delete from items where id > ? and id <= ?", padded - count, padded);
+  await instance.core.files.delete([postTextKey(padded)]);
+}
+
+export function grownOnFirstTaskRead(instance: Instance, id: number, bytes: number) {
+  let grown = false;
+
+  return async (name: string) => {
+    if (grown || !name.includes("/tasks-")) return;
+
+    grown = true;
+    await instance.core.files.put(postTextKey(id), new TextEncoder().encode("x".repeat(bytes)));
+  };
+}
+
+const SPARE_BYTES = 64;
+
+export function grownToSplitTaskPages(
+  slices: ReadonlyArray<ReadonlyArray<SliceEntry>>,
+  padded: number,
+  cap: number,
+): number {
+  const taskPage = /\/again\/tasks\.\d+\.json$/u;
+  const slice = slices.find((entries) => entries.some(({ name }) => taskPage.test(name)));
+  const text = slice?.find(({ name }) => name.endsWith(`/again/1/${postTextKey(padded)}`));
+  const [first] = slice?.filter(({ name }) => taskPage.test(name)) ?? [];
+
+  assert.ok(
+    slice !== undefined && text !== undefined && first !== undefined,
+    "one slice writes the padded post text and the first task page",
+  );
+
+  const others = slice
+    .filter(({ name }) => !taskPage.test(name))
+    .reduce((total, { size }) => total + size, 0);
+  const holdingText = slice.filter(({ name }) =>
+    name.includes(`/again/1/items/${String(padded)}/`),
+  ).length;
+
+  return text.size + Math.floor((cap - others - first.size - SPARE_BYTES) / holdingText);
 }

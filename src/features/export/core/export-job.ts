@@ -14,7 +14,7 @@ import { atParts, checkpoint, guardMissWrites, runOf, sliceHolds } from "./expor
 import { refusing, tallyRefused } from "./export-refusal.ts";
 import { buildSlice } from "./export-slice.ts";
 import type { BuiltSlice } from "./export-slice.ts";
-import { packedSlice } from "./export-zip.ts";
+import { generationOf, packedSlice } from "./export-zip.ts";
 
 export function openingExportJob(db: Database, scope: Readonly<SQLWrapper>) {
   return openingUnowned(db, "export", exportRuns, scope);
@@ -34,12 +34,10 @@ function failure(db: Database, exportId: number, reason: ExportFailure) {
 async function committed(
   ports: JobPorts,
   job: Readonly<ClaimedExport>,
-  run: Readonly<ExportRow>,
-  slice: Readonly<BuiltSlice>,
+  { run, slice, started }: Readonly<{ run: ExportRow; slice: BuiltSlice; started: number }>,
 ): Promise<JobOutcome> {
   const { db, files } = ports;
-  const started = performance.now();
-  const packed = packedSlice(run, slice, job.attempts);
+  const packed = packedSlice(run, slice, generationOf(job));
   const objects = [...packed.objects, ...slice.objects];
 
   await Promise.all(objects.map(({ key, bytes }) => files.put(key, bytes)));
@@ -78,6 +76,7 @@ async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Prom
 
   if (run?.state !== "running") return { writes: [] };
 
+  const started = performance.now();
   const built = await refusing(run.id, () =>
     buildSlice(ports, run, { job: job.id, attempt: job.attempts }),
   );
@@ -90,13 +89,13 @@ async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Prom
 
   const slice = {
     ...built,
-    tally: { ...built.tally, generations: [...built.tally.generations, job.attempts] },
+    tally: { ...built.tally, generations: [...built.tally.generations, generationOf(job)] },
   };
   const refused = tallyRefused(run.id, slice.tally);
 
   if (refused !== null) return { writes: [failure(db, run.id, refused)] };
 
-  return committed(ports, job, run, slice);
+  return committed(ports, job, { run, slice, started });
 }
 
 export const exportHandler = defineUnownedJob("export", {

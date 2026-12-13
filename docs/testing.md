@@ -96,8 +96,8 @@ The sweep measures every screen and flow for layout shift. It runs only when the
 - The Reddit-with-a-thread rule, because the built-in route it falls back to requests reddit.com.
 - How workerd follows a redirect or passes Cloudflare's 530 through: the test of `originFetch` runs on Node's `fetch`, not on workerd.
 - The deploy tool past its refusal of a secrets file, because the rest reaches a Cloudflare account.
-- A zip past 4 GiB or 65,535 entries in a real Export, a Restore of a stored image, an upload split into several parts, and a deploy that changes the table list during an Export (`list-changed`).
-- An Export that fails with `replacement-refused`, for any of its reasons, and the end pass of an Export on a Worker: the code counts its D1 statements per slice, and the tests run it on Node only.
+- A zip past 4 GiB or 65,535 entries in a real Export, an upload split into several parts, and a deploy that changes the table list during an Export (`list-changed`).
+- An Export that fails with `replacement-refused` for `line`, `task-owner`, `pages`, `tally` or `manifest`, and the end pass of an Export on a Worker: the code counts its D1 statements per slice, and the tests run it on Node only.
 - The `folder-permission` answer of the Vault folder when the tests run as root, because that test skips itself.
 - A Reddit archive fill. The tests check who may change the archive setting and read it back, and the smoke switches it, but no check runs a fill.
 - A broad check against a deployed copy. The deploy job only waits for the live Worker to answer 200.

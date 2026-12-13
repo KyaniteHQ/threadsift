@@ -1,13 +1,14 @@
-import { END_STREAMS, REPLACED_ATTEMPTS } from "../../../core/contract/export-contract.ts";
+import { END_STREAMS, EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
 import type { ExportTally, ReplacedTally } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { changedItems } from "./export-changed.ts";
 import { chunkList, chunkStore } from "./export-chunks.ts";
-import type { ChunkNaming, ChunkObject, ChunkRow } from "./export-chunks.ts";
+import type { ChunkNaming, ChunkObject, ChunkRow, ChunkStore } from "./export-chunks.ts";
 import { ExportReplacementRefused, againWriter } from "./export-end-slice.ts";
 import type { EndContext, EndProgress } from "./export-end-slice.ts";
 import { catalogStream, finalize } from "./export-finalize.ts";
+import { unstorableItem } from "./export-record-line.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { Published } from "./export-stamp.ts";
 import type { ZipFile } from "./zip.ts";
@@ -16,6 +17,17 @@ export interface Seen {
   readonly seenOpen: ReadonlyArray<ChunkRow>;
   readonly seenDigests: ReadonlyArray<ChunkRow>;
   readonly catalogLast: Readonly<{ topics: number; tags: number }>;
+  readonly unstorable: number | null;
+}
+
+const MISSES_MAX = 4 * EXPORT_SLICE_ITEMS;
+
+function unstorableIn(
+  progress: Readonly<Seen>,
+  table: string,
+  rows: ReadonlyArray<RecordRow>,
+): Partial<Seen> {
+  return progress.unstorable === null ? { unstorable: unstorableItem(table, rows) } : {};
 }
 
 export function seenIn(
@@ -30,10 +42,13 @@ export function seenIn(
   if (table === "items") {
     const open = page.rows.flatMap((row) => (OPEN_WORK_FIELD in row ? [[Number(row["id"])]] : []));
 
-    return { seenOpen: [...progress.seenOpen, ...open] };
+    return {
+      seenOpen: [...progress.seenOpen, ...open],
+      ...unstorableIn(progress, table, page.rows),
+    };
   }
 
-  if (table !== "digests") return {};
+  if (table !== "digests") return unstorableIn(progress, table, page.rows);
 
   const pairs = page.rows.map((row) => [Number(row["item_id"]), Number(row["task_id"])]);
 
@@ -95,16 +110,14 @@ async function streams(
 }
 
 function startOf(input: Readonly<EndInput>, first: number): EndProgress {
-  const { guardMiss } = input.tally.replaced;
-
-  if (guardMiss !== null && guardMiss.count >= REPLACED_ATTEMPTS) {
-    throw new ExportReplacementRefused("attempts", guardMiss.id);
+  if (input.tally.replaced.misses.length > MISSES_MAX) {
+    throw new ExportReplacementRefused("attempts", null);
   }
 
   return {
     position: input.position - first,
     cursor: input.cursor,
-    replaced: { ...input.tally.replaced, guardMiss: null },
+    replaced: input.tally.replaced,
     items: input.items,
     statements: input.statements,
     listedAt: null,
@@ -114,13 +127,18 @@ function startOf(input: Readonly<EndInput>, first: number): EndProgress {
   };
 }
 
-export async function endOfSlice(
+function missesAhead({ position, cursor, replaced }: Readonly<EndProgress>) {
+  if (position > 0) return [];
+
+  return position < 0 ? replaced.misses : replaced.misses.filter(([id]) => id > cursor);
+}
+
+async function endContext(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   input: Readonly<EndInput>,
-  first: number,
-): Promise<EndOutput> {
+  store: Readonly<ChunkStore>,
+): Promise<EndContext> {
   const { replaced } = input.tally;
-  const store = chunkStore(ports.files, input.naming);
   const ctx = {
     ports,
     root: input.root,
@@ -128,22 +146,42 @@ export async function endOfSlice(
     writer: againWriter(input.root, input.used),
     seenOpen: chunkList(store, "seen-open", replaced.seenOpen),
     seenDigests: chunkList(store, "seen-digests", replaced.seenDigests),
+    seenTasks: chunkList(store, "seen-tasks", replaced.seenTasks),
     tasks: chunkList(store, "tasks", replaced.taskChunks),
+    misses: replaced.misses,
   };
 
   await ctx.seenOpen.append(input.seen.open);
   await ctx.seenDigests.append(input.seen.digests);
+  await ctx.seenTasks.counted(
+    input.seen.digests.flatMap(([, task = 0]) => (task > 0 ? [task] : [])),
+  );
 
+  return ctx;
+}
+
+function flushedLists(ctx: Readonly<EndContext>, store: Readonly<ChunkStore>, finished: boolean) {
+  const lists = [ctx.seenOpen, ctx.seenDigests, ctx.seenTasks, ctx.tasks] as const;
+
+  if (finished) store.supersede(lists.flatMap(({ keys }) => keys));
+
+  const [seenOpen = [], seenDigests = [], seenTasks = [], taskChunks = []] = finished
+    ? []
+    : lists.map((list) => list.flush());
+
+  return { seenOpen, seenDigests, seenTasks, taskChunks };
+}
+
+export async function endOfSlice(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  input: Readonly<EndInput>,
+  first: number,
+): Promise<EndOutput> {
+  const store = chunkStore(ports.files, input.naming);
+  const ctx = await endContext(ports, input, store);
   const start = startOf(input, first);
   const done = start.position < 0 ? start : await streams(ctx, start, input.tally);
   const records = ctx.writer.records(done.replaced.records);
-  const lists = [ctx.seenOpen, ctx.seenDigests, ctx.tasks] as const;
-
-  if (done.finished) store.supersede(lists.flatMap(({ keys }) => keys));
-
-  const [seenOpen, seenDigests, taskChunks] = done.finished
-    ? [[], [], []]
-    : lists.map((list) => list.flush());
 
   return {
     files: ctx.writer.files(),
@@ -151,10 +189,9 @@ export async function endOfSlice(
     cursor: done.cursor,
     replaced: {
       ...done.replaced,
-      seenOpen: seenOpen ?? [],
-      seenDigests: seenDigests ?? [],
-      taskChunks: taskChunks ?? [],
+      ...flushedLists(ctx, store, done.finished),
       records,
+      misses: missesAhead(done),
     },
     finished: done.finished,
     objects: store.objects(),

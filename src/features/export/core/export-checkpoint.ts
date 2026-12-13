@@ -1,6 +1,7 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 
 import { tallyOf } from "../../../core/contract/export-contract.ts";
+import type { ReplacedTally } from "../../../core/contract/export-contract.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
@@ -8,7 +9,7 @@ import { unownedRun } from "../../../core/kernel/job-rows.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
-import { firstMissed, stampsHold } from "./export-stamp.ts";
+import { missedIds, stampsHold } from "./export-stamp.ts";
 import type { Published } from "./export-stamp.ts";
 import type { PackedSlice } from "./export-zip.ts";
 
@@ -37,6 +38,18 @@ export function sliceHolds(db: Database, run: Readonly<ExportRow>, published: Pu
   return published.length === 0 ? held : (and(held, stampsHold(published)) ?? held);
 }
 
+function charged(
+  misses: ReplacedTally["misses"],
+  missed: ReadonlyArray<number>,
+): ReplacedTally["misses"] {
+  const counted = misses.map(
+    ([id, count]) => [id, missed.includes(id) ? count + 1 : count] as const,
+  );
+  const added = missed.filter((id) => !misses.some(([held]) => held === id));
+
+  return [...counted, ...added.map((id) => [id, 1] as const)];
+}
+
 export async function guardMissWrites(
   db: Database,
   run: Readonly<ExportRow>,
@@ -46,19 +59,18 @@ export async function guardMissWrites(
 
   const [[held], missed] = await Promise.all([
     db.select({ id: exportRuns.id }).from(exportRuns).where(atParts(run)),
-    firstMissed(db, published),
+    missedIds(db, published),
   ]);
 
-  if (held === undefined || missed === null) return [];
+  if (held === undefined) return [];
 
-  const stored = tallyOf(run).replaced.guardMiss;
-  const miss = { id: missed, count: stored?.id === missed ? stored.count + 1 : 1 };
+  const misses = charged(tallyOf(run).replaced.misses, missed);
 
   return [
     db
       .update(exportRuns)
       .set({
-        tally: sql`json_set(${exportRuns.tally}, '$.replaced.guardMiss', json(${JSON.stringify(miss)}))`,
+        tally: sql`json_set(${exportRuns.tally}, '$.replaced.misses', json(${JSON.stringify(misses)}))`,
         updatedAt: Date.now(),
       })
       .where(atParts(run)),

@@ -7,11 +7,17 @@ export type ItemOutcome =
   | { readonly kind: "paused"; readonly progress: EndProgress }
   | { readonly kind: "consumed"; readonly progress: EndProgress };
 
-export function firstAttempt(id: number, listedAt: number): ChangedPartial {
+function allowed(id: number, tries: number): number {
+  if (tries > REPLACED_ATTEMPTS) throw new ExportReplacementRefused("attempts", id);
+
+  return tries;
+}
+
+export function firstAttempt(id: number, listedAt: number, missed: number): ChangedPartial {
   return {
     id,
     attempt: 1,
-    tries: 1,
+    tries: allowed(id, 1 + missed),
     listedAt,
     stamp: null,
     tOld: 0,
@@ -28,10 +34,14 @@ export function againAttempt(partial: Readonly<ChangedPartial>): ChangedPartial 
   }
 
   return {
-    ...firstAttempt(partial.id, partial.listedAt),
+    ...firstAttempt(partial.id, partial.listedAt, 0),
     attempt: partial.attempt + 1,
     tries: partial.tries + 1,
   };
+}
+
+export function chargedPartial(partial: Readonly<ChangedPartial>, missed: number): ChangedPartial {
+  return { ...partial, tries: allowed(partial.id, Math.max(partial.tries, 1 + missed)) };
 }
 
 export function pausedAt(
@@ -73,7 +83,7 @@ export function refusedTask(
 ) {
   const { id, tOld } = partial;
 
-  if (reads.tNew > 1 || (tOld > 0 && tOld !== tNew && reads.tOld > 0)) {
+  if (reads.tOld > 1 || (tNew > 0 && tNew !== tOld && reads.tNew > 0)) {
     throw new ExportReplacementRefused("task-shared", id);
   }
 
