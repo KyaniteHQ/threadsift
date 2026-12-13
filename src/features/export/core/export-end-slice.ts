@@ -1,4 +1,8 @@
-import { EXPORT_SLICE_BYTES, EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
+import {
+  EXPORT_SLICE_BYTES,
+  EXPORT_SLICE_ITEMS,
+  REPLACED_TASK_IDS,
+} from "../../../core/contract/export-contract.ts";
 import type {
   ReplacedTally,
   ReplacementRefusal,
@@ -29,6 +33,9 @@ export const FINALIZE_STATEMENTS = 3;
 export const ITEM_ROWS = 5 * (SEEN_CHUNK_IDS + OBJECT_ROWS);
 
 export const RUN_ROWS = 2 * (SEEN_CHUNK_IDS + OBJECT_ROWS);
+
+export const PUBLISH_ROWS =
+  4 * (REPLACED_TASK_IDS + 2 * OBJECT_ROWS) + SEEN_CHUNK_IDS + OBJECT_ROWS;
 
 export type WinningTable = (typeof WINNING_TABLES)[number];
 

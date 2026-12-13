@@ -18,6 +18,12 @@ import {
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import {
+  assertTaskChunkBudget,
+  loggedAttempts,
+  restartedOnFirstRun,
+  untilRetried,
+} from "./export-run-fixtures.ts";
+import {
   bytesOfKey,
   clonedItems,
   deletedOnSecondRead,
@@ -32,12 +38,6 @@ import {
   strayExportObject,
 } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import {
-  assertTaskChunkBudget,
-  loggedAttempts,
-  restartedOnFirstRun,
-  untilRetried,
-} from "./job-fixtures.ts";
 import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
 
@@ -201,7 +201,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
       await runs.assertCounted(zip);
       assert.equal((await restoredInto(zip)).state, "done");
       t.mock.restoreAll();
-      await assertTaskChunkBudget(instance, padded);
+      await assertTaskChunkBudget(t, instance, padded);
     } finally {
       t.mock.restoreAll();
       restoreFetched();

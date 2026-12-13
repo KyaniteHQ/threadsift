@@ -15,6 +15,8 @@ import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
+export { pastedAtId } from "./library-fixtures.ts";
+
 export const postTextKey = (id: number): string => `items/${String(id)}/post-1-1.md`;
 
 export async function storedBytes(instance: Instance, key: string): Promise<Uint8Array | null> {

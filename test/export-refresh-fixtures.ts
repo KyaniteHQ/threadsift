@@ -15,6 +15,7 @@ import {
   bytesOfKey,
   imagesOf,
   notesOf,
+  pastedAtId,
   postTextKey,
   savedFileItem,
   storeImages,
@@ -147,6 +148,7 @@ export async function exportRefreshedTwice(
   };
   const staged = imagesOf(itemId, 900, 3, 5 * MIB);
   instance.database.exec("insert into tags (id, key, name) values (0, 'tag-zero', 'Tag zero')");
+  await pastedAtId(instance, "item-zero", 0);
   const exported = await exportChangedOnRead(t, instance, staged, refreshed, { later, onPut });
   const missed = pieces.filter((key) => PIECE.exec(key)?.[1] === missedGeneration);
 
@@ -224,6 +226,7 @@ export async function assertKeptReplacement(
     assert.equal(into.database.rowCount("ai_tasks", "id = ?", task), 1);
     assert.equal(into.database.rowCount("media", "id = 0 and file_key = ?", keys[0] ?? ""), 1);
     assert.equal(into.database.rowCount("tags", "id = 0"), 1);
+    assert.equal(into.database.rowCount("digests", "item_id = 0"), 1);
     const stored = await Promise.all(keys.map((key) => bytesOfKey(into, key)));
 
     fresh.images.forEach(({ key, bytes }, at) => {

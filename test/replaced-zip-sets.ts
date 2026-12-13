@@ -1,22 +1,10 @@
 import assert from "node:assert/strict";
 
-import {
-  ATTEMPT_TABLES,
-  NO_TALLY,
-  REPLACED_TASK_IDS,
-  TASK_ROLE,
-} from "../src/core/contract/export-contract.ts";
+import { ATTEMPT_TABLES } from "../src/core/contract/export-contract.ts";
 import {
   KEPT_PASS_IDS,
   RESTORE_RESCAN_ENTRIES,
 } from "../src/core/contract/restore-check-contract.ts";
-import {
-  OBJECT_ROWS,
-  PRIVATE_ROWS,
-  chunkList,
-  chunkStore,
-} from "../src/features/export/core/export-chunks.ts";
-import { endOfSlice } from "../src/features/export/core/export-end.ts";
 import { ManifestSchema } from "../src/features/export/core/export-format.ts";
 import { firstLongText } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
@@ -55,21 +43,6 @@ const KEPT_IDS = Array.from({ length: KEPT_PASS_IDS + 8 }, (_, at) => 5000 + at)
 export const RESCAN_FILES = RESTORE_RESCAN_ENTRIES + 8;
 
 const DANGLING = 999_999;
-
-const SPREAD = 2 * REPLACED_TASK_IDS + 2;
-
-const BUDGET_START = {
-  naming: { exportId: 2 ** 30, part: 2, job: 1, attempt: 1 },
-  seen: { items: [], digests: [] },
-  root: "budget",
-  createdAt: 0,
-  position: 0,
-  used: 0,
-  items: 0,
-  statements: 0,
-};
-
-const filler = (task: number) => (_: undefined, at: number) => [task + 1 + at, 0, TASK_ROLE.kept];
 
 const ABANDONED_TITLE = "The abandoned title";
 
@@ -247,53 +220,4 @@ export async function assertPublished(source: Instance, into: Instance, id: numb
     [[], []],
   );
   assert.deepEqual(await storedBytes(into, postTextKey(id)), TEXT.encode(WINNING_TEXT));
-}
-
-async function scatteredTaskChunks(instance: Instance, last: number) {
-  instance.database.exec(
-    "create table spread as select * from ai_tasks where id in (select task_id from digests where item_id <= ? order by item_id desc limit 40)",
-    last,
-  );
-  instance.database.exec("update spread set id = id * ?", SPREAD);
-  instance.database.exec("insert into ai_tasks select * from spread");
-  instance.database.exec(
-    "update digests set task_id = task_id * ? where task_id * ? in (select id from spread)",
-    SPREAD,
-    SPREAD,
-  );
-
-  const seeded = chunkStore(instance.core.files, { ...BUDGET_START.naming, part: 1 });
-  const tasks = chunkList(seeded, "tasks", []);
-  const ids = instance.database.rows(RowSchema, "select id from spread order by id");
-  const [first] = instance.database.rows(RowSchema, "select min(item_id) - 1 as id from spread");
-
-  await tasks.append(
-    ids.flatMap(({ id }) => Array.from({ length: REPLACED_TASK_IDS }, filler(Number(id)))),
-  );
-
-  const taskChunks = tasks.flush();
-  const keys = seeded.objects().map(({ key }) => key);
-
-  await Promise.all(seeded.objects().map(({ key, bytes }) => instance.core.files.put(key, bytes)));
-
-  return { taskChunks, keys, spread: ids.length, cursor: Number(first?.["id"]) };
-}
-
-export async function assertTaskChunkBudget(instance: Instance, clones: number): Promise<void> {
-  const { taskChunks, keys, spread, cursor } = await scatteredTaskChunks(instance, clones);
-  const tally = { ...NO_TALLY, replaced: { ...NO_TALLY.replaced, taskChunks } };
-  const ended = await endOfSlice(instance.core, { ...BUDGET_START, cursor, tally }, 0);
-  const written = new Set(ended.objects.map(({ key }) => key));
-  const counts = ended.replaced.taskChunks.flatMap(({ key, count }) =>
-    written.has(key) ? [count] : [],
-  );
-  const rows = [...counts, ...ended.published.map(() => REPLACED_TASK_IDS)];
-  const units = rows.reduce((sum, count) => sum + count, rows.length * OBJECT_ROWS);
-
-  instance.database.exec("drop table spread");
-  await instance.core.files.delete(keys);
-  assert.ok(
-    ended.published.length > 1 && ended.published.length < spread && units <= PRIVATE_ROWS,
-    JSON.stringify({ published: ended.published.length, spread, units }),
-  );
 }

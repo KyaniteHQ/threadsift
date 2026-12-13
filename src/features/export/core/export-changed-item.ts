@@ -16,6 +16,7 @@ import type { ItemOutcome } from "./export-attempts.ts";
 import {
   ExportReplacementRefused,
   PLAN_STATEMENTS,
+  PUBLISH_ROWS,
   PUBLISH_STATEMENTS,
   RUN_ROWS,
   roomFor,
@@ -179,9 +180,10 @@ async function countedRefs(
   if (run >= ctx.taskRuns.runs.length) return partial;
   if (!roomFor(ctx, progress, { statements: 0, rows: RUN_ROWS })) return partial;
 
+  const readNew = ctx.taskRuns.referencesIn(run, tNew);
   const [inNew, inOld] = await Promise.all([
-    ctx.taskRuns.referencesIn(run, tNew),
-    ctx.taskRuns.referencesIn(run, partial.tOld),
+    readNew,
+    tNew === partial.tOld ? readNew : ctx.taskRuns.referencesIn(run, partial.tOld),
   ]);
   const refs = [run + 1, newRefs + inNew, oldRefs + inOld] as const;
 
@@ -189,15 +191,16 @@ async function countedRefs(
 }
 
 const publishStage: Stage = async (ctx, progress, held) => {
-  if (!roomFor(ctx, progress, { statements: PUBLISH_STATEMENTS })) {
-    return pausedAt(progress, held);
-  }
-
   const { id, attempt, tOld, stamp } = held;
   const tNew = newTaskOf(held);
   const partial = await countedRefs(ctx, progress, held, tNew);
 
-  if (partial.refs[0] < ctx.taskRuns.runs.length) return pausedAt(progress, partial);
+  if (
+    partial.refs[0] < ctx.taskRuns.runs.length ||
+    !roomFor(ctx, progress, { statements: PUBLISH_STATEMENTS, rows: PUBLISH_ROWS })
+  ) {
+    return pausedAt(progress, partial);
+  }
 
   const line = await tablePage(ctx.ports.db, "items", {
     after: null,

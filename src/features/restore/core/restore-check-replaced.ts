@@ -121,12 +121,14 @@ class Check implements ReplacedCheck {
     if (folder !== null) this.#count("rows", `${String(folder)}/${table}`, lines);
   }
 
-  #count(counts: "rows" | "owed" | "found" | "last", key: string, by = 1): void {
+  #count(counts: "rows" | "owed" | "found", key: string, by = 1): void {
     this.#state = { ...this.#state, [counts]: added(this.#state[counts], key, by) };
   }
 
   #ascending(key: string, id: number): void {
-    if (id <= (this.#state.last[key] ?? 0)) {
+    const previous = this.#state.last[key];
+
+    if (previous !== undefined && id <= previous) {
       throw refused(`The lines of ${key} of the replaced Items are not in ascending order`);
     }
   }

@@ -3,20 +3,13 @@ import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
-import {
-  ExportStatusSchema,
-  REPLACED_ATTEMPTS,
-  StartedExportSchema,
-} from "../src/core/contract/export-contract.ts";
-import { MAX_ATTEMPTS } from "../src/core/contract/job-contract.ts";
+import { ExportStatusSchema, REPLACED_ATTEMPTS } from "../src/core/contract/export-contract.ts";
 import type { UnownedJobKind } from "../src/core/contract/job-contract.ts";
-import { AHEAD_MS, MIB, ahead, exportKeys, imagesOf, storeImages } from "./file-store-fixtures.ts";
+import { AHEAD_MS, MIB, ahead, imagesOf, storeImages } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { entriesOf, recordLines } from "./zip-fixtures.ts";
 
 export { AHEAD_MS, ahead } from "./file-store-fixtures.ts";
-export { assertTaskChunkBudget } from "./replaced-zip-sets.ts";
 
 const AttemptLineSchema = z.object({
   event: z.literal("job-attempt-failed"),
@@ -234,65 +227,4 @@ export async function refusedOnMisses(
     mocked.mock.restore();
     ahead(instance, [itemId, otherId], -AHEAD_MS);
   }
-}
-
-const RunRowsSchema = z.array(z.tuple([z.number(), z.number()]));
-
-const STRAY_PIECE = /\/(?:part|dir|tail)-(?:\d+-)?(\d+)$/u;
-
-const sorted = (list: ReadonlyArray<number>) => list.toSorted((left, right) => left - right);
-
-const heldRuns = (instance: Instance) =>
-  instance.database.rows(
-    z.object({ key: z.string() }),
-    "select json_extract(chunk.value, '$.key') as key from exports, json_each(tally, '$.replaced.taskRuns') as run, json_each(run.value) as chunk where exports.id = (select max(id) from exports)",
-  );
-
-export function restartedOnFirstRun(t: TestContext, instance: Instance) {
-  const files = instance.core.files;
-  const put = files.put.bind(files);
-  const attempts = loggedAttempts(t, "export");
-  const stored = new Map<string, string>();
-  let held: ReadonlyArray<{ key: string }> = [];
-  let stopped: number | null = null;
-
-  t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
-    held = [heldRuns(instance)].find((runs) => runs.length > 0) ?? held;
-    await put(key, bytes);
-    if (!key.includes("/task-runs-")) return;
-
-    stored.set(key, new TextDecoder().decode(bytes));
-    if (stopped !== null) return;
-
-    const [job = 0, attempt = 0] = key.split("-").slice(-2).map(Number);
-
-    stopped = job * (MAX_ATTEMPTS + 1) + attempt;
-    throw new Error("The slice stopped after it stored its run of task references");
-  });
-
-  return {
-    ready: async () => {
-      const answer = await instance.send("POST", "/api/export");
-      const { id } = StartedExportSchema.parse(JSON.parse(answer.body));
-      const status = () => instance.read("GET", "/api/export", ExportStatusSchema);
-
-      await untilRetried(instance, "export", "a ready Export", status, (s) => s.state === "ready");
-      const keys = await exportKeys(instance, id);
-
-      await files.delete(keys.filter((key) => Number(STRAY_PIECE.exec(key)?.[1]) === stopped));
-
-      return { id };
-    },
-    assertCounted: async (zip: Uint8Array) => {
-      const runs = held
-        .flatMap(({ key }) => RunRowsSchema.parse(JSON.parse(stored.get(key) ?? "[]")))
-        .flatMap(([task, count]) => Array.from({ length: count }, () => task));
-      const tasks = recordLines(await entriesOf(zip), "digests").map(
-        (line) => TaskSchema.parse(JSON.parse(line)).task_id,
-      );
-
-      assert.deepEqual([attempts(), held.length > 1], [[1], true], `${String(held.length)} runs`);
-      assert.deepEqual(sorted(runs), sorted(tasks));
-    },
-  };
 }
