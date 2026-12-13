@@ -486,6 +486,31 @@ The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's
 
 Layout and Text size stay with each browser, because screen width and reading distance differ between a phone and a desktop.
 
+The library shows no rows and keeps its masthead inert until the browser has read the shared Look settings (`GET /api/settings/look`). The owner chose to keep this wait. A Look read that never answers holds the page until `READ_DEADLINE_MS` runs out. When both reads answer normally, the wait costs at most a few milliseconds, because the Look answer arrives with the list answer.
+
+### What the wait for Look costs
+
+Measured on 2026-12-13 at `ddc3ce31`, with a script that the repository does not keep, on the Node target and on the local Worker. Each started as the browser smoke starts it: the Node target with `NODE_ENV=production`, and `worker-local`, which runs `wrangler dev --local`, so workerd and a local D1 ran on the same machine. These numbers therefore hold no Cloudflare network time ([Open items and unverified claims](open-items-and-unverified-claims.md#access-http-and-screens)). The library held 60 Items, each saved by a Paste with page text and a Digest, so the first list page held 50 rows. The Instance had no stored Look settings, so the Look read answered `{}`. The browser was Chromium 156 at 1440 × 900 px. The host was a 16-thread Ryzen 7 7800X3D with a 1-minute load average between 8.7 and 13.4 from other work.
+
+Server time: one client sent 100 rounds of the three requests below on loopback, one request at a time, after 10 rounds of warm-up. Each cell is the median time of the whole request in ms, with the 10th and 90th percentiles in brackets.
+
+| Request | Node | Local Worker |
+|---|---|---|
+| `GET /api/session` | 1.08 (0.92 to 1.29) | 4.25 (3.93 to 4.92) |
+| `GET /api/settings/look` | 0.89 (0.76 to 1.07) | 4.09 (3.83 to 4.68) |
+| `GET /api/items?sort=saved-newest`, the list's first page | 26.75 (23.61 to 34.79) | 23.45 (22.76 to 26.28) |
+
+Page loads: Chromium loaded `/` 40 times, each in a new context with the session cookie and an empty HTTP cache, then 40 times in one context with a warm cache. Each series followed 3 loads of warm-up. Times are in ms from navigation start. A request's time is the end of its answer in Resource Timing, and the first row's time comes from a MutationObserver that saw the first Item row. Each cell is the median, with the 10th and 90th percentiles in brackets, except the last row, which is the largest value.
+
+| Measure | Node, new context | Node, warm cache | Local Worker, new context | Local Worker, warm cache |
+|---|---|---|---|---|
+| Look answer | 121.7 (116.2 to 127.7) | 55.9 (51.4 to 73.8) | 127.1 (121.9 to 136.5) | 58.5 (54.9 to 63.9) |
+| List answer | 121.9 (116.4 to 127.9) | 55.6 (51.6 to 73.1) | 127.0 (121.7 to 136.3) | 58.2 (54.8 to 63.7) |
+| First row | 159.6 (152.3 to 167.4) | 79.3 (73.4 to 99.6) | 159.9 (154.4 to 171.8) | 80.4 (74.7 to 87.1) |
+| Look answer after the list answer, largest | 0.1 | 0.9 | 5.3 | 2.4 |
+
+The browser sends the list read and the Look read together once the session answers, the list read first in every load. Alone, the Look read answers in about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms and answered within 1 ms of the list in 158 of the 160 loads. The other two answered 2.4 and 5.3 ms after the list. So on both servers the Look read waits for the list read, and the wait for Look delayed the first row by 5.3 ms at most. The first row came a median of 22 to 38 ms after both answers, while the page parsed them and drew the rows. On Node the cause is known: `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)), on the one thread that serves both requests. The local Worker shows the same timing, and these runs do not show why.
+
 ## Contrast of the palette tokens
 
 Measured on 2026-12-07 on the design system's palette tokens as of commit `47172673`, with a script that the repository does not keep. No check in the gate repeats it ([Testing](../testing.md#what-no-check-covers)).
