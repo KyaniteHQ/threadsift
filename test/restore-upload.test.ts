@@ -96,6 +96,7 @@ describe("an upload that is not whole or not allowed is refused before the check
     await cancelled(id);
 
     const { id: exportId } = await readyExport(target);
+    const { database } = await restoreStatus(target);
 
     target.database.exec(
       "update exports set state = 'running', finished_at = null where id = ?",
@@ -111,6 +112,7 @@ describe("an upload that is not whole or not allowed is refused before the check
       state: "failed",
       libraryEmpty: true,
       id: large.id,
+      database,
       failure: "too-many-entries",
       holdsLibrary: false,
       resumable: false,
