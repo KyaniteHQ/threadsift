@@ -3,7 +3,8 @@ import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { useLibraryDatabase } from "./database-context.ts";
-import { observedLater } from "./database-storage.ts";
+import type { Publish } from "./database-context.ts";
+import { whenLater } from "./database-storage.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadZip } from "./restore-upload.ts";
@@ -21,19 +22,22 @@ interface Observed {
 }
 
 interface Reconciling {
-  readonly id: number;
+  readonly id: number | null;
   readonly after: Observed | null;
 }
 
-type Verdict = "accepted" | "dropped" | "read-again";
-
-type Accept = (view: RestoreStatus, startedAt: number, arrivedAt: number) => Promise<Verdict>;
+type Accept = (
+  view: RestoreStatus,
+  startedAt: number,
+  arrivedAt: number,
+  publish: Publish,
+) => Promise<boolean>;
 
 function useReconciling(observed: Observed | null) {
   const [reconciling, settle] = useState<Reconciling | null>(null);
   const seen = useLatest(observed);
   const reconcile = useCallback(
-    (id: number) => {
+    (id: number | null) => {
       settle({ id, after: seen.current });
     },
     [seen],
@@ -54,6 +58,24 @@ function useStatusReads(refresh: () => Promise<StatusRead>, polling: boolean) {
   usePolling(polling, refresh);
 }
 
+async function acceptedStatus(
+  signal: AbortSignal,
+  accept: Accept,
+  show: (view: RestoreStatus) => void,
+): Promise<RestoreStatus | null> {
+  const startedAt = Date.now();
+  const next = await fetchRestoreStatus(signal);
+  const publish: Publish = (switching) => {
+    if (signal.aborted || !switching()) return false;
+
+    show(next);
+
+    return true;
+  };
+
+  return !signal.aborted && (await accept(next, startedAt, Date.now(), publish)) ? next : null;
+}
+
 function useStatus(accept: Accept) {
   const [observed, setObserved] = useState<Observed | null>(null);
   const reconciliation = useReconciling(observed);
@@ -65,20 +87,20 @@ function useStatus(accept: Accept) {
 
   const refresh = useCallback(async (): Promise<StatusRead> => {
     const signal = ticket.take();
-    const startedAt = Date.now();
 
     try {
-      const next = await fetchRestoreStatus(signal);
-      const verdict = signal.aborted
-        ? "dropped"
-        : await accepting.current(next, startedAt, Date.now());
+      const next = await acceptedStatus(signal, accepting.current, (shown) => {
+        setObserved({ view: shown });
+        setLoadFailed(false);
+      });
 
-      if (verdict === "read-again" && next.state !== "none") reconcile(next.id);
+      if (signal.aborted) return SUPERSEDED;
 
-      if (verdict !== "accepted" || signal.aborted) return SUPERSEDED;
+      if (next === null) {
+        reconcile(null);
 
-      setObserved({ view: next });
-      setLoadFailed(false);
+        return SUPERSEDED;
+      }
 
       return { kind: "read", view: next };
     } catch {
@@ -104,18 +126,18 @@ function useAccept(followed: number | null): Accept {
   const { name, adopt, recheck } = useLibraryDatabase();
 
   return useCallback(
-    async (view, startedAt, arrivedAt) => {
-      if (view.database === name) return "accepted";
-
+    async (view, startedAt, arrivedAt, publish) => {
       const observed = { database: view.database, startedAt, arrivedAt };
 
-      if (view.state === "none" || view.id !== followed) {
-        recheck();
-
-        return observedLater(observed) ? "accepted" : "dropped";
+      if (view.database === name || (view.state !== "none" && view.id === followed)) {
+        return adopt(observed, publish);
       }
 
-      return (await adopt(observed)) ? "accepted" : "read-again";
+      const later = await whenLater(observed, () => publish(() => true));
+
+      if (later) recheck();
+
+      return later;
     },
     [name, followed, adopt, recheck],
   );
@@ -145,7 +167,14 @@ function useReconciled(
 
     const { view } = observed;
 
-    if (view.state === "none" || view.id !== reconciling.id || view.database === name) settle(null);
+    if (
+      reconciling.id === null ||
+      view.state === "none" ||
+      view.id !== reconciling.id ||
+      view.database === name
+    ) {
+      settle(null);
+    }
   }, [observed, reconciling, name, settle]);
 }
 

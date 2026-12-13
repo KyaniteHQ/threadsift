@@ -81,17 +81,13 @@ function laterThan(entered: Readonly<Entered> | null, observed: Readonly<Observa
   );
 }
 
-export function observedLater(observed: Readonly<Observation>): boolean {
-  return laterThan(enteredBefore(), observed);
-}
-
-async function acrossTabs<Result>(change: () => Result, alone: () => Result): Promise<Result> {
-  if (!("locks" in navigator)) return alone();
+async function acrossTabs<Result>(step: () => Result): Promise<Result> {
+  if (!("locks" in navigator)) return step();
 
   try {
-    return await navigator.locks.request(ENTERED, change);
+    return await navigator.locks.request(ENTERED, step);
   } catch {
-    return alone();
+    return step();
   }
 }
 
@@ -113,18 +109,22 @@ export function enterDatabase(
   observed: Readonly<Observation>,
   publish: () => boolean,
 ): Promise<boolean> {
-  return acrossTabs(
-    () => {
-      const entered = enteredBefore();
+  return acrossTabs(() => {
+    const entered = enteredBefore();
 
-      if (!laterThan(entered, observed) || !publish()) return false;
+    if (!laterThan(entered, observed) || !publish()) return false;
 
-      if (entered?.database !== observed.database) entering(observed);
+    if (entered?.database !== observed.database) entering(observed);
 
-      return true;
-    },
-    () => observedLater(observed) && publish(),
-  );
+    return true;
+  });
+}
+
+export function whenLater(
+  observed: Readonly<Observation>,
+  publish: () => boolean,
+): Promise<boolean> {
+  return acrossTabs(() => laterThan(enteredBefore(), observed) && publish());
 }
 
 function forget(): void {
@@ -135,7 +135,7 @@ function forget(): void {
 }
 
 export function forgetLibraryEntries(): Promise<void> {
-  return acrossTabs(forget, forget);
+  return acrossTabs(forget);
 }
 
 export function forgetTabDraftsOfOtherLibraries(): void {

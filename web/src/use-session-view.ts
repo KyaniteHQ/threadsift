@@ -126,8 +126,10 @@ export function useSessionView() {
 
 function useAdopt(flow: Readonly<Flow>) {
   return useCallback(
-    (observed: Readonly<Observation>): Promise<boolean> =>
-      enterDatabase(observed, () => shows(flow, { kind: "adopt", ...observed }, observed.database)),
+    (observed: Readonly<Observation>, publish: (switching: () => boolean) => boolean) =>
+      enterDatabase(observed, () =>
+        publish(() => shows(flow, { kind: "adopt", ...observed }, observed.database)),
+      ),
     [flow],
   );
 }

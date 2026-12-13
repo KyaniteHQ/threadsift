@@ -7,6 +7,8 @@ import { provided } from "./provided.ts";
 import { hasLibrary } from "./session-state.ts";
 import type { View } from "./session-state.ts";
 
+export type Publish = (switching: () => boolean) => boolean;
+
 export interface SignedInDatabase {
   readonly demo: boolean;
   readonly name: string;
@@ -14,7 +16,7 @@ export interface SignedInDatabase {
   readonly spentResetCodeIn: ConfigHome | null;
   readonly mount: number;
   readonly recheck: () => void;
-  readonly adopt: (observed: Readonly<Observation>) => Promise<boolean>;
+  readonly adopt: (observed: Readonly<Observation>, publish: Publish) => Promise<boolean>;
 }
 
 export const DatabaseContext = createContext<SignedInDatabase | null>(null);
