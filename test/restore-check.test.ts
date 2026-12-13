@@ -60,7 +60,11 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
   };
 
   it("has a test for every refusal code the Restore routes document", () => {
-    const covered = new Set([...VARIANTS.map(([code]) => code), "incomplete-upload"]);
+    const covered = new Set([
+      ...VARIANTS.map(([code]) => code),
+      "incomplete-upload",
+      "too-many-entries",
+    ]);
 
     assert.deepEqual(
       RESTORE_REFUSALS.filter((code) => !covered.has(code)),

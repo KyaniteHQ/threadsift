@@ -11,6 +11,7 @@ export class RestoreRefused extends ClassifiedError<RestoreRefusal> {
 
 const REFUSAL_OF_FAULT: Readonly<Record<ZipFault, RestoreRefusal>> = {
   malformed: "not-a-zip",
+  "too-many-entries": "too-many-entries",
   "unsupported-method": "unsupported-compression",
   "bad-name": "bad-entry-name",
   "bad-checksum": "crc",
