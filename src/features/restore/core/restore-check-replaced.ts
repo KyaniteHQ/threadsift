@@ -4,13 +4,13 @@ import { hex } from "../../../core/contract/encoding.ts";
 import { TASK_ROLE } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
 import {
-  KEPT_PASS_IDS,
   RESTORE_TASK_COLLISIONS,
   START_REPLACED_CHECK,
 } from "../../../core/contract/restore-check-contract.ts";
 import type { ReplacedCheckState } from "../../../core/contract/restore-check-contract.ts";
-import type { Replaced } from "../../export/core/export-format.ts";
 import { isAbsent } from "./restore-cells.ts";
+import { bitsOf, countedBits, keptPasses } from "./restore-kept-passes.ts";
+import type { Pass } from "./restore-kept-passes.ts";
 import type { Row } from "./restore-lines.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { rowIdOf } from "./restore-replaced.ts";
@@ -21,39 +21,14 @@ export interface Stream {
   readonly folder: number | null;
 }
 
-interface Pass {
-  readonly from: number;
-  readonly bases: ReadonlyArray<number>;
-  readonly size: number;
-}
-
 const DigestLine = z.object({ item_id: z.number().int(), task_id: z.number().int() });
 
 const ItemLine = z.object({ id: z.number().int() });
 
+const TaskOwner = z.object({ item_id: z.number().int().nullable() });
+
 function refused(message: string): RestoreRefused {
   return new RestoreRefused("format", message);
-}
-
-function keptPasses(tasks: Replaced["tasks"]): ReadonlyArray<Pass> {
-  const passes: Array<Pass> = [];
-  let from = 0;
-  let bases: Array<number> = [];
-  let size = 0;
-
-  tasks.forEach(({ kept }, at) => {
-    if (size + kept > KEPT_PASS_IDS) {
-      passes.push({ from, bases, size });
-      from = at;
-      bases = [];
-      size = 0;
-    }
-
-    bases.push(size);
-    size += kept;
-  });
-
-  return size > 0 ? [...passes, { from, bases, size }] : passes;
 }
 
 function references({ tOld, tNew }: Readonly<IndexEntry>) {
@@ -67,12 +42,6 @@ function references({ tOld, tNew }: Readonly<IndexEntry>) {
 
 async function lineHash(bytes: Uint8Array): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes.slice())));
-}
-
-function bitsOf(pass: Pass | undefined, held: string): Uint8Array {
-  const size = Math.ceil((pass?.size ?? 0) / 8);
-
-  return held.length === size * 2 ? Uint8Array.fromHex(held) : new Uint8Array(size);
 }
 
 function added(counts: Readonly<Record<string, number>>, key: string, by: number) {
@@ -138,9 +107,7 @@ class Check implements ReplacedCheck {
 
   passEnded(): void {
     const pass = this.#passes[this.#state.pass];
-    const set = this.#bits.reduce((count, byte) => count + setBits(byte), 0);
-
-    if (pass !== undefined && set !== pass.size) {
+    if (pass !== undefined && countedBits(this.#bits) !== pass.size) {
       throw refused("An AI task kept for a replaced Item is missing from the records");
     }
 
@@ -201,6 +168,7 @@ class Check implements ReplacedCheck {
       this.#state = { ...this.#state, collisions: [...this.#state.collisions, [id, hash]] };
     }
 
+    if (triple?.role === TASK_ROLE.kept) this.#owned(row, triple);
     if (this.#state.pass === 0 && triple !== null) this.#kept(triple);
   }
 
@@ -262,15 +230,25 @@ class Check implements ReplacedCheck {
     if (entry?.attempt !== folder) return;
 
     this.#ascending(key, triple.itemId);
+    this.#owned(row, triple);
 
-    const copy = this.#state.collisions.find(([task]) => task === id);
+    const copies = this.#state.collisions.filter(([task]) => task === id);
+    const hash = copies.length === 0 ? null : await lineHash(bytes);
 
-    if (copy !== undefined && copy[1] !== (await lineHash(bytes))) {
+    if (copies.some(([, copy]) => copy !== hash)) {
       throw refused("An AI task of a replaced Item differs from its copy among the records");
     }
 
     this.#count("found", "ai_tasks");
     this.#after(key, triple.itemId);
+  }
+
+  #owned(row: Readonly<Row>, { itemId }: Readonly<TaskTriple>): void {
+    const owner = TaskOwner.parse(row).item_id;
+
+    if (owner !== null && owner !== itemId) {
+      throw refused("An AI task of a replaced Item names another Item");
+    }
   }
 
   #kept(triple: Readonly<TaskTriple>): void {
@@ -289,8 +267,4 @@ class Check implements ReplacedCheck {
 
     this.#bits[at] = (this.#bits[at] ?? 0) | mask;
   }
-}
-
-function setBits(byte: number): number {
-  return byte === 0 ? 0 : (byte & 1) + setBits(byte >> 1);
 }

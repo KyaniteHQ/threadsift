@@ -15,6 +15,7 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemsListed, openDigestJobs, saveProvider, until } from "./library-fixtures.ts";
 import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
+import { noTextStored, replacedRestored, withoutPostText } from "./replaced-restore-fixtures.ts";
 import {
   archiveSetting,
   failedAfterRetries,
@@ -24,7 +25,6 @@ import {
   restoredDone,
   startedRestore,
 } from "./restore-fixtures.ts";
-import { NO_TEXT, replacedRestored, storedText, withoutPostText } from "./session-fixtures.ts";
 import {
   aheadZip,
   entriesOf,
@@ -142,12 +142,11 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     const done = await restored(lacking);
 
     assert.deepEqual([done.missingFiles, done.files], [1, 0]);
-    assert.deepEqual(await storedText(target, longId), NO_TEXT);
+    await noTextStored(target, longId);
 
     await target.close();
-    const replaced = await restored(replacedLacking);
-
-    assert.deepEqual([replaced.missingFiles, await storedText(target, longId)], [1, NO_TEXT]);
+    assert.equal((await restored(replacedLacking)).missingFiles, 1);
+    await noTextStored(target, longId);
   });
 
   it("takes the status of a Highlight from the restored text and not from the exported columns", async () => {

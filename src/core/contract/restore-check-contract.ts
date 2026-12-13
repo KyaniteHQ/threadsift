@@ -6,7 +6,9 @@ export const REPLACED_PAGES_PER_UNIT = 32;
 
 export const RESTORE_TASK_COLLISIONS = 256;
 
-export const KEPT_PASS_IDS = 16_384;
+export const KEPT_PASS_IDS = 2048;
+
+export const RESTORE_RESCAN_ENTRIES = 32;
 
 const Counts = z.record(z.string(), WholeCount).readonly();
 

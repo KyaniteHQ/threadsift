@@ -1,11 +1,12 @@
+import { RESTORE_RESCAN_ENTRIES } from "../../../core/contract/restore-check-contract.ts";
 import type { ReplacedCheckState } from "../../../core/contract/restore-check-contract.ts";
 import { RESTORE_CHECK_BYTES } from "../../../core/contract/restore-contract.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import type { ZipSource } from "../../export/core/zip-read.ts";
+import type { ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
 import { replacedCheck } from "./restore-check-replaced.ts";
 import type { ReplacedCheck } from "./restore-check-replaced.ts";
 import type { Env } from "./restore-check-scan.ts";
-import { completeLines, rowsOf } from "./restore-lines.ts";
+import { completeLines, parsedRow } from "./restore-lines.ts";
 import { PagesSpent, replacedLookup } from "./restore-replaced.ts";
 import type { Release } from "./restore-source.ts";
 
@@ -24,14 +25,18 @@ async function stoppedAt(
   lines: ReadonlyArray<Uint8Array>,
   window: Uint8Array,
 ): Promise<number | null> {
-  for (const [at, row] of rowsOf(lines).entries()) {
+  for (const line of lines) {
+    const row = parsedRow(line);
+
+    if (row === null) throw new Error("A record line is no longer a record");
+
     try {
       // oxlint-disable-next-line eslint/no-await-in-loop -- the lines are read in order, and a line whose page lookup passes the unit's page limit ends the unit before it.
       await check.rescanned(row);
     } catch (error) {
       if (!(error instanceof PagesSpent)) throw error;
 
-      return (lines[at]?.byteOffset ?? window.byteOffset) - window.byteOffset;
+      return line.byteOffset - window.byteOffset;
     }
   }
 
@@ -40,6 +45,7 @@ async function stoppedAt(
 
 async function rescannedWindow(
   env: Readonly<Env>,
+  entries: Readonly<ReadonlyMap<string, ZipEntry>>,
   check: ReplacedCheck,
   { file, offset }: Readonly<{ file: number; offset: number }>,
 ): Promise<number | null> {
@@ -51,9 +57,15 @@ async function rescannedWindow(
     return 0;
   }
 
-  const entry = env.directory.entries.find((held) => held.name === `${env.directory.root}/${name}`);
+  const entry = entries.get(`${env.directory.root}/${name}`);
 
   if (entry === undefined) throw new Error("A record file of the zip is missing");
+
+  if (offset >= entry.size) {
+    check.rescannedTo({ file: file + 1, offset: 0 });
+
+    return 0;
+  }
 
   const length = Math.min(RESTORE_CHECK_BYTES, entry.size - offset);
   const start = (await entrySpan(env.source, entry)).start + offset;
@@ -81,17 +93,20 @@ async function rescannedWindow(
 }
 
 export async function rescanned(env: Readonly<Env>, check: ReplacedCheck): Promise<boolean> {
+  const entries = new Map(env.directory.entries.map((entry) => [entry.name, entry]));
   let read = 0;
+  let windows = 0;
 
   for (let at = check.rescan; at !== null; at = check.rescan) {
-    if (read >= RESTORE_CHECK_BYTES) return false;
+    if (read >= RESTORE_CHECK_BYTES || windows >= RESTORE_RESCAN_ENTRIES) return false;
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- each window starts where the one before it ended.
-    const length = await rescannedWindow(env, check, at);
+    const length = await rescannedWindow(env, entries, check, at);
 
     if (length === null) return false;
 
     read += length;
+    windows += 1;
   }
 
   return true;

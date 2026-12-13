@@ -135,14 +135,17 @@ Restore accepts only a zip made at the same database migration, also when that m
 
 Restore reads format 1 and format 2. A format 2 zip also holds, under `again/`, the records and files of the Items that changed while the Export ran, with an index of those Items and a list of the AI tasks they replace or keep. A release that reads only format 1 refuses a format 2 zip at the manifest check with `format`.
 
+- The check refuses a manifest that names more `again/` files than the zip holds entries, before it builds any list of names, because the manifest gives each record file only as a count.
+
 - The ordinary records of a replaced Item are skipped, and only its rows in the `again/` folder that the index names are inserted, so each Item is inserted once and the restored and dropped counts hold only the rows that were inserted or refused.
 - The tables cursor moves past skipped lines as well as inserted ones, so a resumed unit starts after the last line the previous unit read. A unit whose lines were all skipped writes no row and no count, so the database identity does not change before the first restored row.
 - The check counts instead of pairing each line with its index entry. Every stream it compares (the winning `items`, the ordinary `digests`, and the `digests` and `ai_tasks` of each `again/` folder) must hold strictly increasing ids, so a stream whose matched lines equal the lines the index owes holds exactly one line for each replaced Item.
 - A unit reads at most `REPLACED_PAGES_PER_UNIT` (32) index and task pages, and a window ends before the line whose lookup would need one more. The limit is our choice; no measurement supports it.
-- The AI tasks a replaced Item keeps stay in the ordinary records. The check finds each one exactly once, in passes of at most `KEPT_PASS_IDS` (16,384) tasks with one bit each, so the check cursor holds at most 2 KiB of bits. A pass after the first reads the ordinary `ai_tasks` files again.
-- An ordinary copy of a winning AI task must equal the winning line, which the check compares by SHA-256. It holds at most `RESTORE_TASK_COLLISIONS` (256) such hashes, our choice, and refuses a zip with more.
+- The AI tasks a replaced Item keeps stay in the ordinary records. The check finds each one exactly once, in passes of at most `KEPT_PASS_IDS` (2,048, one full task page) tasks with one bit each, so the check cursor holds at most 256 bytes of bits. Only an Item that changed while the Export ran is replaced, so a second pass is rare. A pass after the first reads the ordinary `ai_tasks` files again, at most `RESTORE_RESCAN_ENTRIES` (32, our choice) files per unit, because each file costs reads of the file store and an empty file costs no bytes.
+- An AI task of a replaced Item, winning or kept, must name that Item or no Item. Every Digest's task is written by a job of the Digest's own Item (`startTask` in `ai-tasks.ts`, `startBotTask` in `bot-task-start.ts`), and nothing changes `ai_tasks.item_id` later, so a real Export never writes another Item there. The check refuses another Item with `format`, because the insert would drop such a task as an orphan, and its Digest with it.
+- Every ordinary copy of a winning AI task must equal the winning line, which the check compares by SHA-256. It holds at most `RESTORE_TASK_COLLISIONS` (256) such hashes, our choice, and refuses a zip with more.
 - A post text file is looked up only among the files of the folder its row came from, so a replaced Item never takes the older text that the ordinary files still hold.
-- The unfinished work a format 2 Restore reports comes from the `items` rows it inserted, so the open work of a replaced Item's older row is not counted.
+- The unfinished work a format 2 Restore reports counts the logical `items` rows it sends to the insert, including any the insert then drops as a repeated key, so the open work of a replaced Item's older row is not counted.
 
 ### Work after Restore
 

@@ -155,6 +155,32 @@ export function isAgainName(directory: Readonly<ZipDirectory>, name: string): bo
   return name.startsWith(`${directory.root}/${AGAIN_FOLDER}`);
 }
 
+const REPLACED_FILE =
+  /^again\/(?:(?<pages>index|tasks)\.(?<page>[1-9][0-9]*)\.json|(?:(?<folder>[1-9][0-9]*)\/)?records\/(?<table>[a-z_]+)\.(?<file>[1-9][0-9]*)\.jsonl)$/u;
+
+export function replacedFileCount({ records, index, tasks }: Readonly<Replaced>): number {
+  return records.reduce((count, { files }) => count + files, index.length + tasks.length);
+}
+
+export function namesReplacedFile(
+  { records, index, tasks }: Readonly<Replaced>,
+  key: string,
+): boolean {
+  const groups = REPLACED_FILE.exec(key)?.groups;
+
+  if (groups?.["pages"] !== undefined) {
+    return Number(groups["page"]) <= (groups["pages"] === "index" ? index : tasks).length;
+  }
+
+  const folder = Number(groups?.["folder"] ?? 0);
+  const file = Number(groups?.["file"]);
+
+  return records.some(
+    (record) =>
+      record.folder === folder && record.table === groups?.["table"] && file <= record.files,
+  );
+}
+
 const ATTEMPT_FILE = /^again\/(?<attempt>[1-9][0-9]*)\/(?<key>items\/.+)$/u;
 
 export function attemptFileOf(key: string): { attempt: number; key: string } | null {

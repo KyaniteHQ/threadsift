@@ -5,14 +5,13 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import {
   ManifestSchema,
-  againIndexPath,
-  againTasksPath,
   attemptFileOf,
   isAgainName,
   manifestName,
+  namesReplacedFile,
   recordPath,
   recordTableOf,
-  replacedRecordFiles,
+  replacedFileCount,
 } from "../../export/core/export-format.ts";
 import type { Manifest, Replaced } from "../../export/core/export-format.ts";
 import { entryBytes, entryKey } from "../../export/core/zip-read.ts";
@@ -96,7 +95,14 @@ function checkedPages(
   );
 }
 
-function checkedReplaced({ items, digests, openItems, records, index, tasks }: Readonly<Replaced>) {
+function checkedReplaced(replaced: Readonly<Replaced>, directory: Readonly<ZipDirectory>) {
+  const { items, digests, openItems, records, index, tasks } = replaced;
+
+  refusedUnless(
+    replacedFileCount(replaced) <= directory.entries.length,
+    "The manifest names more files of the replaced Items than the zip holds",
+  );
+
   const pairs = new Set(records.map(({ folder, table }) => `${String(folder)}/${table}`));
   const catalog = new Set<string>(CATALOG_TABLES);
 
@@ -120,35 +126,28 @@ function checkedReplaced({ items, digests, openItems, records, index, tasks }: R
   );
 }
 
-function againNames(manifest: Readonly<Manifest>): ReadonlySet<string> {
-  if (manifest.format === 1) return new Set();
-
-  const { replaced } = manifest;
-
-  return new Set([
-    ...replacedRecordFiles(replaced).map(({ path }) => path),
-    ...replaced.index.map((_, at) => againIndexPath(at + 1)),
-    ...replaced.tasks.map((_, at) => againTasksPath(at + 1)),
-  ]);
-}
+const OTHER_FILES = "The zip holds other files of the replaced Items than the manifest names";
 
 function checkedAgain(manifest: Readonly<Manifest>, directory: Readonly<ZipDirectory>): void {
   if (manifest.format === 1) return;
 
-  const named = againNames(manifest);
+  const { replaced } = manifest;
   const records = directory.entries.findLastIndex(
     ({ name }) => recordTableOf(directory, name) !== null,
   );
-  const again = directory.entries.flatMap((entry, at) =>
-    isAgainName(directory, entry.name) ? [{ at, key: entryKey(directory, entry) }] : [],
-  );
-  const held = new Set(again.map(({ key }) => key));
+  let named = 0;
 
-  refusedUnless(
-    again.every(({ at, key }) => at > records && (named.has(key) || attemptFileOf(key) !== null)) &&
-      [...named].every((key) => held.has(key)),
-    "The zip holds other files of the replaced Items than the manifest names",
-  );
+  for (const [at, entry] of directory.entries.entries()) {
+    if (isAgainName(directory, entry.name)) {
+      const key = entryKey(directory, entry);
+      const listed = namesReplacedFile(replaced, key);
+
+      refusedUnless(at > records && (listed || attemptFileOf(key) !== null), OTHER_FILES);
+      named += listed ? 1 : 0;
+    }
+  }
+
+  refusedUnless(named === replacedFileCount(replaced), OTHER_FILES);
 }
 
 function checkedEntries(manifest: Readonly<Manifest>, directory: Readonly<ZipDirectory>): void {
@@ -192,7 +191,7 @@ export function checkedTables(
   directory: Readonly<ZipDirectory>,
 ): void {
   checkedManifest(manifest);
-  if (manifest.format === 2) checkedReplaced(manifest.replaced);
+  if (manifest.format === 2) checkedReplaced(manifest.replaced, directory);
   checkedEntries(manifest, directory);
   checkedAgain(manifest, directory);
 }
