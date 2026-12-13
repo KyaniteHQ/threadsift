@@ -9,15 +9,15 @@ import { NOTE_CHANGED, NOTE_SAVE } from "../web/src/reader-text.ts";
 import { SIDE_VIEWPORT, afterTwoFrames, noteField } from "./reader-side-items.ts";
 import { itemDetail } from "./saved-item.ts";
 
-const HIGHLIGHTED = "Detail 3";
+export async function keptElsewhere(page: Page, id: number, passage: string): Promise<number> {
+  await expect.poll(async () => (await itemDetail(page.request, id)).postText).not.toBeNull();
 
-async function highlightElsewhere(page: Page, id: number): Promise<number> {
   const detail = await itemDetail(page.request, id);
 
   if (detail.postText === null) throw new Error("the Item holds no post text");
 
   const text = projectText(detail.postText);
-  const start = text.lastIndexOf(HIGHLIGHTED);
+  const start = text.lastIndexOf(passage);
 
   expect(start).toBeGreaterThanOrEqual(0);
 
@@ -25,7 +25,7 @@ async function highlightElsewhere(page: Page, id: number): Promise<number> {
     data: {
       target: { kind: "post" },
       revision: detail.highlights.revisions.post,
-      selector: selectorAt(text, codePointCount(text, start), codePointCount(HIGHLIGHTED)),
+      selector: selectorAt(text, codePointCount(text, start), codePointCount(passage)),
     },
     headers: { origin: new URL(page.url()).origin },
   });
@@ -73,7 +73,7 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
     });
 
     expect(put.status(), "a Note saved in another browser").toBe(200);
-    highlight = await highlightElsewhere(page, id);
+    highlight = await keptElsewhere(page, id, "Detail 3");
     await shownAgain([page, other]);
 
     await expect(noteField(page), "a clean editor shows the newer Note").toHaveValue(newer);

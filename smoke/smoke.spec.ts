@@ -33,7 +33,7 @@ test("the Reader opens an X thread with its Kept replies, keeps an earlier copy 
   const expectNoCspViolations = await startScenario(page);
 
   await readerScenario(page);
-  await test.step("the open Reader shows a Related Item picked while it is open, with one read that no later poll cuts short, and closes when another tab deletes its Item, both on a list reload and when the page is shown again", () =>
+  await test.step("the open Reader shows a Related Item picked while it is open, with one read that no later poll or Highlight edit cuts short, and closes when another tab deletes its Item, both on a list reload and when the page is shown again", () =>
     readerFreshness(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });

@@ -141,9 +141,9 @@ export function useLibrary(sort: ItemSort) {
   const forget = useForget(setList, reads);
   usePolling(list, setList, upkeep, forget);
 
-  const searching = isSearching(filters);
+  const searching = useLatest(isSearching(filters));
   const reloadSearch = useCallback(() => {
-    if (searching) reads.reload();
+    if (searching.current) reads.reload();
   }, [reads, searching]);
 
   const retry = useCallback(() => {

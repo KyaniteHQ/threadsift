@@ -2,9 +2,10 @@ import { expect } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
 import { POLL_MS } from "../web/src/poll-interval.ts";
-import { RELATED } from "../web/src/reader-text.ts";
+import { RELATED, REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { heldGet, listReads } from "./held-reads.ts";
-import { FIRST_TEXT } from "./reader-items.ts";
+import { keptElsewhere } from "./note-editors-flow.ts";
+import { FIRST_COPY, FIRST_TEXT } from "./reader-items.ts";
 import { ownUrls, relatedItem, runOnDatabase, savedItem } from "./saved-item.ts";
 import { pasteLink } from "./saved-page-flow.ts";
 
@@ -34,7 +35,18 @@ async function deletedElsewhere(page: Page, id: number): Promise<void> {
   expect(removed.status()).toBe(204);
 }
 
-async function pickEndsDuringSlowRead(page: Page, source: number, done: string): Promise<void> {
+async function settledRequests(page: Page): Promise<void> {
+  await page.clock.runFor(2 * POLL_MS);
+  await page.evaluate(async () => {
+    await fetch("/api/session");
+  });
+}
+
+async function pickEndsDuringSlowRead(
+  page: Page,
+  { source, highlight }: Readonly<{ source: number; highlight: number }>,
+  done: string,
+): Promise<void> {
   const detail = `/api/items/${String(source)}`;
   const asks: Array<string> = [];
   const asked = (request: Request): void => {
@@ -44,6 +56,7 @@ async function pickEndsDuringSlowRead(page: Page, source: number, done: string):
   };
   const held = heldGet();
   const detailRead = (url: URL) => url.pathname === detail;
+  const mark = page.locator(`.reader .rd-orig mark[data-highlights~="${String(highlight)}"]`);
 
   page.on("request", asked);
   await page.route(detailRead, held.hold);
@@ -52,11 +65,24 @@ async function pickEndsDuringSlowRead(page: Page, source: number, done: string):
     await held.reached;
     const atRead = asks.length;
 
-    await page.clock.runFor(2 * POLL_MS);
-    await page.evaluate(async () => {
-      await fetch("/api/session");
-    });
+    await settledRequests(page);
     expect(asks.slice(atRead), "no request while the read the pick asked for is held").toEqual([]);
+    const removed = page.waitForResponse(
+      (answer) => answer.request().method() === "DELETE" && answer.url().includes(`${detail}/`),
+    );
+
+    await mark.click();
+    await page.getByRole("button", { name: REMOVE_GROUP, exact: true }).click();
+    expect((await removed).status(), "the Highlight removed during the read").toBe(204);
+    await expect(mark).toHaveCount(0);
+    await settledRequests(page);
+    expect(asks.slice(atRead), "no request after a Highlight edit either").toEqual([]);
+    held.release();
+    await expect(page.getByRole("heading", { name: RELATED.title, exact: true })).toBeVisible();
+    await expect(mark).toHaveCount(0);
+    expect(asks.slice(atRead), "one read for the Highlight edit, none for the poll").toEqual([
+      detail,
+    ]);
   } finally {
     held.release();
     await page.unroute(detailRead, held.hold);
@@ -74,13 +100,18 @@ export async function readerFreshness(page: Page): Promise<void> {
   await runOnDatabase(
     `insert into jobs (kind, item_id, address, state, next_attempt_at) values ('related_pick', ${String(source)}, '${FRESH_SOURCE.url}', 'queued', ${String(Number.MAX_SAFE_INTEGER)})`,
   );
+  const highlight = await keptElsewhere(page, source, FIRST_COPY);
+
   await page.clock.install();
   await page.goto(`/items/${String(source)}`);
   await expect(titled(FRESH_SOURCE.page.title)).toBeVisible();
   await expect(reader.getByRole("heading", { name: RELATED.title, exact: true })).toHaveCount(0);
   await relatedItem(source, other, "Both explain the backup command.");
-  await pickEndsDuringSlowRead(page, source, `update jobs set state = 'done' where ${pick}`);
-  await expect(reader.getByRole("heading", { name: RELATED.title, exact: true })).toBeVisible();
+  await pickEndsDuringSlowRead(
+    page,
+    { source, highlight },
+    `update jobs set state = 'done' where ${pick}`,
+  );
   await expect(reader).toContainText(FRESH_OTHER.page.title);
 
   await deletedElsewhere(page, source);

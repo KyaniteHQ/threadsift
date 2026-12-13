@@ -14,7 +14,12 @@ export type Copy = "current" | "earlier" | "rereading";
 export type DetailState =
   | { readonly status: "loading" }
   | { readonly status: "failed" }
-  | { readonly status: "ready"; readonly detail: ItemDetail; readonly copy: Copy };
+  | {
+      readonly status: "ready";
+      readonly detail: ItemDetail;
+      readonly copy: Copy;
+      readonly answered: ItemDetail;
+    };
 
 type Answer = Readonly<{ id: number; state: Exclude<DetailState, { status: "loading" }> }>;
 
@@ -46,7 +51,7 @@ export function refreshKey(item: Readonly<Item>): string {
 const FAILED: Answer["state"] = { status: "failed" };
 
 function ready(detail: ItemDetail): Answer["state"] {
-  return { status: "ready", detail, copy: "current" };
+  return { status: "ready", detail, copy: "current", answered: detail };
 }
 
 function rereading(was: Answer | null): Answer | null {
@@ -139,19 +144,19 @@ function useRelatedPick(
   shown: DetailState,
   { reread, forget }: Readonly<{ reread: () => void; forget: (id: number) => void }>,
 ): void {
-  const detail = shown.status === "ready" ? shown.detail : null;
+  const answered = shown.status === "ready" ? shown.answered : null;
   const [ended, setEnded] = useState<ItemDetail | null>(null);
-  const current = useLatest(detail);
+  const current = useLatest(answered);
 
-  usePolling(detail?.relatedPending === true && detail !== ended, async (signal) => {
+  usePolling(answered?.relatedPending === true && answered !== ended, async (signal) => {
     const answer = await fetchRelatedPick(id, signal);
 
-    if (signal.aborted || current.current !== detail) return;
+    if (signal.aborted || current.current !== answered) return;
 
     if (answer === "gone") {
       forget(id);
     } else if (!answer) {
-      setEnded(detail);
+      setEnded(answered);
       reread();
     }
   });
