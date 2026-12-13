@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { LibraryChangedSchema } from "../../src/core/contract/error-wire.ts";
 import {
   ACCEPT_REFUSALS,
   AcceptedSchema,
@@ -27,7 +28,20 @@ export type Answer = Exclude<Acceptance, typeof RESTORING_CODE>;
 
 const answered = (answer: Answer) => ({ kind: "answer", answer }) as const;
 
-export type Accepted = ReturnType<typeof answered> | Restoring;
+const LIBRARY_CHANGED = { kind: "library-changed" } as const;
+
+export type Accepted = ReturnType<typeof answered> | typeof LIBRARY_CHANGED | Restoring;
+
+async function changedLibrary(response: Response): Promise<boolean> {
+  if (response.status !== 412) return false;
+
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null);
+
+  return LibraryChangedSchema.safeParse(body).success;
+}
 
 export function fetchProposals(cursor: string | null, signal: AbortSignal): Promise<ProposalPage> {
   return parsedFrom("GET", withCursor("/api/proposals", cursor), ProposalPageSchema, { signal });
@@ -37,7 +51,10 @@ export function fetchProposalState(id: number): Promise<ProposalState | "gone"> 
   return parsedOrGone(`/api/proposals/${String(id)}`, ProposalStateSchema, ({ state }) => state);
 }
 
-export async function sendReject(id: number, database: string): Promise<"rejected" | "unknown"> {
+export async function sendReject(
+  id: number,
+  database: string,
+): Promise<"rejected" | "library-changed" | "unknown"> {
   try {
     const response = await call(
       post(DATABASE_WRITE_DEADLINE_MS),
@@ -45,7 +62,9 @@ export async function sendReject(id: number, database: string): Promise<"rejecte
       { database },
     );
 
-    return response.ok ? "rejected" : "unknown";
+    if (response.ok) return "rejected";
+
+    return (await changedLibrary(response)) ? "library-changed" : "unknown";
   } catch {
     return "unknown";
   }
@@ -60,6 +79,8 @@ export async function sendAccept(id: number, database: string): Promise<Accepted
     );
 
     if (isRestoring(response)) return response;
+
+    if (await changedLibrary(response)) return LIBRARY_CHANGED;
 
     const body: unknown = await response.json().catch(() => null);
 

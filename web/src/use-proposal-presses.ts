@@ -19,12 +19,14 @@ const IDLE: RowState = { kind: "idle" };
 
 type Result = { readonly row: RowState; readonly text: string | null };
 
+function failed(action: Failure): Result {
+  return { row: { kind: "failed", failure: action }, text: null };
+}
+
 async function check(proposal: Readonly<Proposal>, action: Failure): Promise<Result> {
   const state = await stateAfterWaiting(proposal.id);
 
-  if (state === null || state === "open") {
-    return { row: { kind: "failed", failure: action }, text: null };
-  }
+  if (state === null || state === "open") return failed(action);
 
   if (state === "accepting") return { row: IDLE, text: null };
 
@@ -66,6 +68,8 @@ async function accept(proposal: Readonly<Proposal>, database: string): Promise<R
   switch (outcome.kind) {
     case "restoring":
       return { row: outcome, text: null };
+    case "library-changed":
+      return failed("accept");
     case "answer":
       return afterAnswer(proposal, outcome.answer);
     default: {
@@ -77,9 +81,11 @@ async function accept(proposal: Readonly<Proposal>, database: string): Promise<R
 }
 
 async function reject(proposal: Readonly<Proposal>, database: string): Promise<Result> {
-  return (await sendReject(proposal.id, database)) === "rejected"
-    ? { row: IDLE, text: rejectedAnnouncement(proposal) }
-    : check(proposal, "reject");
+  const sent = await sendReject(proposal.id, database);
+
+  if (sent === "rejected") return { row: IDLE, text: rejectedAnnouncement(proposal) };
+
+  return sent === "library-changed" ? failed("reject") : check(proposal, "reject");
 }
 
 interface Presses {

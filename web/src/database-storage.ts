@@ -14,10 +14,9 @@ const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINT
 
 const ENTERED = "threadsift.database";
 
-const EnteredSchema = z.object({
-  database: z.string().min(1).nullable(),
-  enteredAt: z.number(),
-});
+const EnteredSchema = z
+  .object({ database: z.string().min(1).nullable(), askedAt: z.number() })
+  .transform(({ database, askedAt }) => ({ database, enteredAt: askedAt }));
 
 const WHOLE_ID = /^\d+$/u;
 
@@ -57,7 +56,7 @@ function removeEntriesWhere(removes: (key: string) => boolean): void {
   removeKeysWhere(tab, removes);
 }
 
-type Entered = z.infer<typeof EnteredSchema>;
+type Entered = z.output<typeof EnteredSchema>;
 
 export interface Observation {
   readonly database: string;
@@ -91,10 +90,14 @@ async function acrossTabs<Result>(step: () => Result): Promise<Result> {
   }
 }
 
-function entering({ database, arrivedAt }: Readonly<Observation>): void {
-  const written = changeStorage(() => {
-    localStorage.setItem(ENTERED, JSON.stringify({ database, enteredAt: arrivedAt }));
+function markEntered(database: string | null, enteredAt: number): boolean {
+  return changeStorage(() => {
+    localStorage.setItem(ENTERED, JSON.stringify({ database, askedAt: enteredAt }));
   });
+}
+
+function entering({ database, arrivedAt }: Readonly<Observation>): void {
+  const written = markEntered(database, arrivedAt);
 
   if (written) {
     removeEntriesWhere((key) => {
@@ -128,9 +131,7 @@ export function whenLater(
 }
 
 function forget(): void {
-  changeStorage(() => {
-    localStorage.setItem(ENTERED, JSON.stringify({ database: null, enteredAt: Date.now() }));
-  });
+  markEntered(null, Date.now());
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
@@ -139,12 +140,14 @@ export function forgetLibraryEntries(): Promise<void> {
 }
 
 export function forgetTabDraftsOfOtherLibraries(): void {
-  const entered = enteredBefore()?.database ?? null;
+  const entered = enteredBefore();
+
+  if (entered === null) return;
 
   removeKeysWhere(tab, (key) => {
     const owner = databaseOfKey(key);
 
-    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered;
+    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered.database;
   });
 }
 
