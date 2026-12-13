@@ -57,7 +57,9 @@ export async function deletedFilesQuietly(
   const { db, files } = ports;
 
   try {
-    if (keys.length > 0 && !(await restoreHoldsLibrary(db))) {
+    if (await restoreHoldsLibrary(db)) return;
+
+    if (keys.length > 0) {
       const named = new Set(
         await namedKeys(db, among(items.postTextKey, keys), among(media.fileKey, keys)),
       );

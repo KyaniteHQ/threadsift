@@ -67,7 +67,7 @@ describe("a cancelled Restore's files unit that writes late", () => {
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 
-  it("starts no write after the Cancel once the next Restore is done, even when the clock steps back before the Cancel and forward past the wait and the unit's read of its Restore returns after the next Restore's cleanup", async (t) => {
+  it("starts no write after the Cancel once the next Restore is done, even when the clock steps back before the Cancel and forward past the wait and the unit's read of its Restore returns after the next Restore's cleanup, and starts no file operation once a read of its Restore that began before the unit deadline ends after it", async (t) => {
     const failed = restoreAttemptFailures(t);
     const held = heldWrite(t, target, (name) => name.startsWith("items/") && inFiles(target, 1));
     const read = heldOwnershipRead(t, target);
@@ -86,14 +86,18 @@ describe("a cancelled Restore's files unit that writes late", () => {
     await cancelledWhileHeld(target, zips.first, steppedBack());
     await startedToFiles(target, zips.second);
     step = RESTORE_SETTLE_MS;
+    read.watchDeadline();
     await doneAfterRetries(target);
 
+    assert.deepEqual(read.deadline(), { watch: "off", pastDeadline: [] });
+
     const startedBefore = held.started.length;
+    const failedBefore = failed().length;
 
     read.release();
     await until(
       "the late unit fails or starts another write",
-      () => Promise.resolve(failed().length + held.started.length - startedBefore),
+      () => Promise.resolve(failed().length - failedBefore + held.started.length - startedBefore),
       (count) => count > 0,
     );
 

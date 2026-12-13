@@ -42,6 +42,15 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
 
 const BYTES = new TextEncoder();
 
+const HOLD_LIBRARY =
+  "insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', '{}', 1, 1, 1, 1, 1)";
+
+const withdrawalCommitted = (instance: Instance, itemId: number) =>
+  instance.database.count(
+    "select count(*) as n from items where id = ? and x_note = 'x-post-absent'",
+    itemId,
+  ) === 1;
+
 function filesOf(instance: Instance, itemId: number) {
   const folder = `items/${String(itemId)}/`;
 
@@ -82,11 +91,7 @@ export async function withdrawnFiles<Answer>(
   const { db, files } = instance.core;
   const keys = filesOf(instance, itemId);
   const batch = db.batch.bind(db);
-  const committed = () =>
-    instance.database.count(
-      "select count(*) as n from items where id = ? and x_note = 'x-post-absent'",
-      itemId,
-    ) === 1;
+  const committed = () => withdrawalCommitted(instance, itemId);
   let withdrawnKey: string | null = null;
   let published = false;
 
@@ -130,5 +135,46 @@ export async function withdrawnFiles<Answer>(
     listed: (await files.list(`items/${String(itemId)}/`, null, 10)).keys,
     late: keys.late,
     image: keys.image,
+  };
+}
+
+export async function heldWithdrawal<Answer>(
+  t: TestContext,
+  instance: Instance,
+  itemId: number,
+  withdraw: () => Promise<Answer>,
+) {
+  const { db, files } = instance.core;
+  const keys = filesOf(instance, itemId);
+
+  instance.database.exec(
+    "insert into exports (state, created_at, finished_at, updated_at) values ('ready', 1, 1, 1)",
+  );
+
+  const exports = `exports/${String(instance.database.count("select max(id) as n from exports"))}/`;
+  const exported = `${exports}part-1-1`;
+
+  await Promise.all([keys.text, exported].map((key) => files.put(key, BYTES.encode(key))));
+  keys.nameText(keys.text);
+
+  const batch = db.batch.bind(db);
+  const held = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    const results = await batch(...args);
+
+    if (withdrawalCommitted(instance, itemId)) instance.database.exec(HOLD_LIBRARY);
+
+    return results;
+  });
+  const answer = await withdraw();
+
+  held.mock.restore();
+
+  return {
+    answer,
+    stored: [keys.text, exported],
+    kept: [
+      ...(await files.list(`items/${String(itemId)}/`, null, 10)).keys,
+      ...(await files.list(exports, null, 10)).keys,
+    ],
   };
 }

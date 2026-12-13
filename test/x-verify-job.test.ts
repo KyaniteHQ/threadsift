@@ -13,12 +13,18 @@ import {
   valueOf,
   withOneReply,
 } from "./x-verify-job-fixtures.ts";
-import { WITHDRAWN_DIGEST, withdrawalTopic, withdrawnFiles } from "./x-withdraw-fixtures.ts";
+import {
+  WITHDRAWN_DIGEST,
+  heldWithdrawal,
+  withdrawalTopic,
+  withdrawnFiles,
+} from "./x-withdraw-fixtures.ts";
 
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
 const KEPT = "1000000000000000004";
 const PASTED = "1000000000000000005";
+const HELD = "1000000000000000006";
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -30,7 +36,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -91,6 +97,13 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(page.overview.state, "pending");
     assert.equal(revision(), previousRevision + 2);
     assert.equal((await verified.detail(itemId)).xNote, "x-post-absent");
+
+    const held = await heldWithdrawal(t, verified, insertedXItem(verified, HELD), () =>
+      withdraw(HELD),
+    );
+
+    assert.deepEqual(held.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(held.kept, held.stored);
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {
