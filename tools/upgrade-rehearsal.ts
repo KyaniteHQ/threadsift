@@ -17,7 +17,7 @@ const RELEASE = "85dc4a1d";
 const MIN_ITEMS = 40;
 
 const USAGE =
-  "Usage: node tools/upgrade-rehearsal.ts --work <new or empty folder outside the repository> [--items <n>] [--target container|d1|all] [--release <ref>] [--candidate <ref>]";
+  "Usage: node tools/upgrade-rehearsal.ts --work <new folder outside the repository> [--items <n>] [--target container|d1|all] [--release <ref>] [--candidate <ref>]";
 
 class Refused extends Error {}
 

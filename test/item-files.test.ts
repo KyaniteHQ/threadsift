@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
 import { NOT_FOUND } from "../src/core/contract/error-wire.ts";
-import { storedBytes } from "./file-store-fixtures.ts";
+import { storedBytes, storedItemKeys } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { createAgentToken } from "./mcp-client.ts";
@@ -192,11 +194,15 @@ describe("an Article's inline images are stored when the declared type and the b
     }
   });
 
-  it("answers 404, with the body of an unknown key, for image bytes in the store that no stored media row of the Item names", async () => {
+  it("answers 404, with the body of an unknown key, for image bytes in the store that no stored media row of the Item names, and lists them in key order past empty Item folders", async () => {
     const { file_key: pngKey } = storedPng();
     const [name = ""] = pngKey.split("/").slice(-1);
     const orphans = [`items/${String(itemId)}/img-0-0-98.png`, `items/${String(otherId)}/${name}`];
     const unknown = `items/${String(itemId)}/img-0-0-99.png`;
+    const itemFolders = join(dirname(instance.databaseFile), "data", "files", "items");
+    const emptyFolders = [itemId, otherId].flatMap((id) =>
+      Array.from({ length: 150 }, (_, at) => join(itemFolders, `${String(id)}0000${String(at)}`)),
+    );
 
     try {
       await Promise.all(orphans.map((key) => instance.core.files.put(key, PNG)));
@@ -204,6 +210,23 @@ describe("an Article's inline images are stored when the declared type and the b
       const held = await Promise.all(orphans.map((key) => storedBytes(instance, key)));
 
       assert.deepEqual(held, [PNG, PNG]);
+
+      const listed = await storedItemKeys(instance);
+
+      assert.deepEqual(listed, listed.toSorted());
+      assert.ok(orphans.every((key) => listed.includes(key)));
+
+      for (const folder of emptyFolders) mkdirSync(folder);
+
+      assert.deepEqual(await storedItemKeys(instance), listed);
+      assert.deepEqual(await instance.core.files.list("items/", null, 2), {
+        keys: listed.slice(0, 2),
+        cursor: listed[1],
+      });
+      assert.deepEqual(await instance.core.files.list("items/", listed[0] ?? null, 1), {
+        keys: listed.slice(1, 2),
+        cursor: listed[1],
+      });
 
       const answers = await Promise.all(
         [...orphans, unknown].map((key) => instance.request(`/api/files/${key}`)),
@@ -227,6 +250,8 @@ describe("an Article's inline images are stored when the declared type and the b
       assert.equal(control.status, 200);
     } finally {
       await instance.core.files.delete(orphans);
+
+      for (const folder of emptyFolders) rmSync(folder, { recursive: true, force: true });
     }
   });
 

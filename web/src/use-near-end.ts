@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 
 const ROWS_BEFORE_END = 10;
 
@@ -14,6 +15,8 @@ export function useNearEnd(
   const onReached = useEffectEvent(reached);
 
   useEffect(() => {
+    if (!active) return NOTHING;
+
     const rows = list.current?.children;
     const last = items.length - 1;
 
@@ -27,9 +30,7 @@ export function useNearEnd(
       if (seen.some((each) => each.isIntersecting)) onReached();
     });
 
-    if (active) {
-      for (const row of watched) watcher.observe(row);
-    }
+    for (const row of watched) watcher.observe(row);
 
     return () => {
       watcher.disconnect();
