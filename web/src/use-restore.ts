@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
@@ -46,6 +46,22 @@ function useReconciling(observed: Observed | null) {
   return { reconciling, reconcile, settle };
 }
 
+function useLifetime(): Readonly<RefObject<AbortController | null>> {
+  const life = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const alive = new AbortController();
+
+    life.current = alive;
+
+    return () => {
+      alive.abort();
+    };
+  }, []);
+
+  return life;
+}
+
 function useStatusReads(refresh: () => Promise<StatusRead>, polling: boolean) {
   useEffect(() => {
     const load = async (): Promise<void> => {
@@ -84,9 +100,14 @@ function useStatus(accept: Accept) {
   const ticket = useTicket();
   const accepting = useLatest(accept);
   const view = observed?.view ?? null;
+  const life = useLifetime();
 
   const refresh = useCallback(async (): Promise<StatusRead> => {
-    const signal = ticket.take();
+    const owner = life.current;
+
+    if (owner === null || owner.signal.aborted) return SUPERSEDED;
+
+    const signal = AbortSignal.any([ticket.take(), owner.signal]);
 
     try {
       const next = await acceptedStatus(signal, accepting.current, (shown) => {
@@ -110,7 +131,7 @@ function useStatus(accept: Accept) {
 
       return { kind: "failed" };
     }
-  }, [ticket, accepting, reconcile]);
+  }, [life, ticket, accepting, reconcile]);
 
   useStatusReads(
     refresh,
