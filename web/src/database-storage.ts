@@ -14,46 +14,38 @@ const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINT
 
 const ENTERED = "threadsift.database";
 
+const SIGNED_OUT = "threadsift.signed-out";
+
 const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt: z.number() });
+
+const SessionDraftSchema = z.object({ signedOut: z.string().nullable(), text: z.string() });
 
 const WHOLE_ID = /^\d+$/u;
 
-const EDITOR_ID = /^[\da-f]{32}$/u;
-
-const EDITOR_BYTES = 16;
-
-interface EntryOwner {
-  readonly prefix: StoragePrefix;
-  readonly database: string | null;
-  readonly id: number;
-}
-
-function ownerOfKey(key: string): EntryOwner | undefined {
+function databaseOfKey(key: string): string | null | undefined {
   const prefix = PREFIXES.find((each) => key.startsWith(each));
 
   if (prefix === undefined) return undefined;
 
   const parts = key.slice(prefix.length).split(".");
-  const [first, second, editor] = parts;
-  const [database, id] = second === undefined ? [null, first] : [first, second];
+  const [database, id] = parts.length === 1 ? [null, parts[0]] : parts;
 
-  if (
-    parts.length > (prefix === NOTE_DRAFTS ? 3 : 2) ||
-    database === "" ||
-    id === undefined ||
-    !WHOLE_ID.test(id) ||
-    (editor !== undefined && !EDITOR_ID.test(editor))
-  ) {
+  if (parts.length > 2 || database === "" || id === undefined || !WHOLE_ID.test(id)) {
     return undefined;
   }
 
-  return { prefix, database: database ?? null, id: Number(id) };
+  return database ?? null;
+}
+
+function removeKeysWhere(storage: Readonly<Storage>, removes: (key: string) => boolean): void {
+  for (const key of Object.keys(storage)) {
+    if (removes(key)) storage.removeItem(key);
+  }
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  for (const key of Object.keys(localStorage)) {
-    if (removes(key)) localStorage.removeItem(key);
-  }
+  removeKeysWhere(localStorage, removes);
+  removeKeysWhere(sessionStorage, removes);
 }
 
 function enteredBefore(): z.infer<typeof EnteredSchema> | null {
@@ -76,9 +68,9 @@ export function enterDatabase(database: string, askedAt: number): void {
     );
 
     removeEntriesWhere((key) => {
-      const owner = ownerOfKey(key);
+      const owner = databaseOfKey(key);
 
-      return owner !== undefined && owner.database !== database;
+      return owner !== undefined && owner !== database;
     });
   });
 }
@@ -86,83 +78,72 @@ export function enterDatabase(database: string, askedAt: number): void {
 export function forgetLibraryEntries(): void {
   changeStorage(() => {
     localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
+    localStorage.setItem(SIGNED_OUT, crypto.getRandomValues(new Uint32Array(2)).join("-"));
     removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
   });
-}
-
-export const EditorIdSchema = z.string().regex(EDITOR_ID).brand<"EditorId">();
-
-export type EditorId = z.infer<typeof EditorIdSchema>;
-
-export function newEditorId(): EditorId {
-  return EditorIdSchema.parse(
-    Array.from(crypto.getRandomValues(new Uint8Array(EDITOR_BYTES)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join(""),
-  );
 }
 
 function keyOf(prefix: StoragePrefix, database: string, id: number): string {
   return `${prefix}${database}.${String(id)}`;
 }
 
-function editorKeyOf(database: string, id: number, editor: EditorId): string {
-  return `${keyOf(NOTE_DRAFTS, database, id)}.${editor}`;
+function store(storage: Readonly<Storage>, database: string, key: string, text: string): boolean {
+  return (
+    enteredBefore()?.database === database &&
+    changeStorage(() => {
+      storage.setItem(key, text);
+    })
+  );
 }
 
-function stored(key: string): string | null {
+function unstore(storage: Readonly<Storage>, key: string): boolean {
+  return changeStorage(() => {
+    storage.removeItem(key);
+  });
+}
+
+export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(keyOf(prefix, database, id));
   } catch {
     return null;
   }
 }
 
-function store(database: string, key: string, text: string): boolean {
-  return (
-    enteredBefore()?.database === database &&
-    changeStorage(() => {
-      localStorage.setItem(key, text);
-    })
-  );
-}
-
-function unstore(key: string): boolean {
-  return changeStorage(() => {
-    localStorage.removeItem(key);
-  });
-}
-
-export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
-  return stored(keyOf(prefix, database, id));
-}
-
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
-  return store(database, keyOf(prefix, database, id), text);
+  return store(localStorage, database, keyOf(prefix, database, id), text);
 }
 
 export function removeEntry(prefix: StoragePrefix, database: string, id: number): boolean {
-  return unstore(keyOf(prefix, database, id));
+  return unstore(localStorage, keyOf(prefix, database, id));
 }
 
-export function readEditorDraft(database: string, id: number, editor: EditorId): string | null {
-  return stored(editorKeyOf(database, id, editor));
+function signedOutMark(): string | null {
+  try {
+    return localStorage.getItem(SIGNED_OUT);
+  } catch {
+    return null;
+  }
 }
 
-export function writeEditorDraft(database: string, id: number, editor: EditorId, text: string) {
-  return store(database, editorKeyOf(database, id, editor), text);
+export function readTabDraft(database: string, id: number): string | null {
+  try {
+    const kept = SessionDraftSchema.parse(
+      JSON.parse(sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) ?? "null"),
+    );
+
+    return kept.signedOut === signedOutMark() ? kept.text : null;
+  } catch {
+    return null;
+  }
 }
 
-export function removeEditorDraft(database: string, id: number, editor: EditorId): boolean {
-  return unstore(editorKeyOf(database, id, editor));
+export function writeTabDraft(database: string, id: number, text: string): boolean {
+  const kept = JSON.stringify({ signedOut: signedOutMark(), text });
+
+  return store(sessionStorage, database, keyOf(NOTE_DRAFTS, database, id), kept);
 }
 
-export function removeEntriesOf(prefix: StoragePrefix, database: string, id: number): void {
-  changeStorage(() => {
-    removeEntriesWhere((key) => {
-      const owner = ownerOfKey(key);
-
-      return owner?.prefix === prefix && owner.database === database && owner.id === id;
-    });
-  });
+export function removeTabDraft(database: string, id: number): boolean {
+  return unstore(sessionStorage, keyOf(NOTE_DRAFTS, database, id));
 }

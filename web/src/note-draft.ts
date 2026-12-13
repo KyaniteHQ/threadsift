@@ -3,14 +3,12 @@ import { z } from "zod";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import {
   NOTE_DRAFTS,
-  readEditorDraft,
   readEntry,
-  removeEditorDraft,
-  removeEntriesOf,
+  readTabDraft,
   removeEntry,
-  writeEditorDraft,
+  removeTabDraft,
+  writeTabDraft,
 } from "./database-storage.ts";
-import { editorOfDocument } from "./note-editor.ts";
 
 const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 
@@ -29,7 +27,7 @@ function parsed(stored: string | null): NoteDraft | null {
 }
 
 export function draftOf(database: string, itemId: number): NoteDraft | null {
-  const own = parsed(readEditorDraft(database, itemId, editorOfDocument()));
+  const own = parsed(readTabDraft(database, itemId));
 
   if (own !== null) return own;
 
@@ -43,8 +41,8 @@ export function draftOf(database: string, itemId: number): NoteDraft | null {
 export function keepDraft(database: string, itemId: number, draft: Readonly<NoteDraft> | null) {
   const kept =
     draft === null
-      ? removeEditorDraft(database, itemId, editorOfDocument())
-      : writeEditorDraft(database, itemId, editorOfDocument(), JSON.stringify(draft));
+      ? removeTabDraft(database, itemId)
+      : writeTabDraft(database, itemId, JSON.stringify(draft));
 
   if (kept && recoveredFromOldKey.delete(slotOf(database, itemId))) {
     removeEntry(NOTE_DRAFTS, database, itemId);
@@ -52,5 +50,6 @@ export function keepDraft(database: string, itemId: number, draft: Readonly<Note
 }
 
 export function forgetDrafts(database: string, itemId: number): void {
-  removeEntriesOf(NOTE_DRAFTS, database, itemId);
+  removeTabDraft(database, itemId);
+  removeEntry(NOTE_DRAFTS, database, itemId);
 }
