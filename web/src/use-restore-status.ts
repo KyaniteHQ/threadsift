@@ -60,26 +60,52 @@ function useRecovery() {
   const observe = useCallback((view: RestoreStatus) => {
     setRecovery((current) => (current === null || stillIssuedFrom(view, current) ? current : null));
   }, []);
+  const end = useCallback((ended: Recovery) => {
+    setRecovery((current) => (current === ended ? null : current));
+  }, []);
+
+  return { recovery, recover, observe, end };
+}
+
+type Recovering = ReturnType<typeof useRecovery>;
+
+function useFinalRead({ recovery, end }: Readonly<Recovering>, refresh: () => Promise<StatusRead>) {
+  const reading = useLatest(refresh);
 
   useEffect(() => {
     if (recovery === null) return NOTHING;
 
+    const leaving = new AbortController();
+    const finalRead = async (): Promise<void> => {
+      leaving.abort();
+      await reading.current();
+      end(recovery);
+    };
+    const whenShown = (): void => {
+      if (!document.hidden) void finalRead();
+    };
     const timer = window.setTimeout(() => {
-      setRecovery((current) => (current === recovery ? null : current));
+      if (!document.hidden) {
+        void finalRead();
+
+        return;
+      }
+
+      document.addEventListener("visibilitychange", whenShown, { signal: leaving.signal });
     }, DATABASE_WRITE_DEADLINE_MS);
 
     return () => {
       window.clearTimeout(timer);
+      leaving.abort();
     };
-  }, [recovery]);
-
-  return { recovering: recovery !== null, recover, observe };
+  }, [recovery, end, reading]);
 }
 
 function useStatusReads(
   refresh: () => Promise<StatusRead>,
   view: RestoreStatus | null,
-  waiting: boolean,
+  reconciling: boolean,
+  recovering: Readonly<Recovering>,
 ) {
   useEffect(() => {
     const load = async (): Promise<void> => {
@@ -89,7 +115,11 @@ function useStatusReads(
     void load();
   }, [refresh]);
 
-  usePolling(view?.state === "running" || view?.state === "cancelling" || waiting, refresh);
+  useFinalRead(recovering, refresh);
+
+  const running = view?.state === "running" || view?.state === "cancelling";
+
+  usePolling(running || reconciling || recovering.recovery !== null, refresh);
 }
 
 async function acceptedStatus(
@@ -114,7 +144,8 @@ export function useStatus(accept: Accept) {
   const [observed, setObserved] = useState<Observed | null>(null);
   const reconciliation = useReconciling(observed);
   const { reconcile } = reconciliation;
-  const { recovering, recover, observe } = useRecovery();
+  const recovering = useRecovery();
+  const { observe } = recovering;
   const [loadFailed, setLoadFailed] = useState(false);
   const ticket = useTicket();
   const accepting = useLatest(accept);
@@ -148,14 +179,14 @@ export function useStatus(accept: Accept) {
     }
   }, [ticket, accepting, reconcile, observe]);
 
-  useStatusReads(refresh, view, reconciliation.reconciling !== null || recovering);
+  useStatusReads(refresh, view, reconciliation.reconciling !== null, recovering);
 
   return {
     observed,
     view,
     loadFailed: view === null && loadFailed,
     refresh,
-    recover,
+    recover: recovering.recover,
     ...reconciliation,
   };
 }

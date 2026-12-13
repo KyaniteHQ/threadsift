@@ -123,7 +123,7 @@ async function startedFrom(
 ): Promise<Outcome | null> {
   const started = await startRestore(id);
 
-  if (started.kind !== "refused") reconcile(id);
+  if (started.kind === "started") reconcile(id);
 
   if (started.kind === "lost") recover(id, "uploading");
 

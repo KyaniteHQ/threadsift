@@ -98,8 +98,8 @@ function useEnding(
       follow(id);
       void run(action, async () => {
         const sent = await request(id);
-        reconcile(id);
         if (sent.kind === "lost") recover(id, current.state);
+        else reconcile(id);
         const next = await refresh();
 
         if (sent.kind === "lost") return { kind: "error", text: FAILED[action] };
