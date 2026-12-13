@@ -52,6 +52,10 @@ function fragmentsOf(specs: Specs): Fragments {
   };
 }
 
+function topicFree(now: number): SQL {
+  return sql`not exists (select 1 from ${jobs} as topic_holder where topic_holder.topic_id = ${jobs.topicId} and topic_holder.state = 'running' and topic_holder.claim_expires >= ${now})`;
+}
+
 function isDue(specs: Specs, db: Database, now: number) {
   return and(
     or(inArray(jobs.kind, UNOWNED_JOB_KINDS), holdsNoRestore(db)),
@@ -59,6 +63,7 @@ function isDue(specs: Specs, db: Database, now: number) {
       and(jobIs("queued"), lte(jobs.nextAttemptAt, now)),
       and(jobIs("running"), lt(jobs.claimExpires, now)),
     ),
+    topicFree(now),
     or(
       ...JOB_KINDS.map((kind) =>
         and(

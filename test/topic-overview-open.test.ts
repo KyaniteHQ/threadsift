@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { listening } from "./loopback-server.ts";
 import { failureOf, overviewJobs, queueOverview, storePage } from "./overview-gap-fixtures.ts";
 
 describe("a published Digest opens the Topic overview run when a Provider is saved", () => {
@@ -205,5 +207,51 @@ describe("Try again while a run is open for another Item of the Topic", () => {
     assert.deepEqual(overviewJobs(instance), jobs);
     assert.equal(jobs.length, 1);
     assert.equal(failureOf(instance, TOPIC), null);
+  });
+});
+
+describe("two Items of one Topic that publish together with an HTTP Provider saved", () => {
+  it("sends the Provider one Topic overview request at a time", async () => {
+    const instance = await Instance.start({ secretKey: SECRET_KEY });
+    let open = 0;
+    let peak = 0;
+    let answered = 0;
+
+    const provider = await listening(async (request) => {
+      if (!(await request.text()).includes("Revise the overview of one Topic")) {
+        return new Response("{}", { status: 500 });
+      }
+
+      open += 1;
+      peak = Math.max(peak, open);
+      await delay(1500);
+      open -= 1;
+      answered += 1;
+
+      return new Response("{}", { status: 500 });
+    });
+
+    try {
+      await instance.setUp();
+      const saved = await instance.send("PUT", "/api/settings/ai", {
+        provider: "openai-compatible",
+        baseUrl: `${provider.url}/v1`,
+        model: "offline",
+        key: "not-used",
+      });
+      assert.equal(saved.status, 200);
+
+      await Promise.all([saveAndPublish(instance, "one"), saveAndPublish(instance, "two")]);
+      await until(
+        "the Provider has answered two overview requests",
+        () => answered,
+        (count): count is number => count >= 2,
+      );
+
+      assert.equal(peak, 1);
+    } finally {
+      await instance.close();
+      await provider.stop();
+    }
   });
 });
