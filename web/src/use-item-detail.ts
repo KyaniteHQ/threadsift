@@ -119,9 +119,12 @@ function useListDrop(id: number, listed: boolean | null, reread: () => void): vo
   useEffect(() => {
     const was = seen.current;
 
-    seen.current = { id, listed };
-
-    if (was.id === id && was.listed === true && listed === false) reread();
+    if (was.id !== id) {
+      seen.current = { id, listed };
+    } else if (listed !== null) {
+      seen.current = { id, listed };
+      if (was.listed === true && !listed) reread();
+    }
   }, [id, listed, reread]);
 }
 
