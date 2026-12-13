@@ -53,7 +53,7 @@ export const AiRefusedSchema = z.object({
   undispatched: z.literal(true).optional(),
 });
 
-export type AiRefused = z.infer<typeof AiRefusedSchema>;
+export type AiRefused = z.infer<typeof AiRefusedSchema> & { readonly retryAt?: number };
 
 export function refusedAi<Reason extends AiRefusal>(
   reason: Reason,

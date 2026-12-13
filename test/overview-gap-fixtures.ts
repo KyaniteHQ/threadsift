@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import type { OverviewGapProposal, ProposalPage } from "../src/core/contract/proposal-contract.ts";
+import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder, pasteInOrder } from "./library-fixtures.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
@@ -140,6 +141,16 @@ export const overviewJobs = (instance: Instance) =>
   instance.database.rows(
     z.object({ id: z.number(), item_id: z.number(), state: z.string() }),
     "select id, item_id, state from jobs where kind = 'topic_overview' order by id",
+  );
+
+export const RETRY_AFTER_SECONDS = 3600;
+
+export const RETRY_AFTER_MS = RETRY_AFTER_SECONDS * SECOND_MS;
+
+export const waitingOverviews = (instance: Instance) =>
+  instance.database.rows(
+    z.object({ attempts: z.number(), next_attempt_at: z.number() }),
+    "select attempts, next_attempt_at from jobs where kind = 'topic_overview' and state = 'queued' order by id",
   );
 
 export const failureOf = (instance: Instance, topic: string): string | null | undefined =>

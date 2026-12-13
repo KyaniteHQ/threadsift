@@ -8,7 +8,15 @@ import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
-import { failureOf, overviewJobs, queueOverview, storePage } from "./overview-gap-fixtures.ts";
+import {
+  failureOf,
+  overviewJobs,
+  queueOverview,
+  storePage,
+  RETRY_AFTER_MS,
+  RETRY_AFTER_SECONDS,
+  waitingOverviews,
+} from "./overview-gap-fixtures.ts";
 
 describe("a published Digest opens the Topic overview run when a Provider is saved", () => {
   let instance: Instance;
@@ -211,11 +219,11 @@ describe("Try again while a run is open for another Item of the Topic", () => {
 });
 
 describe("two Items of one Topic that publish together with an HTTP Provider saved", () => {
-  it("sends the Provider one Topic overview request at a time", async () => {
+  it("sends the Provider one Topic overview request at a time and waits as its Retry-After asks without spending an attempt", async () => {
     const instance = await Instance.start({ secretKey: SECRET_KEY });
     let open = 0;
     let peak = 0;
-    let answered = 0;
+    const answers: Array<number> = [];
 
     const provider = await listening(async (request) => {
       if (!(await request.text()).includes("Revise the overview of one Topic")) {
@@ -226,9 +234,12 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
       peak = Math.max(peak, open);
       await delay(1500);
       open -= 1;
-      answered += 1;
+      answers.push(Date.now());
 
-      return new Response("{}", { status: 500 });
+      return new Response("{}", {
+        status: 429,
+        headers: { "retry-after": String(RETRY_AFTER_SECONDS) },
+      });
     });
 
     try {
@@ -242,13 +253,28 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
       assert.equal(saved.status, 200);
 
       await Promise.all([saveAndPublish(instance, "one"), saveAndPublish(instance, "two")]);
-      await until(
-        "the Provider has answered two overview requests",
-        () => answered,
-        (count): count is number => count >= 2,
+      const waiting = await until(
+        "both overview jobs wait after the Provider answered them",
+        () => waitingOverviews(instance),
+        (rows) =>
+          answers.length >= 2 &&
+          rows.length === 2 &&
+          rows.every(({ next_attempt_at }) => next_attempt_at >= Math.min(...answers)),
       );
 
       assert.equal(peak, 1);
+      assert.deepEqual(
+        waiting.map(({ attempts }) => attempts),
+        [0, 0],
+      );
+      assert.ok(
+        waiting.every(
+          ({ next_attempt_at }) =>
+            next_attempt_at >= Math.min(...answers) + RETRY_AFTER_MS &&
+            next_attempt_at <= Date.now() + RETRY_AFTER_MS,
+        ),
+        JSON.stringify({ answers, waiting }),
+      );
     } finally {
       await instance.close();
       await provider.stop();

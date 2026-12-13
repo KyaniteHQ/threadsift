@@ -18,6 +18,7 @@ import { apiRefusal, refusedAi, rejectsKeyWith400 } from "../../../core/contract
 import type { AiExecution, HttpAiConnection } from "../../../core/contract/ai-contract.ts";
 import { AiRedirected } from "../../../core/contract/ai-url.ts";
 import type { RunnerTask } from "../../../core/kernel/ai-runtime.ts";
+import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { aiTransport } from "./ai-transport.ts";
 
 const AI_CALL_OPTIONS = {
@@ -152,7 +153,10 @@ function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiC
   }
 
   if (APICallError.isInstance(cause) && cause.statusCode !== undefined && cause.statusCode >= 400) {
-    return apiRefusal(cause.statusCode);
+    return {
+      ...apiRefusal(cause.statusCode),
+      ...retryAfterOf(cause.responseHeaders?.["retry-after"]),
+    };
   }
 
   if (NoObjectGeneratedError.isInstance(cause)) {
@@ -167,6 +171,13 @@ function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiC
   }
 
   return APICallError.isInstance(cause) ? apiRefusal(cause.statusCode) : refusedAi("unreachable");
+}
+
+function retryAfterOf(header: string | undefined) {
+  const now = Date.now();
+  const wait = retryAfterMs(header ?? null, now);
+
+  return wait === null ? {} : { retryAt: now + wait };
 }
 
 function unusableFinish(finishReason: FinishReason | undefined) {
