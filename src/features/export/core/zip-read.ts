@@ -4,7 +4,12 @@ import { readExactly } from "../../../core/kernel/capped.ts";
 import { crc32 } from "./crc32.ts";
 import { LOCAL_HEADER_BYTES, LOCAL_SIGNATURE } from "./zip.ts";
 
-export type ZipFault = "malformed" | "unsupported-method" | "bad-name" | "bad-checksum";
+export type ZipFault =
+  | "malformed"
+  | "too-many-entries"
+  | "unsupported-method"
+  | "bad-name"
+  | "bad-checksum";
 
 export class ZipRefused extends ClassifiedError<ZipFault> {
   get fault(): ZipFault {

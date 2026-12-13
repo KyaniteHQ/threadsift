@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { joinedBytes } from "../src/core/contract/encoding.ts";
-import { RESTORE_DIRECTORY_LIMITS } from "../src/core/contract/restore-contract.ts";
+import { restoreDirectoryLimits } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
 import { entryBytes } from "../src/features/export/core/zip-read.ts";
 import type { ZipSource } from "../src/features/export/core/zip-read.ts";
 import { endOfArchive, packFiles } from "../src/features/export/core/zip.ts";
 import { listedByPython } from "./python-zip.ts";
 import { ZIP_DOS, TEXT, directoryOf, entriesOf, sourceOf, zipOfFiles } from "./zip-fixtures.ts";
+
+const LIMITS = restoreDirectoryLimits("container");
 
 const FAR_OFFSET = 2 ** 32 + 100;
 
@@ -79,7 +81,7 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
       },
     };
 
-    const directory = await readDirectory(source, RESTORE_DIRECTORY_LIMITS);
+    const directory = await readDirectory(source, LIMITS);
     const [entry] = directory.entries;
 
     assert.ok(entry !== undefined);
@@ -106,14 +108,14 @@ describe("the zip reader lists a multibyte entry name and refuses input it canno
 });
 
 describe("the zip reader refuses a directory larger than the limit it is given", () => {
-  it("answers malformed when a directory exceeds the byte or entry limit or its end record undercounts", async () => {
+  it("answers malformed when a directory exceeds the byte limit or its end record undercounts, and too-many-entries above the entry limit", async () => {
     const source = sourceOf(zipOfFiles([fileOf("root/a.txt")]));
 
-    await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, bytes: 10 }), {
+    await assert.rejects(readDirectory(source, { ...LIMITS, bytes: 10 }), {
       fault: "malformed",
     });
-    await assert.rejects(readDirectory(source, { ...RESTORE_DIRECTORY_LIMITS, entries: 0 }), {
-      fault: "malformed",
+    await assert.rejects(readDirectory(source, { ...LIMITS, entries: 0 }), {
+      fault: "too-many-entries",
     });
 
     const packed = packFiles(
@@ -145,7 +147,7 @@ describe("the zip reader refuses a directory larger than the limit it is given",
       },
     };
 
-    await assert.rejects(readDirectory(chunked, RESTORE_DIRECTORY_LIMITS), { fault: "malformed" });
+    await assert.rejects(readDirectory(chunked, LIMITS), { fault: "malformed" });
     assert.equal(directoryChunks, 2);
   });
 });

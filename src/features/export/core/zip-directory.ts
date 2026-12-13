@@ -266,10 +266,10 @@ function limited(entries: ReadonlyArray<Recorded>, directoryOffset: number): Arr
   });
 }
 
-export async function readDirectory(
+export async function checkedPlacement(
   source: Readonly<ZipSource>,
   limits: Readonly<DirectoryLimits>,
-): Promise<ZipDirectory> {
+): Promise<Placement> {
   const placement = await placementOf(source);
 
   if (placement.size > limits.bytes || placement.offset + placement.size > source.size) {
@@ -277,9 +277,17 @@ export async function readDirectory(
   }
 
   if (placement.count > limits.entries) {
-    throw new ZipRefused("malformed", "The central directory lists too many entries");
+    throw new ZipRefused("too-many-entries", "The central directory lists too many entries");
   }
 
+  return placement;
+}
+
+export async function readDirectory(
+  source: Readonly<ZipSource>,
+  limits: Readonly<DirectoryLimits>,
+): Promise<ZipDirectory> {
+  const placement = await checkedPlacement(source, limits);
   const recorded = await recordsOf(source, placement);
 
   if (new Set(recorded.map(({ name }) => name)).size !== recorded.length) {

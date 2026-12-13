@@ -14,6 +14,7 @@ import {
   restoredDone,
   restoreStatus,
   settledRestore,
+  startedOnCloudflare,
   uploadedRestore,
 } from "./restore-fixtures.ts";
 
@@ -86,13 +87,43 @@ describe("an upload that is not whole or not allowed is refused before the check
     await cancelled(id);
   });
 
-  it("refuses a start while a part is missing with 400 incomplete-upload", async () => {
+  it("refuses a start while a part is missing with 400 incomplete-upload, and on Cloudflare a zip above its entry limit with too-many-entries before the start batch ends a running Export", async () => {
     const id = await created();
     const started = await target.send("POST", `/api/restore/${String(id)}/start`);
 
     assert.equal(started.status, 400);
     assert.equal(codeOf(started.body), "incomplete-upload");
     await cancelled(id);
+
+    const { id: exportId } = await readyExport(target);
+
+    target.database.exec(
+      "update exports set state = 'running', finished_at = null where id = ?",
+      exportId,
+    );
+    const large = await startedOnCloudflare(target);
+    const exports = target.database.rows(
+      z.object({ state: z.string() }),
+      "select state from exports where id = ?",
+      exportId,
+    );
+
+    assert.deepEqual(
+      [large.started, exports],
+      [{ kind: "too-many-entries" }, [{ state: "running" }]],
+    );
+    assert.deepEqual(await restoreStatus(target), {
+      state: "failed",
+      libraryEmpty: true,
+      id: large.id,
+      failure: "too-many-entries",
+      holdsLibrary: false,
+      resumable: false,
+      cancelFailed: false,
+    });
+    assert.equal(target.database.rowCount("jobs", "kind = 'restore'"), 0);
+    assert.deepEqual(await listedKeys(target.core.files, `restores/${String(large.id)}/`), []);
+    await cancelled(large.id);
   });
 
   it("refuses a second upload with 409 restore-open while one is open", async () => {

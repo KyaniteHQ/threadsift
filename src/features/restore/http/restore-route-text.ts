@@ -89,6 +89,11 @@ export const PARTS_MISSING = {
   code: "incomplete-upload" as const,
 };
 
+export const TOO_MANY_ENTRIES = {
+  error: "The zip lists more entries than this install target restores",
+  code: "too-many-entries" as const,
+};
+
 export const PARTS_GONE = {
   error: "Some parts of the upload are gone",
   code: "incomplete-upload" as const,

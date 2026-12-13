@@ -1,9 +1,36 @@
+import { and, eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { deletedUndigestedTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { report } from "../../../core/kernel/failure-log.ts";
+import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { endedExport } from "../../export/core/export-job.ts";
+import { removeParts } from "./restore-parts.ts";
+import { listsTooManyEntries, partSource } from "./restore-source.ts";
 
 export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
   return [deletedUndigestedTasks(db, starting), endedExport(db, starting, "cancelled")] as const;
+}
+
+export async function endedOverEntryLimit(
+  { db, files, config }: Pick<JobPorts, "db" | "files" | "config">,
+  run: Readonly<RestoreRow>,
+): Promise<boolean> {
+  if (!(await listsTooManyEntries(partSource(files, run), config.installTarget))) return false;
+
+  const ended = await db
+    .update(restoreRuns)
+    .set({ state: "failed", failure: "too-many-entries", updatedAt: Date.now() })
+    .where(and(eq(restoreRuns.id, run.id), eq(restoreRuns.state, "uploading")))
+    .returning({ id: restoreRuns.id });
+
+  if (ended.length === 0) return false;
+
+  report("restore-start-refused", { restoreId: run.id, failure: "too-many-entries" });
+  await removeParts(files, run.id);
+
+  return true;
 }

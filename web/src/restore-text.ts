@@ -103,6 +103,8 @@ const REFUSAL_TEXT = {
   "incomplete-upload":
     "Not every part of the zip arrived. Nothing was restored. Choose the same zip to upload it again.",
   "not-a-zip": "That file isn’t an export zip. Nothing was restored.",
+  "too-many-entries":
+    "The export zip is valid but holds more files than this instance can restore. The upload was deleted, so nothing was restored.",
   "unsupported-compression":
     "The zip is compressed, but export zips are uncompressed. Nothing was restored. Choose the export zip as downloaded.",
   "bad-entry-name": "A file name inside the zip isn’t allowed. Nothing was restored.",
@@ -145,6 +147,7 @@ function heldRefusalLabel(failure: RestoreRefusal): string {
       return OTHER_RELEASE_HELD;
     case "incomplete-upload":
     case "not-a-zip":
+    case "too-many-entries":
     case "unsupported-compression":
     case "bad-entry-name":
     case "no-manifest":

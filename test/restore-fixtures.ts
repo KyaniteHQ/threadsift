@@ -1,16 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 
@@ -20,13 +9,17 @@ import {
   RestoreStatusSchema,
   StartedRestoreSchema,
   entering,
+  restoreDirectoryLimits,
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
+import { startRestore } from "../src/features/restore/core/restore-start.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
-import { nextSweep } from "./weekly-claim-fixtures.ts";
+import { zipOfFiles } from "./zip-fixtures.ts";
+
+export { folderMirror } from "./library-fixtures.ts";
 
 const ProgressSchema = z.object({
   state: z.string(),
@@ -89,6 +82,24 @@ export async function uploadedRestore(instance: Instance, bytes: Uint8Array): Pr
   assert.equal((await putPart(instance, id, bytes)).status, 204);
 
   return id;
+}
+
+export async function startedOnCloudflare(instance: Instance) {
+  const empty = new Uint8Array(0);
+  const zip = zipOfFiles(
+    Array.from({ length: restoreDirectoryLimits("cloudflare").entries + 1 }, (_, at) => ({
+      name: `threadsift-export/items/${String(at)}/post-1-1.md`,
+      bytes: empty,
+    })),
+  );
+  const id = await uploadedRestore(instance, zip);
+  const { core } = instance;
+  const started = await startRestore(
+    { ...core, config: { ...core.config, installTarget: "cloudflare" } },
+    id,
+  );
+
+  return { id, started };
 }
 
 export async function startedRestore(instance: Instance, bytes: Uint8Array): Promise<number> {
@@ -249,39 +260,4 @@ export async function restoreLibrary({
 }: Readonly<{ from: Instance; into: Instance }>): Promise<void> {
   await startedRestore(into, await exportedZip(from));
   await restoredDone(into);
-}
-
-export async function folderMirror(instance: Instance) {
-  using cleanup = new DisposableStack();
-  const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-")));
-  const saved = await instance.send("PUT", "/api/settings/obsidian", {
-    mode: "folder",
-    folder: folder.path,
-  });
-
-  assert.equal(saved.status, 200, saved.body);
-
-  const topics = join(folder.path, "Threadsift", "topics");
-  const topicPages = async () => {
-    await nextSweep(instance);
-
-    return existsSync(topics)
-      ? readdirSync(topics)
-          .map((name) => readFileSync(join(topics, name), "utf8"))
-          .join("\n")
-      : "";
-  };
-  const held = cleanup.move();
-
-  return {
-    topicPagesListing: (title: string, listed: boolean) =>
-      until(
-        `the Topic pages ${listed ? "list" : "leave out"} ${title}`,
-        topicPages,
-        (pages) => pages !== "" && pages.includes(title) === listed,
-      ),
-    [Symbol.dispose]: () => {
-      held.dispose();
-    },
-  };
 }

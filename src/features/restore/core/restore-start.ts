@@ -8,7 +8,7 @@ import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { resumable } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { fenceVault, vaultIdleAt } from "../../vault/core/vault-state.ts";
-import { clearedAtStart } from "./restore-start-clearing.ts";
+import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";
 import {
   EMPTY_LIBRARY,
   KEPT_FOR_RESUME,
@@ -26,7 +26,8 @@ type StartedRestore =
   | { readonly kind: "not-uploading" }
   | { readonly kind: "library-not-empty" }
   | { readonly kind: "vault-busy" }
-  | { readonly kind: "incomplete-upload" };
+  | { readonly kind: "incomplete-upload" }
+  | { readonly kind: "too-many-entries" };
 
 type ResumedRestore =
   | { readonly kind: "resumed" }
@@ -88,6 +89,8 @@ export async function startRestore(ports: JobPorts, id: number): Promise<Started
   if (!(await holdsEveryPart(ports.files, run))) {
     return refusedWhileUploading(db, id, { kind: "incomplete-upload" });
   }
+
+  if (await endedOverEntryLimit(ports, run)) return { kind: "too-many-entries" };
 
   const [[current], jobs] = await opened(db, id);
 

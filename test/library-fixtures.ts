@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync, mkdtempDisposableSync, readFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
@@ -6,6 +9,7 @@ import { z } from "zod";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
+import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 export const SETTLE_DEADLINE_MS = 20_000;
 
@@ -219,4 +223,39 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
   }
 
   return item.id;
+}
+
+export async function folderMirror(instance: Instance) {
+  using cleanup = new DisposableStack();
+  const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-")));
+  const saved = await instance.send("PUT", "/api/settings/obsidian", {
+    mode: "folder",
+    folder: folder.path,
+  });
+
+  assert.equal(saved.status, 200, saved.body);
+
+  const topics = join(folder.path, "Threadsift", "topics");
+  const topicPages = async () => {
+    await nextSweep(instance);
+
+    return existsSync(topics)
+      ? readdirSync(topics)
+          .map((name) => readFileSync(join(topics, name), "utf8"))
+          .join("\n")
+      : "";
+  };
+  const held = cleanup.move();
+
+  return {
+    topicPagesListing: (title: string, listed: boolean) =>
+      until(
+        `the Topic pages ${listed ? "list" : "leave out"} ${title}`,
+        topicPages,
+        (pages) => pages !== "" && pages.includes(title) === listed,
+      ),
+    [Symbol.dispose]: () => {
+      held.dispose();
+    },
+  };
 }
