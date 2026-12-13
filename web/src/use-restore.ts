@@ -3,125 +3,17 @@ import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { useLibraryDatabase } from "./database-context.ts";
-import type { Publish } from "./database-context.ts";
 import { whenLater } from "./database-storage.ts";
-import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
+import { cancelRestore, resumeRestore } from "./restore-api.ts";
 import type { ControlAnswer } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadZip } from "./restore-upload.ts";
 import type { Progress, StatusRead } from "./restore-upload.ts";
 import { useLatest } from "./use-latest.ts";
-import { usePolling } from "./use-polling.ts";
+import { useStatus } from "./use-restore-status.ts";
+import type { Accept, IssuedFrom, Observed, Reconciling } from "./use-restore-status.ts";
 import { outcomeOf, runningAction, useActionFlow } from "./use-settings-action.ts";
 import type { RunAction } from "./use-settings-action.ts";
-import { useTicket } from "./use-ticket.ts";
-
-const SUPERSEDED: StatusRead = { kind: "superseded" };
-
-interface Observed {
-  readonly view: RestoreStatus;
-}
-
-interface Reconciling {
-  readonly id: number | null;
-  readonly after: Observed | null;
-}
-
-type Accept = (
-  view: RestoreStatus,
-  startedAt: number,
-  arrivedAt: number,
-  publish: Publish,
-) => Promise<boolean>;
-
-function useReconciling(observed: Observed | null) {
-  const [reconciling, settle] = useState<Reconciling | null>(null);
-  const seen = useLatest(observed);
-  const reconcile = useCallback(
-    (id: number | null) => {
-      settle({ id, after: seen.current });
-    },
-    [seen],
-  );
-
-  return { reconciling, reconcile, settle };
-}
-
-function useStatusReads(refresh: () => Promise<StatusRead>, polling: boolean) {
-  useEffect(() => {
-    const load = async (): Promise<void> => {
-      await refresh();
-    };
-
-    void load();
-  }, [refresh]);
-
-  usePolling(polling, refresh);
-}
-
-async function acceptedStatus(
-  signal: AbortSignal,
-  accept: Accept,
-  show: (view: RestoreStatus) => void,
-): Promise<RestoreStatus | null> {
-  const startedAt = Date.now();
-  const next = await fetchRestoreStatus(signal);
-  const publish: Publish = (switching) => {
-    if (signal.aborted || !switching()) return false;
-
-    show(next);
-
-    return true;
-  };
-
-  return !signal.aborted && (await accept(next, startedAt, Date.now(), publish)) ? next : null;
-}
-
-function useStatus(accept: Accept) {
-  const [observed, setObserved] = useState<Observed | null>(null);
-  const reconciliation = useReconciling(observed);
-  const { reconcile } = reconciliation;
-  const [loadFailed, setLoadFailed] = useState(false);
-  const ticket = useTicket();
-  const accepting = useLatest(accept);
-  const view = observed?.view ?? null;
-
-  const refresh = useCallback(async (): Promise<StatusRead> => {
-    const signal = ticket.take();
-
-    try {
-      const next = await acceptedStatus(signal, accepting.current, (shown) => {
-        setObserved({ view: shown });
-        setLoadFailed(false);
-      });
-
-      if (signal.aborted) return SUPERSEDED;
-
-      if (next === null) {
-        reconcile(null);
-
-        return SUPERSEDED;
-      }
-
-      return { kind: "read", view: next };
-    } catch {
-      if (signal.aborted) return SUPERSEDED;
-
-      setLoadFailed(true);
-
-      return { kind: "failed" };
-    }
-  }, [ticket, accepting, reconcile]);
-
-  useStatusReads(
-    refresh,
-    view?.state === "running" ||
-      view?.state === "cancelling" ||
-      reconciliation.reconciling !== null,
-  );
-
-  return { observed, view, loadFailed: view === null && loadFailed, refresh, ...reconciliation };
-}
 
 function useAccept(followed: number | null): Accept {
   const { name, adopt, recheck } = useLibraryDatabase();
@@ -193,6 +85,7 @@ function useEnding(
   run: RunAction<Action>,
   follow: (id: number) => void,
   reconcile: (id: number) => void,
+  recover: (id: number, from: IssuedFrom) => void,
 ) {
   const end = useCallback(
     (action: "cancel" | "resume", request: (id: number) => Promise<ControlAnswer>) => {
@@ -206,6 +99,7 @@ function useEnding(
       void run(action, async () => {
         const sent = await request(id);
         reconcile(id);
+        if (sent.kind === "lost") recover(id, current.state);
         const next = await refresh();
 
         if (sent.kind === "lost") return { kind: "error", text: FAILED[action] };
@@ -213,7 +107,7 @@ function useEnding(
         return next.kind === "failed" ? { kind: "error", text: RESTORE_TEXT.loadFailed } : null;
       });
     },
-    [latest, refresh, run, follow, reconcile],
+    [latest, refresh, run, follow, reconcile, recover],
   );
 
   const cancel = useCallback(() => {
@@ -232,11 +126,12 @@ export type RestoreRead = () => Promise<StatusRead>;
 export function useRestore() {
   const [followed, follow] = useState<number | null>(null);
   const accept = useAccept(followed);
-  const { observed, view, loadFailed, refresh, reconciling, reconcile, settle } = useStatus(accept);
+  const { observed, view, loadFailed, refresh, recover, reconciling, reconcile, settle } =
+    useStatus(accept);
   const [progress, setProgress] = useState<Progress | null>(null);
   const { flow, run } = useActionFlow<Action>(FAILED);
   const latest = useLatest(view);
-  const { cancel, resume } = useEnding(latest, refresh, run, follow, reconcile);
+  const { cancel, resume } = useEnding(latest, refresh, run, follow, reconcile, recover);
   const database = useRestoredLibrary(observed, followed);
 
   useReconciled(observed, reconciling, database, settle);
@@ -250,6 +145,7 @@ export function useRestore() {
             refresh,
             follow,
             reconcile,
+            recover,
           });
         } finally {
           setProgress(null);
@@ -258,7 +154,7 @@ export function useRestore() {
 
       void run("choose", upload);
     },
-    [database, latest, refresh, run, reconcile],
+    [database, latest, refresh, run, reconcile, recover],
   );
 
   return {
