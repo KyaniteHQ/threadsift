@@ -16,7 +16,7 @@ import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
-import { restoreLibrary, restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { folderMirror, restoreLibrary, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
   entriesOf,
   itemNotesOf,
@@ -240,6 +240,8 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     assert.ok(done.queuedDigests >= 1, JSON.stringify(done));
     assert.equal(openDigests(), 1);
 
+    using mirror = await folderMirror(target);
+    await mirror.topicPagesListing("The beryl thread", true);
     assert.equal((await target.send("POST", "/api/items", { url: articleUrl })).status, 200);
     await until(
       "the article fetch fails",
@@ -280,6 +282,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     );
     assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
     assert.equal(openDigests(), 1);
+    assert.ok((await mirror.topicPagesListing("The beryl thread", false)).includes("Post q7"));
 
     const again = await Instance.start();
     t.after(() => again.close());

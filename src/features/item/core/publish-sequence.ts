@@ -61,7 +61,9 @@ function sequenced(
 
   return {
     writes: [
-      ...(title === undefined ? [] : STALE.fetchedTitle(db, where, title)),
+      ...(title === undefined && !replaces
+        ? []
+        : STALE.fetchedTitle(db, where, { title, replaces })),
       ...closing,
       ...(replaces ? aheadDigestDeletes(db, owner) : []),
       db

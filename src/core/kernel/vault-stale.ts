@@ -3,6 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "./database.ts";
+import { hasAheadDigest } from "./digest-stored.ts";
 import { disagreementInTopic } from "./disagreement-sql.ts";
 import { itemTitle } from "./item-title.ts";
 import { digests, items, logEntries, pins, relatedItems, topics } from "./schema.ts";
@@ -87,12 +88,20 @@ const WHOLE_LIBRARY = {
 export const STALE = {
   itemChanged: (db: Database, when: When) => [itemNotes(db, when)] as const,
 
-  fetchedTitle(db: Database, item: When, title: string | null) {
+  fetchedTitle(
+    db: Database,
+    item: When,
+    { title, replaces }: Readonly<{ title: string | null | undefined; replaces: boolean }>,
+  ) {
+    const fetched = title === undefined ? items.title : sql`${title}`;
+    const kept = replaces
+      ? sql`case when ${hasAheadDigest(items.id)} then null else ${digests.title} end`
+      : digests.title;
     const changed = db
       .select({ id: items.id, topic: items.topicId })
       .from(items)
       .leftJoin(digests, eq(digests.itemId, items.id))
-      .where(sql`${item} and ${digests.title} is null and ${items.title} is not ${title}`)
+      .where(sql`${item} and ${itemTitle()} is not coalesce(${kept}, ${fetched})`)
       .as("changed_title");
 
     return [
