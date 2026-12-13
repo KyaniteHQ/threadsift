@@ -121,6 +121,7 @@ export interface DeferredOutcome {
   readonly wait: WaitReason | null;
   readonly countsAttempt: boolean;
   readonly unlessOpen?: OpenTask;
+  readonly readyWhen?: Readonly<SQLWrapper>;
   readonly writes?: JobWrites;
 }
 

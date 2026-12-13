@@ -4,10 +4,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
 import type { WaitReason } from "../contract/job-contract.ts";
-import { GROK_BOT_EXECUTOR, UNANSWERED } from "./ai-task-state.ts";
+import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { guardedBatch } from "./guards.ts";
-import type { JobPorts } from "./job-outcome.ts";
+import type { DeferredOutcome, JobPorts } from "./job-outcome.ts";
 import { enqueueRows } from "./job-rows.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { listed } from "./schema-checks.ts";
@@ -41,6 +41,36 @@ export function wokenJobs(
     .update(jobs)
     .set({ nextAttemptAt: now })
     .where(and(first, ...rest));
+}
+
+export function deferredDue(
+  until: number,
+  { unlessOpen, readyWhen }: Readonly<Pick<DeferredOutcome, "unlessOpen" | "readyWhen">> = {},
+): number | SQL {
+  const now = Date.now();
+
+  const due =
+    unlessOpen === undefined
+      ? until
+      : sql`case when ${answeredOrClosed(unlessOpen.taskId)} or not coalesce((${unlessOpen.current}), 0) then ${now} else min(${until}, coalesce((select ${aiTasks.deadline} from ${aiTasks} where ${aiTasks.id} = ${unlessOpen.taskId}), ${until})) end`;
+
+  return readyWhen === undefined ? due : sql`case when ${readyWhen} then ${now} else ${due} end`;
+}
+
+export const CALLER_DIGEST_READY = sql`${jobs.kind} = 'digest' and ${jobs.waitReason} is null and exists (select 1 from ${items} where ${items.id} = ${jobs.itemId} and ${items.pendingDigest} is not null)`;
+
+export function wokenCallerDigests(
+  db: Database,
+  { itemId, now }: Readonly<{ itemId: number | Readonly<SQLWrapper>; now: number }>,
+) {
+  return wokenJobs(
+    db,
+    now,
+    jobIs("queued"),
+    sql`${jobs.itemId} = ${itemId}`,
+    sql`${jobs.nextAttemptAt} > ${now}`,
+    CALLER_DIGEST_READY,
+  );
 }
 
 export function wokenJob(db: Database, jobId: number, now: number, when?: Readonly<SQLWrapper>) {

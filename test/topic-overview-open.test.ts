@@ -9,9 +9,11 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import {
+  digestDueAt,
   failureOf,
   overviewJobs,
   queueOverview,
+  runningOverview,
   storePage,
   RETRY_AFTER_MS,
   RETRY_AFTER_SECONDS,
@@ -219,22 +221,24 @@ describe("Try again while a run is open for another Item of the Topic", () => {
 });
 
 describe("two Items of one Topic that publish together with an HTTP Provider saved", () => {
-  it("sends the Provider one Topic overview request at a time and waits as its Retry-After asks without spending an attempt", async () => {
+  it("sends the Provider one Topic overview request at a time, waits as its Retry-After asks without spending an attempt, and wakes the Digest job of an Item that gets a caller-sent Digest", async () => {
     const instance = await Instance.start({ secretKey: SECRET_KEY });
     let open = 0;
     let peak = 0;
-    const answers: Array<number> = [];
+    const answers = new Map<number, number>();
 
     const provider = await listening(async (request) => {
-      if (!(await request.text()).includes("Revise the overview of one Topic")) {
-        return new Response("{}", { status: 500 });
-      }
+      const overviewJob = (await request.text()).includes("Revise the overview of one Topic")
+        ? runningOverview(instance)
+        : undefined;
 
-      open += 1;
-      peak = Math.max(peak, open);
-      await delay(1500);
-      open -= 1;
-      answers.push(Date.now());
+      if (overviewJob !== undefined) {
+        open += 1;
+        peak = Math.max(peak, open);
+        await delay(1500);
+        open -= 1;
+        answers.set(overviewJob, Date.now());
+      }
 
       return new Response("{}", {
         status: 429,
@@ -257,9 +261,8 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
         "both overview jobs wait after the Provider answered them",
         () => waitingOverviews(instance),
         (rows) =>
-          answers.length >= 2 &&
           rows.length === 2 &&
-          rows.every(({ next_attempt_at }) => next_attempt_at >= Math.min(...answers)),
+          rows.every(({ id, next_attempt_at }) => next_attempt_at >= (answers.get(id) ?? Infinity)),
       );
 
       assert.equal(peak, 1);
@@ -267,19 +270,28 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
         waiting.map(({ attempts }) => attempts),
         [0, 0],
       );
-      const deadlines = waiting
-        .map(({ next_attempt_at }) => next_attempt_at)
-        .toSorted((a, b) => a - b);
-      const answered = answers.toSorted((a, b) => a - b);
-
       assert.ok(
-        deadlines.every(
-          (deadline, index) =>
-            deadline >= (answered[index] ?? Infinity) + RETRY_AFTER_MS &&
-            deadline <= Date.now() + RETRY_AFTER_MS,
+        waiting.every(
+          ({ id, next_attempt_at }) =>
+            next_attempt_at >= (answers.get(id) ?? Infinity) + RETRY_AFTER_MS &&
+            next_attempt_at <= Date.now() + RETRY_AFTER_MS,
         ),
-        JSON.stringify({ answered, deadlines }),
+        JSON.stringify({ answers: [...answers], waiting }),
       );
+
+      const three = await paste(instance, "three", {
+        title: "three",
+        topic: TOPIC,
+        noDigest: true,
+        unsettled: true,
+      });
+
+      await until(
+        "the Digest job of three waits for the Retry-After",
+        () => digestDueAt(instance, three),
+        (due) => due !== undefined && due > Date.now() + RETRY_AFTER_MS / 2,
+      );
+      assert.equal(await paste(instance, "three", { title: "Three", topic: TOPIC }), three);
     } finally {
       await instance.close();
       await provider.stop();

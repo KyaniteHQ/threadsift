@@ -14,6 +14,7 @@ import type {
   SettledOutcome,
 } from "./job-outcome.ts";
 import { isLastAttempt, retryAfterDue } from "./job-retry.ts";
+import { CALLER_DIGEST_READY } from "./job-waiting.ts";
 
 interface Guarded {
   readonly taskId?: number | null;
@@ -99,7 +100,14 @@ export async function refusalOutcome(
   if (waitUntil !== null || (retries && !isLastAttempt(job.attempts))) {
     if (!(await outcome.currency.current())) return lostOutcome(db, { taskId, cleanup });
 
-    if (waitUntil !== null) return { deferredUntil: waitUntil, wait: null, countsAttempt: false };
+    if (waitUntil !== null) {
+      return {
+        deferredUntil: waitUntil,
+        wait: null,
+        countsAttempt: false,
+        readyWhen: CALLER_DIGEST_READY,
+      };
+    }
 
     throw new Error(`${label} ${result.reason}`);
   }

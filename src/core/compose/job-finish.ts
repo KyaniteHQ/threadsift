@@ -1,9 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { WaitReason } from "../contract/job-contract.ts";
-import { answeredOrClosed } from "../kernel/ai-task-state.ts";
 import type { Database } from "../kernel/database.ts";
 import {
   bestEffort,
@@ -21,15 +19,16 @@ import type {
   JobFiles,
   JobOutcome,
   JobPorts,
+  DeferredOutcome,
   JobWrites,
-  OpenTask,
   Precondition,
   SettledOutcome,
 } from "../kernel/job-outcome.ts";
 import { nextStaleRequeues, staleDelayMs } from "../kernel/job-retry.ts";
 import { enqueueItemJobs, enqueueQuietly, holding } from "../kernel/job-rows.ts";
 import type { JobSpec } from "../kernel/job-spec.ts";
-import { aiTasks, jobs } from "../kernel/schema.ts";
+import { deferredDue } from "../kernel/job-waiting.ts";
+import { jobs } from "../kernel/schema.ts";
 import type { JobRow } from "../kernel/schema.ts";
 import { deleteQuietly, unnamed } from "./file-cleanup.ts";
 
@@ -136,14 +135,6 @@ export async function exhaust(
   await afterClose(ports, job, wrote, NO_FILES, spec);
 }
 
-function dueAt(until: number, open: Readonly<OpenTask> | undefined): number | SQL {
-  if (open === undefined) return until;
-
-  const now = Date.now();
-
-  return sql`case when ${answeredOrClosed(open.taskId)} or not coalesce((${open.current}), 0) then ${now} else min(${until}, coalesce((select ${aiTasks.deadline} from ${aiTasks} where ${aiTasks.id} = ${open.taskId}), ${until})) end`;
-}
-
 export async function queueLater(
   ports: JobPorts,
   job: Readonly<ClaimedRow>,
@@ -152,7 +143,7 @@ export async function queueLater(
     attempts,
     staleRequeues,
     wait,
-    unlessOpen,
+    early,
     writes = [],
     closing,
   }: Readonly<{
@@ -160,7 +151,7 @@ export async function queueLater(
     attempts: number;
     staleRequeues: number;
     wait: WaitReason | null;
-    unlessOpen?: Readonly<OpenTask> | undefined;
+    early?: Readonly<Pick<DeferredOutcome, "unlessOpen" | "readyWhen">> | undefined;
     writes?: JobWrites | undefined;
     closing: JobClosing;
   }>,
@@ -173,7 +164,7 @@ export async function queueLater(
         state: "queued",
         attempts,
         staleRequeues,
-        nextAttemptAt: dueAt(until, unlessOpen),
+        nextAttemptAt: deferredDue(until, early),
         claimExpires: null,
         waitReason: wait,
       })
@@ -288,7 +279,7 @@ export async function applyOutcome(
       attempts: job.attempts + (outcome.countsAttempt ? 1 : 0),
       staleRequeues: job.staleRequeues,
       wait: outcome.wait,
-      unlessOpen: outcome.unlessOpen,
+      early: outcome,
       writes: outcome.writes,
       closing,
     });

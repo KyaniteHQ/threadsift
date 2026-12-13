@@ -149,9 +149,22 @@ export const RETRY_AFTER_MS = RETRY_AFTER_SECONDS * SECOND_MS;
 
 export const waitingOverviews = (instance: Instance) =>
   instance.database.rows(
-    z.object({ attempts: z.number(), next_attempt_at: z.number() }),
-    "select attempts, next_attempt_at from jobs where kind = 'topic_overview' and state = 'queued' order by id",
+    z.object({ id: z.number(), attempts: z.number(), next_attempt_at: z.number() }),
+    "select id, attempts, next_attempt_at from jobs where kind = 'topic_overview' and state = 'queued' order by id",
   );
+
+export const runningOverview = (instance: Instance): number | undefined =>
+  instance.database.rows(
+    z.object({ id: z.number() }),
+    "select id from jobs where kind = 'topic_overview' and state = 'running'",
+  )[0]?.id;
+
+export const digestDueAt = (instance: Instance, itemId: number): number | undefined =>
+  instance.database.rows(
+    z.object({ next_attempt_at: z.number() }),
+    "select next_attempt_at from jobs where kind = 'digest' and item_id = ? and state = 'queued'",
+    itemId,
+  )[0]?.next_attempt_at;
 
 export const failureOf = (instance: Instance, topic: string): string | null | undefined =>
   instance.database.rows(
