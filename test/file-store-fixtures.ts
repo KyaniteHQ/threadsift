@@ -71,6 +71,14 @@ export async function savedFileItem(instance: Instance): Promise<number> {
   return id;
 }
 
+export function touched(instance: Instance, ids: ReadonlyArray<number>): void {
+  instance.database.exec(
+    "update items set fetched_at = ? where id in (select value from json_each(?))",
+    Date.now(),
+    JSON.stringify(ids),
+  );
+}
+
 export const AHEAD_MS = 3_600_000;
 
 export function ahead(instance: Instance, ids: ReadonlyArray<number>, ms = AHEAD_MS): void {

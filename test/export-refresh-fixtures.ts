@@ -18,10 +18,12 @@ import {
   postTextKey,
   savedFileItem,
   storeImages,
+  touched,
 } from "./file-store-fixtures.ts";
 import type { StagedImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { loggedRefusals, refusedOnMisses } from "./job-fixtures.ts";
+import { refusedOnSharedTask, refusedOnTaskId } from "./replaced-refusal-zips.ts";
 import {
   changedAfterOf,
   publishedSoFar,
@@ -31,7 +33,6 @@ import {
   restoredCopy,
 } from "./replaced-restore-fixtures.ts";
 import { taskOf } from "./replaced-zip-fixtures.ts";
-import { refusedOnSharedTask, refusedOnTaskId } from "./replaced-zip-sets.ts";
 import {
   againLines,
   assertSameBytes,
@@ -104,14 +105,6 @@ export async function exportChangedOnRead(
   return { id, zip, status, entries: await entriesOf(zip) };
 }
 
-function touched(instance: Instance, ids: ReadonlyArray<number>): void {
-  instance.database.exec(
-    "update items set fetched_at = ? where id in (select value from json_each(?))",
-    Date.now(),
-    JSON.stringify(ids),
-  );
-}
-
 const PIECE = /\/(?:part|dir|tail)-(?:\d+-)?(\d+)$/u;
 
 export interface RebuiltExport extends ChangedExport {
@@ -128,8 +121,10 @@ export async function exportRefreshedTwice(
   const laterId = await savedFileItem(instance);
   const pieces: Array<string> = [];
   let missedGeneration: string | null = null;
+  const [zero] = fresh.images;
   const refreshed = async () => {
     await storeImages(instance, fresh);
+    instance.database.exec("update media set id = 0 where file_key = ?", zero?.key ?? "");
     touched(instance, [itemId, otherId, laterId]);
   };
   const later = {
@@ -151,6 +146,7 @@ export async function exportRefreshedTwice(
     }
   };
   const staged = imagesOf(itemId, 900, 3, 5 * MIB);
+  instance.database.exec("insert into tags (id, key, name) values (0, 'tag-zero', 'Tag zero')");
   const exported = await exportChangedOnRead(t, instance, staged, refreshed, { later, onPut });
   const missed = pieces.filter((key) => PIECE.exec(key)?.[1] === missedGeneration);
 
@@ -226,6 +222,8 @@ export async function assertKeptReplacement(
   await restoredCopy(entries, async (into, status) => {
     assert.equal(status.state, "done", JSON.stringify(status));
     assert.equal(into.database.rowCount("ai_tasks", "id = ?", task), 1);
+    assert.equal(into.database.rowCount("media", "id = 0 and file_key = ?", keys[0] ?? ""), 1);
+    assert.equal(into.database.rowCount("tags", "id = 0"), 1);
     const stored = await Promise.all(keys.map((key) => bytesOfKey(into, key)));
 
     fresh.images.forEach(({ key, bytes }, at) => {

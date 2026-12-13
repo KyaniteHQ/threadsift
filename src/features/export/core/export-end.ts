@@ -13,10 +13,12 @@ import type { Published } from "./export-stamp.ts";
 import { taskRunList } from "./export-task-runs.ts";
 import type { ZipFile } from "./zip.ts";
 
+type CatalogLast = ReplacedTally["catalogLast"];
+
 export interface Seen {
   readonly seenItems: ReadonlyArray<ChunkRow>;
   readonly seenDigests: ReadonlyArray<ChunkRow>;
-  readonly catalogLast: Readonly<{ topics: number; tags: number }>;
+  readonly catalogLast: Readonly<CatalogLast>;
   readonly unstorable: number | null;
 }
 
@@ -33,7 +35,7 @@ function unstorableIn(
 export function seenIn(
   progress: Readonly<Seen>,
   table: string,
-  page: Readonly<{ rows: ReadonlyArray<RecordRow>; last: number }>,
+  page: Readonly<{ rows: ReadonlyArray<RecordRow>; last: number | null }>,
 ): Partial<Seen> {
   if (table === "topics" || table === "tags") {
     return { catalogLast: { ...progress.catalogLast, [table]: page.last } };
@@ -59,11 +61,12 @@ export function seenIn(
   return { seenDigests: [...progress.seenDigests, ...pairs] };
 }
 
-export function caughtUp(
-  before: Readonly<{ topics: number; tags: number }>,
-  read: Readonly<{ topics: number; tags: number }>,
-) {
-  return { topics: Math.max(before.topics, read.topics), tags: Math.max(before.tags, read.tags) };
+function later(before: number | null, read: number | null): number | null {
+  return before === null || read === null ? (read ?? before) : Math.max(before, read);
+}
+
+export function caughtUp(before: Readonly<CatalogLast>, read: Readonly<CatalogLast>): CatalogLast {
+  return { topics: later(before.topics, read.topics), tags: later(before.tags, read.tags) };
 }
 
 export interface EndInput {

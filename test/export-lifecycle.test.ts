@@ -32,7 +32,12 @@ import {
   strayExportObject,
 } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { loggedAttempts, restartedOnFirstRun, untilRetried } from "./job-fixtures.ts";
+import {
+  assertTaskChunkBudget,
+  loggedAttempts,
+  restartedOnFirstRun,
+  untilRetried,
+} from "./job-fixtures.ts";
 import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
 
@@ -195,6 +200,8 @@ describe("one Export exists at a time and a stopped slice is retried, then given
       assert.deepEqual(pages.slice(-2), [["tasks.1.json"], ["tasks.2.json"]]);
       await runs.assertCounted(zip);
       assert.equal((await restoredInto(zip)).state, "done");
+      t.mock.restoreAll();
+      await assertTaskChunkBudget(instance, padded);
     } finally {
       t.mock.restoreAll();
       restoreFetched();

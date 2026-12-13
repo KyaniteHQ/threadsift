@@ -40,6 +40,7 @@ export interface ChunkStore {
   readonly supersede: (keys: ReadonlyArray<string>) => void;
   readonly objects: () => ReadonlyArray<ChunkObject>;
   readonly superseded: () => ReadonlyArray<string>;
+  readonly reserve: (rows: number) => void;
   readonly spent: () => number;
 }
 
@@ -63,6 +64,7 @@ export function chunkStore(
   const superseded: Array<string> = [];
   const held = new Map<string, ReadonlyArray<ChunkRow>>();
   let rows = 0;
+  let reserved = 0;
   const kept = (key: string, read: ReadonlyArray<ChunkRow>) => {
     rows += read.length + OBJECT_ROWS;
     held.set(key, read);
@@ -84,7 +86,10 @@ export function chunkStore(
     },
     objects: () => [...written],
     superseded: () => [...superseded],
-    spent: () => rows,
+    reserve: (change) => {
+      reserved += change;
+    },
+    spent: () => rows + reserved,
   };
 }
 
@@ -92,6 +97,10 @@ interface Held {
   readonly stored: Chunk | null;
   readonly rows: ReadonlyArray<ChunkRow> | null;
   readonly dirty: boolean;
+}
+
+function writeOf({ rows, dirty }: Readonly<Held>): number {
+  return dirty && rows !== null ? rows.length + OBJECT_ROWS : 0;
 }
 
 function keyOf(row: ChunkRow): number {
@@ -121,6 +130,10 @@ export function foundRow(rows: ReadonlyArray<ChunkRow>, wanted: number): ChunkRo
   const row = rows[at(rows, keyOf, wanted)];
 
   return row !== undefined && keyOf(row) === wanted ? row : null;
+}
+
+function sumOf(held: ReadonlyArray<Held>, cost: (one: Readonly<Held>) => number): number {
+  return held.reduce((sum, one) => sum + cost(one), 0);
 }
 
 function split(rows: ReadonlyArray<ChunkRow>, cap: number): ReadonlyArray<ReadonlyArray<ChunkRow>> {
@@ -234,7 +247,9 @@ class HeldChunks implements ChunkList {
       rows: part,
       dirty: true,
     }));
+    const replaced = this.#held.slice(index, index + count);
 
+    this.#store.reserve(sumOf(parts, writeOf) - sumOf(replaced, writeOf));
     this.#held = this.#held.toSpliced(index, count, ...parts);
   }
 
@@ -254,6 +269,8 @@ class HeldChunks implements ChunkList {
       if (!held.dirty || held.rows === null) return held;
 
       const rows = held.rows;
+
+      this.#store.reserve(-writeOf(held));
       const stored = { ...boundsOf(rows), key: this.#store.put(this.#kind, rows) };
 
       return { stored, rows, dirty: false };

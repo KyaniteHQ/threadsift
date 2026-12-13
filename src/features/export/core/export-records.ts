@@ -179,7 +179,7 @@ export interface TablePage {
   readonly pendingDigests: number;
   readonly pendingPages: number;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
-  readonly last: number;
+  readonly last: number | null;
   readonly done: boolean;
 }
 
@@ -219,14 +219,19 @@ function measuredBytes(
 }
 
 interface PageRead {
-  readonly after: number;
+  readonly after: number | null;
   readonly limit: number;
   readonly budget: number;
   readonly scope?: Readonly<{ column: "id" | "item_id"; id: number }>;
 }
 
-function scopeOf({ scope }: Readonly<PageRead>): SQL {
-  return scope === undefined ? sql`` : sql` and ${sql.identifier(scope.column)} = ${scope.id}`;
+function boundsOf({ after, scope }: Readonly<PageRead>): SQL {
+  const bounds = [
+    ...(after === null ? [] : [sql`rowid > ${after}`]),
+    ...(scope === undefined ? [] : [sql`${sql.identifier(scope.column)} = ${scope.id}`]),
+  ];
+
+  return bounds.length === 0 ? sql`` : sql` where ${sql.join(bounds, sql` and `)}`;
 }
 
 function cellsOf(row: RecordRow): RecordRow {
@@ -234,7 +239,7 @@ function cellsOf(row: RecordRow): RecordRow {
 }
 
 function windowedRows(table: string, request: Readonly<PageRead>): SQL {
-  const { after, limit } = request;
+  const { limit } = request;
   const columns = columnsOf(table);
   const optional = optionalOf(table);
   const measured = measuredBytes(table, columns, optional);
@@ -244,7 +249,7 @@ function windowedRows(table: string, request: Readonly<PageRead>): SQL {
       ? measured
       : sql`${measured} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
 
-  return sql`select ${identifiers([...columns, ...optional])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)} from ${sql.identifier(table)} where rowid > ${after}${scopeOf(request)} order by rowid limit ${limit})`;
+  return sql`select ${identifiers([...columns, ...optional])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)} from ${sql.identifier(table)}${boundsOf(request)} order by rowid limit ${limit})`;
 }
 
 export async function tablePage(

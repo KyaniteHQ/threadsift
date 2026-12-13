@@ -53,8 +53,8 @@ const Id = z.number().int().positive();
 
 const ChunkSchema = z
   .object({
-    first: WholeCount,
-    last: WholeCount,
+    first: z.number().int(),
+    last: z.number().int(),
     count: WholeCount,
     kept: WholeCount,
     key: z.string().min(1),
@@ -83,7 +83,7 @@ const ChangedPartialSchema = z
     stage: z.enum(CHANGED_STAGES),
     written: z.array(z.string().min(1)).readonly(),
     table: WholeCount,
-    after: WholeCount,
+    after: z.number().int().nullable(),
     refs: z.tuple([WholeCount, WholeCount, WholeCount]).readonly(),
   })
   .readonly();
@@ -92,7 +92,9 @@ export type ChangedPartial = z.infer<typeof ChangedPartialSchema>;
 
 export const ReplacedTallySchema = z
   .object({
-    catalogLast: z.object({ topics: WholeCount, tags: WholeCount }).readonly(),
+    catalogLast: z
+      .object({ topics: z.number().int().nullable(), tags: z.number().int().nullable() })
+      .readonly(),
     seenItems: z.array(ChunkSchema).readonly(),
     seenDigests: z.array(ChunkSchema).readonly(),
     taskChunks: z.array(ChunkSchema).readonly(),
@@ -131,7 +133,7 @@ export const ReplacedTallySchema = z
 export type ReplacedTally = z.infer<typeof ReplacedTallySchema>;
 
 export const NO_REPLACED: ReplacedTally = {
-  catalogLast: { topics: 0, tags: 0 },
+  catalogLast: { topics: null, tags: null },
   seenItems: [],
   seenDigests: [],
   taskChunks: [],

@@ -16,6 +16,7 @@ import { until } from "./library-fixtures.ts";
 import { entriesOf, recordLines } from "./zip-fixtures.ts";
 
 export { AHEAD_MS, ahead } from "./file-store-fixtures.ts";
+export { assertTaskChunkBudget } from "./replaced-zip-sets.ts";
 
 const AttemptLineSchema = z.object({
   event: z.literal("job-attempt-failed"),

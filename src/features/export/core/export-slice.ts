@@ -14,28 +14,24 @@ import type { ChunkNaming, ChunkObject } from "./export-chunks.ts";
 import { PLAN_STATEMENTS } from "./export-end-slice.ts";
 import { caughtUp, endOfSlice, seenIn } from "./export-end.ts";
 import type { Seen } from "./export-end.ts";
-import { exportRootName, recordPath } from "./export-format.ts";
+import { exportRootName } from "./export-format.ts";
 import { takeItems } from "./export-items.ts";
 import { privatePage } from "./export-private.ts";
-import { STREAMS, STREAM_LIST, recordEntries, tablePage } from "./export-records.ts";
-import type { RecordRow } from "./export-records.ts";
+import { recordFiles, takenBytes, takenFrom } from "./export-record-files.ts";
+import type { Taken } from "./export-record-files.ts";
+import { STREAMS, STREAM_LIST, tablePage } from "./export-records.ts";
 import type { Published } from "./export-stamp.ts";
 import type { ZipFile } from "./zip.ts";
-
-const TEXT = new TextEncoder();
 
 const FIRST_PAGE_ROWS = 20;
 
 const FIRST_END = STREAMS.indexOf(END_STREAMS[0]);
 
-interface Taken {
-  readonly table: string;
-  readonly lines: ReadonlyArray<Uint8Array>;
-}
+const ITEM_FILES = STREAMS.indexOf(ITEM_FILES_STREAM);
 
 interface Progress extends Seen {
   readonly position: number;
-  readonly cursor: number;
+  readonly cursor: number | null;
   readonly bytes: number;
   readonly openItems: number;
   readonly pendingDigests: number;
@@ -51,40 +47,10 @@ interface Progress extends Seen {
   readonly statements: number;
 }
 
-function takenFrom(table: string, rows: ReadonlyArray<RecordRow>): Taken {
-  return { table, lines: rows.map((row) => TEXT.encode(`${JSON.stringify(row)}\n`)) };
-}
+function resumedCursor(tally: Readonly<ExportTally>, position: number, cursor: number) {
+  const taken = tally.tables[STREAMS[position] ?? ""]?.rows ?? 0;
 
-function sizeOf({ lines }: Readonly<Taken>): number {
-  return lines.reduce((sum, line) => sum + line.length, 0);
-}
-
-function recordFiles(
-  root: string,
-  tally: Readonly<ExportTally>,
-  { taken, finished }: Readonly<Pick<Progress, "taken" | "finished">>,
-) {
-  const tables = [...new Set([...taken.map(({ table }) => table), ...finished])];
-  const counted = { ...tally.tables };
-  const files: Array<ZipFile> = [];
-
-  for (const table of tables) {
-    const lines = taken.filter((one) => one.table === table).flatMap((one) => one.lines);
-    const before = counted[table] ?? { files: 0, rows: 0 };
-    const entries = recordEntries(lines);
-
-    const written =
-      entries.length === 0 && before.files === 0 && finished.includes(table)
-        ? [new Uint8Array(0)]
-        : entries;
-
-    written.forEach((bytes, at) => {
-      files.push({ name: `${root}/${recordPath(table, before.files + at + 1)}`, bytes });
-    });
-    counted[table] = { files: before.files + written.length, rows: before.rows + lines.length };
-  }
-
-  return { files, tally: { ...tally, tables: counted } };
+  return position < ITEM_FILES && taken === 0 ? null : cursor;
 }
 
 function streamPosition(stream: string): number | null {
@@ -117,13 +83,13 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
 
   const taken = [takenFrom(table, page.rows)];
   if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
-  const bytes = taken.reduce((sum, part) => sum + sizeOf(part), 0);
+  const bytes = taken.reduce((sum, part) => sum + takenBytes(part), 0);
 
   return {
     ...progress,
     ...seenIn(progress, table, page),
     position: page.done ? progress.position + 1 : progress.position,
-    cursor: page.done ? 0 : page.last,
+    cursor: page.done ? null : page.last,
     bytes: progress.bytes + bytes,
     openItems: progress.openItems + page.openItems,
     pendingDigests: progress.pendingDigests + page.pendingDigests,
@@ -145,7 +111,7 @@ async function takeItemFiles(
 ): Promise<Progress> {
   const taken = await takeItems(ports, {
     root,
-    after: progress.cursor,
+    after: progress.cursor ?? 0,
     resume: progress.partial,
     limit: EXPORT_SLICE_ITEMS - progress.itemCount,
     used: progress.bytes,
@@ -154,7 +120,7 @@ async function takeItemFiles(
   return {
     ...progress,
     position: taken.done ? progress.position + 1 : progress.position,
-    cursor: taken.done ? 0 : taken.last,
+    cursor: taken.done ? null : taken.last,
     bytes: taken.usedBytes,
     itemFiles: [...progress.itemFiles, ...taken.files],
     itemCount: progress.itemCount + taken.count,
@@ -207,7 +173,7 @@ function startOf({
     statements: 0,
     seenItems: [],
     seenDigests: [],
-    catalogLast: { topics: 0, tags: 0 },
+    catalogLast: { topics: null, tags: null },
     unstorable: null,
   };
 }
@@ -215,7 +181,7 @@ function startOf({
 function endOf(progress: Readonly<Progress>) {
   return {
     position: progress.position,
-    cursor: progress.cursor,
+    cursor: progress.cursor ?? 0,
     used: progress.bytes,
     items: progress.itemCount,
     statements: progress.statements,
@@ -268,7 +234,11 @@ export async function buildSlice(
 
   const progress = await fill(ports, {
     root,
-    progress: startOf({ position, cursor: run.cursor, partial: before.partial }),
+    progress: startOf({
+      position,
+      cursor: resumedCursor(before, position, run.cursor),
+      partial: before.partial,
+    }),
   });
 
   const { files, tally } = recordFiles(root, before, progress);

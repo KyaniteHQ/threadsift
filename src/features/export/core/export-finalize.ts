@@ -39,19 +39,26 @@ export async function catalogStream(
   if (progress.replaced.published === 0) return nextStream(progress);
   if (!roomFor(ctx, progress, { statements: 1 + FINALIZE_STATEMENTS })) return paused(progress);
 
-  const after = Math.max(progress.cursor, progress.replaced.catalogLast[table]);
+  const after = progress.replaced.catalogLast[table];
   const page = await tablePage(ctx.ports.db, table, {
     after,
     limit: EXPORT_PAGE_ROWS,
     budget: EXPORT_SLICE_BYTES - ctx.writer.used(),
   });
-  const read = spent(progress, 1);
   const refused = page.rows.findIndex((row) => !ctx.writer.line([0, table], row, null));
+  const taken = refused === -1 ? page.last : (page.rowids[refused - 1] ?? after);
+  const read = {
+    ...spent(progress, 1),
+    replaced: {
+      ...progress.replaced,
+      catalogLast: { ...progress.replaced.catalogLast, [table]: taken },
+    },
+  };
 
-  if (refused !== -1) return paused({ ...read, cursor: page.rowids[refused - 1] ?? after });
+  if (refused !== -1) return paused(read);
   if (page.done) return nextStream(read);
 
-  return catalogStream(ctx, { ...read, cursor: page.last }, table);
+  return catalogStream(ctx, read, table);
 }
 
 async function changedAfterOf(db: Database, marks: Marks): Promise<number> {

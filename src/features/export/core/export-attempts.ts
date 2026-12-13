@@ -25,7 +25,7 @@ export function firstAttempt(id: number, listedAt: number, missed: number): Chan
     stage: "note",
     written: [],
     table: 0,
-    after: 0,
+    after: null,
     refs: [0, 0, 0],
   };
 }
@@ -85,7 +85,7 @@ export function triplesOf([id, , tOld, tNew]: IndexEntry): ReadonlyArray<Readonl
   ];
 }
 
-export function refusedTask(
+function refusedTask(
   partial: Readonly<ChangedPartial>,
   tNew: number,
   reads: Readonly<{ tNew: number; tOld: number; owner: number | null }>,
@@ -99,4 +99,18 @@ export function refusedTask(
   if (reads.owner !== null && reads.owner !== id) {
     throw new ExportReplacementRefused("task-owner", id);
   }
+}
+
+export function refusedPublication(
+  { replaced }: Readonly<EndProgress>,
+  partial: Readonly<ChangedPartial>,
+  { tNew, owner }: Readonly<{ tNew: number; owner: number | null }>,
+): void {
+  if (replaced.unstorable !== null) {
+    throw new ExportReplacementRefused("file-key", replaced.unstorable);
+  }
+
+  const [, newRefs, oldRefs] = partial.refs;
+
+  refusedTask(partial, tNew, { tNew: newRefs, tOld: oldRefs, owner });
 }

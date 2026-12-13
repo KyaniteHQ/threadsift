@@ -1,18 +1,27 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
 
-import { ATTEMPT_TABLES } from "../src/core/contract/export-contract.ts";
+import {
+  ATTEMPT_TABLES,
+  NO_TALLY,
+  REPLACED_TASK_IDS,
+  TASK_ROLE,
+} from "../src/core/contract/export-contract.ts";
 import {
   KEPT_PASS_IDS,
   RESTORE_RESCAN_ENTRIES,
 } from "../src/core/contract/restore-check-contract.ts";
+import {
+  OBJECT_ROWS,
+  PRIVATE_ROWS,
+  chunkList,
+  chunkStore,
+} from "../src/features/export/core/export-chunks.ts";
+import { endOfSlice } from "../src/features/export/core/export-end.ts";
 import { ManifestSchema } from "../src/features/export/core/export-format.ts";
-import { downloadedManifest, firstLongText, readyExport } from "./export-restore-fixtures.ts";
+import { firstLongText } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { AHEAD_MS, ahead, postTextKey, storedBytes } from "./file-store-fixtures.ts";
+import { postTextKey, storedBytes } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
-import { TaskSchema, refusedExport } from "./job-fixtures.ts";
-import type { Pair, Refusals } from "./job-fixtures.ts";
 import {
   RowSchema,
   WINNING_TEXT,
@@ -46,6 +55,21 @@ const KEPT_IDS = Array.from({ length: KEPT_PASS_IDS + 8 }, (_, at) => 5000 + at)
 export const RESCAN_FILES = RESTORE_RESCAN_ENTRIES + 8;
 
 const DANGLING = 999_999;
+
+const SPREAD = 2 * REPLACED_TASK_IDS + 2;
+
+const BUDGET_START = {
+  naming: { exportId: 2 ** 30, part: 2, job: 1, attempt: 1 },
+  seen: { items: [], digests: [] },
+  root: "budget",
+  createdAt: 0,
+  position: 0,
+  used: 0,
+  items: 0,
+  statements: 0,
+};
+
+const filler = (task: number) => (_: undefined, at: number) => [task + 1 + at, 0, TASK_ROLE.kept];
 
 const ABANDONED_TITLE = "The abandoned title";
 
@@ -225,64 +249,51 @@ export async function assertPublished(source: Instance, into: Instance, id: numb
   assert.deepEqual(await storedBytes(into, postTextKey(id)), TEXT.encode(WINNING_TEXT));
 }
 
-export async function refusedOnSharedTask(
-  t: TestContext,
-  instance: Instance,
-  refusals: Refusals,
-  { itemId, otherId }: Pair,
-): Promise<void> {
-  const files = instance.core.files;
-  const get = files.get.bind(files);
-  let deleted = false;
-
+async function scatteredTaskChunks(instance: Instance, last: number) {
   instance.database.exec(
-    "update digests set task_id = (select task_id from digests where item_id = ?) where item_id = ?",
-    itemId,
-    otherId,
+    "create table spread as select * from ai_tasks where id in (select task_id from digests where item_id <= ? order by item_id desc limit 40)",
+    last,
+  );
+  instance.database.exec("update spread set id = id * ?", SPREAD);
+  instance.database.exec("insert into ai_tasks select * from spread");
+  instance.database.exec(
+    "update digests set task_id = task_id * ? where task_id * ? in (select id from spread)",
+    SPREAD,
+    SPREAD,
   );
 
-  const mocked = t.mock.method(files, "get", async (name: string) => {
-    const body = await get(name);
+  const seeded = chunkStore(instance.core.files, { ...BUDGET_START.naming, part: 1 });
+  const tasks = chunkList(seeded, "tasks", []);
+  const ids = instance.database.rows(RowSchema, "select id from spread order by id");
+  const [first] = instance.database.rows(RowSchema, "select min(item_id) - 1 as id from spread");
 
-    if (name === postTextKey(itemId) && !deleted) {
-      deleted = true;
-      assert.equal((await instance.send("DELETE", `/api/items/${String(otherId)}`)).status, 204);
-    }
+  await tasks.append(
+    ids.flatMap(({ id }) => Array.from({ length: REPLACED_TASK_IDS }, filler(Number(id)))),
+  );
 
-    return body;
-  });
+  const taskChunks = tasks.flush();
+  const keys = seeded.objects().map(({ key }) => key);
 
-  ahead(instance, [itemId]);
+  await Promise.all(seeded.objects().map(({ key, bytes }) => instance.core.files.put(key, bytes)));
 
-  try {
-    await refusedExport(instance, refusals, { itemId, reason: "task-shared" });
-  } finally {
-    mocked.mock.restore();
-    ahead(instance, [itemId], -AHEAD_MS);
-  }
+  return { taskChunks, keys, spread: ids.length, cursor: Number(first?.["id"]) };
 }
 
-export async function refusedOnTaskId(
-  instance: Instance,
-  refusals: Refusals,
-  { itemId }: Pair,
-): Promise<void> {
-  const [held] = instance.database.rows(
-    TaskSchema,
-    "select task_id from digests where item_id = ?",
-    itemId,
+export async function assertTaskChunkBudget(instance: Instance, clones: number): Promise<void> {
+  const { taskChunks, keys, spread, cursor } = await scatteredTaskChunks(instance, clones);
+  const tally = { ...NO_TALLY, replaced: { ...NO_TALLY.replaced, taskChunks } };
+  const ended = await endOfSlice(instance.core, { ...BUDGET_START, cursor, tally }, 0);
+  const written = new Set(ended.objects.map(({ key }) => key));
+  const counts = ended.replaced.taskChunks.flatMap(({ key, count }) =>
+    written.has(key) ? [count] : [],
   );
+  const rows = [...counts, ...ended.published.map(() => REPLACED_TASK_IDS)];
+  const units = rows.reduce((sum, count) => sum + count, rows.length * OBJECT_ROWS);
 
-  assert.ok(held !== undefined, "the Item holds a Digest");
-  instance.database.exec(
-    "insert into ai_tasks (id, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id) select 0, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id from ai_tasks where id = ?",
-    held.task_id,
+  instance.database.exec("drop table spread");
+  await instance.core.files.delete(keys);
+  assert.ok(
+    ended.published.length > 1 && ended.published.length < spread && units <= PRIVATE_ROWS,
+    JSON.stringify({ published: ended.published.length, spread, units }),
   );
-  instance.database.exec("update digests set task_id = 0 where item_id = ?", itemId);
-  assert.equal((await downloadedManifest(instance, (await readyExport(instance)).id)).format, 1);
-  ahead(instance, [itemId]);
-  await refusedExport(instance, refusals, { itemId, reason: "task-id" });
-  ahead(instance, [itemId], -AHEAD_MS);
-  instance.database.exec("update digests set task_id = ? where item_id = ?", held.task_id, itemId);
-  instance.database.exec("delete from ai_tasks where id = 0");
 }

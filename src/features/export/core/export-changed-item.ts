@@ -9,7 +9,7 @@ import {
   consumed,
   firstAttempt,
   pausedAt,
-  refusedTask,
+  refusedPublication,
   triplesOf,
 } from "./export-attempts.ts";
 import type { ItemOutcome } from "./export-attempts.ts";
@@ -98,7 +98,7 @@ const filesStage: Stage = async (ctx, progress, partial) => {
 
   const written = [...partial.written, ...read.files.map(({ name }) => name)];
 
-  return recordsStage(ctx, after, { ...begun, stage: "records", written, table: 0, after: 0 });
+  return recordsStage(ctx, after, { ...begun, stage: "records", written, table: 0, after: null });
 };
 
 function taken(
@@ -126,11 +126,11 @@ const recordsStage: Stage = async (ctx, progress, partial) => {
   const table = CHILD_TABLES[partial.table];
 
   if (table === undefined) {
-    return publishStage(ctx, progress, { ...partial, stage: "publish", table: 0, after: 0 });
+    return publishStage(ctx, progress, { ...partial, stage: "publish", table: 0, after: null });
   }
 
   const task = winningTask(partial);
-  const next = { ...partial, table: partial.table + 1, after: 0 };
+  const next = { ...partial, table: partial.table + 1, after: null };
 
   if (table === "ai_tasks" && task === 0) return recordsStage(ctx, progress, next);
   if (!roomFor(ctx, progress, { statements: 1 + PUBLISH_STATEMENTS })) {
@@ -154,13 +154,18 @@ const recordsStage: Stage = async (ctx, progress, partial) => {
   return recordsStage(ctx, after, page.done ? next : { ...partial, after: page.last });
 };
 
-function publishReads(ctx: Readonly<EndContext>, id: number, tNew: number) {
+async function publishReads(ctx: Readonly<EndContext>, id: number, tNew: number) {
   const { db } = ctx.ports;
+  const stamped = db.select({ stamp: sql<string | null>`${stampOfId(id)}` }).from(sql`(select 1)`);
 
-  return db.batch([
-    db.select({ stamp: sql<string | null>`${stampOfId(id)}` }).from(sql`(select 1)`),
+  if (tNew === 0) return { stamp: (await stamped)[0]?.stamp ?? null, owner: null };
+
+  const [[read], [owner]] = await db.batch([
+    stamped,
     db.select({ itemId: aiTasks.itemId }).from(aiTasks).where(eq(aiTasks.id, tNew)),
   ] as const);
+
+  return { stamp: read?.stamp ?? null, owner: owner?.itemId ?? null };
 }
 
 async function countedRefs(
@@ -183,20 +188,6 @@ async function countedRefs(
   return countedRefs(ctx, progress, { ...partial, refs }, tNew);
 }
 
-function refusedPublication(
-  { replaced }: Readonly<EndProgress>,
-  partial: Readonly<ChangedPartial>,
-  { tNew, owner }: Readonly<{ tNew: number; owner: number | null }>,
-): void {
-  if (replaced.unstorable !== null) {
-    throw new ExportReplacementRefused("file-key", replaced.unstorable);
-  }
-
-  const [, newRefs, oldRefs] = partial.refs;
-
-  refusedTask(partial, tNew, { tNew: newRefs, tOld: oldRefs, owner });
-}
-
 const publishStage: Stage = async (ctx, progress, held) => {
   if (!roomFor(ctx, progress, { statements: PUBLISH_STATEMENTS })) {
     return pausedAt(progress, held);
@@ -209,21 +200,19 @@ const publishStage: Stage = async (ctx, progress, held) => {
   if (partial.refs[0] < ctx.taskRuns.runs.length) return pausedAt(progress, partial);
 
   const line = await tablePage(ctx.ports.db, "items", {
-    after: 0,
+    after: null,
     limit: 1,
     budget: EXPORT_SLICE_BYTES,
     scope: { column: "id", id },
   });
-  const [[stamped], [owner]] = await publishReads(ctx, id, tNew);
+  const reads = await publishReads(ctx, id, tNew);
   const after = spent(progress, PUBLISH_STATEMENTS);
   const row = line.rows[0];
 
-  if (row === undefined || stamped?.stamp === null || stamped === undefined) {
-    return consumed(after, id);
-  }
-  if (stamped.stamp !== stamp) return filesStage(ctx, after, againAttempt(partial));
+  if (row === undefined || reads.stamp === null) return consumed(after, id);
+  if (reads.stamp !== stamp) return filesStage(ctx, after, againAttempt(partial));
 
-  refusedPublication(progress, partial, { tNew, owner: owner?.itemId ?? null });
+  refusedPublication(progress, partial, { tNew, owner: reads.owner });
 
   if (!guardFits([...progress.published, [id, stamp]])) return pausedAt(after, partial);
   if (!ctx.writer.line([0, "items"], row, id)) return pausedAt(after, partial);
