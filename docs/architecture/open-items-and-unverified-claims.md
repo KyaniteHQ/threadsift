@@ -285,7 +285,7 @@ Open:
 
 Waits for the owner's decision:
 
-- The X withdrawal's immediate delete. After the withdrawal batch commits, the Daily check checks that no row names the withdrawn keys and that no Restore holds the library, then deletes the keys. A Restore that starts and brings the same key back between that check and the delete loses the file. Main listed and deleted the whole Item folder there, so the exact-key delete is narrower, but it does not close the window. The two options:
+- The X withdrawal's immediate delete. After the withdrawal batch commits, the Daily check checks that no row names the withdrawn keys and that no Restore holds the library, then deletes the keys. A Restore that starts and brings the same key back between that check and the delete loses the file. Deleting only the withdrawn keys leaves a narrower window than deleting the Item's folder would, and it does not close the window. The two options:
   - Leave withdrawn files to the file sweep. The X content then stays in the file store for about one minute per 100 keys under `items/` ([Database and search, Files](database-and-search.md#files)), and the sweep keeps its own accepted window.
   - Keep the immediate exact-key delete, with this window, until each Restore writes its files under keys of its own.
 
