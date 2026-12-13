@@ -54,13 +54,13 @@ function useStatus() {
   return { view, loadFailed: view === null && loadFailed, refresh };
 }
 
-function useRecheckAfterRestore(view: RestoreStatus | null) {
+function useAdoptRestoredLibrary(view: RestoreStatus | null, database: string) {
   const recheck = useDatabaseRecheck();
-  const finished = view?.state === "done" ? view.id : null;
+  const held = view?.database ?? database;
 
   useEffect(() => {
-    if (finished !== null) recheck();
-  }, [finished, recheck]);
+    if (held !== database) recheck();
+  }, [held, database, recheck]);
 }
 
 type Action = "choose" | "cancel" | "resume";
@@ -115,7 +115,7 @@ export function useRestore() {
   const { cancel, resume } = useEnding(latest, refresh, run);
   const database = useDatabase();
 
-  useRecheckAfterRestore(view);
+  useAdoptRestoredLibrary(view, database);
 
   const choose = useCallback(
     (file: Readonly<File>) => {

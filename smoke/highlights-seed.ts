@@ -6,6 +6,7 @@ import { selectorAt } from "../src/core/contract/highlight-anchor.ts";
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
+import { libraryHeader } from "./library-header.ts";
 import { itemDetail, savedItem } from "./saved-item.ts";
 
 export const TITLE = "A page with a full page of highlights and a note";
@@ -39,6 +40,7 @@ export async function keepHighlightsAndNote(
   await expect.poll(async () => (await itemDetail(page.request, item)).postText).not.toBeNull();
 
   const detail = await itemDetail(page.request, item);
+  const headers = await libraryHeader(page.request);
 
   if (detail.postText === null) throw new Error("the Item holds no post text");
 
@@ -55,6 +57,7 @@ export async function keepHighlightsAndNote(
     expect(selector).not.toBeNull();
 
     const kept = await page.request.post(`/api/items/${String(item)}/highlights`, {
+      headers,
       data: {
         target: { kind: "post" },
         revision: detail.highlights.revisions.post,
@@ -75,6 +78,7 @@ export async function keepHighlightsAndNote(
   }
 
   const note = await page.request.put(`/api/items/${String(item)}/note`, {
+    headers,
     data: { body: NOTE, revision: detail.note.revision },
   });
 

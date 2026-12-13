@@ -38,12 +38,12 @@ test("the Reader opens an X thread with its Kept replies, keeps an earlier copy 
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were", async ({
+test("while a restore holds the library, a Note save, a Paste and the Reddit archive fill choice each say so, and the note, the link and the choice stay as they were; after a restore replaces the library, a tab that read the earlier one is refused its Note save and keeps the note", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);
 
-  await test.step("hold the library with a restore and press a Note save, a Paste and the Reddit archive fill choice", () =>
+  await test.step("hold the library with a restore and press a Note save, a Paste and the Reddit archive fill choice, then replace the library and press a Note save in a tab that read the earlier one", () =>
     refusedWhileRestoreHolds(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });

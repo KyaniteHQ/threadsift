@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 
+import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import type {
   ChangeBudgetRequest,
   RevokeTokensRequest,
@@ -46,6 +47,7 @@ interface Call {
   readonly signsOut?: boolean;
   readonly keepalive?: boolean;
   readonly signal?: AbortSignal | undefined;
+  readonly database?: string;
 }
 
 export interface OkCall extends Call {
@@ -90,28 +92,33 @@ function signalOf(method: Method, caller: AbortSignal | undefined): AbortSignal 
   return deadline === undefined ? caller : within(caller, deadline);
 }
 
+function bodyInit(json: JsonBody | undefined, bytes: Readonly<Blob> | undefined) {
+  if (json !== undefined) return { headers: JSON_HEADERS, body: JSON.stringify(json) };
+
+  return bytes === undefined ? { headers: {} } : { headers: BYTES_HEADERS, body: bytes };
+}
+
 function requestInit(
   verb: string,
-  json: JsonBody | undefined,
-  bytes: Readonly<Blob> | undefined,
+  { json, bytes, database }: Readonly<Pick<Call, "json" | "bytes" | "database">>,
 ): RequestInit {
-  if (json !== undefined) {
-    return { method: verb, headers: JSON_HEADERS, body: JSON.stringify(json) };
-  }
+  const { headers, ...body } = bodyInit(json, bytes);
 
-  return bytes === undefined
-    ? { method: verb }
-    : { method: verb, headers: BYTES_HEADERS, body: bytes };
+  return {
+    method: verb,
+    headers: database === undefined ? headers : { ...headers, [DATABASE_HEADER]: database },
+    ...body,
+  };
 }
 
 export async function call(
   method: Method,
   path: string,
-  { json, bytes, signsOut = true, keepalive = false, signal }: Readonly<Call> = {},
+  { signsOut = true, keepalive = false, signal, ...request }: Readonly<Call> = {},
 ): Promise<Response> {
   const verb = methodOf(method);
 
-  const init = { ...requestInit(verb, json, bytes), keepalive };
+  const init = { ...requestInit(verb, request), keepalive };
 
   const limit = signalOf(method, signal);
   const response = await fetch(path, limit === undefined ? init : { ...init, signal: limit });

@@ -133,11 +133,11 @@ type OverviewRetry =
   | { readonly kind: "refused" }
   | Restoring;
 
-export async function retryTopicOverview(key: string): Promise<OverviewRetry> {
+export async function retryTopicOverview(key: string, database: string): Promise<OverviewRetry> {
   const response = await callUnlessRestoring(
     post(DATABASE_WRITE_DEADLINE_MS),
     `${topicApiPath(key)}/overview`,
-    { tolerates: [409] },
+    { tolerates: [409], database },
   );
 
   if (isRestoring(response)) return RESTORING;
@@ -170,14 +170,18 @@ export async function saveLink(url: string): Promise<SaveResult> {
   return { kind: "saved", known, refreshed: refreshedOf(known, item.fetch), item };
 }
 
-export async function removeItem(id: number): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/items/${id}`, { tolerates: [404] });
+export async function removeItem(id: number, database: string): Promise<void> {
+  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/items/${id}`, {
+    tolerates: [404],
+    database,
+  });
 }
 
-export async function regenerateDigest(id: number): Promise<SaveResult> {
+export async function regenerateDigest(id: number, database: string): Promise<SaveResult> {
   const response = await callUnlessRestoring(
     post(DATABASE_WRITE_DEADLINE_MS),
     `/api/items/${id}/digest`,
+    { database },
   );
 
   if (isRestoring(response)) return RESTORING;

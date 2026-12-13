@@ -3,25 +3,56 @@ import { and, eq } from "drizzle-orm";
 import type { Acceptance } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import {
+  LIBRARY_CHANGED,
+  isLibraryChanged,
+  libraryChanged,
+  showingLibrary,
+} from "../../../core/kernel/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { hasSubject, proposals } from "../../../core/kernel/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 import { rejection } from "./proposal-lifecycle.ts";
 
-export async function acceptProposal(ports: JobPorts, id: number): Promise<Acceptance> {
+const DECIDED: ReadonlySet<Acceptance> = new Set(["done", "accepting"]);
+
+async function decided(ports: JobPorts, id: number, shown: ShownLibrary): Promise<Acceptance> {
   const [found] = await ports.db
     .select({ kind: proposals.kind })
     .from(proposals)
     .where(eq(proposals.id, id));
 
-  return found === undefined ? "unknown" : PROPOSAL[found.kind].accept(ports, id);
+  return found === undefined ? "unknown" : PROPOSAL[found.kind].accept(ports, id, shown);
 }
 
-type Rejection = "rejected" | "unknown" | "not-open";
+export async function acceptProposal(
+  ports: JobPorts,
+  id: number,
+  shown: ShownLibrary,
+): Promise<Acceptance | LibraryChanged> {
+  if (await libraryChanged(ports.db, shown)) return LIBRARY_CHANGED;
 
-export async function rejectProposal(db: Database, id: number): Promise<Rejection> {
-  const moved = await rejection(db, id);
+  const outcome = await decided(ports, id, shown);
 
-  if (moved.length > 0) return "rejected";
+  return DECIDED.has(outcome) || !(await libraryChanged(ports.db, shown))
+    ? outcome
+    : LIBRARY_CHANGED;
+}
+
+type Rejection = "rejected" | "unknown" | "not-open" | LibraryChanged;
+
+export async function rejectProposal(
+  db: Database,
+  id: number,
+  shown: ShownLibrary,
+): Promise<Rejection> {
+  const results = await showingLibrary(db, shown, [rejection(db, id)]);
+
+  if (isLibraryChanged(results)) return results;
+
+  const [moved] = results;
+
+  if (Array.isArray(moved) && moved.length > 0) return "rejected";
 
   const [found] = await db
     .select({ id: proposals.id })

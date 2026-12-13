@@ -1,8 +1,13 @@
 import type { ZodType } from "zod";
 
+import { DATABASE_HEADER, LIBRARY_CHANGED_CODE } from "../core/contract/access-contract.ts";
 import { BUDGET_SPENT } from "../core/contract/agent-token-contract.ts";
 import type { Scope } from "../core/contract/agent-token-contract.ts";
-import { ErrorResponseSchema, UnavailableResponseSchema } from "../core/contract/error-wire.ts";
+import {
+  ErrorResponseSchema,
+  LibraryChangedSchema,
+  UnavailableResponseSchema,
+} from "../core/contract/error-wire.ts";
 import { RESTORING_CODE } from "../core/contract/restore-contract.ts";
 import { CHALLENGES } from "./bearer.ts";
 import { cacheHeaders } from "./response-headers.ts";
@@ -66,6 +71,13 @@ export function budgetRefusal<Schema extends ZodType>(whatIsSaved: string, schem
       `The agent token has added its daily budget of Items. ${whatIsSaved} \`code\` is \`${BUDGET_SPENT}\`, and \`Retry-After\` gives the seconds until 00:00 UTC, when the budget starts again. A link the library already holds is not counted and is still answered. The owner's session has no budget.`,
     ),
   };
+}
+
+export function libraryChangedResponse(whatIsSaved: string) {
+  return jsonBody(
+    LibraryChangedSchema,
+    `The owner's session named another library in \`${DATABASE_HEADER}\` than the one the Instance holds now, because a Restore replaced it, or named none (\`code\` is \`${LIBRARY_CHANGED_CODE}\`). So ${whatIsSaved} The header holds \`database\` of GET /api/session; an agent token sends none.`,
+  );
 }
 
 export function restoringResponse(whatIsSaved: string) {

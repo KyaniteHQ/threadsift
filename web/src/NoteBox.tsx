@@ -13,6 +13,7 @@ import {
   NOTE_KEYS,
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
+  NOTE_REPLACED,
   NOTE_RESTORING,
   NOTE_SAVE,
   NOTE_SAVED,
@@ -54,6 +55,7 @@ function Newer({
 function Refusals({
   failed,
   held,
+  replaced,
   tooLong,
   newer,
   pending,
@@ -62,6 +64,7 @@ function Refusals({
 }: Readonly<{
   failed: boolean;
   held: boolean;
+  replaced: boolean;
   tooLong: boolean;
   newer: NoteView | null;
   pending: boolean;
@@ -72,6 +75,7 @@ function Refusals({
     <>
       <AssertiveNote className="nt-msg">{failed ? NOTE_FAILED : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{held ? NOTE_RESTORING : null}</AssertiveNote>
+      <AssertiveNote className="nt-msg">{replaced ? NOTE_REPLACED : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{tooLong ? NOTE_TOO_LONG : null}</AssertiveNote>
       <AssertiveNote as="div">
         {newer === null ? null : (
@@ -180,18 +184,24 @@ function useNoteField(
   return { change, press };
 }
 
-export function NoteBox({
+function useNoteBox({
   itemId,
   read,
   saved,
 }: Readonly<{ itemId: number; read: NoteView; saved: () => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const heading = useId();
-  const keys = useId();
   const note = useNote(itemId, read, { field, saved });
-  const offered = note.dirty && !note.pending;
+  const offered = note.dirty && !note.pending && !note.replaced;
   const { change, press } = useNoteField(field, note);
   const saveFromButton = useSaveButton(note, offered, field);
+
+  return { field, note, offered, change, press, saveFromButton };
+}
+
+export function NoteBox(props: Readonly<{ itemId: number; read: NoteView; saved: () => void }>) {
+  const heading = useId();
+  const keys = useId();
+  const { field, note, offered, change, press, saveFromButton } = useNoteBox(props);
 
   return (
     <section className="rd-nt">
@@ -221,6 +231,7 @@ export function NoteBox({
       <Refusals
         failed={note.failed}
         held={note.held}
+        replaced={note.replaced}
         tooLong={note.tooLong}
         newer={note.newer}
         pending={note.pending}

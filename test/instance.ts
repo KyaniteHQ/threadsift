@@ -11,7 +11,7 @@ import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
 import { databaseOf, instanceDatabase, snapshotDatabase } from "./instance-database.ts";
-import { ownerSessionCookie, sessionPair } from "./instance-session.ts";
+import { libraryHeader, ownerSessionCookie, sessionPair } from "./instance-session.ts";
 import { until } from "./library-fixtures.ts";
 
 export const SETUP_CODE = "s".repeat(32);
@@ -141,8 +141,11 @@ export class Instance {
     return this.cookie;
   }
 
-  private ownerHeaders(extra: HeadersInit = {}): Headers {
-    const headers = new Headers({ origin: ORIGIN });
+  private ownerHeaders(extra: HeadersInit = {}, method = "GET"): Headers {
+    const headers = new Headers({
+      origin: ORIGIN,
+      ...libraryHeader(method, () => this.database.libraryName()),
+    });
 
     for (const [name, value] of new Headers(extra)) headers.set(name, value);
 
@@ -152,7 +155,7 @@ export class Instance {
   }
 
   request(path: string, init: RequestInit = {}): Promise<Response> {
-    return this.fetch(path, { ...init, headers: this.ownerHeaders(init.headers) });
+    return this.fetch(path, { ...init, headers: this.ownerHeaders(init.headers, init.method) });
   }
 
   get routes() {
@@ -179,7 +182,7 @@ export class Instance {
   ): Promise<Answer> {
     const response = await this.app.request(
       path,
-      requestOf(method, this.ownerHeaders(extraHeaders), body),
+      requestOf(method, this.ownerHeaders(extraHeaders, method), body),
     );
 
     const session = sessionPair(response);

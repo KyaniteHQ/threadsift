@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { libraryHeader } from "../../smoke/library-header.ts";
 import {
   ItemListResponseSchema,
   SavedItemResponseSchema,
@@ -95,7 +96,7 @@ export const returnToLibrary: Steps = async (page, tools) => {
     }
   } finally {
     await page.request.delete(`${items}/${String(item.id)}`, {
-      headers: { origin },
+      headers: { origin, ...(await libraryHeader(page.request)) },
       failOnStatusCode: true,
     });
   }

@@ -8,6 +8,7 @@ import type {
 } from "../../src/core/contract/topic-overview-contract.ts";
 import { fetchTopicPage, retryTopicOverview } from "./api.ts";
 import type { TopicRead } from "./api.ts";
+import { useDatabase } from "./database-context.ts";
 import { newerSaved, reaches } from "./list-paging.ts";
 import type { More } from "./list-paging.ts";
 import { readThrough } from "./read-through.ts";
@@ -163,6 +164,7 @@ function useWriteOverview(
   }: Readonly<{ setState: SetState; state: TopicState; reload: () => Promise<void> }>,
 ) {
   const { guard } = useGuard();
+  const database = useDatabase();
   const [refusedFor, setRefusedFor] = useState<Overview | null>(null);
   const latest = useLatest(state);
 
@@ -193,12 +195,12 @@ function useWriteOverview(
       };
 
       try {
-        await settle(await retryTopicOverview(key));
+        await settle(await retryTopicOverview(key, database));
       } catch {
         await reload();
       }
     });
-  }, [guard, key, latest, reload, setState]);
+  }, [guard, database, key, latest, reload, setState]);
 
   return { write, refused: state.status === "ready" && state.overview === refusedFor };
 }

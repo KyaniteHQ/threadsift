@@ -13,6 +13,7 @@ import {
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
+import { libraryHeader, shownLibrary } from "./library-header.ts";
 
 const ownedBy = new WeakMap<APIRequestContext, Set<number>>();
 
@@ -45,16 +46,32 @@ async function idsOfUrls(request: APIRequestContext, urls: ReadonlySet<string>) 
   return found;
 }
 
+async function writeHeaders(request: APIRequestContext) {
+  return {
+    origin: new URL(test.info().project.use.baseURL ?? "").origin,
+    ...(await libraryHeader(request)),
+  };
+}
+
+export async function removedItem(request: APIRequestContext, id: number): Promise<number> {
+  const removed = await request.delete(`/api/items/${String(id)}`, {
+    headers: await writeHeaders(request),
+  });
+
+  return removed.status();
+}
+
 export async function removeOwnItems(request: APIRequestContext): Promise<void> {
-  const origin = new URL(test.info().project.use.baseURL ?? "").origin;
   const urls = ownedUrls.get(request) ?? new Set<string>();
   const ids = new Set([...(ownedBy.get(request) ?? []), ...(await idsOfUrls(request, urls))]);
+
+  const headers = await writeHeaders(request);
 
   ownedBy.delete(request);
   ownedUrls.delete(request);
   await Promise.all(
     [...ids].map(async (id) => {
-      const removed = await request.delete(`/api/items/${String(id)}`, { headers: { origin } });
+      const removed = await request.delete(`/api/items/${String(id)}`, { headers });
 
       expect([204, 404], `the delete of Item ${String(id)}`).toContain(removed.status());
     }),
@@ -148,6 +165,23 @@ export function runOnDatabase(statement: string): Promise<void> {
       else reject(new Error(`${command} could not change the smoke database`, { cause: error }));
     });
   });
+}
+
+export async function whileLibraryReplaced(
+  request: APIRequestContext,
+  act: () => Promise<void>,
+): Promise<void> {
+  const loaded = await shownLibrary(request);
+
+  await runOnDatabase(
+    "update database_identity set value = lower(hex(randomblob(16))) where id = 1",
+  );
+
+  try {
+    await act();
+  } finally {
+    await runOnDatabase(`update database_identity set value = '${loaded}' where id = 1`);
+  }
 }
 
 export function relatedItem(itemId: number, relatedId: number, reason: string): Promise<void> {

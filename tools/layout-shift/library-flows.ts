@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 
+import { libraryHeader } from "../../smoke/library-header.ts";
 import { sequence } from "../readme-images/sequence.ts";
 import { measureLookApply } from "./look-apply.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
@@ -27,12 +28,14 @@ async function added(
 }
 
 async function removeItems(page: Page, marks: ReadonlyArray<string>): Promise<void> {
+  const headers = await libraryHeader(page.request);
+
   await sequence(await added(page, marks), async ({ id }) => {
     await page.evaluate(
-      async (path) => {
-        await fetch(path, { method: "DELETE" });
+      async ([path, library]) => {
+        await fetch(path, { method: "DELETE", headers: library });
       },
-      `/api/items/${String(id)}`,
+      [`/api/items/${String(id)}`, headers] as const,
     );
   });
 

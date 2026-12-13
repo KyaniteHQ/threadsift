@@ -201,7 +201,7 @@ export function entering(phase: keyof typeof PHASE_STARTS) {
 
 const Id = z.number().int().positive();
 
-const Library = { libraryEmpty: z.boolean() };
+const Library = { libraryEmpty: z.boolean(), database: z.string().min(1) };
 
 export const RUN_COUNTS = {
   restored: CountsSchema,

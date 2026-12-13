@@ -15,6 +15,7 @@ function useSend(
   dispatch: Dispatch<NoteAction>,
   { field, saved }: Readonly<NoteHooks>,
 ) {
+  const database = useDatabase();
   const sending = useRef(false);
 
   return useCallback(
@@ -24,7 +25,7 @@ function useSend(
       sending.current = true;
       dispatch({ kind: "send" });
 
-      const answer = await putNote(itemId, { body: draft, revision }).catch(() => null);
+      const answer = await putNote(itemId, { body: draft, revision }, database).catch(() => null);
 
       sending.current = false;
       dispatch({ kind: "answer", answer, body: draft });
@@ -34,7 +35,7 @@ function useSend(
       saved();
       if (resolving) field.current?.focus();
     },
-    [itemId, draft, dispatch, field, saved],
+    [itemId, draft, dispatch, field, saved, database],
   );
 }
 
@@ -47,6 +48,7 @@ function view(state: Readonly<NoteState>) {
     pending,
     failed: state.attempt === "failed",
     held: state.attempt === "restoring",
+    replaced: state.attempt === "replaced",
     justSaved: state.attempt === "saved" && !dirty,
     tooLong,
     canSave,

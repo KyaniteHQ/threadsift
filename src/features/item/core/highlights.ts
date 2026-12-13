@@ -1,5 +1,4 @@
 import { and, asc, eq, exists, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 
 import { selectorHolds } from "../../../core/contract/highlight-anchor.ts";
 import type {
@@ -10,8 +9,14 @@ import type {
 } from "../../../core/contract/highlight-contract.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import {
+  LIBRARY_CHANGED,
+  isLibraryChanged,
+  libraryChanged,
+  showingLibrary,
+} from "../../../core/kernel/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
@@ -19,11 +24,12 @@ import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { readableBody } from "../../thread/core/thread-read.ts";
-import { highlightPartWrites } from "./search.ts";
+import { existingHighlight, saveHighlight } from "./highlight-save.ts";
 
 type CreatedHighlight =
   | { readonly kind: "created" | "existing"; readonly highlight: Highlight }
   | { readonly kind: "no-item" | "no-comment" | "stale" | "mismatch" }
+  | LibraryChanged
   | Closed;
 
 type Revisions = Readonly<{ post: number; comments: number | null }>;
@@ -68,71 +74,6 @@ export function highlightsViewOf(
   return { revisions, items: rows.map((row) => highlightOf(row, revisions)) };
 }
 
-function revisionHolds(itemId: number, target: Readonly<HighlightTarget>, revision: number): SQL {
-  const current = target.kind === "post" ? items.generation : readGeneration(items.id);
-
-  return sql`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${current} = ${revision})`;
-}
-
-function existingHighlight(
-  db: Database,
-  itemId: number,
-  { target, selector }: Readonly<CreateHighlightRequest>,
-) {
-  return db
-    .select()
-    .from(highlights)
-    .where(
-      and(
-        eq(highlights.itemId, itemId),
-        target.kind === "post"
-          ? sql`${highlights.commentId} is null`
-          : eq(highlights.commentId, target.commentId),
-        eq(highlights.status, "attached"),
-        eq(highlights.start, selector.hint),
-        eq(highlights.exact, selector.exact),
-      ),
-    );
-}
-
-function highlightInsert(
-  db: Database,
-  itemId: number,
-  { target, selector }: Readonly<CreateHighlightRequest>,
-) {
-  return db.insert(highlights).values({
-    itemId,
-    commentId: target.kind === "post" ? null : target.commentId,
-    ...selector,
-    createdAt: Date.now(),
-    status: "attached",
-    start: selector.hint,
-  });
-}
-
-function saveHighlight(
-  db: Database,
-  itemId: number,
-  request: Readonly<CreateHighlightRequest>,
-): Promise<HighlightRow | null | Closed> {
-  const item = eq(items.id, itemId);
-
-  return whileOpen(async () => {
-    const written = await heldBatch(
-      db,
-      [
-        highlightInsert(db, itemId, request).returning(),
-        ...highlightPartWrites(db, item),
-        ...STALE.itemChanged(db, item),
-      ] as const,
-      sql`${revisionHolds(itemId, request.target, request.revision)} and not exists ${existingHighlight(db, itemId, request)}`,
-    );
-    const [saved] = written?.[0] ?? [];
-
-    return saved ?? null;
-  });
-}
-
 function readCreateInputs(db: Database, itemId: number, request: Readonly<CreateHighlightRequest>) {
   const { target, revision } = request;
 
@@ -155,9 +96,12 @@ export async function createHighlight(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   itemId: number,
   request: Readonly<CreateHighlightRequest>,
+  shown: ShownLibrary,
 ): Promise<CreatedHighlight> {
   const { db } = ports;
   const { target, revision, selector } = request;
+
+  if (await libraryChanged(db, shown)) return LIBRARY_CHANGED;
 
   const [[item], [comment], [known]] = await readCreateInputs(db, itemId, request);
 
@@ -184,9 +128,9 @@ export async function createHighlight(
     return { kind: "existing", highlight: highlightOf(known, revisions) };
   }
 
-  const saved = await saveHighlight(db, itemId, request);
+  const saved = await saveHighlight(db, itemId, request, shown);
 
-  if (saved === null) return createHighlight(ports, itemId, request);
+  if (saved === null) return createHighlight(ports, itemId, request, shown);
 
   return "kind" in saved ? saved : { kind: "created", highlight: highlightOf(saved, revisions) };
 }
@@ -207,8 +151,13 @@ export async function removeHighlight(
   db: Database,
   itemId: number,
   highlightId: number,
-): Promise<boolean> {
-  const [, , removed] = await db.batch(removalWrites(db, itemId, highlightId));
+  shown: ShownLibrary,
+): Promise<boolean | LibraryChanged> {
+  const results = await showingLibrary(db, shown, removalWrites(db, itemId, highlightId));
 
-  return removed.length > 0;
+  if (isLibraryChanged(results)) return results;
+
+  const removed = results.at(-1);
+
+  return Array.isArray(removed) && removed.length > 0;
 }

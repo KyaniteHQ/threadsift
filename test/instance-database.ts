@@ -48,6 +48,8 @@ const CountSchema = z.object({ n: z.number() });
 
 const MigrationSchema = z.object({ name: z.string() });
 
+const IdentitySchema = z.object({ value: z.string() });
+
 export function databaseOf(file: string) {
   const exec = (query: string, ...params: ReadonlyArray<Param>): void => {
     using database = new DatabaseSync(file);
@@ -91,5 +93,7 @@ export function databaseOf(file: string) {
     catalogVersion: (): number => count("select version as n from catalog_version where id = 1"),
     latestMigration: (): string | undefined =>
       rows(MigrationSchema, "select max(name) as name from d1_migrations")[0]?.name,
+    libraryName: (): string =>
+      rows(IdentitySchema, "select value from database_identity where id = 1")[0]?.value ?? "",
   };
 }

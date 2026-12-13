@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { useDemoMode } from "./database-context.ts";
+import { useDatabase, useDemoMode } from "./database-context.ts";
 import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
 import type { HighlightsApi, Failure } from "./highlights-context.ts";
 import { dropHighlight, keepHighlight } from "./keeping-api.ts";
@@ -53,13 +53,15 @@ function useSerial() {
 
 type Serial = ReturnType<typeof useSerial>;
 
+type WrittenItem = Readonly<{ id: number; database: string }>;
+
 function startKeep({ dismiss, announce }: Readonly<Pick<Outcome, "dismiss" | "announce">>) {
   dismiss();
   document.getSelection()?.removeAllRanges();
   announce("");
 }
 
-function useKeep(itemId: number, serial: Serial, actions: DetailActions, outcome: Outcome) {
+function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
   const { reload, editHighlights } = actions;
   const { announce, fail, dismiss, reopen } = outcome;
 
@@ -69,7 +71,7 @@ function useKeep(itemId: number, serial: Serial, actions: DetailActions, outcome
       startKeep({ dismiss, announce });
 
       const answer = await serial(() =>
-        keepHighlight(itemId, { target, revision, selector }).catch(() => null),
+        keepHighlight(item.id, { target, revision, selector }, item.database).catch(() => null),
       );
 
       if (answer === null) {
@@ -106,11 +108,11 @@ function useKeep(itemId: number, serial: Serial, actions: DetailActions, outcome
         }
       }
     },
-    [itemId, serial, reload, editHighlights, announce, fail, dismiss, reopen],
+    [item, serial, reload, editHighlights, announce, fail, dismiss, reopen],
   );
 }
 
-function useRemove(itemId: number, serial: Serial, actions: DetailActions, outcome: Outcome) {
+function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
   const { editHighlights } = actions;
   const { announce, fail, dismiss } = outcome;
 
@@ -120,7 +122,7 @@ function useRemove(itemId: number, serial: Serial, actions: DetailActions, outco
       announce("");
 
       const done = await serial(() =>
-        dropHighlight(itemId, id).then(
+        dropHighlight(item.id, id, item.database).then(
           () => true,
           () => false,
         ),
@@ -136,16 +138,18 @@ function useRemove(itemId: number, serial: Serial, actions: DetailActions, outco
 
       return done;
     },
-    [itemId, serial, editHighlights, announce, fail, dismiss],
+    [item, serial, editHighlights, announce, fail, dismiss],
   );
 }
 
 function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Outcome) {
   const serial = useSerial();
+  const database = useDatabase();
+  const item = useMemo(() => ({ id: itemId, database }), [itemId, database]);
 
   return {
-    keep: useKeep(itemId, serial, actions, outcome),
-    remove: useRemove(itemId, serial, actions, outcome),
+    keep: useKeep(item, serial, actions, outcome),
+    remove: useRemove(item, serial, actions, outcome),
   };
 }
 

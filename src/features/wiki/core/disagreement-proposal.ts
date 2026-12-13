@@ -85,7 +85,7 @@ function disagreeOf(row: Readonly<DisagreeRow>) {
 
 export const ITEMS_DISAGREE = {
   stage: "disagreement-proposals",
-  accept: ({ db }, id) => acceptDisagreement(db, id),
+  accept: ({ db }, id, shown) => acceptDisagreement(db, id, shown),
   page: disagreePage,
   pageEntry: disagreeOf,
   weekly: modelCheck("items-disagree", (db, now) => [staleDisagreements(db, now)]),

@@ -24,12 +24,14 @@ import {
   UNRELATED_TOPIC,
 } from "./reader-items.ts";
 import { readerMotion } from "./reader-motion-flow.ts";
-import { heldNoteSave, heldPaste, heldSettingPick } from "./restore-hold-flow.ts";
+import { heldNoteSave, heldPaste, heldSettingPick, replacedNoteSave } from "./restore-hold-flow.ts";
 import {
   itemDetail,
   itemStatus,
+  removedItem,
   savedItem,
   savedTopicItem,
+  whileLibraryReplaced,
   whileRestoreHolds,
 } from "./saved-item.ts";
 import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
@@ -189,11 +191,7 @@ export async function retryStaleReader(page: Page): Promise<void> {
   expect(reads.length - before).toBe(1);
 
   await page.unroute(detail, refuseLater);
-  const removed = await page.request.delete(`/api/items/${String(id)}`, {
-    headers: { origin: new URL(page.url()).origin },
-  });
-
-  expect(removed.status()).toBe(204);
+  expect(await removedItem(page.request, id)).toBe(204);
   await retry.click();
   await expect(page).toHaveURL(/\/$/u);
   await expect(page.locator("article.it").filter({ hasText: STALE_TITLE })).toHaveCount(0);
@@ -212,6 +210,9 @@ export async function refusedWhileRestoreHolds(page: Page): Promise<void> {
     await heldPaste(page);
     await heldSettingPick(page);
   });
+  await page.goto(`/items/${String(id)}`);
+  await expect(page.locator(".reader")).toContainText(FIRST_COPY);
+  await whileLibraryReplaced(page.request, () => replacedNoteSave(page));
   await page.goto("/");
 }
 

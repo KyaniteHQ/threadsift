@@ -37,11 +37,12 @@ export function fetchProposalState(id: number): Promise<ProposalState | "gone"> 
   return parsedOrGone(`/api/proposals/${String(id)}`, ProposalStateSchema, ({ state }) => state);
 }
 
-export async function sendReject(id: number): Promise<"rejected" | "unknown"> {
+export async function sendReject(id: number, database: string): Promise<"rejected" | "unknown"> {
   try {
     const response = await call(
       post(DATABASE_WRITE_DEADLINE_MS),
       `/api/proposals/${String(id)}/reject`,
+      { database },
     );
 
     return response.ok ? "rejected" : "unknown";
@@ -50,10 +51,12 @@ export async function sendReject(id: number): Promise<"rejected" | "unknown"> {
   }
 }
 
-export async function sendAccept(id: number): Promise<Accepted> {
+export async function sendAccept(id: number, database: string): Promise<Accepted> {
   try {
     const response = await unlessRestoring(
-      await call(post(DATABASE_WRITE_DEADLINE_MS), `/api/proposals/${String(id)}/accept`),
+      await call(post(DATABASE_WRITE_DEADLINE_MS), `/api/proposals/${String(id)}/accept`, {
+        database,
+      }),
     );
 
     if (isRestoring(response)) return response;

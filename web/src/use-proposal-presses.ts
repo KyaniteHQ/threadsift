@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { Proposal } from "../../src/core/contract/proposal-contract.ts";
+import { useDatabase } from "./database-context.ts";
 import { stateAfterWaiting } from "./proposal-check.ts";
 import { sendAccept, sendReject } from "./proposals-api.ts";
 import type { Answer, Busy, Failure } from "./proposals-api.ts";
@@ -59,8 +60,8 @@ function afterAnswer(proposal: Readonly<Proposal>, answer: Answer): Result | Pro
   }
 }
 
-async function accept(proposal: Readonly<Proposal>): Promise<Result> {
-  const outcome = await sendAccept(proposal.id);
+async function accept(proposal: Readonly<Proposal>, database: string): Promise<Result> {
+  const outcome = await sendAccept(proposal.id, database);
 
   switch (outcome.kind) {
     case "restoring":
@@ -75,8 +76,8 @@ async function accept(proposal: Readonly<Proposal>): Promise<Result> {
   }
 }
 
-async function reject(proposal: Readonly<Proposal>): Promise<Result> {
-  return (await sendReject(proposal.id)) === "rejected"
+async function reject(proposal: Readonly<Proposal>, database: string): Promise<Result> {
+  return (await sendReject(proposal.id, database)) === "rejected"
     ? { row: IDLE, text: rejectedAnnouncement(proposal) }
     : check(proposal, "reject");
 }
@@ -87,6 +88,7 @@ interface Presses {
 }
 
 export function usePresses({ begin, finish }: Readonly<Presses>) {
+  const database = useDatabase();
   const busyId = useRef<number | null>(null);
   const [row, setRow] = useState<{ readonly id: number; readonly state: RowState } | null>(null);
 
@@ -118,16 +120,16 @@ export function usePresses({ begin, finish }: Readonly<Presses>) {
 
   const pressAccept = useCallback(
     (proposal: Readonly<Proposal>) => {
-      void decide(proposal, () => accept(proposal));
+      void decide(proposal, () => accept(proposal, database));
     },
-    [decide],
+    [database, decide],
   );
 
   const pressReject = useCallback(
     (proposal: Readonly<Proposal>) => {
-      void decide(proposal, () => reject(proposal));
+      void decide(proposal, () => reject(proposal, database));
     },
-    [decide],
+    [database, decide],
   );
 
   return { rowFor, accept: pressAccept, reject: pressReject };

@@ -1,6 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { libraryChanged, showsLibrary } from "../../../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { overviewGapProposals, proposals } from "../../../core/kernel/schema.ts";
 import { startOverview } from "./overview-start.ts";
 import { removedOpen } from "./proposal-lifecycle.ts";
@@ -21,8 +23,11 @@ function stillOpen(id: number, topicId: number) {
 export async function acceptOverviewGap(
   ports: JobPorts,
   id: number,
+  shown: ShownLibrary,
 ): Promise<OverviewGapAcceptance> {
   const { db } = ports;
+
+  if (await libraryChanged(db, shown)) return "not-current";
 
   const [row] = await db
     .select({ state: proposals.state, topicId: overviewGapProposals.topicId })
@@ -35,7 +40,7 @@ export async function acceptOverviewGap(
   if (row.state !== "open") return "not-open";
 
   const started = await startOverview(ports, row.topicId, {
-    when: stillOpen(id, row.topicId),
+    when: sql`${showsLibrary(shown)} and ${stillOpen(id, row.topicId)}`,
     after: [removedOpen(db, "overview-gap", eq(proposals.id, id), sql`changes() > 0`)],
   });
 
@@ -59,6 +64,6 @@ export async function acceptOverviewGap(
   if (started.kind === "no-provider") return "no-provider";
 
   return started.kind === "stale" && now.current === 1
-    ? acceptOverviewGap(ports, id)
+    ? acceptOverviewGap(ports, id, shown)
     : "not-current";
 }

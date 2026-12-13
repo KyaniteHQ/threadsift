@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import {
+  CountsSchema,
   CursorSchema,
   RESTORE_BIND_BYTES,
   RESTORE_LINE_BYTES,
@@ -12,8 +13,13 @@ import {
   missingTopicTally,
 } from "../../../core/contract/restore-contract.ts";
 import type { Cursor } from "../../../core/contract/restore-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
+import {
+  NEW_DATABASE_IDENTITY,
+  databaseIdentity,
+  restoreRuns,
+} from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
@@ -95,6 +101,23 @@ async function windowLines(
   return windowLines(source, { entry, offset }, Math.min(length * 2, entry.size - offset));
 }
 
+function firstRowsWrites(db: Database, run: Readonly<RestoreRow>) {
+  const wrote = Object.values(CountsSchema.parse(JSON.parse(run.restored))).some(
+    (count) => count > 0,
+  );
+
+  return wrote
+    ? []
+    : [
+        db
+          .update(databaseIdentity)
+          .set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null })
+          .where(
+            sql`exists (select 1 from ${restoreRuns}, json_each(${restoreRuns.restored}) as tally where ${restoreRuns.id} = ${run.id} and tally.value > 0)`,
+          ),
+      ];
+}
+
 function runWrites(
   { db }: JobPorts,
   run: Readonly<RestoreRow>,
@@ -152,6 +175,7 @@ export async function tablesUnit(
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
     ...writes,
+    ...firstRowsWrites(db, run),
     ...(await parkPages(db, spec, taken)),
   ]);
 }

@@ -9,6 +9,12 @@ import {
 } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
+import {
+  LIBRARY_CHANGED,
+  libraryChanged,
+  showsLibrary,
+} from "../../../core/kernel/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
@@ -16,7 +22,11 @@ import { digests, items } from "../../../core/kernel/schema.ts";
 import { LISTED_COLUMNS, getListedItem, selectItems } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 
-type DigestRetry = { readonly kind: "answered"; readonly item: ListedItemRow } | Closed | undefined;
+type DigestRetry =
+  | { readonly kind: "answered"; readonly item: ListedItemRow }
+  | LibraryChanged
+  | Closed
+  | undefined;
 
 async function answered(ports: Ports, id: number): Promise<DigestRetry> {
   const item = await getListedItem(ports.db, id);
@@ -36,7 +46,7 @@ function withoutCorrupt(stored: string | null) {
   return sql`case when ${items.pendingDigest} is ${unreadableDigestIn(stored)} then null else ${items.pendingDigest} end`;
 }
 
-async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
+async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
   const [known] = await ports.db
     .select({
       originalUrl: items.originalUrl,
@@ -70,10 +80,12 @@ async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
       markDigest(ports.db, id, null),
       selectItems(ports.db, LISTED_COLUMNS).where(eq(items.normalizedUrl, known.normalizedUrl)),
     ] as const,
-    sql`exists (select 1 from ${items} where ${live})`,
+    sql`${showsLibrary(shown)} and exists (select 1 from ${items} where ${live})`,
   );
 
-  if (written === null) return answered(ports, id);
+  if (written === null) {
+    return (await libraryChanged(ports.db, shown)) ? LIBRARY_CHANGED : answered(ports, id);
+  }
 
   const [, queued, , [item]] = written;
 
@@ -82,6 +94,8 @@ async function queuedDigest(ports: Ports, id: number): Promise<DigestRetry> {
   return item === undefined ? undefined : { kind: "answered", item };
 }
 
-export function retryDigest(ports: Ports, id: number): Promise<DigestRetry> {
-  return whileOpen(() => queuedDigest(ports, id));
+export function retryDigest(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
+  return whileOpen(async () =>
+    (await libraryChanged(ports.db, shown)) ? LIBRARY_CHANGED : queuedDigest(ports, id, shown),
+  );
 }

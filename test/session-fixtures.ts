@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 
-import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
+import { z } from "zod";
+
+import { DATABASE_HEADER, LIBRARY_CHANGED_CODE } from "../src/core/contract/access-contract.ts";
+import {
+  CreatedTokenResponseSchema,
+  SessionStateSchema,
+} from "../src/core/contract/access-wire.ts";
 import { REPLACED_PAGES_PER_UNIT } from "../src/core/contract/restore-check-contract.ts";
 import { CursorSchema } from "../src/core/contract/restore-contract.ts";
+import { propose } from "./accept-fixtures.ts";
+import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { RowSchema, taskOf, withKeptItems, withReplaced } from "./replaced-zip-fixtures.ts";
 import {
   failedAfterRetries,
@@ -12,6 +21,7 @@ import {
   restoredDone,
   startedRestore,
 } from "./restore-fixtures.ts";
+import { proposeTopics } from "./topic-accept-fixtures.ts";
 import {
   dataStartOf,
   directoryOf,
@@ -24,6 +34,10 @@ import {
 import type { Entries } from "./zip-fixtures.ts";
 
 export const WRONG_KEY = "tso_" + "x".repeat(43);
+
+export const LIBRARY_CHANGED = { status: 412, code: LIBRARY_CHANGED_CODE } as const;
+
+const CodeSchema = z.object({ code: z.string().optional() });
 
 export async function databaseNameOf(instance: Instance): Promise<string> {
   const session = await instance.read("GET", "/api/session", SessionStateSchema);
@@ -193,4 +207,38 @@ export async function resumedReplaced(t: TestContext, zip: Uint8Array): Promise<
     [],
   );
   assert.notEqual(await databaseNameOf(into), named);
+}
+
+export async function sentFromLibrary(
+  instance: Instance,
+  database: string,
+  [method, path, body]: readonly [string, string, Json],
+) {
+  const answer = await instance.send(method, path, body, { [DATABASE_HEADER]: database });
+
+  return { status: answer.status, code: CodeSchema.parse(JSON.parse(answer.body || "{}")).code };
+}
+
+export function proposedMerges(instance: Instance) {
+  return {
+    accepted: propose(instance, ["alpha", "beta"]),
+    rejected: proposeTopics(instance, ["Databases", "Networks"]),
+  };
+}
+
+export function highlightOf(item: Awaited<ReturnType<Instance["detail"]>>, passage: string) {
+  return {
+    target: { kind: "post" },
+    revision: item.highlights.revisions.post,
+    selector: selectorIn(item.postText ?? "", passage),
+  } as const;
+}
+
+export async function deletedWithToken(instance: Instance, id: number): Promise<number> {
+  const { value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
+    name: "deletes",
+    scopes: ["delete"],
+  });
+
+  return (await instance.sendWithToken(value, "DELETE", `/api/items/${String(id)}`)).status;
 }

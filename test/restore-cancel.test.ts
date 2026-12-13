@@ -23,6 +23,7 @@ import {
   uploadedRestore,
 } from "./restore-fixtures.ts";
 import type { MovedPhase } from "./restore-fixtures.ts";
+import { LIBRARY_CHANGED, databaseNameOf, sentFromLibrary } from "./session-fixtures.ts";
 import { withInstance } from "./topic-accept-fixtures.ts";
 import { holdClaim } from "./weekly-claim-fixtures.ts";
 
@@ -75,7 +76,8 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal((await target.send("POST", "/api/restore", { bytes: 1, parts: 1 })).status, 201);
   });
 
-  it("cancels a Restore that the check refused with 204 and shows it cancelled", async () => {
+  it("cancels a Restore that the check refused with 204, shows it cancelled and keeps the database's name, because it wrote no row", async () => {
+    const database = await databaseNameOf(target);
     const refused = await startedRestore(target, NOT_A_ZIP);
 
     await settledRestore(target, ["failed"]);
@@ -83,8 +85,10 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.deepEqual(await restoreStatus(target), {
       state: "cancelled",
       libraryEmpty: true,
+      database,
       id: refused,
     });
+    assert.equal(await databaseNameOf(target), database);
   });
 
   it("leaves an Item saved after the check refused the Restore when the owner cancels it", async () => {
@@ -120,13 +124,26 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal(status.id, newer);
   });
 
-  it("gives up a unit after 3 failed attempts and keeps the rows it wrote", async (t) => {
+  it("gives up a unit after 3 failed attempts, keeps the rows it wrote under the name its first rows gave the database, and takes a delete only from a tab that read that name", async (t) => {
+    const loaded = await databaseNameOf(target);
+
+    target.database.exec("update database_identity set no_older_on = 1");
     await gaveUpInFiles(t, target, zip);
 
     const held = await settledRestore(target, ["failed"]);
+    const written = await databaseNameOf(target);
 
     assert.equal(held.libraryEmpty, false);
     assert.equal(target.database.rowCount("items"), 2);
+    assert.notEqual(written, loaded);
+    assert.equal(held.database, written);
+    assert.equal(target.database.rowCount("database_identity", "no_older_on is null"), 1);
+
+    const remove = ["DELETE", `/api/items/${String(long.id)}`, null] as const;
+
+    assert.deepEqual(await sentFromLibrary(target, loaded, remove), LIBRARY_CHANGED);
+    assert.equal((await sentFromLibrary(target, written, remove)).status, 204);
+    assert.equal(target.database.rowCount("items"), 1);
   });
 
   it("keeps the parts of a Restore that gave up", async (t) => {
@@ -137,10 +154,11 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     ]);
   });
 
-  it("resumes from the cursor of the last unit, so no table is written or counted twice, even after a tables phase of an earlier version", async (t) => {
+  it("resumes from the cursor of the last unit, so no table is written or counted twice, even after a tables phase of an earlier version, and names the database again when it ends", async (t) => {
     await archiveOff(target);
 
     const id = await gaveUpInFiles(t, target, zip);
+    const written = await databaseNameOf(target);
 
     assert.deepEqual(await archiveSetting(target), { archiveFill: false });
     talliedByEarlierTables(target, id);
@@ -148,6 +166,10 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal((await send("POST", id, "/resume")).status, 202);
 
     const done = await restoredDone(target);
+    const finished = await databaseNameOf(target);
+
+    assert.notEqual(finished, written);
+    assert.equal(done.database, finished);
 
     assert.equal(done.restored["items"], 2);
     assert.deepEqual([done.restored["reddit_settings"], done.dropped["reddit_settings"]], [1, 0]);
@@ -222,7 +244,11 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     refusedInPhase(t, target, "finish"));
 
   const undone = async (t: TestContext, beforeCancel = () => Promise.resolve()) => {
+    const loaded = await databaseNameOf(target);
     const id = await gaveUpInFiles(t, target, zip);
+    const written = await databaseNameOf(target);
+
+    assert.notEqual(written, loaded);
 
     await beforeCancel();
 
@@ -239,6 +265,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
 
     assert.equal(cancelled.state, "cancelled", JSON.stringify(cancelled));
     assert.equal(cancelled.libraryEmpty, true);
+    assert.deepEqual([cancelled.database, await databaseNameOf(target)], [written, written]);
 
     return id;
   };

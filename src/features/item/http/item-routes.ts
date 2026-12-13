@@ -13,9 +13,15 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { readItemPage } from "../../../http/item-read.ts";
 import { itemView } from "../../../http/item-view.ts";
-import { accessNote, accessRefusals, jsonBody, restoringResponse } from "../../../http/openapi.ts";
-import { notFound, restoring } from "../../../http/refusals.ts";
-import { IdParamSchema, ItemQuerySchema } from "../../../http/route-input.ts";
+import {
+  accessNote,
+  accessRefusals,
+  jsonBody,
+  libraryChangedResponse,
+  restoringResponse,
+} from "../../../http/openapi.ts";
+import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
+import { IdParamSchema, ItemQuerySchema, shownLibrary } from "../../../http/route-input.ts";
 import { retryDigest } from "../../digest/core/digest-retry.ts";
 import { getListedItem } from "../core/item-selection.ts";
 
@@ -71,15 +77,18 @@ const retryDigestRoute = createRoute({
       "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a readable Digest that has not failed.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
+    412: libraryChangedResponse("no Digest is queued."),
     503: restoringResponse("no Digest is queued."),
   },
 });
 
 export function registerItemRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(retryDigestRoute, async (c) => {
-    const retried = await retryDigest(ports, c.req.valid("param").id);
+    const retried = await retryDigest(ports, c.req.valid("param").id, shownLibrary(c));
 
     if (retried === undefined) return notFound(c);
+
+    if (retried.kind === "library-changed") return libraryChanged(c);
 
     return retried.kind === "restoring"
       ? restoring(c)

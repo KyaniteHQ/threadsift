@@ -1,8 +1,15 @@
+import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { hasOwner } from "../src/features/access/core/owner.ts";
 import { prepareSession, sessionWrites } from "../src/features/access/core/sessions.ts";
 import type { createApp } from "../src/http/app.ts";
 
 const SESSION_COOKIE = "__Host-threadsift_session";
+
+const READ_METHODS = new Set(["GET", "HEAD"]);
+
+export function libraryHeader(method: string, name: () => string): Record<string, string> {
+  return READ_METHODS.has(method.toUpperCase()) ? {} : { [DATABASE_HEADER]: name() };
+}
 
 export function sessionPair(response: Readonly<Response>): string | null | undefined {
   const header = response.headers

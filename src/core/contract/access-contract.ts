@@ -49,3 +49,7 @@ export const REFUSAL_CODES = [
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
+
+export const DATABASE_HEADER = "threadsift-database";
+
+export const LIBRARY_CHANGED_CODE = "library-changed";

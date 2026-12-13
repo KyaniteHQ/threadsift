@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { REFUSAL_CODES } from "./access-contract.ts";
+import { LIBRARY_CHANGED_CODE, REFUSAL_CODES } from "./access-contract.ts";
 import { BUDGET_SPENT } from "./agent-token-contract.ts";
 import { RESTORING_CODE } from "./restore-contract.ts";
 
@@ -15,6 +15,11 @@ export const ErrorResponseSchema = z.object({
 export const UnavailableResponseSchema = z.object({
   error: z.string(),
   code: z.literal(RESTORING_CODE),
+});
+
+export const LibraryChangedSchema = z.object({
+  error: z.string(),
+  code: z.literal(LIBRARY_CHANGED_CODE),
 });
 
 export const BudgetRefusalSchema = z.object({ error: z.string(), code: z.literal(BUDGET_SPENT) });
