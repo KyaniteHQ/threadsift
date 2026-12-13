@@ -13,9 +13,16 @@ const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 
 export type NoteDraft = z.infer<typeof DraftSchema>;
 
-const recoveredFromOldKey = new Map<string, string>();
+export interface OldEntry {
+  readonly database: string;
+  readonly itemId: number;
+  readonly text: string;
+}
 
-const slotOf = (database: string, itemId: number) => `${database}.${String(itemId)}`;
+export interface Recovery {
+  readonly draft: NoteDraft | null;
+  readonly oldEntry: OldEntry | null;
+}
 
 function parsed(stored: string | null): NoteDraft | null {
   try {
@@ -25,32 +32,36 @@ function parsed(stored: string | null): NoteDraft | null {
   }
 }
 
-export function draftOf(database: string, itemId: number): NoteDraft | null {
+export function recoverDraft(database: string, itemId: number): Recovery {
   const own = parsed(readTabDraft(database, itemId));
 
-  if (own !== null) return own;
+  if (own !== null) return { draft: own, oldEntry: null };
 
-  const stored = readOldDraft(database, itemId);
-  const old = parsed(stored);
+  const text = readOldDraft(database, itemId);
+  const old = parsed(text);
 
-  if (stored !== null && old !== null) recoveredFromOldKey.set(slotOf(database, itemId), stored);
-
-  return old;
+  return {
+    draft: old,
+    oldEntry: text !== null && old !== null ? { database, itemId, text } : null,
+  };
 }
 
-export function keepDraft(database: string, itemId: number, draft: Readonly<NoteDraft> | null) {
+export function keepDraft(
+  database: string,
+  itemId: number,
+  draft: Readonly<NoteDraft> | null,
+  oldEntry: Readonly<OldEntry> | null,
+): boolean {
   const kept =
     draft === null
       ? removeTabDraft(database, itemId)
       : writeTabDraft(database, itemId, JSON.stringify(draft));
 
-  const slot = slotOf(database, itemId);
-  const recovered = recoveredFromOldKey.get(slot);
-
-  if (kept && recovered !== undefined) {
-    recoveredFromOldKey.delete(slot);
-    removeOldDraft(database, itemId, recovered);
+  if (kept && oldEntry?.database === database && oldEntry.itemId === itemId) {
+    removeOldDraft(database, itemId, oldEntry.text);
   }
+
+  return kept;
 }
 
 export function forgetDrafts(database: string, itemId: number): void {
