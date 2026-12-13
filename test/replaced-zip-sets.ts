@@ -193,7 +193,7 @@ export function replacedZips(entries: Entries, library: SavedLibrary) {
       withRecordLines(small, "ai_tasks", (lines) => [...lines, winning, conflicting]),
       withRecordLines(small, "ai_tasks", (lines) => [...lines, conflicting, winning]),
       withTaskLine(twoKept, longTask, keptTask),
-      withAgainLines(small, [2, "ai_tasks"], (rows) =>
+      withAgainLines(published, [2, "ai_tasks"], (rows) =>
         rows.map((row) => ({ ...row, item_id: DANGLING })),
       ),
       withLine(small, "ai_tasks", longTask, (row) => ({ ...row, item_id: DANGLING })),
