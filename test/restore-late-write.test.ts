@@ -66,11 +66,10 @@ describe("a cancelled Restore's files unit that writes late", () => {
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 
-  it("starts no write after its unit's deadline, even when the clock steps back before the Cancel and the next Restore is done", async (t) => {
+  it("starts no write after the Cancel once the next Restore is done, even when the clock steps back before the Cancel and forward past the wait while the unit is within its deadline", async (t) => {
     const failed = restoreAttemptFailures(t);
     const held = heldWrite(t, target, (name) => name.startsWith("items/") && inFiles(target, 1));
     const now = Date.now.bind(Date);
-    const elapsed = performance.now.bind(performance);
     let step = 0;
 
     const steppedBack = async () => {
@@ -81,8 +80,7 @@ describe("a cancelled Restore's files unit that writes late", () => {
     t.mock.method(Date, "now", () => now() + step);
     await cancelledWhileHeld(target, zips.first, steppedBack());
     await startedToFiles(target, zips.second);
-    step = RESTORE_SETTLE_MS - CLOCK_STEP_BACK_MS;
-    t.mock.method(performance, "now", () => elapsed() + RESTORE_SETTLE_MS);
+    step = RESTORE_SETTLE_MS;
     await doneAfterRetries(target);
 
     const startedBefore = held.started.length;

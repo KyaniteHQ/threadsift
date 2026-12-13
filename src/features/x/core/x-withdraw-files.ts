@@ -1,19 +1,55 @@
-import { itemFilesPrefix } from "../../../core/contract/file-keys.ts";
+import { and, eq, isNotNull } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+
+import type { Database } from "../../../core/kernel/database.ts";
 import { removedRetiredObjects } from "../../../core/kernel/export-retire.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
-import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
+import { items, media } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 
 export type FilePorts = Pick<Ports, "db" | "files">;
+
+async function namedKeys(
+  db: Database,
+  text: SQL | undefined,
+  image: SQL | undefined,
+): Promise<ReadonlyArray<string>> {
+  const [texts, images] = await db.batch([
+    db
+      .select({ key: items.postTextKey })
+      .from(items)
+      .where(and(text, isNotNull(items.postTextKey))),
+    db
+      .select({ key: media.fileKey })
+      .from(media)
+      .where(and(image, isNotNull(media.fileKey))),
+  ]);
+
+  return [...texts, ...images].flatMap(({ key }) => (key === null ? [] : [key]));
+}
+
+export function itemFileKeys(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
+  return namedKeys(db, eq(items.id, itemId), eq(media.itemId, itemId));
+}
 
 export async function deletedFilesQuietly(
   ports: Readonly<FilePorts>,
   itemId: number,
+  keys: ReadonlyArray<string>,
 ): Promise<void> {
-  try {
-    const keys = await listedKeys(ports.files, itemFilesPrefix(itemId));
+  const { db, files } = ports;
 
-    if (keys.length > 0) await ports.files.delete(keys);
+  try {
+    if (keys.length > 0 && !(await restoreHoldsLibrary(db))) {
+      const named = new Set(
+        await namedKeys(db, among(items.postTextKey, keys), among(media.fileKey, keys)),
+      );
+      const doomed = keys.filter((key) => !named.has(key));
+
+      if (doomed.length > 0) await files.delete(doomed);
+    }
 
     await removedRetiredObjects(ports);
   } catch (error) {

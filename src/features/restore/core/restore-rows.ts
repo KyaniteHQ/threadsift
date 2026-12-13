@@ -211,3 +211,13 @@ export function knownTable(name: string): TableSpec {
 
   return spec;
 }
+
+export function checkedOneRow<Part extends { readonly records: ReadonlyArray<Readonly<Row>> }>(
+  runs: ReadonlyArray<Part>,
+): ReadonlyArray<Part> {
+  if (runs.some(({ records }) => records.some((record) => record["id"] !== 1))) {
+    throw new Error("A record of a one-row table has a key other than 1");
+  }
+
+  return [];
+}

@@ -46,13 +46,13 @@ export async function deleteMatching(
 export async function removeUnder(
   files: Removal,
   prefix: string,
-  beforeDelete: () => void = NOTHING,
+  beforeDelete: () => Promise<void> | void = NOTHING,
 ): Promise<void> {
   const page = await files.list(prefix, null, FILE_LIST_LIMIT);
 
   if (page.keys.length === 0) return;
 
-  beforeDelete();
+  await beforeDelete();
   await files.delete(page.keys);
   await removeUnder(files, prefix, beforeDelete);
 }

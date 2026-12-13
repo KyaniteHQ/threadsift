@@ -1,3 +1,5 @@
+import type { TestContext } from "node:test";
+
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { TodayListResponseSchema } from "../src/core/contract/today-contract.ts";
@@ -35,5 +37,53 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
       ),
     withdraw: (statusId: string) =>
       appliedResults(instance.core, [{ id: statusId, action: "delete" }], Date.now()),
+  };
+}
+
+const BYTES = new TextEncoder();
+
+export async function withdrawnFiles<Answer>(
+  t: TestContext,
+  instance: Instance,
+  itemId: number,
+  withdraw: () => Promise<Answer>,
+) {
+  const { db, files } = instance.core;
+  const textKey = `items/${String(itemId)}/post-1-1.md`;
+  const lateKey = `items/${String(itemId)}/post-9-1.md`;
+  const batch = db.batch.bind(db);
+  const committed = () =>
+    instance.database.count(
+      "select count(*) as n from items where id = ? and x_note = 'x-post-absent'",
+      itemId,
+    ) === 1;
+  let landed = false;
+
+  await files.put(textKey, BYTES.encode("withdrawn text"));
+  instance.database.exec(
+    "update items set post_text = null, post_text_key = ? where id = ?",
+    textKey,
+    itemId,
+  );
+
+  const late = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    const results = await batch(...args);
+
+    if (!landed && committed()) {
+      landed = true;
+      await files.put(lateKey, BYTES.encode("a file the Restore of the same Item id brought back"));
+    }
+
+    return results;
+  });
+  const answer = await withdraw();
+
+  late.mock.restore();
+
+  return {
+    answer,
+    text: await files.get(textKey),
+    listed: (await files.list(`items/${String(itemId)}/`, null, 10)).keys,
+    lateKey,
   };
 }

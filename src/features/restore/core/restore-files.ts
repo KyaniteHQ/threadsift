@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 
-import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import {
@@ -27,8 +26,9 @@ import type {
 import { NAMED_FILES } from "./named-files.ts";
 import { restorableFileOf } from "./restore-file-keys.ts";
 import type { Release } from "./restore-source.ts";
-import { fileWait } from "./restore-state.ts";
-import { beforeDeadline, steppedUnit, tallied } from "./restore-unit.ts";
+import { olderFilesAt, waitAfter } from "./restore-state.ts";
+import { afterOlderUnits, steppedUnit, tallied } from "./restore-unit.ts";
+import type { UnitFence } from "./restore-unit.ts";
 
 const ITEM_FILE_BYTES = {
   image: IMAGE_MAX_BYTES,
@@ -102,12 +102,12 @@ function putEach(
   store: FileStore,
   directory: Readonly<ZipDirectory>,
   read: ReadonlyArray<Readonly<ReadEntry>>,
-  deadline: Readonly<ElapsedDeadline>,
+  fence: UnitFence,
 ): Promise<void> {
   return read.reduce(
     (previous, { entry, bytes }) =>
-      previous.then(() => {
-        beforeDeadline(deadline, entry.name);
+      previous.then(async () => {
+        await fence(entry.name);
 
         return store.put(entryKey(directory, entry), bytes);
       }),
@@ -120,9 +120,10 @@ export async function filesUnit(
   run: Readonly<RestoreRow>,
   source: Readonly<ZipSource>,
   { directory }: Readonly<Release>,
-  deadline: Readonly<ElapsedDeadline>,
+  fence: UnitFence,
 ): Promise<JobOutcome> {
-  const wait = await fileWait(db, run.id);
+  const olderAt = await olderFilesAt(db, run.id);
+  const wait = waitAfter(olderAt);
 
   if (wait !== null) {
     return { deferredUntil: wait.until, wait: null, countsAttempt: false };
@@ -131,9 +132,8 @@ export async function filesUnit(
   const after = FilesCursorSchema.parse(JSON.parse(run.cursor));
 
   if (after.owner === 0 && after.key === "") {
-    await removeUnder(files, ITEM_FILES_ROOT, () => {
-      beforeDeadline(deadline, "the cleanup");
-    });
+    await afterOlderUnits(olderAt);
+    await removeUnder(files, ITEM_FILES_ROOT, () => fence("the cleanup"));
   }
 
   const rows = await namedAfter(db, after);
@@ -143,7 +143,7 @@ export async function filesUnit(
     return steppedUnit(db, run, entering("search"));
   }
 
-  await putEach(files, directory, await entriesBytes(source, directory, window.stored), deadline);
+  await putEach(files, directory, await entriesBytes(source, directory, window.stored), fence);
 
   return steppedUnit(db, run, {
     cursor: JSON.stringify(window.last),

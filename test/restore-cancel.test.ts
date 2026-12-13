@@ -8,6 +8,7 @@ import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtu
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
 import {
+  archiveOff,
   archiveSetting,
   gaveUpInFiles,
   movedToPhase,
@@ -42,7 +43,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
 
     long = firstLongText(await savedLibrary(source, { inlineText: 1, fileText: 1 }));
     assert.equal(
-      (await source.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
+      (await source.send("PUT", "/api/settings/reddit", { archiveFill: true })).status,
       200,
     );
     zip = await exportedZip(source);
@@ -136,7 +137,11 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
   });
 
   it("resumes from the cursor of the last unit, so no table is written twice", async (t) => {
+    await archiveOff(target);
+
     const id = await gaveUpInFiles(t, target, zip);
+
+    assert.deepEqual(await archiveSetting(target), { archiveFill: false });
 
     unblockItemFiles(target);
     assert.equal((await send("POST", id, "/resume")).status, 202);
@@ -144,10 +149,11 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     const done = await restoredDone(target);
 
     assert.equal(done.restored["items"], 2);
+    assert.deepEqual([done.restored["reddit_settings"], done.dropped["reddit_settings"]], [1, 0]);
     assert.ok(Object.values(done.dropped).every((dropped) => dropped === 0));
     assert.equal(done.files, 1);
     assert.equal((await target.detail(long.id)).postText, long.text);
-    assert.deepEqual(await archiveSetting(target), { archiveFill: false });
+    assert.deepEqual(await archiveSetting(target), { archiveFill: true });
   });
 
   it("opens the library to a Paste once a resumed Restore is done", async (t) => {
@@ -214,8 +220,10 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
   it("checks the release again in the finish phase, so a newer migration ends a resumed Restore with other-release and writes nothing further", (t) =>
     refusedInPhase(t, target, "finish"));
 
-  const undone = async (t: TestContext) => {
+  const undone = async (t: TestContext, beforeCancel = () => Promise.resolve()) => {
     const id = await gaveUpInFiles(t, target, zip);
+
+    await beforeCancel();
 
     unblockItemFiles(target);
     holdClaim(target, "sweep");
@@ -235,11 +243,10 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
   };
 
   it("undoes a Restore that gave up by deleting the restored rows and keeping the Log start, the catalog version and the Reddit archive setting", async (t) => {
-    assert.equal(
-      (await target.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
-      200,
-    );
-    await undone(t);
+    await archiveOff(target);
+    await undone(t, async () => {
+      assert.deepEqual(await archiveSetting(target), { archiveFill: false });
+    });
 
     for (const table of ["items", "topics", "tags", "digests", "log_entries", "ai_tasks"]) {
       assert.equal(target.database.rowCount(table), 0, table);

@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 
-import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import { FILE_LIST_LIMIT, ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
 import { RESTORE_UNIT_LINES, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -9,7 +8,8 @@ import { wroteNothing } from "../../../core/kernel/restore-hold.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
-import { beforeDeadline, endedUnit, steppedUnit } from "./restore-unit.ts";
+import { endedUnit, steppedUnit } from "./restore-unit.ts";
+import type { UnitFence } from "./restore-unit.ts";
 
 type Undone = Readonly<Pick<TableSpec, "table">>;
 
@@ -48,7 +48,7 @@ async function nextTable(db: Database, remaining: ReadonlyArray<Undone>): Promis
 export async function undoUnit(
   { db, files }: Pick<JobPorts, "db" | "files">,
   run: Readonly<RestoreRow>,
-  deadline: Readonly<ElapsedDeadline>,
+  fence: UnitFence,
 ): Promise<JobOutcome> {
   if (wroteNothing(run)) return cancelledUnit(db, run);
 
@@ -71,7 +71,7 @@ export async function undoUnit(
   const { keys: stored } = await files.list(ITEM_FILES_ROOT, null, FILE_LIST_LIMIT);
 
   if (stored.length > 0) {
-    beforeDeadline(deadline, "a file delete");
+    await fence("a file delete");
     await files.delete(stored);
 
     return stepped;

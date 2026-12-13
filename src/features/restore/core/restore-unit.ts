@@ -3,6 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
+import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { openingUnowned } from "../../../core/kernel/job-rows.ts";
@@ -12,8 +13,40 @@ import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { restoreById } from "./restore-state.ts";
 
-export function beforeDeadline(deadline: Readonly<ElapsedDeadline>, step: string): void {
-  if (deadline.passed()) throw new Error(`The unit reached its deadline before ${step}`);
+const FENCE_MS = 2000;
+
+export type UnitFence = (step: string) => Promise<void>;
+
+export function unitFence(
+  db: Database,
+  run: Readonly<RestoreRow>,
+  deadline: Readonly<ElapsedDeadline>,
+): UnitFence {
+  let seenAt = deadline.startedAt;
+
+  return async (step) => {
+    if (deadline.passed()) throw new Error(`The unit reached its deadline before ${step}`);
+
+    const checkedAt = performance.now();
+
+    if (checkedAt - seenAt < FENCE_MS) return;
+
+    const current = await restoreById(db, run.id);
+
+    if (
+      current?.state !== "running" ||
+      current.phase !== run.phase ||
+      current.cursor !== run.cursor
+    ) {
+      throw new Error(`The Restore moved on before ${step}`);
+    }
+
+    seenAt = checkedAt;
+  };
+}
+
+export function afterOlderUnits(olderAt: number | null): Promise<void> {
+  return olderAt === null ? Promise.resolve() : pause(FENCE_MS);
 }
 
 export function tallied(

@@ -55,6 +55,12 @@ export function archiveSetting(instance: Instance) {
   return instance.read("GET", "/api/settings/reddit", ArchiveSettingSchema);
 }
 
+export async function archiveOff(instance: Instance): Promise<void> {
+  const saved = await instance.send("PUT", "/api/settings/reddit", { archiveFill: false });
+
+  assert.equal(saved.status, 200);
+}
+
 export type MovedPhase = "tables" | "search" | "highlights" | "finish";
 
 export function movedToPhase(instance: Instance, id: number, phase: MovedPhase): void {

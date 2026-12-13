@@ -13,7 +13,7 @@ import {
   valueOf,
   withOneReply,
 } from "./x-verify-job-fixtures.ts";
-import { WITHDRAWN_DIGEST, withdrawalTopic } from "./x-withdraw-fixtures.ts";
+import { WITHDRAWN_DIGEST, withdrawalTopic, withdrawnFiles } from "./x-withdraw-fixtures.ts";
 
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
@@ -30,7 +30,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview when X reports the post gone", async () => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the withdrawn post's files at once when X reports the post gone", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -67,7 +67,12 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(beforeWithdrawal.overview.text, text);
     assert.equal(beforeWithdrawal.overview.state, "idle");
     await saveProvider(verified);
-    assert.deepEqual(await withdraw(FRESH), { kind: "applied", removed: 1, refreshed: 0 });
+
+    const withdrawn = await withdrawnFiles(t, verified, itemId, () => withdraw(FRESH));
+
+    assert.deepEqual(withdrawn.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.equal(withdrawn.text, null);
+    assert.deepEqual(withdrawn.listed, [withdrawn.lateKey]);
 
     assert.equal((await readToday()).first.older?.id, kept);
 

@@ -21,7 +21,7 @@ import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
-import { deletedFilesQuietly } from "./x-withdraw-files.ts";
+import { deletedFilesQuietly, itemFileKeys } from "./x-withdraw-files.ts";
 
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 
@@ -82,6 +82,8 @@ export async function withdrawnPost(
 
   if (fetchTarget === undefined) return "withdrawn";
 
+  const withdrawnKeys = await itemFileKeys(db, itemId);
+
   const refetch =
     after === "refresh"
       ? [
@@ -111,7 +113,7 @@ export async function withdrawnPost(
     ...departedJobRows(results, departure),
     ...openedRows(results, writes.length - 1, refetch.length === 0 ? 0 : 1),
   ]);
-  await deletedFilesQuietly(ports, itemId);
+  await deletedFilesQuietly(ports, itemId, withdrawnKeys);
 
   return "withdrawn";
 }
