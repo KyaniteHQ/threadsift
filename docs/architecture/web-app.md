@@ -187,7 +187,7 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 
 ### Load
 
-Settings shows the heading and intro of every section at once and starts every read, the read of the section the address names first. Each section shows a placeholder until its own read answers or fails. A section's loaded height depends on its answer, so the placeholder cannot reserve it. Before paint, `SettingsMain` moves the scroll position by the height that a section above the one in view gained or lost, so the section in view stays where it was.
+Settings shows the heading and intro of every section at once and starts every section's read together, first the read of the section the address names when that section has one. A section with a read, which the Owner key section lacks, shows a placeholder until its read answers or fails. A section's loaded height depends on its answer, so the placeholder cannot reserve it. Before paint, `SettingsMain` moves the scroll position by the height that a section above the one in view gained or lost, so the section in view stays where it was.
 
 ### Rail and sections
 
