@@ -267,13 +267,18 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
         waiting.map(({ attempts }) => attempts),
         [0, 0],
       );
+      const deadlines = waiting
+        .map(({ next_attempt_at }) => next_attempt_at)
+        .toSorted((a, b) => a - b);
+      const answered = answers.toSorted((a, b) => a - b);
+
       assert.ok(
-        waiting.every(
-          ({ next_attempt_at }) =>
-            next_attempt_at >= Math.min(...answers) + RETRY_AFTER_MS &&
-            next_attempt_at <= Date.now() + RETRY_AFTER_MS,
+        deadlines.every(
+          (deadline, index) =>
+            deadline >= (answered[index] ?? Infinity) + RETRY_AFTER_MS &&
+            deadline <= Date.now() + RETRY_AFTER_MS,
         ),
-        JSON.stringify({ answers, waiting }),
+        JSON.stringify({ answered, deadlines }),
       );
     } finally {
       await instance.close();
