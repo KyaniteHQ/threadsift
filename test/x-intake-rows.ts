@@ -2,10 +2,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync } from "node:sqlite";
 import type { TestContext } from "node:test";
 
-import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { batchTo, proxyTo } from "../src/targets/node/database.ts";
 import type { Instance } from "./instance.ts";
 
 const ALL_TABLES = [
@@ -97,53 +96,40 @@ export function refusalsIn(lines: ReadonlyArray<string>) {
   );
 }
 
-export function countedDatabaseCalls(t: TestContext, instance: Instance) {
-  const sqlite = new DatabaseSync(instance.databaseFile, { timeout: 5000 });
-  const forward = proxyTo(sqlite);
-  const forwardBatch = batchTo(sqlite);
+async function instanceConnection(t: TestContext, instance: Instance): Promise<DatabaseSync> {
+  const opened = t.mock.method(DatabaseSync.prototype, "prepare");
+  await instance.core.db.run(sql`select 1`);
+  const connection = opened.mock.calls.at(-1)?.this;
+  opened.mock.restore();
+
+  if (!(connection instanceof DatabaseSync)) {
+    throw new TypeError("The Instance's database was not reached");
+  }
+
+  return connection;
+}
+
+export async function countedDatabaseCalls(t: TestContext, instance: Instance) {
+  const connection = await instanceConnection(t, instance);
   const inside = new AsyncLocalStorage<true>();
-  let calls = 0;
-  const counting = drizzle(
-    (...args: Parameters<typeof forward>) => {
-      calls += 1;
-
-      return forward(...args);
-    },
-    (...args: Parameters<typeof forwardBatch>) => {
-      calls += 1;
-
-      return forwardBatch(...args);
-    },
-  );
-  const { db, jobs } = instance.core;
-  const counted = () => inside.getStore() === true;
-  const select = db.select.bind(db);
-  const insert = db.insert.bind(db);
-  const update = db.update.bind(db);
-  const remove = db.delete.bind(db);
-  const batch = db.batch.bind(db);
-  const run = db.run.bind(db);
+  const prepare = connection.prepare.bind(connection);
+  const exec = connection.exec.bind(connection);
+  const { jobs } = instance.core;
   const enqueue = jobs.enqueue.bind(jobs);
   const wake = jobs.wake.bind(jobs);
+  const counted = () => inside.getStore() === true;
+  let calls = 0;
 
-  t.mock.method(db, "select", (...args: Parameters<typeof select>) =>
-    counted() ? counting.select(...args) : select(...args),
-  );
-  t.mock.method(db, "insert", (...args: Parameters<typeof insert>) =>
-    counted() ? counting.insert(...args) : insert(...args),
-  );
-  t.mock.method(db, "update", (...args: Parameters<typeof update>) =>
-    counted() ? counting.update(...args) : update(...args),
-  );
-  t.mock.method(db, "delete", (...args: Parameters<typeof remove>) =>
-    counted() ? counting.delete(...args) : remove(...args),
-  );
-  t.mock.method(db, "batch", (...args: Parameters<typeof batch>) =>
-    counted() ? counting.batch(...args) : batch(...args),
-  );
-  t.mock.method(db, "run", (...args: Parameters<typeof run>) =>
-    counted() ? counting.run(...args) : run(...args),
-  );
+  t.mock.method(connection, "prepare", (...args: Parameters<typeof prepare>) => {
+    if (counted() && !connection.isTransaction) calls += 1;
+
+    return prepare(...args);
+  });
+  t.mock.method(connection, "exec", (...args: Parameters<typeof exec>) => {
+    if (counted() && args[0] === "BEGIN") calls += 1;
+
+    exec(...args);
+  });
   t.mock.method(jobs, "enqueue", (...args: Parameters<typeof enqueue>) =>
     inside.exit(() => enqueue(...args)),
   );
@@ -151,9 +137,6 @@ export function countedDatabaseCalls(t: TestContext, instance: Instance) {
     inside.exit(() => {
       wake(...args);
     });
-  });
-  t.after(() => {
-    sqlite.close();
   });
 
   return async <Value>(work: () => Promise<Value>) => {

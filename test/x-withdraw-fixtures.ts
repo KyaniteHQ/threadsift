@@ -178,14 +178,15 @@ export async function heldWithdrawal<Answer>(
     await pending;
   });
   const list = files.list.bind(files);
-  let listed = false;
+  let exportListed = false;
   const listing = t.mock.method(files, "list", async (...args: Parameters<typeof list>) => {
     const page = await list(...args);
 
-    if (during === "listing" && !listed && args[0] === exports) {
-      listed = true;
-      instance.database.exec(HOLD_LIBRARY);
-    }
+    if (args[0] !== exports) return page;
+
+    if (during === "listing" && !exportListed) instance.database.exec(HOLD_LIBRARY);
+
+    exportListed = true;
 
     return page;
   });
@@ -202,5 +203,5 @@ export async function heldWithdrawal<Answer>(
 
   instance.database.exec("delete from restores where id = 1");
 
-  return { answer, text: keys.text, exported, kept };
+  return { answer, text: keys.text, exported, kept, exportListed };
 }
