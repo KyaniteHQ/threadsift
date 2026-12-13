@@ -6,6 +6,7 @@ import { delimiter, join, sep } from "node:path";
 import { z } from "zod";
 
 import { loadInChromium } from "./extension-chrome-check.ts";
+import { saveInChromium } from "./extension-chrome-save.ts";
 import {
   EXTENSION,
   ROOT,
@@ -215,6 +216,7 @@ async function packageExtension(work: string): Promise<void> {
 
   lintFirefox(first.firefox);
   await loadInChromium(first.chrome, manifests.chrome.version, work);
+  await saveInChromium(first.chrome, work);
 
   const sources = storeFile(target, "sources");
   const commit = archivedCommit();

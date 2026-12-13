@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { chromium } from "@playwright/test";
+import type { BrowserContext, Worker } from "@playwright/test";
 import { z } from "zod";
 
 import { TEXT } from "../extension/lib/text.ts";
@@ -17,16 +18,41 @@ const ManifestSchema = z.object({ version: z.string().min(1) });
 
 class ChromeCheckFailed extends Error {}
 
-export async function loadInChromium(folder: string, version: string, work: string): Promise<void> {
-  const context = await chromium.launchPersistentContext(join(work, "chromium-profile"), {
+export async function startedWorker(
+  context: Readonly<Pick<BrowserContext, "serviceWorkers" | "waitForEvent">>,
+): Promise<Worker> {
+  return (
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker", { timeout: WORKER_START_MS }))
+  );
+}
+
+export function launchWithExtension(
+  folder: string,
+  profile: string,
+  loopbackNames: ReadonlyArray<string> = [],
+): Promise<BrowserContext> {
+  const rules = [
+    ...loopbackNames.map((name) => `MAP ${name} 127.0.0.1`),
+    "MAP * ~NOTFOUND",
+    "EXCLUDE 127.0.0.1",
+  ];
+
+  return chromium.launchPersistentContext(profile, {
     channel: "chromium",
-    args: [`--disable-extensions-except=${folder}`, `--load-extension=${folder}`],
+    args: [
+      `--disable-extensions-except=${folder}`,
+      `--load-extension=${folder}`,
+      `--host-resolver-rules=${rules.join(", ")}`,
+    ],
   });
+}
+
+export async function loadInChromium(folder: string, version: string, work: string): Promise<void> {
+  const context = await launchWithExtension(folder, join(work, "chromium-profile"));
 
   try {
-    const worker =
-      context.serviceWorkers()[0] ??
-      (await context.waitForEvent("serviceworker", { timeout: WORKER_START_MS }));
+    const worker = await startedWorker(context);
     const loaded = ManifestSchema.parse(
       await worker.evaluate<unknown>("chrome.runtime.getManifest()"),
     ).version;

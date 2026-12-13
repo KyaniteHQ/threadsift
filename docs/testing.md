@@ -83,7 +83,11 @@ The sweep measures every screen and flow for layout shift. It runs only when the
 
 ## What no check covers
 
-- The Extension in a real browser, beyond the package command's load of the Chrome zip in Chromium, which starts its worker and opens the popup and the settings page with no Instance saved.
+- The Extension in a real browser, beyond the package command's two runs in Chromium. The first loads the Chrome zip as built, starts its worker and opens the popup and the settings page with no Instance saved. The second loads a copy of the zip, enters a loopback Node Instance and an agent token with a Daily budget of 1 on the settings page, and presses Save settings. It then makes two Saves at once of a loopback article and checks that they make one Item that holds the captured text. Last, it checks the budget refusal on a second article. The second run leaves out:
+  - The toolbar click. `chrome.action.openPopup()` opened no popup page in headless Chromium in a run on 2026-12-13, so the check opens the popup page in a background tab.
+  - The browser's permission prompt. The copy's manifest grants the two loopback hosts, and the shipped manifest stays unchanged.
+  - A popup closed before the answer, and the badge the worker sets then, because whether the answer arrives first depends on timing.
+  - Reddit threads and Firefox.
 - Contrast in a browser. The static `impeccable detect` check runs, and the smoke spec measures some touch targets against 44px on a phone.
 - Layout shift outside the smoke's layout shift step: at any width but 390px, in a populated Grid, with a Font or Style other than the default, in the Model field of Settings once a saved Provider's model list arrives, after any press but a refused Paste, and in the AI section when a press's result wraps past its one reserved line.
 - Every Provider but Claude Code, which runs on the container only, so no check runs OpenRouter, any other HTTP Provider or the Codex executor.

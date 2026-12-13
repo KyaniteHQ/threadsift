@@ -23,6 +23,7 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 - The WXT config turns off WXT's own sources zip. That zip holds only the Extension's folder, while the Extension imports the core contract modules and takes its dependency versions from the workspace catalog.
 - The package command builds in a scrubbed environment, so no `VITE_` or `WXT_` variable of the developer's shell changes a store build.
 - Chrome publishes no lint tool, so Playwright's Chromium loads the unpacked Chrome zip instead. Playwright starts Chromium with `--no-sandbox` unless a caller asks for the sandbox, so the check needs no user namespaces on a CI runner.
+- The package command's Chromium runs turn every host name lookup into a failure, except the loopback article's name in the Save run. Without that rule, Playwright's Chromium called accounts.google.com, www.google.com and update.googleapis.com when it started (net log of a run on 2026-12-13). Chromium's DNS-over-HTTPS probe of an IPv6 address of dns.google on port 443 still runs, because a host rule does not cover an address. Turning the probe off would take a `--disable-features` switch, which replaces the list that Playwright sets.
 - Firefox Add-ons has no field per permission and advises giving the reasons in the add-on's description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)). So the Firefox reasons follow the description in the [store listing texts](../../extension/store-listing.md).
 
 ### Extension release
