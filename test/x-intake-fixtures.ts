@@ -6,6 +6,13 @@ import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
 import { botStep } from "../src/features/ai/core/bot-step.ts";
 import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
+import {
+  plannedResults,
+  refreshedEdits,
+  withdrawnPlan,
+} from "../src/features/x/core/x-check-apply.ts";
+import { invocationBudget } from "../src/features/x/core/x-check-budget.ts";
+import { checkRow, ledgerOf, ownedRun } from "../src/features/x/core/x-check-state.ts";
 import { xIntakeKind } from "../src/features/x/core/x-intake.ts";
 import { acceptedByBot, claimedNew } from "./bot-task-fixtures.ts";
 import type { Credential } from "./bot-task-http.ts";
@@ -127,4 +134,85 @@ export async function waitingIntake(instance: Instance): Promise<IntakeTask> {
   );
 
   return task;
+}
+
+export type Results = ReadonlyArray<{ readonly id: string; readonly action: string }>;
+
+let dailyStatus = 3_000_000_000_000_000_000n;
+
+export function dailyIds(count: number): ReadonlyArray<string> {
+  return Array.from({ length: count }, () => {
+    dailyStatus += 1n;
+
+    return String(dailyStatus);
+  });
+}
+
+export function textItem(instance: Instance, statusId: string): number {
+  const itemId = insertedXItem(instance, statusId);
+
+  instance.database.exec(
+    "update items set post_text = ?, fetch_result = 'ok', generation = 1 where id = ?",
+    `Post ${statusId}`,
+    itemId,
+  );
+
+  return itemId;
+}
+
+export function textItems(instance: Instance, ids: ReadonlyArray<string>): void {
+  ids.forEach((id) => {
+    textItem(instance, id);
+  });
+}
+
+export function quotingItem(
+  instance: Instance,
+  statusId: string,
+  quoted: ReadonlyArray<string>,
+): number {
+  const itemId = textItem(instance, statusId);
+
+  instance.database.exec(
+    "insert into threads (item_id, source, generation, x_attribution) values (?, 'x', 1, ?)",
+    itemId,
+    JSON.stringify([{ quotes: quoted.map((id) => ({ id })) }]),
+  );
+
+  return itemId;
+}
+
+export const deleted = (ids: ReadonlyArray<string>): Results =>
+  ids.map((id) => ({ id, action: "delete" }));
+
+export function repliedItem(instance: Instance, statusId: string, replyId: string): number {
+  const itemId = textItem(instance, statusId);
+
+  instance.database.exec(
+    "insert into thread_comments (item_id, source, generation, position, id, depth, kind, eligible) values (?, 'x', 1, 0, ?, 1, 'comment', 1)",
+    itemId,
+    replyId,
+  );
+
+  return itemId;
+}
+
+export async function plannedDailyStep(
+  instance: Instance,
+  results: Results,
+): Promise<() => Promise<void>> {
+  const { db } = instance.core;
+  const row = await checkRow(db, "schedule");
+  const owned = row === undefined ? null : await ownedRun(db, row, Date.now());
+  const budget = invocationBudget();
+  const plan = owned === null ? null : await plannedResults(db, results, budget);
+
+  if (owned === null || plan === null) throw new Error("the daily check planned nothing");
+
+  const ledger = ledgerOf(db, owned.fence);
+
+  return async () => {
+    await refreshedEdits(instance.core, ledger, plan.edited, Date.now(), budget);
+    await withdrawnPlan(instance.core, ledger, plan, Date.now(), budget, 0);
+  };
 }

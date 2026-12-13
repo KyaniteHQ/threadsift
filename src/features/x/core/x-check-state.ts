@@ -1,4 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
@@ -18,6 +20,7 @@ import { xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
+import type { Ledger } from "./x-reply-withdraw.ts";
 
 export type CheckRow = typeof xChecks.$inferSelect;
 
@@ -32,6 +35,7 @@ const LIVE = ["claimed", "running"] as const;
 export interface Fence {
   readonly trigger: Trigger;
   readonly run: string;
+  readonly stamp: number;
 }
 
 export interface Claim extends Fence {
@@ -40,7 +44,6 @@ export interface Claim extends Fence {
   readonly ids: number;
   readonly slice: XCheckSlice;
   readonly bound: string | null;
-  readonly cursor: string | null;
   readonly reservedMicros: number;
   readonly reservedDay: string | null;
 }
@@ -57,37 +60,70 @@ export function checkRow(db: Database, trigger: Trigger): Promise<CheckRow | und
     .then(([row]) => row);
 }
 
-export function fenceOf(row: Readonly<Pick<CheckRow, "trigger" | "run">>): Fence {
-  return { trigger: row.trigger, run: row.run };
+function fenced({ trigger, run, stamp }: Readonly<Fence>): SQL {
+  return sql`${xChecks.id} = ${ROW_ID[trigger]} and ${xChecks.run} = ${run} and ${xChecks.touchedAt} = ${stamp}`;
 }
 
-function fenced({ trigger, run }: Readonly<Fence>) {
-  return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
+function owned(fence: Readonly<Fence>): SQL {
+  return sql`${fenced(fence)} and ${xChecks.state} = 'running'`;
 }
 
-export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<boolean> {
+export function owns(fence: Readonly<Fence>): SQL {
+  return sql`exists (select 1 from ${xChecks} where ${owned(fence)})`;
+}
+
+export interface Owned {
+  readonly fence: Fence;
+  readonly row: CheckRow;
+}
+
+export async function ownedRun(
+  db: Database,
+  row: Readonly<Pick<CheckRow, "trigger" | "run" | "touchedAt">>,
+  now: number,
+): Promise<Owned | null> {
+  const fence = { trigger: row.trigger, run: row.run, stamp: Math.max(now, row.touchedAt + 1) };
+  const [current] = await db
+    .update(xChecks)
+    .set({ touchedAt: fence.stamp })
+    .where(owned({ ...fence, stamp: row.touchedAt }))
+    .returning();
+
+  return current === undefined ? null : { fence, row: current };
+}
+
+export function renewedRun(db: Database, fence: Readonly<Fence>, now: number) {
+  return ownedRun(db, { trigger: fence.trigger, run: fence.run, touchedAt: fence.stamp }, now);
+}
+
+export async function claimedRun(
+  db: Database,
+  claim: Readonly<Claim>,
+  writes: ReadonlyArray<BatchItem<"sqlite">> = [],
+): Promise<boolean> {
   const values = {
     trigger: claim.trigger,
     run: claim.run,
     state: claim.trigger === "manual" ? "running" : "claimed",
     jobId: null,
     startedAt: claim.now,
-    touchedAt: claim.now,
+    touchedAt: claim.stamp,
     endedAt: null,
+    completedJob: null,
     slice: claim.slice,
     bound: claim.bound,
     ids: claim.ids,
     looked: 0,
     removed: 0,
     refreshed: 0,
-    cursor: claim.cursor,
+    cursor: null,
     attempts: 0,
     reservedMicros: claim.reservedMicros,
     reservedDay: claim.reservedDay,
     balanceMicros: null,
     reason: null,
   } as const;
-  const written = await db
+  const claimed = db
     .insert(xChecks)
     .values({ id: ROW_ID[claim.trigger], jobName: claim.jobName, ...values })
     .onConflictDoUpdate({
@@ -96,13 +132,14 @@ export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<
       setWhere: sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${xChecks.touchedAt} < ${claim.now - CLAIM_STALE_MS})`,
     })
     .returning({ id: xChecks.id });
+  const [written] = await db.batch([claimed, ...writes]);
 
   return written.length > 0;
 }
 
 interface Recorded {
-  readonly now: number;
   readonly jobId?: string;
+  readonly completedJob?: string;
   readonly balanceMicros?: number | undefined;
   readonly attempts?: number | undefined;
   readonly reservation?: Readonly<{ micros: number; day: string }>;
@@ -111,14 +148,14 @@ interface Recorded {
 export async function recordedRun(
   db: Database,
   fence: Readonly<Fence>,
-  { now, jobId, balanceMicros, attempts, reservation }: Readonly<Recorded>,
+  { jobId, completedJob, balanceMicros, attempts, reservation }: Readonly<Recorded>,
 ): Promise<boolean> {
   const written = await db
     .update(xChecks)
     .set({
-      touchedAt: now,
       state: jobId === undefined ? sql`${xChecks.state}` : "running",
       jobId: jobId ?? sql`${xChecks.jobId}`,
+      completedJob: completedJob ?? sql`${xChecks.completedJob}`,
       balanceMicros: balanceMicros ?? sql`${xChecks.balanceMicros}`,
       attempts: attempts ?? sql`${xChecks.attempts}`,
       reservedMicros: reservation?.micros ?? sql`${xChecks.reservedMicros}`,
@@ -130,43 +167,42 @@ export async function recordedRun(
   return written.length > 0;
 }
 
-interface Progress {
-  readonly now: number;
-  readonly looked: number;
-  readonly removed: number;
-  readonly refreshed: number;
-  readonly cursor: string | null;
+export interface Tally {
+  readonly looked?: number;
+  readonly removed?: number | SQL;
+  readonly refreshed?: number | SQL;
+  readonly cursor?: string | null | undefined;
+}
+
+export function tallied(db: Database, fence: Readonly<Fence>, tally: Readonly<Tally>) {
+  return db
+    .update(xChecks)
+    .set({
+      looked: sql`min(${xChecks.ids}, ${xChecks.looked} + ${tally.looked ?? 0})`,
+      removed: sql`${xChecks.removed} + ${tally.removed ?? 0}`,
+      refreshed: sql`${xChecks.refreshed} + ${tally.refreshed ?? 0}`,
+      cursor: tally.cursor === undefined ? sql`${xChecks.cursor}` : tally.cursor,
+    })
+    .where(owned(fence));
+}
+
+export function ledgerOf(db: Database, fence: Readonly<Fence>): Ledger {
+  return { owns: owns(fence), tallied: (tally) => tallied(db, fence, tally) };
 }
 
 export async function progressedRun(
   db: Database,
   fence: Readonly<Fence>,
-  progress: Readonly<Progress>,
+  tally: Readonly<Tally>,
 ): Promise<boolean> {
-  const written = await db
-    .update(xChecks)
-    .set({
-      touchedAt: progress.now,
-      looked: sql`${xChecks.looked} + ${progress.looked}`,
-      removed: sql`${xChecks.removed} + ${progress.removed}`,
-      refreshed: sql`${xChecks.refreshed} + ${progress.refreshed}`,
-      cursor: progress.cursor,
-    })
-    .where(and(fenced(fence), eq(xChecks.state, "running")))
-    .returning({ id: xChecks.id });
+  const written = await tallied(db, fence, tally).returning({ id: xChecks.id });
 
   return written.length > 0;
 }
 
-export interface Counts {
-  readonly looked?: number;
-  readonly removed: number;
-  readonly refreshed: number;
-}
-
 export type Outcome =
-  | { readonly kind: "done"; readonly counts?: Readonly<Counts> }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly counts?: Readonly<Counts> };
+  | { readonly kind: "done" }
+  | { readonly kind: "failed"; readonly reason: XCheckFailure };
 
 export async function endedRun(
   db: Database,
@@ -181,9 +217,6 @@ export async function endedRun(
       endedAt: now,
       touchedAt: now,
       reason: outcome.kind === "failed" ? outcome.reason : null,
-      looked: outcome.counts?.looked ?? sql`${xChecks.looked}`,
-      removed: outcome.counts?.removed ?? sql`${xChecks.removed}`,
-      refreshed: outcome.counts?.refreshed ?? sql`${xChecks.refreshed}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
     })
     .where(and(fenced(fence), inArray(xChecks.state, LIVE)))

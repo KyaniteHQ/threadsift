@@ -38,7 +38,7 @@ async function openedBatch(
   const { db } = ports;
   const balance = await balanceMicros(wireOf(ports, token));
 
-  await recordedRun(db, fence, { now: Date.now(), balanceMicros: balance ?? undefined });
+  await recordedRun(db, fence, { balanceMicros: balance ?? undefined });
 
   const created = await createdJob(wireOf(ports, token), name);
   const job = created.kind === "conflict" ? await adoptedJob(batch, name) : created;
@@ -47,7 +47,7 @@ async function openedBatch(
 
   const { opened } = job;
 
-  if (!(await recordedRun(db, fence, { now: Date.now(), jobId: opened.job.id }))) {
+  if (!(await recordedRun(db, fence, { jobId: opened.job.id }))) {
     await cancelledQuietly(batch, opened.job.id);
 
     return;
@@ -71,9 +71,9 @@ export async function startedBatch(ports: Readonly<CheckPorts>, now: number): Pr
     jobName,
     run: crypto.randomUUID(),
     now,
+    stamp: now,
     ids: ids.length,
     ...scope,
-    cursor: null,
     reservedMicros: 0,
     reservedDay: null,
   };

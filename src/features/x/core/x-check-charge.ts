@@ -53,7 +53,7 @@ export async function reservedBatch(
 
   if (!(await checkReserved(db, day, micros, request.limitMicros))) return "over-limit";
 
-  if (await recordedRun(db, fence, { now: request.now, reservation: { micros, day } })) {
+  if (await recordedRun(db, fence, { reservation: { micros, day } })) {
     return "reserved";
   }
 

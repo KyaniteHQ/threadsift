@@ -23,7 +23,7 @@ import {
   saveXApiToken,
   verifyXApiToken,
 } from "../core/x-api-token.ts";
-import { checkNow } from "../core/x-check.ts";
+import { CHECK_NOW_LIMITS, checkNow } from "../core/x-check.ts";
 
 const OWNER = access("owner");
 
@@ -120,7 +120,7 @@ const checkRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       XApiSettingsViewSchema,
-      "The settings after Check now has started a run, or continued the one that stopped on the reason `over-limit`. The run asks X about the stored X posts with its plain lookup, 100 ids a request, for about 20 seconds, and a later tick finishes it when the process stopped. Each request reserves its worst case against the daily check limit and never against the reading limit; a request that does not fit ends the run with the reason `over-limit`, keeps the removals found before, and the next Check now continues after the last post checked. A removed post leaves no author, date, derived data, Topic overview text, open Proposal or ready Export of its Item. The `check.manual` part of the answer shows this run and `check.scheduled` the daily check.",
+      `The settings after Check now has started a run, or continued the one that stopped on the reason \`over-limit\`. The run asks X about the stored X posts with its plain lookup, at most ${String(CHECK_NOW_LIMITS.ids)} ids a request: first the root post of every Item, then the posts that Items quote, reply with or follow up with. It asks about the posts stored when it started, in that order, and keeps in the database the posts it has still to ask about and each answer until its withdrawals are applied, so it asks X about each post once. It runs for about ${String(CHECK_NOW_LIMITS.seconds)} seconds. Before each request it shortens the request until the withdrawals that its posts could cause fit what is left of one invocation's ${String(CHECK_NOW_LIMITS.withdrawals)} withdrawals and ${String(CHECK_NOW_LIMITS.queries)} database queries, and it stops when not even one post fits. The exception is one post whose own withdrawals pass that bound: it is asked about alone when the invocation has withdrawn nothing yet, and later ticks apply the rest of its withdrawals. A later tick finishes the run. Each request reserves its worst case against the daily check limit and never against the reading limit; a request that does not fit ends the run with the reason \`over-limit\`, keeps the removals found before, and the next Check now continues with the posts not yet asked about. A removed post leaves no author, date, derived data, Topic overview text, open Proposal or ready Export of its Item. The \`check.manual\` part of the answer shows this run and \`check.scheduled\` the daily check.`,
     ),
   },
 });

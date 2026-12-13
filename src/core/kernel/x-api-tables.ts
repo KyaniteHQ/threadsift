@@ -76,6 +76,7 @@ export const xChecks = sqliteTable(
     startedAt: integer("started_at").notNull(),
     touchedAt: integer("touched_at").notNull(),
     endedAt: integer("ended_at"),
+    completedJob: text("completed_job"),
     slice: text("slice", { enum: X_CHECK_SLICES }).notNull().default("all"),
     bound: text("bound"),
     ids: integer("ids").notNull().default(0),
@@ -130,5 +131,19 @@ export const xChecks = sqliteTable(
       "x_checks_reservation",
       sql`${table.reservedMicros} = 0 or ${table.reservedDay} is not null`,
     ),
+  ],
+);
+
+const X_CHECK_LOOKUP_STATES = ["pending", "absent", "done"] as const;
+
+export const xCheckLookups = sqliteTable(
+  "x_check_lookups",
+  {
+    postId: text("post_id").primaryKey(),
+    root: integer("root", { mode: "boolean" }).notNull(),
+    state: text("state", { enum: X_CHECK_LOOKUP_STATES }).notNull().default("pending"),
+  },
+  (table) => [
+    check("x_check_lookups_state", sql`${table.state} in (${listed(X_CHECK_LOOKUP_STATES)})`),
   ],
 );

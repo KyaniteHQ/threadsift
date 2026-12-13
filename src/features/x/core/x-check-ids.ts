@@ -7,10 +7,13 @@ import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 
 export const X_ROOT_PREFIX = "https://x.com/i/status/";
 
-const STORED_IDS = sql`select substr(${items.normalizedUrl}, ${X_ROOT_PREFIX.length + 1}) as id from ${items} where ${items.source} = 'x' and (${items.postText} is not null or ${items.postTextKey} is not null)
-  union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
+export const ROOT_IDS = sql`select substr(${items.normalizedUrl}, ${X_ROOT_PREFIX.length + 1}) as id from ${items} where ${items.source} = 'x' and (${items.postText} is not null or ${items.postTextKey} is not null)`;
+
+const PASSAGE_IDS = sql`select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
   union select json_extract(quote.value, '$.id') as id from ${threads}, json_each(${threads.xAttribution}) as author, json_each(author.value, '$.quotes') as quote where ${threads.xAttribution} is not null
   union select follow.value as id from ${threads}, json_each(${threads.followUpIds}) as follow where ${threads.followUpIds} is not null`;
+
+export const STORED_IDS = sql`${ROOT_IDS} union ${PASSAGE_IDS}`;
 
 const X_EPOCH_MS = 1_288_834_974_657n;
 

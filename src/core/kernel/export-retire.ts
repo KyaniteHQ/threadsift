@@ -30,7 +30,10 @@ export async function removedExportObjects(
   retired: ReadonlyArray<Readonly<{ id: number }>>,
   beforeDelete: () => Promise<void>,
 ): Promise<void> {
-  await Promise.all(
-    retired.map(({ id }) => removeUnder(files, exportFilesPrefix(id), beforeDelete)),
-  );
+  const [first, ...rest] = retired;
+
+  if (first === undefined) return;
+
+  await removeUnder(files, exportFilesPrefix(first.id), beforeDelete);
+  await removedExportObjects(files, rest, beforeDelete);
 }

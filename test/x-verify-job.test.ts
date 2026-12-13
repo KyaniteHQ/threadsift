@@ -15,6 +15,13 @@ import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
   allJudged,
+  boundedRefreshes,
+  cappedCleanup,
+  checkNowCases,
+  interruptedDailyCheck,
+  lateRuns,
+  overlappingDailyCheck,
+  staleTakeover,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -33,7 +40,13 @@ const PASTED = "1000000000000000005";
 const HELD = "1000000000000000006";
 const HELD_LATER = "1000000000000000007";
 const HELD_LISTING = "1000000000000000008";
-const WITHDRAWAL_CALLS = 9;
+const WITHDRAWAL_CALLS = 14;
+const DAILY_CALLS = [216, 17, 18];
+const TAKEN_OVER = { state: "done", looked: 21, removed: 1, refreshed: 20, cursor: null };
+const SPLIT_LOOKUP = { removed: 101, refreshed: 2, absent: 1, fetches: 0 };
+const ONE_REMOVED = { state: "done", looked: 1, removed: 1, refreshed: 0, cursor: null };
+const LATE = { applying: "running", completed: "running", waiting: "failed" };
+const SUPERSEDED = { removed: [3, 0], refreshed: [0, 0], fetches: 0, absent: 2 };
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -88,7 +101,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       counted(() => withdraw(FRESH)),
     );
 
-    assert.deepEqual(withdrawn.answer.value, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(withdrawn.answer.value, ONE_REMOVED);
     assert.equal(withdrawn.answer.calls, WITHDRAWAL_CALLS);
     assert.equal(withdrawn.withdrawn, null);
     assert.equal(withdrawn.reclaimed, withdrawn.image);
@@ -112,12 +125,68 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(revision(), previousRevision + 2);
     assert.equal((await verified.detail(itemId)).xNote, "x-post-absent");
 
+    const interrupted = await interruptedDailyCheck(t, verified, counted);
+
+    assert.equal(interrupted.selected, interrupted.ids);
+    assert.deepEqual(
+      interrupted.invocations.map(({ state, looked, removed, refreshed }) => [
+        state,
+        looked,
+        removed,
+        refreshed,
+      ]),
+      [
+        ["running", interrupted.ids, 100, 1],
+        ["running", interrupted.ids, 101, 1],
+        ["done", interrupted.ids, 103, 2],
+      ],
+    );
+    assert.deepEqual(
+      interrupted.invocations.map(({ calls }) => calls),
+      DAILY_CALLS,
+    );
+
+    const overlapping = await overlappingDailyCheck(verified);
+
+    assert.deepEqual(
+      [overlapping.owned, overlapping.state, overlapping.looked, overlapping.removed],
+      [1, "done", overlapping.ids, overlapping.ids],
+    );
+
+    const refreshes = await boundedRefreshes(verified, counted);
+
+    assert.deepEqual(
+      refreshes.steps.map(({ state, refreshed, cursor }) => [state, refreshed, cursor === null]),
+      [
+        ["running", 20, false],
+        ["running", 40, false],
+        ["done", refreshes.ids, true],
+      ],
+    );
+
+    assert.deepEqual(await cappedCleanup(verified), { exports: 3, left: 2 });
+    assert.deepEqual(await staleTakeover(verified), { taken: true, ...TAKEN_OVER });
+    assert.deepEqual(await lateRuns(verified), LATE);
+
+    const cases = await checkNowCases(verified, counted);
+    const { upgraded, chain, lookups } = cases;
+
+    assert.deepEqual(cases.split, SPLIT_LOOKUP);
+    assert.deepEqual([upgraded.state, chain.state, cases.held.state], ["done", "done", "done"]);
+    assert.deepEqual([upgraded.sent, upgraded.looked], [upgraded.expected, 3]);
+    assert.deepEqual([chain.sent, chain.removed, chain.refreshed], [chain.expected, 1, 1]);
+    assert.deepEqual([cases.held.sent, cases.held.removed], [cases.held.expected, 2]);
+    assert.deepEqual([cases.held.whileHeld.looked, cases.held.whileHeld.removed], [3, 0]);
+    assert.deepEqual(cases.superseded, SUPERSEDED);
+    assert.ok(lookups.lookups > 0 && lookups.lookups < lookups.posts, String(lookups.lookups));
+    assert.ok(lookups.used <= lookups.limit, String(lookups.used));
+
     const held = await heldWithdrawal(t, verified, insertedXItem(verified, HELD), {
       during: "batch",
       withdraw: () => withdraw(HELD),
     });
 
-    assert.deepEqual(held.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(held.answer, ONE_REMOVED);
     assert.deepEqual(held.kept, [held.text, held.exported]);
 
     const heldLater = await heldWithdrawal(t, verified, insertedXItem(verified, HELD_LATER), {
@@ -125,7 +194,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD_LATER),
     });
 
-    assert.deepEqual(heldLater.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(heldLater.answer, ONE_REMOVED);
     assert.deepEqual(heldLater.kept, [heldLater.exported]);
     assert.equal(heldLater.exportListed, false);
 
@@ -134,7 +203,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD_LISTING),
     });
 
-    assert.deepEqual(heldListing.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(heldListing.answer, ONE_REMOVED);
     assert.deepEqual(heldListing.kept, [heldListing.exported]);
   });
 

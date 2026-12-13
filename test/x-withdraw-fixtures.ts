@@ -5,12 +5,12 @@ import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { TodayListResponseSchema } from "../src/core/contract/today-contract.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
-import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { storePage } from "./overview-gap-fixtures.ts";
 import { digestOf } from "./x-intake-bodies.ts";
+import { HOLD_LIBRARY, dailyWithdrawal } from "./x-intake-rows.ts";
 
 export const WITHDRAWN_DIGEST = digestOf();
 
@@ -35,15 +35,11 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
         "select revision as n from topic_pages join topics on topics.id = topic_pages.topic_id where topics.key = ?",
         key,
       ),
-    withdraw: (statusId: string) =>
-      appliedResults(instance.core, [{ id: statusId, action: "delete" }], Date.now()),
+    withdraw: (statusId: string) => dailyWithdrawal(instance, statusId),
   };
 }
 
 const BYTES = new TextEncoder();
-
-const HOLD_LIBRARY =
-  "insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', '{}', 1, 1, 1, 1, 1)";
 
 const withdrawalCommitted = (instance: Instance, itemId: number) =>
   instance.database.count(

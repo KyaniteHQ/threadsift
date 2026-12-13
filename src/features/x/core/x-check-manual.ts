@@ -1,41 +1,46 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { loadXApi } from "./x-api-token.ts";
-import { appliedResults } from "./x-check-apply.ts";
+import { deletedWithin, plannedResults, withdrawnPlan } from "./x-check-apply.ts";
+import { WITHDRAWALS_PER_INVOCATION, withdrawalsWithin } from "./x-check-budget.ts";
+import type { Budget } from "./x-check-budget.ts";
 import { LOOKUP_RESERVE_MS, lookedChunk } from "./x-check-chunk.ts";
+import type { Chunked } from "./x-check-chunk.ts";
 import { reportedEnd } from "./x-check-end.ts";
-import { storedPostIds } from "./x-check-ids.ts";
+import { storedPostCount } from "./x-check-ids.ts";
+import {
+  answeredLookups,
+  appliedLookups,
+  nextLookups,
+  seededLookups,
+  seededRun,
+} from "./x-check-lookups.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import {
   claimedRun,
   checkRow,
   endedRun,
   failedRun,
-  fenceOf,
-  progressedRun,
-  recordedRun,
+  ledgerOf,
+  ownedRun,
+  renewedRun,
 } from "./x-check-state.ts";
 import type { CheckRow, Fence } from "./x-check-state.ts";
 
-const MANUAL_BUDGET_MS = 20_000;
+export const MANUAL_BUDGET_MS = 20_000;
 
 const TAKEOVER_BUDGET_MS = 45_000;
 
 export const MANUAL_STALE_MS = 60_000;
 
-interface Looking {
+export interface Looking {
   readonly ports: Readonly<CheckPorts>;
   readonly fence: Fence;
+  readonly budget: Budget;
   readonly deadline: number;
-}
-
-function afterCursor(ids: ReadonlyArray<string>, cursor: string | null): ReadonlyArray<string> {
-  if (cursor === null) return ids;
-
-  return ids.filter(
-    (id) => id.length > cursor.length || (id.length === cursor.length && id > cursor),
-  );
+  readonly lookup: (ids: ReadonlyArray<string>) => Promise<Chunked>;
 }
 
 async function endedManual(
@@ -49,56 +54,133 @@ async function endedManual(
   reportedEnd(ended);
 }
 
-async function lookedThrough(
+export const LOOKUP_QUERIES = 15;
+
+const SETUP_QUERIES = 6;
+
+const TAKEOVER_QUERIES = 3;
+
+const LOOKUP_SETUP_QUERIES = 5;
+
+const ANSWER_WRITE = 1;
+
+const DONE_WRITE = 1;
+
+const SEED_WRITE = 1;
+
+const HOLD_READ = 1;
+
+const END_WRITE = 1;
+
+const LIST_READ = 1;
+
+function roomAfterLookup(budget: Budget): number {
+  return withdrawalsWithin(budget, LOOKUP_QUERIES);
+}
+
+export async function nextLookup(
+  db: Database,
+  pending: ReadonlyArray<string>,
+  budget: Budget,
+): Promise<ReadonlyArray<string>> {
+  const fresh = budget.withdrawals() === WITHDRAWALS_PER_INVOCATION;
+  const within = await deletedWithin(db, pending, budget, roomAfterLookup);
+  const alone = fresh && roomAfterLookup(budget) > 0 ? pending.slice(0, 1) : [];
+
+  return within.length === 0 ? alone : within;
+}
+
+async function appliedAnswer(
   looking: Readonly<Looking>,
-  rest: ReadonlyArray<string>,
-): Promise<void> {
-  const { ports, fence } = looking;
+  absent: ReadonlyArray<string>,
+): Promise<boolean> {
+  const { ports, fence, budget } = looking;
+  const deleted = absent.map((id) => ({ id, action: "delete" }));
+  const plan = await plannedResults(ports.db, deleted, budget);
 
-  if (rest.length === 0) return endedManual(looking, { kind: "done" });
+  if (plan === null) return false;
 
-  if (Date.now() + LOOKUP_RESERVE_MS > looking.deadline) return;
+  const ledger = ledgerOf(ports.db, fence);
+  const stepped = await withdrawnPlan(ports, ledger, plan, Date.now(), budget, DONE_WRITE);
+
+  if (stepped.kind === "held" || stepped.rest > 0 || !budget.spend(DONE_WRITE)) return false;
+
+  return appliedLookups(ports.db, fence);
+}
+
+async function lookedUp(looking: Readonly<Looking>, ids: ReadonlyArray<string>): Promise<void> {
+  const { ports, budget } = looking;
+  const renewed = await renewedRun(ports.db, looking.fence, Date.now());
+
+  if (renewed === null) return;
+
+  const current = { ...looking, fence: renewed.fence };
+  const looked = await looking.lookup(ids);
+
+  if (looked.kind === "failed") {
+    budget.spend(END_WRITE);
+
+    return endedManual(current, looked);
+  }
+
+  if (await answeredLookups(ports.db, current.fence, looked.chunk, looked.absent)) {
+    await lookedThrough(current);
+  }
+}
+
+export async function lookedThrough(looking: Readonly<Looking>): Promise<void> {
+  const { ports, budget } = looking;
+
+  if (!budget.spend(LIST_READ)) return;
+
+  const next = await nextLookups(ports.db);
+
+  if (next.absent.length > 0) {
+    return (await appliedAnswer(looking, next.absent)) ? lookedThrough(looking) : undefined;
+  }
+
+  if (next.pending.length === 0) {
+    return budget.spend(END_WRITE) ? endedManual(looking, { kind: "done" }) : undefined;
+  }
+
+  if (Date.now() + LOOKUP_RESERVE_MS > looking.deadline || !budget.spend(HOLD_READ)) return;
 
   if (await restoreHoldsLibrary(ports.db)) return;
 
-  const looked = await lookedChunk(ports, rest);
+  const ids = await nextLookup(ports.db, next.pending, budget);
 
-  if (looked.kind === "failed") return endedManual(looking, looked);
+  if (ids.length === 0 || !budget.spend(LOOKUP_SETUP_QUERIES + ANSWER_WRITE)) return;
 
-  const applied = await appliedResults(
-    ports,
-    looked.absent.map((id) => ({ id, action: "delete" })),
-    Date.now(),
-  );
-
-  if (applied.kind === "held") return;
-
-  const kept = await progressedRun(ports.db, fence, {
-    now: Date.now(),
-    looked: looked.chunk.length,
-    removed: applied.removed,
-    refreshed: applied.refreshed,
-    cursor: looked.chunk.at(-1) ?? null,
-  });
-
-  if (kept) await lookedThrough(looking, rest.slice(looked.chunk.length));
+  await lookedUp(looking, ids);
 }
 
-export async function startedManual(ports: Readonly<CheckPorts>, now: number): Promise<void> {
+function paidLookup(ports: Readonly<CheckPorts>): Looking["lookup"] {
+  return (ids) => lookedChunk(ports, ids);
+}
+
+export async function startedManual(
+  ports: Readonly<CheckPorts>,
+  now: number,
+  budget: Budget,
+): Promise<void> {
   const { db } = ports;
+
+  if (!budget.spend(SETUP_QUERIES)) return;
+
   const { auth } = await loadXApi(ports);
   const previous = await checkRow(db, "manual");
-  const ids = await storedPostIds(db);
+  const ids = await storedPostCount(db);
   const resumed = previous?.state === "failed" && previous.reason === "over-limit";
+  const after = resumed ? previous.cursor : null;
   const claim = {
     trigger: "manual",
     jobName: null,
     run: crypto.randomUUID(),
     now,
-    ids: ids.length,
+    stamp: now,
+    ids,
     slice: "all",
     bound: null,
-    cursor: resumed ? previous.cursor : null,
     reservedMicros: 0,
     reservedDay: null,
   } as const;
@@ -109,28 +191,50 @@ export async function startedManual(ports: Readonly<CheckPorts>, now: number): P
     return;
   }
 
-  if (!(await claimedRun(db, claim))) return;
+  const seed = { replace: !resumed || after !== null, after };
 
-  report("x-check", { phase: "started", trigger: "manual", ids: ids.length });
-  await lookedThrough(
-    { ports, fence: claim, deadline: now + MANUAL_BUDGET_MS },
-    afterCursor(ids, claim.cursor),
-  );
+  if (!(await claimedRun(db, claim, seededLookups(db, claim, seed)))) return;
+
+  report("x-check", { phase: "started", trigger: "manual", ids });
+  await lookedThrough({
+    ports,
+    fence: claim,
+    budget,
+    deadline: now + MANUAL_BUDGET_MS,
+    lookup: paidLookup(ports),
+  });
+}
+
+export async function resumedManual(
+  looking: Readonly<Looking>,
+  cursor: string | null,
+): Promise<void> {
+  if (!looking.budget.spend(SEED_WRITE)) return;
+
+  await seededRun(looking.ports.db, looking.fence, { replace: cursor !== null, after: cursor });
+  await lookedThrough(looking);
 }
 
 export async function continuedManual(
   ports: Readonly<CheckPorts>,
-  row: Readonly<CheckRow>,
+  read: Readonly<CheckRow>,
   now: number,
+  budget: Budget,
 ): Promise<void> {
-  if (now - row.touchedAt < MANUAL_STALE_MS) return;
+  if (now - read.touchedAt < MANUAL_STALE_MS || !budget.spend(TAKEOVER_QUERIES)) return;
 
-  const fence = fenceOf(row);
+  const owned = await ownedRun(ports.db, read, now);
 
-  if (!(await recordedRun(ports.db, fence, { now }))) return;
+  if (owned === null) return;
 
-  await lookedThrough(
-    { ports, fence, deadline: now + TAKEOVER_BUDGET_MS },
-    afterCursor(await storedPostIds(ports.db), row.cursor),
+  await resumedManual(
+    {
+      ports,
+      fence: owned.fence,
+      budget,
+      deadline: now + TAKEOVER_BUDGET_MS,
+      lookup: paidLookup(ports),
+    },
+    owned.row.cursor,
   );
 }

@@ -10,10 +10,10 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 
 export type FilePorts = Pick<Ports, "db" | "files">;
 
-class LibraryHeld extends Error {}
+class CleanupStopped extends Error {}
 
 async function libraryOpen(db: Database): Promise<void> {
-  if (await restoreHoldsLibrary(db)) throw new LibraryHeld("A Restore holds the library");
+  if (await restoreHoldsLibrary(db)) throw new CleanupStopped("A Restore holds the library");
 }
 
 export function itemFileReads(db: Database, itemId: number) {
@@ -74,7 +74,10 @@ export async function deletedFilesQuietly(
   }
 }
 
-export async function removedRetiredQuietly(ports: Readonly<FilePorts>): Promise<void> {
+export async function removedRetiredQuietly(
+  ports: Readonly<FilePorts>,
+  page: () => boolean,
+): Promise<void> {
   const { db, files } = ports;
 
   try {
@@ -82,9 +85,13 @@ export async function removedRetiredQuietly(ports: Readonly<FilePorts>): Promise
 
     if (held.length > 0) return;
 
-    await removedExportObjects(files, retired, () => libraryOpen(db));
+    await removedExportObjects(files, retired, async () => {
+      if (!page()) throw new CleanupStopped("The invocation has no query left for another page");
+
+      await libraryOpen(db);
+    });
   } catch (error) {
-    if (!(error instanceof LibraryHeld)) {
+    if (!(error instanceof CleanupStopped)) {
       logFailure("retired-export-objects-not-deleted", {}, error);
     }
   }

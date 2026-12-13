@@ -5,7 +5,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import {
   highlights,
   items,
@@ -20,7 +19,8 @@ import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
-import type { Withdrawn } from "./x-reply-withdraw.ts";
+import { plannedBatch, revisionHolds } from "./x-reply-withdraw.ts";
+import type { Ledger, Revision, Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
@@ -68,32 +68,40 @@ function clearedItem(db: Database, itemId: number, after: After) {
     .where(eq(items.id, itemId));
 }
 
+interface FetchTarget {
+  readonly address: string;
+  readonly normalizedUrl: string;
+}
+
+function refetchWrites(db: Database, itemId: number, target: Readonly<FetchTarget>, now: number) {
+  return [
+    reopenedFetch(db, eq(items.id, itemId), null),
+    openingJob(db, {
+      kind: "fetch",
+      address: target.address,
+      normalizedUrl: target.normalizedUrl,
+      now,
+    }),
+  ] as const;
+}
+
 export async function withdrawnPost(
   ports: Readonly<WithdrawPorts>,
-  itemId: number,
+  ledger: Readonly<Ledger>,
+  revision: Readonly<Revision>,
   after: After,
   now: number,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [fetchTarget] = await db
+  const { itemId } = revision;
+  const [target] = await db
     .select({ address: items.originalUrl, normalizedUrl: items.normalizedUrl })
     .from(items)
     .where(eq(items.id, itemId));
 
-  if (fetchTarget === undefined) return "withdrawn";
+  if (target === undefined) return "superseded";
 
-  const refetch =
-    after === "refresh"
-      ? [
-          reopenedFetch(db, eq(items.id, itemId), null),
-          openingJob(db, {
-            kind: "fetch",
-            address: fetchTarget.address,
-            normalizedUrl: fetchTarget.normalizedUrl,
-            now,
-          }),
-        ]
-      : [];
+  const refetch = after === "refresh" ? refetchWrites(db, itemId, target, now) : [];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
@@ -103,9 +111,14 @@ export async function withdrawnPost(
     ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
   ] as const;
-  const held = await heldBatch(db, [...itemFileReads(db, itemId), ...writes] as const);
+  const tally = ledger.tallied({ removed: 1, refreshed: refetch.length === 0 ? 0 : 1 });
+  const held = await plannedBatch(db, ledger, revisionHolds(revision), [
+    ...itemFileReads(db, itemId),
+    ...writes,
+    tally,
+  ] as const);
 
-  if (held === null) return "held";
+  if (held === "held" || held === "superseded") return held;
 
   const [texts, images, ...results] = held;
 

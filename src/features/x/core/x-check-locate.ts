@@ -19,6 +19,12 @@ function listed(json: string) {
   return sql`(select value from json_each(${json}))`;
 }
 
+export function lookupQueries(ids: ReadonlyArray<string>): number {
+  if (ids.length === 0) return 0;
+
+  return chunksOf(ids.map((id) => `${X_ROOT_PREFIX}${id}`)).length + 3 * chunksOf(ids).length;
+}
+
 export async function rootItemsOf(
   db: Database,
   ids: ReadonlyArray<string>,
