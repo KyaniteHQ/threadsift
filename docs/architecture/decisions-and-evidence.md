@@ -486,11 +486,17 @@ The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's
 
 Layout and Text size stay with each browser, because screen width and reading distance differ between a phone and a desktop.
 
-The library shows no rows and keeps its masthead inert until the browser has read the shared Look settings (`GET /api/settings/look`). The owner chose to keep this wait. A Look read that never answers holds the page until `READ_DEADLINE_MS` runs out. When both reads answer normally, the wait costs at most a few milliseconds, because the Look answer arrives with the list answer.
+The library shows no rows and keeps its masthead inert until the browser has read the shared Look settings (`GET /api/settings/look`). The owner chose to keep this wait. A Look read that never answers holds the page until `READ_DEADLINE_MS` runs out. In the local runs below, the Look answer arrived with the list answer.
 
-### What the wait for Look costs
+### Timing of the Look read beside the list read
 
-Measured on 2026-12-13 at `ddc3ce31`, with a script that the repository does not keep, on the Node target and on the local Worker. Each started as the browser smoke starts it: the Node target with `NODE_ENV=production`, and `worker-local`, which runs `wrangler dev --local`, so workerd and a local D1 ran on the same machine. These numbers therefore hold no Cloudflare network time ([Open items and unverified claims](open-items-and-unverified-claims.md#access-http-and-screens)). The library held 60 Items, each saved by a Paste with page text and a Digest, so the first list page held 50 rows. The Instance had no stored Look settings, so the Look read answered `{}`. The browser was Chromium 156 at 1440 × 900 px. The host was a 16-thread Ryzen 7 7800X3D with a 1-minute load average between 8.7 and 13.4 from other work.
+Measured on 2026-12-13 at `ddc3ce31`, with a script that the repository does not keep, on the Node target and on the local Worker. The script starts the target, saves the Items and drives Chromium. It ran once for each target, in the devenv shell after `devenv tasks run web:build`:
+
+```sh
+node measure-look-read.ts <node|worker> <port> 40 <worktree> <output folder>
+```
+
+Each target started as the browser smoke starts it: the Node target with `NODE_ENV=production`, and `worker-local`, which runs `wrangler dev --local`, so workerd and a local D1 ran on the same machine. These numbers therefore hold no Cloudflare network time ([Open items and unverified claims](open-items-and-unverified-claims.md#access-http-and-screens)). The library held 60 Items, each saved by a Paste with page text and a Digest, so the first list page held 50 rows. The Instance had no stored Look settings, so the Look read answered `{}`. The browser was Chromium 156 at 1440 × 900 px. The host was a 16-thread Ryzen 7 7800X3D. The 1-minute load averages sampled at the start and end of each run ranged from 8.75 to 13.36.
 
 Server time: one client sent 100 rounds of the three requests below on loopback, one request at a time, after 10 rounds of warm-up. Each cell is the median time of the whole request in ms, with the 10th and 90th percentiles in brackets.
 
@@ -509,7 +515,7 @@ Page loads: Chromium loaded `/` 40 times, each in a new context with the session
 | First row | 159.6 (152.3 to 167.4) | 79.3 (73.4 to 99.6) | 159.9 (154.4 to 171.8) | 80.4 (74.7 to 87.1) |
 | Look answer after the list answer, largest | 0.1 | 0.9 | 5.3 | 2.4 |
 
-The browser sends the list read and the Look read together once the session answers, the list read first in every load. Alone, the Look read answers in about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms and answered within 1 ms of the list in 158 of the 160 loads. The other two answered 2.4 and 5.3 ms after the list. So on both servers the Look read waits for the list read, and the wait for Look delayed the first row by 5.3 ms at most. The first row came a median of 22 to 38 ms after both answers, while the page parsed them and drew the rows. On Node the cause is known: `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)), on the one thread that serves both requests. The local Worker shows the same timing, and these runs do not show why.
+The browser sends the list read and the Look read together once the session answers, and the list read started first in every load. Alone, the Look read answers in about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms. In 158 of the 160 loads the Look and list answers finished within 1 ms of each other. In the other two, the Look answer finished 2.4 and 5.3 ms after the list answer. The first row was inserted a median of 22 to 38 ms after the later answer. These runs did not measure how much earlier the first row would appear without the wait. They also hold no server-side timing, so they do not show why the two answers overlap. On Node, one possible explanation is that `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)) on the thread that serves both requests.
 
 ## Contrast of the palette tokens
 
