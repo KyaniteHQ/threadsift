@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import type { InstallTarget } from "./access-contract.ts";
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
 import { OpenWorkSchema } from "./restore-open-work.ts";
@@ -90,15 +89,16 @@ export const RESTORE_MANIFEST_BYTES = 4 * 1024 * 1024;
 
 const RESTORE_DIRECTORY_BYTES = 256 * 1024 * 1024;
 
-const RESTORE_DIRECTORY_ENTRIES = { container: 2_000_000, cloudflare: 100_000 } as const;
+const RESTORE_DIRECTORY_ENTRIES = 2_000_000;
 
 export const RESTORE_ID_LIMIT = 2 ** 48;
 
 export const RESTORE_SEQUENCE_WRITE_LIMIT = RESTORE_ID_LIMIT / 2;
 
-export function restoreDirectoryLimits(target: InstallTarget) {
-  return { bytes: RESTORE_DIRECTORY_BYTES, entries: RESTORE_DIRECTORY_ENTRIES[target] } as const;
-}
+export const RESTORE_DIRECTORY_LIMITS = {
+  bytes: RESTORE_DIRECTORY_BYTES,
+  entries: RESTORE_DIRECTORY_ENTRIES,
+} as const;
 
 export const RESTORE_REFUSALS = [
   "incomplete-upload",

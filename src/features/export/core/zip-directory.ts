@@ -266,10 +266,6 @@ function limited(entries: ReadonlyArray<Recorded>, directoryOffset: number): Arr
   });
 }
 
-export async function directoryEntryCount(source: Readonly<ZipSource>): Promise<number> {
-  return (await placementOf(source)).count;
-}
-
 export async function readDirectory(
   source: Readonly<ZipSource>,
   limits: Readonly<DirectoryLimits>,

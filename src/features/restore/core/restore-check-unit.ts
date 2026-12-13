@@ -14,10 +14,10 @@ import type { Release } from "./restore-source.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";
 
 async function readRelease(
-  { db, config }: Pick<JobPorts, "db" | "config">,
+  { db }: Pick<JobPorts, "db">,
   source: Readonly<ZipSource>,
 ): Promise<Release> {
-  const directory = await readRestoreDirectory(source, config.installTarget);
+  const directory = await readRestoreDirectory(source);
   const manifest = await readManifest(source, directory);
   const running = await appliedMigration(db);
 
@@ -31,10 +31,7 @@ async function readRelease(
   return { directory, manifest };
 }
 
-async function environment(
-  ports: Pick<JobPorts, "db" | "config">,
-  source: Readonly<ZipSource>,
-): Promise<Env> {
+async function environment(ports: Pick<JobPorts, "db">, source: Readonly<ZipSource>): Promise<Env> {
   const { directory, manifest } = await readRelease(ports, source);
 
   checkedTables(manifest, directory);
@@ -58,7 +55,7 @@ type VerifiedRelease =
   | { readonly kind: "refused"; readonly outcome: JobOutcome };
 
 export async function verifiedRelease(
-  ports: Pick<JobPorts, "db" | "config">,
+  ports: Pick<JobPorts, "db">,
   run: Readonly<RestoreRow>,
   source: Readonly<ZipSource>,
 ): Promise<VerifiedRelease> {

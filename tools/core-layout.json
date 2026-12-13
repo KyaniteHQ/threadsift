@@ -186,7 +186,7 @@
     ],
     "paste": ["item-save.ts"],
     "export": ["zip.ts"],
-    "restore": ["restore-start.ts"],
+    "restore": [],
     "related": ["related-task.ts"],
     "bot": ["bot-verify-wait.ts"]
   }
