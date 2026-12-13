@@ -18,6 +18,7 @@ import {
   failedAfterRetries,
   settledRestore,
   startedRestore,
+  talliedByEarlierTables,
   unblockItemFiles,
   uploadedRestore,
 } from "./restore-fixtures.ts";
@@ -136,13 +137,13 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     ]);
   });
 
-  it("resumes from the cursor of the last unit, so no table is written twice", async (t) => {
+  it("resumes from the cursor of the last unit, so no table is written or counted twice, even after a tables phase of an earlier version", async (t) => {
     await archiveOff(target);
 
     const id = await gaveUpInFiles(t, target, zip);
 
     assert.deepEqual(await archiveSetting(target), { archiveFill: false });
-
+    talliedByEarlierTables(target, id);
     unblockItemFiles(target);
     assert.equal((await send("POST", id, "/resume")).status, 202);
 

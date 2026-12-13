@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -13,7 +14,12 @@ import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { insertRows } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
-import { tallied } from "./restore-unit.ts";
+
+function assigned(column: "restored" | "dropped", name: string, value: SQL): SQL {
+  const held = restoreRuns[column];
+
+  return sql`json_set(${held}, ${sql.raw(`'$."${name}"'`)}, ${value})`;
+}
 
 const FINISHED: ReadonlyArray<TableSpec> = RESTORE_TABLES.flatMap((name) => {
   const spec = tableSpec(name);
@@ -57,8 +63,8 @@ async function singletonWrites(
     db
       .update(restoreRuns)
       .set({
-        restored: tallied("restored", [[spec.name, sql`changes()`]]),
-        dropped: tallied("dropped", [[spec.name, sql`${rows} - changes()`]]),
+        restored: assigned("restored", spec.name, sql`changes()`),
+        dropped: assigned("dropped", spec.name, sql`${rows} - changes()`),
       })
       .where(eq(restoreRuns.id, run.id)),
   ];

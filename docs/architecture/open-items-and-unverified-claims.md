@@ -282,6 +282,7 @@ Not verified:
 Open:
 
 - An older Restore unit that starts a file operation after a newer Restore's first cleanup, on Cloudflare. workerd's `performance.now()` is the wall-clock `Date.now()`, so the unit deadline and the 2-second fence there narrow this window and do not close it ([Cancel and resume](export-backup-and-restore.md#cancel-and-resume)). It stays open until each Restore writes its files under keys of its own ([Later ideas](../../roadmap.md#later-ideas)). No run has checked the guards on a deployed Worker.
+- A file call of an older Restore unit that is already in the container's file store when a newer Restore starts its first cleanup. Besides a put in flight, this covers a delete of the older Restore's first cleanup or of its undo: the Node file store locates each file and then removes its path, and nothing ties the removal to the file it located, so the delete can remove the file that the newer Restore wrote at the same key. The owner accepts both, as the put in flight, until each Restore writes its files under keys of its own. No run staged the delete in flight.
 
 Waits for the owner's decision:
 
@@ -292,6 +293,8 @@ Waits for the owner's decision:
 The Restore checks only the CRC-32 and local header name of the Item note, image and post text entries, not their content.
 
 A cancel leaves `log_start`, so the Log keeps the date the restored library began.
+
+A Restore whose tables phase ran on an earlier version already replaced the Reddit setting, so a Cancel after the upgrade cannot bring back the setting the Instance had before.
 
 ## Threadsift bot, Share target and bot script
 

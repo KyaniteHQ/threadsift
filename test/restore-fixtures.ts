@@ -168,6 +168,13 @@ export function unblockItemFiles(instance: Instance): void {
   }
 }
 
+export function talliedByEarlierTables(instance: Instance, id: number): void {
+  instance.database.exec(
+    "update restores set restored = json_set(restored, '$.reddit_settings', 1) where id = ?",
+    id,
+  );
+}
+
 export async function gaveUpInFiles(t: TestContext, instance: Instance, bytes: Uint8Array) {
   const attempts = loggedAttempts(t, "restore");
   const id = await uploadedRestore(instance, bytes);
