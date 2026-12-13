@@ -1,4 +1,3 @@
-import { LibraryChangedSchema } from "../../src/core/contract/error-wire.ts";
 import {
   HighlightResponseSchema,
   SelectorMismatchSchema,
@@ -77,11 +76,7 @@ export async function putNote(
 
   if (isRestoring(response)) return RESTORING;
 
-  if (response.status === 412) {
-    await parsedBody(response, LibraryChangedSchema);
-
-    return { kind: "library-changed" };
-  }
+  if (response.status === 412) return { kind: "library-changed" };
 
   return response.status === 409
     ? { kind: "newer", note: (await parsedBody(response, NoteConflictSchema)).note }

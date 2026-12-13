@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { LibraryChangedSchema } from "../../src/core/contract/error-wire.ts";
 import {
   ACCEPT_REFUSALS,
   AcceptedSchema,
@@ -32,17 +31,6 @@ const LIBRARY_CHANGED = { kind: "library-changed" } as const;
 
 export type Accepted = ReturnType<typeof answered> | typeof LIBRARY_CHANGED | Restoring;
 
-async function changedLibrary(response: Response): Promise<boolean> {
-  if (response.status !== 412) return false;
-
-  const body: unknown = await response
-    .clone()
-    .json()
-    .catch(() => null);
-
-  return LibraryChangedSchema.safeParse(body).success;
-}
-
 export function fetchProposals(cursor: string | null, signal: AbortSignal): Promise<ProposalPage> {
   return parsedFrom("GET", withCursor("/api/proposals", cursor), ProposalPageSchema, { signal });
 }
@@ -64,7 +52,7 @@ export async function sendReject(
 
     if (response.ok) return "rejected";
 
-    return (await changedLibrary(response)) ? "library-changed" : "unknown";
+    return response.status === 412 ? "library-changed" : "unknown";
   } catch {
     return "unknown";
   }
@@ -80,7 +68,7 @@ export async function sendAccept(id: number, database: string): Promise<Accepted
 
     if (isRestoring(response)) return response;
 
-    if (await changedLibrary(response)) return LIBRARY_CHANGED;
+    if (response.status === 412) return LIBRARY_CHANGED;
 
     const body: unknown = await response.json().catch(() => null);
 
