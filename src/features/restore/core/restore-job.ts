@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 
+import { elapsedDeadline } from "../../../core/contract/deadline.ts";
 import { RESTORE_UNIT_DEADLINE_MS } from "../../../core/contract/restore-contract.ts";
 import type { ClaimedRestore, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { unownedRun } from "../../../core/kernel/job-rows.ts";
@@ -8,13 +9,14 @@ import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { phaseUnit } from "./restore-phase.ts";
 import { partSource } from "./restore-source.ts";
 import { restoreById } from "./restore-state.ts";
+import { unitFence } from "./restore-unit.ts";
 
 async function attemptUnit(ports: JobPorts, job: Readonly<ClaimedRestore>): Promise<JobOutcome> {
-  const deadline = Date.now() + RESTORE_UNIT_DEADLINE_MS;
+  const deadline = elapsedDeadline(RESTORE_UNIT_DEADLINE_MS);
   const run = await unownedRun("restore", job.address, (id) => restoreById(ports.db, id));
 
   return run?.state === "running"
-    ? phaseUnit(ports, run, partSource(ports.files, run), deadline)
+    ? phaseUnit(ports, run, partSource(ports.files, run), unitFence(ports.db, run, deadline))
     : { writes: [] };
 }
 

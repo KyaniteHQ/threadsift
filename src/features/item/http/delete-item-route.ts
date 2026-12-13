@@ -20,7 +20,7 @@ const deleteItemRoute = createRoute({
   responses: {
     ...accessRefusals(DELETE_ITEM),
     204: noContent(
-      "The Item is deleted with its Digest, Tag links, search entries, jobs, AI tasks and files. Topics and Tags stay in the lists. A file that could not be removed is left to the cleanup, and the answer is still 204.",
+      "The Item is deleted with its Digest, Tag links, search entries, jobs and AI tasks. Its files are left to the file cleanup, which deletes them later. Topics and Tags stay in the lists.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },

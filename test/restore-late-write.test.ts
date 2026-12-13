@@ -3,6 +3,7 @@ import { afterEach, before, beforeEach, describe, it } from "node:test";
 import type { TestContext } from "node:test";
 
 import { RESTORE_SETTLE_MS } from "../src/core/contract/restore-contract.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { Instance } from "./instance.ts";
 import {
   CHANGED_TEXT,
@@ -18,7 +19,10 @@ import {
   startedToFiles,
 } from "./late-write-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { heldOwnershipRead } from "./ownership-read-fixtures.ts";
 import { restoreStatus } from "./restore-fixtures.ts";
+
+const CLOCK_STEP_BACK_MS = 3 * MINUTE_MS;
 
 describe("a cancelled Restore's files unit that writes late", () => {
   let zips: Awaited<ReturnType<typeof lateWriteZips>>;
@@ -63,25 +67,37 @@ describe("a cancelled Restore's files unit that writes late", () => {
     assert.equal((await target.detail(zips.itemId)).postText, CHANGED_TEXT);
   });
 
-  it("starts no write after its unit's deadline, even once the next Restore is done", async (t) => {
+  it("starts no write after the Cancel once the next Restore is done, even when the clock steps back before the Cancel and forward past the wait and the unit's read of its Restore returns after the next Restore's cleanup, and starts no file operation once a read of its Restore that began before the unit deadline ends after it", async (t) => {
     const failed = restoreAttemptFailures(t);
     const held = heldWrite(t, target, (name) => name.startsWith("items/") && inFiles(target, 1));
-
-    await cancelledWhileHeld(target, zips.first, held.reached);
-    await startedToFiles(target, zips.second);
-
+    const read = heldOwnershipRead(t, target);
     const now = Date.now.bind(Date);
+    let step = 0;
 
-    t.mock.method(Date, "now", () => now() + RESTORE_SETTLE_MS);
+    const steppedBack = async () => {
+      await held.reached;
+      read.arm();
+      held.release();
+      await read.seen;
+      step = -CLOCK_STEP_BACK_MS;
+    };
+
+    t.mock.method(Date, "now", () => now() + step);
+    await cancelledWhileHeld(target, zips.first, steppedBack());
+    await startedToFiles(target, zips.second);
+    step = RESTORE_SETTLE_MS;
+    read.watchDeadline();
     await doneAfterRetries(target);
 
-    const startedBefore = held.started.length;
+    assert.deepEqual(read.deadline(), { watch: "off", pastDeadline: [] });
 
-    held.release();
-    await held.landed;
+    const startedBefore = held.started.length;
+    const failedBefore = failed().length;
+
+    read.release();
     await until(
       "the late unit fails or starts another write",
-      () => Promise.resolve(failed().length + held.started.length - startedBefore),
+      () => Promise.resolve(failed().length - failedBefore + held.started.length - startedBefore),
       (count) => count > 0,
     );
 

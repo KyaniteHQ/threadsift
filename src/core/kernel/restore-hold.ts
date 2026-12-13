@@ -85,12 +85,16 @@ export function needsParts(run: Readonly<Condition>): boolean {
   return inStanding(run, NEEDING_PARTS);
 }
 
-export async function restoreHoldsLibrary(db: Database): Promise<boolean> {
-  const [found] = await db
+export function libraryHoldRead(db: Database) {
+  return db
     .select({ one: sql<number>`1` })
     .from(restoreRuns)
     .where(HOLDS_LIBRARY)
     .limit(1);
+}
+
+export async function restoreHoldsLibrary(db: Database): Promise<boolean> {
+  const [found] = await libraryHoldRead(db);
 
   return found !== undefined;
 }

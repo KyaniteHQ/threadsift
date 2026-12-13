@@ -49,7 +49,21 @@ export function restoreProgress(instance: Instance, id: number) {
   return row;
 }
 
-export function movedToPhase(instance: Instance, id: number, phase: "tables" | "finish"): void {
+const ArchiveSettingSchema = z.object({ archiveFill: z.boolean() });
+
+export function archiveSetting(instance: Instance) {
+  return instance.read("GET", "/api/settings/reddit", ArchiveSettingSchema);
+}
+
+export async function archiveOff(instance: Instance): Promise<void> {
+  const saved = await instance.send("PUT", "/api/settings/reddit", { archiveFill: false });
+
+  assert.equal(saved.status, 200);
+}
+
+export type MovedPhase = "tables" | "search" | "highlights" | "finish";
+
+export function movedToPhase(instance: Instance, id: number, phase: MovedPhase): void {
   instance.database.exec(
     "update restores set phase = ?, cursor = ? where id = ?",
     phase,
@@ -152,6 +166,13 @@ export function unblockItemFiles(instance: Instance): void {
   if (existsSync(heldItemFilesPath(instance))) {
     renameSync(heldItemFilesPath(instance), itemFilesPath(instance));
   }
+}
+
+export function talliedByEarlierTables(instance: Instance, id: number): void {
+  instance.database.exec(
+    "update restores set restored = json_set(restored, '$.reddit_settings', 1) where id = ?",
+    id,
+  );
 }
 
 export async function gaveUpInFiles(t: TestContext, instance: Instance, bytes: Uint8Array) {

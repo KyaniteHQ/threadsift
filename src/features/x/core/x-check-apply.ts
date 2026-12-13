@@ -11,6 +11,7 @@ import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { droppedReplies } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
+import { removedRetiredQuietly } from "./x-withdraw-files.ts";
 
 export type Applied =
   | { readonly kind: "applied"; readonly removed: number; readonly refreshed: number }
@@ -148,11 +149,13 @@ export async function appliedResults(
     await refreshedItems(ports, plan.edited, now),
   ];
 
-  return outcomes.includes("held")
-    ? { kind: "held" }
-    : {
-        kind: "applied",
-        removed: plan.removed,
-        refreshed: plan.edited.length + plan.refetched.length,
-      };
+  if (outcomes.includes("held")) return { kind: "held" };
+
+  if (plan.absent.length + plan.refetched.length > 0) await removedRetiredQuietly(ports);
+
+  return {
+    kind: "applied",
+    removed: plan.removed,
+    refreshed: plan.edited.length + plan.refetched.length,
+  };
 }

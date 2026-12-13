@@ -10,8 +10,10 @@ import { finishUnit } from "./restore-finish.ts";
 import { highlightsUnit } from "./restore-highlights.ts";
 import { tablesUnit } from "./restore-records.ts";
 import { searchUnit } from "./restore-search.ts";
+import { finishedSingletons } from "./restore-singletons.ts";
 import type { Release } from "./restore-source.ts";
 import { undoUnit } from "./restore-undo.ts";
+import type { UnitFence } from "./restore-unit.ts";
 
 const RunningPhaseSchema = z.enum(RUNNING_RESTORE_PHASES);
 
@@ -30,7 +32,7 @@ export function phaseUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
   source: Readonly<ZipSource>,
-  deadline: number,
+  fence: UnitFence,
 ): Promise<JobOutcome> {
   const phase = RunningPhaseSchema.parse(run.phase);
 
@@ -41,16 +43,18 @@ export function phaseUnit(
       return afterRelease(ports, run, source, (release) => tablesUnit(ports, run, source, release));
     case "files":
       return afterRelease(ports, run, source, (release) =>
-        filesUnit(ports, run, source, release, deadline),
+        filesUnit(ports, run, source, release, fence),
       );
     case "search":
-      return searchUnit(ports, run);
+      return afterRelease(ports, run, source, () => searchUnit(ports, run));
     case "highlights":
-      return highlightsUnit(ports, run);
+      return afterRelease(ports, run, source, () => highlightsUnit(ports, run));
     case "finish":
-      return afterRelease(ports, run, source, (release) => finishUnit(ports, run, release));
+      return afterRelease(ports, run, source, async (release) =>
+        finishUnit(ports, run, release, await finishedSingletons(ports.db, run, source, release)),
+      );
     case "undoing":
-      return undoUnit(ports, run);
+      return undoUnit(ports, run, fence);
     default:
       return phase satisfies never;
   }

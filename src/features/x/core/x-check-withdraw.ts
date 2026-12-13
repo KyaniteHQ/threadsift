@@ -21,7 +21,7 @@ import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
-import { deletedFilesQuietly } from "./x-withdraw-files.ts";
+import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 
@@ -103,15 +103,17 @@ export async function withdrawnPost(
     ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
   ] as const;
-  const results = await heldBatch(db, writes);
+  const held = await heldBatch(db, [...itemFileReads(db, itemId), ...writes] as const);
 
-  if (results === null) return "held";
+  if (held === null) return "held";
+
+  const [texts, images, ...results] = held;
 
   await enqueueRows(ports, [
     ...departedJobRows(results, departure),
     ...openedRows(results, writes.length - 1, refetch.length === 0 ? 0 : 1),
   ]);
-  await deletedFilesQuietly(ports, itemId);
+  await deletedFilesQuietly(ports, itemId, keysRead(texts, images));
 
   return "withdrawn";
 }

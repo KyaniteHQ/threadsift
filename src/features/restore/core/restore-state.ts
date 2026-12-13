@@ -173,7 +173,7 @@ async function failedStatus(
   };
 }
 
-export async function fileWait(db: Database, id: number) {
+export async function olderFilesAt(db: Database, id: number): Promise<number | null> {
   const [older] = await db
     .select({ at: sql<number | null>`max(${restoreRuns.updatedAt})` })
     .from(restoreRuns)
@@ -181,11 +181,19 @@ export async function fileWait(db: Database, id: number) {
       and(lt(restoreRuns.id, id), notInArray(restoreRuns.phase, ["upload", "check", "tables"])),
     );
 
-  if (older === undefined || older.at === null) return null;
+  return older?.at ?? null;
+}
+
+export function waitAfter(olderAt: number | null) {
+  if (olderAt === null) return null;
 
   const now = Date.now();
-  const until = Math.min(older.at, now) + RESTORE_SETTLE_MS;
+  const until = Math.min(olderAt, now) + RESTORE_SETTLE_MS;
   return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
+}
+
+export async function fileWait(db: Database, id: number) {
+  return waitAfter(await olderFilesAt(db, id));
 }
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {

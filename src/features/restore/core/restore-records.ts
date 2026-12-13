@@ -20,7 +20,7 @@ import { rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
 import type { Lines } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
-import { insertRows, knownTable, parkPages, rowRuns } from "./restore-rows.ts";
+import { checkedOneRow, insertRows, knownTable, parkPages, rowRuns } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
@@ -36,7 +36,7 @@ interface RecordFile {
   readonly entry: ZipEntry;
 }
 
-function recordFiles({ directory, manifest }: Readonly<Release>): ReadonlyArray<RecordFile> {
+export function recordFiles({ directory, manifest }: Readonly<Release>): ReadonlyArray<RecordFile> {
   const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
 
   return RESTORE_ORDER.flatMap((table) => {
@@ -133,7 +133,8 @@ export async function tablesUnit(
     offset: at.offset + consumedBytes(window, size),
     line: at.line + size,
   };
-  const writes = runs.flatMap((part) => {
+  const written = spec.singleton === "reset" ? checkedOneRow(runs) : runs;
+  const writes = written.flatMap((part) => {
     const inserted = sql`changes()`;
     const counts: Array<[string, SQL]> = [[spec.name, inserted]];
     if (part.missingTopic) counts.push([missingTopicTally(spec.name), inserted]);

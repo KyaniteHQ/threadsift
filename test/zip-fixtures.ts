@@ -15,6 +15,7 @@ import {
   packFiles,
 } from "../src/features/export/core/zip.ts";
 import type { ZipFile } from "../src/features/export/core/zip.ts";
+import type { Instance } from "./instance.ts";
 
 export const TEXT = new TextEncoder();
 
@@ -193,6 +194,37 @@ export function withRecordLines(
       },
     },
   }));
+}
+
+export function withCopiedLines(entries: Entries, table: string, from: string, to: string) {
+  return withRecordLines(entries, table, (lines) => [
+    ...lines,
+    ...lines.map((line) => {
+      assert.ok(line.includes(from), line);
+
+      return line.replace(from, to);
+    }),
+  ]);
+}
+
+export function aheadZip(own: Instance, exported: Entries, id: number, articleId: number) {
+  const aheadOf = (itemId: number) =>
+    own.database.count("select generation + 1 as n from items where id = ?", itemId);
+  const ahead = aheadOf(id);
+  const articleAhead = aheadOf(articleId);
+  const raised = (lines: ReadonlyArray<string>) =>
+    lines.map((line) => {
+      const row = z.looseObject({ item_id: z.number() }).parse(JSON.parse(line));
+      return [id, articleId].includes(row.item_id)
+        ? JSON.stringify({ ...row, generation: aheadOf(row.item_id) })
+        : line;
+    });
+  const zipped = ["threads", "thread_comments", "digests"].reduce<Entries>(
+    (changed, table) => withRecordLines(changed, table, raised),
+    exported,
+  );
+
+  return { ahead, articleAhead, zipped };
 }
 
 export function assertSameBytes(actual: Uint8Array, expected: Uint8Array, what: string): void {

@@ -1,7 +1,9 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
+import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { openingUnowned } from "../../../core/kernel/job-rows.ts";
@@ -10,6 +12,54 @@ import type { Ending } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { restoreById } from "./restore-state.ts";
+
+const FENCE_MS = 2000;
+
+export type UnitFence = (step: string) => Promise<void>;
+
+function refused(reason: string, step: string): Error {
+  return new Error(`${reason} before ${step}`);
+}
+
+export function unitFence(
+  db: Database,
+  run: Readonly<RestoreRow>,
+  deadline: Readonly<ElapsedDeadline>,
+): UnitFence {
+  let seenAt = deadline.startedAt;
+
+  return async (step) => {
+    if (deadline.passed()) throw refused("The unit reached its deadline", step);
+
+    const sentAt = performance.now();
+    const since = sentAt - seenAt;
+
+    if (since < 0) throw refused("The elapsed clock went back", step);
+
+    if (since < FENCE_MS) return;
+
+    const current = await restoreById(db, run.id);
+    const took = performance.now() - sentAt;
+
+    if (took < 0 || took >= FENCE_MS) throw refused("The read of the Restore came too late", step);
+
+    if (
+      current?.state !== "running" ||
+      current.phase !== run.phase ||
+      current.cursor !== run.cursor
+    ) {
+      throw refused("The Restore moved on", step);
+    }
+
+    if (deadline.passed()) throw refused("The unit reached its deadline", step);
+
+    seenAt = sentAt;
+  };
+}
+
+export function afterOlderUnits(olderAt: number | null): Promise<void> {
+  return olderAt === null ? Promise.resolve() : pause(FENCE_MS);
+}
 
 export function tallied(
   column: "restored" | "dropped",

@@ -14,31 +14,30 @@ import {
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider, until } from "./library-fixtures.ts";
+import { itemsListed, openDigestJobs, saveProvider, until } from "./library-fixtures.ts";
 import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
-import { folderMirror, restoreLibrary, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
+  archiveSetting,
+  failedAfterRetries,
+  folderMirror,
+  restoreLibrary,
+  restoreProgress,
+  restoredDone,
+  startedRestore,
+} from "./restore-fixtures.ts";
+import {
+  aheadZip,
   entriesOf,
   itemNotesOf,
   manifestOf,
   nameEndingWith,
   rootOf,
+  withCopiedLines,
   withRecordLines,
   withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
-
-const ListedSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.number(),
-      summary: z.unknown(),
-      tags: z.unknown(),
-      commentCount: z.unknown(),
-    }),
-  ),
-});
 
 describe("a Restore counts the rows and the files it leaves out, and anchors Highlights again in the restored text", () => {
   let source: Instance;
@@ -50,6 +49,10 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, { inlineText: 3, fileText: 1 });
+    assert.equal(
+      (await source.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
+      200,
+    );
     entries = await entriesOf(await exportedZip(source));
   });
 
@@ -57,10 +60,16 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
   afterEach(() => target.close());
 
-  const restored = async (changed: Entries) => {
-    target = await Instance.start();
+  const started = async (changed: Entries, prepare?: (into: Instance) => Promise<void>) => {
+    target = await Instance.start({ secretKey: SECRET_KEY });
     await target.setUp();
-    await startedRestore(target, zipOf(changed));
+    await prepare?.(target);
+
+    return startedRestore(target, zipOf(changed));
+  };
+
+  const restored = async (changed: Entries, prepare?: (into: Instance) => Promise<void>) => {
+    await started(changed, prepare);
 
     return restoredDone(target);
   };
@@ -70,11 +79,26 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
   ) => withRecordLines(entries, table, change);
 
-  it("leaves out a row that repeats the key of an earlier row and counts it in dropped", async () => {
-    const done = await restored(withLines("topics", (lines) => [...lines, ...lines.slice(0, 1)]));
+  it("leaves out a row that repeats the key of an earlier row and counts it in dropped, keeps the first Reddit setting record, and gives up on one with a key other than 1", async () => {
+    const repeated = withCopiedLines(
+      withLines("topics", (lines) => [...lines, ...lines.slice(0, 1)]),
+      "reddit_settings",
+      '"archive_fill":0',
+      '"archive_fill":1',
+    );
+    const done = await restored(repeated);
 
     assert.equal(done.dropped["topics"], 1);
     assert.equal(done.restored["topics"], manifestOf(entries).tables["topics"]?.rows);
+    assert.deepEqual([done.restored["reddit_settings"], done.dropped["reddit_settings"]], [1, 1]);
+    assert.deepEqual(await archiveSetting(target), { archiveFill: false });
+
+    await target.close();
+    const id = await started(withCopiedLines(entries, "reddit_settings", '"id":1', '"id":2'));
+    const failed = await failedAfterRetries(target);
+
+    assert.equal(failed.state === "failed" && failed.failure, "gave-up");
+    assert.equal(restoreProgress(target, id).phase, "tables");
   });
 
   it("counts kept Items and Log entries without their Topic and drops a duplicate Log entry and an orphan Note", async () => {
@@ -159,31 +183,11 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     await own.setUp();
 
     const { id, articleId } = await libraryAhead(own);
-    const url = redditAddressOf("q7");
     const articleUrl = "https://ahead.invalid/article";
-    const aheadOf = (itemId: number) =>
-      own.database.count("select generation + 1 as n from items where id = ?", itemId);
-    const ahead = aheadOf(id);
-    const articleAhead = aheadOf(articleId);
-
-    const raised = (lines: ReadonlyArray<string>) =>
-      lines.map((line) => {
-        const row = z.looseObject({ item_id: z.number() }).parse(JSON.parse(line));
-        return [id, articleId].includes(row.item_id)
-          ? JSON.stringify({ ...row, generation: aheadOf(row.item_id) })
-          : line;
-      });
     const exported = await entriesOf(await exportedZip(own));
-    const zipped = ["threads", "thread_comments", "digests"].reduce<Entries>(
-      (changed, table) => withRecordLines(changed, table, raised),
-      exported,
-    );
+    const { ahead, articleAhead, zipped } = aheadZip(own, exported, id, articleId);
 
-    target = await Instance.start({ secretKey: SECRET_KEY });
-    await target.setUp();
-    await saveProvider(target);
-    await startedRestore(target, zipOf(zipped));
-    const done = await restoredDone(target);
+    const done = await restored(zipped, saveProvider);
 
     assert.equal(done.restored["items"], 2);
     assert.equal(done.restored["threads"], 1);
@@ -208,8 +212,6 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       { id: "c2", generation: ahead, kept: 0 },
     ]);
 
-    const openDigests = () =>
-      target.database.rowCount("jobs", "item_id = ? and kind = 'digest' and state <> 'done'", id);
     const reader = await target.detail(id);
 
     assert.equal(reader.digest, null);
@@ -221,7 +223,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     const [listed, ...searched] = await Promise.all(
       ["", "?q=zircon", "?q=tourmaline", "?q=garnet", "?q=beryl"].map((query) =>
-        target.read("GET", `/api/items${query}`, ListedSchema),
+        itemsListed(target, query),
       ),
     );
 
@@ -238,7 +240,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       itemNotesOf(exported),
     );
     assert.ok(done.queuedDigests >= 1, JSON.stringify(done));
-    assert.equal(openDigests(), 1);
+    assert.equal(openDigestJobs(target, id), 1);
 
     using mirror = await folderMirror(target);
     await mirror.topicPagesListing("The spinel reason.", true);
@@ -255,7 +257,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     assert.equal(target.database.rowCount("items", "generation + 1 = ?", articleAhead), 2);
 
     const pasted = await target.send("POST", "/api/items", {
-      url,
+      url: redditAddressOf("q7"),
       content: aheadThread("The second text.", `${FACT} Second, edited.`, "The beryl thread"),
     });
 
@@ -281,7 +283,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       ],
     );
     assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
-    assert.equal(openDigests(), 1);
+    assert.equal(openDigestJobs(target, id), 1);
     assert.ok(
       (await mirror.topicPagesListing("The spinel reason.", false)).includes("The beryl thread"),
     );
@@ -291,7 +293,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     await again.setUp();
     await restoreLibrary({ from: target, into: again });
 
-    assert.deepEqual((await again.read("GET", "/api/items?q=tourmaline", ListedSchema)).items, []);
+    assert.deepEqual((await itemsListed(again, "?q=tourmaline")).items, []);
     assert.deepEqual(stored("select item_id from item_tags"), [{ item_id: articleId }]);
   });
 });

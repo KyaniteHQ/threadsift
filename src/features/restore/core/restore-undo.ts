@@ -1,11 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { FILE_LIST_LIMIT, ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
-import {
-  CountsSchema,
-  RESTORE_UNIT_LINES,
-  UndoCursorSchema,
-} from "../../../core/contract/restore-contract.ts";
+import { RESTORE_UNIT_LINES, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { wroteNothing } from "../../../core/kernel/restore-hold.ts";
@@ -13,6 +9,7 @@ import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";
+import type { UnitFence } from "./restore-unit.ts";
 
 type Undone = Readonly<Pick<TableSpec, "table">>;
 
@@ -20,22 +17,14 @@ const DEPENDENTS: ReadonlyArray<Undone> = RESTORE_ORDER.flatMap((name) =>
   (tableSpec(name)?.rebuiltInto ?? []).map((table) => ({ table })),
 );
 
-const UNDO_TABLES: ReadonlyArray<TableSpec> = RESTORE_ORDER.toReversed().flatMap((name) => {
-  const spec = tableSpec(name);
+const UNDO_TABLES: ReadonlyArray<Undone> = [
+  ...DEPENDENTS,
+  ...RESTORE_ORDER.toReversed().flatMap((name) => {
+    const spec = tableSpec(name);
 
-  return spec === undefined || spec.singleton === "keep" ? [] : [spec];
-});
-
-function undoTables(run: Readonly<RestoreRow>): ReadonlyArray<Undone> {
-  const restored = CountsSchema.parse(JSON.parse(run.restored));
-
-  return [
-    ...DEPENDENTS,
-    ...UNDO_TABLES.filter(
-      ({ name, singleton }) => singleton !== "reset" || (restored[name] ?? 0) > 0,
-    ),
-  ];
-}
+    return spec === undefined || spec.singleton !== null ? [] : [spec];
+  }),
+];
 
 function cancelledUnit(db: Database, run: Readonly<RestoreRow>): JobOutcome {
   const now = Date.now();
@@ -59,12 +48,13 @@ async function nextTable(db: Database, remaining: ReadonlyArray<Undone>): Promis
 export async function undoUnit(
   { db, files }: Pick<JobPorts, "db" | "files">,
   run: Readonly<RestoreRow>,
+  fence: UnitFence,
 ): Promise<JobOutcome> {
   if (wroteNothing(run)) return cancelledUnit(db, run);
 
   const units = UndoCursorSchema.parse(JSON.parse(run.cursor)).units + 1;
   const stepped = steppedUnit(db, run, { cursor: JSON.stringify({ units }) });
-  const table = await nextTable(db, undoTables(run));
+  const table = await nextTable(db, UNDO_TABLES);
 
   if (table !== null) {
     return {
@@ -81,6 +71,7 @@ export async function undoUnit(
   const { keys: stored } = await files.list(ITEM_FILES_ROOT, null, FILE_LIST_LIMIT);
 
   if (stored.length > 0) {
+    await fence("a file delete");
     await files.delete(stored);
 
     return stepped;
