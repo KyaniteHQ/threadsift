@@ -10,7 +10,7 @@ import {
 import { reportFailure, withCleanup } from "../src/core/kernel/failure-log.ts";
 import { runOnDatabase } from "./saved-item.ts";
 
-const RESTORE_MS = 120_000;
+export const RESTORE_MS = 120_000;
 
 const RESTORE_START_ANSWER_MS = 30_000;
 

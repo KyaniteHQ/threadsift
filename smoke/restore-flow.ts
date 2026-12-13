@@ -16,7 +16,7 @@ import {
 } from "../web/src/reader-text.ts";
 import { RESTORE_TEXT } from "../web/src/restore-text.ts";
 import { libraryHeader } from "./library-header.ts";
-import { withRestoreTab } from "./restore-run.ts";
+import { RESTORE_MS, withRestoreTab } from "./restore-run.ts";
 import { itemDetail, itemStatus, removedItem, savedItem } from "./saved-item.ts";
 import { shownText } from "./screen-checks.ts";
 
@@ -25,8 +25,6 @@ const EXPORTED_NOTE = "Kept in the export.";
 const RESTORING_TAB_NOTE = "Saved from the tab that ran the restore, without a reload.";
 
 const TYPED_NOTE = "Typed in a tab that read the library before the restore.";
-
-const RESTORE_MS = 120_000;
 
 async function exportedZip(page: Page): Promise<Buffer> {
   const headers = { origin: new URL(page.url()).origin };
