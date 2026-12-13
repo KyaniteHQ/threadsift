@@ -135,6 +135,7 @@ An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the me
 
 - A saved-order cursor stays valid between reads because an Item id is never reused, `saved_at` is written once at insert, and a Restore keeps both. A change to either rule breaks every open cursor.
 - A `posted-newest` cursor holds `posted_at`, which a refresh settles again and the X check can clear. An Item whose posted date changes between two page reads can come on two pages or on none. `joined` in `web/src/list-reads.ts` drops the earlier row of an Item that a later page repeats, and a reload reads again up to the loaded edge in the active order, so an Item a page skipped shows after the next read.
+- A reload reads every loaded page again, one read per page, so its cost grows with how far the owner scrolled. [Decisions and evidence](decisions-and-evidence.md#reloading-the-library-list) gives the measurement and the two cheaper reloads it was chosen over.
 - A next page that answers after the Reader saved a new Reading progress for one of its rows keeps the saved value, as a reload does. A value that went from 20 to 80 and back to 20 during the read looks unchanged, so the row takes the answer's value.
 - The counts run only in a read with no cursor, because each one scans the whole `items` table.
 

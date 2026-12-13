@@ -386,6 +386,15 @@ On Node, a library of 4,000 Items held 88,000 indexed parts, with 1,000 words of
 
 In a separate in-memory SQLite comparison on the same generated vocabulary, evaluating the 26 prefixes once took 7,493 ms. Matching whole tokens took 1 ms. The generated words were all at least three letters long, so no Item matched. Ignoring the one-letter terms took less than 1 ms and returned every Item. Whole-token matching keeps standalone letters searchable. These timings describe the local Node and SQLite runs. Deployed Worker cost remains unmeasured.
 
+## Reloading the library list
+
+A reload of the library list reads every loaded page again from the first, one read after another, so its cost grows with how far the owner scrolled. On 2026-12-13 a Playwright run in Chromium on the Node target loaded 200 rows, 4 pages of `PAGE_SIZE`, and counted the list requests of one reload: the first page and 3 cursor pages, 4 reads in all. In the default order with no search, each of those reads is one D1 call.
+
+The owner keeps this reload because it leaves every loaded row current, in its place in the active order, with no gap. Two cheaper reloads were weighed:
+
+- A bounded refresh reads the first page again and keeps the deeper rows as they are. A build of it left rows that changed elsewhere stale, out of order or missing. A row that another browser deleted, edited out of the search or moved out of the filters stayed below the first page. A status answer that changed a kept row's posted date put the rows out of order. More than one page of new Items between two reloads left a range of rows that scrolling could not reach. It was rejected.
+- A list API that answers the first N rows in one read would make a reload one request. The list contract would need a new parameter and a cap on the database work of one read. It was not taken.
+
 ## Export entry count on Node 26.13.1
 
 On Node 26.13.1 a `while` loop that counts the entries of an Item that fit in an Export slice returned a wrong `next` after the process had run it for many Items, so the Export ended `ready` without the post text file ([Export, backup and restore](export-backup-and-restore.md), Item notes, images and post text). The core tests of two files in one process (`node --test --test-isolation=none test/export-lifecycle.test.ts test/export-slices.test.ts`) showed it on every run. It did not appear with `--no-maglev` or `--no-maglev-loop-peeling`, and it still appeared with `--no-turbofan`, `--no-opt`, `--no-maglev-inlining`, `--no-maglev-truncation` and `--no-maglev-cons-string-elision`. Logging inside the loop hid it.
