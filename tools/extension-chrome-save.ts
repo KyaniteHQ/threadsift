@@ -160,7 +160,7 @@ async function saveAndSpendBudget(
     }),
   ]);
 
-  process.stdout.write("Both Saves reached the Instance before either was answered\n");
+  process.stdout.write("Both Save requests reached the forwarder before either was forwarded\n");
   await target.expectOneItem(saved);
   await saveFrom(browser, target, {
     path: "/second",

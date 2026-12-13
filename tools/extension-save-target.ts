@@ -111,7 +111,7 @@ function pairingForwarder(instanceBase: string) {
     const timer = setTimeout(() => {
       paired.reject(
         new SaveTargetFailed(
-          `${String(held.length)} Save request reached the Instance within ${String(HOLD_MS)} ms, not 2 at once`,
+          `${String(held.length)} Save request reached the forwarder within ${String(HOLD_MS)} ms, not 2 at once`,
         ),
       );
     }, HOLD_MS);
