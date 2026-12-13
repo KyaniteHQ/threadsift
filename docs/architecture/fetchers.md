@@ -81,7 +81,7 @@ A deleted, protected or suspended post answers 200 with an error entry and no `d
 
 The rules are exact, with no similarity and no length guess.
 
-- The oEmbed requests go in slices of at most 40. The 40 was chosen under the Workers Free plan's 50 subrequests per invocation. The Cloudflare target needs Workers Paid, which allows 10,000 ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), so the 40 is not forced, and no other value was measured.
+- The oEmbed requests go in slices of at most 40. The 40 was chosen under the Workers Free plan's 50 subrequests per invocation. The Cloudflare target needs Workers Paid, which allows 10,000 by default ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), and `limits.subrequests` in the Wrangler configuration raises it, so the 40 is not forced, and no other value was measured.
 - A 403 means X does not show the post only when its JSON error exactly matches the recorded protected-post response ("Sorry, you are not authorized to see this status."). Any other 403 counts as X unavailable.
 - X drops the line break before a mention anchor that follows text with no white space, so that anchor reads as a separator.
 - A cut post is text that ends in U+2026, optionally followed by links, with a weighted length of at least 250 before the mark (`MIN_CUT_HEAD`, from recorded cuts). The weights are those of [twitter-text v3](https://github.com/twitter/twitter-text/blob/30e2430d90cff3b46393ea54caf511441983c260/config/v3.json): most Korean, Japanese and Chinese code points count 2, each link 23, each emoji sequence 2. The emoji sets come from the runtime's Unicode data, so Node and workerd may differ on the newest emoji.
