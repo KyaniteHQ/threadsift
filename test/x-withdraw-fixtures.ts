@@ -142,7 +142,7 @@ export async function heldWithdrawal<Answer>(
   t: TestContext,
   instance: Instance,
   itemId: number,
-  withdraw: () => Promise<Answer>,
+  { during, withdraw }: { during: "batch" | "delete"; withdraw: () => Promise<Answer> },
 ) {
   const { db, files } = instance.core;
   const keys = filesOf(instance, itemId);
@@ -158,23 +158,34 @@ export async function heldWithdrawal<Answer>(
   keys.nameText(keys.text);
 
   const batch = db.batch.bind(db);
+  const remove = files.delete.bind(files);
   const held = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
     const results = await batch(...args);
 
-    if (withdrawalCommitted(instance, itemId)) instance.database.exec(HOLD_LIBRARY);
+    if (during === "batch" && withdrawalCommitted(instance, itemId)) {
+      instance.database.exec(HOLD_LIBRARY);
+    }
 
     return results;
+  });
+  const deleting = t.mock.method(files, "delete", async (...args: Parameters<typeof remove>) => {
+    const pending = remove(...args);
+
+    if (during === "delete" && args[0].includes(keys.text)) instance.database.exec(HOLD_LIBRARY);
+
+    await pending;
   });
   const answer = await withdraw();
 
   held.mock.restore();
+  deleting.mock.restore();
 
-  return {
-    answer,
-    stored: [keys.text, exported],
-    kept: [
-      ...(await files.list(`items/${String(itemId)}/`, null, 10)).keys,
-      ...(await files.list(exports, null, 10)).keys,
-    ],
-  };
+  const kept = [
+    ...(await files.list(`items/${String(itemId)}/`, null, 10)).keys,
+    ...(await files.list(exports, null, 10)).keys,
+  ];
+
+  instance.database.exec("delete from restores where id = 1");
+
+  return { answer, text: keys.text, exported, kept };
 }

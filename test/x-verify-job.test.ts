@@ -25,6 +25,7 @@ const REFUSED = "1000000000000000003";
 const KEPT = "1000000000000000004";
 const PASTED = "1000000000000000005";
 const HELD = "1000000000000000006";
+const HELD_LATER = "1000000000000000007";
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -36,7 +37,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -98,12 +99,21 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(revision(), previousRevision + 2);
     assert.equal((await verified.detail(itemId)).xNote, "x-post-absent");
 
-    const held = await heldWithdrawal(t, verified, insertedXItem(verified, HELD), () =>
-      withdraw(HELD),
-    );
+    const held = await heldWithdrawal(t, verified, insertedXItem(verified, HELD), {
+      during: "batch",
+      withdraw: () => withdraw(HELD),
+    });
 
     assert.deepEqual(held.answer, { kind: "applied", removed: 1, refreshed: 0 });
-    assert.deepEqual(held.kept, held.stored);
+    assert.deepEqual(held.kept, [held.text, held.exported]);
+
+    const heldLater = await heldWithdrawal(t, verified, insertedXItem(verified, HELD_LATER), {
+      during: "delete",
+      withdraw: () => withdraw(HELD_LATER),
+    });
+
+    assert.deepEqual(heldLater.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(heldLater.kept, [heldLater.exported]);
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {

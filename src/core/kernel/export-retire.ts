@@ -18,14 +18,16 @@ export function retiredExports(db: Database, now: number): ReadonlyArray<BatchIt
   ];
 }
 
-export async function removedRetiredObjects({
-  db,
-  files,
-}: Readonly<Pick<JobPorts, "db" | "files">>): Promise<void> {
+export async function removedRetiredObjects(
+  { db, files }: Readonly<Pick<JobPorts, "db" | "files">>,
+  beforeDelete?: () => Promise<void>,
+): Promise<void> {
   const retired = await db
     .select({ id: exportRuns.id })
     .from(exportRuns)
     .where(and(eq(exportRuns.state, "failed"), eq(exportRuns.failure, "x-post-removed")));
 
-  await Promise.all(retired.map(({ id }) => removeUnder(files, exportFilesPrefix(id))));
+  await Promise.all(
+    retired.map(({ id }) => removeUnder(files, exportFilesPrefix(id), beforeDelete)),
+  );
 }

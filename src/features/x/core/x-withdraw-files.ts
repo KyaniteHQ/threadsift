@@ -11,6 +11,12 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 
 export type FilePorts = Pick<Ports, "db" | "files">;
 
+class LibraryHeld extends Error {}
+
+async function libraryOpen(db: Database): Promise<void> {
+  if (await restoreHoldsLibrary(db)) throw new LibraryHeld("A Restore holds the library");
+}
+
 async function namedKeys(
   db: Database,
   text: SQL | undefined,
@@ -57,7 +63,7 @@ export async function deletedFilesQuietly(
   const { db, files } = ports;
 
   try {
-    if (await restoreHoldsLibrary(db)) return;
+    await libraryOpen(db);
 
     if (keys.length > 0) {
       const named = new Set(
@@ -68,8 +74,9 @@ export async function deletedFilesQuietly(
       if (doomed.length > 0) await files.delete(doomed);
     }
 
-    await removedRetiredObjects(ports);
+    await libraryOpen(db);
+    await removedRetiredObjects(ports, () => libraryOpen(db));
   } catch (error) {
-    logFailure("item-files-not-deleted", { itemId }, error);
+    if (!(error instanceof LibraryHeld)) logFailure("item-files-not-deleted", { itemId }, error);
   }
 }
