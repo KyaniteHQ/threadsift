@@ -1,6 +1,6 @@
 import { partsOf } from "../../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
-import { createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
+import { createRestore, sendPart, startRestore } from "./restore-api.ts";
 import type { Refused } from "./restore-api.ts";
 import { matchesFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
@@ -59,16 +59,17 @@ async function prepare(
   database: string,
   file: Chosen,
   view: RestoreStatus | null,
+  refresh: UploadSteps["refresh"],
 ): Promise<Prepared> {
   if (view?.state === "uploading") return resumed(database, file, view);
 
   const created = await createRestore(file.size, partsOf(file.size));
 
   if (created.kind === "refused") {
-    const current = created.code === "restore-open" ? await fetchRestoreStatus() : null;
+    const current = created.code === "restore-open" ? await refresh() : null;
 
-    return current?.state === "uploading"
-      ? resumed(database, file, current)
+    return current?.kind === "read" && current.view.state === "uploading"
+      ? resumed(database, file, current.view)
       : { kind: "stop", outcome: failure(refusalLabel(created.code)) };
   }
 
@@ -139,7 +140,7 @@ export async function uploadZip(
   view: RestoreStatus | null,
   steps: UploadSteps,
 ): Promise<Outcome | null> {
-  const prepared = await prepare(database, file, view);
+  const prepared = await prepare(database, file, view, steps.refresh);
 
   if (prepared.kind === "stop") return prepared.outcome;
 
