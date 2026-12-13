@@ -14,11 +14,7 @@ const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINT
 
 const ENTERED = "threadsift.database";
 
-const SIGNED_OUT = "threadsift.signed-out";
-
 const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt: z.number() });
-
-const SessionDraftSchema = z.object({ signedOut: z.string().nullable(), text: z.string() });
 
 const WHOLE_ID = /^\d+$/u;
 
@@ -37,15 +33,25 @@ function databaseOfKey(key: string): string | null | undefined {
   return database ?? null;
 }
 
-function removeKeysWhere(storage: Readonly<Storage>, removes: (key: string) => boolean): void {
-  for (const key of Object.keys(storage)) {
-    if (removes(key)) storage.removeItem(key);
-  }
+type StorageOf = () => Storage;
+
+const local: StorageOf = () => localStorage;
+
+const tab: StorageOf = () => sessionStorage;
+
+function removeKeysWhere(storageOf: StorageOf, removes: (key: string) => boolean): void {
+  changeStorage(() => {
+    const storage = storageOf();
+
+    for (const key of Object.keys(storage)) {
+      if (removes(key)) storage.removeItem(key);
+    }
+  });
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  removeKeysWhere(localStorage, removes);
-  removeKeysWhere(sessionStorage, removes);
+  removeKeysWhere(local, removes);
+  removeKeysWhere(tab, removes);
 }
 
 function enteredBefore(): z.infer<typeof EnteredSchema> | null {
@@ -78,8 +84,17 @@ export function enterDatabase(database: string, askedAt: number): void {
 export function forgetLibraryEntries(): void {
   changeStorage(() => {
     localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
-    localStorage.setItem(SIGNED_OUT, crypto.getRandomValues(new Uint32Array(2)).join("-"));
-    removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
+  });
+  removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
+}
+
+export function forgetTabDraftsOfOtherLibraries(): void {
+  const entered = enteredBefore()?.database ?? null;
+
+  removeKeysWhere(tab, (key) => {
+    const owner = databaseOfKey(key);
+
+    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered;
   });
 }
 
@@ -87,18 +102,22 @@ function keyOf(prefix: StoragePrefix, database: string, id: number): string {
   return `${prefix}${database}.${String(id)}`;
 }
 
-function store(storage: Readonly<Storage>, database: string, key: string, text: string): boolean {
+function isEntered(database: string): boolean {
+  return enteredBefore()?.database === database;
+}
+
+function store(storageOf: StorageOf, database: string, key: string, text: string): boolean {
   return (
-    enteredBefore()?.database === database &&
+    isEntered(database) &&
     changeStorage(() => {
-      storage.setItem(key, text);
+      storageOf().setItem(key, text);
     })
   );
 }
 
-function unstore(storage: Readonly<Storage>, key: string): boolean {
+function unstore(storageOf: StorageOf, key: string): boolean {
   return changeStorage(() => {
-    storage.removeItem(key);
+    storageOf().removeItem(key);
   });
 }
 
@@ -111,39 +130,25 @@ export function readEntry(prefix: StoragePrefix, database: string, id: number): 
 }
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
-  return store(localStorage, database, keyOf(prefix, database, id), text);
+  return store(local, database, keyOf(prefix, database, id), text);
 }
 
 export function removeEntry(prefix: StoragePrefix, database: string, id: number): boolean {
-  return unstore(localStorage, keyOf(prefix, database, id));
-}
-
-function signedOutMark(): string | null {
-  try {
-    return localStorage.getItem(SIGNED_OUT);
-  } catch {
-    return null;
-  }
+  return unstore(local, keyOf(prefix, database, id));
 }
 
 export function readTabDraft(database: string, id: number): string | null {
   try {
-    const kept = SessionDraftSchema.parse(
-      JSON.parse(sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) ?? "null"),
-    );
-
-    return kept.signedOut === signedOutMark() ? kept.text : null;
+    return isEntered(database) ? sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;
   } catch {
     return null;
   }
 }
 
 export function writeTabDraft(database: string, id: number, text: string): boolean {
-  const kept = JSON.stringify({ signedOut: signedOutMark(), text });
-
-  return store(sessionStorage, database, keyOf(NOTE_DRAFTS, database, id), kept);
+  return store(tab, database, keyOf(NOTE_DRAFTS, database, id), text);
 }
 
 export function removeTabDraft(database: string, id: number): boolean {
-  return unstore(sessionStorage, keyOf(NOTE_DRAFTS, database, id));
+  return isEntered(database) && unstore(tab, keyOf(NOTE_DRAFTS, database, id));
 }
