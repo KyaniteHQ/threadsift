@@ -106,8 +106,8 @@ function synchronize(
 }
 
 export function useInstanceLook(database: string | null, adopt: (values: LookValues) => void) {
-  const [loaded, setLoaded] = useState(false);
-  if (loaded && database === null) setLoaded(false);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  if (loaded !== null && loaded !== database) setLoaded(null);
   const save = useRef<((values: LookValues) => void) | null>(null);
   const synced = useRef<string | null>(null);
   const [memory] = useState(() => new Map<string, LookValues>());
@@ -125,7 +125,7 @@ export function useInstanceLook(database: string | null, adopt: (values: LookVal
         : synchronize(database, memory, adopt, {
             signal: controller.signal,
             ready: () => {
-              setLoaded(true);
+              setLoaded(database);
             },
           });
     return () => {
@@ -137,5 +137,5 @@ export function useInstanceLook(database: string | null, adopt: (values: LookVal
   const pick = useCallback((values: LookValues) => {
     if (Object.keys(values).length > 0) save.current?.(values);
   }, []);
-  return { save: pick, ready: database === null || loaded };
+  return { save: pick, ready: database === null || loaded === database };
 }
