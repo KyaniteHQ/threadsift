@@ -29,6 +29,7 @@ import {
   TEXT,
   entryOf,
   linesOf,
+  manifestOf,
   rootOf,
   withEntry,
   withManifest,
@@ -143,21 +144,37 @@ export function replacedZips(entries: Entries, library: SavedLibrary) {
     { id: highlightedId, attempt: 2, newTask, change: ownerless },
     { id: longId, attempt: 2, files: [[postTextKey(longId), WINNING_TEXT]] },
   ];
-  const small = withAbandoned(
+  const untagged = withAgainLines(
     withOpenWork(withReplaced(entries, replacements), highlightedId),
-    longId,
+    [2, "item_tags"],
+    (rows) => rows.filter((row) => row["item_id"] !== longId),
   );
+  const published = withAbandoned(untagged, longId);
   const big = withOpenWork(
     withReplaced(kept, [...replacements, ...KEPT_IDS.map((id) => ({ id, attempt: 1 }))]),
     highlightedId,
   );
-  const [winning = ""] = linesOf(entryOf(small, `${rootOf(small)}${againPath(2, "ai_tasks")}`));
+  const [winning = ""] = linesOf(
+    entryOf(published, `${rootOf(published)}${againPath(2, "ai_tasks")}`),
+  );
+  const small = withRecordLines(published, "ai_tasks", (lines) => [...lines, winning]);
+  const removedLinks = rowsOf(entries, "item_tags").filter((row) => row["item_id"] === longId);
+  const { tables } = manifestOf(published);
+  const rowsIn = (table: string) => tables[table]?.rows ?? 0;
+
+  assert.ok(removedLinks.length > 0, "the long-text Item carries a Tag");
   const conflicting = JSON.stringify({ ...RowSchema.parse(JSON.parse(winning)), result: null });
   const twoKept = withReplaced(entries, [...replacements, { id: keptId, attempt: 1 }]);
 
   return {
     newTask,
     small,
+    logical: {
+      items: rowsIn("items"),
+      digests: rowsIn("digests"),
+      ai_tasks: rowsIn("ai_tasks"),
+      item_tags: rowsIn("item_tags") - removedLinks.length,
+    },
     big: split(big),
     refused: [
       withAgainLines(small, [2, "digests"], (rows) =>
@@ -165,6 +182,13 @@ export function replacedZips(entries: Entries, library: SavedLibrary) {
           row["item_id"] === highlightedId ? Object.assign({}, row, { item_id: plainId }) : row,
         ),
       ),
+      withAgainLines(small, [2, "digests"], (rows) => {
+        const copy = rows.find((row) => row["item_id"] === highlightedId);
+
+        assert.ok(copy !== undefined, "attempt 2 holds the winning Digest of the highlighted Item");
+
+        return rows.map((row) => (row["item_id"] === longId ? copy : row));
+      }),
       withLine(small, "digests", plainId, (row) => ({ ...row, task_id: oldTask })),
       withRecordLines(small, "ai_tasks", (lines) => [...lines, winning, conflicting]),
       withRecordLines(small, "ai_tasks", (lines) => [...lines, conflicting, winning]),
@@ -183,14 +207,17 @@ export function replacedZips(entries: Entries, library: SavedLibrary) {
 export async function assertPublished(source: Instance, into: Instance, id: number) {
   const published = (instance: Instance) => [
     instance.database.rows(RowSchema, "select title, task_id from digests where item_id = ?", id),
-    instance.database.rows(
-      RowSchema,
-      "select tag_id from item_tags where item_id = ? order by tag_id",
-      id,
-    ),
     instance.database.rows(RowSchema, "select post_text_key from items where id = ?", id),
   ];
+  const read = await into.detail(id);
 
   assert.deepEqual(published(into), published(source));
+  assert.deepEqual(
+    [
+      into.database.rows(RowSchema, "select tag_id from item_tags where item_id = ?", id),
+      read.digest?.tags,
+    ],
+    [[], []],
+  );
   assert.deepEqual(await storedBytes(into, postTextKey(id)), TEXT.encode(WINNING_TEXT));
 }

@@ -14,10 +14,8 @@ import {
 import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
 import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
 import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { manifestOf, zipOf } from "./zip-fixtures.ts";
+import { zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
-
-const LOGICAL_TABLES = ["items", "digests", "ai_tasks", "item_tags"];
 
 const CursorSeen = z.object({
   replaced: z.object({ pass: z.number(), rescan: z.object({ file: z.number() }) }).optional(),
@@ -71,7 +69,7 @@ async function restoredLogicalRows(
   entries: Entries,
   library: SavedLibrary,
 ) {
-  const { small, big, refused, newTask } = replacedZips(entries, library);
+  const { small, big, refused, newTask, logical } = replacedZips(entries, library);
   const cursorsOf = watchedCursors(into);
   const settled = await restoredInTurn(into, refused);
   const passed = cursorsOf(await checkedThenCancelled(into, big));
@@ -90,8 +88,8 @@ async function restoredLogicalRows(
   );
   assert.ok(finished?.state === "done");
   assert.deepEqual(
-    LOGICAL_TABLES.map((table) => finished.restored[table]),
-    LOGICAL_TABLES.map((table) => manifestOf(small).tables[table]?.rows),
+    Object.fromEntries(Object.keys(logical).map((table) => [table, finished.restored[table]])),
+    logical,
   );
   assert.deepEqual(
     Object.values(finished.dropped).filter((count) => count > 0),

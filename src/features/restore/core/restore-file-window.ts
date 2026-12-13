@@ -57,6 +57,8 @@ export async function fileWindow(
   release: Readonly<Release>,
   rows: ReadonlyArray<Readonly<Named>>,
 ): Promise<FileWindow | null> {
+  if (rows.length === 0) return null;
+
   const { directory } = release;
   const lookup = replacedLookup(source, release);
   const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
