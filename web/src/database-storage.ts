@@ -137,6 +137,27 @@ export function removeEntry(prefix: StoragePrefix, database: string, id: number)
   return unstore(local, keyOf(prefix, database, id));
 }
 
+export function readOldDraft(database: string, id: number): string | null {
+  try {
+    return isEntered(database) ? localStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function removeOldDraft(database: string, id: number, holding?: string): boolean {
+  const key = keyOf(NOTE_DRAFTS, database, id);
+
+  return (
+    isEntered(database) &&
+    changeStorage(() => {
+      if (holding === undefined || localStorage.getItem(key) === holding) {
+        localStorage.removeItem(key);
+      }
+    })
+  );
+}
+
 export function readTabDraft(database: string, id: number): string | null {
   try {
     return isEntered(database) ? sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;

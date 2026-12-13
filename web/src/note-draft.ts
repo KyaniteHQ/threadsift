@@ -2,10 +2,9 @@ import { z } from "zod";
 
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import {
-  NOTE_DRAFTS,
-  readEntry,
+  readOldDraft,
   readTabDraft,
-  removeEntry,
+  removeOldDraft,
   removeTabDraft,
   writeTabDraft,
 } from "./database-storage.ts";
@@ -14,7 +13,7 @@ const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 
 export type NoteDraft = z.infer<typeof DraftSchema>;
 
-const recoveredFromOldKey = new Set<string>();
+const recoveredFromOldKey = new Map<string, string>();
 
 const slotOf = (database: string, itemId: number) => `${database}.${String(itemId)}`;
 
@@ -31,9 +30,10 @@ export function draftOf(database: string, itemId: number): NoteDraft | null {
 
   if (own !== null) return own;
 
-  const old = parsed(readEntry(NOTE_DRAFTS, database, itemId));
+  const stored = readOldDraft(database, itemId);
+  const old = parsed(stored);
 
-  if (old !== null) recoveredFromOldKey.add(slotOf(database, itemId));
+  if (stored !== null && old !== null) recoveredFromOldKey.set(slotOf(database, itemId), stored);
 
   return old;
 }
@@ -44,12 +44,16 @@ export function keepDraft(database: string, itemId: number, draft: Readonly<Note
       ? removeTabDraft(database, itemId)
       : writeTabDraft(database, itemId, JSON.stringify(draft));
 
-  if (kept && recoveredFromOldKey.delete(slotOf(database, itemId))) {
-    removeEntry(NOTE_DRAFTS, database, itemId);
+  const slot = slotOf(database, itemId);
+  const recovered = recoveredFromOldKey.get(slot);
+
+  if (kept && recovered !== undefined) {
+    recoveredFromOldKey.delete(slot);
+    removeOldDraft(database, itemId, recovered);
   }
 }
 
 export function forgetDrafts(database: string, itemId: number): void {
   removeTabDraft(database, itemId);
-  removeEntry(NOTE_DRAFTS, database, itemId);
+  removeOldDraft(database, itemId);
 }
