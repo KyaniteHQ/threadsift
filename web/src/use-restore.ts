@@ -6,6 +6,7 @@ import { useLibraryDatabase } from "./database-context.ts";
 import type { Publish } from "./database-context.ts";
 import { whenLater } from "./database-storage.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
+import type { ControlAnswer } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadZip } from "./restore-upload.ts";
 import type { Progress, StatusRead } from "./restore-upload.ts";
@@ -194,7 +195,7 @@ function useEnding(
   reconcile: (id: number) => void,
 ) {
   const end = useCallback(
-    (action: "cancel" | "resume", request: (id: number) => Promise<void>) => {
+    (action: "cancel" | "resume", request: (id: number) => Promise<ControlAnswer>) => {
       const current = latest.current;
 
       if (current === null || current.state === "none" || current.state === "done") return;
@@ -203,9 +204,11 @@ function useEnding(
 
       follow(id);
       void run(action, async () => {
-        await request(id);
+        const sent = await request(id);
         reconcile(id);
         const next = await refresh();
+
+        if (sent.kind === "lost") return { kind: "error", text: FAILED[action] };
 
         return next.kind === "failed" ? { kind: "error", text: RESTORE_TEXT.loadFailed } : null;
       });

@@ -57,7 +57,16 @@ async function exportedZip(page: Page): Promise<Buffer> {
 
 async function restoredInAnotherTab(page: Page, zip: Buffer): Promise<Page> {
   const other = await page.context().newPage();
+  const startAnswers: Array<number> = [];
 
+  await other.route(
+    "**/api/restore/*/start",
+    async (route) => {
+      startAnswers.push((await route.fetch()).status());
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
   await other.goto("/settings");
 
   const chooser = other.waitForEvent("filechooser");
@@ -67,6 +76,7 @@ async function restoredInAnotherTab(page: Page, zip: Buffer): Promise<Page> {
   await expect(shownText(other, RESTORE_TEXT.done, { exact: true })).toBeVisible({
     timeout: RESTORE_MS,
   });
+  expect(startAnswers, "the Start the Instance accepted while its answer was lost").toEqual([202]);
 
   return other;
 }

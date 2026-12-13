@@ -1,7 +1,7 @@
 import { partsOf } from "../../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
-import { createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
-import type { Refused } from "./restore-api.ts";
+import { LOST, createRestore, fetchRestoreStatus, sendPart, startRestore } from "./restore-api.ts";
+import type { Lost, Refused } from "./restore-api.ts";
 import { matchesFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
 import type { Outcome } from "./use-settings-action.ts";
@@ -82,13 +82,13 @@ async function prepare(
   };
 }
 
-type Sent = Readonly<{ kind: "sent" }> | Readonly<{ kind: "lost" }> | Refused;
+type Sent = Readonly<{ kind: "sent" }> | Lost | Refused;
 
 async function sendOnce(id: number, part: number, bytes: Readonly<Blob>): Promise<Sent> {
   try {
     return await sendPart(id, part, bytes);
   } catch {
-    return { kind: "lost" };
+    return LOST;
   }
 }
 
@@ -122,9 +122,11 @@ async function startedFrom(
 ): Promise<Outcome | null> {
   const started = await startRestore(id);
 
-  if (started.kind === "started") reconcile(id);
+  if (started.kind !== "refused") reconcile(id);
 
   const next = await refresh();
+
+  if (started.kind === "lost") return failure(RESTORE_TEXT.failed);
 
   if (started.kind === "started" || (next.kind === "read" && next.view.state === "failed")) {
     return null;
