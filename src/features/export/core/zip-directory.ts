@@ -272,12 +272,12 @@ export async function checkedPlacement(
 ): Promise<Placement> {
   const placement = await placementOf(source);
 
-  if (placement.size > limits.bytes || placement.offset + placement.size > source.size) {
-    throw new ZipRefused("malformed", "The central directory is outside the zip or too large");
-  }
-
   if (placement.count > limits.entries) {
     throw new ZipRefused("too-many-entries", "The central directory lists too many entries");
+  }
+
+  if (placement.size > limits.bytes || placement.offset + placement.size > source.size) {
+    throw new ZipRefused("malformed", "The central directory is outside the zip or too large");
   }
 
   return placement;

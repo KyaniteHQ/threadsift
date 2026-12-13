@@ -87,7 +87,7 @@ describe("an upload that is not whole or not allowed is refused before the check
     await cancelled(id);
   });
 
-  it("refuses a start while a part is missing with 400 incomplete-upload, and on Cloudflare a zip above its entry limit with too-many-entries before the start batch ends a running Export", async () => {
+  it("refuses a start while a part is missing with 400 incomplete-upload, and on Cloudflare a zip above its entry limit with too-many-entries before the start batch ends a running Export, also when removing its parts fails", async (t) => {
     const id = await created();
     const started = await target.send("POST", `/api/restore/${String(id)}/start`);
 
@@ -102,15 +102,10 @@ describe("an upload that is not whole or not allowed is refused before the check
       exportId,
     );
     const large = await startedOnCloudflare(target);
-    const exports = target.database.rows(
-      z.object({ state: z.string() }),
-      "select state from exports where id = ?",
-      exportId,
-    );
 
     assert.deepEqual(
-      [large.started, exports],
-      [{ kind: "too-many-entries" }, [{ state: "running" }]],
+      [large.started, target.database.rowCount("exports", "state = 'running'")],
+      [{ kind: "too-many-entries" }, 1],
     );
     assert.deepEqual(await restoreStatus(target), {
       state: "failed",
@@ -124,6 +119,16 @@ describe("an upload that is not whole or not allowed is refused before the check
     assert.equal(target.database.rowCount("jobs", "kind = 'restore'"), 0);
     assert.deepEqual(await listedKeys(target.core.files, `restores/${String(large.id)}/`), []);
     await cancelled(large.id);
+
+    t.mock.method(target.core.files, "delete", () => Promise.reject(new Error("refused")));
+    const kept = await startedOnCloudflare(target);
+
+    t.mock.restoreAll();
+    assert.deepEqual(
+      [kept.started, target.database.rowCount("restores", "failure = 'too-many-entries'")],
+      [{ kind: "too-many-entries" }, 1],
+    );
+    await cancelled(kept.id);
   });
 
   it("refuses a second upload with 409 restore-open while one is open", async () => {

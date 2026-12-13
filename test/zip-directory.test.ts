@@ -117,6 +117,9 @@ describe("the zip reader refuses a directory larger than the limit it is given",
     await assert.rejects(readDirectory(source, { ...LIMITS, entries: 0 }), {
       fault: "too-many-entries",
     });
+    await assert.rejects(readDirectory(source, { ...LIMITS, bytes: 10, entries: 0 }), {
+      fault: "too-many-entries",
+    });
 
     const packed = packFiles(
       Array.from({ length: 200 }, (_, at) => fileOf(`root/${String(at)}`)),

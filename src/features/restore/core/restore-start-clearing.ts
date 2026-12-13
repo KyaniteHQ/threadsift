@@ -3,7 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { deletedUndigestedTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
+import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
@@ -30,7 +30,10 @@ export async function endedOverEntryLimit(
   if (ended.length === 0) return false;
 
   report("restore-start-refused", { restoreId: run.id, failure: "too-many-entries" });
-  await removeParts(files, run.id);
+  await bestEffort(
+    { event: "restore-start-parts-not-removed", fields: { restoreId: run.id } },
+    () => removeParts(files, run.id),
+  );
 
   return true;
 }
