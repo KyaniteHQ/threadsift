@@ -52,6 +52,12 @@ const READINGS: ReadonlyArray<readonly [string | null, number | null]> = [
   ["fri, 20 nov 2026 12:01:30 gmt", null],
   ["Fri, 20 Nov 2026 12:01:30 +0000", null],
   ["2026-11-20T12:01:30Z", null],
+  ["Foo, 20 Nov 2026 12:01:30 GMT", null],
+  ["Friday, 20 Nov 2026 12:01:30 GMT", null],
+  ["Foobar, 20-Nov-26 12:01:30 GMT", null],
+  ["Fri, 20-Nov-26 12:01:30 GMT", null],
+  ["Foo Nov 20 12:01:30 2026", null],
+  ["FRI, 20 Nov 2026 12:01:30 GMT", null],
 ];
 
 const JOB_WAITS: ReadonlyArray<readonly [number, string, number | null]> = [
@@ -69,6 +75,9 @@ const JOB_WAITS: ReadonlyArray<readonly [number, string, number | null]> = [
   [0, "Fri, 20 Nov 2026 11:00:00 GMT", null],
   [0, "0", null],
   [0, "soon", null],
+  [0, "Foo, 20 Nov 2026 13:00:00 GMT", null],
+  [0, "Foobar, 20-Nov-26 13:00:00 GMT", null],
+  [0, "Foo Nov 20 13:00:00 2026", null],
 ];
 
 function jobWait(attempts: number, header: string): number | null {
