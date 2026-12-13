@@ -14,6 +14,7 @@ import {
 } from "./export-attempts.ts";
 import type { ItemOutcome } from "./export-attempts.ts";
 import {
+  CHILD_TABLES,
   ExportReplacementRefused,
   PLAN_STATEMENTS,
   PUBLISH_ROWS,
@@ -29,16 +30,6 @@ import { ITEM_MARKS, marksOf } from "./export-record-line.ts";
 import { tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import { guardFits, stampOfId, stampedPlan, taskOfStamp } from "./export-stamp.ts";
-
-const CHILD_TABLES = [
-  "github_repos",
-  "threads",
-  "thread_comments",
-  "media",
-  "digests",
-  "item_tags",
-  "ai_tasks",
-] as const satisfies ReadonlyArray<WinningTable>;
 
 type Stage = (
   ctx: Readonly<EndContext>,

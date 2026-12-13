@@ -4,6 +4,7 @@ import type { TestContext } from "node:test";
 import { z } from "zod";
 
 import {
+  EXPORT_SLICE_ITEMS,
   ExportStatusSchema,
   NO_TALLY,
   REPLACED_TASK_IDS,
@@ -19,6 +20,7 @@ import {
   chunkStore,
 } from "../src/features/export/core/export-chunks.ts";
 import type { ChunkKind, ChunkRow } from "../src/features/export/core/export-chunks.ts";
+import { ExportReplacementRefused } from "../src/features/export/core/export-end-slice.ts";
 import { endOfSlice } from "../src/features/export/core/export-end.ts";
 import type { EndInput } from "../src/features/export/core/export-end.ts";
 import { exportKeys } from "./file-store-fixtures.ts";
@@ -33,6 +35,13 @@ const RowSchema = z.record(z.string(), z.unknown());
 const SPREAD = 2 * REPLACED_TASK_IDS + 2;
 
 const RUNS = 23;
+
+const MISSED_FROM = 1_000_000_000;
+
+const OVERSIZED_MISSES = 140_000;
+
+const misses = (count: number) =>
+  Array.from({ length: count }, (_, at) => [MISSED_FROM + at, 1] as const);
 
 const BUDGET_START = {
   naming: { exportId: 2 ** 30, part: 2, job: 1, attempt: 1 },
@@ -135,8 +144,22 @@ export async function assertTaskChunkBudget(
     ...Array.from({ length: RUNS }, () => ["task-runs", run] as const),
   ]);
   const [taskChunks = [], seenItems = [], seenDigests = [], ...taskRuns] = chunks;
-  const replaced = { ...NO_TALLY.replaced, taskChunks, seenItems, seenDigests, taskRuns };
+  const replaced = {
+    ...NO_TALLY.replaced,
+    taskChunks,
+    seenItems,
+    seenDigests,
+    taskRuns,
+    misses: misses(4 * EXPORT_SLICE_ITEMS + 1),
+  };
   const start = { ...BUDGET_START, cursor: item - 1, tally: { ...NO_TALLY, replaced } };
+  const oversized = { ...NO_TALLY, replaced: { ...replaced, misses: misses(OVERSIZED_MISSES) } };
+
+  await assert.rejects(
+    endOfSlice(instance.core, { ...start, tally: oversized }, 0),
+    (error) => error instanceof ExportReplacementRefused && error.reason === "tally",
+  );
+
   const paused = await measuredSlice(t, instance, start, counts);
   const { cursor, position, replaced: held } = paused.ended;
   const naming = { ...BUDGET_START.naming, job: 2 };
@@ -157,8 +180,14 @@ export async function assertTaskChunkBudget(
       paused: [paused.ended.published.length, partial?.id, partial?.stage, partial?.refs[0]],
       resumed: [published[0], published.length > 1 && published.length < ids.length],
       units: [paused.units <= PRIVATE_ROWS, resumed.units <= PRIVATE_ROWS],
+      misses: resumed.ended.replaced.misses,
     },
-    { paused: [0, item, "publish", RUNS], resumed: [item, true], units: [true, true] },
+    {
+      paused: [0, item, "publish", RUNS],
+      resumed: [item, true],
+      units: [true, true],
+      misses: replaced.misses,
+    },
     JSON.stringify({ units: [paused.units, resumed.units], published: published.length }),
   );
 }

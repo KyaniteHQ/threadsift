@@ -33,8 +33,12 @@ export async function refusing<Built>(
   }
 }
 
+export function tallyFits(tally: Readonly<ExportTally>): boolean {
+  return utf8Length(JSON.stringify(tally)) <= EXPORT_TALLY_BYTES;
+}
+
 export function tallyRefused(exportId: number, tally: Readonly<ExportTally>): Refused | null {
-  if (utf8Length(JSON.stringify(tally)) <= EXPORT_TALLY_BYTES) return null;
+  if (tallyFits(tally)) return null;
 
   return refusedReplacement(exportId, null, "tally");
 }

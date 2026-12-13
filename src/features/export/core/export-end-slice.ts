@@ -1,4 +1,5 @@
 import {
+  ATTEMPT_TABLES,
   EXPORT_SLICE_BYTES,
   EXPORT_SLICE_ITEMS,
   REPLACED_TASK_IDS,
@@ -38,6 +39,11 @@ export const PUBLISH_ROWS =
   4 * (REPLACED_TASK_IDS + 2 * OBJECT_ROWS) + SEEN_CHUNK_IDS + OBJECT_ROWS;
 
 export type WinningTable = (typeof WINNING_TABLES)[number];
+
+export const CHILD_TABLES = [
+  ...ATTEMPT_TABLES.filter((table) => table !== "ai_tasks"),
+  "ai_tasks",
+] as const satisfies ReadonlyArray<WinningTable>;
 
 type Records = ReplacedTally["records"];
 

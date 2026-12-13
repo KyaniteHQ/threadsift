@@ -3,8 +3,15 @@ import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
-import { ExportStatusSchema, REPLACED_ATTEMPTS } from "../src/core/contract/export-contract.ts";
+import {
+  ExportStatusSchema,
+  NO_TALLY,
+  REPLACED_ATTEMPTS,
+} from "../src/core/contract/export-contract.ts";
 import type { UnownedJobKind } from "../src/core/contract/job-contract.ts";
+import { SLICE_STATEMENTS } from "../src/features/export/core/export-end-slice.ts";
+import { endOfSlice } from "../src/features/export/core/export-end.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { AHEAD_MS, MIB, ahead, imagesOf, storeImages } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -226,5 +233,60 @@ export async function refusedOnMisses(
   } finally {
     mocked.mock.restore();
     ahead(instance, [itemId, otherId], -AHEAD_MS);
+  }
+}
+
+const LISTED_AT = 4_000_000_000_000;
+
+const FetchedSchema = z.object({ fetched_at: z.number() });
+
+export async function assertChangedAfterEmptyListing(
+  instance: Instance,
+  itemId: number,
+): Promise<void> {
+  const [fetched] = instance.database.rows(
+    FetchedSchema,
+    "select fetched_at from items where id = ?",
+    itemId,
+  );
+  const input = {
+    naming: { exportId: 2 ** 30, part: 1, job: 1, attempt: 1 },
+    seen: { items: [], digests: [] },
+    root: "late",
+    createdAt: LISTED_AT,
+    position: 0,
+    cursor: itemId - 1,
+    used: 0,
+    items: 0,
+    statements: SLICE_STATEMENTS - 1,
+    tally: NO_TALLY,
+  };
+  let reads = 0;
+  const listed = await atClock(
+    () => LISTED_AT + (reads++ === 0 ? 0 : 1000),
+    () => endOfSlice(instance.core, input, 0),
+  );
+
+  instance.database.exec("update items set fetched_at = ? where id = ?", LISTED_AT + 500, itemId);
+
+  try {
+    const { cursor, position, replaced } = listed;
+    const tally = { ...NO_TALLY, replaced };
+    const done = await endOfSlice(
+      instance.core,
+      { ...input, cursor, position, statements: 0, tally },
+      0,
+    );
+
+    assert.deepEqual(
+      [listed.finished, done.finished, done.replaced.changedAfter],
+      [false, true, 1],
+    );
+  } finally {
+    instance.database.exec(
+      "update items set fetched_at = ? where id = ?",
+      fetched?.fetched_at ?? 0,
+      itemId,
+    );
   }
 }

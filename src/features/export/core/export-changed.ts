@@ -5,6 +5,7 @@ import { digests, items } from "../../../core/kernel/schema.ts";
 import type { ItemOutcome } from "./export-attempts.ts";
 import { resumed, started } from "./export-changed-item.ts";
 import {
+  CHILD_TABLES,
   ExportReplacementRefused,
   ITEM_ROWS,
   PLAN_STATEMENTS,
@@ -23,7 +24,7 @@ const LIST_IDS = 20;
 const MARKS_MAX = 2000;
 
 const ITEM_ROOM = {
-  statements: PLAN_STATEMENTS + PUBLISH_STATEMENTS + 7,
+  statements: PLAN_STATEMENTS + PUBLISH_STATEMENTS + CHILD_TABLES.length,
   items: 1,
   rows: ITEM_ROWS,
 };
@@ -77,12 +78,12 @@ async function listed(ctx: Readonly<EndContext>, cursor: number): Promise<Listin
   return { ids: rows.map(({ id }) => id), listedAt, short: rows.length < LIST_IDS };
 }
 
+function since(progress: Readonly<EndProgress>, listedAt: number): EndProgress {
+  return { ...progress, listedAt: Math.min(progress.listedAt ?? listedAt, listedAt) };
+}
+
 function working(progress: Readonly<EndProgress>, listedAt: number): EndProgress {
-  return {
-    ...progress,
-    items: progress.items + 1,
-    listedAt: Math.min(progress.listedAt ?? listedAt, listedAt),
-  };
+  return since({ ...progress, items: progress.items + 1 }, listedAt);
 }
 
 function after(
@@ -128,7 +129,9 @@ async function step(
     if (listing?.short === true) return { progress, ended: true };
     if (!roomFor(ctx, progress, { statements: 1 })) return stopped;
 
-    return step(ctx, spent(progress, 1), await listed(ctx, progress.cursor));
+    const next = await listed(ctx, progress.cursor);
+
+    return step(ctx, since(spent(progress, 1), next.listedAt), next);
   }
 
   if (!roomFor(ctx, progress, ITEM_ROOM)) return stopped;

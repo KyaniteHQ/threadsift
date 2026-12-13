@@ -2,12 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
-import {
-  downloadedManifest,
-  downloadedZip,
-  firstLongText,
-  readyExport,
-} from "./export-restore-fixtures.ts";
+import { downloadedZip, firstLongText, readyExport } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { AHEAD_MS, ahead, refusedExport } from "./job-fixtures.ts";
@@ -226,26 +221,6 @@ export async function missingTextRestored(
   const third = await restoredInto(longKeys);
 
   repairedInBoundUnits(third.into, third.done.missingFiles);
-}
-
-export async function refusedOnFileKey(
-  instance: Instance,
-  refusals: Refusals,
-  { itemId, otherId }: Pair,
-): Promise<void> {
-  const key = `items/${String(otherId)}/img-1-0-${"9".repeat(250)}.png`;
-
-  instance.database.exec(
-    "insert into media (item_id, kind, source_url, position, outcome, reason, file_key) values (?, 'image', ?, 99, 'failed', 'too-large', ?)",
-    otherId,
-    `https://example.com/${key}`,
-    key,
-  );
-  assert.equal((await downloadedManifest(instance, (await readyExport(instance)).id)).format, 1);
-  ahead(instance, [itemId]);
-  await refusedExport(instance, refusals, { itemId: otherId, reason: "file-key" });
-  ahead(instance, [itemId], -AHEAD_MS);
-  instance.database.exec("delete from media where file_key = ?", key);
 }
 
 const HeldSchema = z.object({

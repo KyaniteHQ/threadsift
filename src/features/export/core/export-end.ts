@@ -1,4 +1,4 @@
-import { END_STREAMS, EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
+import { END_STREAMS } from "../../../core/contract/export-contract.ts";
 import type { ExportTally, ReplacedTally } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { changedItems } from "./export-changed.ts";
@@ -9,6 +9,7 @@ import type { EndContext, EndProgress } from "./export-end-slice.ts";
 import { catalogStream, finalize } from "./export-finalize.ts";
 import { marksOf, unstorableItem } from "./export-record-line.ts";
 import type { RecordRow } from "./export-records.ts";
+import { tallyFits } from "./export-refusal.ts";
 import type { Published } from "./export-stamp.ts";
 import { taskRunList } from "./export-task-runs.ts";
 import type { ZipFile } from "./zip.ts";
@@ -21,8 +22,6 @@ export interface Seen {
   readonly catalogLast: Readonly<CatalogLast>;
   readonly unstorable: number | null;
 }
-
-const MISSES_MAX = 4 * EXPORT_SLICE_ITEMS;
 
 function unstorableIn(
   progress: Readonly<Seen>,
@@ -117,9 +116,7 @@ async function streams(
 }
 
 function startOf(input: Readonly<EndInput>, first: number): EndProgress {
-  if (input.tally.replaced.misses.length > MISSES_MAX) {
-    throw new ExportReplacementRefused("attempts", null);
-  }
+  if (!tallyFits(input.tally)) throw new ExportReplacementRefused("tally", null);
 
   return {
     position: input.position - first,

@@ -15,6 +15,7 @@ import { withReplaced } from "./replaced-zip-fixtures.ts";
 import {
   TEXT,
   entriesOf,
+  manifestOf,
   recordLines,
   rootOf,
   withEntry,
@@ -178,4 +179,68 @@ export async function refusedOnTaskId(
   ahead(instance, [itemId], -AHEAD_MS);
   instance.database.exec("update digests set task_id = ? where item_id = ?", held.task_id, itemId);
   instance.database.exec("delete from ai_tasks where id = 0");
+}
+
+const LONG_NAME = "9".repeat(250);
+
+const PostTextSchema = z.object({
+  post_text: z.string().nullable(),
+  post_text_key: z.string().nullable(),
+});
+
+export async function refusedOnFileKey(
+  instance: Instance,
+  refusals: Refusals,
+  { itemId, otherId }: Pair,
+): Promise<void> {
+  const image = (at: number) => `items/${String(otherId)}/img-1-${String(at)}-${LONG_NAME}.png`;
+  const [held] = instance.database.rows(
+    PostTextSchema,
+    "select post_text, post_text_key from items where id = ?",
+    otherId,
+  );
+
+  instance.database.exec(
+    "insert into media (item_id, kind, source_url, position, outcome, reason, file_key) values (?, 'image', ?, 98, 'failed', 'too-large', ?)",
+    otherId,
+    `https://example.com/${image(0)}`,
+    image(0),
+  );
+  instance.database.exec(
+    "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', ?, 99, 'stored', ?, 'image/png', 1)",
+    otherId,
+    `https://example.com/${image(1)}`,
+    image(1),
+  );
+  instance.database.exec(
+    "update items set post_text = null, post_text_key = ? where id = ?",
+    `items/${String(otherId)}/post-1-${LONG_NAME}.md`,
+    otherId,
+  );
+
+  try {
+    const ready = await downloadedZip(instance, (await readyExport(instance)).id);
+    const entries = await entriesOf(ready);
+    const media = recordLines(entries, "media");
+
+    assert.deepEqual(
+      [
+        manifestOf(entries).format,
+        [...entries.keys()].filter((name) => name.includes(LONG_NAME)),
+        [0, 1].map((at) => media.some((line) => line.includes(image(at)))),
+      ],
+      [1, [], [true, true]],
+    );
+    ahead(instance, [itemId, otherId]);
+    await refusedExport(instance, refusals, { itemId: otherId, reason: "file-key" });
+  } finally {
+    ahead(instance, [itemId, otherId], -AHEAD_MS);
+    instance.database.exec("delete from media where item_id = ? and position in (98, 99)", otherId);
+    instance.database.exec(
+      "update items set post_text = ?, post_text_key = ? where id = ?",
+      held?.post_text ?? null,
+      held?.post_text_key ?? null,
+      otherId,
+    );
+  }
 }

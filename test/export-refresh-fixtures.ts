@@ -23,12 +23,11 @@ import {
 } from "./file-store-fixtures.ts";
 import type { StagedImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { loggedRefusals, refusedOnMisses } from "./job-fixtures.ts";
-import { refusedOnSharedTask, refusedOnTaskId } from "./replaced-refusal-zips.ts";
+import { assertChangedAfterEmptyListing, loggedRefusals, refusedOnMisses } from "./job-fixtures.ts";
+import { refusedOnFileKey, refusedOnSharedTask, refusedOnTaskId } from "./replaced-refusal-zips.ts";
 import {
   changedAfterOf,
   publishedSoFar,
-  refusedOnFileKey,
   refusedOnGuard,
   replacedOf,
   restoredCopy,
@@ -221,6 +220,7 @@ export async function assertKeptReplacement(
     keys,
   );
   assert.equal(changedAfterOf(instance, id), 2);
+  await assertChangedAfterEmptyListing(instance, otherId);
   await restoredCopy(entries, async (into, status) => {
     assert.equal(status.state, "done", JSON.stringify(status));
     assert.equal(into.database.rowCount("ai_tasks", "id = ?", task), 1);

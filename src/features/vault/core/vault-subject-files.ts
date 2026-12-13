@@ -40,7 +40,7 @@ async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFile
   reader.signal.throwIfAborted();
   if (source === null) return { files: [], oversized: [] };
   const { read, planned } = source;
-  if (planned.kind === "missing") throw new VaultNoteFailure("file-missing");
+  if (planned.kind !== "planned") throw new VaultNoteFailure("file-missing");
   const { postText, stored, note } = planned.plan;
   const assets = withoutOversized([
     ...(postText === null
