@@ -90,58 +90,71 @@ export function forgetLibraryEntries(): void {
   });
 }
 
-export function newEditorId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(EDITOR_BYTES)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+export const EditorIdSchema = z.string().regex(EDITOR_ID).brand<"EditorId">();
+
+export type EditorId = z.infer<typeof EditorIdSchema>;
+
+export function newEditorId(): EditorId {
+  return EditorIdSchema.parse(
+    Array.from(crypto.getRandomValues(new Uint8Array(EDITOR_BYTES)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join(""),
+  );
 }
 
-export function isEditorId(text: string): boolean {
-  return EDITOR_ID.test(text);
+function keyOf(prefix: StoragePrefix, database: string, id: number): string {
+  return `${prefix}${database}.${String(id)}`;
 }
 
-function keyOf(prefix: StoragePrefix, database: string, id: number, editor?: string): string {
-  const key = `${prefix}${database}.${String(id)}`;
-
-  return editor === undefined ? key : `${key}.${editor}`;
+function editorKeyOf(database: string, id: number, editor: EditorId): string {
+  return `${keyOf(NOTE_DRAFTS, database, id)}.${editor}`;
 }
 
-export function readEntry(
-  prefix: StoragePrefix,
-  database: string,
-  id: number,
-  editor?: string,
-): string | null {
+function stored(key: string): string | null {
   try {
-    return localStorage.getItem(keyOf(prefix, database, id, editor));
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function writeEntry(
-  prefix: StoragePrefix,
-  database: string,
-  id: number,
-  text: string,
-  editor?: string,
-) {
-  changeStorage(() => {
-    if (enteredBefore()?.database !== database) return;
+function store(database: string, key: string, text: string): boolean {
+  return (
+    enteredBefore()?.database === database &&
+    changeStorage(() => {
+      localStorage.setItem(key, text);
+    })
+  );
+}
 
-    localStorage.setItem(keyOf(prefix, database, id, editor), text);
+function unstore(key: string): boolean {
+  return changeStorage(() => {
+    localStorage.removeItem(key);
   });
 }
 
-export function removeEntry(
-  prefix: StoragePrefix,
-  database: string,
-  id: number,
-  editor?: string,
-): void {
-  changeStorage(() => {
-    localStorage.removeItem(keyOf(prefix, database, id, editor));
-  });
+export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
+  return stored(keyOf(prefix, database, id));
+}
+
+export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
+  return store(database, keyOf(prefix, database, id), text);
+}
+
+export function removeEntry(prefix: StoragePrefix, database: string, id: number): boolean {
+  return unstore(keyOf(prefix, database, id));
+}
+
+export function readEditorDraft(database: string, id: number, editor: EditorId): string | null {
+  return stored(editorKeyOf(database, id, editor));
+}
+
+export function writeEditorDraft(database: string, id: number, editor: EditorId, text: string) {
+  return store(database, editorKeyOf(database, id, editor), text);
+}
+
+export function removeEditorDraft(database: string, id: number, editor: EditorId): boolean {
+  return unstore(editorKeyOf(database, id, editor));
 }
 
 export function removeEntriesOf(prefix: StoragePrefix, database: string, id: number): void {

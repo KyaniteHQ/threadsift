@@ -263,12 +263,21 @@ export async function noteKeyScrolls(page: Page, id: number): Promise<void> {
 }
 
 export async function draftKeptPerEditor(page: Page, id: number): Promise<void> {
-  const other = await page.context().newPage();
+  const address = `/items/${String(id)}`;
   const unsaved = "Text the first Reader has not saved.";
+
+  await page.goto(address);
+
+  const opened = page.context().waitForEvent("page");
+
+  await page.evaluate((path) => {
+    window.open(path);
+  }, address);
+
+  const other = await opened;
 
   try {
     await other.setViewportSize(SIDE_VIEWPORT);
-    await Promise.all([page.goto(`/items/${String(id)}`), other.goto(`/items/${String(id)}`)]);
 
     const saved = await noteField(other).inputValue();
 

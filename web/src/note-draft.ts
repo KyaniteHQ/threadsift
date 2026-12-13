@@ -3,46 +3,22 @@ import { z } from "zod";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import {
   NOTE_DRAFTS,
-  isEditorId,
-  newEditorId,
+  readEditorDraft,
   readEntry,
+  removeEditorDraft,
   removeEntriesOf,
   removeEntry,
-  writeEntry,
+  writeEditorDraft,
 } from "./database-storage.ts";
-import { changeStorage } from "./storage-change.ts";
+import { editorOfDocument } from "./note-editor.ts";
 
 const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 
 export type NoteDraft = z.infer<typeof DraftSchema>;
 
-const EDITOR_KEY = "threadsift.note-editor";
+const recoveredFromOldKey = new Set<string>();
 
-let editor: string | undefined;
-
-function storedEditor(): string | null {
-  try {
-    const stored = sessionStorage.getItem(EDITOR_KEY);
-
-    return stored !== null && isEditorId(stored) ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-function keptEditor(made: string): string {
-  changeStorage(() => {
-    sessionStorage.setItem(EDITOR_KEY, made);
-  });
-
-  return made;
-}
-
-function editorOfTab(): string {
-  editor ??= storedEditor() ?? keptEditor(newEditorId());
-
-  return editor;
-}
+const slotOf = (database: string, itemId: number) => `${database}.${String(itemId)}`;
 
 function parsed(stored: string | null): NoteDraft | null {
   try {
@@ -53,17 +29,26 @@ function parsed(stored: string | null): NoteDraft | null {
 }
 
 export function draftOf(database: string, itemId: number): NoteDraft | null {
-  return (
-    parsed(readEntry(NOTE_DRAFTS, database, itemId, editorOfTab())) ??
-    parsed(readEntry(NOTE_DRAFTS, database, itemId))
-  );
+  const own = parsed(readEditorDraft(database, itemId, editorOfDocument()));
+
+  if (own !== null) return own;
+
+  const old = parsed(readEntry(NOTE_DRAFTS, database, itemId));
+
+  if (old !== null) recoveredFromOldKey.add(slotOf(database, itemId));
+
+  return old;
 }
 
 export function keepDraft(database: string, itemId: number, draft: Readonly<NoteDraft> | null) {
-  if (draft === null) removeEntry(NOTE_DRAFTS, database, itemId, editorOfTab());
-  else writeEntry(NOTE_DRAFTS, database, itemId, JSON.stringify(draft), editorOfTab());
+  const kept =
+    draft === null
+      ? removeEditorDraft(database, itemId, editorOfDocument())
+      : writeEditorDraft(database, itemId, editorOfDocument(), JSON.stringify(draft));
 
-  removeEntry(NOTE_DRAFTS, database, itemId);
+  if (kept && recoveredFromOldKey.delete(slotOf(database, itemId))) {
+    removeEntry(NOTE_DRAFTS, database, itemId);
+  }
 }
 
 export function forgetDrafts(database: string, itemId: number): void {
