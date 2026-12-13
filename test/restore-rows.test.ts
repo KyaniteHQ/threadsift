@@ -5,38 +5,39 @@ import { z } from "zod";
 
 import {
   MARKED_PASSAGE,
+  aheadThread,
   exportedZip,
   firstLongText,
+  libraryAhead,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
-import { Instance } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { itemsListed, openDigestJobs, saveProvider, until } from "./library-fixtures.ts";
+import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
 import {
   archiveSetting,
   failedAfterRetries,
+  folderMirror,
+  restoreLibrary,
   restoreProgress,
   restoredDone,
   startedRestore,
 } from "./restore-fixtures.ts";
 import {
+  aheadZip,
   entriesOf,
+  itemNotesOf,
   manifestOf,
   nameEndingWith,
   rootOf,
+  withCopiedLines,
   withRecordLines,
   withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
-
-function replacedIn(lines: ReadonlyArray<string>, from: string, to: string) {
-  return lines.map((line) => {
-    assert.ok(line.includes(from), line);
-
-    return line.replace(from, to);
-  });
-}
 
 describe("a Restore counts the rows and the files it leaves out, and anchors Highlights again in the restored text", () => {
   let source: Instance;
@@ -59,10 +60,16 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
   afterEach(() => target.close());
 
-  const restored = async (changed: Entries) => {
-    target = await Instance.start();
+  const started = async (changed: Entries, prepare?: (into: Instance) => Promise<void>) => {
+    target = await Instance.start({ secretKey: SECRET_KEY });
     await target.setUp();
-    await startedRestore(target, zipOf(changed));
+    await prepare?.(target);
+
+    return startedRestore(target, zipOf(changed));
+  };
+
+  const restored = async (changed: Entries, prepare?: (into: Instance) => Promise<void>) => {
+    await started(changed, prepare);
 
     return restoredDone(target);
   };
@@ -73,10 +80,11 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
   ) => withRecordLines(entries, table, change);
 
   it("leaves out a row that repeats the key of an earlier row and counts it in dropped, keeps the first Reddit setting record, and gives up on one with a key other than 1", async () => {
-    const repeated = withRecordLines(
+    const repeated = withCopiedLines(
       withLines("topics", (lines) => [...lines, ...lines.slice(0, 1)]),
       "reddit_settings",
-      (lines) => [...lines, ...replacedIn(lines, '"archive_fill":0', '"archive_fill":1')],
+      '"archive_fill":0',
+      '"archive_fill":1',
     );
     const done = await restored(repeated);
 
@@ -86,18 +94,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     assert.deepEqual(await archiveSetting(target), { archiveFill: false });
 
     await target.close();
-    target = await Instance.start();
-    await target.setUp();
-
-    const id = await startedRestore(
-      target,
-      zipOf(
-        withLines("reddit_settings", (lines) => [
-          ...lines,
-          ...replacedIn(lines, '"id":1', '"id":2'),
-        ]),
-      ),
-    );
+    const id = await started(withCopiedLines(entries, "reddit_settings", '"id":1', '"id":2'));
     const failed = await failedAfterRetries(target);
 
     assert.equal(failed.state === "failed" && failed.failure, "gave-up");
@@ -178,5 +175,125 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       highlights.items.map((highlight) => ("start" in highlight ? highlight.start : null)),
       [postText?.indexOf(MARKED_PASSAGE)],
     );
+  });
+
+  it("Restore with a Digest ahead of its Item", async (t) => {
+    const own = await Instance.start();
+    t.after(() => own.close());
+    await own.setUp();
+
+    const { id, articleId } = await libraryAhead(own);
+    const articleUrl = "https://ahead.invalid/article";
+    const exported = await entriesOf(await exportedZip(own));
+    const { ahead, articleAhead, zipped } = aheadZip(own, exported, id, articleId);
+
+    const done = await restored(zipped, saveProvider);
+
+    assert.equal(done.restored["items"], 2);
+    assert.equal(done.restored["threads"], 1);
+    assert.equal(done.restored["thread_comments"], 2);
+    assert.equal(done.restored["digests"], 2);
+    assert.deepEqual(
+      Object.entries(done.dropped).filter(([, count]) => count > 0),
+      [],
+    );
+    const stored = (query: string) => target.database.rows(z.looseObject({}), query);
+    const digestRows = [
+      { item_id: id, generation: ahead },
+      { item_id: articleId, generation: articleAhead },
+    ];
+
+    assert.deepEqual(
+      stored("select item_id, generation from digests order by item_id"),
+      digestRows,
+    );
+    assert.deepEqual(stored("select id, generation, kept from thread_comments order by position"), [
+      { id: "c1", generation: ahead, kept: 1 },
+      { id: "c2", generation: ahead, kept: 0 },
+    ]);
+
+    const reader = await target.detail(id);
+
+    assert.equal(reader.digest, null);
+    assert.equal(reader.comments.kept, 0);
+    assert.deepEqual(
+      reader.comments.nodes.map((node) => `${node.kind}:${node.id}`),
+      ["comment:c1", "comment:c2"],
+    );
+
+    const [listed, ...searched] = await Promise.all(
+      ["", "?q=zircon", "?q=tourmaline", "?q=garnet", "?q=beryl"].map((query) =>
+        itemsListed(target, query),
+      ),
+    );
+
+    assert.deepEqual(
+      listed?.items.find((item) => item.id === id),
+      { id, summary: null, tags: [], commentCount: { filter: "unfiltered", shown: 2, total: 2 } },
+    );
+    assert.deepEqual(
+      searched.map(({ items }) => items),
+      [[], [], [], []],
+    );
+    assert.deepEqual(
+      itemNotesOf(await entriesOf(await exportedZip(target))),
+      itemNotesOf(exported),
+    );
+    assert.ok(done.queuedDigests >= 1, JSON.stringify(done));
+    assert.equal(openDigestJobs(target, id), 1);
+
+    using mirror = await folderMirror(target);
+    await mirror.topicPagesListing("The spinel reason.", true);
+    assert.equal((await target.send("POST", "/api/items", { url: articleUrl })).status, 200);
+    await until(
+      "the article fetch fails",
+      () => target.database.rowCount("items", "id = ? and fetch_result <> 'ok'", articleId),
+      (failed) => failed === 1,
+    );
+    assert.deepEqual(
+      stored("select item_id, generation from digests order by item_id"),
+      digestRows,
+    );
+    assert.equal(target.database.rowCount("items", "generation + 1 = ?", articleAhead), 2);
+
+    const pasted = await target.send("POST", "/api/items", {
+      url: redditAddressOf("q7"),
+      content: aheadThread("The second text.", `${FACT} Second, edited.`, "The beryl thread"),
+    });
+
+    assert.equal(pasted.status, 200, pasted.body);
+
+    const fetched = await until(
+      "the second Paste publishes",
+      () => target.detail(id),
+      (item) => item.postText?.includes("The second text.") === true,
+    );
+
+    assert.equal(target.database.rowCount("items", "id = ? and generation = ?", id, ahead), 1);
+
+    assert.deepEqual(
+      fetched.comments.nodes.map((node) => (node.kind === "comment" ? node.body : node.id)),
+      [`${FACT} First garnet.`, `${FACT} Second, edited.`],
+    );
+    assert.deepEqual(
+      stored("select id, generation, eligible from thread_comments order by position"),
+      [
+        { id: "c1", generation: ahead, eligible: 1 },
+        { id: "c2", generation: ahead, eligible: 1 },
+      ],
+    );
+    assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
+    assert.equal(openDigestJobs(target, id), 1);
+    assert.ok(
+      (await mirror.topicPagesListing("The spinel reason.", false)).includes("The beryl thread"),
+    );
+
+    const again = await Instance.start();
+    t.after(() => again.close());
+    await again.setUp();
+    await restoreLibrary({ from: target, into: again });
+
+    assert.deepEqual((await itemsListed(again, "?q=tourmaline")).items, []);
+    assert.deepEqual(stored("select item_id from item_tags"), [{ item_id: articleId }]);
   });
 });

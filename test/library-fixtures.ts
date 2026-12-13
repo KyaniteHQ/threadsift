@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
+import { z } from "zod";
+
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
 
@@ -68,6 +70,29 @@ interface Fixture {
   readonly noDigest?: boolean;
   readonly kept?: ReadonlyArray<string>;
   readonly url?: string;
+}
+
+const ListedSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.number(),
+      summary: z.unknown(),
+      tags: z.unknown(),
+      commentCount: z.unknown(),
+    }),
+  ),
+});
+
+export function itemsListed(instance: Instance, query: string) {
+  return instance.read("GET", `/api/items${query}`, ListedSchema);
+}
+
+export function openDigestJobs(instance: Instance, itemId: number): number {
+  return instance.database.rowCount(
+    "jobs",
+    "item_id = ? and kind = 'digest' and state <> 'done'",
+    itemId,
+  );
 }
 
 export async function saveProvider(instance: Instance): Promise<void> {
