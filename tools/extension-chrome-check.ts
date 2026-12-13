@@ -69,7 +69,9 @@ async function closeOrKill(
     await within("Closing Chromium", () => context.close());
   } catch (error) {
     process.kill(-pid, "SIGKILL");
-    throw new ChromeCheckFailed(`${String(error)}, so its processes were killed`, { cause: error });
+    const reason = error instanceof Error ? error.message : String(error);
+
+    throw new ChromeCheckFailed(`${reason}, so its processes were killed`, { cause: error });
   }
 }
 
