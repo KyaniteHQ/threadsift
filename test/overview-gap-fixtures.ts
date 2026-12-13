@@ -5,8 +5,9 @@ import { z } from "zod";
 
 import type { OverviewGapProposal, ProposalPage } from "../src/core/contract/proposal-contract.ts";
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
+import { failRefresh } from "./fetchers/held.mts";
 import type { Instance } from "./instance.ts";
-import { inOrder, pasteInOrder } from "./library-fixtures.ts";
+import { inOrder, paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
@@ -168,7 +169,7 @@ export const digestWait = (instance: Instance, itemId: number) =>
     itemId,
   )[0];
 
-export const generationOf = (instance: Instance, itemId: number): number | undefined =>
+const generationOf = (instance: Instance, itemId: number): number | undefined =>
   instance.database.rows(
     z.object({ generation: z.number() }),
     "select generation from items where id = ?",
@@ -194,7 +195,32 @@ export function sole(gaps: ReadonlyArray<OverviewGapProposal>): OverviewGapPropo
   return first;
 }
 
-export const HELD_TEXT = "The held Item's own text";
+const HELD_TEXT = "The held Item's own text";
+
+export const HELD_URL = "https://held.test/item";
+
+export const HELD_FETCHER = new URL("./fetchers/held.mts", import.meta.url).href;
+
+async function refreshWithDigest(instance: Instance, title: string): Promise<void> {
+  const digest = {
+    title,
+    topic: "Reading",
+    tags: [],
+    summary: "A short summary.",
+    keyPoints: ["One point"],
+    keptComments: [],
+  };
+  const { status } = await instance.send("POST", "/api/items", { url: HELD_URL, digest });
+
+  assert.ok(status >= 200 && status < 300, String(status));
+}
+
+const fetchOpen = (instance: Instance, itemId: number): boolean =>
+  instance.database.rows(
+    z.object({ id: z.number() }),
+    "select id from jobs where kind = 'fetch' and item_id = ? and state in ('queued', 'running')",
+    itemId,
+  ).length > 0;
 
 export const retryAfterProvider = async (instance: Instance) => {
   let open = 0;
@@ -236,3 +262,33 @@ export const retryAfterProvider = async (instance: Instance) => {
     heldRequests: () => heldRequests,
   };
 };
+
+export async function refusedAfterInputMoved(
+  instance: Instance,
+  provider: Readonly<Awaited<ReturnType<typeof retryAfterProvider>>>,
+): Promise<Readonly<{ itemId: number; released: number }>> {
+  const held = { title: "held", url: HELD_URL, noDigest: true, unsettled: true };
+  const itemId = await paste(instance, "held", { ...held, postText: HELD_TEXT });
+  await until("the Digest request reaches the Provider", provider.heldRequests, (n) => n === 1);
+  const generation = generationOf(instance, itemId) ?? 0;
+
+  await paste(instance, "held", { ...held, postText: `${HELD_TEXT}, replaced` });
+  await until(
+    "the replacement is published",
+    () => generationOf(instance, itemId) ?? 0,
+    (now) => now > generation,
+  );
+  await refreshWithDigest(instance, "Held");
+  const released = Date.now();
+  provider.release();
+
+  await until("the refusal is written", () => digestWait(instance, itemId), Boolean);
+  failRefresh();
+  await until(
+    "the refresh fails",
+    () => fetchOpen(instance, itemId),
+    (open) => !open,
+  );
+
+  return { itemId, released };
+}

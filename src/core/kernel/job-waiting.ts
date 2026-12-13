@@ -8,7 +8,7 @@ import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "./ai-task-state
 import type { Database } from "./database.ts";
 import { guardedBatch } from "./guards.ts";
 import type { DeferredOutcome, JobPorts } from "./job-outcome.ts";
-import { enqueueRows } from "./job-rows.ts";
+import { enqueueRows, hasOpenJob } from "./job-rows.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { listed } from "./schema-checks.ts";
 import { aiTasks, items, jobs } from "./schema.ts";
@@ -57,7 +57,9 @@ export function deferredDue(
   return readyWhen === undefined ? due : sql`case when ${readyWhen} then ${now} else ${due} end`;
 }
 
-export const CALLER_DIGEST_READY = sql`${jobs.kind} = 'digest' and ${jobs.waitReason} is null and exists (select 1 from ${items} where ${items.id} = ${jobs.itemId} and ${items.pendingDigest} is not null)`;
+const CALLER_DIGEST_PENDING = sql`${jobs.kind} = 'digest' and ${jobs.waitReason} is null and exists (select 1 from ${items} where ${items.id} = ${jobs.itemId} and ${items.pendingDigest} is not null)`;
+
+export const CALLER_DIGEST_READY = sql`${CALLER_DIGEST_PENDING} and not exists ${hasOpenJob("fetch", jobs.itemId)}`;
 
 export function wokenCallerDigests(
   db: Database,
@@ -69,7 +71,7 @@ export function wokenCallerDigests(
     jobIs("queued"),
     sql`${jobs.itemId} = ${itemId}`,
     sql`${jobs.nextAttemptAt} > ${now}`,
-    CALLER_DIGEST_READY,
+    CALLER_DIGEST_PENDING,
   );
 }
 

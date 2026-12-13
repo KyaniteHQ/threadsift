@@ -9,10 +9,11 @@ import { paste, saveProvider, until } from "./library-fixtures.ts";
 import {
   digestWait,
   failureOf,
-  generationOf,
-  HELD_TEXT,
+  HELD_FETCHER,
+  HELD_URL,
   overviewJobs,
   queueOverview,
+  refusedAfterInputMoved,
   retryAfterProvider,
   storePage,
   RETRY_AFTER_MS,
@@ -220,11 +221,10 @@ describe("Try again while a run is open for another Item of the Topic", () => {
 });
 
 describe("two Items of one Topic that publish together with an HTTP Provider saved", () => {
-  it("sends the Provider one Topic overview request at a time, waits as its Retry-After asks without spending an attempt, also when the Item's input changed during the request, and wakes the Digest job of an Item that gets a caller-sent Digest", async () => {
-    const instance = await Instance.start({ secretKey: SECRET_KEY });
+  it("sends the Provider one Topic overview request at a time, waits as its Retry-After asks without spending an attempt, also when the Item's input changed or the refresh of a caller-sent Digest failed during the request, and wakes the Digest job of an Item that gets a caller-sent Digest", async () => {
+    const instance = await Instance.start({ secretKey: SECRET_KEY, fetchers: HELD_FETCHER });
     const provider = await retryAfterProvider(instance);
     const { answers } = provider;
-    const held = { title: "three", topic: TOPIC, noDigest: true, unsettled: true };
 
     try {
       await instance.setUp();
@@ -259,22 +259,10 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
         JSON.stringify({ answers: [...answers], waiting }),
       );
 
-      const three = await paste(instance, "three", { ...held, postText: HELD_TEXT });
-      await until("the Digest request reaches the Provider", provider.heldRequests, (n) => n === 1);
-      const generation = generationOf(instance, three) ?? 0;
-
-      await paste(instance, "three", { ...held, postText: `${HELD_TEXT}, replaced` });
-      await until(
-        "the replacement of three is published",
-        () => generationOf(instance, three) ?? 0,
-        (now) => now > generation,
-      );
-      const released = Date.now();
-      provider.release();
-
+      const { itemId, released } = await refusedAfterInputMoved(instance, provider);
       const refused = await until(
-        "the Digest job of three waits for the Retry-After",
-        () => digestWait(instance, three),
+        "the held Digest job waits for the Retry-After",
+        () => digestWait(instance, itemId),
         (wait) => wait !== undefined && wait.next_attempt_at > Date.now() + RETRY_AFTER_MS / 2,
       );
 
@@ -284,7 +272,10 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
         (refused?.next_attempt_at ?? 0) >= released + RETRY_AFTER_MS,
         JSON.stringify(refused),
       );
-      assert.equal(await paste(instance, "three", { title: "Three", topic: TOPIC }), three);
+      assert.equal(
+        await paste(instance, "held", { title: "Three", topic: TOPIC, url: HELD_URL }),
+        itemId,
+      );
     } finally {
       await instance.close();
       await provider.server.stop();
