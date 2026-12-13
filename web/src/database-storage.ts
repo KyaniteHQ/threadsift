@@ -33,10 +33,25 @@ function databaseOfKey(key: string): string | null | undefined {
   return database ?? null;
 }
 
+type StorageOf = () => Storage;
+
+const local: StorageOf = () => localStorage;
+
+const tab: StorageOf = () => sessionStorage;
+
+function removeKeysWhere(storageOf: StorageOf, removes: (key: string) => boolean): void {
+  changeStorage(() => {
+    const storage = storageOf();
+
+    for (const key of Object.keys(storage)) {
+      if (removes(key)) storage.removeItem(key);
+    }
+  });
+}
+
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  for (const key of Object.keys(localStorage)) {
-    if (removes(key)) localStorage.removeItem(key);
-  }
+  removeKeysWhere(local, removes);
+  removeKeysWhere(tab, removes);
 }
 
 function enteredBefore(): z.infer<typeof EnteredSchema> | null {
@@ -69,12 +84,41 @@ export function enterDatabase(database: string, askedAt: number): void {
 export function forgetLibraryEntries(): void {
   changeStorage(() => {
     localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
-    removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
+  });
+  removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
+}
+
+export function forgetTabDraftsOfOtherLibraries(): void {
+  const entered = enteredBefore()?.database ?? null;
+
+  removeKeysWhere(tab, (key) => {
+    const owner = databaseOfKey(key);
+
+    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered;
   });
 }
 
 function keyOf(prefix: StoragePrefix, database: string, id: number): string {
   return `${prefix}${database}.${String(id)}`;
+}
+
+function isEntered(database: string): boolean {
+  return enteredBefore()?.database === database;
+}
+
+function store(storageOf: StorageOf, database: string, key: string, text: string): boolean {
+  return (
+    isEntered(database) &&
+    changeStorage(() => {
+      storageOf().setItem(key, text);
+    })
+  );
+}
+
+function unstore(storageOf: StorageOf, key: string): boolean {
+  return changeStorage(() => {
+    storageOf().removeItem(key);
+  });
 }
 
 export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
@@ -86,15 +130,46 @@ export function readEntry(prefix: StoragePrefix, database: string, id: number): 
 }
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
-  changeStorage(() => {
-    if (enteredBefore()?.database !== database) return;
-
-    localStorage.setItem(keyOf(prefix, database, id), text);
-  });
+  return store(local, database, keyOf(prefix, database, id), text);
 }
 
-export function removeEntry(prefix: StoragePrefix, database: string, id: number): void {
-  changeStorage(() => {
-    localStorage.removeItem(keyOf(prefix, database, id));
-  });
+export function removeEntry(prefix: StoragePrefix, database: string, id: number): boolean {
+  return unstore(local, keyOf(prefix, database, id));
+}
+
+export function readOldDraft(database: string, id: number): string | null {
+  try {
+    return isEntered(database) ? localStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function removeOldDraft(database: string, id: number, holding?: string): boolean {
+  const key = keyOf(NOTE_DRAFTS, database, id);
+
+  return (
+    isEntered(database) &&
+    changeStorage(() => {
+      if (holding === undefined || localStorage.getItem(key) === holding) {
+        localStorage.removeItem(key);
+      }
+    })
+  );
+}
+
+export function readTabDraft(database: string, id: number): string | null {
+  try {
+    return isEntered(database) ? sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeTabDraft(database: string, id: number, text: string): boolean {
+  return store(tab, database, keyOf(NOTE_DRAFTS, database, id), text);
+}
+
+export function removeTabDraft(database: string, id: number): boolean {
+  return isEntered(database) && unstore(tab, keyOf(NOTE_DRAFTS, database, id));
 }

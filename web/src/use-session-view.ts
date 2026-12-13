@@ -4,7 +4,11 @@ import type { RefObject } from "react";
 import { fetchSession } from "./access-api.ts";
 import { setUnauthorizedListener } from "./calls.ts";
 import { useSessionDatabase } from "./database-context.ts";
-import { enterDatabase, forgetLibraryEntries } from "./database-storage.ts";
+import {
+  enterDatabase,
+  forgetLibraryEntries,
+  forgetTabDraftsOfOtherLibraries,
+} from "./database-storage.ts";
 import { UNREACHABLE, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
@@ -76,6 +80,7 @@ export function useSessionView() {
   }, [send]);
 
   useUnauthorized(unauthorized);
+  useTabDraftsFollowLibrary();
 
   const loggedOut = useCallback(
     (notice?: string) => {
@@ -99,4 +104,18 @@ function useUnauthorized(listener: () => void) {
       setUnauthorizedListener(null);
     };
   }, [listener]);
+}
+
+function useTabDraftsFollowLibrary() {
+  useEffect(() => {
+    const leaving = new AbortController();
+
+    for (const kind of ["storage", "pageshow"] as const) {
+      addEventListener(kind, forgetTabDraftsOfOtherLibraries, { signal: leaving.signal });
+    }
+
+    return () => {
+      leaving.abort();
+    };
+  }, []);
 }

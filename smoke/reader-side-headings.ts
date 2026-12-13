@@ -261,3 +261,37 @@ export async function noteKeyScrolls(page: Page, id: number): Promise<void> {
   await expect(noteField(page)).toBeFocused();
   await expect(noteField(page)).toBeInViewport({ ratio: WHOLE });
 }
+
+export async function draftKeptPerEditor(page: Page, id: number): Promise<void> {
+  const address = `/items/${String(id)}`;
+  const unsaved = "Text the first Reader has not saved.";
+
+  await page.goto(address);
+
+  const opened = page.context().waitForEvent("page");
+
+  await page.evaluate((path) => {
+    window.open(path);
+  }, address);
+
+  const other = await opened;
+
+  try {
+    await other.setViewportSize(SIDE_VIEWPORT);
+
+    const saved = await noteField(other).inputValue();
+
+    await noteField(page).fill(unsaved);
+    await afterTwoFrames(page);
+    await noteField(other).fill(`${saved} and more`);
+    await afterTwoFrames(other);
+    await noteField(other).fill(saved);
+    await afterTwoFrames(other);
+    await page.reload();
+    await expect(noteField(page)).toHaveValue(unsaved);
+    await noteField(page).fill(saved);
+    await afterTwoFrames(page);
+  } finally {
+    await other.close();
+  }
+}

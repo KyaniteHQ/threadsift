@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { useDatabase } from "./database-context.ts";
 import { putNote } from "./keeping-api.ts";
-import { draftOf, keepDraft } from "./note-draft.ts";
+import { keepDraft, recoverDraft } from "./note-draft.ts";
+import type { OldEntry } from "./note-draft.ts";
 import { noteFlags, noteReducer, noteStart } from "./note-state.ts";
 import type { NoteAction, NoteState } from "./note-state.ts";
 
@@ -51,13 +52,22 @@ function view(state: Readonly<NoteState>) {
   };
 }
 
-function useKeptDraft(itemId: number, { saved, draft }: Readonly<NoteState>, dirty: boolean) {
+function useKeptDraft(
+  itemId: number,
+  { saved, draft }: Readonly<NoteState>,
+  dirty: boolean,
+  oldEntryRef: RefObject<OldEntry | null>,
+) {
   const database = useDatabase();
   const { revision } = saved;
 
   useEffect(() => {
-    keepDraft(database, itemId, dirty ? { body: draft, revision } : null);
-  }, [database, itemId, dirty, draft, revision]);
+    if (
+      keepDraft(database, itemId, dirty ? { body: draft, revision } : null, oldEntryRef.current)
+    ) {
+      oldEntryRef.current = null;
+    }
+  }, [database, itemId, dirty, draft, revision, oldEntryRef]);
 }
 
 export function useNote(
@@ -66,14 +76,16 @@ export function useNote(
   field: RefObject<HTMLTextAreaElement | null>,
 ) {
   const database = useDatabase();
+  const [recovery] = useState(() => recoverDraft(database, itemId));
+  const oldEntryRef = useRef(recovery.oldEntry);
   const [state, dispatch] = useReducer(noteReducer, initial, (saved) =>
-    noteStart(saved, draftOf(database, itemId)),
+    noteStart(saved, recovery.draft),
   );
 
   const send = useSend(itemId, state.draft, dispatch, field);
   const shown = view(state);
   const { saved, newer } = state;
-  useKeptDraft(itemId, state, shown.dirty || shown.pending);
+  useKeptDraft(itemId, state, shown.dirty || shown.pending, oldEntryRef);
 
   const save = useCallback(() => {
     if (shown.canSave) void send(saved.revision, false);
