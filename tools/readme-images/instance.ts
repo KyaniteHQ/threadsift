@@ -34,7 +34,7 @@ export type Json =
 
 export interface Instance {
   readonly base: string;
-  readonly send: (method: string, path: string, body?: Json) => Promise<Json>;
+  readonly send: (method: string, path: string, body?: Json, signal?: AbortSignal) => Promise<Json>;
   readonly cookie: string;
   readonly ownerKey: string;
 }
@@ -44,9 +44,11 @@ interface Server {
   readonly stop: () => Promise<void>;
 }
 
-async function answers(base: string): Promise<boolean> {
+async function answers(base: string, deadline: number): Promise<boolean> {
   try {
-    const response = await fetch(`${base}/api/session`);
+    const response = await fetch(`${base}/api/session`, {
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+    });
 
     return response.ok && SessionSchema.safeParse(await response.json()).success;
   } catch {
@@ -58,7 +60,7 @@ async function waitForSession(base: string, server: Server, deadline: number): P
   const gone = server.exited();
 
   if (gone !== null) throw new Error(`The Instance exited before it answered. ${gone}`);
-  if (await answers(base)) return;
+  if (await answers(base, deadline)) return;
   if (Date.now() > deadline) throw new Error("The Instance did not answer /api/session in time.");
   await delay(SESSION_POLL_MS);
   await waitForSession(base, server, deadline);
@@ -172,11 +174,13 @@ async function call(
   method: string,
   path: string,
   body: Json | undefined,
+  signal: AbortSignal | undefined,
 ): Promise<Json> {
+  const timeout = AbortSignal.timeout(REQUEST_MS);
   const init: RequestInit = {
     method,
     headers: { cookie, "content-type": "application/json", origin: base },
-    signal: AbortSignal.timeout(REQUEST_MS),
+    signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
   };
 
   if (body !== undefined) init.body = JSON.stringify(body);
@@ -221,6 +225,6 @@ export async function startInstance(
     base,
     cookie,
     ownerKey,
-    send: (method, path, body) => call(base, cookie, method, path, body),
+    send: (method, path, body, signal) => call(base, cookie, method, path, body, signal),
   };
 }
