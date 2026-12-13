@@ -282,7 +282,7 @@ export async function readerSideColumn(page: Page): Promise<void> {
       await noteSaveWhileSaving(page, article);
       await savedNoteKeepsItsBox(page, open);
     });
-    await test.step("a Reader's unsaved Note text comes back after a reload when a second Reader opened from it goes back to the saved Note, and a read again shows a newer Note in a clean editor and keeps unsaved text in another", () =>
+    await test.step("a Reader's unsaved Note text comes back after a reload when a second Reader opened from it goes back to the saved Note, and a read again shows a newer Note in a clean editor and keeps unsaved text in another, whose save then meets the newer Note", () =>
       draftKeptPerEditor(page, many));
     await test.step("the Sheet keeps one column with the bar's Comments button and the Highlights list after the comments", () =>
       inSheet(page, () => expectOneColumn(page, thread)));

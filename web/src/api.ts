@@ -59,11 +59,12 @@ export function fetchItemDetail(id: number, signal: AbortSignal): Promise<ItemDe
   return parsedOrGone(`/api/items/${id}`, ItemDetailResponseSchema, ({ item }) => item, signal);
 }
 
-export function fetchRelatedPick(id: number): Promise<boolean | "gone"> {
+export function fetchRelatedPick(id: number, signal: AbortSignal): Promise<boolean | "gone"> {
   return parsedOrGone(
     `/api/items/${id}/related-pick`,
     RelatedPickResponseSchema,
     ({ pending }) => pending,
+    signal,
   );
 }
 

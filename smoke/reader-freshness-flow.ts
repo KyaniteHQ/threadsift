@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
+import { POLL_MS } from "../web/src/poll-interval.ts";
 import { RELATED } from "../web/src/reader-text.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import { FIRST_TEXT } from "./reader-items.ts";
@@ -33,6 +34,36 @@ async function deletedElsewhere(page: Page, id: number): Promise<void> {
   expect(removed.status()).toBe(204);
 }
 
+async function pickEndsDuringSlowRead(page: Page, source: number, done: string): Promise<void> {
+  const detail = `/api/items/${String(source)}`;
+  const asks: Array<string> = [];
+  const asked = (request: Request): void => {
+    const { pathname } = new URL(request.url());
+
+    if (pathname === detail || pathname === `${detail}/related-pick`) asks.push(pathname);
+  };
+  const held = heldGet();
+  const detailRead = (url: URL) => url.pathname === detail;
+
+  page.on("request", asked);
+  await page.route(detailRead, held.hold);
+  try {
+    await runOnDatabase(done);
+    await held.reached;
+    const atRead = asks.length;
+
+    await page.clock.runFor(2 * POLL_MS);
+    await page.evaluate(async () => {
+      await fetch("/api/session");
+    });
+    expect(asks.slice(atRead), "no request while the read the pick asked for is held").toEqual([]);
+  } finally {
+    held.release();
+    await page.unroute(detailRead, held.hold);
+    page.off("request", asked);
+  }
+}
+
 export async function readerFreshness(page: Page): Promise<void> {
   const source = await savedItem(page.request, FRESH_SOURCE);
   const other = await savedItem(page.request, FRESH_OTHER);
@@ -43,11 +74,12 @@ export async function readerFreshness(page: Page): Promise<void> {
   await runOnDatabase(
     `insert into jobs (kind, item_id, address, state, next_attempt_at) values ('related_pick', ${String(source)}, '${FRESH_SOURCE.url}', 'queued', ${String(Number.MAX_SAFE_INTEGER)})`,
   );
+  await page.clock.install();
   await page.goto(`/items/${String(source)}`);
   await expect(titled(FRESH_SOURCE.page.title)).toBeVisible();
   await expect(reader.getByRole("heading", { name: RELATED.title, exact: true })).toHaveCount(0);
   await relatedItem(source, other, "Both explain the backup command.");
-  await runOnDatabase(`update jobs set state = 'done' where ${pick}`);
+  await pickEndsDuringSlowRead(page, source, `update jobs set state = 'done' where ${pick}`);
   await expect(reader.getByRole("heading", { name: RELATED.title, exact: true })).toBeVisible();
   await expect(reader).toContainText(FRESH_OTHER.page.title);
 

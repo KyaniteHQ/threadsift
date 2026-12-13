@@ -1,18 +1,10 @@
-import { cursorAfter, formatCursor } from "../../src/core/contract/item-cursor.ts";
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
-import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { precedes } from "./list-paging.ts";
-import { continues, readFor } from "./list-state.ts";
+import { continues } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 
-export interface Answer extends ItemList {
-  readonly filters: ListQuery;
-  readonly tail: Readonly<{ after: string; page: ItemPage }> | null;
-}
-
-type FirstPage = Pick<Answer, "items" | "next" | "filters">;
+export type Answer = ItemList & { readonly filters: ListQuery };
 
 function merged(
   known: ReadonlyArray<ListItem>,
@@ -33,51 +25,6 @@ function merged(
   });
 
   return updates.size === 0 ? retained : [...updates.values(), ...retained];
-}
-
-function deeperRows(
-  list: Readonly<ListState>,
-  first: Readonly<FirstPage>,
-): ReadonlyArray<ListItem> {
-  const edge = first.items.at(-1);
-
-  if (first.next === null || edge === undefined || !readFor(list, queryOf(first.filters))) {
-    return [];
-  }
-
-  const shown = new Set(first.items.map((item) => item.id));
-
-  return list.items.filter((row) => !shown.has(row.id) && precedes(first.filters.sort, edge, row));
-}
-
-function cursorAfterRows(first: Readonly<FirstPage>, rows: ReadonlyArray<ListItem>): string | null {
-  const last = rows.at(-1);
-
-  return last === undefined ? null : formatCursor(cursorAfter(first.filters.sort, last));
-}
-
-export function endCursor(list: Readonly<ListState>, first: Readonly<FirstPage>): string | null {
-  return list.status === "ready" && list.next === null
-    ? cursorAfterRows(first, deeperRows(list, first))
-    : null;
-}
-
-function endAfter(
-  list: Readonly<ListState>,
-  answer: Readonly<Answer>,
-  deeper: ReadonlyArray<ListItem>,
-): ItemPage {
-  if (list.status === "ready" && list.next !== null) return { items: [], next: list.next };
-
-  const { tail } = answer;
-
-  if (tail === null || tail.after !== cursorAfterRows(answer, deeper)) {
-    return { items: [], next: null };
-  }
-
-  const held = new Set([...answer.items, ...deeper].map((item) => item.id));
-
-  return { items: tail.page.items.filter((item) => !held.has(item.id)), next: tail.page.next };
 }
 
 function updatedDuringRead(
@@ -109,19 +56,16 @@ export function loaded(
   answer: Readonly<Answer>,
   before = current.known,
 ): ListState {
-  const first = updatedDuringRead(answer.items, before, current.known);
-  const deeper = deeperRows(current, answer);
-  const end = deeper.length === 0 ? null : endAfter(current, answer, deeper);
-  const added = end === null ? [] : updatedDuringRead(end.items, before, current.known);
+  const items = updatedDuringRead(answer.items, before, current.known);
 
   return {
     status: "ready",
-    known: merged(current.known, [...first, ...added]),
-    items: [...first, ...deeper, ...added],
+    known: merged(current.known, items),
+    items,
     counts: answer.counts,
     loadedAt: Date.now(),
     filters: answer.filters,
-    next: end === null ? answer.next : end.next,
+    next: answer.next,
     more: "idle",
   };
 }

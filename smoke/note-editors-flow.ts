@@ -1,8 +1,49 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { codePointCount } from "../src/core/contract/code-points.ts";
+import { selectorAt } from "../src/core/contract/highlight-anchor.ts";
+import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
+import { projectText } from "../src/core/contract/text-projection.ts";
+import { NOTE_CHANGED, NOTE_SAVE } from "../web/src/reader-text.ts";
 import { SIDE_VIEWPORT, afterTwoFrames, noteField } from "./reader-side-items.ts";
 import { itemDetail } from "./saved-item.ts";
+
+const HIGHLIGHTED = "Detail 3";
+
+async function highlightElsewhere(page: Page, id: number): Promise<number> {
+  const detail = await itemDetail(page.request, id);
+
+  if (detail.postText === null) throw new Error("the Item holds no post text");
+
+  const text = projectText(detail.postText);
+  const start = text.lastIndexOf(HIGHLIGHTED);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+
+  const kept = await page.request.post(`/api/items/${String(id)}/highlights`, {
+    data: {
+      target: { kind: "post" },
+      revision: detail.highlights.revisions.post,
+      selector: selectorAt(text, codePointCount(text, start), codePointCount(HIGHLIGHTED)),
+    },
+    headers: { origin: new URL(page.url()).origin },
+  });
+
+  expect(kept.status(), "a Highlight kept in another browser").toBe(201);
+
+  return HighlightResponseSchema.parse(await kept.json()).highlight.id;
+}
+
+async function shownAgain(pages: ReadonlyArray<Page>): Promise<void> {
+  await Promise.all(
+    pages.map((shown) =>
+      shown.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      }),
+    ),
+  );
+}
 
 export async function newerNoteReadAgain(page: Page, id: number): Promise<void> {
   const address = `/items/${String(id)}`;
@@ -13,6 +54,7 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
   }, address);
 
   const other = await opened;
+  let highlight: number | null = null;
 
   try {
     await other.setViewportSize(SIDE_VIEWPORT);
@@ -31,25 +73,26 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
     });
 
     expect(put.status(), "a Note saved in another browser").toBe(200);
-
-    const reread = other.waitForResponse(
-      (answer) => new URL(answer.url()).pathname === `/api/${address.slice(1)}`,
-    );
-
-    await Promise.all(
-      [page, other].map((shown) =>
-        shown.evaluate(() => {
-          document.dispatchEvent(new Event("visibilitychange"));
-        }),
-      ),
-    );
+    highlight = await highlightElsewhere(page, id);
+    await shownAgain([page, other]);
 
     await expect(noteField(page), "a clean editor shows the newer Note").toHaveValue(newer);
-    await reread;
+    await expect(
+      other.locator(`.rd-orig mark[data-highlights~="${String(highlight)}"]`),
+      "the second Reader shows what it read again",
+    ).toBeVisible();
     await expect(noteField(other), "an editor with unsaved text keeps it").toHaveValue(unsaved);
-    await noteField(other).fill(note.body ?? "");
-    await afterTwoFrames(other);
+    await other.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
+    await expect(other.getByText(NOTE_CHANGED), "its save meets the newer Note").toBeVisible();
   } finally {
     await other.close();
   }
+
+  const removed = await page.request.delete(
+    `/api/items/${String(id)}/highlights/${String(highlight)}`,
+    { headers: { origin: new URL(page.url()).origin } },
+  );
+
+  expect(removed.status(), "the Highlight the check kept").toBe(204);
+  await shownAgain([page]);
 }

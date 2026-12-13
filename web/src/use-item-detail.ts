@@ -5,6 +5,7 @@ import type { HighlightsView } from "../../src/core/contract/highlight-contract.
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
+import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 
@@ -138,13 +139,21 @@ function useRelatedPick(
   shown: DetailState,
   { reread, forget }: Readonly<{ reread: () => void; forget: (id: number) => void }>,
 ): void {
-  const pending = shown.status === "ready" && shown.detail.relatedPending;
+  const detail = shown.status === "ready" ? shown.detail : null;
+  const [ended, setEnded] = useState<ItemDetail | null>(null);
+  const current = useLatest(detail);
 
-  usePolling(pending, async () => {
-    const answer = await fetchRelatedPick(id);
+  usePolling(detail?.relatedPending === true && detail !== ended, async (signal) => {
+    const answer = await fetchRelatedPick(id, signal);
 
-    if (answer === "gone") forget(id);
-    else if (!answer) reread();
+    if (signal.aborted || current.current !== detail) return;
+
+    if (answer === "gone") {
+      forget(id);
+    } else if (!answer) {
+      setEnded(detail);
+      reread();
+    }
   });
 }
 

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import type { ListItem as Item } from "../src/core/contract/item-wire.ts";
 import { queryOf } from "../web/src/filters.ts";
 import type { ListQuery } from "../web/src/filters.ts";
-import { appended, endCursor, loaded } from "../web/src/list-answers.ts";
+import { appended, loaded } from "../web/src/list-answers.ts";
 import {
   needsReload,
   readFor,
@@ -111,7 +111,7 @@ describe("a changed Item keeps the rows and the counts true", () => {
     const advanced = withReadingProgress(pending, 5, 75);
     const polled = readyOf(withRead(advanced, { ...waiting, readingProgress: 10 }));
     assert.equal(polled.items[0]?.readingProgress, 75);
-    const old = { ...pending, items: [{ ...processing, readingProgress: 10 }], tail: null };
+    const old = { ...pending, items: [{ ...processing, readingProgress: 10 }] };
     const slow = readyOf(loaded(polled, old, pending.known));
     assert.equal(slow.items[0]?.readingProgress, 75);
     assert.deepEqual(slow.items[0]?.wait, waiting.wait);
@@ -149,15 +149,6 @@ describe("a changed Item keeps the rows and the counts true", () => {
     assert.equal(withRead(list, itemOf(8, 800)), list);
     assert.equal(withRead(list, FIVE), list);
   });
-});
-
-const rows = (ids: ReadonlyArray<number>) => ids.map((id) => itemOf(id, id * 100));
-const first = (ids: ReadonlyArray<number>, next: string | null, filters = NO_SEARCH) => ({
-  items: rows(ids),
-  counts: COUNTS,
-  next,
-  filters,
-  tail: null,
 });
 
 describe("the pages the browser reads join the list without repeating or skipping a row", () => {
@@ -221,7 +212,6 @@ describe("the pages the browser reads join the list without repeating or skippin
       counts: COUNTS,
       next: null,
       filters: SEARCH_A,
-      tail: null,
     });
 
     assert.deepEqual(idsOf(after), [5]);
@@ -234,35 +224,6 @@ describe("the pages the browser reads join the list without repeating or skippin
       ],
     );
     assert.equal(readFor(after, QUERY_A), true);
-  });
-
-  it("refreshes a deep list from its first page alone and keeps the loaded rows after that page in order", () => {
-    const deep = ready(rows([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]), "100.1");
-    const renamed = {
-      ...first([11, 10, 9], "900.9"),
-      items: [itemOf(11, 1100), itemOf(10, 1000), { ...itemOf(9, 900), title: "Item 9, renamed" }],
-    };
-
-    assert.equal(endCursor(deep, renamed), null);
-    const refreshed = readyOf(loaded(deep, renamed));
-    assert.deepEqual(idsOf(refreshed), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
-    assert.equal(refreshed.items[2]?.title, "Item 9, renamed");
-    assert.equal(refreshed.next, "100.1");
-    assert.deepEqual(idsOf(loaded(deep, first([10, 8, 7], "700.7"))), [10, 8, 7, 6, 5, 4, 3, 2, 1]);
-    assert.deepEqual(idsOf(loaded(deep, first([10, 9, 8], null))), [10, 9, 8]);
-    assert.equal(readyOf(loaded(deep, first([10, 9, 8], null))).next, null);
-
-    const ended = ready(rows([1, 2, 3, 4, 5, 6]), null, OLDEST);
-    const head = first([1, 2, 3], "oldest.300.3", OLDEST);
-    const after = endCursor(ended, head);
-
-    assert.equal(after, "oldest.600.6");
-    const tail = { after: after ?? "", page: page([itemOf(6, 600), itemOf(7, 700)], null) };
-    const grown = readyOf(loaded(ended, { ...head, tail }));
-    assert.deepEqual(idsOf(grown), [1, 2, 3, 4, 5, 6, 7]);
-    assert.equal(grown.next, null);
-    const moved = { ...tail, after: "oldest.500.5" };
-    assert.deepEqual(idsOf(loaded(ended, { ...head, tail: moved })), [1, 2, 3, 4, 5, 6]);
   });
 });
 
