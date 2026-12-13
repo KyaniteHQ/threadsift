@@ -1,10 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestOn } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import { digests, items, relatedItems } from "../../../core/kernel/schema.ts";
+import { jobOpen } from "../../../core/kernel/job-tables.ts";
+import { digests, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
 
 export function digestRows(db: Database, itemId: number, rule: DigestRule) {
   return db
@@ -27,4 +28,24 @@ export function relatedRows(db: Database, itemId: number, rule: DigestRule) {
     .leftJoin(digests, digestOn(rule))
     .where(eq(relatedItems.itemId, itemId))
     .orderBy(asc(relatedItems.position));
+}
+
+export function openRelatedPick(db: Database, itemId: number) {
+  return db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(eq(jobs.itemId, itemId), eq(jobs.kind, "related_pick"), jobOpen()))
+    .limit(1);
+}
+
+export async function relatedPickPending(
+  db: Database,
+  itemId: number,
+): Promise<boolean | undefined> {
+  const [[item], open] = await db.batch([
+    db.select({ id: items.id }).from(items).where(eq(items.id, itemId)),
+    openRelatedPick(db, itemId),
+  ] as const);
+
+  return item === undefined ? undefined : open.length > 0;
 }

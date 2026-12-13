@@ -135,6 +135,7 @@ An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the me
 
 - A saved-order cursor stays valid between reads because an Item id is never reused, `saved_at` is written once at insert, and a Restore keeps both. A change to either rule breaks every open cursor.
 - A `posted-newest` cursor holds `posted_at`, which a refresh settles again and the X check can clear. An Item whose posted date changes between two page reads can come on two pages or on none. `joined` in `web/src/list-reads.ts` drops the earlier row of an Item that a later page repeats, and a reload reads again up to the loaded edge in the active order, so an Item a page skipped shows after the next read.
+- A next page that answers after the Reader saved a new Reading progress for one of its rows keeps the saved value, as a reload does. A value that went from 20 to 80 and back to 20 during the read looks unchanged, so the row takes the answer's value.
 - The counts run only in a read with no cursor, because each one scans the whole `items` table.
 
 ## Reader
@@ -150,6 +151,13 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 - The post text's headings are read from the DOM, because only the DOM shows what `react-markdown` drew. The HTML tag names that a heading's label drops are the elements of the content sectioning, text content, inline text semantics, image and multimedia, embedded content, demarcating edits, table content and interactive groups of the [MDN element index](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements), without the script, form and document elements, plus `svg`, `path`, `center` and `font`, which READMEs still use in headings.
 - The `n` and `c` keys focus their target before they scroll to it, because the Note grows when it takes focus, and a scroll before the growth would leave its last lines below the fold.
 
+### Freshness
+
+- The detail answer carries `relatedPending`, true while a Related Items pick for the Item is queued or running. While it is true, the open Reader polls `GET /api/items/{id}/related-pick`, which answers only that fact. When the answer turns false, the Reader stops polling and reads the detail again once, so a slow read is never cut short by the next poll. It polls again only when a later detail answer from the Instance says another pick is pending. A Highlight kept or removed in the Reader changes the shown detail but is no such answer. A Highlight edit during that read makes the Reader drop the answer and read once more, as it does for any detail read, so the edit and the Related Items both show. A failed read keeps the earlier copy with its Try again, as any failed detail read does. The poll stops when the Reader opens another Item or closes, pauses while the page is hidden, and drops an answer that arrives after the Reader moved on. A pick changes neither the Item nor its list row, so the status answer cannot carry it, and the Log gets a `related` entry only when a pick stores at least one Item.
+- The Reader reads the detail again when the page is shown again, and when a successful list read leaves out an open Item that the last successful list read held. A list that is loading or failed in between does not count, so a failed search and a retry that leaves the Item out still read it again. An Item deleted in another tab then closes its Reader.
+- A Note save reads the list again when a word search is active at the moment the save answers, because the search matches Note text. A search started while the save was on its way counts.
+- A Note editor with no unsaved text takes a newer Note that a read of the detail brings. An editor with unsaved text keeps it, and its save meets the usual revision conflict.
+
 ### Motion
 
 - React pairs two named `<ViewTransition>` boundaries only when one unmounts and one with the same name mounts in the same commit. Two mounted boundaries with one name get a development error, and the browser then skips the transition ([React, ViewTransition](https://react.dev/reference/react/ViewTransition)).
@@ -160,6 +168,7 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 
 - A `wheel` or `touchmove` listener is passive, and the compositor can scroll the slot before the listener runs. The Reader therefore detects the owner's scroll by comparing the slot's `scrollTop` with its value at the previous `scroll` event, not at the moment of the input. The `scroll` event that the browser queues for the Reader's own reset arrives before any input, so it never counts.
 - A reading place lives in `sessionStorage`, so each tab keeps its own.
+- The movement check, the save delay and the measurement of Reading progress belong to one text revision. When a refresh replaces the text, the Reader starts again at the new revision and saves nothing until the owner scrolls, except that new text that fits on one screen gets 100 at once, as when the Reader opens it. The last save of the earlier revision carries that revision. The Instance refuses it, and the list reads again up to its loaded edge, so the row shows the stored value.
 - React removes the Sheet's dialog after the Reader's cleanup, so the slot still has layout during the final save. Closing the dialog earlier would hide the slot and clear the stored place.
 - Without a scroll margin, Chromium scrolls the slot up by half its height to show a focused control of the sticky Reader bar, because the bar's controls sit inside the slot's `scroll-padding-top`. Each control of the bar therefore sets `scroll-margin-block-end` to the window's height (`--vh`) ([measurement](decisions-and-evidence.md#reading-place-at-a-close)).
 

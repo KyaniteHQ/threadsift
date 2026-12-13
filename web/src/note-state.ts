@@ -16,7 +16,8 @@ export type NoteAction =
   | { readonly kind: "type"; readonly text: string }
   | { readonly kind: "send" }
   | { readonly kind: "answer"; readonly answer: NoteSaveResult | null; readonly body: string }
-  | { readonly kind: "take-newer" };
+  | { readonly kind: "take-newer" }
+  | { readonly kind: "read"; readonly note: NoteView };
 
 export function noteStart(saved: Readonly<NoteView>, kept: Readonly<NoteDraft> | null): NoteState {
   const keptDraft = kept === null || storedNoteBody(kept.body) === saved.body ? null : kept;
@@ -82,6 +83,15 @@ function typedAttempt({ saved, attempt }: Readonly<NoteState>, text: string): No
   }
 }
 
+function adopts(state: Readonly<NoteState>, note: Readonly<NoteView>): boolean {
+  return (
+    note.revision > state.saved.revision &&
+    state.attempt !== "saving" &&
+    state.newer === null &&
+    !noteFlags(state).dirty
+  );
+}
+
 export function noteReducer(state: Readonly<NoteState>, action: Readonly<NoteAction>): NoteState {
   switch (action.kind) {
     case "type":
@@ -103,6 +113,10 @@ export function noteReducer(state: Readonly<NoteState>, action: Readonly<NoteAct
             newer: null,
             attempt: "idle",
           };
+    case "read":
+      return adopts(state, action.note)
+        ? { ...state, saved: action.note, draft: action.note.body ?? "", attempt: "idle" }
+        : state;
 
     default: {
       const exhaustive: never = action;

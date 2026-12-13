@@ -12,6 +12,7 @@ import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
   ItemResponseSchema,
+  RelatedPickResponseSchema,
   SavedItemResponseSchema,
 } from "../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
@@ -56,6 +57,15 @@ export function fetchItem(id: number, signal?: AbortSignal): Promise<Item | "gon
 
 export function fetchItemDetail(id: number, signal: AbortSignal): Promise<ItemDetail | "gone"> {
   return parsedOrGone(`/api/items/${id}`, ItemDetailResponseSchema, ({ item }) => item, signal);
+}
+
+export function fetchRelatedPick(id: number, signal: AbortSignal): Promise<boolean | "gone"> {
+  return parsedOrGone(
+    `/api/items/${id}/related-pick`,
+    RelatedPickResponseSchema,
+    ({ pending }) => pending,
+    signal,
+  );
 }
 
 export async function putReadingProgress(

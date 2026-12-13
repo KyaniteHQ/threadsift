@@ -7,7 +7,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
 import { useDemoMode } from "./database-context.ts";
-import { queryOf, useFilters } from "./filters.ts";
+import { isSearching, queryOf, useFilters } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
 import { useReads } from "./list-reads.ts";
@@ -28,6 +28,7 @@ import { useLatest } from "./use-latest.ts";
 
 export interface Writes {
   readonly reloadList: () => void;
+  readonly reloadSearch: () => void;
   readonly progress: ProgressSender;
   readonly forget: (id: number) => void;
   readonly remove: (
@@ -140,6 +141,11 @@ export function useLibrary(sort: ItemSort) {
   const forget = useForget(setList, reads);
   usePolling(list, setList, upkeep, forget);
 
+  const searching = useLatest(isSearching(filters));
+  const reloadSearch = useCallback(() => {
+    if (searching.current) reads.reload();
+  }, [reads, searching]);
+
   const retry = useCallback(() => {
     setList((current) => ({ status: "loading", known: current.known }));
     reads.reload();
@@ -159,6 +165,7 @@ export function useLibrary(sort: ItemSort) {
     retry,
     know,
     reloadList: reads.reload,
+    reloadSearch,
     more: reads.more,
     ...changes,
     query: queryOf(filters),

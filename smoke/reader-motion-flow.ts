@@ -11,6 +11,7 @@ import {
   checkCloseRightAfterScrolling,
   checkReadingProgress,
   checkReopenWithoutScrolling,
+  checkTextReplaced,
   storedProgress,
 } from "./reading-progress-flow.ts";
 import { ownUrls, savedItem, whileRestoreHolds } from "./saved-item.ts";
@@ -138,8 +139,10 @@ async function checkGridSheet(
     checkReadingProgress(page, ids, HALF));
   await test.step("opening an Item and closing it without a scroll keeps the progress another browser stored", () =>
     checkReopenWithoutScrolling(page, card, ids.opened));
-  await test.step("closing the Sheet right after a scroll stores the progress", () =>
-    checkCloseRightAfterScrolling(page, card, ids.opened));
+  await test.step("closing the Sheet right after a scroll stores the progress, and closing it without a scroll after a refresh replaced its text stores none", async () => {
+    await checkCloseRightAfterScrolling(page, card, ids.opened);
+    await checkTextReplaced(page, card, ids.opened, MOTION_ITEM);
+  });
   await test.step("the Paste card keeps its position, answers a retry and returns keyboard focus in the Sheet", () =>
     pasteOverSheet(page, card));
   await expandGridReader(page, card);

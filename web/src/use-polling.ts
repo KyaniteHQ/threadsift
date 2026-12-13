@@ -5,7 +5,7 @@ import { POLL_MS } from "./poll-interval.ts";
 
 export function usePolling<Result>(
   active: boolean,
-  poll: () => Promise<Result>,
+  poll: (signal: AbortSignal) => Promise<Result>,
   intervalMs = POLL_MS,
 ): void {
   const pollNow = useEffectEvent(poll);
@@ -15,6 +15,7 @@ export function usePolling<Result>(
     if (!active) return NOTHING;
 
     let timer = 0;
+    const controller = new AbortController();
     const settled = (): void => {
       reading.current = false;
     };
@@ -22,7 +23,7 @@ export function usePolling<Result>(
       if (document.hidden || reading.current) return;
 
       reading.current = true;
-      void pollNow().then(settled, settled);
+      void pollNow(controller.signal).then(settled, settled);
     };
 
     const schedule = (): void => {
@@ -33,6 +34,7 @@ export function usePolling<Result>(
     schedule();
     document.addEventListener("visibilitychange", schedule);
     return () => {
+      controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", schedule);
     };

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { SECTION_TITLES, SUMMARY_LABEL } from "../src/core/contract/reader-text.ts";
 import { HINT_PANE, HINT_PANE_CONTENTS } from "../web/src/reader-text.ts";
+import { newerNoteReadAgain } from "./note-editors-flow.ts";
 import {
   BARE_COMMENT,
   CURRENT,
@@ -294,4 +295,5 @@ export async function draftKeptPerEditor(page: Page, id: number): Promise<void> 
   } finally {
     await other.close();
   }
+  await newerNoteReadAgain(page, id);
 }

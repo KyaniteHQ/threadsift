@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
-import { ListItemSchema } from "../src/core/contract/item-wire.ts";
 import type { ListItem as Item } from "../src/core/contract/item-wire.ts";
 import { queryOf } from "../web/src/filters.ts";
 import type { ListQuery } from "../web/src/filters.ts";
+import { appended, loaded } from "../web/src/list-answers.ts";
 import {
-  appended,
-  loaded,
   needsReload,
   readFor,
   withKnown,
@@ -18,88 +15,17 @@ import {
   withoutItem,
 } from "../web/src/list-state.ts";
 import type { ListState, Ready } from "../web/src/list-state.ts";
-
-const itemOf = (id: number, savedAt: number): Item =>
-  ListItemSchema.parse({
-    id,
-    source: "reddit",
-    kind: "reddit-post",
-    normalizedUrl: `https://example.com/${String(id)}`,
-    originalUrl: `https://example.com/${String(id)}`,
-    savedAt,
-    title: `Item ${String(id)}`,
-    digestTitle: null,
-    digestTopic: null,
-    digestOutcome: "none",
-    digestFailure: null,
-    readingProgress: null,
-    author: null,
-    community: null,
-    fetchedAt: null,
-    fetch: null,
-    xNote: null,
-    postedAt: null,
-    language: null,
-    description: null,
-    excerpt: null,
-    articleWords: null,
-    firstKept: null,
-    highlightLine: null,
-    summary: null,
-    tags: [],
-    stars: null,
-    commentCount: null,
-    wait: null,
-    image: null,
-    fillable: false,
-    status: "ready",
-    reason: null,
-    retry: null,
-  });
+import { COUNTS, NO_SEARCH, OLDEST, idsOf, itemOf, ready, readyOf } from "./list-fixtures.ts";
 
 const FIVE = itemOf(5, 500);
 const FOUR = itemOf(4, 400);
-const COUNTS: FilterCounts = {
-  providerSaved: false,
-  total: 3,
-  sources: [
-    { key: "reddit", count: 2 },
-    { key: "x", count: 1 },
-  ],
-  topics: [],
-  tags: [],
-};
-
-const NO_SEARCH: ListQuery = { q: "", source: null, topic: null, tag: null, sort: "saved-newest" };
-
 const SEARCH_A: ListQuery = { ...NO_SEARCH, q: "a" };
 const SEARCH_B: ListQuery = { ...NO_SEARCH, q: "b" };
 const QUERY_A = queryOf(SEARCH_A);
 const QUERY_B = queryOf(SEARCH_B);
 
-const ready = (items: ReadonlyArray<Item>, next: string | null, filters = NO_SEARCH): Ready => ({
-  status: "ready",
-  known: items,
-  items,
-  counts: COUNTS,
-  loadedAt: 0,
-  filters,
-  next,
-  more: "idle",
-});
-
-function readyOf(list: Readonly<ListState>): Readonly<Ready> {
-  if (list.status !== "ready") assert.fail(`the list is ${list.status}`);
-
-  return list;
-}
-
-const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
-  readyOf(list).items.map(({ id }) => id);
-
 const moreOf = (list: Readonly<ListState>) => readyOf(list).more;
 
-const OLDEST: ListQuery = { ...NO_SEARCH, sort: "saved-oldest" };
 const POSTED: ListQuery = { ...NO_SEARCH, sort: "posted-newest" };
 
 const postedOf = (id: number, savedAt: number, postedAt: number | null): Item => ({
@@ -229,26 +155,41 @@ describe("the pages the browser reads join the list without repeating or skippin
   it("appends the next page, skips a row it already holds, and takes the new cursor", () => {
     const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
     const overlap = [{ ...FOUR, title: "Older title" }, itemOf(3, 300)];
-    const next = appended(list, page(overlap, null), {
-      query: QUERY_A,
-      cursor: "400.4",
-    });
+    const next = appended(
+      list,
+      page(overlap, null),
+      { query: QUERY_A, cursor: "400.4" },
+      list.known,
+    );
 
     assert.deepEqual(idsOf(next), [5, 4, 3]);
     assert.equal(readyOf(next).next, null);
     assert.deepEqual(readyOf(next).items[1], FOUR);
     assert.deepEqual(new Set(next.known), new Set([FIVE, FOUR, itemOf(3, 300)]));
+
+    const opened = { ...itemOf(3, 300), readingProgress: 20 };
+    const reading = { ...list, known: [...list.known, opened] };
+    const saved = readyOf(withReadingProgress(reading, 3, 80));
+    const late = appended(
+      saved,
+      page([opened], null),
+      { query: QUERY_A, cursor: "400.4" },
+      reading.known,
+    );
+
+    assert.equal(readyOf(late).items[2]?.readingProgress, 80);
+    assert.equal(late.known.find((item) => item.id === 3)?.readingProgress, 80);
   });
 
   it("drops a page that was read for another query or another cursor", () => {
     const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
 
     assert.equal(
-      appended(list, page([itemOf(3, 300)], null), { query: QUERY_B, cursor: "400.4" }),
+      appended(list, page([itemOf(3, 300)], null), { query: QUERY_B, cursor: "400.4" }, list.known),
       list,
     );
     assert.equal(
-      appended(list, page([itemOf(3, 300)], null), { query: QUERY_A, cursor: "300.3" }),
+      appended(list, page([itemOf(3, 300)], null), { query: QUERY_A, cursor: "300.3" }, list.known),
       list,
     );
   });

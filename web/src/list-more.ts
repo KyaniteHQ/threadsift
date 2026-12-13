@@ -4,7 +4,8 @@ import type { RefObject } from "react";
 import { fetchItemsAfter } from "./api.ts";
 import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { appended, continues, withMore } from "./list-state.ts";
+import { appended } from "./list-answers.ts";
+import { continues, withMore } from "./list-state.ts";
 import type { ListState, Wiring } from "./list-state.ts";
 import { useLatest } from "./use-latest.ts";
 
@@ -14,13 +15,14 @@ interface MoreWiring extends Wiring {
 }
 
 async function readNext(
-  { setList, ticket }: Readonly<MoreWiring>,
+  { setList, ticket, latest }: Readonly<MoreWiring>,
   asked: Readonly<ListQuery>,
   query: string,
   cursor: string,
 ): Promise<void> {
   setList((now) => withMore(now, query, cursor, "loading"));
   const signal = ticket.current();
+  const before = latest.current.known;
   const page = await fetchItemsAfter(asked, cursor, signal).catch(() => null);
 
   if (signal.aborted) return;
@@ -31,7 +33,7 @@ async function readNext(
     return;
   }
 
-  setList((now) => appended(now, page, { query, cursor }));
+  setList((now) => appended(now, page, { query, cursor }, before));
 }
 
 function startNext(paging: Readonly<MoreWiring>): void {

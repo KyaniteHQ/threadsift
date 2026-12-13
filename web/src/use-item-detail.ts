@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
 
 import type { HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { fetchItemDetail } from "./api.ts";
+import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
+import { useLatest } from "./use-latest.ts";
+import { usePolling } from "./use-polling.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 
 export type Copy = "current" | "earlier" | "rereading";
@@ -12,7 +14,12 @@ export type Copy = "current" | "earlier" | "rereading";
 export type DetailState =
   | { readonly status: "loading" }
   | { readonly status: "failed" }
-  | { readonly status: "ready"; readonly detail: ItemDetail; readonly copy: Copy };
+  | {
+      readonly status: "ready";
+      readonly detail: ItemDetail;
+      readonly copy: Copy;
+      readonly answered: ItemDetail;
+    };
 
 type Answer = Readonly<{ id: number; state: Exclude<DetailState, { status: "loading" }> }>;
 
@@ -20,6 +27,7 @@ export interface DetailActions {
   readonly retry: () => void;
   readonly reload: () => void;
   readonly editHighlights: (edit: (view: HighlightsView) => HighlightsView) => void;
+  readonly noteSaved: () => void;
 }
 
 const LOADING: DetailState = { status: "loading" };
@@ -43,7 +51,7 @@ export function refreshKey(item: Readonly<Item>): string {
 const FAILED: Answer["state"] = { status: "failed" };
 
 function ready(detail: ItemDetail): Answer["state"] {
-  return { status: "ready", detail, copy: "current" };
+  return { status: "ready", detail, copy: "current", answered: detail };
 }
 
 function rereading(was: Answer | null): Answer | null {
@@ -63,7 +71,10 @@ function settled(was: Answer | null, id: number, state: Answer["state"]): Answer
 function useActions(
   setAnswer: Dispatch<SetStateAction<Answer | null>>,
   setAttempt: Dispatch<SetStateAction<number>>,
-  noteEdit: () => void,
+  {
+    refreshAfterEdit,
+    noteSaved,
+  }: Readonly<Pick<DetailActions, "noteSaved"> & { refreshAfterEdit: () => void }>,
   shown: DetailState,
 ): DetailActions {
   const busy = shown.status === "ready" && shown.copy === "rereading";
@@ -81,7 +92,7 @@ function useActions(
 
   const editHighlights = useCallback(
     (edit: (view: HighlightsView) => HighlightsView) => {
-      noteEdit();
+      refreshAfterEdit();
       setAnswer((was) => {
         if (was === null || was.state.status !== "ready") return was;
 
@@ -93,29 +104,82 @@ function useActions(
         };
       });
     },
-    [setAnswer, noteEdit],
+    [setAnswer, refreshAfterEdit],
   );
 
-  return useMemo(() => ({ retry, reload, editHighlights }), [retry, reload, editHighlights]);
+  return useMemo(
+    () => ({ retry, reload, editHighlights, noteSaved }),
+    [retry, reload, editHighlights, noteSaved],
+  );
 }
 
-type ListControls = Pick<ReaderControls, "forget" | "reloadList">;
+function useListDrop(id: number, listed: boolean | null, reread: () => void): void {
+  const seen = useRef({ id, listed });
 
-export function useItemDetail(
+  useEffect(() => {
+    const was = seen.current;
+
+    if (was.id !== id) {
+      seen.current = { id, listed };
+    } else if (listed !== null) {
+      seen.current = { id, listed };
+      if (was.listed === true && !listed) reread();
+    }
+  }, [id, listed, reread]);
+}
+
+function useVisibleAgain(reread: () => void): void {
+  useEffect(() => {
+    const visible = (): void => {
+      if (!document.hidden) reread();
+    };
+
+    document.addEventListener("visibilitychange", visible);
+
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [reread]);
+}
+
+function useRelatedPick(
   id: number,
-  refresh: string,
-  { forget, reloadList }: Readonly<ListControls>,
-) {
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const edits = useRef(0);
+  shown: DetailState,
+  { reread, forget }: Readonly<{ reread: () => void; forget: (id: number) => void }>,
+): void {
+  const answered = shown.status === "ready" ? shown.answered : null;
+  const [ended, setEnded] = useState<ItemDetail | null>(null);
+  const current = useLatest(answered);
 
-  const noteEdit = useCallback(() => {
-    edits.current += 1;
-    reloadList();
-  }, [reloadList]);
+  usePolling(answered?.relatedPending === true && answered !== ended, async (signal) => {
+    const answer = await fetchRelatedPick(id, signal);
 
-  const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
+    if (signal.aborted || current.current !== answered) return;
+
+    if (answer === "gone") {
+      forget(id);
+    } else if (!answer) {
+      setEnded(answered);
+      reread();
+    }
+  });
+}
+
+type ListControls = Pick<ReaderControls, "forget" | "reloadList" | "reloadSearch" | "listed">;
+
+function useDetailRead(
+  request: Readonly<{ id: number; refresh: string; attempt: number }>,
+  edits: Readonly<RefObject<number>>,
+  {
+    setAnswer,
+    setAttempt,
+    forget,
+  }: Readonly<{
+    setAnswer: Dispatch<SetStateAction<Answer | null>>;
+    setAttempt: Dispatch<SetStateAction<number>>;
+    forget: (id: number) => void;
+  }>,
+): void {
   const gone = useEffectEvent(forget);
 
   useEffect(() => {
@@ -143,10 +207,39 @@ export function useItemDetail(
     return () => {
       controller.abort();
     };
-  }, [request]);
+  }, [request, edits, setAnswer, setAttempt]);
+}
+
+export function useItemDetail(
+  id: number,
+  refresh: string,
+  { forget, reloadList, reloadSearch, listed }: Readonly<ListControls>,
+) {
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const edits = useRef(0);
+
+  const refreshAfterEdit = useCallback(() => {
+    edits.current += 1;
+    reloadList();
+  }, [reloadList]);
+
+  const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
+
+  useDetailRead(request, edits, { setAnswer, setAttempt, forget });
 
   const state: DetailState = answer?.id === id ? answer.state : LOADING;
-  const actions = useActions(setAnswer, setAttempt, noteEdit, state);
+  const actions = useActions(
+    setAnswer,
+    setAttempt,
+    { refreshAfterEdit, noteSaved: reloadSearch },
+    state,
+  );
+  const { reload } = actions;
+
+  useListDrop(id, listed, reload);
+  useVisibleAgain(reload);
+  useRelatedPick(id, state, { reread: reload, forget });
 
   return { state, actions };
 }

@@ -14,6 +14,8 @@ export const ItemResponseSchema = z.object({ item: ItemSchema });
 
 export const ItemDetailResponseSchema = z.object({ item: ItemDetailSchema });
 
+export const RelatedPickResponseSchema = z.object({ pending: z.boolean() });
+
 export const ItemPageResponseSchema = z.object({
   items: z.array(ListItemSchema),
   next: z.string().nullable(),

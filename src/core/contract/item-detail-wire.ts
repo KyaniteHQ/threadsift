@@ -31,6 +31,7 @@ export const ItemDetailSchema = withShownStatus(
     highlights: HighlightsViewSchema,
     note: NoteViewSchema,
     related: RelatedSchema,
+    relatedPending: z.boolean(),
   }),
 );
 

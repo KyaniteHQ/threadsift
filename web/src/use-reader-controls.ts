@@ -17,6 +17,8 @@ export interface ReaderControls {
   readonly mode: BarMode;
   readonly settingsKey: string;
   readonly reloadList: Writes["reloadList"];
+  readonly reloadSearch: Writes["reloadSearch"];
+  readonly listed: boolean | null;
   readonly titleFocus: number | null;
   readonly progress: Writes["progress"];
   readonly remove: (item: Item) => Promise<void>;
@@ -24,6 +26,10 @@ export interface ReaderControls {
   readonly announce: (text: string) => void;
   readonly close: () => void;
   readonly hintPlaced: (inBar: boolean) => void;
+}
+
+function listedIn(list: Readonly<ListState>, openId: number | null): boolean | null {
+  return list.status === "ready" ? list.items.some((item) => item.id === openId) : null;
 }
 
 function modeOf(look: Readonly<Look>): ReaderControls["mode"] {
@@ -45,18 +51,18 @@ function useControls({
   look,
   navigation: { close, titleFocus },
   writes,
+  listed,
   remove,
   announce,
   hintPlaced,
-}: Readonly<{
-  look: Look;
-  navigation: Readonly<Pick<ReturnType<typeof useNavigation>, "close" | "titleFocus">>;
-  writes: Pick<Writes, "reloadList" | "forget" | "progress">;
-  remove: ReaderControls["remove"];
-  announce: ReaderControls["announce"];
-  hintPlaced: ReaderControls["hintPlaced"];
-}>): ReaderControls {
-  const { reloadList, forget, progress } = writes;
+}: Readonly<
+  Pick<ReaderControls, "listed" | "remove" | "announce" | "hintPlaced"> & {
+    look: Look;
+    navigation: Readonly<Pick<ReturnType<typeof useNavigation>, "close" | "titleFocus">>;
+    writes: Pick<Writes, "reloadList" | "reloadSearch" | "forget" | "progress">;
+  }
+>): ReaderControls {
+  const { reloadList, reloadSearch, forget, progress } = writes;
   const mode = modeOf(look);
   const settingsKey = JSON.stringify(look.settings);
 
@@ -65,6 +71,8 @@ function useControls({
       mode,
       settingsKey,
       reloadList,
+      reloadSearch,
+      listed,
       titleFocus,
       progress,
       remove,
@@ -78,9 +86,11 @@ function useControls({
       close,
       forget,
       hintPlaced,
+      listed,
       mode,
       progress,
       reloadList,
+      reloadSearch,
       remove,
       settingsKey,
       titleFocus,
@@ -120,6 +130,7 @@ export function useReaderControls({
     navigation,
     remove,
     writes,
+    listed: listedIn(list, route.openId),
     announce,
     hintPlaced: setHintInBar,
   });

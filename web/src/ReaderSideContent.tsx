@@ -44,7 +44,14 @@ export function ReaderSideContent({
   detail,
   side,
   ids,
-}: Readonly<{ item: Item; detail: ItemDetail; side: SideSlot; ids: SectionIds }>) {
+  noteSaved,
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  side: SideSlot;
+  ids: SectionIds;
+  noteSaved: () => void;
+}>) {
   const demo = useDemoMode();
   const { node, beside, contents } = side;
 
@@ -59,7 +66,7 @@ export function ReaderSideContent({
           {demo ? (
             detail.note.body !== null && <PublicNote body={detail.note.body} />
           ) : (
-            <NoteBox key={item.id} itemId={item.id} initial={detail.note} />
+            <NoteBox key={item.id} itemId={item.id} read={detail.note} saved={noteSaved} />
           )}
         </>,
         node,

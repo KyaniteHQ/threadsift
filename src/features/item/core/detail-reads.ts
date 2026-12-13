@@ -5,7 +5,7 @@ import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { githubRepos, itemTags, items, media, tags, threads } from "../../../core/kernel/schema.ts";
 import { sizedImageRows } from "../../media/core/media-reads.ts";
 import { threadReads } from "../../thread/core/thread-read.ts";
-import { digestRows, relatedRows } from "./digest-reads.ts";
+import { digestRows, openRelatedPick, relatedRows } from "./digest-reads.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
 import { ITEM_TAG_ORDER } from "./item-view-columns.ts";
@@ -55,7 +55,11 @@ function readerReads(db: Database, id: number, rule: DigestRule) {
 }
 
 export function detailReads(db: Database, id: number) {
-  return db.batch([itemRead(db, id, "current"), ...readerReads(db, id, "current")] as const);
+  return db.batch([
+    itemRead(db, id, "current"),
+    ...readerReads(db, id, "current"),
+    openRelatedPick(db, id),
+  ] as const);
 }
 
 export function planReads(db: Database, id: number) {
