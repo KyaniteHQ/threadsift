@@ -10,7 +10,7 @@ import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
 import { cellOf, isAbsent, optionalCellOf, validPage } from "./restore-cells.ts";
-import { isRestorableFile, isRestorableImageRoute } from "./restore-file-keys.ts";
+import { isRestorableFile, isRestorableImageRoute, isStorableFile } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
 type LeftOutColumnDefault = string | number | null;
@@ -234,7 +234,7 @@ const FILE_REFERENCES = {
   media: { key: "file_key", owner: "item_id", kind: "image" },
 } as const;
 
-function validFileReference(table: string, row: Readonly<Row>): boolean {
+function validFileReference(table: string, row: Readonly<Row>, storable: boolean): boolean {
   const attribution = row["x_attribution"];
   if (table === "threads" && attribution !== undefined && attribution !== null) {
     const raw = z.string().safeParse(attribution);
@@ -253,7 +253,8 @@ function validFileReference(table: string, row: Readonly<Row>): boolean {
   const value = row[key];
   if (value === null) return true;
   const parsed = z.string().safeParse(value);
-  return parsed.success && isRestorableFile(parsed.data, kind, String(row[owner]));
+  const valid = storable ? isStorableFile : isRestorableFile;
+  return parsed.success && valid(parsed.data, kind, String(row[owner]));
 }
 
 const ItemKind = z.enum(KINDS);
@@ -269,7 +270,11 @@ function validItem(row: Readonly<Row>): boolean {
   );
 }
 
-export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
+export function lineVerdict(
+  spec: Readonly<TableSpec>,
+  row: Readonly<Row>,
+  storable: boolean,
+): LineVerdict {
   const verdict = columnsVerdict(spec, row);
 
   if (verdict !== "valid") return verdict;
@@ -279,7 +284,7 @@ export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): Line
       ({ name, cell }) => isAbsent(row[name]) || cell.safeParse(row[name]).success,
     ) &&
     (spec.name !== "items" || validItem(row)) &&
-    validFileReference(spec.name, row)
+    validFileReference(spec.name, row, storable)
     ? "valid"
     : "format";
 }

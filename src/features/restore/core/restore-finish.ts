@@ -90,16 +90,17 @@ function proposalsWithoutSubject(db: Database, run: Readonly<RestoreRow>) {
 }
 
 function openWorkTally(db: Database, run: Readonly<RestoreRow>, manifest: Readonly<Manifest>) {
-  return db
-    .update(restoreRuns)
-    .set({
-      restored: tallied("restored", [
-        [
+  const counted: readonly [string, number] =
+    manifest.format === 2
+      ? [OPEN_RECORDED, 0]
+      : [
           manifest.recordsOpenWork === true ? OPEN_RECORDED : OPEN_UNRECORDED,
           manifest.openItems ?? 0,
-        ],
-      ]),
-    })
+        ];
+
+  return db
+    .update(restoreRuns)
+    .set({ restored: tallied("restored", [counted]) })
     .where(eq(restoreRuns.id, run.id));
 }
 

@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+
+import { z } from "zod";
+
+import { firstLongText } from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import {
+  missingTextZips,
+  noTextStored,
+  repairedInBoundUnits,
+  watchedRepairs,
+} from "./missing-text-fixtures.ts";
+import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
+import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
+import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
+import { zipOf } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
+
+const CursorSeen = z.object({
+  replaced: z.object({ pass: z.number(), rescan: z.object({ file: z.number() }) }).optional(),
+});
+
+type Settled = Awaited<ReturnType<typeof settledRestore>>;
+
+function watchedCursors(instance: Instance) {
+  instance.database.exec("create table seen_cursors (restore_id integer, cursor text)");
+  instance.database.exec(
+    "create trigger seen_cursor after update of cursor on restores begin insert into seen_cursors values (new.id, new.cursor); end",
+  );
+
+  return (id: number) =>
+    instance.database
+      .rows(
+        z.object({ cursor: z.string() }),
+        "select cursor from seen_cursors where restore_id = ?",
+        id,
+      )
+      .flatMap(({ cursor }) => {
+        const seen = CursorSeen.safeParse(JSON.parse(cursor));
+
+        return seen.success && seen.data.replaced !== undefined ? [seen.data.replaced] : [];
+      });
+}
+
+function restoredInTurn(into: Instance, zips: ReadonlyArray<Entries>) {
+  return zips.reduce(async (before, zip) => {
+    const statuses = await before;
+    const id = await startedRestore(into, zipOf(zip));
+
+    return [...statuses, { id, status: await settledRestore(into, ["done", "failed"]) }];
+  }, Promise.resolve<ReadonlyArray<{ id: number; status: Settled }>>([]));
+}
+
+async function checkedThenCancelled(into: Instance, zip: Entries): Promise<number> {
+  const id = await startedRestore(into, zipOf(zip));
+  const past = await pastCheck(into);
+
+  assert.ok(past.state === "running", JSON.stringify(past));
+  assert.ok([202, 204].includes((await into.send("DELETE", `/api/restore/${String(id)}`)).status));
+  assert.equal((await settledRestore(into, ["cancelled", "failed"])).state, "cancelled");
+
+  return id;
+}
+
+async function restoredLogicalRows(
+  source: Instance,
+  into: Instance,
+  entries: Entries,
+  library: SavedLibrary,
+) {
+  const { small, big, refused, newTask, logical } = replacedZips(entries, library);
+  const cursorsOf = watchedCursors(into);
+  const settled = await restoredInTurn(into, refused);
+  const passed = cursorsOf(await checkedThenCancelled(into, big));
+  const [missing, twice] = settled.slice(-2).map(({ id }) => cursorsOf(id));
+  const empty = await into.itemTotal();
+  const [finished] = (await restoredInTurn(into, [small])).map(({ status }) => status);
+
+  assert.deepEqual(
+    settled.map(({ status }) => status.state === "failed" && status.failure),
+    refused.map(() => "format"),
+  );
+  assert.equal(empty, 0);
+  assert.ok([missing, twice].every((passes) => passes?.some(({ pass }) => pass === 1) === true));
+  assert.ok(
+    passed.some(({ pass, rescan }) => pass === 1 && rescan.file > 0 && rescan.file < RESCAN_FILES),
+  );
+  assert.ok(finished?.state === "done");
+  assert.deepEqual(
+    Object.fromEntries(Object.keys(logical).map((table) => [table, finished.restored[table]])),
+    logical,
+  );
+  assert.deepEqual(
+    Object.values(finished.dropped).filter((count) => count > 0),
+    [],
+  );
+  assert.deepEqual(finished.unfinished, { kind: "recorded", items: 0 });
+
+  const { highlightedId } = library;
+  const [read, kept, long] = await Promise.all([
+    into.detail(highlightedId),
+    source.detail(highlightedId),
+    into.detail(firstLongText(library).id),
+  ]);
+
+  assert.deepEqual(
+    [read.title, read.note.body, read.highlights.items.map(({ status }) => status), long.postText],
+    [WINNING_TITLE, kept.note.body, ["attached"], WINNING_TEXT],
+  );
+  assert.deepEqual(
+    into.database.rows(
+      RowSchema,
+      "select digests.task_id, ai_tasks.item_id from digests join ai_tasks on ai_tasks.id = digests.task_id where digests.item_id = ?",
+      highlightedId,
+    ),
+    [{ task_id: newTask, item_id: null }],
+  );
+  await assertPublished(source, into, firstLongText(library).id);
+}
+
+export async function replacedRestored(
+  source: Instance,
+  entries: Entries,
+  library: SavedLibrary,
+): Promise<Instance> {
+  const into = await Instance.start({ secretKey: SECRET_KEY });
+  let restored = false;
+
+  try {
+    await into.setUp();
+    await restoredLogicalRows(source, into, entries, library);
+    restored = true;
+
+    return into;
+  } finally {
+    if (!restored) await into.close();
+  }
+}
+
+type Restore = (
+  changed: Entries,
+  prepare: (into: Instance) => Promise<void>,
+) => Promise<Readonly<{ missingFiles: number; files: number }>>;
+
+export async function missingTextRestored(
+  entries: Entries,
+  id: number,
+  restore: Restore,
+): Promise<void> {
+  const held: Array<Instance> = [];
+  const restoredInto = async (zip: Entries) => {
+    await held.at(-1)?.close();
+    const done = await restore(zip, (into) => {
+      held.push(into);
+      watchedRepairs(into);
+
+      return Promise.resolve();
+    });
+    const into = held.at(-1);
+
+    assert.ok(into !== undefined);
+
+    return { done, into };
+  };
+  const [lacking, replacedLacking, longKeys] = missingTextZips(entries, id);
+  const first = await restoredInto(lacking);
+
+  assert.deepEqual([first.done.missingFiles, first.done.files], [1, 0]);
+  await noTextStored(first.into, id);
+
+  const second = await restoredInto(replacedLacking);
+
+  assert.equal(second.done.missingFiles, 1);
+  await noTextStored(second.into, id);
+
+  const third = await restoredInto(longKeys);
+
+  repairedInBoundUnits(third.into, third.done.missingFiles);
+}

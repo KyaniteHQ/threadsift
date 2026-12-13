@@ -14,7 +14,7 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { databaseNameOf } from "./session-fixtures.ts";
+import { databaseNameOf, resumedReplaced } from "./session-fixtures.ts";
 import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -169,8 +169,9 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.equal(fromTarget, fromSource);
     });
 
-    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item", async () => {
+    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
+      await resumedReplaced(t, zip);
     });
 
     it("refuses a Cancel once the library holds the restored Items, and a Resume of a Restore that did not give up", async () => {

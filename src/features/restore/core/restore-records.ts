@@ -7,6 +7,7 @@ import {
   RESTORE_LINE_BYTES,
   RESTORE_UNIT_BYTES,
   RESTORE_UNIT_LINES,
+  OPEN_RECORDED,
   entering,
   missingTopicTally,
 } from "../../../core/contract/restore-contract.ts";
@@ -15,69 +16,56 @@ import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import type { ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
+import type { ZipSource } from "../../export/core/zip-read.ts";
 import { rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
 import type { Lines } from "./restore-lines.ts";
-import { postTextRows } from "./restore-post-text.ts";
-import { RESTORE_ORDER } from "./restore-registry.ts";
+import { logicalWindow, openRecorded } from "./restore-logical.ts";
+import { firstRecordFile } from "./restore-record-entries.ts";
+import type { RecordFile } from "./restore-record-entries.ts";
+import type { TableSpec } from "./restore-registry.ts";
 import { checkedOneRow, insertRows, knownTable, parkPages, rowRuns } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
 interface Opened {
-  readonly file: number;
+  readonly file: RecordFile;
   readonly entry: NonNullable<Cursor["entry"]>;
   readonly offset: number;
   readonly line: number;
 }
 
-interface RecordFile {
-  readonly table: string;
-  readonly entry: ZipEntry;
-}
-
-export function recordFiles({ directory, manifest }: Readonly<Release>): ReadonlyArray<RecordFile> {
-  const entries = new Map(directory.entries.map((entry) => [entry.name, entry]));
-
-  return RESTORE_ORDER.flatMap((table) => {
-    const listed = manifest.tables[table];
-
-    return listed === undefined || listed.rows === 0
-      ? []
-      : listed.files.map((file) => {
-          const entry = entries.get(`${directory.root}/${file}`);
-
-          if (entry === undefined) throw new Error("A record file of the zip is missing");
-
-          return { table, entry };
-        });
-  });
-}
-
 async function opened(
   source: Readonly<ZipSource>,
-  cursor: Readonly<Cursor>,
   release: Readonly<Release>,
+  cursor: Readonly<Cursor>,
 ): Promise<Opened | null> {
   const { entry } = cursor;
 
   if (entry !== null && cursor.offset < entry.size) {
-    return { file: cursor.file, entry, offset: cursor.offset, line: cursor.line };
+    const file = firstRecordFile(release, ({ position }) => position === cursor.file);
+    const start = file === null ? null : (await entrySpan(source, file.entry)).start;
+
+    if (file?.table !== entry.table || file.entry.size !== entry.size || start !== entry.start) {
+      throw new Error("The cursor names another record file than the zip holds at its place");
+    }
+
+    return { file, entry, offset: cursor.offset, line: cursor.line };
   }
 
-  const files = recordFiles(release);
   const from = entry === null ? cursor.file : cursor.file + 1;
-  const file = files.findIndex((listed, at) => at >= from && listed.entry.size > 0);
-  const listed = files[file];
+  const file = firstRecordFile(
+    release,
+    ({ position, entry: held }) => position >= from && held.size > 0,
+  );
 
-  if (listed === undefined) return null;
+  if (file === null) return null;
 
   return {
     file,
     entry: {
-      table: listed.table,
-      start: (await entrySpan(source, listed.entry)).start,
-      size: listed.entry.size,
+      table: file.table,
+      start: (await entrySpan(source, file.entry)).start,
+      size: file.entry.size,
     },
     offset: 0,
     line: 0,
@@ -107,37 +95,21 @@ async function windowLines(
   return windowLines(source, { entry, offset }, Math.min(length * 2, entry.size - offset));
 }
 
-export async function tablesUnit(
-  ports: JobPorts,
+function runWrites(
+  { db }: JobPorts,
   run: Readonly<RestoreRow>,
-  source: Readonly<ZipSource>,
   release: Readonly<Release>,
-): Promise<JobOutcome> {
-  const { db } = ports;
-  const at = await opened(source, CursorSchema.parse(JSON.parse(run.cursor)), release);
-
-  if (at === null) {
-    return steppedUnit(db, run, entering("files"));
-  }
-
-  const spec = knownTable(at.entry.table);
-
-  const window = await windowLines(source, at);
-  const records = rowsOf(window.lines);
-  const rows = spec.name === "items" ? postTextRows(release.directory, records) : records;
-  const runs = await rowRuns(db, spec, rows);
-  const size = runs.reduce((count, part) => count + part.records.length, 0);
-  const next: Cursor = {
-    file: at.file,
-    entry: at.entry,
-    offset: at.offset + consumedBytes(window, size),
-    line: at.line + size,
-  };
+  spec: Readonly<TableSpec>,
+  runs: Awaited<ReturnType<typeof rowRuns>>,
+) {
   const written = spec.singleton === "reset" ? checkedOneRow(runs) : runs;
-  const writes = written.flatMap((part) => {
+
+  return written.flatMap((part) => {
     const inserted = sql`changes()`;
-    const counts: Array<[string, SQL]> = [[spec.name, inserted]];
+    const open = openRecorded(release, spec.name, part.records);
+    const counts: Array<[string, SQL | number]> = [[spec.name, inserted]];
     if (part.missingTopic) counts.push([missingTopicTally(spec.name), inserted]);
+    if (open > 0) counts.push([OPEN_RECORDED, open]);
     return [
       insertRows(db, spec, part.records),
       db
@@ -149,6 +121,33 @@ export async function tablesUnit(
         .where(eq(restoreRuns.id, run.id)),
     ];
   });
+}
+
+export async function tablesUnit(
+  ports: JobPorts,
+  run: Readonly<RestoreRow>,
+  source: Readonly<ZipSource>,
+  release: Readonly<Release>,
+): Promise<JobOutcome> {
+  const { db } = ports;
+  const at = await opened(source, release, CursorSchema.parse(JSON.parse(run.cursor)));
+
+  if (at === null) return steppedUnit(db, run, entering("files"));
+
+  const spec = knownTable(at.entry.table);
+
+  const window = await windowLines(source, at);
+  const logical = await logicalWindow(source, release, at.file, rowsOf(window.lines));
+  const runs = logical.rows.length === 0 ? [] : await rowRuns(db, spec, logical.rows);
+  const size = runs.reduce((count, part) => count + part.records.length, 0);
+  const physical = logical.lines[size] ?? logical.classified;
+  const next: Cursor = {
+    file: at.file.position,
+    entry: at.entry,
+    offset: at.offset + consumedBytes(window, physical),
+    line: at.line + physical,
+  };
+  const writes = runWrites(ports, run, release, spec, runs);
   const taken = runs.flatMap((part) => part.records);
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [

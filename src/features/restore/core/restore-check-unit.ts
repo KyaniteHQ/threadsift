@@ -1,9 +1,12 @@
-import { CheckCursorSchema, entering } from "../../../core/contract/restore-contract.ts";
+import { CheckCursorSchema } from "../../../core/contract/restore-check-contract.ts";
+import type { CheckCursor } from "../../../core/contract/restore-check-contract.ts";
+import { entering } from "../../../core/contract/restore-contract.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { appliedMigration } from "../../export/core/export-format.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
+import { replacedCheckOf, rescanned } from "./restore-check-passes.ts";
 import { advance, rowsMatch } from "./restore-check-scan.ts";
 import type { Env } from "./restore-check-scan.ts";
 import { checkedTables, readManifest } from "./restore-check.ts";
@@ -31,12 +34,23 @@ async function readRelease(
   return { directory, manifest };
 }
 
-async function environment(ports: Pick<JobPorts, "db">, source: Readonly<ZipSource>): Promise<Env> {
-  const { directory, manifest } = await readRelease(ports, source);
+async function environment(
+  ports: Pick<JobPorts, "db">,
+  source: Readonly<ZipSource>,
+  cursor: Readonly<CheckCursor>,
+): Promise<Env> {
+  const release = await readRelease(ports, source);
+  const { directory, manifest } = release;
 
-  checkedTables(manifest, directory);
+  const layout = checkedTables(release);
 
-  return { source, directory, manifest };
+  return {
+    source,
+    directory,
+    manifest,
+    check: replacedCheckOf(source, release, cursor.replaced),
+    layout,
+  };
 }
 
 function refusedUnit(
@@ -78,14 +92,20 @@ export async function checkUnit(
   const { db } = ports;
 
   try {
-    const env = await environment(ports, source);
-    const next = await advance(env, CheckCursorSchema.parse(JSON.parse(run.cursor)));
+    const cursor = CheckCursorSchema.parse(JSON.parse(run.cursor));
+    const env = await environment(ports, source, cursor);
+    const scanned = await advance(env, cursor);
+    const { check } = env;
+    const kept = () =>
+      steppedUnit(db, run, { cursor: JSON.stringify({ ...scanned, replaced: check?.state }) });
 
-    if (next.entry < env.directory.entries.length) {
-      return steppedUnit(db, run, { cursor: JSON.stringify(next) });
-    }
+    if (scanned.entry < env.directory.entries.length) return kept();
 
-    rowsMatch(env, next);
+    if (check !== null && cursor.entry < env.directory.entries.length) check.passEnded();
+
+    if (check !== null && !(await rescanned(env, check))) return kept();
+
+    rowsMatch(env, { ...scanned, replaced: check?.state });
 
     return steppedUnit(db, run, entering("tables"));
   } catch (error) {
