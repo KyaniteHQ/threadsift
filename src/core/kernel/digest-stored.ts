@@ -96,12 +96,20 @@ export function currentDigestOn(): SQL {
   return and(eq(digests.itemId, items.id), coversGeneration(items.generation)) ?? sql`0`;
 }
 
+function generationOfItem(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`(select digested.generation from ${items} as digested where digested.id = ${itemId})`;
+}
+
 function currentDigestOf(itemId: number | Readonly<SQLWrapper>): SQL {
-  return sql`from ${digests} where ${digests.itemId} = ${itemId} and ${coversGeneration(sql`(select digested.generation from ${items} as digested where digested.id = ${itemId})`)}`;
+  return sql`from ${digests} where ${digests.itemId} = ${itemId} and ${coversGeneration(generationOfItem(itemId))}`;
 }
 
 export function hasCurrentDigest(itemId: number | Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 ${currentDigestOf(itemId)})`;
+}
+
+export function hasAheadDigest(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and not ${coversGeneration(generationOfItem(itemId))})`;
 }
 
 export function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {

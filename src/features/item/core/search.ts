@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, ne, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, not, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -8,7 +8,7 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   currentDigestOn,
-  hasCurrentDigest,
+  hasAheadDigest,
   holdsTitleAndSummary,
 } from "../../../core/kernel/digest-stored.ts";
 import {
@@ -169,7 +169,7 @@ function tagsPart(db: Database, scope: Readonly<SQLWrapper>) {
       .from(items)
       .innerJoin(itemTags, sql`${itemTags.itemId} = ${items.id}`)
       .innerJoin(tags, sql`${tags.id} = ${itemTags.tagId}`)
-      .where(and(sql`${scope}`, hasCurrentDigest(items.id)))
+      .where(and(sql`${scope}`, not(hasAheadDigest(items.id))))
       .groupBy(items.id),
   );
 }
