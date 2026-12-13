@@ -486,7 +486,7 @@ The link to GitHub's new fine-grained token page sets `expires_in=365`. GitHub's
 
 Layout and Text size stay with each browser, because screen width and reading distance differ between a phone and a desktop.
 
-The library shows no rows and keeps its masthead inert until the browser has read the shared Look settings (`GET /api/settings/look`). The owner chose to keep this wait. A Look read that never answers holds the page until `READ_DEADLINE_MS` runs out. In the local runs below, the Look answer arrived with the list answer.
+The owner chose to keep the library's wait for the shared Look settings (`GET /api/settings/look`). While the wait lasts, the library shows no rows and keeps its masthead inert. A failed read releases the wait. A read that never answers holds the page until `READ_DEADLINE_MS` runs out. That one deadline covers the whole start, including any Look changes the browser still has to send before the read. In the local runs below, the Look answer arrived with the list answer.
 
 ### Timing of the Look read beside the list read
 
@@ -498,7 +498,7 @@ node measure-look-read.ts <node|worker> <port> 40 <worktree> <output folder>
 
 Each target started as the browser smoke starts it: the Node target with `NODE_ENV=production`, and `worker-local`, which runs `wrangler dev --local`, so workerd and a local D1 ran on the same machine. These numbers therefore hold no Cloudflare network time ([Open items and unverified claims](open-items-and-unverified-claims.md#access-http-and-screens)). The library held 60 Items, each saved by a Paste with page text and a Digest, so the first list page held 50 rows. The Instance had no stored Look settings, so the Look read answered `{}`. The browser was Chromium 156 at 1440 × 900 px. The host was a 16-thread Ryzen 7 7800X3D. The 1-minute load averages sampled at the start and end of each run ranged from 8.75 to 13.36.
 
-Server time: one client sent 100 rounds of the three requests below on loopback, one request at a time, after 10 rounds of warm-up. Each cell is the median time of the whole request in ms, with the 10th and 90th percentiles in brackets.
+Request round-trip time on loopback: one client sent 100 rounds of the three requests below, one request at a time, after 10 rounds of warm-up. The client timed each request from the call to the end of the answer's body. Each cell is the median in ms, with the 10th and 90th percentiles in brackets.
 
 | Request | Node | Local Worker |
 |---|---|---|
@@ -515,7 +515,7 @@ Page loads: Chromium loaded `/` 40 times, each in a new context with the session
 | First row | 159.6 (152.3 to 167.4) | 79.3 (73.4 to 99.6) | 159.9 (154.4 to 171.8) | 80.4 (74.7 to 87.1) |
 | Look answer after the list answer, largest | 0.1 | 0.9 | 5.3 | 2.4 |
 
-The browser sends the list read and the Look read together once the session answers, and the list read started first in every load. Alone, the Look read answers in about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms. In 158 of the 160 loads the Look and list answers finished within 1 ms of each other. In the other two, the Look answer finished 2.4 and 5.3 ms after the list answer. The first row was inserted a median of 22 to 38 ms after the later answer. These runs did not measure how much earlier the first row would appear without the wait. They also hold no server-side timing, so they do not show why the two answers overlap. On Node, one possible explanation is that `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)) on the thread that serves both requests.
+In these runs the browser held no pending Look changes, which it sends before the Look read. It started both reads after the session answered, with the list read first in every load. Alone, a Look request's round trip took about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms. In 158 of the 160 loads the Look and list answers finished within 1 ms of each other. In the other two, the Look answer finished 2.4 and 5.3 ms after the list answer. The first row was inserted a median of 22 to 38 ms after the later answer. These runs did not measure how much earlier the first row would appear without the wait. They also hold no server-side timing, so they do not show why the two answers overlap. On Node, one possible explanation is that `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)) on the thread that serves both requests.
 
 ## Contrast of the palette tokens
 
