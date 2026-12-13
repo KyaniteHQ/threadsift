@@ -30,11 +30,12 @@ async function retryingTopic(
   shown: ShownLibrary,
 ): Promise<OverviewRetry> {
   const { db } = ports;
-  const result = await startOverview(ports, topic.id, { when: showsLibrary(shown) });
+  const result = await startOverview(ports, topic.id, { library: showsLibrary(shown) });
 
   switch (result.kind) {
     case "no-provider":
     case "no-items":
+    case "library-changed":
       return { outcome: result.kind };
     case "restoring":
       return held(ports, shown);
@@ -68,9 +69,9 @@ export async function retryOverview(
   keyText: string,
   shown: ShownLibrary,
 ): Promise<OverviewRetry> {
-  if (await libraryChanged(ports.db, shown)) return { outcome: "library-changed" };
-
   const topic = await topicOfKey(ports.db, keyText);
 
-  return topic === null ? { outcome: "unknown-topic" } : retryingTopic(ports, topic, shown);
+  if (topic !== null) return retryingTopic(ports, topic, shown);
+
+  return { outcome: (await libraryChanged(ports.db, shown)) ? "library-changed" : "unknown-topic" };
 }

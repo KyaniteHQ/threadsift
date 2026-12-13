@@ -13,7 +13,7 @@ export interface SignedInDatabase {
   readonly spentResetCodeIn: ConfigHome | null;
   readonly mount: number;
   readonly recheck: () => void;
-  readonly adopt: (database: string, askedAt: number) => void;
+  readonly adopt: (database: string, startedAt: number) => boolean;
 }
 
 export const DatabaseContext = createContext<SignedInDatabase | null>(null);

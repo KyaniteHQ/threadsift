@@ -19,6 +19,7 @@ interface UploadSteps {
   readonly progress: (progress: Progress) => void;
   readonly refresh: () => Promise<StatusRead>;
   readonly follow: (id: number) => void;
+  readonly reconcile: (id: number) => void;
 }
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified" | "slice">>;
@@ -115,8 +116,14 @@ async function sendMissing(
   return { kind: "sent" };
 }
 
-async function startedFrom({ id }: Target, { refresh }: UploadSteps): Promise<Outcome | null> {
+async function startedFrom(
+  { id }: Target,
+  { refresh, reconcile }: UploadSteps,
+): Promise<Outcome | null> {
   const started = await startRestore(id);
+
+  if (started.kind === "started") reconcile(id);
+
   const next = await refresh();
 
   if (started.kind === "started" || (next.kind === "read" && next.view.state === "failed")) {

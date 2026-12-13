@@ -7,8 +7,9 @@ const SessionSchema = z.object({ database: z.string().min(1) });
 
 export async function libraryHeader(
   request: APIRequestContext,
+  session = "/api/session",
 ): Promise<Readonly<Record<string, string>>> {
-  const { database } = SessionSchema.parse(await (await request.get("/api/session")).json());
+  const { database } = SessionSchema.parse(await (await request.get(session)).json());
 
   return { [DATABASE_HEADER]: database };
 }

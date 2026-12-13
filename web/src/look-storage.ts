@@ -39,6 +39,14 @@ export function pendingLookEntry(database: string, values: LookValues) {
   };
 }
 
+function choiceStamp(name: string): string {
+  return name.slice(name.lastIndexOf(".") + 1);
+}
+
+export function inChoiceOrder(entries: ReadonlyArray<readonly [string, LookValues]>) {
+  return entries.toSorted(([one], [other]) => choiceStamp(one).localeCompare(choiceStamp(other)));
+}
+
 export function movePendingLook(
   from: string,
   to: string,

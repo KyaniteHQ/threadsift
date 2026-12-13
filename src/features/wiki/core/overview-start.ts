@@ -14,7 +14,7 @@ import { openingOverview } from "./topic-departure.ts";
 import { overviewOpened } from "./topic-overview-run.ts";
 
 type OverviewStart =
-  | { readonly kind: "started" | "no-provider" | "no-items" | "stale" }
+  | { readonly kind: "started" | "no-provider" | "no-items" | "stale" | "library-changed" }
   | { readonly kind: "open"; readonly jobId: number }
   | Closed;
 
@@ -26,16 +26,23 @@ function overviewStartable(topicId: number): SQL {
   return sql`${providerSet()} and ${newestOwner(topicId)} is not null and not ${hasOpenOverview(topicId)}`;
 }
 
-async function refusalOf(ports: JobPorts, topicId: number): Promise<OverviewStart> {
+async function refusalOf(
+  ports: JobPorts,
+  topicId: number,
+  library: Readonly<SQLWrapper>,
+): Promise<OverviewStart> {
   const [facts] = await ports.db
     .select({
+      library: sql<number>`${library}`,
       provider: sql<number>`${providerSet()}`,
       owner: sql<number | null>`${newestOwner(topicId)}`,
       openJob: sql<number | null>`${openOverviewJob(topicId)}`,
     })
     .from(sql`(select 1)`);
 
-  if (facts?.provider !== 1) return { kind: "no-provider" };
+  if (facts?.library !== 1) return { kind: "library-changed" };
+
+  if (facts.provider !== 1) return { kind: "no-provider" };
 
   if (facts.owner === null) return { kind: "no-items" };
 
@@ -46,9 +53,14 @@ export async function startOverview(
   ports: JobPorts,
   topicId: number,
   {
+    library = sql`1`,
     when = sql`1`,
     after = [],
-  }: Readonly<{ when?: Readonly<SQLWrapper>; after?: ReadonlyArray<BatchItem<"sqlite">> }> = {},
+  }: Readonly<{
+    library?: Readonly<SQLWrapper>;
+    when?: Readonly<SQLWrapper>;
+    after?: ReadonlyArray<BatchItem<"sqlite">>;
+  }> = {},
 ): Promise<OverviewStart> {
   const { db } = ports;
 
@@ -57,10 +69,10 @@ export async function startOverview(
       const written = await heldBatch(
         db,
         [openingOverview(db, newestOwner(topicId)), ...after, overviewOpened(db, topicId)] as const,
-        sql`${overviewStartable(topicId)} and ${when}`,
+        sql`${library} and ${overviewStartable(topicId)} and ${when}`,
       );
 
-      if (written === null) return refusalOf(ports, topicId);
+      if (written === null) return refusalOf(ports, topicId, library);
 
       const [queued] = written;
 

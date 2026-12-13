@@ -27,5 +27,7 @@ export function useFlow<State, Event>(
     [inTransition, reduce],
   );
 
-  return [state, send] as const;
+  const read = useCallback(() => latest.current, []);
+
+  return [state, send, read] as const;
 }

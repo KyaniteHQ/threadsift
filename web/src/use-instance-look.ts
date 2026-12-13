@@ -7,6 +7,7 @@ import { READ_DEADLINE_MS } from "./calls.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
 import {
   cachedValues,
+  inChoiceOrder,
   movePendingLook,
   pendingLook,
   pendingLookEntry,
@@ -40,17 +41,19 @@ async function send(
   signal: AbortSignal,
 ) {
   async function flush() {
-    const entries = new Map(pendingLook(database).map(({ name, values }) => [name, values]));
-    for (const [name, values] of memory.entries()) entries.set(name, values);
-    await [...entries].reduce(async (previous, [name, values]) => {
-      await previous;
-      signal.throwIfAborted();
-      await saveLook(values, signal);
-      memory.delete(name);
-      changeStorage(() => {
-        localStorage.removeItem(name);
-      });
-    }, Promise.resolve());
+    const stored = pendingLook(database).map(({ name, values }) => [name, values] as const);
+    await inChoiceOrder([...stored, ...memory.entries()]).reduce(
+      async (previous, [name, values]) => {
+        await previous;
+        signal.throwIfAborted();
+        await saveLook(values, signal);
+        memory.delete(name);
+        changeStorage(() => {
+          localStorage.removeItem(name);
+        });
+      },
+      Promise.resolve(),
+    );
   }
   if ("locks" in navigator) {
     await navigator.locks.request(database + ".look", { signal }, flush);

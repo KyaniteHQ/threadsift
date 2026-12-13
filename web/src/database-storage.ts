@@ -14,7 +14,10 @@ const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINT
 
 const ENTERED = "threadsift.database";
 
-const EnteredSchema = z.object({ database: z.string().min(1).nullable(), askedAt: z.number() });
+const EnteredSchema = z.object({
+  database: z.string().min(1).nullable(),
+  enteredAt: z.number(),
+});
 
 const WHOLE_ID = /^\d+$/u;
 
@@ -62,34 +65,39 @@ function enteredBefore(): z.infer<typeof EnteredSchema> | null {
   }
 }
 
-export function supersededEntry(database: string, askedAt: number): boolean {
+export function observedLater(database: string, startedAt: number): boolean {
   const entered = enteredBefore();
 
-  return entered !== null && entered.database !== database && entered.askedAt >= askedAt;
+  return entered === null || entered.database === database || startedAt > entered.enteredAt;
 }
 
-export function enterDatabase(database: string, askedAt: number): void {
-  changeStorage(() => {
-    if (supersededEntry(database, askedAt)) return;
+export function enterDatabase(database: string, startedAt: number): boolean {
+  let taken = true;
 
+  changeStorage(() => {
     const entered = enteredBefore();
 
-    localStorage.setItem(
-      ENTERED,
-      JSON.stringify({ database, askedAt: Math.max(askedAt, entered?.askedAt ?? askedAt) }),
-    );
+    if (entered?.database === database) return;
 
+    if (!observedLater(database, startedAt)) {
+      taken = false;
+      return;
+    }
+
+    localStorage.setItem(ENTERED, JSON.stringify({ database, enteredAt: Date.now() }));
     removeEntriesWhere((key) => {
       const owner = databaseOfKey(key);
 
       return owner !== undefined && owner !== database;
     });
   });
+
+  return taken;
 }
 
 export function forgetLibraryEntries(): void {
   changeStorage(() => {
-    localStorage.setItem(ENTERED, JSON.stringify({ database: null, askedAt: Date.now() }));
+    localStorage.setItem(ENTERED, JSON.stringify({ database: null, enteredAt: Date.now() }));
   });
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
 }

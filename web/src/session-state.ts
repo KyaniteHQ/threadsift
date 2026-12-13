@@ -4,7 +4,12 @@ export type View = Session | { readonly state: "loading" } | { readonly state: "
 
 interface Library {
   readonly mount: number;
-  readonly observedAt: number;
+  readonly enteredAt: number;
+}
+
+interface Observation {
+  readonly startedAt: number;
+  readonly arrivedAt: number;
 }
 
 type SessionFlow = Library &
@@ -15,16 +20,16 @@ type SessionFlow = Library &
 
 export type SessionEvent =
   | { readonly kind: "check"; readonly check: Readonly<AbortController> }
-  | {
+  | (Observation & {
       readonly kind: "answer";
       readonly check: Readonly<AbortController>;
       readonly view: View;
-      readonly askedAt: number;
-    }
+      readonly stale: boolean;
+    })
   | { readonly kind: "unauthorized"; readonly check: Readonly<AbortController> }
   | { readonly kind: "logged-out"; readonly check: Readonly<AbortController> }
   | { readonly kind: "signed-in"; readonly check: Readonly<AbortController> }
-  | { readonly kind: "adopt"; readonly database: string; readonly askedAt: number };
+  | (Observation & { readonly kind: "adopt"; readonly database: string });
 
 const LOADING: View = { state: "loading" };
 export const UNREACHABLE: View = { state: "unreachable" };
@@ -33,41 +38,55 @@ export function hasLibrary(view: View): view is Extract<Session, { database: str
   return view.state === "signed-in" || view.state === "demo";
 }
 
-function libraryOf(view: View): string | null {
+export function libraryOf(view: View): string | null {
   return hasLibrary(view) ? view.database : null;
 }
 
-function answeredView(shown: View, answered: View, superseded: boolean): View {
-  return hasLibrary(shown) && (answered.state === "unreachable" || superseded) ? shown : answered;
+function dropped(flow: SessionFlow, library: string | null, startedAt: number): boolean {
+  const shown = libraryOf(flow.view);
+
+  return library !== null && shown !== null && library !== shown && startedAt <= flow.enteredAt;
 }
 
-function settled(flow: SessionFlow, answered: View, askedAt: number): SessionFlow {
+function settled(
+  flow: SessionFlow,
+  {
+    view: answered,
+    stale,
+    startedAt,
+    arrivedAt,
+  }: Readonly<Extract<SessionEvent, { kind: "answer" }>>,
+): SessionFlow {
   const before = libraryOf(flow.view);
   const after = libraryOf(answered);
-  const superseded =
-    before !== null && after !== null && after !== before && askedAt < flow.observedAt;
-  const view = answeredView(flow.view, answered, superseded);
+  const kept =
+    (stale && after !== before) ||
+    dropped(flow, after, startedAt) ||
+    (hasLibrary(flow.view) && answered.state === "unreachable");
+  const view = kept ? flow.view : answered;
   const moved = libraryOf(view) !== before;
-  const observed = view === answered ? Math.max(askedAt, moved ? 0 : flow.observedAt) : null;
 
   return {
     kind: "settled",
     view,
     mount: moved ? flow.mount + 1 : flow.mount,
-    observedAt: observed ?? flow.observedAt,
+    enteredAt: moved ? arrivedAt : flow.enteredAt,
   };
 }
 
-function adopted(flow: SessionFlow, database: string, askedAt: number): SessionFlow {
+function adopted(
+  flow: SessionFlow,
+  { database, startedAt, arrivedAt }: Readonly<Extract<SessionEvent, { kind: "adopt" }>>,
+): SessionFlow {
   return flow.view.state === "signed-in" &&
     flow.view.database !== database &&
-    askedAt > flow.observedAt
-    ? { ...flow, view: { ...flow.view, database }, observedAt: askedAt }
+    !dropped(flow, database, startedAt)
+    ? { ...flow, view: { ...flow.view, database }, enteredAt: arrivedAt }
     : flow;
 }
 
 export function startSession(): SessionFlow {
-  return { kind: "settled", view: LOADING, mount: 0, observedAt: 0 };
+  return { kind: "settled", view: LOADING, mount: 0, enteredAt: 0 };
 }
 
 export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFlow {
@@ -80,13 +99,11 @@ export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFl
         : flow;
     case "logged-out":
     case "signed-in":
-      return { ...flow, kind: "checking", check: event.check, view: LOADING, observedAt: 0 };
+      return { ...flow, kind: "checking", check: event.check, view: LOADING, enteredAt: 0 };
     case "adopt":
-      return adopted(flow, event.database, event.askedAt);
+      return adopted(flow, event);
     case "answer":
-      return flow.kind === "checking" && flow.check === event.check
-        ? settled(flow, event.view, event.askedAt)
-        : flow;
+      return flow.kind === "checking" && flow.check === event.check ? settled(flow, event) : flow;
     default: {
       const exhaustive: never = event;
 

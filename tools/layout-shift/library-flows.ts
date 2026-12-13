@@ -28,7 +28,7 @@ async function added(
 }
 
 async function removeItems(page: Page, marks: ReadonlyArray<string>): Promise<void> {
-  const headers = await libraryHeader(page.request);
+  const headers = await libraryHeader(page.request, new URL("/api/session", page.url()).href);
 
   await sequence(await added(page, marks), async ({ id }) => {
     await page.evaluate(

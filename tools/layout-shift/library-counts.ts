@@ -96,7 +96,10 @@ export const returnToLibrary: Steps = async (page, tools) => {
     }
   } finally {
     await page.request.delete(`${items}/${String(item.id)}`, {
-      headers: { origin, ...(await libraryHeader(page.request)) },
+      headers: {
+        origin,
+        ...(await libraryHeader(page.request, new URL("/api/session", page.url()).href)),
+      },
       failOnStatusCode: true,
     });
   }

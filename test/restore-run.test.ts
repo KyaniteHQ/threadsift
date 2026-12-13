@@ -206,6 +206,10 @@ describe("a Restore of an Export that took several slices brings the library bac
       const otherId = library.textedIds.find((id) => id !== library.highlightedId);
 
       assert.ok(otherId !== undefined);
+
+      const overview = ["POST", "/api/topics/Databases/overview", null] as const;
+      const unprovided = await sentFromLibrary(target, databaseBefore, overview);
+
       await saveProvider(target);
       target.database.exec("update items set digest_failure = 'gave-up' where id = ?", otherId);
 
@@ -228,13 +232,13 @@ describe("a Restore of an Export that took several slices brings the library bac
         ["POST", `/api/items/${String(otherId)}/highlights`, highlightOf(other, MARKED_PASSAGE)],
         ["DELETE", `/api/items/${String(kept.id)}/highlights/${String(highlight.id)}`, null],
         ["POST", `/api/items/${String(otherId)}/digest`, null],
-        ["POST", "/api/topics/Databases/overview", null],
+        overview,
         ["POST", "/api/topics/a-topic-the-restore-left-out/overview", null],
         ["POST", `/api/proposals/${String(merges.accepted)}/accept`, null],
         ["POST", `/api/proposals/${String(merges.rejected)}/reject`, null],
         ["DELETE", `/api/items/${String(kept.id)}`, null],
       ] as const;
-      const answers = [];
+      const answers = [["a Topic overview before a Provider is saved", unprovided]];
 
       for (const write of writes) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- Each write must meet the library the writes before it left.

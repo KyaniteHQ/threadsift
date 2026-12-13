@@ -20,8 +20,27 @@ interface Observed {
   readonly askedAt: number;
 }
 
+interface Reconciling {
+  readonly id: number;
+  readonly after: Observed | null;
+}
+
+function useReconciling(observed: Observed | null) {
+  const [reconciling, settle] = useState<Reconciling | null>(null);
+  const seen = useLatest(observed);
+  const reconcile = useCallback(
+    (id: number) => {
+      settle({ id, after: seen.current });
+    },
+    [seen],
+  );
+
+  return { reconciling, reconcile, settle };
+}
+
 function useStatus() {
   const [observed, setObserved] = useState<Observed | null>(null);
+  const reconciliation = useReconciling(observed);
   const [loadFailed, setLoadFailed] = useState(false);
   const ticket = useTicket();
   const view = observed?.view ?? null;
@@ -56,12 +75,21 @@ function useStatus() {
     void load();
   }, [refresh]);
 
-  usePolling(view?.state === "running" || view?.state === "cancelling", refresh);
+  usePolling(
+    view?.state === "running" ||
+      view?.state === "cancelling" ||
+      reconciliation.reconciling !== null,
+    refresh,
+  );
 
-  return { observed, view, loadFailed: view === null && loadFailed, refresh };
+  return { observed, view, loadFailed: view === null && loadFailed, refresh, ...reconciliation };
 }
 
-function useRestoredLibrary(observed: Observed | null, followed: number | null) {
+function useRestoredLibrary(
+  observed: Observed | null,
+  followed: number | null,
+  reconcile: (id: number) => void,
+) {
   const { name, adopt, recheck } = useLibraryDatabase();
   const view = observed?.view;
   const following = view !== undefined && view.state !== "none" && view.id === followed;
@@ -70,15 +98,32 @@ function useRestoredLibrary(observed: Observed | null, followed: number | null) 
   useEffect(() => {
     if (observed === null || observed.view.database === name) return;
 
-    if (following) adopt(observed.view.database, observed.askedAt);
-    else recheck();
-  }, [observed, following, name, adopt, recheck]);
+    if (!following) recheck();
+    else if (followed !== null && !adopt(observed.view.database, observed.askedAt)) {
+      reconcile(followed);
+    }
+  }, [observed, following, followed, name, adopt, recheck, reconcile]);
 
   useEffect(() => {
     if (finished !== null) recheck();
   }, [finished, recheck]);
 
   return name;
+}
+
+function useReconciled(
+  observed: Observed | null,
+  reconciling: Reconciling | null,
+  name: string,
+  settle: (reconciling: null) => void,
+) {
+  useEffect(() => {
+    if (observed === null || reconciling === null || observed === reconciling.after) return;
+
+    const { view } = observed;
+
+    if (view.state === "none" || view.id !== reconciling.id || view.database === name) settle(null);
+  }, [observed, reconciling, name, settle]);
 }
 
 type Action = "choose" | "cancel" | "resume";
@@ -94,6 +139,7 @@ function useEnding(
   refresh: () => Promise<StatusRead>,
   run: RunAction<Action>,
   follow: (id: number) => void,
+  reconcile: (id: number) => void,
 ) {
   const end = useCallback(
     (action: "cancel" | "resume", request: (id: number) => Promise<void>) => {
@@ -106,12 +152,13 @@ function useEnding(
       follow(id);
       void run(action, async () => {
         await request(id);
+        reconcile(id);
         const next = await refresh();
 
         return next.kind === "failed" ? { kind: "error", text: RESTORE_TEXT.loadFailed } : null;
       });
     },
-    [latest, refresh, run, follow],
+    [latest, refresh, run, follow, reconcile],
   );
 
   const cancel = useCallback(() => {
@@ -128,13 +175,15 @@ function useEnding(
 export type RestoreRead = () => Promise<StatusRead>;
 
 export function useRestore() {
-  const { observed, view, loadFailed, refresh } = useStatus();
+  const { observed, view, loadFailed, refresh, reconciling, reconcile, settle } = useStatus();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [followed, follow] = useState<number | null>(null);
   const { flow, run } = useActionFlow<Action>(FAILED);
   const latest = useLatest(view);
-  const { cancel, resume } = useEnding(latest, refresh, run, follow);
-  const database = useRestoredLibrary(observed, followed);
+  const { cancel, resume } = useEnding(latest, refresh, run, follow, reconcile);
+  const database = useRestoredLibrary(observed, followed, reconcile);
+
+  useReconciled(observed, reconciling, database, settle);
 
   const choose = useCallback(
     (file: Readonly<File>) => {
@@ -144,6 +193,7 @@ export function useRestore() {
             progress: setProgress,
             refresh,
             follow,
+            reconcile,
           });
         } finally {
           setProgress(null);
@@ -152,7 +202,7 @@ export function useRestore() {
 
       void run("choose", upload);
     },
-    [database, latest, refresh, run],
+    [database, latest, refresh, run, reconcile],
   );
 
   return {
