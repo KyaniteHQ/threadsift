@@ -42,7 +42,7 @@ export const OBSIDIAN_TEXT = {
   remove: "Remove",
   removing: "Removing…",
   saved:
-    "Settings saved. The library is queued to fill the vault, and later changes follow as they happen.",
+    "Settings saved. Threadsift starts copying the library into the vault. Later changes follow as they happen.",
   removed: "Vault mirror settings removed.",
   verified:
     "The token reached the repository and branch. Verify doesn’t test write permission or write files.",

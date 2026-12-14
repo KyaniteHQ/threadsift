@@ -11,7 +11,7 @@ Both stores take the name, the summary line and the version from the manifest in
 Chrome: Store listing, Detailed description. Firefox: Description.
 
 ```text
-This extension saves the page in your current tab to your Threadsift instance when you press its toolbar button. Because it reads from your tab, a page you’re signed in to saves what you see. In a Reddit tab, it saves the post with its visible comments and, within Reddit’s request limit, the replies behind its "more" links.
+This extension saves the page in your current tab to your Threadsift instance when you press its toolbar button. Because it reads from your tab, a page you’re signed in to saves what you see. In a Reddit tab, it saves the post with its visible comments and, within Reddit’s request limit, the replies behind its “more” links.
 
 The extension needs a running Threadsift instance and does nothing on its own unless you turn on Fill saved Reddit items. Threadsift is an open source reading library you run as one instance, in a container on your own server or on your Cloudflare account.
 
@@ -34,8 +34,8 @@ The privacy text of the Extension. Chrome asks for a privacy policy link on the 
 ```text
 The extension sends data to the Threadsift address you enter in settings: your own instance on your server or Cloudflare account. To read a Reddit thread, it requests reddit.com from your Reddit tab with your browser’s Reddit session, as the page would; those requests only read the thread and send nothing from Threadsift. The developer runs no server and receives nothing. There are no analytics, ads or third parties, and nothing is sold or used except to save to your library.
 
-With "Fill saved Reddit items" off, the extension reads no Reddit page in the background (its only background script runs on your Threadsift host and reads no page content). While on, a script runs on every HTTPS page of reddit.com and its subdomains, including background tabs. It reads only the page’s address, checks post or comment pages with your instance and does nothing on other Reddit pages. What it reads and sends:
-- Website content: when you press the toolbar button, it sends the page’s address, readable text, image, video and embedded media addresses, and title, author and publication date when named. With "Fill saved Reddit items" on, when a Reddit tab (including a background tab) loads or navigates to a post or comment your instance holds without its thread, it reads and sends the thread with your Reddit session without a press. In a Reddit tab, it sends the post and comments as Reddit returns them, with authors’ usernames.
+With “Fill saved Reddit items” off, the extension reads no Reddit page in the background (its only background script runs on your Threadsift host and reads no page content). While on, a script runs on every HTTPS page of reddit.com and its subdomains, including background tabs. It reads only the page’s address, checks post or comment pages with your instance and does nothing on other Reddit pages. What it reads and sends:
+- Website content: when you press the toolbar button, it sends the page’s address, readable text, image, video and embedded media addresses, and title, author and publication date when named. With “Fill saved Reddit items” on, when a Reddit tab (including a background tab) loads or navigates to a post or comment your instance holds without its thread, it reads and sends the thread with your Reddit session without a press. In a Reddit tab, it sends the post and comments as Reddit returns them, with authors’ usernames.
 - Web browsing activity: a Reddit tab that loads or navigates to a post or comment (including a background tab) sends its address only while Fill saved Reddit items is on (Firefox asks consent when you turn it on). It asks your instance if that link is saved without its thread, and reads and sends the thread only then. With the setting off, it sends no address of unsaved pages.
 - Authentication information: your agent token goes with each request to your instance, never to reddit.com. The extension reads reddit.com’s reddit_session cookie only when you select Connect Reddit or Reconnect, sends it to your instance and doesn’t store it.
 
@@ -51,7 +51,7 @@ Verified CRX uploads. The release workflow uploads every Chrome update as a CRX 
 ### Single purpose description
 
 ```text
-This extension saves the page in the current tab to your Threadsift instance when you press its toolbar button. In a Reddit tab, it saves the post with its visible comments and, within Reddit’s request limit, the replies behind its "more" links.
+This extension saves the page in the current tab to your Threadsift instance when you press its toolbar button. In a Reddit tab, it saves the post with its visible comments and, within Reddit’s request limit, the replies behind its “more” links.
 ```
 
 ### Permission justifications
@@ -61,25 +61,25 @@ The tab lists each permission of the manifest. `cookies` and the host permission
 #### `activeTab`
 
 ```text
-The extension uses activeTab only after the user presses the toolbar button and only on the current tab. On most pages, its own script runs there to read the title, text and image addresses. In a Reddit post or comment tab, its own code uses the user’s Reddit session to send reddit.com one request for the thread and one per group of hidden replies, up to Reddit’s limit. If that fails, it reads the tab like other pages. Background Reddit tab reads use scripting and the optional host permission for reddit.com and its subdomains, never activeTab, and only while "Fill saved Reddit items" is on.
+The extension uses activeTab only after the user presses the toolbar button and only on the current tab. On most pages, its own script runs there to read the title, text and image addresses. In a Reddit post or comment tab, its own code uses the user’s Reddit session to send reddit.com one request for the thread and one per group of hidden replies, up to Reddit’s limit. If that fails, it reads the tab like other pages. Background Reddit tab reads use scripting and the optional host permission for reddit.com and its subdomains, never activeTab, and only while “Fill saved Reddit items” is on.
 ```
 
 #### `scripting`
 
 ```text
-A toolbar press runs the extension’s own script in the current tab to read its title, text and image addresses. On a Reddit post or comment tab, it instead asks reddit.com for the thread with the user’s session: one request for the thread and one per group of hidden replies, up to Reddit’s request limit, or reads the tab like any other page if that fails. Only while "Fill saved Reddit items" is on, a script loads on every https page of reddit.com and its subdomains, background tabs included. It reads only the address, asks the instance on post or comment pages if the link is saved without its thread, reads and sends the thread only then, and does nothing on other pages. With Fill on or off, another script loads on every page of every port of the Threadsift host, reads no page content and passes only a request to reconnect Reddit. The extension answers it only for the top-level page of the saved origin (scheme, host and port). It runs no code from outside the extension.
+A toolbar press runs the extension’s own script in the current tab to read its title, text and image addresses. On a Reddit post or comment tab, it instead asks reddit.com for the thread with the user’s session: one request for the thread and one per group of hidden replies, up to Reddit’s request limit, or reads the tab like any other page if that fails. Only while “Fill saved Reddit items” is on, a script loads on every https page of reddit.com and its subdomains, background tabs included. It reads only the address, asks the instance on post or comment pages if the link is saved without its thread, reads and sends the thread only then, and does nothing on other pages. With Fill on or off, another script loads on every page of every port of the Threadsift host, reads no page content and passes only a request to reconnect Reddit. The extension answers it only for the top-level page of the saved origin (scheme, host and port). It runs no code from outside the extension.
 ```
 
 #### `storage`
 
 ```text
-The extension keeps the Threadsift address, the agent token, and whether "Fill saved Reddit items" is on in the browser’s local extension storage. It stores nothing else, and only its background worker reads the token.
+The extension keeps the Threadsift address, the agent token, and whether “Fill saved Reddit items” is on in the browser’s local extension storage. It stores nothing else, and only its background worker reads the token.
 ```
 
 #### `webRequest`
 
 ```text
-The browser reports requests only for hosts the extension holds: the Threadsift host and, when the user connects Reddit or turns on "Fill saved Reddit items", reddit.com and its subdomains. While calling the instance for a save, the address check, the Reddit account state or Fill saved Reddit items, the extension listens only to Fetch, XMLHttpRequest and EventSource requests to the Threadsift host on every port. It stops when the call ends. The browser reports those requests when sent by the extension or a page of a host it holds. The extension reads the address, method, tab and request id of each request, and the request id and error of each failed request. It keeps the error only for its own call, to report why it could not reach the instance: address not found, connection refused or timed out, or no secure connection. It does not block, change or read the content of any request.
+The browser reports requests only for hosts the extension holds: the Threadsift host and, when the user connects Reddit or turns on “Fill saved Reddit items”, reddit.com and its subdomains. While calling the instance for a save, the address check, the Reddit account state or Fill saved Reddit items, the extension listens only to Fetch, XMLHttpRequest and EventSource requests to the Threadsift host on every port. It stops when the call ends. The browser reports those requests when sent by the extension or a page of a host it holds. The extension reads the address, method, tab and request id of each request, and the request id and error of each failed request. It keeps the error only for its own call, to report why it could not reach the instance: address not found, connection refused or timed out, or no secure connection. It does not block, change or read the content of any request.
 ```
 
 #### `cookies`
@@ -91,7 +91,7 @@ Only Connect Reddit and Reconnect ask for this optional permission. The permissi
 #### Optional host permissions
 
 ```text
-All host permissions are optional and grant nothing at install: any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests the host of the person’s Threadsift address. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host the extension already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when the person turns on "Fill saved Reddit items" or selects Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
+All host permissions are optional and grant nothing at install: any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests the host of the person’s Threadsift address. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host the extension already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when the person turns on “Fill saved Reddit items” or selects Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
 ```
 
 ### Remote code
@@ -115,19 +115,19 @@ Reasons for each permission
 #### `activeTab`
 
 ```text
-activeTab: When you press the toolbar button, the extension gets one-time access to the current tab to save its title, text and image addresses, or the thread on a Reddit post or comment page, to your Threadsift instance. It does not hold the tabs permission, and activeTab itself gives no access to other tabs. Background reads of Reddit tabs happen under the optional host permission for reddit.com and its subdomains and the scripting permission, never under activeTab, and only while "Fill saved Reddit items" is on.
+activeTab: When you press the toolbar button, the extension gets one-time access to the current tab to save its title, text and image addresses, or the thread on a Reddit post or comment page, to your Threadsift instance. It does not hold the tabs permission, and activeTab itself gives no access to other tabs. Background reads of Reddit tabs happen under the optional host permission for reddit.com and its subdomains and the scripting permission, never under activeTab, and only while “Fill saved Reddit items” is on.
 ```
 
 #### `scripting`
 
 ```text
-scripting: A toolbar press runs the extension’s own script in the current tab to read its title, text and image addresses. On a Reddit post or comment tab, it instead asks reddit.com for the thread with your session: one request for it and one per group of hidden replies, up to Reddit’s limit, or reads the tab like any other page if that fails. Only while "Fill saved Reddit items" is on, a script loads on every https page of reddit.com and its subdomains, background tabs included. It reads only the address, asks your instance on post or comment pages if the link is saved without its thread, reads and sends the thread only then, and does nothing on other pages. With Fill on or off, another script loads on every page of every port of your Threadsift host, reads no page content and passes only a Reddit reconnect request. The extension answers only a top-level page of the Threadsift address you saved (scheme, host and port). It runs no code from outside the extension.
+scripting: A toolbar press runs the extension’s own script in the current tab to read its title, text and image addresses. On a Reddit post or comment tab, it instead asks reddit.com for the thread with your session: one request for it and one per group of hidden replies, up to Reddit’s limit, or reads the tab like any other page if that fails. Only while “Fill saved Reddit items” is on, a script loads on every https page of reddit.com and its subdomains, background tabs included. It reads only the address, asks your instance on post or comment pages if the link is saved without its thread, reads and sends the thread only then, and does nothing on other pages. With Fill on or off, another script loads on every page of every port of your Threadsift host, reads no page content and passes only a Reddit reconnect request. The extension answers only a top-level page of the Threadsift address you saved (scheme, host and port). It runs no code from outside the extension.
 ```
 
 #### `storage`
 
 ```text
-storage: Local extension storage holds your Threadsift address, your agent token and whether "Fill saved Reddit items" is on, and nothing else. Only the background worker reads the token; the popup and the page script never see it. Removing the extension deletes these values.
+storage: Local extension storage holds your Threadsift address, your agent token and whether “Fill saved Reddit items” is on, and nothing else. Only the background worker reads the token; the popup and the page script never see it. Removing the extension deletes these values.
 ```
 
 #### `webRequest`
@@ -145,13 +145,13 @@ cookies: Only Connect Reddit and Reconnect ask for this optional permission (sel
 #### Optional host permissions
 
 ```text
-Optional host permissions: They grant nothing at install and cover any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests your Threadsift host. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host it already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when you turn on "Fill saved Reddit items" or select Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
+Optional host permissions: They grant nothing at install and cover any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests your Threadsift host. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host it already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when you turn on “Fill saved Reddit items” or select Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
 ```
 
 #### `websiteContent`
 
 ```text
-websiteContent: A toolbar press sends the page’s address, readable text, image, video and embedded media addresses, and title, author and publication date when named. With "Fill saved Reddit items" on, when a tab loads a Reddit link your instance holds without its thread, the extension reads and sends it with your Reddit session without a press. In a Reddit tab, it sends the post and comments as Reddit returns them, with authors’ usernames. Page content goes only to your Threadsift address.
+websiteContent: A toolbar press sends the page’s address, readable text, image, video and embedded media addresses, and title, author and publication date when named. With “Fill saved Reddit items” on, when a tab loads a Reddit link your instance holds without its thread, the extension reads and sends it with your Reddit session without a press. In a Reddit tab, it sends the post and comments as Reddit returns them, with authors’ usernames. Page content goes only to your Threadsift address.
 ```
 
 #### `authenticationInfo`
@@ -163,7 +163,7 @@ authenticationInfo: Each request to your Threadsift address includes the agent t
 #### `browsingActivity`
 
 ```text
-browsingActivity: Turning on "Fill saved Reddit items" opens one Firefox prompt for this optional permission and, when not already held, for access to reddit.com and its subdomains. Deny leaves it off. While on, a script loads on every https page of reddit.com and its subdomains, background tabs included, with no toolbar press. It reads only the address. On a post or comment page, the extension sends that address to your Threadsift instance to ask if the link is saved without its thread, and reads and sends the thread only then. On other Reddit pages it does nothing. Turning it off removes the permission, and while off, the extension sends no address of pages you open.
+browsingActivity: Turning on “Fill saved Reddit items” opens one Firefox prompt for this optional permission and, when not already held, for access to reddit.com and its subdomains. Deny leaves it off. While on, a script loads on every https page of reddit.com and its subdomains, background tabs included, with no toolbar press. It reads only the address. On a post or comment page, the extension sends that address to your Threadsift instance to ask if the link is saved without its thread, and reads and sends the thread only then. On other Reddit pages it does nothing. Turning it off removes the permission, and while off, the extension sends no address of pages you open.
 ```
 
 ### Notes to reviewer

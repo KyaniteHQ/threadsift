@@ -31,7 +31,7 @@ export const X_API_TEXT = {
   checkSpend:
     "Daily check limit: {check} per UTC day ({spent} counted today). Combined with the reading limit, this instance can spend at most {total} on X per UTC day.",
   checkHelp:
-    "Once a UTC day, the daily check removes posts X deleted, protected, suspended or deactivated (leaving them as link-only items) and rereads edited posts. It reserves {batchPrice} per stored post up front, then counts only what X bills. It takes at least half an hour and uses X’s state when it starts, so a post deleted up to an hour earlier may wait until the next day’s check. Check now asks X directly, removes deletions while you wait, skips edits and costs {price} per post X still shows. Both share the daily check limit, separate from the reading limit.",
+    "Once a UTC day, the daily check removes posts X deleted, protected, suspended or deactivated, and leaves them as link-only items. It also rereads edited posts. It reserves {batchPrice} per stored post up front, then counts only what X bills. It takes at least half an hour and uses X’s state from when it starts, so a post deleted up to an hour earlier may wait until the next day. Check now asks X at once and removes deletions while you wait. It skips edits and costs {price} per post X still shows. Both share the daily check limit, apart from the reading limit.",
   checkNow: "Check now",
   checkingNow: "Checking…",
   checkNeed:

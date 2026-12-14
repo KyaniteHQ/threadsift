@@ -4,7 +4,7 @@ import { RESET_CODE_MIN, SETUP_CODE_MIN } from "../../src/core/contract/setup-co
 export const SETUP = {
   codeTitle: "Step 1 of 3: enter the setup code",
   codeWhereContainer:
-    'In a container, find it in the SETUP_CODE variable or the "Setup code:" log line.',
+    "In a container, find it in the SETUP_CODE variable or the “Setup code:” log line.",
   codeWhereWorker: "On Cloudflare, find it in the Worker’s SETUP_CODE secret.",
   codeLabel: "Setup code",
   create: "Create owner key",
