@@ -39,12 +39,16 @@ import {
   strayExportObject,
 } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
+import {
+  RESTORE_DEADLINE_MS,
+  refusal,
+  settledRestore,
+  startedRestore,
+  whileHeld,
+} from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
 
 const CLONES = 2047;
-
-const RESTORE_DEADLINE_MS = 600_000;
 
 const CLONED_EXPORT_DEADLINE_MS = 180_000;
 

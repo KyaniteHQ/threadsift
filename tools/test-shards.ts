@@ -7,14 +7,18 @@ import { join } from "node:path";
 import { z } from "zod";
 
 const fields = z.enum(["tests", "passed", "failed", "cancelled", "skipped", "todo"]);
+const SecondsSchema = z.record(z.string(), z.number().nonnegative());
+const WeightsSchema = z.record(z.string(), z.number().positive());
 const SummarySchema = z.object({
   success: z.boolean(),
   counts: z.looseRecord(fields, z.int().nonnegative()),
   failures: z.string(),
+  seconds: SecondsSchema,
 });
 type Summary = z.infer<typeof SummarySchema>;
 
-const fileCount = globSync("test/**/*.test.{js,cjs,mjs,ts,cts,mts}").length;
+const testFiles = globSync("test/**/*.test.{js,cjs,mjs,ts,cts,mts}").toSorted();
+const fileCount = testFiles.length;
 const shardCount = z
   .string()
   .regex(/^[1-9]\d*$/u)
@@ -39,6 +43,22 @@ const SCRATCH_PREFIX = "threadsift-shards-";
 const ABANDONED_SCRATCH_AGE_MS = 60 * 60 * 1000;
 const filesPerShard = Math.ceil(fileCount / count);
 const SHARD_DEADLINE_MS = Math.max(10, filesPerShard) * 60 * 1000;
+const WEIGHTS_FILE = new URL("./test-weights.json", import.meta.url);
+const UNWEIGHED_FILE_SECONDS = 1;
+
+function splitByWeight(weights: Readonly<z.infer<typeof WeightsSchema>>) {
+  const weight = (file: string) => weights[file] ?? UNWEIGHED_FILE_SECONDS;
+  const shards = Array.from({ length: count }, () => {
+    const files: Array<string> = [];
+    return { seconds: 0, files };
+  });
+  for (const file of testFiles.toSorted((left, right) => weight(right) - weight(left))) {
+    const lightest = shards.reduce((best, shard) => (shard.seconds < best.seconds ? shard : best));
+    lightest.files.push(file);
+    lightest.seconds += weight(file);
+  }
+  return shards.map(({ files }) => files);
+}
 
 function sharedMemoryFits(): boolean {
   if (!existsSync(SHARED_MEMORY)) return false;
@@ -72,6 +92,9 @@ async function scratchFolder() {
   return mkdtempDisposable(join(tmpdir(), SCRATCH_PREFIX));
 }
 
+const shardFiles = splitByWeight(
+  WeightsSchema.parse(JSON.parse(await readFile(WEIGHTS_FILE, "utf8"))),
+);
 await using directory = await scratchFolder();
 const junitDir = z.string().min(1).safeParse(process.env["THREADSIFT_JUNIT_DIR"]).data;
 if (junitDir !== undefined) await mkdir(junitDir, { recursive: true });
@@ -98,13 +121,12 @@ function describeEnd(end: ShardEnd): string {
   return end.signal === null ? `exit ${String(end.code)}` : `signal ${end.signal}`;
 }
 
-function startShard(index: number, shard: string, destination: string) {
+function startShard(index: number, files: ReadonlyArray<string>, destination: string) {
   const child = spawn(
     process.execPath,
     [
       "--test",
       "--test-isolation=none",
-      `--test-shard=${shard}`,
       "--test-reporter=spec",
       "--test-reporter-destination=stdout",
       `--test-reporter=${new URL("./shard-reporter.ts", import.meta.url).href}`,
@@ -115,7 +137,7 @@ function startShard(index: number, shard: string, destination: string) {
             "--test-reporter=junit",
             `--test-reporter-destination=${join(junitDir, `shard-${String(index + 1)}.xml`)}`,
           ]),
-      "test/",
+      ...files,
     ],
     {
       stdio: ["ignore", "pipe", "pipe"],
@@ -139,7 +161,7 @@ function startShard(index: number, shard: string, destination: string) {
   return { child, ended };
 }
 
-async function runShard(index: number) {
+async function runShard(files: ReadonlyArray<string>, index: number) {
   const shard = `${String(index + 1)}/${String(count)}`;
   const output: Array<string> = [];
   let summary: Summary | undefined;
@@ -148,7 +170,7 @@ async function runShard(index: number) {
 
   try {
     const destination = join(directory.path, String(index));
-    const { child, ended } = startShard(index, shard, destination);
+    const { child, ended } = startShard(index, files, destination);
     const failed = (error: Readonly<Error>) => {
       output.push(`${error.message}\n`);
       stop();
@@ -189,7 +211,7 @@ async function runShard(index: number) {
 }
 
 const started = performance.now();
-const results = await Promise.all(Array.from({ length: count }, (_, index) => runShard(index)));
+const results = await Promise.all(shardFiles.map((files, index) => runShard(files, index)));
 process.off("SIGINT", stopOn);
 process.off("SIGTERM", stopOn);
 for (const { failure } of results) {
@@ -208,3 +230,10 @@ for (const field of fields.options) {
   }
 }
 process.stdout.write(`wall ${((performance.now() - started) / 1000).toFixed(2)} s\n`);
+if (process.env["THREADSIFT_WEIGH_TESTS"] !== undefined && process.exitCode === undefined) {
+  const weights = results
+    .flatMap(({ summary }) => Object.entries(summary?.seconds ?? {}))
+    .toSorted(([left], [right]) => left.localeCompare(right, "en"))
+    .map(([file, seconds]) => [file, Math.max(1, Math.round(seconds * 10)) / 10]);
+  await writeFile(WEIGHTS_FILE, `${JSON.stringify(Object.fromEntries(weights), null, 2)}\n`);
+}

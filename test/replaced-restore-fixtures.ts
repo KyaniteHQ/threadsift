@@ -15,7 +15,12 @@ import {
 } from "./missing-text-fixtures.ts";
 import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
 import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
-import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
+import {
+  RESTORE_DEADLINE_MS,
+  pastCheck,
+  settledRestore,
+  startedRestore,
+} from "./restore-fixtures.ts";
 import { againLines, entriesOf, replacedPages, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -52,7 +57,7 @@ export async function restoredCopy(
   try {
     await into.setUp();
     await startedRestore(into, zipOf(entries));
-    await check(into, await settledRestore(into, ["done", "failed"]));
+    await check(into, await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS));
   } finally {
     await into.close();
   }
@@ -83,7 +88,9 @@ function restoredInTurn(into: Instance, zips: ReadonlyArray<Entries>) {
     const statuses = await before;
     const id = await startedRestore(into, zipOf(zip));
 
-    return [...statuses, { id, status: await settledRestore(into, ["done", "failed"]) }];
+    const status = await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS);
+
+    return [...statuses, { id, status }];
   }, Promise.resolve<ReadonlyArray<{ id: number; status: Settled }>>([]));
 }
 

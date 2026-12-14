@@ -22,6 +22,8 @@ import { zipOfFiles } from "./zip-fixtures.ts";
 
 export { folderMirror } from "./library-fixtures.ts";
 
+export const RESTORE_DEADLINE_MS = 600_000;
+
 const ProgressSchema = z.object({
   state: z.string(),
   phase: z.string(),
