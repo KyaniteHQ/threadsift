@@ -15,6 +15,7 @@ import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
   allJudged,
+  overlappingWithdrawals,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -41,6 +42,7 @@ const STOPPED = ["1000000000000000012", "1000000000000000013", "1000000000000000
 const WITHDRAWAL_CALLS = 9;
 const CALLS_PER_WITHDRAWN_ITEM = 3;
 const WITHDRAWN_STATE = { generation: 1, cleared: 1, files: 0 };
+const applied = (removed: number, refreshed = 0) => ({ kind: "applied", removed, refreshed });
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -52,7 +54,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and counts a withdrawal once when another application commits between its plan and its write", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -170,6 +172,16 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.deepEqual(resumed.value, { kind: "applied", removed: 2, refreshed: 0 });
     assert.equal(resumed.calls, WITHDRAWAL_CALLS + CALLS_PER_WITHDRAWN_ITEM);
     assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
+
+    const passage = { overtaken: applied(0), overtaking: applied(1, 1), generation: 1 };
+
+    assert.deepEqual(await overlappingWithdrawals(t, verified, withdraw), {
+      root: { overtaken: applied(0), overtaking: applied(1), generation: 1 },
+      quote: passage,
+      followUp: passage,
+      keptReply: passage,
+      unkeptReplies: { overtaken: applied(1), overtaking: applied(1), replies: 0 },
+    });
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {
