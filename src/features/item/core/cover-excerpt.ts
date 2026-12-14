@@ -6,6 +6,7 @@ import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND } from "../../../core/contract/item-contract.ts";
 import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
+import { QUOTES_NOT_SAVED_NOTE, isQuoteHeaderLink } from "../../../core/contract/x-quote-block.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
 
@@ -15,6 +16,7 @@ interface CoverNode {
   readonly type: string;
   readonly value?: string;
   readonly alt?: string | null | undefined;
+  readonly url?: string;
   readonly children?: ReadonlyArray<CoverNode>;
 }
 
@@ -46,9 +48,22 @@ function* blocks(node: Readonly<CoverNode>, article: boolean): Generator<string>
   }
 }
 
+function startsQuoteChain({ type, children = [] }: Readonly<CoverNode>): boolean {
+  if (type !== "blockquote") return false;
+
+  const [first] = children;
+  const [link, ...rest] = first?.children ?? [];
+
+  return (
+    first?.type === "paragraph" &&
+    (inline(first) === QUOTES_NOT_SAVED_NOTE ||
+      (link?.type === "link" && rest.length === 0 && isQuoteHeaderLink(link.url ?? "")))
+  );
+}
+
 function beforeQuoteChain(root: Readonly<CoverNode>): Readonly<CoverNode> {
   const children = root.children ?? [];
-  const quote = children.findIndex(({ type }) => type === "blockquote");
+  const quote = children.findIndex((child) => startsQuoteChain(child));
 
   return quote === -1 ? root : { ...root, children: children.slice(0, quote) };
 }
