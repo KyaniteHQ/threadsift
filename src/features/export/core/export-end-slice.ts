@@ -1,3 +1,7 @@
+import { getTableConfig } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { z } from "zod";
+
 import {
   ATTEMPT_TABLES,
   EXPORT_SLICE_BYTES,
@@ -9,8 +13,20 @@ import type {
   ReplacementRefusal,
   WINNING_TABLES,
 } from "../../../core/contract/export-contract.ts";
-import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
+import { RESTORE_ID_LIMIT, RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import {
+  aiTasks,
+  digests,
+  githubRepos,
+  itemTags,
+  items as itemTable,
+  media,
+  tags,
+  threadComments,
+  threads,
+  topics,
+} from "../../../core/kernel/schema.ts";
 import { OBJECT_ROWS, PRIVATE_ROWS, SEEN_CHUNK_IDS } from "./export-chunks.ts";
 import type { ChunkList, ChunkStore } from "./export-chunks.ts";
 import { againRecordPath } from "./export-format.ts";
@@ -124,10 +140,45 @@ function flushed(root: string, held: ReadonlyArray<Readonly<Lines>>, records: Re
   return { records: next, files };
 }
 
+const WINNING_SCHEMA = {
+  items: itemTable,
+  topics,
+  tags,
+  github_repos: githubRepos,
+  threads,
+  thread_comments: threadComments,
+  media,
+  ai_tasks: aiTasks,
+  digests,
+  item_tags: itemTags,
+} satisfies Record<WinningTable, SQLiteTable>;
+
+const ID_COLUMNS: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
+  Object.entries(WINNING_SCHEMA).map(([table, schema]) => [
+    table,
+    getTableConfig(schema)
+      .columns.filter(({ primary, columnType }) => primary && columnType === "SQLiteInteger")
+      .map(({ name }) => name),
+  ]),
+);
+
+const IdCell = z.number().int().max(RESTORE_ID_LIMIT).nullable();
+
+export function isReadableId(id: number): boolean {
+  return IdCell.safeParse(id).success;
+}
+
+function readableIds(table: WinningTable, record: RecordRow): boolean {
+  return (ID_COLUMNS.get(table) ?? []).every((column) => IdCell.safeParse(record[column]).success);
+}
+
 function checkedLine(table: WinningTable, record: RecordRow, itemId: number | null): Uint8Array {
   const bytes = TEXT.encode(`${JSON.stringify(record)}\n`);
 
   if (bytes.length > RESTORE_LINE_BYTES) throw new ExportReplacementRefused("line", itemId);
+  if (!readableIds(table, record)) {
+    throw new ExportReplacementRefused(table === "ai_tasks" ? "task-id" : "line", itemId);
+  }
   if (!storableRow(table, record)) throw new ExportReplacementRefused("file-key", itemId);
 
   return bytes;

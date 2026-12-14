@@ -230,12 +230,13 @@ export async function manifestFile(
     tally,
     replaced,
   }: Readonly<{ createdAt: number; tally: ExportTally; replaced: Replaced | null }>,
-): Promise<ZipFile> {
-  const sequences = await db
+): Promise<{ file: ZipFile; sequences: ReadonlyArray<number> }> {
+  const counters = await db
     .select({ name: sql<string>`name`, seq: sql<number>`seq` })
     .from(sql`sqlite_sequence`)
     .orderBy(sql`name`);
 
+  const sequences = counters.filter(({ name }) => Object.hasOwn(BACKUP_TABLES, name));
   const tables = Object.keys(BACKUP_TABLES).map((table) => {
     const counted = tally.tables[table] ?? { files: 0, rows: 0 };
 
@@ -252,11 +253,7 @@ export async function manifestFile(
     exportedAt: new Date(createdAt).toISOString(),
     migration: await appliedMigration(db),
     tables: Object.fromEntries(tables),
-    sequences: Object.fromEntries(
-      sequences
-        .filter(({ name }) => Object.hasOwn(BACKUP_TABLES, name))
-        .map(({ name, seq }) => [name, seq] as const),
-    ),
+    sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),
     openItems: tally.openItems,
     recordsOpenWork: true,
   } as const;
@@ -266,7 +263,10 @@ export async function manifestFile(
       : { format: REPLACING_FORMAT, ...shared, replaced };
 
   return {
-    name: manifestName(exportRootName(createdAt)),
-    bytes: TEXT.encode(`${JSON.stringify(manifest, null, 2)}\n`),
+    file: {
+      name: manifestName(exportRootName(createdAt)),
+      bytes: TEXT.encode(`${JSON.stringify(manifest, null, 2)}\n`),
+    },
+    sequences: sequences.map(({ seq }) => seq),
   };
 }

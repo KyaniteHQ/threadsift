@@ -17,6 +17,7 @@ import {
   CHILD_TABLES,
   ExportReplacementRefused,
   PLAN_STATEMENTS,
+  isReadableId,
   PUBLISH_ROWS,
   PUBLISH_STATEMENTS,
   RUN_ROWS,
@@ -38,7 +39,9 @@ type Stage = (
 ) => Promise<ItemOutcome>;
 
 function represented(task: number | null, id: number): number {
-  if (task !== null && task <= 0) throw new ExportReplacementRefused("task-id", id);
+  if (task !== null && (task <= 0 || !isReadableId(task))) {
+    throw new ExportReplacementRefused("task-id", id);
+  }
 
   return task ?? 0;
 }

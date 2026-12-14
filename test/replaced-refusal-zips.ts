@@ -3,6 +3,7 @@ import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
+import { RESTORE_ID_LIMIT } from "../src/core/contract/restore-contract.ts";
 import { ManifestSchema } from "../src/features/export/core/export-format.ts";
 import type { Replaced } from "../src/features/export/core/export-format.ts";
 import { downloadedManifest, downloadedZip, readyExport } from "./export-restore-fixtures.ts";
@@ -140,9 +141,55 @@ export async function refusedOnSharedTask(
 
   try {
     await refusedExport(instance, refusals, { itemId, reason: "task-shared" });
+    assert.deepEqual([deleted, instance.database.rowCount("items", "id = ?", otherId)], [true, 0]);
   } finally {
     mocked.mock.restore();
     ahead(instance, [itemId], -AHEAD_MS);
+  }
+}
+
+const TASK_COPY =
+  "insert into ai_tasks (id, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id) select ?, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id from ai_tasks where id = ?";
+
+const SequenceSchema = z.object({ name: z.string(), seq: z.number() });
+
+function namedTask(instance: Instance, itemId: number, [id, from]: readonly [number, number]) {
+  instance.database.exec(TASK_COPY, id, from);
+  instance.database.exec("update digests set task_id = ? where item_id = ?", id, itemId);
+}
+
+async function exportedAtIdLimit(
+  instance: Instance,
+  refusals: Refusals,
+  [itemId, task]: readonly [number, number],
+): Promise<void> {
+  const sequences = instance.database.rows(SequenceSchema, "select name, seq from sqlite_sequence");
+
+  namedTask(instance, itemId, [RESTORE_ID_LIMIT, task]);
+  ahead(instance, [itemId]);
+  const entries = await entriesOf(await downloadedZip(instance, (await readyExport(instance)).id));
+  ahead(instance, [itemId], -AHEAD_MS);
+  assert.equal(manifestOf(entries).format, 2);
+  await restoredCopy(entries, (_, status) => {
+    assert.equal(status.state, "done", JSON.stringify(status));
+  });
+  namedTask(instance, itemId, [RESTORE_ID_LIMIT + 1, task]);
+  ahead(instance, [itemId]);
+  await refusedExport(instance, refusals, { itemId, reason: "task-id" });
+  instance.database.exec("update digests set task_id = ? where item_id = ?", task, itemId);
+  instance.database.exec("delete from ai_tasks where id >= ?", RESTORE_ID_LIMIT);
+  instance.database.exec(
+    "insert into media (id, item_id, kind, source_url, position, outcome, reason) values (?, ?, 'image', 'https://example.com/a.png', 97, 'failed', 'too-large')",
+    RESTORE_ID_LIMIT + 1,
+    itemId,
+  );
+  await refusedExport(instance, refusals, { itemId, reason: "line" });
+  instance.database.exec("delete from media where id > ?", RESTORE_ID_LIMIT);
+  await refusedExport(instance, refusals, { itemId: null, reason: "manifest" });
+  ahead(instance, [itemId], -AHEAD_MS);
+
+  for (const { name, seq } of sequences) {
+    instance.database.exec("update sqlite_sequence set seq = ? where name = ?", seq, name);
   }
 }
 
@@ -161,11 +208,7 @@ export async function refusedOnTaskId(
 
   assert.ok(held !== undefined, "the Item holds a Digest");
   instance.database.exec("delete from digests where item_id = ?", taskless);
-  instance.database.exec(
-    "insert into ai_tasks (id, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id) select 0, kind, inputs, input_revision, executor, provider, model, attempts, deadline, state, result, item_id from ai_tasks where id = ?",
-    held.task_id,
-  );
-  instance.database.exec("update digests set task_id = 0 where item_id = ?", itemId);
+  namedTask(instance, itemId, [0, held.task_id]);
   assert.equal((await downloadedManifest(instance, (await readyExport(instance)).id)).format, 1);
   ahead(instance, [taskless]);
   const entries = await entriesOf(await downloadedZip(instance, (await readyExport(instance)).id));
@@ -179,6 +222,7 @@ export async function refusedOnTaskId(
   ahead(instance, [itemId], -AHEAD_MS);
   instance.database.exec("update digests set task_id = ? where item_id = ?", held.task_id, itemId);
   instance.database.exec("delete from ai_tasks where id = 0");
+  await exportedAtIdLimit(instance, refusals, [itemId, held.task_id]);
 }
 
 const LONG_NAME = "9".repeat(250);

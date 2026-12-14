@@ -7,7 +7,10 @@ import {
   REPLACED_TASK_PAGES_MAX,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
-import { RESTORE_MANIFEST_BYTES } from "../../../core/contract/restore-contract.ts";
+import {
+  RESTORE_ID_LIMIT,
+  RESTORE_MANIFEST_BYTES,
+} from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { indexPaged } from "./export-changed.ts";
 import { OBJECT_ROWS } from "./export-chunks.ts";
@@ -122,19 +125,21 @@ async function manifestWritten(
     ...spent(progress, FINALIZE_STATEMENTS),
     replaced: { ...progress.replaced, records, changedAfter },
   };
-  const manifest = await manifestFile(ctx.ports.db, {
+  const replaced = replacedOf(ctx, done);
+  const { file, sequences } = await manifestFile(ctx.ports.db, {
     createdAt: ctx.createdAt,
     tally,
-    replaced: replacedOf(ctx, done),
+    replaced,
   });
+  const unreadable = replaced !== null && sequences.some((sequence) => sequence > RESTORE_ID_LIMIT);
 
-  if (manifest.bytes.length > RESTORE_MANIFEST_BYTES) {
+  if (unreadable || file.bytes.length > RESTORE_MANIFEST_BYTES) {
     throw new ExportReplacementRefused("manifest", null);
   }
 
-  if (!ctx.writer.fits(manifest.bytes.length)) return paused(done);
+  if (!ctx.writer.fits(file.bytes.length)) return paused(done);
 
-  ctx.writer.take([manifest]);
+  ctx.writer.take([file]);
 
   return { ...nextStream(done), finished: true };
 }
