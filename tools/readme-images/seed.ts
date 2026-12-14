@@ -12,7 +12,6 @@ import { ARTICLE_ITEMS, NOTES } from "./library-articles.ts";
 import { REDDIT_ITEMS } from "./library-reddit.ts";
 import { X_ITEMS } from "./library-x.ts";
 import { picture } from "./pictures.ts";
-import type { Rig } from "./rig.ts";
 import type { SeedItem } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
 import type { StubProvider } from "./stub-provider.ts";
@@ -54,14 +53,11 @@ async function itemDetail(instance: Readonly<Instance>, id: number) {
     .item;
 }
 
-async function pasteAll(rig: Readonly<Rig>, instance: Readonly<Instance>): Promise<Ids> {
+async function pasteAll(instance: Readonly<Instance>): Promise<Ids> {
   const ids: Record<string, number> = {};
 
-  await sequence(ITEMS, async ({ key, url, content, page, digest, accent }, index) => {
-    const art =
-      accent === undefined
-        ? ""
-        : `![${page?.title ?? ""}](${await picture(rig, accent, index % 4)})\n\n`;
+  await sequence(ITEMS, async ({ key, url, content, page, digest, picture: named }) => {
+    const art = named === undefined ? "" : `![${page?.title ?? ""}](${picture(named)})\n\n`;
     const body = {
       url,
       digest,
@@ -120,7 +116,6 @@ async function relatedPicked(instance: Readonly<Instance>, ids: Ids): Promise<bo
 }
 
 export async function seedLibrary(
-  rig: Readonly<Rig>,
   instance: Readonly<Instance>,
   stub: Readonly<StubProvider>,
 ): Promise<Ids> {
@@ -130,7 +125,7 @@ export async function seedLibrary(
     model: "stub",
     key: "stub",
   });
-  const ids = await pasteAll(rig, instance);
+  const ids = await pasteAll(instance);
   const deadline = Date.now() + WIKI_WAIT_MS;
 
   await sequence([...NOTES], async ([key, body]) => {

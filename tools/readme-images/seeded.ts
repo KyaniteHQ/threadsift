@@ -17,7 +17,7 @@ export interface Seeded {
 export async function seeded(root: string, rig: Readonly<Rig>, held: Resources): Promise<Seeded> {
   const provider = held.own(await startStubProvider(), "stub Provider", (stub) => stub.stop());
   const instance = await startInstance(root, rig.scratch, held);
-  const ids = await seedLibrary(rig, instance, provider);
+  const ids = await seedLibrary(instance, provider);
 
   await keepHighlights(rig, instance, ids);
 
