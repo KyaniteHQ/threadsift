@@ -18,6 +18,7 @@ import {
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import {
+  assertOneTryPerRead,
   assertTaskChunkBudget,
   loggedAttempts,
   restartedOnFirstRun,
@@ -280,5 +281,11 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
     assert.deepEqual(await status(), { state: "none" });
     assert.deepEqual(await exportKeys(instance, ready.id), []);
+  });
+});
+
+describe("an Item that changes after every slice publishes it", () => {
+  it("uses one try for each read, also when it changes back, and fails with attempts before a ninth", async (t) => {
+    await assertOneTryPerRead(t);
   });
 });
