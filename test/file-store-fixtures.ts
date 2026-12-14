@@ -152,6 +152,29 @@ export function imagesOf(itemId: number, job: number, count: number, size: numbe
   };
 }
 
+export async function aheadAtRead(
+  t: TestContext,
+  instance: Instance,
+  staged: Readonly<StagedImages>,
+  read: number,
+): Promise<() => Promise<void>> {
+  const get = instance.core.files.get.bind(instance.core.files);
+  let reads = 0;
+  const mocked = t.mock.method(instance.core.files, "get", (key: string) => {
+    reads += staged.images.some((image) => image.key === key) ? 1 : 0;
+    if (reads === read) {
+      ahead(instance, [staged.itemId], 1);
+      mocked.mock.restore();
+    }
+
+    return get(key);
+  });
+
+  await storeImages(instance, staged);
+
+  return () => storeImages(instance, { ...staged, images: [] });
+}
+
 export async function storeImages(
   instance: Instance,
   { itemId, images }: Readonly<StagedImages>,

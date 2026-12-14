@@ -12,7 +12,7 @@ import type { UnownedJobKind } from "../src/core/contract/job-contract.ts";
 import { SLICE_STATEMENTS } from "../src/features/export/core/export-end-slice.ts";
 import { endOfSlice } from "../src/features/export/core/export-end.ts";
 import { atClock } from "./clock-fixtures.ts";
-import { AHEAD_MS, MIB, ahead, imagesOf, storeImages } from "./file-store-fixtures.ts";
+import { AHEAD_MS, MIB, ahead, aheadAtRead, imagesOf, storeImages } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 
@@ -148,6 +148,8 @@ const PART = /\/part-\d+-\d+$/u;
 
 const PARTIAL_TOUCHES = 3;
 
+const RESTART_READ = 4;
+
 export const TaskSchema = z.object({ task_id: z.number() });
 
 export async function refusedExport(
@@ -200,7 +202,7 @@ async function refusedAfterPartial(
     await refusedExport(instance, refusals, { itemId, reason: "attempts" });
     assert.deepEqual(touches, {
       partial: PARTIAL_TOUCHES,
-      publish: Math.ceil((REPLACED_ATTEMPTS - PARTIAL_TOUCHES) / 2),
+      publish: REPLACED_ATTEMPTS - PARTIAL_TOUCHES,
     });
   } finally {
     mocked.mock.restore();
@@ -220,6 +222,7 @@ export async function refusedOnMisses(
   const files = instance.core.files;
   const put = files.put.bind(files);
   let rounds = 0;
+  const removeImage = await aheadAtRead(t, instance, imagesOf(otherId, 904, 1, 1), RESTART_READ);
   const mocked = t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
     if (PART.test(key) && rounds < MISS_ROUNDS) {
       rounds += 1;
@@ -232,9 +235,10 @@ export async function refusedOnMisses(
   ahead(instance, [itemId, otherId]);
 
   try {
-    await refusedExport(instance, refusals, { itemId, reason: "attempts" });
-    assert.equal(rounds, 2 * REPLACED_ATTEMPTS - 1);
+    await refusedExport(instance, refusals, { itemId: otherId, reason: "attempts" });
+    assert.equal(rounds, 2 * (REPLACED_ATTEMPTS - 1));
   } finally {
+    await removeImage();
     mocked.mock.restore();
     ahead(instance, [itemId, otherId], -AHEAD_MS);
   }

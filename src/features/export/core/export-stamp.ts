@@ -8,7 +8,9 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { readStampedPlan } from "../../item/core/plan-source.ts";
 import { rowBytes } from "./export-records.ts";
 
-export type Published = ReadonlyArray<readonly [id: number, stamp: string]>;
+type Stamped = ReadonlyArray<readonly [id: number, stamp: string, ...rest: Array<number>]>;
+
+export type Published = ReadonlyArray<readonly [id: number, stamp: string, tries: number]>;
 
 const GUARD_BYTES = 1_000_000;
 
@@ -49,22 +51,19 @@ export function taskOfStamp(stamp: string): number | null {
   return read.success ? (read.data[5]?.[0] ?? null) : null;
 }
 
-function publishedJson(published: Published): string {
-  return JSON.stringify(published);
+function publishedJson(published: Stamped): string {
+  return JSON.stringify(published.map(([id, stamp]) => [id, stamp]));
 }
 
-export function guardFits(published: Published): boolean {
+export function guardFits(published: Stamped): boolean {
   return utf8Length(publishedJson(published)) <= GUARD_BYTES;
 }
 
-export function stampsHold(published: Published): SQL {
+export function stampsHold(published: Stamped): SQL {
   return sql`(select count(*) from json_each(${publishedJson(published)}) as held where ${stampOf(sql`json_extract(held.value, '$[0]')`)} = json_extract(held.value, '$[1]')) = ${published.length}`;
 }
 
-export async function missedIds(
-  db: Database,
-  published: Published,
-): Promise<ReadonlyArray<number>> {
+export async function missedIds(db: Database, published: Stamped): Promise<ReadonlyArray<number>> {
   const missed = await db
     .select({ id: sql<number>`json_extract(held.value, '$[0]')` })
     .from(sql`json_each(${publishedJson(published)}) as held`)
