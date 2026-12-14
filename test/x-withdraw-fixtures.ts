@@ -22,8 +22,19 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
 
   const day = startOfUtcDay(Date.now()) + DAY_MS;
 
+  const checked = (gone: ReadonlyArray<string>, edited: ReadonlyArray<string> = []) =>
+    appliedResults(
+      instance.core,
+      [
+        ...gone.map((id) => ({ id, action: "delete" as const })),
+        ...edited.map((id) => ({ id, action: "rehydrate" as const })),
+      ],
+      Date.now(),
+    );
+
   return {
     kept,
+    checked,
     readToday: () =>
       atClock(
         () => day,
@@ -35,12 +46,7 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
         "select revision as n from topic_pages join topics on topics.id = topic_pages.topic_id where topics.key = ?",
         key,
       ),
-    withdraw: (...statusIds: ReadonlyArray<string>) =>
-      appliedResults(
-        instance.core,
-        statusIds.map((id) => ({ id, action: "delete" })),
-        Date.now(),
-      ),
+    withdraw: (...statusIds: ReadonlyArray<string>) => checked(statusIds),
   };
 }
 

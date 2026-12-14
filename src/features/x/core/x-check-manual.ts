@@ -71,7 +71,7 @@ async function lookedThrough(
     Date.now(),
   );
 
-  if (applied.kind === "held") return;
+  if (applied.kind !== "applied") return;
 
   const kept = await progressedRun(ports.db, fence, {
     now: Date.now(),

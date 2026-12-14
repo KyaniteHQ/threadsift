@@ -67,6 +67,8 @@ export async function storedForVerification(
 
 type Withdraw = (...statusIds: ReadonlyArray<string>) => Promise<Applied>;
 
+type Checked = (gone: ReadonlyArray<string>, edited?: ReadonlyArray<string>) => Promise<Applied>;
+
 interface Stored {
   readonly quote?: string;
   readonly followUp?: string;
@@ -186,7 +188,7 @@ export async function overlappingWithdrawals(
 export async function publishingRaces(
   t: TestContext,
   instance: Instance,
-  withdraw: Withdraw,
+  checked: Checked,
   digest: Readonly<ReturnType<typeof digestOf>>,
 ) {
   const count = (query: string, ...values: ReadonlyArray<number | string>) =>
@@ -222,34 +224,38 @@ export async function publishingRaces(
     return itemId;
   };
 
-  const [quoting, quoted, following] = [
-    "1000000000000000300",
-    "1000000000000000301",
-    "1000000000000000302",
-  ];
-  const plain = XThreadSchema.parse(thread([], { id: quoting }));
-  const quotedItem = await published(quoting, {
-    ...plain,
-    post: {
-      ...plain.post,
-      quoted: [{ id: quoted, author: "someone", text: "Quoted", postedAt: null, images: [] }],
-    },
-  });
-  const swapped = await overtaken(
-    t,
-    instance,
-    () => withdraw(quoted, following),
-    () =>
-      published(
-        quoting,
-        XThreadSchema.parse(
-          thread([reply(BigInt(following), quoting, { author: "someone" })], { id: quoting }),
+  const quoteReplaced = async (root: bigint, replyAuthor: string) => {
+    const [statusId, quoted, added] = [String(root), String(root + 1n), String(root + 2n)];
+    const plain = XThreadSchema.parse(thread([], { id: statusId }));
+    const itemId = await published(statusId, {
+      ...plain,
+      post: {
+        ...plain.post,
+        quoted: [{ id: quoted, author: "someone", text: "Quoted", postedAt: null, images: [] }],
+      },
+    });
+    instance.database.exec(
+      "insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status, start) values (?, 'root', '', '', 0, 1, 'attached', 0)",
+      itemId,
+    );
+    const replaced = await overtaken(
+      t,
+      instance,
+      () => checked([quoted, added]),
+      () =>
+        published(
+          statusId,
+          XThreadSchema.parse(
+            thread([reply(root + 2n, statusId, { author: replyAuthor })], { id: statusId }),
+          ),
         ),
-      ),
-  );
-  const quoteSwapped = {
-    overtaken: swapped.overtaken,
-    threads: count("select count(*) as n from threads where item_id = ?", quotedItem),
+    );
+
+    return {
+      overtaken: replaced.overtaken,
+      threads: count("select count(*) as n from threads where item_id = ?", itemId),
+      highlights: count("select count(*) as n from highlights where item_id = ?", itemId),
+    };
   };
 
   const digestKeeps = async (root: bigint, keepsGone: boolean) => {
@@ -264,7 +270,7 @@ export async function publishingRaces(
     const raced = await overtaken(
       t,
       instance,
-      () => withdraw(gone),
+      () => checked([gone], [statusId]),
       () => published(statusId, value, keepsGone ? [gone, survivor] : [survivor]),
     );
 
@@ -285,7 +291,8 @@ export async function publishingRaces(
   };
 
   return {
-    quoteSwapped,
+    quoteBecameFollowUp: await quoteReplaced(1_000_000_000_000_000_300n, "someone"),
+    quoteBecameReply: await quoteReplaced(1_000_000_000_000_000_330n, "other"),
     digestKeepsDropped: await digestKeeps(1_000_000_000_000_000_310n, true),
     digestKeepsSurvivor: await digestKeeps(1_000_000_000_000_000_320n, false),
   };

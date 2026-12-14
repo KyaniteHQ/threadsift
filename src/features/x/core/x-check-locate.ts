@@ -5,6 +5,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
 import { X_ROOT_PREFIX } from "./x-check-ids.ts";
+import type { PlannedWithdrawal } from "./x-check-withdraw.ts";
 
 export interface Reply {
   readonly itemId: number;
@@ -66,33 +67,62 @@ function storedAmong(db: Database, itemId: number, ids: ReadonlyArray<string>) {
   const ofReply = and(eq(threadComments.itemId, itemId), repliesAmong(ids));
   const quote = exists(quotingWhere(db, and(ofThread, among(QUOTE_ID, ids))));
   const followUp = exists(followingWhere(db, and(ofThread, among(FOLLOW_UP_ID, ids))));
+  const keptReply = exists(repliesWhere(db, and(ofReply, eq(threadComments.kept, true))));
 
   return {
-    attributed: sql`(${quote} or ${followUp})`,
+    passage: sql`(${quote} or ${followUp} or ${keptReply})`,
     reply: exists(repliesWhere(db, ofReply)),
-    keptReply: exists(repliesWhere(db, and(ofReply, eq(threadComments.kept, true)))),
   };
 }
 
-export function postsStored(db: Database, itemId: number, ids: ReadonlyArray<string>): SQL {
-  const { attributed, reply } = storedAmong(db, itemId, ids);
-
-  return sql`(${attributed} or ${reply})`;
-}
-
-export function onlyRepliesStored(db: Database, itemId: number, ids: ReadonlyArray<string>): SQL {
-  const { attributed, reply, keptReply } = storedAmong(db, itemId, ids);
-
-  return sql`(${reply} and not (${attributed} or ${keptReply}))`;
-}
-
-export function rootUnwithdrawn(db: Database, itemId: number): SQL {
+function rootUnwithdrawn(db: Database, itemId: number): SQL {
   return exists(
     db
       .select({ one: sql`1` })
       .from(items)
       .where(and(eq(items.id, itemId), NOT_ABSENT)),
   );
+}
+
+export interface Sought {
+  readonly itemId: number;
+  readonly rootDeleted: boolean;
+  readonly gone: ReadonlyArray<string>;
+}
+
+export type StoredNow =
+  | PlannedWithdrawal
+  | { readonly after: "replies"; readonly stillStored: SQL };
+
+export async function storedNow(
+  db: Database,
+  { itemId, rootDeleted, gone }: Readonly<Sought>,
+): Promise<StoredNow | null> {
+  const { passage, reply } = storedAmong(db, itemId, gone);
+  const [found] = await db
+    .select({
+      address: items.originalUrl,
+      normalizedUrl: items.normalizedUrl,
+      unwithdrawn: sql`${rootUnwithdrawn(db, itemId)}`.mapWith(Boolean),
+      passage: sql`${passage}`.mapWith(Boolean),
+      reply: sql`${reply}`.mapWith(Boolean),
+    })
+    .from(items)
+    .where(eq(items.id, itemId));
+
+  if (found === undefined) return null;
+
+  const whole = { itemId, address: found.address, normalizedUrl: found.normalizedUrl };
+
+  if (rootDeleted && found.unwithdrawn) {
+    return { ...whole, after: "absent", stillStored: rootUnwithdrawn(db, itemId) };
+  }
+
+  if (found.passage) return { ...whole, after: "refresh", stillStored: passage };
+
+  if (found.reply) return { after: "replies", stillStored: sql`(${reply} and not ${passage})` };
+
+  return null;
 }
 
 export async function rootItemsOf(

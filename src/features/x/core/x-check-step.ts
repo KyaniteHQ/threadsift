@@ -67,7 +67,7 @@ async function downloadedBatch(
 
   const applied = await appliedResults(ports, downloaded.results, now);
 
-  if (applied.kind === "held") return;
+  if (applied.kind !== "applied") return;
 
   await endedBatch(batch, {
     kind: "done",

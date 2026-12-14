@@ -84,7 +84,10 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(verificationRow(verified, itemId), undefined);
 
     const text = `About the X Item [${String(itemId)}]`;
-    const { kept, readPage, readToday, revision, withdraw } = await withdrawalTopic(verified, text);
+    const { checked, kept, readPage, readToday, revision, withdraw } = await withdrawalTopic(
+      verified,
+      text,
+    );
     const beforeWithdrawal = await readPage();
     const previousRevision = revision();
 
@@ -184,10 +187,11 @@ describe("a thread waits as stored state until every post of it was judged, and 
       unkeptReplies: { overtaken: applied(1), overtaking: applied(1), replies: 0 },
       droppedReply: { overtaken: applied(0), overtaking: applied(1) },
     });
-    assert.deepEqual(await publishingRaces(t, verified, withdraw, WITHDRAWN_DIGEST), {
-      quoteSwapped: { overtaken: applied(1, 1), threads: 0 },
+    assert.deepEqual(await publishingRaces(t, verified, checked, WITHDRAWN_DIGEST), {
+      quoteBecameFollowUp: { overtaken: applied(1, 1), threads: 0, highlights: 0 },
+      quoteBecameReply: { overtaken: applied(1), threads: 1, highlights: 1 },
       digestKeepsDropped: { overtaken: applied(1, 1), digests: 0, gone: 0, indexed: 0 },
-      digestKeepsSurvivor: { overtaken: applied(1), digests: 1, gone: 0, indexed: 1 },
+      digestKeepsSurvivor: { overtaken: applied(1, 1), digests: 1, gone: 0, indexed: 1 },
     });
   });
 

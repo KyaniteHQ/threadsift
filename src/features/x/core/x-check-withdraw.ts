@@ -32,6 +32,8 @@ export interface PlannedWithdrawal {
   readonly itemId: number;
   readonly after: After;
   readonly stillStored: SQL;
+  readonly address: string;
+  readonly normalizedUrl: string;
 }
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
@@ -75,12 +77,9 @@ function clearedItem(db: Database, itemId: number, after: After) {
     .where(eq(items.id, itemId));
 }
 
-function refetchWrites(
-  db: Database,
-  itemId: number,
-  { address, normalizedUrl }: Readonly<{ address: string; normalizedUrl: string }>,
-  now: number,
-) {
+function refetchWrites(db: Database, withdrawal: Readonly<PlannedWithdrawal>, now: number) {
+  const { itemId, address, normalizedUrl } = withdrawal;
+
   return [
     reopenedFetch(db, eq(items.id, itemId), null),
     openingJob(db, { kind: "fetch", address, normalizedUrl, now }),
@@ -89,18 +88,12 @@ function refetchWrites(
 
 export async function withdrawnPost(
   ports: Readonly<WithdrawPorts>,
-  { itemId, after, stillStored }: Readonly<PlannedWithdrawal>,
+  withdrawal: Readonly<PlannedWithdrawal>,
   now: number,
 ): Promise<Withdrawal> {
   const { db } = ports;
-  const [fetchTarget] = await db
-    .select({ address: items.originalUrl, normalizedUrl: items.normalizedUrl })
-    .from(items)
-    .where(eq(items.id, itemId));
-
-  if (fetchTarget === undefined) return { kind: "skipped" };
-
-  const refetch = after === "refresh" ? refetchWrites(db, itemId, fetchTarget, now) : [];
+  const { itemId, after, stillStored } = withdrawal;
+  const refetch = after === "refresh" ? refetchWrites(db, withdrawal, now) : [];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,

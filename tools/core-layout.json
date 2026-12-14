@@ -83,7 +83,6 @@
       "item-text-replaced.ts",
       "plan-source.ts",
       "search-part-groups.ts",
-      "search-kept-comments.ts",
       "search.ts",
       "settle.ts"
     ],
