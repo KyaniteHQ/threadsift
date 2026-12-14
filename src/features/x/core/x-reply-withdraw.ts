@@ -1,12 +1,22 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { highlights, items, threadComments } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { commentPartWrites } from "../../item/core/search.ts";
 
 export type Withdrawn = "withdrawn" | "held";
+
+export async function batchedUnlessHeld<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
+  db: Database,
+  writes: Writes,
+) {
+  const results = await whileOpen(() => heldBatch(db, writes));
+
+  return results === null || isClosed(results) ? "held" : results;
+}
 
 function listedIds(ids: ReadonlyArray<string>) {
   return sql`(select value from json_each(${JSON.stringify(ids)}))`;
@@ -28,7 +38,7 @@ export async function droppedReplies(
       ),
     )
     .orderBy(threadComments.position);
-  const written = await heldBatch(db, [
+  const written = await batchedUnlessHeld(db, [
     ...STALE.itemChanged(db, eq(items.id, itemId)),
     db
       .delete(highlights)
@@ -52,5 +62,5 @@ export async function droppedReplies(
     ),
   ] as const);
 
-  return written === null ? "held" : "withdrawn";
+  return written === "held" ? "held" : "withdrawn";
 }

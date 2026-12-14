@@ -156,10 +156,9 @@ describe("a thread waits as stored state until every post of it was judged, and 
       Array.from(WHOLE, () => WITHDRAWN_STATE),
     );
 
-    await assert.rejects(
-      heldAfterFirstDelete(t, verified, () => withdraw(...STOPPED)),
-      /guards_restore/u,
-    );
+    assert.deepEqual(await heldAfterFirstDelete(t, verified, () => withdraw(...STOPPED)), {
+      kind: "held",
+    });
     const partway = await withdrawalStates(verified, stopped);
     assert.deepEqual(
       partway.map(({ generation }) => generation).toSorted((a, b) => a - b),
