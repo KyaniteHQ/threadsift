@@ -31,7 +31,8 @@ const section = (page: Page) =>
 const button = (page: Page, name: string) =>
   section(page).getByRole("button", { name, exact: true });
 
-const addressField = (page: Page) => page.getByLabel(GROK_BOT_TEXT.addressLabel);
+const addressField = (page: Page) =>
+  page.getByRole("textbox", { name: GROK_BOT_TEXT.addressLabel, exact: true });
 
 const keyField = (page: Page) => page.getByLabel(GROK_BOT_TEXT.keyLabel, { exact: true });
 
