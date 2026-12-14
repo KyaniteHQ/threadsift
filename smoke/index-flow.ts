@@ -44,15 +44,21 @@ export async function openIndex(
 
     await expect(row).toContainText(itemsLabel(1));
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: INDEX_PAGE.title })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: INDEX_PAGE.title, exact: true }),
+    ).toBeVisible();
     await expect(row).toContainText(itemsLabel(1));
     await expectTarget(row);
     await row.getByRole("link", { name: topicLinkLabel(topic.name) }).click();
     await expect(page).toHaveURL(topic.address);
-    await expect(page.getByRole("heading", { level: 1, name: topic.name })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: topic.name, exact: true }),
+    ).toBeVisible();
 
     await page.goto("/topics/no-such-topic");
-    await expect(page.getByRole("heading", { name: TOPIC_PAGE.notFoundHeading })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: TOPIC_PAGE.notFoundHeading, exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("main").getByRole("link", { name: INDEX_PAGE.masthead, exact: true }),
     ).toBeVisible();
@@ -73,17 +79,19 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
     .getByRole("link")
     .first()
     .click();
-  await page.getByRole("link", { name: topicLinkLabel(topic.name) }).click();
+  await page.getByRole("link", { name: topicLinkLabel(topic.name), exact: true }).click();
   await expect(page).toHaveURL(topic.address);
   await expect(page).toHaveTitle(`${topic.name}, Threadsift`);
   await expect(page.locator("head > title")).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: topic.name })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: topic.name, exact: true }),
+  ).toBeVisible();
   await expect(page).toHaveTitle(`${topic.name}, Threadsift`);
   await expect(page.locator("head > title")).toHaveCount(1);
   await expect(page.locator(".rl-row")).toContainText(topic.itemTitle);
   await expect(page.locator(".rl-sum")).toContainText(topic.summary.split("\n").at(-1) ?? "");
-  await expect(page.getByText(TOPIC_PAGE.noProvider)).toBeVisible();
+  await expect(page.getByText(TOPIC_PAGE.noProvider, { exact: true })).toBeVisible();
 }
 
 export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<void> {
@@ -91,7 +99,7 @@ export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<voi
     await page.goto("/");
     await page.getByRole("button", { name: FILTERS_BUTTON, exact: true }).click();
 
-    const topics = page.getByRole("group", { name: FILTER_GROUPS.topic });
+    const topics = page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true });
     const choice = topics.getByRole("button", { name: topic.name });
     const showAll = topics.getByRole("button", { name: /^Show all \d+ topics$/u });
 
@@ -100,9 +108,9 @@ export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<voi
     await choice.click();
     const summary = page.locator("summary").filter({ hasText: FILTER_GROUPS.topic });
     await summary.press("Space");
-    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic })).toBeHidden();
+    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true })).toBeHidden();
     await expectTarget(page.getByRole("link", { name: TOPIC_PAGE.openPage, exact: true }));
     await summary.press("Enter");
-    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic })).toBeVisible();
+    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true })).toBeVisible();
   });
 }

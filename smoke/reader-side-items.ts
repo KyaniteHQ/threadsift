@@ -187,7 +187,8 @@ export const SECOND_NOTE = "Check the copy before trusting it, then delete the o
 
 export const reader = (page: Page) => page.locator(".reader");
 
-export const contents = (page: Page) => page.getByRole("navigation", { name: CONTENTS_TITLE });
+export const contents = (page: Page) =>
+  page.getByRole("navigation", { name: CONTENTS_TITLE, exact: true });
 
 export const entry = (page: Page, name: string) => contents(page).getByRole("button", { name });
 

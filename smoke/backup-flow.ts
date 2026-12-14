@@ -261,7 +261,7 @@ export async function backupFlow(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { name: EXPORT_TEXT.sectionTitle, exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(EXPORT_TEXT.caution)).toBeVisible();
+  await expect(page.getByText(EXPORT_TEXT.caution, { exact: true })).toBeVisible();
   await expect(sectionButton(page, EXPORT_TEXT.start)).toBeVisible();
 
   await sectionButton(page, EXPORT_TEXT.start).click();

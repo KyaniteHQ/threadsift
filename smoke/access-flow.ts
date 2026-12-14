@@ -12,29 +12,31 @@ export { mastheadFlow } from "./masthead-flow.ts";
 const SETUP_CODE = z.string().min(SETUP_CODE_MIN).parse(process.env["SETUP_CODE"]);
 
 export const libraryHeading = (page: Page) =>
-  page.getByRole("heading", { level: 1, name: "Threadsift" });
+  page.getByRole("heading", { level: 1, name: "Threadsift", exact: true });
 
 const ownerKeyField = (page: Page) => page.getByLabel(OWNER_KEY.title, { exact: true });
 
 export async function setUp(page: Page): Promise<string> {
   await page.goto("/");
   await page.getByLabel(SETUP.codeLabel, { exact: true }).fill(SETUP_CODE);
-  await page.getByRole("button", { name: SETUP.create }).click();
+  await page.getByRole("button", { name: SETUP.create, exact: true }).click();
   const reveal = ownerKeyField(page);
   await expect(reveal).toHaveValue(OWNER_KEY_PATTERN);
   const key = await reveal.inputValue();
-  await page.getByRole("button", { name: SETUP.continue }).click();
+  await page.getByRole("button", { name: SETUP.continue, exact: true }).click();
   await expect(reveal).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: SETUP.startTitle })).toBeVisible();
-  await expect(page.getByRole("button", { name: SETUP.startRestore })).toBeVisible();
-  await page.getByRole("button", { name: SETUP.startEmpty }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: SETUP.startTitle, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: SETUP.startRestore, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: SETUP.startEmpty, exact: true }).click();
   await expect(libraryHeading(page)).toBeVisible();
   return key;
 }
 
 export async function signIn(page: Page, key: string): Promise<void> {
   await ownerKeyField(page).fill(key);
-  await page.getByRole("button", { name: LOGIN.signIn }).click();
+  await page.getByRole("button", { name: LOGIN.signIn, exact: true }).click();
   await expect(libraryHeading(page)).toBeVisible();
 }
 

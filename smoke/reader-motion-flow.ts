@@ -36,7 +36,7 @@ async function expandGridReader(page: Page, card: Locator): Promise<void> {
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error("Grid smoke requires a viewport");
   const root = page.locator(".app");
-  const expand = page.getByRole("button", { name: EXPAND_READER });
+  const expand = page.getByRole("button", { name: EXPAND_READER, exact: true });
   const resize = (width: number) => page.setViewportSize({ width, height: viewport.height });
   await resize(1079);
   await card.click();

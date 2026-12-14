@@ -79,7 +79,7 @@ async function savedNote(page: Page, text: string): Promise<Response> {
 
 async function savedInRestoringTab(other: Page, id: number): Promise<void> {
   await other
-    .getByRole("navigation", { name: "Main pages" })
+    .getByRole("navigation", { name: "Main pages", exact: true })
     .getByRole("link", { name: "Library", exact: true })
     .click();
   await other.locator(`.it[data-key="${String(id)}"] .it-open`).click();

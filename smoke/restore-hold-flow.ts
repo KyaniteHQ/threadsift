@@ -22,7 +22,7 @@ export async function heldNoteSave(page: Page): Promise<void> {
 }
 
 export async function heldPaste(page: Page): Promise<void> {
-  const field = page.getByRole("textbox", { name: PASTE_LABEL });
+  const field = page.getByRole("textbox", { name: PASTE_LABEL, exact: true });
 
   await pasteLink(page, HELD_LINK);
   await expect(
@@ -34,7 +34,7 @@ export async function heldPaste(page: Page): Promise<void> {
 export async function heldSettingPick(page: Page): Promise<void> {
   await openInstanceSettings(page);
 
-  const choice = page.getByRole("radiogroup", { name: REDDIT_TEXT.fieldLabel });
+  const choice = page.getByRole("radiogroup", { name: REDDIT_TEXT.fieldLabel, exact: true });
   const was = await choice.getByRole("radio", { checked: true }).getAttribute("id");
 
   await choice.getByRole("radio", { checked: false }).click();

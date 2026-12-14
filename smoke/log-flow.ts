@@ -109,7 +109,9 @@ export async function logFlow(page: Page): Promise<void> {
   await expect(subject).toHaveCSS("text-decoration-line", "underline");
 
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: LOG_PAGE.title })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: LOG_PAGE.title, exact: true }),
+  ).toBeVisible();
   await expect(rows(page).first().locator(".lg-change")).toHaveText(LOG_CHANGES.ingest);
 
   await rows(page).first().getByRole("link", { name: LONG_TITLE }).click();
@@ -148,7 +150,9 @@ export async function logFlow(page: Page): Promise<void> {
 
 async function expectSlashAddresses(page: Page, id: number): Promise<void> {
   await page.goto("/log/");
-  await expect(page.getByRole("heading", { level: 1, name: LOG_PAGE.title })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: LOG_PAGE.title, exact: true }),
+  ).toBeVisible();
 
   await page.goto(`/items/${String(id)}/`);
   await expect(page).toHaveURL(new RegExp(`/items/${String(id)}/$`, "u"));
@@ -160,7 +164,7 @@ async function expectSlashAddresses(page: Page, id: number): Promise<void> {
 async function deleteAndReload(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}`);
   await page.getByRole("button", { name: DELETE_LABEL, exact: true }).click();
-  await page.getByRole("button", { name: DELETE_CONFIRM }).click();
+  await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(`/items/${String(id)}$`, "u"));
   await page.goto("/log");
   await expect(
@@ -191,11 +195,11 @@ export async function failedLoadMore(page: Page): Promise<void> {
   await page.goto("/log");
   await expect(rows(page)).toHaveCount(PAGE_SIZE);
   await page.context().setOffline(true);
-  await page.getByRole("button", { name: LOAD_MORE }).click();
-  await expect(page.getByText(LOG_PAGE.loadMoreFailed)).toBeVisible();
+  await page.getByRole("button", { name: LOAD_MORE, exact: true }).click();
+  await expect(page.getByText(LOG_PAGE.loadMoreFailed, { exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(PAGE_SIZE);
   await page.context().setOffline(false);
-  await page.getByRole("button", { name: RETRY_LABEL }).focus();
+  await page.getByRole("button", { name: RETRY_LABEL, exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(rows(page).nth(PAGE_SIZE)).toBeVisible();
   await expect(rows(page).nth(PAGE_SIZE).getByRole("link").first()).toBeFocused();

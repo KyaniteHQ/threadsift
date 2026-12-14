@@ -89,7 +89,9 @@ async function expectKindCounts(page: Page, item: number): Promise<void> {
 
   await page.goto("/highlights");
   await expect(results).toHaveText(`${kept} highlights, 1 note`);
-  await page.getByRole("searchbox", { name: HIGHLIGHTS_PAGE.searchLabel }).fill("opens");
+  await page
+    .getByRole("searchbox", { name: HIGHLIGHTS_PAGE.searchLabel, exact: true })
+    .fill("opens");
   await expect(results).toHaveText(
     `1 matching “opens”, ${String(highlights.items.length + 1)} highlights and notes in the library`,
   );
@@ -111,7 +113,9 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await openFromMasthead(page, HIGHLIGHTS_PAGE.masthead);
   await expect(page).toHaveURL(/\/highlights$/u);
   await expect(page).toHaveTitle("Highlights, Threadsift");
-  await expect(page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title, exact: true }),
+  ).toBeVisible();
   await expect(page.locator("p.results")).toHaveText(`${String(HIGHLIGHTS)} highlights, 1 note`);
 
   const entries = page.locator(".hp-it");
@@ -149,9 +153,13 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await removeKeepingMovedFocus(page, item, mark, oldestHighlight);
   await expectKindCounts(page, item);
   await page.getByRole("button", { name: DELETE_LABEL, exact: true }).click();
-  await page.getByRole("button", { name: DELETE_CONFIRM }).click();
+  await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(`/items/${String(item)}`, "u"));
   await page.goto("/highlights");
-  await expect(page.getByRole("heading", { name: HIGHLIGHTS_PAGE.emptyHeading })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: LIBRARY_LINK })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: HIGHLIGHTS_PAGE.emptyHeading, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: LIBRARY_LINK, exact: true }),
+  ).toBeVisible();
 }

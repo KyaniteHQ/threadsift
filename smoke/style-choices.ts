@@ -21,7 +21,7 @@ async function expectReadingText(text: Locator, hyphens: string, align: string):
 }
 
 export async function checkPostReadingOptions(page: Page): Promise<void> {
-  const panel = page.getByRole("dialog", { name: "Look settings" });
+  const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
   const reader = page.locator(".reader");
   const post = reader.locator(".rd-orig .md p").first();
   const comment = reader.locator(".rd-comments .md p").first();
@@ -65,8 +65,8 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await expect(root).toHaveAttribute("data-justify", "off");
   await checkLegacyLook(page);
   await pickLayout(page, "Grid", "grid");
-  const opener = page.getByRole("button", { name: "Look settings" }).first();
-  const panel = page.getByRole("dialog", { name: "Look settings" });
+  const opener = page.getByRole("button", { name: "Look settings", exact: true }).first();
+  const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
   await page.locator(".mh-nav").getByRole("link").last().focus();
   await page.keyboard.press("Tab");
   await expect(opener).toBeFocused();
@@ -179,16 +179,16 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await second.goto("/");
   await second.reload();
   await checkOtherBrowserLook(other);
-  await second.getByRole("button", { name: "Look settings" }).first().click();
+  await second.getByRole("button", { name: "Look settings", exact: true }).first().click();
   await second
-    .getByRole("radiogroup", { name: "Text size" })
+    .getByRole("radiogroup", { name: "Text size", exact: true })
     .getByRole("radio", { name: "Small" })
     .check();
   await page.reload();
   await expect(root).toHaveAttribute("data-style", "workbench");
   await expect(root).toHaveAttribute("data-font", "broadsheet");
   await expect(root).toHaveCSS("--ah", "258");
-  await page.getByRole("button", { name: "Look settings" }).first().click();
+  await page.getByRole("button", { name: "Look settings", exact: true }).first().click();
   await panel.getByRole("button", { name: "Reset look" }).click();
   await expectReadingText(paragraph, "manual", "start");
   const expectReset = async () => {

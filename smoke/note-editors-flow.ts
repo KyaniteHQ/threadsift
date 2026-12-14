@@ -89,7 +89,10 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
     ).toBeVisible();
     await expect(noteField(other), "an editor with unsaved text keeps it").toHaveValue(unsaved);
     await other.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
-    await expect(other.getByText(NOTE_CHANGED), "its save meets the newer Note").toBeVisible();
+    await expect(
+      other.getByText(NOTE_CHANGED, { exact: true }),
+      "its save meets the newer Note",
+    ).toBeVisible();
   } finally {
     await other.close();
   }

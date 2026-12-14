@@ -119,7 +119,7 @@ async function onSlowPhone(
 
 export async function emptyLibraryShifts(page: Page, browser: Browser): Promise<void> {
   await onSlowPhone(page, browser, async (phone, shiftsOn) => {
-    const firstRun = phone.getByRole("heading", { name: EMPTY_LIST.heading });
+    const firstRun = phone.getByRole("heading", { name: EMPTY_LIST.heading, exact: true });
     const list = await shiftsOn(phone, "empty List", firstRun);
     await pickLayout(phone, "Grid", "grid");
     expect(await shiftsOn(phone, "choose Grid", firstRun)).toEqual([]);

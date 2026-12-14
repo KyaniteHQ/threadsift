@@ -78,7 +78,7 @@ export async function readerWithoutProvider(
     .first()
     .click();
   await expect(page.locator(".reader")).toContainText(sentence);
-  await expect(page.getByRole("heading", { name: RELATED.title })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: RELATED.title, exact: true })).toHaveCount(0);
 
   expect((await itemDetail(page.request, item)).related).toEqual([]);
 }

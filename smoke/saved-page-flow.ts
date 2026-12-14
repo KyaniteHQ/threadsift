@@ -41,11 +41,11 @@ async function noteLeavesSearch(page: Page, title: Locator): Promise<void> {
   await expect(title).toBeVisible();
   await saved("Read the page first.");
   await expect(rows).toHaveCount(0);
-  await page.getByRole("button", { name: CLEAR_SEARCH }).click();
+  await page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
   await expect(title).toBeVisible();
   await saved(`Read the ${NOTE_WORD} first.`);
   await searchedWhileSaving(page, note, rows);
-  await page.getByRole("button", { name: CLEAR_SEARCH }).click();
+  await page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
   await expect(title).toBeVisible();
 }
 
@@ -105,7 +105,7 @@ export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Pro
 export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPage>): Promise<void> {
   const reader = page.locator(".reader");
   const title = reader.getByRole("heading", { name: open.title, exact: true });
-  const clear = page.getByRole("button", { name: CLEAR_SEARCH });
+  const clear = page.getByRole("button", { name: CLEAR_SEARCH, exact: true });
   const id = Number(new URL(page.url()).pathname.split("/").at(-1));
   const address = new RegExp(`/items/${String(id)}$`, "u");
 
@@ -147,7 +147,7 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
 }
 
 export async function pasteLink(page: Page, link: string): Promise<void> {
-  await page.getByRole("textbox", { name: PASTE_LABEL }).fill(link);
+  await page.getByRole("textbox", { name: PASTE_LABEL, exact: true }).fill(link);
   await page.getByRole("button", { name: ADD_LABEL, exact: true }).click();
 }
 

@@ -17,8 +17,10 @@ export type Facts = Readonly<{
 
 export type Drawn = Readonly<{ rail: number; list: number; reader: number }>;
 
-export const railHandle = (page: Page) => page.getByRole("separator", { name: RESIZE_RAIL_LABEL });
-export const listHandle = (page: Page) => page.getByRole("separator", { name: RESIZE_LIST_LABEL });
+export const railHandle = (page: Page) =>
+  page.getByRole("separator", { name: RESIZE_RAIL_LABEL, exact: true });
+export const listHandle = (page: Page) =>
+  page.getByRole("separator", { name: RESIZE_LIST_LABEL, exact: true });
 
 const tokenPixels = (page: Page, token: string): Promise<number> =>
   page.evaluate((name) => {
