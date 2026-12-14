@@ -24,7 +24,7 @@ An agent writes a Digest for each Item that has text: a clean title, a Topic, up
 
 ### Browse as a List or a Grid
 
-Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. Choose the List layout for three panes, or the Grid layout for cards. In Grid, cards open as a full page or as a sheet. The Today page lists the items you saved since 00:00 UTC and one older item you did not read to the end.
+Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. Choose the List layout for three panes, or the Grid layout for cards. In Grid, cards open as a full page or as a sheet. The Today page lists the Items you saved since 00:00 UTC and one older Item you did not read to the end.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/grid-dark.webp">
@@ -91,7 +91,7 @@ You need a GitHub account, `openssl`, and a Cloudflare account on the Workers Pa
 5. Run `openssl rand -hex 16` and paste the result into `SETUP_CODE`.
 6. Keep the build command `pnpm run build` and the deploy command `pnpm run deploy`. Choose **Deploy**. When the build finishes, open the Worker URL. Enter the setup code, save the owner key and choose **Continue** to activate it.
 
-See the guide for [notes on the deploy button](docs/guides/self-hosting.md#deploy-with-the-cloudflare-button), [update setup](docs/guides/self-hosting.md#update-a-cloudflare-copy), and [expired GitHub authorization fix](docs/guides/self-hosting.md#fix-an-expired-github-authorization).
+See the guide for [notes on the deploy button](docs/guides/self-hosting.md#deploy-with-the-cloudflare-button), [update setup](docs/guides/self-hosting.md#update-an-instance-on-cloudflare), and [expired GitHub authorization fix](docs/guides/self-hosting.md#fix-an-expired-github-authorization).
 
 ### Try it on your machine
 

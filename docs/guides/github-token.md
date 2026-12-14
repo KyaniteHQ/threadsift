@@ -2,7 +2,7 @@
 
 A GitHub token is optional. Without one, every program on your Instance's internet address shares GitHub's limit of 60 requests per hour. With one, the limit is 5,000 requests per hour for the token's owner ([GitHub's rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)). A Paste of a repository takes two requests.
 
-The token only reads public repositories. Threadsift keeps it sealed with `THREADSIFT_SECRET_KEY` ([Keep the secret key](self-hosting.md#keep-the-secret-key)).
+The token only reads public repositories. Threadsift encrypts it with `THREADSIFT_SECRET_KEY` ([Keep the secret key](self-hosting.md#keep-the-secret-key)).
 
 ## Create and save the token
 

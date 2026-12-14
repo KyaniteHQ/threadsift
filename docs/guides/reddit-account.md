@@ -4,7 +4,7 @@ Threadsift can read a Reddit post or comment link with a Reddit account you conn
 
 Use a separate Reddit account, not your main one. Reddit's User Agreement forbids scraping without written consent, and every read uses the connected account's session.
 
-The session is a cookie value that works like a password for that account. Threadsift keeps it sealed with `THREADSIFT_SECRET_KEY` ([Keep the secret key](self-hosting.md#keep-the-secret-key)).
+The session is a cookie value that works like a password for that account. Threadsift encrypts it with `THREADSIFT_SECRET_KEY` ([Keep the secret key](self-hosting.md#keep-the-secret-key)).
 
 Choose one way to connect:
 

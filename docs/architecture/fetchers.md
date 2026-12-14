@@ -44,7 +44,7 @@ A 403 or 429 is a primary limit when `x-ratelimit-remaining` is `0`, and a secon
 
 ### Supplied page
 
-When the Item already has a thread header, the server refuses a page, because a page holds fewer comments than the saved `.json` and would drop them at the next Digest.
+When the Item already has a thread header, the Instance refuses a page, because a page holds fewer comments than the saved `.json` and would drop them at the next Digest.
 
 - An X or GitHub link, a short link, a Reddit share link, a Reddit link that is not a post or comment, and a refused link never take a page, because the Item's identity is the address such a link leads to and a page save resolves nothing.
 - A `page` over 1,000,000 bytes is refused, because of the same D1 row limit as [Large text](database-and-search.md#large-text).
@@ -91,7 +91,7 @@ The rules are exact, with no similarity and no length guess.
 
 ### Replies kept
 
-Every reader keeps the most important replies by the 80/20 rule the owner chose.
+Every reader keeps the most important replies by the 80% likes rule (`X_REPLIES_LIKES_PERCENT`), then raises the count to `X_REPLIES_MIN`.
 
 - The minimum of 20 makes the Item read as a discussion, not as its top few. Neither the minimum nor the maximum is measured against the Digest ([Decisions and evidence](decisions-and-evidence.md#x-replies-kept)).
 - The cut keeps at least as many replies as the Item holds, because a thread with fewer replies than the stored one is refused. The owner chose that this floor wins over the maximum, so an Item stored with more than 40 replies keeps that count.
@@ -129,7 +129,7 @@ A plug-in is trusted code of the Instance's owner, and nothing sandboxes it. The
 
 ### Deadline
 
-The deadline stops the app waiting, not the plug-in: a synchronous loop, a runaway allocation, a timer or `process.exit()` still reach the whole process. Process isolation is not built, because Threadsift promises none: an owner adds a plug-in at their own risk.
+The deadline stops the app waiting, not the plug-in. A synchronous loop, a runaway allocation, a timer or `process.exit()` still reach the whole process. Process isolation is not built, because Threadsift promises none. An owner adds a plug-in at their own risk.
 
 ### Loading
 
@@ -138,22 +138,22 @@ The deadline stops the app waiting, not the plug-in: a synchronous loop, a runaw
 
 ## URLs and short links
 
-- A redirect to Reddit or X stops without a request, so a short link or a redirect never makes the server read Reddit or X another way ([Reddit](decisions-and-evidence.md#reddit)).
+- A redirect to Reddit or X stops without a request, so a short link or a redirect never makes the Instance read Reddit or X another way ([Reddit](decisions-and-evidence.md#reddit)).
 - `resolveShortLink` reads no body on a hop that is not a short-link host, because the fetch job reads the page, so a page that stalls after its headers still resolves.
 - A Reddit share link answers a redirect without a login, a cookie or a challenge: a 301 to `/r/<community>/comments/<post>/<title>/` for a post, or `/r/<community>/comments/<post>/comment/<comment id>/` for a comment (32 of 32 links checked on both targets). An unknown or removed code answers 307 to the community root, `old.reddit.com/r/<community>/s/<code>` answers 302 to a login page, and `reddit.com/s/<code>` answers 301 to a page that answers 200. Those links are saved as pasted.
 - A page from a short-link host that ends the chain as HTML with a `<meta http-equiv="refresh">` of delay 0 counts as one more redirect, per the HTML standard's [shared declarative refresh steps](https://html.spec.whatwg.org/multipage/document-lifecycle.html#shared-declarative-refresh-steps). tinyurl.com needs it, because it sometimes answers an old link with a 302 to a preview page whose head holds the refresh.
 
 ## Private addresses
 
-A pasted link, a one-hop link or a redirect could point a fetcher at the server's own network, and the page would then be stored, served over MCP and mirrored to GitHub. So every request to a pasted address goes through `guardedFetch`. The one exception is a plug-in's own network calls.
+A pasted link, a one-hop link or a redirect could point a fetcher at the Instance's own network, and the page would then be stored, served over MCP and mirrored to GitHub. So every request to a pasted address goes through `guardedFetch`. The one exception is a plug-in's own network calls.
 
 - On Cloudflare, the Worker's `fetch` answers a host that does not resolve with Cloudflare's own `530` and the body `error code: 1016`, so `originFetch` turns that answer into a network failure.
 - A literal address is allowed only when it is global unicast and outside every block of the IANA special-purpose registries whose Globally Reachable value is not True. Blocks whose registry rows hold a True sub-block (`192.0.0.0/24`, `2001::/23`) are refused whole, and so is `64:ff9b:1::/48`, which the registry marks Globally Reachable False. The guard decodes the IPv4 address embedded in `64:ff9b::/96` ([RFC 6052](https://www.rfc-editor.org/rfc/rfc6052)). `localhost` and every name under `.localhost` are refused by name ([RFC 6761](https://www.rfc-editor.org/rfc/rfc6761)).
 - On the container, each hop also refuses the addresses of the interfaces visible to the Instance. The adapter passes a `lookup` function to `http.request`, so the check runs on the addresses the connection will use, and the name is never resolved a second time.
 - A Worker deployed on Cloudflare cannot reach the owner's network, so there the check covers literal addresses and `localhost` only. The local Worker under `wrangler dev` runs on the owner's machine, so the missing name check matters there ([Open items and unverified claims](open-items-and-unverified-claims.md)).
-- The Worker sets the compatibility flag [`global_fetch_strictly_public`](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public), so its `fetch` of a host on the owner's own Cloudflare account goes through Cloudflare's front door like a request from the Internet, where that zone's Workers routes and security settings apply, and not straight to the zone's origin server. On 2026-11-25 a throwaway Worker's `fetch` of another Worker on the same `workers.dev` subdomain answered 403 with `error code: 1003` without the flag and 200 with it, 3 of 3 runs each, and a Reddit `me.json` request through the session's request path, with the flag and the date 2026-11-19, answered 200 and named the account. A custom domain in the owner's zone was not measured.
+- The Worker sets the compatibility flag [`global_fetch_strictly_public`](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public), so its `fetch` of a host on the owner's own Cloudflare account goes through Cloudflare's public edge like a request from the Internet, where that zone's Workers routes and security settings apply, and not straight to the zone's origin server. On 2026-11-25 a throwaway Worker's `fetch` of another Worker on the same `workers.dev` subdomain answered 403 with `error code: 1003` without the flag and 200 with it, 3 of 3 runs each, and a Reddit `me.json` request through the session's request path, with the flag and the date 2026-11-19, answered 200 and named the account. A custom domain in the owner's zone was not measured.
 
 ### Limits
 
 - The guard follows 20 redirects, the Fetch standard's own limit.
-- The adapter passes `autoSelectFamilyAttemptTimeout: HOP_DEADLINE_MS` to `http.request`. Node gives every attempt except the last that time before it tries the next address. The last attempt has no attempt timer, and the hop deadline ends it. The cost is a host whose first address drops packets while a later one works: it uses up the hop and answers `timeout` on the container.
+- The adapter passes `autoSelectFamilyAttemptTimeout: HOP_DEADLINE_MS` to `http.request`. Node gives every attempt except the last that time before it tries the next address. The last attempt has no attempt timer, and the hop deadline ends it. The cost is a host whose first address drops packets while a later one works. That host uses up the hop and answers `timeout` on the container.
