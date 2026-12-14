@@ -1,8 +1,7 @@
 import { prefixWithin, utf8Length } from "../../../core/contract/encoding.ts";
 import { INLINE_TEXT_BYTES, X_QUOTES_MAX } from "../../../core/contract/limits.ts";
-import { xStamp } from "../../../core/contract/reader-text.ts";
 import { isImageLine, withImages } from "../../../core/contract/x-images.ts";
-import { QUOTES_NOT_SAVED_NOTE, quoteHeaderLink } from "../../../core/contract/x-quote-block.ts";
+import { QUOTES_NOT_SAVED_NOTE, quoteHeader } from "../../../core/contract/x-quote-block.ts";
 import {
   judgementOn,
   photosRejectedOn,
@@ -60,16 +59,10 @@ function quotedLine(depth: number, line: string): string {
 
 const LONGEST_NOTE = `${quotedLine(X_QUOTES_MAX, "")}\n${quotedLine(X_QUOTES_MAX, QUOTES_NOT_SAVED_NOTE)}`;
 
-function headerOf({ id, author, postedAt }: Readonly<XQuoted>): string {
-  const stamp = xStamp(postedAt);
-  const time = stamp ? ` · ${stamp.label}` : "";
-  return `[@${author.replaceAll("_", String.raw`\_`)}${time}](${quoteHeaderLink(author, id)})`;
-}
-
 function linesOf(quote: Readonly<XQuoted>, depth: number): Array<string> {
   const text = withImages(closedBlocks(quote.text.trimEnd()), quote.images);
 
-  return [headerOf(quote), ...(text === "" ? [] : ["", ...text.split(LINE_BREAK)])].map((line) =>
+  return [quoteHeader(quote), ...(text === "" ? [] : ["", ...text.split(LINE_BREAK)])].map((line) =>
     quotedLine(depth, line),
   );
 }

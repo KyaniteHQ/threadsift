@@ -6,7 +6,7 @@ import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND } from "../../../core/contract/item-contract.ts";
 import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
-import { QUOTES_NOT_SAVED_NOTE, isQuoteHeaderLink } from "../../../core/contract/x-quote-block.ts";
+import { quoteChainStart } from "../../../core/contract/x-quote-block.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
 
@@ -16,7 +16,6 @@ interface CoverNode {
   readonly type: string;
   readonly value?: string;
   readonly alt?: string | null | undefined;
-  readonly url?: string;
   readonly children?: ReadonlyArray<CoverNode>;
 }
 
@@ -48,26 +47,6 @@ function* blocks(node: Readonly<CoverNode>, article: boolean): Generator<string>
   }
 }
 
-function startsQuoteChain({ type, children = [] }: Readonly<CoverNode>): boolean {
-  if (type !== "blockquote") return false;
-
-  const [first] = children;
-  const [link, ...rest] = first?.children ?? [];
-
-  return (
-    first?.type === "paragraph" &&
-    (inline(first) === QUOTES_NOT_SAVED_NOTE ||
-      (link?.type === "link" && rest.length === 0 && isQuoteHeaderLink(link.url ?? "")))
-  );
-}
-
-function beforeQuoteChain(root: Readonly<CoverNode>): Readonly<CoverNode> {
-  const children = root.children ?? [];
-  const quote = children.findIndex((child) => startsQuoteChain(child));
-
-  return quote === -1 ? root : { ...root, children: children.slice(0, quote) };
-}
-
 function sourceWindow(source: string): string {
   const points = Array.from(source);
   if (points.length <= COVER_SOURCE_WINDOW) return source;
@@ -93,8 +72,11 @@ export function firstHighlightLine(quote: string): string {
 export function coverExcerpt(source: string | null, kind: Kind): string | null {
   if (source === null || source === "") return null;
   const article = kind === ARTICLE_KIND;
-  const tree = markdown.parse(sourceWindow(source));
-  const root = kind === "x-post" ? beforeQuoteChain(tree) : tree;
+  const own =
+    kind === "x-post"
+      ? source.slice(0, quoteChainStart(source, Array.from(source).length <= COVER_SOURCE_WINDOW))
+      : source;
+  const root = markdown.parse(sourceWindow(own));
   const lines: Array<string> = [];
   let length = 0;
   for (const block of blocks(root, article)) {
