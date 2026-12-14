@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { TestContext } from "node:test";
 
+import { z } from "zod";
+
 import type { Judged } from "../src/core/contract/x-verdict.ts";
 import { XThreadSchema } from "../src/core/contract/x-wire.ts";
 import type { XThreadValue } from "../src/core/contract/x-wire.ts";
@@ -10,9 +12,10 @@ import { startingJudged } from "../src/features/x/core/x-verify-state.ts";
 import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
+import type { digestOf } from "./x-intake-bodies.ts";
 import { insertedXItem, xAddressOf } from "./x-intake-fixtures.ts";
 import { commentCount, verifyJobStates } from "./x-intake-rows.ts";
-import { authored, reply, thread } from "./x-thread-fixtures.ts";
+import { authored, reply, SECOND_FACT, thread } from "./x-thread-fixtures.ts";
 
 export const valueOf = (statusId: string): XThreadValue => XThreadSchema.parse(authored(statusId));
 
@@ -96,20 +99,20 @@ function storedXItem(
   return itemId;
 }
 
-interface Overtaking {
-  answer?: Promise<Applied>;
+interface Overtaking<Answer> {
+  answer?: Promise<Answer>;
 }
 
-async function overtaken(
+async function overtaken<Other>(
   t: TestContext,
   instance: Instance,
   withdraw: () => Promise<Applied>,
-  overtaking: () => Promise<Applied>,
+  overtaking: () => Promise<Other>,
 ) {
   const { db } = instance.core;
   const batch = db.batch.bind(db);
   const first = new AsyncLocalStorage<true>();
-  const between: Overtaking = {};
+  const between: Overtaking<Other> = {};
   const writing = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
     if (first.getStore() === true) {
       between.answer ??= first.exit(overtaking);
@@ -173,6 +176,117 @@ export async function overlappingWithdrawals(
     ...(await raced([first, later], [first])),
     replies: commentCount(instance, replied),
   };
+  const lone = "1000000000000000026";
+  storedXItem(instance, "1000000000000000025", { replies: [{ id: lone, kept: false }] });
+  const droppedReply = await raced([lone]);
 
-  return { root, quote, followUp, keptReply, unkeptReplies };
+  return { root, quote, followUp, keptReply, unkeptReplies, droppedReply };
+}
+
+export async function publishingRaces(
+  t: TestContext,
+  instance: Instance,
+  withdraw: Withdraw,
+  digest: Readonly<ReturnType<typeof digestOf>>,
+) {
+  const count = (query: string, ...values: ReadonlyArray<number | string>) =>
+    instance.database.count(query, ...values);
+  const published = async (
+    statusId: string,
+    value: XThreadValue,
+    kept: ReadonlyArray<string> = [],
+  ) => {
+    const [found] = instance.database.rows(
+      z.object({ id: z.number() }),
+      "select id from items where normalized_url = ?",
+      `https://x.com/i/status/${statusId}`,
+    );
+    const itemId = found?.id ?? insertedXItem(instance, statusId);
+
+    await storedForVerification(instance, itemId, statusId, value, {
+      judged: allJudged(
+        value,
+        Object.fromEntries(value.post.quoted.map(({ id }) => [id, "verified"] as const)),
+      ),
+      digest: JSON.stringify({ ...digest, keptComments: kept }),
+    });
+    await until(
+      `Item ${String(itemId)} holds its Digest`,
+      () => [
+        count("select count(*) as n from digests where item_id = ?", itemId),
+        count("select count(*) as n from thread_comments where item_id = ? and kept", itemId),
+      ],
+      ([digests, marked]) => digests === 1 && marked === kept.length,
+    );
+
+    return itemId;
+  };
+
+  const [quoting, quoted, following] = [
+    "1000000000000000300",
+    "1000000000000000301",
+    "1000000000000000302",
+  ];
+  const plain = XThreadSchema.parse(thread([], { id: quoting }));
+  const quotedItem = await published(quoting, {
+    ...plain,
+    post: {
+      ...plain.post,
+      quoted: [{ id: quoted, author: "someone", text: "Quoted", postedAt: null, images: [] }],
+    },
+  });
+  const swapped = await overtaken(
+    t,
+    instance,
+    () => withdraw(quoted, following),
+    () =>
+      published(
+        quoting,
+        XThreadSchema.parse(
+          thread([reply(BigInt(following), quoting, { author: "someone" })], { id: quoting }),
+        ),
+      ),
+  );
+  const quoteSwapped = {
+    overtaken: swapped.overtaken,
+    threads: count("select count(*) as n from threads where item_id = ?", quotedItem),
+  };
+
+  const digestKeeps = async (root: bigint, keepsGone: boolean) => {
+    const statusId = String(root);
+    const [gone, survivor] = [String(root + 1n), String(root + 2n)];
+    const value = XThreadSchema.parse(
+      thread([reply(root + 1n, statusId), reply(root + 2n, statusId, { text: SECOND_FACT })], {
+        id: statusId,
+      }),
+    );
+    const itemId = await published(statusId, value);
+    const raced = await overtaken(
+      t,
+      instance,
+      () => withdraw(gone),
+      () => published(statusId, value, keepsGone ? [gone, survivor] : [survivor]),
+    );
+
+    return {
+      overtaken: raced.overtaken,
+      digests: count("select count(*) as n from digests where item_id = ?", itemId),
+      gone: count(
+        "select count(*) as n from thread_comments where item_id = ? and id = ?",
+        itemId,
+        gone,
+      ),
+      indexed: count(
+        "select count(*) as n from search_parts where item_id = ? and kind = 'comment' and body = ?",
+        itemId,
+        SECOND_FACT,
+      ),
+    };
+  };
+
+  return {
+    quoteSwapped,
+    digestKeepsDropped: await digestKeeps(1_000_000_000_000_000_310n, true),
+    digestKeepsSurvivor: await digestKeeps(1_000_000_000_000_000_320n, false),
+  };
 }

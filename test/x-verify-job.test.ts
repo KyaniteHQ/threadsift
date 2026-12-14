@@ -16,6 +16,7 @@ import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
   allJudged,
   overlappingWithdrawals,
+  publishingRaces,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -54,7 +55,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and counts a withdrawal once when another application commits between its plan and its write", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and counts a withdrawal once when another application commits between its plan and its write, and withdraws what is stored when a publish commits there", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -181,6 +182,12 @@ describe("a thread waits as stored state until every post of it was judged, and 
       followUp: passage,
       keptReply: passage,
       unkeptReplies: { overtaken: applied(1), overtaking: applied(1), replies: 0 },
+      droppedReply: { overtaken: applied(0), overtaking: applied(1) },
+    });
+    assert.deepEqual(await publishingRaces(t, verified, withdraw, WITHDRAWN_DIGEST), {
+      quoteSwapped: { overtaken: applied(1, 1), threads: 0 },
+      digestKeepsDropped: { overtaken: applied(1, 1), digests: 0, gone: 0, indexed: 0 },
+      digestKeepsSurvivor: { overtaken: applied(1), digests: 1, gone: 0, indexed: 1 },
     });
   });
 

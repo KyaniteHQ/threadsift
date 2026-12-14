@@ -15,7 +15,6 @@ import {
   rootItemsOf,
   rootUnwithdrawn,
 } from "./x-check-locate.ts";
-import type { NamedPost } from "./x-check-locate.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { batchedUnlessHeld, droppedReplies } from "./x-reply-withdraw.ts";
@@ -108,18 +107,11 @@ function refreshedItems(
   );
 }
 
-function idsByItem(
-  posts: ReadonlyArray<NamedPost>,
-): ReadonlyArray<readonly [number, ReadonlyArray<string>]> {
-  const grouped = Map.groupBy(posts, ({ itemId }) => itemId);
-
-  return [...grouped].map(([itemId, rows]) => [itemId, rows.map(({ id }) => id)] as const);
-}
-
 interface Plan {
+  readonly gone: ReadonlyArray<string>;
   readonly absent: ReadonlyArray<number>;
-  readonly refetched: ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
-  readonly dropped: ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
+  readonly refetched: ReadonlyArray<number>;
+  readonly dropped: ReadonlyArray<number>;
   readonly edited: ReadonlyArray<number>;
 }
 
@@ -127,34 +119,30 @@ async function planned(
   db: Database,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
 ): Promise<Plan> {
-  const deleted = idsOf(results, "delete");
+  const gone = idsOf(results, "delete");
   const edited = idsOf(results, "rehydrate");
-  const absent = new Set(await rootItemsOf(db, deleted));
-  const replies = (await repliesOf(db, deleted)).filter(({ itemId }) => !absent.has(itemId));
-  const attributed = [
-    ...(await quotingItemsOf(db, deleted)),
-    ...(await followingItemsOf(db, deleted)),
-  ];
-  const passages = new Set(
-    [...attributed, ...replies.filter(({ kept }) => kept)].map(({ itemId }) => itemId),
-  );
+  const absent = new Set(await rootItemsOf(db, gone));
+  const replies = (await repliesOf(db, gone)).filter(({ itemId }) => !absent.has(itemId));
+  const passages = new Set([
+    ...(await quotingItemsOf(db, gone)),
+    ...(await followingItemsOf(db, gone)),
+    ...replies.filter(({ kept }) => kept).map(({ itemId }) => itemId),
+  ]);
   const handled = new Set([...absent, ...passages]);
-  const refetched = [...attributed, ...replies].filter(
-    ({ itemId }) => passages.has(itemId) && !absent.has(itemId),
-  );
   const changed = new Set([
     ...(await rootItemsOf(db, edited)),
-    ...[
-      ...(await repliesOf(db, edited)),
-      ...(await quotingItemsOf(db, edited)),
-      ...(await followingItemsOf(db, edited)),
-    ].map(({ itemId }) => itemId),
+    ...(await repliesOf(db, edited)).map(({ itemId }) => itemId),
+    ...(await quotingItemsOf(db, edited)),
+    ...(await followingItemsOf(db, edited)),
   ]);
 
   return {
+    gone,
     absent: [...absent],
-    refetched: idsByItem(refetched),
-    dropped: idsByItem(replies.filter(({ itemId }) => !handled.has(itemId))),
+    refetched: [...passages].filter((itemId) => !absent.has(itemId)),
+    dropped: [...new Set(replies.map(({ itemId }) => itemId))].filter(
+      (itemId) => !handled.has(itemId),
+    ),
     edited: [...changed].filter((itemId) => !handled.has(itemId)),
   };
 }
@@ -169,6 +157,17 @@ export async function appliedResults(
   if (await restoreHoldsLibrary(db)) return { kind: "held" };
 
   const plan = await planned(db, results);
+  const passage = (itemId: number) =>
+    withdrawnPost(
+      ports,
+      { itemId, after: "refresh", stillStored: postsStored(db, itemId, plan.gone) },
+      now,
+    );
+  const replyDrop = async (itemId: number) => {
+    const dropped = await droppedReplies(db, itemId, plan.gone);
+
+    return dropped.kind === "skipped" ? passage(itemId) : dropped;
+  };
   const phases = [
     () =>
       inTurn(plan.absent, (itemId) =>
@@ -178,22 +177,15 @@ export async function appliedResults(
           now,
         ),
       ),
-    () =>
-      inTurn(plan.refetched, ([itemId, ids]) =>
-        withdrawnPost(
-          ports,
-          { itemId, after: "refresh", stillStored: postsStored(db, itemId, ids) },
-          now,
-        ),
-      ),
-    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
+    () => inTurn(plan.refetched, passage),
+    () => inTurn(plan.dropped, replyDrop),
     () => refreshedItems(ports, plan.edited, now),
   ];
   const applied = await inTurn(phases, (phase) => phase());
 
   if (applied.kind === "held") return applied;
 
-  if (plan.absent.length + plan.refetched.length > 0) await removedRetiredQuietly(ports);
+  if (applied.removed > 0) await removedRetiredQuietly(ports);
 
   return applied;
 }

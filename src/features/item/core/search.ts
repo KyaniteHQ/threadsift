@@ -84,7 +84,7 @@ function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
     .where(sql`${scope}`);
 }
 
-function replacing(
+export function replacing(
   db: Database,
   scope: Readonly<SQLWrapper>,
   kinds: ReadonlyArray<SearchPartKind>,
@@ -96,7 +96,7 @@ function replacing(
     .where(and(inArray(searchParts.itemId, owners), inArray(searchParts.kind, kinds)));
 }
 
-function partOf(
+export function partOf(
   kind: SearchPartKind,
   body: Readonly<SQLWrapper>,
   highlightId: Readonly<SQLWrapper> | null = null,
