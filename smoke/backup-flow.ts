@@ -15,9 +15,12 @@ import { runOnDatabase, savedItem } from "./saved-item.ts";
 import {
   atPhoneWidth,
   expectFitsPhone,
+  LIVE_REGION,
   openInstanceSettings,
   pastAnnouncements,
   shownText,
+  spokenSoFar,
+  watchSpoken,
 } from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
@@ -88,9 +91,24 @@ function rowIds(bytes: Uint8Array | undefined): ReadonlyArray<number> {
 }
 
 async function downloadedZip(page: Page): Promise<ReadonlyMap<string, Uint8Array>> {
+  const { zipBytes } = await readyStatus(page);
+  const note = shownText(section(page), EXPORT_TEXT.downloading);
+
+  await expect(note).toHaveCount(0);
+  await watchSpoken(section(page));
+
   const [download] = await Promise.all([page.waitForEvent("download"), downloadLink(page).click()]);
 
   expect(download.suggestedFilename()).toMatch(/^threadsift-\d{4}-\d{2}-\d{2}\.zip$/u);
+  await expect(note).toBeVisible();
+  await expect.poll(() => spokenSoFar(section(page))).toEqual([EXPORT_TEXT.downloading]);
+  await expect(note).toHaveAttribute("aria-hidden", "true");
+  await pastAnnouncements(page);
+  expect(await spokenSoFar(section(page))).toEqual([EXPORT_TEXT.downloading]);
+
+  const answer = await page.request.get(download.url());
+
+  expect(answer.headers()["content-length"]).toBe(String(zipBytes));
 
   return readStoredZip(await readFile(await download.path()));
 }
@@ -131,8 +149,6 @@ const lateChange = (page: Page) => section(page).locator("p").filter({ hasText: 
 const sizeWarning = (page: Page) =>
   section(page).locator("p").filter({ hasText: CLOUDFLARE_DOWNLOAD });
 
-const LIVE_REGION = "output, [aria-live]";
-
 async function expectExposed(page: Page, text: string | RegExp): Promise<void> {
   await expect(section(page).getByRole("paragraph").filter({ hasText: text })).toBeVisible();
 }
@@ -157,31 +173,6 @@ function seeded(id: number, values: string): Promise<void> {
 const changedAfter = (count: number | null) =>
   `tally = json_set(tally, '$.replaced.changedAfter', json('${String(count)}'))`;
 
-async function watchSpoken(page: Page): Promise<void> {
-  await section(page).evaluate((region, live) => {
-    const spoken: Array<string> = [];
-    const spokenIn = (node: Node): ReadonlyArray<string> => {
-      const element = node instanceof Element ? node : node.parentElement;
-      if (element === null) return [];
-      const regions = element.closest(live) ? [node] : [...element.querySelectorAll(live)];
-      return regions.map((spot) => spot.textContent ?? "").filter((text) => text !== "");
-    };
-    new MutationObserver((records) => {
-      for (const record of records) {
-        const changed = record.type === "characterData" ? [record.target] : record.addedNodes;
-        for (const node of changed) spoken.push(...spokenIn(node));
-        region.dataset["spoken"] = JSON.stringify(spoken);
-      }
-    }).observe(region, { childList: true, characterData: true, subtree: true });
-  }, LIVE_REGION);
-}
-
-async function spokenSoFar(page: Page): Promise<ReadonlyArray<string>> {
-  return z
-    .array(z.string())
-    .parse(JSON.parse((await section(page).getAttribute("data-spoken")) ?? "[]"));
-}
-
 async function expectQuietLoad(page: Page): Promise<void> {
   await page.reload();
   await expect(sizeWarning(page)).toBeVisible();
@@ -194,7 +185,7 @@ async function expectQuietLoad(page: Page): Promise<void> {
 async function expectReadyOnce(page: Page, id: number): Promise<void> {
   await page.reload();
   await expect(shownText(section(page), EXPORT_TEXT.running)).toBeVisible();
-  await watchSpoken(page);
+  await watchSpoken(section(page));
   await seeded(id, "state = 'ready'");
   await expect(sizeWarning(page)).toBeVisible({ timeout: EXPORT_WAIT_MS });
   await expect(shownText(section(page), EXPORT_TEXT.ready)).toBeVisible();
@@ -210,18 +201,17 @@ async function expectReadyOnce(page: Page, id: number): Promise<void> {
     (await sizeWarning(page).textContent()) ?? "",
   ];
   const ready = [EXPORT_TEXT.ready, ...shown].join(" ");
-  await expect.poll(() => spokenSoFar(page)).toEqual([ready]);
+  await expect.poll(() => spokenSoFar(section(page))).toEqual([ready]);
   await expect(lateChange(page)).toHaveAttribute("aria-hidden", "true");
   await expect(sizeWarning(page)).toHaveAttribute("aria-hidden", "true");
   await atPhoneWidth(page, () => pastAnnouncements(page));
   await pastAnnouncements(page);
-  expect(await spokenSoFar(page)).toEqual([ready]);
+  expect(await spokenSoFar(section(page))).toEqual([ready]);
 }
 
 async function expectWarnings(page: Page): Promise<void> {
   const { id } = await readyStatus(page);
 
-  await page.clock.install();
   await seeded(
     id,
     `state = 'running', entries = ${String(OVERSIZED_ENTRIES)}, ${changedAfter(CHANGED_AFTER)}`,
@@ -280,6 +270,7 @@ export async function backupFlow(page: Page): Promise<void> {
   });
   await expect(sectionButton(page, EXPORT_TEXT.remove)).toBeVisible();
 
+  await page.clock.install();
   await page.reload();
   await expect(shownText(section(page), EXPORT_TEXT.ready)).toBeVisible();
   await expect(sizeWarning(page)).toHaveCount(0);

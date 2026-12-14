@@ -39,6 +39,7 @@ export async function startNode(
       installTarget: "container",
       db,
       files,
+      sizedBody: (body) => body,
       network: nodeNetwork,
       vaultFolder,
       pages,

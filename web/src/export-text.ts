@@ -25,6 +25,8 @@ export const EXPORT_TEXT = {
   remove: "Delete export",
   removing: "Deleting…",
   download: "Download",
+  downloading:
+    "Your browser shows the download’s progress. A download that breaks off has to start again from the beginning.",
   running: "Exporting…",
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",

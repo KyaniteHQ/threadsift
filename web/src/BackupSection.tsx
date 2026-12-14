@@ -1,5 +1,7 @@
+import { useState } from "react";
+
 import type { ExportStatus } from "../../src/core/contract/export-contract.ts";
-import { BackupFailure, BackupState } from "./BackupState.tsx";
+import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import {
   EXPORT_TEXT,
@@ -99,12 +101,29 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
   );
 }
 
+function DownloadLink({ id, onPress }: Readonly<{ id: number; onPress: (id: number) => void }>) {
+  return (
+    <a
+      className="btn btn-acc"
+      href={exportDownloadAddress(id)}
+      download
+      onClick={() => {
+        onPress(id);
+      }}
+    >
+      {EXPORT_TEXT.download}
+    </a>
+  );
+}
+
 function BackupForm({
   view,
   changed,
 }: Readonly<{ view: ExportStatus; changed: (view: ExportStatus) => void }>) {
   const restore = useRestore();
   const { busy, result, start, stop, remove } = useBackup(view, changed, restore.refresh);
+  const [pressed, setPressed] = useState<number | null>(null);
+  const downloading = view.state === "ready" && view.id === pressed;
   const blocked = busy !== null;
   const startable = view.state === "none" || view.state === "failed";
   const removable = view.state === "ready" || view.state === "failed";
@@ -125,11 +144,7 @@ function BackupForm({
             onClick={start}
           />
         ) : null}
-        {view.state === "ready" ? (
-          <a className="btn btn-acc" href={exportDownloadAddress(view.id)} download>
-            {EXPORT_TEXT.download}
-          </a>
-        ) : null}
+        {view.state === "ready" ? <DownloadLink id={view.id} onPress={setPressed} /> : null}
         {running || removable ? (
           <SwapButton
             label={ending.label}
@@ -142,6 +157,7 @@ function BackupForm({
           />
         ) : null}
       </div>
+      <BackupNote text={downloading ? EXPORT_TEXT.downloading : null} />
       <SettingsResult outcome={result} />
       <RestoreBlock restore={restore} />
     </>

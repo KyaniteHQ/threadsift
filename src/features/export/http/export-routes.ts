@@ -89,7 +89,7 @@ const downloadRoute = createRoute({
   request: { params: IdParamSchema },
   responses: {
     200: {
-      description: `The export as one zip, streamed from the stored slices in order. \`Content-Disposition\` is \`attachment; filename="threadsift-<UTC date>.zip"\`, \`Content-Length\` is \`zipBytes\`, and every answer of this route, errors included, carries ${cacheHeaderList("file")}. A client that disconnects ends the stream. There are no range requests: a download that stops starts again from the beginning.`,
+      description: `The export as one zip, streamed from the stored slices in order. \`Content-Disposition\` is \`attachment; filename="threadsift-<UTC date>.zip"\`, \`Content-Length\` is \`zipBytes\`, and every answer of this route, errors included, carries ${cacheHeaderList("file")}. A client that disconnects ends the stream. There are no range requests: a download that breaks off has to start again from the beginning.`,
       content: { "application/zip": { schema: ZipBytesSchema } },
     },
     ...accessRefusals(OWNER),
@@ -140,7 +140,9 @@ export function registerExportRoutes(app: OpenAPIHono, ports: Ports): void {
 
     if (ready === null) return notFound(c);
 
-    return c.body(zipStream(ports.files, ready.keys), 200, {
+    const zip = ports.sizedBody(zipStream(ports.files, ready.keys), ready.size);
+
+    return c.body(zip, 200, {
       "content-type": "application/zip",
       "content-length": String(ready.size),
       "content-disposition": `attachment; filename="${ready.filename}"`,

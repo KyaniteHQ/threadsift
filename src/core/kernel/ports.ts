@@ -13,6 +13,10 @@ import type { VaultFolder } from "./vault-target.ts";
 export interface Ports {
   readonly db: Database;
   readonly files: FileStore;
+  readonly sizedBody: (
+    body: ReadableStream<Uint8Array>,
+    size: number,
+  ) => ReadableStream<Uint8Array>;
   readonly network: Network;
   readonly vaultFolder: VaultFolder | null;
   readonly pages: PageReader;
