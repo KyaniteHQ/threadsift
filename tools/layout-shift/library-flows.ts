@@ -83,7 +83,13 @@ export const filterAndSearch: Steps = async (page, tools) => {
   const narrow: ReadonlyArray<Press> = asChips
     ? [
         ["Topic Home servers", chip("Topic", /^Home servers/u)],
-        ["open the Tag group", () => button(page, "Tag").click()],
+        [
+          "open the Tag group",
+          async () => {
+            await page.locator("summary").filter({ hasText: /^Tag$/u }).click();
+            await page.getByRole("group", { name: "Tag", exact: true }).waitFor();
+          },
+        ],
       ]
     : [
         ["Topic, 2nd option", select(topic, { index: 2 })],

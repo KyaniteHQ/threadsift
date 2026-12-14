@@ -16,6 +16,7 @@ import {
 import { measureLookApply } from "./look-apply.ts";
 import { modelRegionCase } from "./model-flows.ts";
 import {
+  botSetupActions,
   focusInReaderBar,
   highlightsActions,
   pageToPage,
@@ -23,6 +24,7 @@ import {
   setUp,
   settingsActions,
   signInRefusals,
+  todayActions,
 } from "./page-flows.ts";
 import { button, choose as chooseRadio, loaded } from "./presses.ts";
 import type { Screen, SessionState, Steps } from "./presses.ts";
@@ -148,6 +150,7 @@ const gridLoads = (): Array<Screen> => [
 const loads = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/", "library"),
   ...gridLoads(),
+  screen("list", "/today", "Today page"),
   screen("list", item("four-bay"), "Reader, Reddit thread"),
   screen("list", item("ups"), "Reader, article with a picture"),
   screen("list", item("local-first"), "Reader, X post"),
@@ -204,6 +207,8 @@ const flows = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/settings", "Settings actions", settingsActions),
   screen("list", "/import", "Import run", importRun),
   screen("list", "/highlights", "Highlights page actions", highlightsActions),
+  screen("list", "/bot-setup", "Bot setup actions", botSetupActions),
+  screen("list", "/today", "Today page actions", todayActions),
   screen("list", "/", "page to page", pageToPage),
   screen("signed-out", "/", "sign-in refusals", signInRefusals),
 ];

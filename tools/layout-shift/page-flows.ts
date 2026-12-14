@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { LOGIN, OWNER_KEY, SETUP } from "../../web/src/access-text.ts";
+import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
+import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
@@ -130,7 +131,6 @@ export const settingsActions: Steps = (page, tools) => {
     ...jump,
     ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
     ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
-    ["Copy a command", () => button(main, "Copy").first().click()],
     ["Change owner key with no current key", () => button(keySection, OWNER_KEY.change).click()],
     [
       "change with a wrong owner key",
@@ -147,6 +147,46 @@ export const settingsActions: Steps = (page, tools) => {
     ["Provider OpenAI-compatible URL", select(provider, { label: "OpenAI-compatible URL" })],
     ...jump,
     ["go to Backup", () => sections.getByRole("link", { name: "Backup" }).click()],
+  ]);
+};
+
+export const botSetupActions: Steps = async (page, tools) => {
+  const templateStep = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: BOT_SETUP_TEXT.templateLabel });
+
+  await page.context().grantPermissions(["clipboard-write"]);
+  await inTurn(page, tools, [
+    [
+      "Copy the template address",
+      async () => {
+        await button(templateStep, SETTINGS.copy).click();
+        await button(templateStep, SETTINGS.copied).waitFor();
+      },
+    ],
+  ]);
+};
+
+export const todayActions: Steps = (page, tools) => {
+  const title = page.getByRole("main").locator("a.rl-open").first();
+
+  return inTurn(page, tools, [
+    [
+      "open an Item from the Today page",
+      async () => {
+        await title.click();
+        await page.locator(".reader").first().waitFor();
+      },
+    ],
+    [
+      "go back to the Today page",
+      async () => {
+        await page.goBack();
+        await page.waitForURL("/today");
+        await title.waitFor();
+      },
+    ],
   ]);
 };
 
