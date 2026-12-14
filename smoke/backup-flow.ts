@@ -106,6 +106,10 @@ async function downloadedZip(page: Page): Promise<ReadonlyMap<string, Uint8Array
   await pastAnnouncements(page);
   expect(await spokenSoFar(section(page))).toEqual([EXPORT_TEXT.downloading]);
 
+  const head = await page.request.head(download.url());
+
+  expect(head.status()).toBe(200);
+
   const answer = await page.request.get(download.url());
 
   expect(answer.headers()["content-length"]).toBe(String(zipBytes));

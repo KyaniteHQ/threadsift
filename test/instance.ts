@@ -10,7 +10,12 @@ import {
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
-import { databaseOf, instanceDatabase, snapshotDatabase } from "./instance-database.ts";
+import {
+  databaseOf,
+  instanceDatabase,
+  snapshotDatabase,
+  untilStoredFilesClosed,
+} from "./instance-database.ts";
 import { libraryHeader, ownerSessionCookie, sessionPair } from "./instance-session.ts";
 import { until } from "./library-fixtures.ts";
 
@@ -156,6 +161,16 @@ export class Instance {
 
   request(path: string, init: RequestInit = {}): Promise<Response> {
     return this.fetch(path, { ...init, headers: this.ownerHeaders(init.headers, init.method) });
+  }
+
+  async headThenGet(path: string) {
+    const head = await this.request(path, { method: "HEAD" });
+    const get = await this.request(path);
+    const bytes = new Uint8Array(await get.arrayBuffer());
+
+    await untilStoredFilesClosed(this.databaseFile);
+
+    return { head, get, bytes };
   }
 
   get routes() {

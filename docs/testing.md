@@ -38,13 +38,14 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 **The machine's own host name.** Two tests use `ownRefusedHostName`, so the machine needs a name other than `localhost` or a name under `.localhost`, and every address it resolves to must be non-global or assigned to one of the machine's interfaces. A loopback entry for the name in `/etc/hosts` is enough.
 
-**Host tools.** The Grok Bot script tests need `python3`, `curl` and `flock`, and the zip listing test needs `python3`. The bot release check needs Bash, Git and `sha256sum`. The task lock tests and the bot credential test read `/proc`, so the suite needs Linux.
+**Host tools.** The Grok Bot script tests need `python3`, `curl` and `flock`, and the zip listing test needs `python3`. The bot release check needs Bash, Git and `sha256sum`. The task lock tests, the bot credential test and `Instance.headThenGet` read `/proc`, so the suite needs Linux.
 
 **What a test observes, and why.** A test wraps a real function or reads a side channel only where nothing else shows the requirement:
 
 - The unread body test reads `bytesRead` of the server's socket when the 413 is ready, because the client's `finish` event fires when the bytes reach the kernel, not when the server holds them.
 - The bot credential test reads `/proc/<pid>/cmdline` of each child of the script, because only the argument list shows whether a token went to `curl` as an argument.
 - The task lock tests hold the real lock from a second process and read `/proc/locks` to see that both runs wait for it.
+- `Instance.headThenGet` sends a `HEAD` and then a `GET` of a stored file and reads the links in `/proc/self/fd`, because before the garbage collector ends the process only the open descriptors show a file that an answer left open.
 - The X refusal race wraps the real `enqueue` to read its delay, because the Node queue wakes the loop without reading the delay, so a correct stored due time can hide a wrong delay.
 - The Export case "an Item that changes after every slice publishes it" wraps the real `get` of the file store to count the reads of the Item's post text, and moves the Item ahead at the first read, because only the count shows that each try of the Item matches one read of it. It calls the end slice and the write that records a guard miss directly, because a whole Export cannot stop a slice at a set statement count.
 - The Daily check withdrawal case wraps the real `delete` of the file store and takes a Restore hold once the first Item's file is deleted. That competing write is how the case stops `appliedResults` at a chosen point, partway through a batch. It counts the database calls of the next call, because the count and the state of each Item together show that the Item already removed costs no additional per-Item withdrawal calls.
