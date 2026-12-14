@@ -35,8 +35,12 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
         "select revision as n from topic_pages join topics on topics.id = topic_pages.topic_id where topics.key = ?",
         key,
       ),
-    withdraw: (statusId: string) =>
-      appliedResults(instance.core, [{ id: statusId, action: "delete" }], Date.now()),
+    withdraw: (...statusIds: ReadonlyArray<string>) =>
+      appliedResults(
+        instance.core,
+        statusIds.map((id) => ({ id, action: "delete" })),
+        Date.now(),
+      ),
   };
 }
 
@@ -44,6 +48,8 @@ const BYTES = new TextEncoder();
 
 const HOLD_LIBRARY =
   "insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', '{}', 1, 1, 1, 1, 1)";
+
+const RELEASE_LIBRARY = "delete from restores where id = 1";
 
 const withdrawalCommitted = (instance: Instance, itemId: number) =>
   instance.database.count(
@@ -82,6 +88,57 @@ function filesOf(instance: Instance, itemId: number) {
       );
     },
   };
+}
+
+export async function filedXItem(instance: Instance, itemId: number): Promise<number> {
+  const keys = filesOf(instance, itemId);
+
+  await instance.core.files.put(keys.text, BYTES.encode(keys.text));
+  keys.nameText(keys.text);
+  instance.database.exec("update items set title = 'Saved', author = 'saver' where id = ?", itemId);
+
+  return itemId;
+}
+
+export function withdrawalStates(instance: Instance, itemIds: ReadonlyArray<number>) {
+  const { database, core } = instance;
+
+  return Promise.all(
+    itemIds.map(async (itemId) => ({
+      generation: database.count("select generation as n from items where id = ?", itemId),
+      cleared: database.rowCount(
+        "items",
+        "id = ? and x_note = 'x-post-absent' and title is null and author is null and post_text is null and post_text_key is null",
+        itemId,
+      ),
+      files: (await core.files.list(`items/${String(itemId)}/`, null, 10)).keys.length,
+    })),
+  );
+}
+
+export async function heldAfterFirstDelete<Answer>(
+  t: TestContext,
+  instance: Instance,
+  withdraw: () => Promise<Answer>,
+): Promise<Answer> {
+  const { files } = instance.core;
+  const remove = files.delete.bind(files);
+  let holding = false;
+  const deleting = t.mock.method(files, "delete", async (...args: Parameters<typeof remove>) => {
+    await remove(...args);
+
+    if (!holding) {
+      holding = true;
+      instance.database.exec(HOLD_LIBRARY);
+    }
+  });
+
+  try {
+    return await withdraw();
+  } finally {
+    deleting.mock.restore();
+    instance.database.exec(RELEASE_LIBRARY);
+  }
 }
 
 export async function withdrawnFiles<Answer>(
@@ -208,7 +265,7 @@ export async function heldWithdrawal<Answer>(
     ...(await files.list(exports, null, 10)).keys,
   ];
 
-  instance.database.exec("delete from restores where id = 1");
+  instance.database.exec(RELEASE_LIBRARY);
 
   return { answer, text: keys.text, exported, kept, exportListed };
 }

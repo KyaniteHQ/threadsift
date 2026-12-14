@@ -21,7 +21,10 @@ import {
 } from "./x-verify-job-fixtures.ts";
 import {
   WITHDRAWN_DIGEST,
+  filedXItem,
+  heldAfterFirstDelete,
   heldWithdrawal,
+  withdrawalStates,
   withdrawalTopic,
   withdrawnFiles,
 } from "./x-withdraw-fixtures.ts";
@@ -33,7 +36,11 @@ const PASTED = "1000000000000000005";
 const HELD = "1000000000000000006";
 const HELD_LATER = "1000000000000000007";
 const HELD_LISTING = "1000000000000000008";
+const WHOLE = ["1000000000000000009", "1000000000000000010", "1000000000000000011"];
+const STOPPED = ["1000000000000000012", "1000000000000000013", "1000000000000000014"];
 const WITHDRAWAL_CALLS = 9;
+const CALLS_PER_WITHDRAWN_ITEM = 3;
+const WITHDRAWN_STATE = { generation: 1, cleared: 1, files: 0 };
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -45,7 +52,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -136,6 +143,33 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
     assert.deepEqual(heldListing.answer, { kind: "applied", removed: 1, refreshed: 0 });
     assert.deepEqual(heldListing.kept, [heldListing.exported]);
+
+    const filed = (ids: ReadonlyArray<string>) =>
+      Promise.all(ids.map((id) => filedXItem(verified, insertedXItem(verified, id))));
+    const whole = await filed(WHOLE);
+    const stopped = await filed(STOPPED);
+
+    assert.deepEqual(await withdraw(...WHOLE), { kind: "applied", removed: 3, refreshed: 0 });
+    const uninterrupted = await withdrawalStates(verified, whole);
+    assert.deepEqual(
+      uninterrupted,
+      Array.from(WHOLE, () => WITHDRAWN_STATE),
+    );
+
+    await assert.rejects(
+      heldAfterFirstDelete(t, verified, () => withdraw(...STOPPED)),
+      /guards_restore/u,
+    );
+    assert.deepEqual(
+      (await withdrawalStates(verified, stopped)).map(({ generation }) => generation),
+      [1, 0, 0],
+    );
+
+    const resumed = await counted(() => withdraw(...STOPPED));
+
+    assert.deepEqual(resumed.value, { kind: "applied", removed: 2, refreshed: 0 });
+    assert.equal(resumed.calls, WITHDRAWAL_CALLS + CALLS_PER_WITHDRAWN_ITEM);
+    assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {
