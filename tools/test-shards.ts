@@ -40,7 +40,19 @@ const shardCount = z
   .transform(Number)
   .pipe(z.int().max(fileCount));
 const args = z.tuple([shardCount.optional()]).safeParse(process.argv.slice(2));
-if (/--test[-_]global[-_]setup/u.test(process.env["NODE_OPTIONS"] ?? "")) {
+function nodeOptionTokens(value: string) {
+  const tokens = value.match(/(?:"(?:\\.|[^"\\])*"|[^ "])+/gsu) ?? [];
+  return tokens.map((token) =>
+    token.replaceAll(/"((?:\\.|[^"\\])*)"/gsu, (_, quoted: string) =>
+      quoted.replaceAll(/\\(.)/gsu, "$1"),
+    ),
+  );
+}
+
+const asksForGlobalSetup = nodeOptionTokens(process.env["NODE_OPTIONS"] ?? "").some(
+  (token) => token.split("=", 1)[0]?.replaceAll("_", "-") === "--test-global-setup",
+);
+if (asksForGlobalSetup) {
   process.stderr.write(
     "pnpm test runs no global setup. Remove --test-global-setup from NODE_OPTIONS.\n",
   );
