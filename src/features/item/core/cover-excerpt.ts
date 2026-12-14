@@ -3,6 +3,8 @@ import { unified } from "unified";
 
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
+import { ARTICLE_KIND } from "../../../core/contract/item-contract.ts";
+import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
@@ -44,6 +46,13 @@ function* blocks(node: Readonly<CoverNode>, article: boolean): Generator<string>
   }
 }
 
+function beforeQuoteChain(root: Readonly<CoverNode>): Readonly<CoverNode> {
+  const children = root.children ?? [];
+  const quote = children.findIndex(({ type }) => type === "blockquote");
+
+  return quote === -1 ? root : { ...root, children: children.slice(0, quote) };
+}
+
 function sourceWindow(source: string): string {
   const points = Array.from(source);
   if (points.length <= COVER_SOURCE_WINDOW) return source;
@@ -66,12 +75,14 @@ export function firstHighlightLine(quote: string): string {
   return first;
 }
 
-export function coverExcerpt(source: string | null, article: boolean): string | null {
+export function coverExcerpt(source: string | null, kind: Kind): string | null {
   if (source === null || source === "") return null;
-  const window = sourceWindow(source);
+  const article = kind === ARTICLE_KIND;
+  const tree = markdown.parse(sourceWindow(source));
+  const root = kind === "x-post" ? beforeQuoteChain(tree) : tree;
   const lines: Array<string> = [];
   let length = 0;
-  for (const block of blocks(markdown.parse(window), article)) {
+  for (const block of blocks(root, article)) {
     lines.push(block);
     length += block.length + 1;
     if (article || length >= COVER_CHARACTERS * 2) break;

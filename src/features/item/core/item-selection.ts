@@ -124,7 +124,7 @@ function withExcerpt(row: PageRow) {
   return {
     ...row,
     tags: row.summary === null ? [] : row.tags,
-    excerpt: coverExcerpt(row.excerpt, row.kind === "article"),
+    excerpt: coverExcerpt(row.excerpt, row.kind),
   };
 }
 
