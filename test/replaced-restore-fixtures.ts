@@ -96,11 +96,13 @@ function restoredInTurn(into: Instance, zips: ReadonlyArray<Entries>) {
 
 async function checkedThenCancelled(into: Instance, zip: Entries): Promise<number> {
   const id = await startedRestore(into, zipOf(zip));
-  const past = await pastCheck(into);
+  const past = await pastCheck(into, RESTORE_DEADLINE_MS);
 
   assert.ok(past.state === "running", JSON.stringify(past));
   assert.ok([202, 204].includes((await into.send("DELETE", `/api/restore/${String(id)}`)).status));
-  assert.equal((await settledRestore(into, ["cancelled", "failed"])).state, "cancelled");
+  const cancelled = await settledRestore(into, ["cancelled", "failed"], RESTORE_DEADLINE_MS);
+
+  assert.equal(cancelled.state, "cancelled");
 
   return id;
 }

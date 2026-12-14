@@ -153,11 +153,12 @@ export function settledRestore<State extends Settled>(
   );
 }
 
-export function pastCheck(instance: Instance) {
+export function pastCheck(instance: Instance, deadlineMs?: number) {
   return until(
     "the Restore leaves its check",
     () => restoreStatus(instance),
     (status) => status.state !== "running" || status.phase !== "check",
+    deadlineMs,
   );
 }
 

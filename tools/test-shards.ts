@@ -1,8 +1,18 @@
 import { spawn } from "node:child_process";
 import { existsSync, globSync, statfsSync } from "node:fs";
-import { mkdir, mkdtempDisposable, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtempDisposable,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
@@ -57,7 +67,7 @@ function splitByWeight(weights: Readonly<z.infer<typeof WeightsSchema>>) {
     lightest.files.push(file);
     lightest.seconds += weight(file);
   }
-  return shards.map(({ files }) => files);
+  return shards.map(({ files }) => files.toSorted());
 }
 
 function sharedMemoryFits(): boolean {
@@ -122,23 +132,10 @@ function describeEnd(end: ShardEnd): string {
 }
 
 function startShard(index: number, files: ReadonlyArray<string>, destination: string) {
+  const junitFile = junitDir === undefined ? "" : join(junitDir, `shard-${String(index + 1)}.xml`);
   const child = spawn(
     process.execPath,
-    [
-      "--test",
-      "--test-isolation=none",
-      "--test-reporter=spec",
-      "--test-reporter-destination=stdout",
-      `--test-reporter=${new URL("./shard-reporter.ts", import.meta.url).href}`,
-      `--test-reporter-destination=${destination}`,
-      ...(junitDir === undefined
-        ? []
-        : [
-            "--test-reporter=junit",
-            `--test-reporter-destination=${join(junitDir, `shard-${String(index + 1)}.xml`)}`,
-          ]),
-      ...files,
-    ],
+    [fileURLToPath(new URL("./shard-run.ts", import.meta.url)), destination, junitFile, ...files],
     {
       stdio: ["ignore", "pipe", "pipe"],
       signal: shutdown.signal,
@@ -235,5 +232,7 @@ if (process.env["THREADSIFT_WEIGH_TESTS"] !== undefined && process.exitCode === 
     .flatMap(({ summary }) => Object.entries(summary?.seconds ?? {}))
     .toSorted(([left], [right]) => left.localeCompare(right, "en"))
     .map(([file, seconds]) => [file, Math.max(1, Math.round(seconds * 10)) / 10]);
-  await writeFile(WEIGHTS_FILE, `${JSON.stringify(Object.fromEntries(weights), null, 2)}\n`);
+  const draft = new URL("./test-weights.json.tmp", import.meta.url);
+  await writeFile(draft, `${JSON.stringify(Object.fromEntries(weights), null, 2)}\n`);
+  await rename(draft, WEIGHTS_FILE);
 }
