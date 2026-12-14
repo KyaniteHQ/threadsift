@@ -60,7 +60,7 @@
 .fld { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s2); row-gap: var(--s1); min-width: 0; }
 .fld > * { grid-column: 1 / -1; }
 .fld > .field { grid-column: 1; color: var(--text); }
-.fld-help { margin: 0; color: var(--muted); font-size: var(--t-meta); }
+.fld-help { margin: 0; max-inline-size: var(--measure-help); color: var(--muted); font-size: var(--t-meta); }
 .fld-help code { color: var(--text); font-family: var(--f-mono); font-size: var(--t-code); white-space: nowrap; }
 .fld-err { overflow-wrap: anywhere; margin: 0; color: var(--warn); font-size: var(--t-meta); font-weight: 500; }
 [role="alert"]:empty, [aria-live="assertive"]:empty, output:empty { position: absolute; }
