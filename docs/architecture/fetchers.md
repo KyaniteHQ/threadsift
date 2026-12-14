@@ -91,7 +91,7 @@ The rules are exact, with no similarity and no length guess.
 
 ### Replies kept
 
-Every reader keeps the most important replies by the 80% likes rule (`X_REPLIES_LIKES_PERCENT`), then raises the count to `X_REPLIES_MIN`.
+Every reader keeps the replies that the 80% likes rule selects (`X_REPLIES_LIKES_PERCENT`), then raises the count to `X_REPLIES_MIN`.
 
 - The minimum of 20 makes the Item read as a discussion, not as its top few. Neither the minimum nor the maximum is measured against the Digest ([Decisions and evidence](decisions-and-evidence.md#x-replies-kept)).
 - The cut keeps at least as many replies as the Item holds, because a thread with fewer replies than the stored one is refused. The owner chose that this floor wins over the maximum, so an Item stored with more than 40 replies keeps that count.
