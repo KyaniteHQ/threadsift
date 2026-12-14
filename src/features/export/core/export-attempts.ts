@@ -42,7 +42,9 @@ export function againAttempt(partial: Readonly<ChangedPartial>): ChangedPartial 
 }
 
 export function chargedPartial(partial: Readonly<ChangedPartial>, spent: number): ChangedPartial {
-  return { ...partial, tries: allowed(partial.id, Math.max(partial.tries, spent)) };
+  const unread = partial.stamp === null ? 1 : 0;
+
+  return { ...partial, tries: allowed(partial.id, Math.max(partial.tries, spent + unread)) };
 }
 
 export function pausedAt(
