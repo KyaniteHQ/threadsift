@@ -1,10 +1,14 @@
 import { z } from "zod";
 
+import {
+  isRestorableFile,
+  isStorableFile,
+  restorableFileOf,
+} from "../../../core/contract/file-references.ts";
 import { ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import { attemptFileOf } from "../../export/core/export-format.ts";
 import { entryKey } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipEntry } from "../../export/core/zip-read.ts";
-import { isRestorableFile, isStorableFile, restorableFileOf } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
 const FileBackedItem = z.object({ id: z.number().int(), post_text_key: z.string() });

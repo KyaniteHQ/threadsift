@@ -1,5 +1,6 @@
 import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
+import { isRestorableFile } from "../../../core/contract/file-references.ts";
 import type { ItemDetail } from "./item-detail.ts";
 import type { ItemNoteInput } from "./item-note.ts";
 
@@ -43,9 +44,9 @@ export interface ItemFilePlan {
   readonly stored: ReadonlyArray<StoredFile>;
 }
 
-type PlannedItemFiles =
+export type PlannedItemFiles =
   | { readonly kind: "missing"; readonly key: string }
-  | { readonly kind: "planned"; readonly plan: ItemFilePlan };
+  | { readonly kind: "planned" | "unstorable"; readonly plan: ItemFilePlan };
 
 function ownedBy(itemId: number, key: string): boolean {
   return parseFileKey(key)?.itemId === String(itemId);
@@ -89,25 +90,27 @@ export function itemFilePlan({
   storedFiles,
 }: Readonly<PlannedRead>): PlannedItemFiles {
   const { id, postText } = item;
+  const unstorable = (key: string, kind: "post-text" | "image") =>
+    isRestorableFile(key, kind, String(id)) && parseFileKey(key) === null;
+  const textKey = postTextKey !== null && unstorable(postTextKey, "post-text") ? null : postTextKey;
 
-  if (postTextKey !== null && (postText === null || !ownedBy(id, postTextKey))) {
-    return { kind: "missing", key: postTextKey };
+  if (textKey !== null && (postText === null || !ownedBy(id, textKey))) {
+    return { kind: "missing", key: textKey };
   }
 
-  const stored = storedFiles.flatMap(({ key, size }) =>
+  const listed = storedFiles.flatMap(({ key, size }) =>
     key === null || size === null ? [] : [{ key, size }],
   );
-
+  const stored = listed.filter(({ key }) => !unstorable(key, "image"));
   const foreign = stored.find(({ key }) => !ownedBy(id, key));
 
   if (foreign !== undefined) return { kind: "missing", key: foreign.key };
 
   return {
-    kind: "planned",
+    kind: textKey === postTextKey && stored.length === listed.length ? "planned" : "unstorable",
     plan: {
       note: noteInputOf(item, keptNodes(), stored),
-      postText:
-        postTextKey === null || postText === null ? null : { key: postTextKey, text: postText },
+      postText: textKey === null || postText === null ? null : { key: textKey, text: postText },
       stored,
     },
   };

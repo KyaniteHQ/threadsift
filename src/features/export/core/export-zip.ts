@@ -1,6 +1,7 @@
 import { tallyOf } from "../../../core/contract/export-contract.ts";
 import { exportPieceKey, exportTailKey } from "../../../core/contract/file-keys.ts";
 import type { ExportPiece } from "../../../core/contract/file-keys.ts";
+import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import { dosTimeOf, endOfArchive, packFiles } from "./zip.ts";
@@ -11,6 +12,10 @@ export interface PackedSlice {
   readonly dataBytes: number;
   readonly dirBytes: number;
   readonly tailBytes: number | null;
+}
+
+export function generationOf({ id, attempts }: Readonly<{ id: number; attempts: number }>): number {
+  return id * (MAX_ATTEMPTS + 1) + attempts;
 }
 
 export function packedSlice(

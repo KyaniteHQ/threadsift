@@ -1,20 +1,66 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 
-import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
+import {
+  EXPORT_SLICE_BYTES,
+  ExportStatusSchema,
+  StartedExportSchema,
+} from "../src/core/contract/export-contract.ts";
 import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import {
+  assertWithinCap,
   downloadedManifest,
+  downloadedZip,
   firstLongText,
   readyExport,
   savedLibrary,
+  sliceEntries,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { bytesOfKey, exportKeys, postTextKey, strayExportObject } from "./file-store-fixtures.ts";
-import { Instance } from "./instance.ts";
-import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
-import { refusal, whileHeld } from "./restore-fixtures.ts";
+import {
+  assertTaskChunkBudget,
+  loggedAttempts,
+  restartedOnFirstRun,
+  untilRetried,
+} from "./export-run-fixtures.ts";
+import {
+  bytesOfKey,
+  clonedItems,
+  deletedOnSecondRead,
+  exportKeys,
+  fetchedAnHourAhead,
+  grownOnFirstTaskRead,
+  grownToSplitTaskPages,
+  paddedCloneTasks,
+  postTextKey,
+  removedClones,
+  savedFileItem,
+  strayExportObject,
+} from "./file-store-fixtures.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
+
+const CLONES = 2047;
+
+const RESTORE_DEADLINE_MS = 600_000;
+
+const CLONED_EXPORT_DEADLINE_MS = 180_000;
+
+const TASK_PAGE = /\/again\/(tasks\.\d+\.json)$/u;
+
+async function restoredInto(zip: Uint8Array) {
+  const into = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await into.setUp();
+    await startedRestore(into, zip);
+
+    return await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS);
+  } finally {
+    await into.close();
+  }
+}
 
 describe("one Export exists at a time and a stopped slice is retried, then given up", () => {
   let instance: Instance;
@@ -106,18 +152,63 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.deepEqual(attempts(), [1, 2, 3]);
   });
 
-  it("starts a new Export that completes after a failed one", async () => {
+  it("starts a new Export that completes after a failed one", async (t) => {
     const { id } = await failedExport();
 
     await instance.core.files.put(key(), text);
 
-    const again = await readyExport(instance);
+    const padded = await clonedItems(instance, library.highlightedId, CLONES);
+    const extra = await savedFileItem(instance);
+    let restoreFetched = fetchedAnHourAhead(instance);
+    const reads = deletedOnSecondRead(t, instance, extra);
 
-    assert.notEqual(again.id, id);
-    assert.equal(
-      (await downloadedManifest(instance, again.id)).tables["items"]?.rows,
-      library.ids.length,
-    );
+    try {
+      const again = await readyExport(instance, CLONED_EXPORT_DEADLINE_MS);
+      const manifest = await downloadedManifest(instance, again.id);
+      const slices = await sliceEntries(
+        instance,
+        again.id,
+        await downloadedZip(instance, again.id),
+      );
+
+      assert.notEqual(again.id, id);
+      assert.equal(reads(), 2);
+      assert.equal(manifest.tables["items"]?.rows, library.ids.length + CLONES + 1);
+      assert.equal(manifest.replaced?.items, library.ids.length + CLONES);
+      assert.ok((manifest.replaced?.index.at(-1)?.last ?? extra) < extra);
+      slices.forEach((slice, at) => {
+        assertWithinCap(slice, EXPORT_SLICE_BYTES, `slice ${String(at + 1)}`);
+      });
+
+      const grown = grownToSplitTaskPages(slices, padded, EXPORT_SLICE_BYTES);
+
+      t.mock.restoreAll();
+      restoreFetched();
+
+      const later = await savedFileItem(instance);
+
+      restoreFetched = fetchedAnHourAhead(instance);
+      paddedCloneTasks(instance, padded, CLONES);
+      deletedOnSecondRead(t, instance, later, grownOnFirstTaskRead(instance, padded, grown));
+      const runs = restartedOnFirstRun(t, instance);
+
+      const split = await runs.ready(CLONED_EXPORT_DEADLINE_MS);
+      const zip = await downloadedZip(instance, split.id);
+      const pages = (await sliceEntries(instance, split.id, zip)).map((slice) =>
+        slice.flatMap(({ name }) => TASK_PAGE.exec(name)?.[1] ?? []),
+      );
+
+      assert.deepEqual(pages.flat(), ["tasks.1.json", "tasks.2.json"]);
+      assert.deepEqual(pages.slice(-2), [["tasks.1.json"], ["tasks.2.json"]]);
+      await runs.assertCounted(zip);
+      assert.equal((await restoredInto(zip)).state, "done");
+      t.mock.restoreAll();
+      await assertTaskChunkBudget(t, instance, padded);
+    } finally {
+      t.mock.restoreAll();
+      restoreFetched();
+      await removedClones(instance, padded, CLONES);
+    }
   });
 
   it("deletes the objects of a failed Export 12 minutes after its last update, and not before", async () => {

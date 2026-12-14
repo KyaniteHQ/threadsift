@@ -46,6 +46,8 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 **The bot cleanup tests.** The script cuts by `find -mmin`, so it cannot run under the test clock. The fixtures sit 30 seconds either side of a cutoff, and with GNU find 4.11.0 the pair catches a cutoff moved one minute in either direction. The delay between aging a file and the script's own `find` must stay under 30 seconds, so a long pause on a loaded host fails the test.
 
+**The cloned library in the Export lifecycle case.** "starts a new Export that completes after a failed one" needs two task pages, and one page holds `REPLACED_TASK_IDS` (2,048) task ids. A changed Item whose Digest keeps its task adds one id, so the case clones one Item 2,047 times, and with the two Digests of the library the Export writes 2,049 ids. The end pass publishes at most 25 Items a slice (900 statements at 36 for each Item), and the ordinary pass writes the notes of at most 40 Items a slice, so each of the case's two Exports takes about 136 slices. The first Export measures the slice that holds the first task page. The second grows a post text by that measure, so that the two pages land in two slices. On 2026-12-14, on a Ryzen 7 7800X3D with Node 26.15.0, the two Exports took 16.6 and 17.4 seconds and the Restore of the second zip 23.2 seconds. With the test process and one busy loop pinned to one core (`taskset -c 0`), they took 64.4 and 67.4 seconds and the Restore 270 to 285 seconds. The Restore's rate stayed even from its first row to its last. A hosted runner wrote 70 of the first Export's 136 slices in the 20 seconds of `SETTLE_DEADLINE_MS`. So the two Exports wait `CLONED_EXPORT_DEADLINE_MS` (180 seconds) and the Restore `RESTORE_DEADLINE_MS` (600 seconds).
+
 **Where a test calls code directly.** Use the route when the caller can supply the input and observe the result there. Call production code directly only for one of these:
 
 - **Literal input**: parsers, result schemas and selection rules, to check limits, ordering and refusals that a request or a live service cannot reliably supply.
@@ -96,7 +98,8 @@ The sweep measures every screen and flow for layout shift. It runs only when the
 - The Reddit-with-a-thread rule, because the built-in route it falls back to requests reddit.com.
 - How workerd follows a redirect or passes Cloudflare's 530 through: the test of `originFetch` runs on Node's `fetch`, not on workerd.
 - The deploy tool past its refusal of a secrets file, because the rest reaches a Cloudflare account.
-- A zip past 4 GiB or 65,535 entries in a real Export, a Restore of a stored image, an upload split into several parts, and a deploy that changes the table list during an Export (`list-changed`).
+- A zip past 4 GiB or 65,535 entries in a real Export, and a deploy that changes the table list during an Export (`list-changed`).
+- An Export that fails with `replacement-refused` for a record line above `RESTORE_LINE_BYTES` (`line`), a manifest above `RESTORE_MANIFEST_BYTES` (`manifest`), `task-owner` or `pages`. A test calls `endOfSlice` with a tally above `EXPORT_TALLY_BYTES`, but no whole Export runs to the `tally` failure. The end pass of an Export on a Worker is also unchecked: the code counts its D1 statements per slice, and the tests run it on Node only.
 - The `folder-permission` answer of the Vault folder when the tests run as root, because that test skips itself.
 - A Reddit archive fill. The tests check who may change the archive setting and read it back, and the smoke switches it, but no check runs a fill.
 - A broad check against a deployed copy. The deploy job only waits for the live Worker to answer 200.

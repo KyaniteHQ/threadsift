@@ -1,3 +1,4 @@
+import { restorableFileOf } from "../../../core/contract/file-references.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import { RESTORE_BIND_BYTES, RESTORE_FILE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { attemptFolder } from "../../export/core/export-format.ts";
@@ -5,7 +6,6 @@ import { extentWith } from "../../export/core/zip-read.ts";
 import type { ReadExtent, ZipDirectory, ZipEntry, ZipSource } from "../../export/core/zip-read.ts";
 import { repairBytes } from "./named-files.ts";
 import type { Named } from "./named-files.ts";
-import { restorableFileOf } from "./restore-file-keys.ts";
 import { PagesSpent, replacedLookup } from "./restore-replaced.ts";
 import type { ReplacedLookup } from "./restore-replaced.ts";
 import type { Release } from "./restore-source.ts";

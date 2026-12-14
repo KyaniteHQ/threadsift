@@ -185,7 +185,7 @@
       "digest-publish.ts"
     ],
     "paste": ["item-save.ts"],
-    "export": ["zip.ts"],
+    "export": ["export-chunks.ts", "export-end-slice.ts", "export-end.ts", "zip.ts"],
     "restore": ["restore-start.ts"],
     "related": ["related-task.ts"],
     "bot": ["bot-verify-wait.ts"]

@@ -2,26 +2,23 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
-import { utf8Length } from "../../../core/contract/encoding.ts";
-import { ITEM_FILES_STREAM } from "../../../core/contract/export-contract.ts";
+import { joinedBytes } from "../../../core/contract/encoding.ts";
+import {
+  END_STREAMS,
+  EXPORT_ENTRY_BYTES,
+  ITEM_FILES_STREAM,
+} from "../../../core/contract/export-contract.ts";
 import {
   OPEN_WORK_FIELD,
   PENDING_DIGEST_FIELD,
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
-  openOperationsCell,
 } from "../../../core/contract/open-work.ts";
-import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import {
-  capturedAddressOf,
-  capturedPageOf,
-  capturesItem,
-  isStoredPage,
-} from "../../../core/kernel/captured-page.ts";
+import { capturedAddressOf, capturedPageOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
 import { openItemJobKinds } from "../../../core/kernel/job-rows.ts";
+import { recordOf } from "./export-record-line.ts";
 
 export type RecordRow = Readonly<Record<string, string | number | null>>;
 
@@ -37,9 +34,11 @@ function carriedBy(table: string) {
   return carriedTables.find(({ parent }) => parent === table);
 }
 
-const ROW = "__row";
+export function carriedColumn(table: string): string | undefined {
+  return carriedBy(table)?.column;
+}
 
-const NEWLINE_BYTES = 1;
+const ROW = "__row";
 
 const COUNT = "__count";
 
@@ -78,22 +77,6 @@ function optionalSelect(table: string): SQL {
   );
 }
 
-const OpenWorkCell = z.string().transform(openOperationsCell);
-
-const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
-
-export class ExportRecordRefused extends Error {
-  readonly itemId: number | null;
-
-  constructor(row: Readonly<Record<string, string | number | null>>, cause: string) {
-    super(cause);
-    const id = z.number().safeParse(row["id"]);
-    this.itemId = id.success ? id.data : null;
-  }
-}
-
-const PendingDigestCell = z.string().refine((stored) => unreadableDigestIn(stored) === null);
-
 const CellSchema = z.union([z.string(), z.number(), z.null()]);
 
 const PageRowSchema = z.record(z.string(), CellSchema);
@@ -106,7 +89,12 @@ export const STREAMS: ReadonlyArray<string> = [
       !FIRST_TABLES.some((first) => first === name),
   ),
   ITEM_FILES_STREAM,
+  ...END_STREAMS,
 ];
+
+function isEndStream(name: string): boolean {
+  return END_STREAMS.some((end) => end === name);
+}
 
 function columnsOf(table: string): ReadonlyArray<string> {
   return backupTable(table).columns;
@@ -118,11 +106,13 @@ const recordStreams = STREAMS.flatMap((name) => {
 });
 
 export const STREAM_LIST = recordStreams
-  .map((name) =>
-    name === ITEM_FILES_STREAM
-      ? name
-      : `${name}(${[...columnsOf(name), ...optionalOf(name)].join(" ")})`,
-  )
+  .map((name) => {
+    if (name === ITEM_FILES_STREAM) return name;
+
+    return isEndStream(name)
+      ? `${name}@2`
+      : `${name}(${[...columnsOf(name), ...optionalOf(name)].join(" ")})`;
+  })
   .join(",");
 
 function fieldsOf(table: string, columns: ReadonlyArray<string>) {
@@ -159,14 +149,48 @@ function sizeOf(columns: ReadonlyArray<string>): SQL {
   );
 }
 
-interface TablePage {
+export function rowBytes(table: string): SQL {
+  return sizeOf(columnsOf(table));
+}
+
+export function recordEntries(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<Uint8Array> {
+  const entries: Array<Uint8Array> = [];
+  let current: Array<Uint8Array> = [];
+  let bytes = 0;
+
+  for (const line of lines) {
+    if (bytes > 0 && bytes + line.length > EXPORT_ENTRY_BYTES) {
+      entries.push(joinedBytes(current));
+      current = [];
+      bytes = 0;
+    }
+
+    current.push(line);
+    bytes += line.length;
+  }
+
+  return bytes === 0 ? entries : [...entries, joinedBytes(current)];
+}
+
+export interface TablePage {
   readonly rows: ReadonlyArray<RecordRow>;
+  readonly rowids: ReadonlyArray<number>;
   readonly openItems: number;
-  readonly pendingDigests: boolean;
-  readonly pendingPages: boolean;
+  readonly pendingDigests: number;
+  readonly pendingPages: number;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
-  readonly last: number;
+  readonly last: number | null;
   readonly done: boolean;
+}
+
+export function countsOf(rows: ReadonlyArray<RecordRow>) {
+  const count = (field: string) => rows.filter((row) => field in row).length;
+
+  return {
+    openItems: count(OPEN_WORK_FIELD),
+    pendingDigests: count(PENDING_DIGEST_FIELD),
+    pendingPages: count(PENDING_PAGE_FIELD),
+  };
 }
 
 function carriedRows(
@@ -179,58 +203,6 @@ function carriedRows(
     if (id.success) parents.set(id.data, row);
   }
   return [...parents.entries()].toSorted(([a], [b]) => a - b).map(([, row]) => row);
-}
-
-function capturesAnItem(row: Readonly<Record<string, string | number | null>>): boolean {
-  const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
-  const key = z.string().safeParse(row["normalized_url"]);
-  const original = z.string().safeParse(row["original_url"]);
-
-  return (
-    address.success &&
-    key.success &&
-    original.success &&
-    capturesItem(address.data, key.data, original.data)
-  );
-}
-
-function recordOf(
-  row: Readonly<Record<string, string | number | null>>,
-  optional: ReadonlyArray<string>,
-) {
-  const record = Object.fromEntries(
-    Object.entries(row).flatMap(([name, cell]): Array<[string, string | number | null]> => {
-      if (name === ROW || name === COUNT) return [];
-      if (!optional.includes(name)) return [[name, cell]];
-      if (cell === null) return [];
-      if (name === OPEN_WORK_FIELD) return [[name, OpenWorkCell.parse(cell)]];
-      if (name === PENDING_DIGEST_FIELD) {
-        return PendingDigestCell.safeParse(cell).success ? [[name, cell]] : [];
-      }
-
-      if (name === PENDING_PAGE_FIELD && !PendingPageCell.safeParse(cell).success) {
-        throw new ExportRecordRefused(row, "the captured page is not a page Restore reads");
-      }
-
-      if (name === PENDING_PAGE_ADDRESS_FIELD && !capturesAnItem(row)) {
-        throw new ExportRecordRefused(
-          row,
-          "the captured page does not match the link of its Item, or a link of the Item is over the byte limit",
-        );
-      }
-
-      return [[name, cell]];
-    }),
-  );
-
-  if (
-    PENDING_PAGE_FIELD in record &&
-    utf8Length(JSON.stringify(record)) + NEWLINE_BYTES > RESTORE_LINE_BYTES
-  ) {
-    throw new ExportRecordRefused(row, "the record with its captured page is too large");
-  }
-
-  return record;
 }
 
 function measuredBytes(
@@ -246,23 +218,50 @@ function measuredBytes(
   return sql`${sizeOf([...columns, ...stored])}${captured}`;
 }
 
-export async function tablePage(
-  db: Database,
-  table: string,
-  { after, limit, budget }: Readonly<{ after: number; limit: number; budget: number }>,
-): Promise<TablePage> {
+interface PageRead {
+  readonly after: number | null;
+  readonly limit: number;
+  readonly budget: number;
+  readonly scope?: Readonly<{ column: "id" | "item_id"; id: number }>;
+}
+
+function boundsOf({ after, scope }: Readonly<PageRead>): SQL {
+  const bounds = [
+    ...(after === null ? [] : [sql`rowid > ${after}`]),
+    ...(scope === undefined ? [] : [sql`${sql.identifier(scope.column)} = ${scope.id}`]),
+  ];
+
+  return bounds.length === 0 ? sql`` : sql` where ${sql.join(bounds, sql` and `)}`;
+}
+
+function cellsOf(row: RecordRow): RecordRow {
+  return Object.fromEntries(Object.entries(row).filter(([name]) => name !== ROW && name !== COUNT));
+}
+
+function windowedRows(table: string, request: Readonly<PageRead>): SQL {
+  const { limit } = request;
   const columns = columnsOf(table);
   const optional = optionalOf(table);
-
   const measured = measuredBytes(table, columns, optional);
   const carried = carriedBy(table);
   const bytes =
     carried === undefined
       ? measured
       : sql`${measured} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
-  const windowed = sql`select ${identifiers([...columns, ...optional])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)} from ${sql.identifier(table)} where rowid > ${after} order by rowid limit ${limit})`;
 
-  const paged = sql`(${windowed}) as paged`;
+  return sql`select ${identifiers([...columns, ...optional])}, ${sql.identifier(ROW)}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, rowid as ${sql.identifier(ROW)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)} from ${sql.identifier(table)}${boundsOf(request)} order by rowid limit ${limit})`;
+}
+
+export async function tablePage(
+  db: Database,
+  table: string,
+  request: Readonly<PageRead>,
+): Promise<TablePage> {
+  const { after, limit, budget } = request;
+  const columns = columnsOf(table);
+  const optional = optionalOf(table);
+  const carried = carriedBy(table);
+  const paged = sql`(${windowedRows(table, request)}) as paged`;
   const source =
     carried === undefined
       ? paged
@@ -282,16 +281,13 @@ export async function tablePage(
   const found = records.map(({ row }) => PageRowSchema.parse(row));
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
-  const rows = found.map((row) => recordOf(row, optional));
+  const rows = found.map((row) => recordOf(cellsOf(row), optional));
 
   return {
     carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
-    openItems: found.filter(
-      (row) => row[OPEN_WORK_FIELD] !== undefined && row[OPEN_WORK_FIELD] !== null,
-    ).length,
-    pendingDigests: rows.some((row) => PENDING_DIGEST_FIELD in row),
-    pendingPages: rows.some((row) => PENDING_PAGE_FIELD in row),
+    ...countsOf(rows),
     rows,
+    rowids: found.map((row) => z.number().parse(row[ROW])),
     last: last.success ? last.data : after,
     done: !read.success || (read.data < limit && read.data === found.length),
   };

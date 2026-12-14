@@ -9,6 +9,7 @@ import {
   RestoreStatusSchema,
   StartedRestoreSchema,
   entering,
+  partsOf,
   restoreDirectoryLimits,
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
@@ -65,8 +66,13 @@ export function movedToPhase(instance: Instance, id: number, phase: MovedPhase):
   );
 }
 
-export function putPart(instance: Instance, id: number, bytes: Uint8Array): Promise<Response> {
-  return instance.request(`/api/restore/${String(id)}/parts/1`, {
+export function putPart(
+  instance: Instance,
+  id: number,
+  bytes: Uint8Array,
+  part = 1,
+): Promise<Response> {
+  return instance.request(`/api/restore/${String(id)}/parts/${String(part)}`, {
     method: "PUT",
     headers: { "content-type": "application/octet-stream" },
     body: bytes.slice(),
@@ -74,12 +80,21 @@ export function putPart(instance: Instance, id: number, bytes: Uint8Array): Prom
 }
 
 export async function uploadedRestore(instance: Instance, bytes: Uint8Array): Promise<number> {
-  const { id } = await instance.read("POST", "/api/restore", StartedRestoreSchema, {
+  const parts = partsOf(bytes.length);
+  const { id, partBytes } = await instance.read("POST", "/api/restore", StartedRestoreSchema, {
     bytes: bytes.length,
-    parts: 1,
+    parts,
   });
+  const answers = await Promise.all(
+    Array.from({ length: parts }, (_, at) =>
+      putPart(instance, id, bytes.subarray(at * partBytes, (at + 1) * partBytes), at + 1),
+    ),
+  );
 
-  assert.equal((await putPart(instance, id, bytes)).status, 204);
+  assert.deepEqual(
+    answers.map(({ status }) => status),
+    answers.map(() => 204),
+  );
 
   return id;
 }
@@ -126,11 +141,13 @@ const isSettled =
 export function settledRestore<State extends Settled>(
   instance: Instance,
   states: ReadonlyArray<State>,
+  deadlineMs?: number,
 ) {
   return until(
     `the Restore is ${states.join(" or ")}`,
     () => restoreStatus(instance),
     isSettled(states),
+    deadlineMs,
   );
 }
 

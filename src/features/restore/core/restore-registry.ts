@@ -2,6 +2,11 @@ import { getTableName, is } from "drizzle-orm";
 import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
+import {
+  fileReferenceOf,
+  holdsFileReference,
+  isRestorableImageRoute,
+} from "../../../core/contract/file-references.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import type { Singleton } from "../../../core/kernel/backup-table-types.ts";
@@ -10,7 +15,6 @@ import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import * as schema from "../../../core/kernel/schema.ts";
 import { cellOf, isAbsent, optionalCellOf, validPage } from "./restore-cells.ts";
-import { isRestorableFile, isRestorableImageRoute, isStorableFile } from "./restore-file-keys.ts";
 import type { Row } from "./restore-lines.ts";
 
 type LeftOutColumnDefault = string | number | null;
@@ -229,11 +233,6 @@ function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerd
     : "missing-column";
 }
 
-const FILE_REFERENCES = {
-  items: { key: "post_text_key", owner: "id", kind: "post-text" },
-  media: { key: "file_key", owner: "item_id", kind: "image" },
-} as const;
-
 function validFileReference(table: string, row: Readonly<Row>, storable: boolean): boolean {
   const attribution = row["x_attribution"];
   if (table === "threads" && attribution !== undefined && attribution !== null) {
@@ -248,13 +247,10 @@ function validFileReference(table: string, row: Readonly<Row>, storable: boolean
       )
     );
   }
-  if (table !== "items" && table !== "media") return true;
-  const { key, owner, kind } = FILE_REFERENCES[table];
-  const value = row[key];
-  if (value === null) return true;
-  const parsed = z.string().safeParse(value);
-  const valid = storable ? isStorableFile : isRestorableFile;
-  return parsed.success && valid(parsed.data, kind, String(row[owner]));
+  const reference = fileReferenceOf(table);
+  if (reference === null) return true;
+  const cells = { key: row[reference.key], owner: row[reference.owner] };
+  return holdsFileReference(reference, cells, storable);
 }
 
 const ItemKind = z.enum(KINDS);

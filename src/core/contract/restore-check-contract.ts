@@ -15,7 +15,7 @@ const Counts = z.record(z.string(), WholeCount).readonly();
 export const ReplacedCheckSchema = z
   .object({
     rows: Counts,
-    last: Counts,
+    last: z.record(z.string(), z.number().int()).readonly(),
     owed: Counts,
     found: Counts,
     references: WholeCount,

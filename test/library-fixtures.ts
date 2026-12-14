@@ -225,6 +225,24 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
   return item.id;
 }
 
+const ItemKeySchema = z.object({ name: z.string(), from: z.string() });
+
+export async function pastedAtId(instance: Instance, slug: string, to: number): Promise<void> {
+  const from = String(await paste(instance, slug, { title: `Title of ${slug}` }));
+  const keys = instance.database.rows(
+    ItemKeySchema,
+    "select m.name, f.\"from\" from sqlite_master m join pragma_foreign_key_list(m.name) f where m.type = 'table' and f.\"table\" = 'items'",
+  );
+  const moves = keys.map(
+    ({ name, from: column }) =>
+      `update ${name} set ${column} = ${String(to)} where ${column} = ${from};`,
+  );
+
+  instance.database.script(
+    `begin; pragma defer_foreign_keys = on; update items set id = ${String(to)} where id = ${from}; ${moves.join(" ")} commit;`,
+  );
+}
+
 export async function folderMirror(instance: Instance) {
   using cleanup = new DisposableStack();
   const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-")));

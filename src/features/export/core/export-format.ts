@@ -104,8 +104,11 @@ export const TaskPageSchema = z
   .max(REPLACED_TASK_IDS)
   .readonly();
 
-type WrittenManifest = Extract<Manifest, { format: typeof EXPORT_FORMAT }> &
-  Readonly<{ exportedAt: string; openItems: number; recordsOpenWork: true }>;
+type WrittenManifest = Readonly<{ exportedAt: string; openItems: number; recordsOpenWork: true }> &
+  (
+    | Extract<Manifest, { format: typeof EXPORT_FORMAT }>
+    | Extract<Manifest, { format: typeof REPLACING_FORMAT }>
+  );
 
 function exportDay(createdAt: number): string {
   return new Date(createdAt).toISOString().slice(0, 10);
@@ -133,6 +136,10 @@ export function againTasksPath(number: number): string {
 
 export function attemptFolder(attempt: number): string {
   return `${AGAIN_FOLDER}${String(attempt)}/`;
+}
+
+export function againRecordPath(folder: number, table: string, number: number): string {
+  return `${folder === 0 ? AGAIN_FOLDER : attemptFolder(folder)}${recordPath(table, number)}`;
 }
 
 export function isAgainName(directory: Readonly<ZipDirectory>, name: string): boolean {
@@ -218,13 +225,18 @@ export async function appliedMigration(db: Database): Promise<string | null> {
 
 export async function manifestFile(
   db: Database,
-  { createdAt, tally }: Readonly<{ createdAt: number; tally: ExportTally }>,
-): Promise<ZipFile> {
-  const sequences = await db
+  {
+    createdAt,
+    tally,
+    replaced,
+  }: Readonly<{ createdAt: number; tally: ExportTally; replaced: Replaced | null }>,
+): Promise<{ file: ZipFile; sequences: ReadonlyArray<number> }> {
+  const counters = await db
     .select({ name: sql<string>`name`, seq: sql<number>`seq` })
     .from(sql`sqlite_sequence`)
     .orderBy(sql`name`);
 
+  const sequences = counters.filter(({ name }) => Object.hasOwn(BACKUP_TABLES, name));
   const tables = Object.keys(BACKUP_TABLES).map((table) => {
     const counted = tally.tables[table] ?? { files: 0, rows: 0 };
 
@@ -237,22 +249,24 @@ export async function manifestFile(
     ] as const;
   });
 
-  const manifest: WrittenManifest = {
-    format: EXPORT_FORMAT,
+  const shared = {
     exportedAt: new Date(createdAt).toISOString(),
     migration: await appliedMigration(db),
     tables: Object.fromEntries(tables),
-    sequences: Object.fromEntries(
-      sequences
-        .filter(({ name }) => Object.hasOwn(BACKUP_TABLES, name))
-        .map(({ name, seq }) => [name, seq] as const),
-    ),
+    sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),
     openItems: tally.openItems,
     recordsOpenWork: true,
-  };
+  } as const;
+  const manifest: WrittenManifest =
+    replaced === null
+      ? { format: EXPORT_FORMAT, ...shared }
+      : { format: REPLACING_FORMAT, ...shared, replaced };
 
   return {
-    name: manifestName(exportRootName(createdAt)),
-    bytes: TEXT.encode(`${JSON.stringify(manifest, null, 2)}\n`),
+    file: {
+      name: manifestName(exportRootName(createdAt)),
+      bytes: TEXT.encode(`${JSON.stringify(manifest, null, 2)}\n`),
+    },
+    sequences: sequences.map(({ seq }) => seq),
   };
 }
