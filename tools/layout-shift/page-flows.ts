@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { LOGIN, OWNER_KEY, SETUP } from "../../web/src/access-text.ts";
+import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
@@ -130,7 +130,6 @@ export const settingsActions: Steps = (page, tools) => {
     ...jump,
     ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
     ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
-    ["Copy a command", () => button(main, "Copy").first().click()],
     ["Change owner key with no current key", () => button(keySection, OWNER_KEY.change).click()],
     [
       "change with a wrong owner key",
@@ -149,6 +148,39 @@ export const settingsActions: Steps = (page, tools) => {
     ["go to Backup", () => sections.getByRole("link", { name: "Backup" }).click()],
   ]);
 };
+
+export const botSetupActions: Steps = async (page, tools) => {
+  const main = page.getByRole("main");
+
+  await page.context().grantPermissions(["clipboard-write"]);
+  await inTurn(page, tools, [
+    [
+      "Copy a command",
+      async () => {
+        await button(main, SETTINGS.copy).first().click();
+        await button(main, SETTINGS.copied).waitFor();
+      },
+    ],
+  ]);
+};
+
+export const todayActions: Steps = (page, tools) =>
+  inTurn(page, tools, [
+    [
+      "open an Item from the Today page",
+      async () => {
+        await page.locator("main article a").first().click();
+        await page.locator(".reader").first().waitFor();
+      },
+    ],
+    [
+      "go back to the Today page",
+      async () => {
+        await page.goBack();
+        await page.locator(".rl-row").first().waitFor();
+      },
+    ],
+  ]);
 
 export const highlightsActions: Steps = (page, tools) => {
   const search = page.getByRole("searchbox", { name: "Search highlights and notes" });
