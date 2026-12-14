@@ -6,7 +6,7 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 
 - The Firefox manifest sets a minimum Firefox version of 140. That is the first version with Firefox's built-in consent screen for the data the manifest declares ([Mozilla's guide](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)).
 - The manifest has no `gecko_android` key, because that key lists an extension for Firefox for Android ([MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings)).
-- The workspace catalog pins Defuddle to the version the server uses, so the browser and the server read a page alike.
+- The workspace catalog pins Defuddle to the version the Instance uses, so the browser and the Instance read a page alike.
 
 ### Permissions
 
@@ -64,7 +64,7 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 
 ### Connect Reddit
 
-- Connect and Disconnect run one at a time in a queue of their own, whichever surface asks. So a Disconnect from one page cannot overlap a Reconnect from another and leave the Instance and the `cookies` permission disagreeing.
+- Connect and Disconnect run one at a time in a queue of their own, whichever page asks. So a Disconnect from one page cannot overlap a Reconnect from another and leave the Instance and the `cookies` permission disagreeing.
 - The settings page shows a failed read apart from a failed Connect or Disconnect. A read changes nothing, while a write without a usable answer may have landed.
 - A cookie in a container tab or a private window has its own store and counts as `signed-out`.
 - Both browsers return the `HttpOnly` cookie to `cookies.getAll`. Chrome throws on the `firstPartyDomain` property, and Firefox needs it only with `privacy.firstparty.isolate` on.
@@ -108,19 +108,19 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 
 - The webhook body comes from outside, so no value of it becomes a shell word. The agent writes the body with a heredoc whose delimiter is a fresh word from `mark` in single quotes. A heredoc whose delimiter is unquoted or not fresh runs the text as shell before the script starts, so the quoting and the fresh word are the only guard.
 - A takeover by a resend with a new credential stores `token` last, so a run stopped halfway leaves the old credential and the next resend asks the Instance again.
-- `TASK_LOCK_WAIT` (20 s) is a guess: no run has measured how long a Grok Bot shell call may take ([Open items](open-items-and-unverified-claims.md#grok-bot-task-runs)).
+- `TASK_LOCK_WAIT` (20 s) is a guess, because no run has measured how long a Grok Bot shell call may take ([Open items](open-items-and-unverified-claims.md#grok-bot-task-runs)).
 
 ### The script
 
 - `save` prints no host, because Grok hides any tool output that holds the value of a stored secret, and `THREADSIFT_URL` is one.
 - `THREADSIFT_URL` stays a secret card, because a card is how the bot's shell receives a value. It is a public address, because the bot runs in Grok's cloud and reaches the Instance only from there. Setup asks the owner to type the address in chat too, because a card's value is for the script only.
-- The Grok Bot's shell tool hands a command to `bash -c` on a file descriptor, so no heredoc body shows in a process command line there. A harness that passes the command in argv would expose the event body for the length of the call. The size limit of one shell call is measured in [the bot README](../../bot/README.md).
+- The Grok Bot's shell tool hands a command to `bash -c` on a file descriptor, so no heredoc body shows in a process command line there. A runner that passes the command in argv would expose the event body for the length of the call. The size limit of one shell call is measured in [the bot README](../../bot/README.md).
 
 ### Release
 
 - A change lands on `main` before the owner pushes its `bot-v` tag. So the gate's `check` needs no tag on `origin`, and a 404 for a release's files means the tag is not pushed yet.
 - Bots fetch a release by its tag from raw.githubusercontent.com, so no GitHub Release object is needed.
-- The bot keeps its own `bot-v<N>` numbering and its own release, apart from the app's `v` tags, because a bot installs only a release whose tag is `bot-v<N>`: a bot from bot-v14 on takes the tag the Instance names, which its script accepts only in that form, and an older bot looks for a new release only among the `bot-v` tags, so a shared tag would reach neither.
+- The bot keeps its own `bot-v<N>` numbering and its own release, apart from the app's `v` tags, because a bot installs only a release whose tag is `bot-v<N>`. A bot from bot-v14 on takes the tag the Instance names, which its script accepts only in that form, and an older bot looks for a new release only among the `bot-v` tags, so a shared tag would reach neither.
 
 ### Self-update
 

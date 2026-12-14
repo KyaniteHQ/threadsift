@@ -1,3 +1,5 @@
+import type { PictureName } from "./pictures.ts";
+
 export type Digest = {
   readonly title: string;
   readonly topic: string;
@@ -17,7 +19,7 @@ export interface SeedItem {
     readonly author: string;
   };
   readonly digest: Digest;
-  readonly accent?: "moss" | "cobalt" | "rust" | "iris" | "teal";
+  readonly picture?: PictureName;
 }
 
 export interface SeedHighlight {

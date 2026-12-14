@@ -41,7 +41,7 @@ The browser frame colours are copies of the Library Style's `--bg`, because a me
 - The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Font or a Style changes the width of the Instance button and so moves the Look button. Until the popover closes it can sit off its button. Measured moves on 2026-12-08: up to 14px in 560 Font picks at 760 to 1100px with a 16px root font. With a larger root font a Font can switch the masthead between its links and its Menu button, and the button then ends 76px (20px root, 772px wide), 88px (24px, 865px) or 100px (28px, 960px) from the popover's end. A Reader bar popover moves sideways by up to 29px in a List 1080 or 1100px wide at a root font of 24px or more. These moves come from the anchor, not from the window clamp: of 1296 Font picks at 12 to 32px roots and 760 to 1100px, 31 moved a popover both with and without the clamp.
 - `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its Menu button, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
 
-The Font select sits under the Style tiles and the sample, so their height must not follow the settings. The sample is at least `--sample-h` (12rem) tall. The 12rem room is sized for a 16px root font. On 2026-12-08, in windows 320, 360, 430, 600, 759, 800 and 1680px wide, over every Style, Font, Text size, Text width and Density, the console script below measured the sample's own content at 136 to 192px in Chromium and WebKit, so the Font select holds still. In Firefox the tallest setting passes the room by 0.08px at 320 and 360px. A shorter sample leaves up to 56px empty under its text.
+The Font select sits under the Style tiles and the sample, so their height must not follow the settings. The sample is at least `--sample-h` (12rem) tall. The 12rem room is sized for a 16px root font. On 2026-12-08, in windows 320, 360, 430, 600, 759, 800 and 1680px wide, over every Style, Font, Text size, Text width and Density, the console script below measured the sample's own content at 136 to 192px in Chromium and WebKit, so the Font select does not move. In Firefox the tallest setting passes the room by 0.08px at 320 and 360px. A shorter sample leaves up to 56px empty under its text.
 
 At other root fonts some settings outgrow the room, and the select moves with them. On 2026-12-08 Chromium measured these largest moves over the same settings:
 
@@ -78,7 +78,7 @@ for (const style of ["library", "broadsheet", "workbench"])
 ### Fonts
 
 - The design tokens import no font host. Every face comes from a Fontsource package in the build, so a self-hosted Instance makes no third-party request.
-- The two Atkinson families use `font-display: optional`, so a late face cannot rewrap text the owner has started reading. The cost: on a slow first load with an empty font cache, the optional faces can miss the paint, and the Reader keeps the system fallback until the next page load. On 2026-12-04 in Chromium, a one-second delay left the Reader title in DejaVu Sans after the files arrived, and a reload drew Atkinson Hyperlegible Next.
+- The two Atkinson families use `font-display: optional`, so a late face cannot rewrap text the owner has started reading. The cost is that on a slow first load with an empty font cache, the optional faces can miss the paint, and the Reader keeps the system fallback until the next page load. On 2026-12-04 in Chromium, a one-second delay left the Reader title in DejaVu Sans after the files arrived, and a reload drew Atkinson Hyperlegible Next.
 - The masthead reserves a minimum width of 115.75 / 24 em for the wordmark. On 2026-12-05 in Chromium with Liberation Sans Bold, the fallback and Schibsted Grotesk both measured 114.14px in List at 24px, and 142.63px and 142.67px in Grid at 30px. The wordmark uses `text-rendering: geometricPrecision`, because with the browser default the fallback and brand widths differ by 1px at each size.
 - While Source Serif 4 loads, Broadsheet reading text uses local Noto Serif at 94.5% size, so the Reader can paint before the download completes.
 - `Mono Fallback` keeps text set in Commit Mono at its width when the face arrives. In Chromium 156 on Linux, with DejaVu Sans Mono and the Commit Mono files blocked, the Source name in the first row's Kept strip measures 168px at 12px, the same as with the face loaded, and 173.39px without `Mono Fallback` (2026-12-02).
@@ -98,7 +98,7 @@ for (const style of ["library", "broadsheet", "workbench"])
 - The saved pane widths stay out of the settings object, because they are no Look setting and Reset look leaves them.
 - `--rail-w` and `--list-w` are registered with `@property`, because unregistered, `getComputedStyle` returns the text of the clamp and the script would read no width.
 - The maximums stay fixed at every window width, because the Source rows and a list row gain nothing from more room, so a wider window gives the extra to the Reader.
-- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers none of the 54 visible buttons, links, inputs, selects and pictures of the List (Chromium 156, 1080px and 1180px wide, 2026-12-11). A Playwright script on the made-up library of `tools/readme-images/seeded.ts` read the boxes of both `hr.split` handles and of every visible `button`, `a[href]`, `input`, `select`, `textarea` and `img`, and found no overlap.
+- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers none of the 54 visible buttons, links, inputs, selects and pictures of the List (Chromium 156, 1080px and 1180px wide, 2026-12-11). A Playwright script on the made-up library of the README screenshots read the boxes of both `hr.split` handles and of every visible `button`, `a[href]`, `input`, `select`, `textarea` and `img`, and found no overlap.
 - The app sets no `dir="rtl"`, so the maths measures every width from the left. A right-to-left layout needs the handles' direction mirrored.
 
 ## Screen chunks
@@ -111,7 +111,7 @@ for (const style of ["library", "broadsheet", "workbench"])
 
 ## Read and write deadlines
 
-- A write needs a deadline of its own: headless Chromium 156 kept a `POST` to a server that never answers pending for 420 s, when the measurement stopped. Every write therefore names its deadline as a required argument.
+- A write needs a deadline of its own, because headless Chromium 156 kept a `POST` to a server that never answers pending for 420 s, when the measurement stopped. Every write therefore names its deadline as a required argument.
 - The Import batch size and deadline are arithmetic from their source constants, not runs of slow short links. A short link with more hops, or a link that waits on the full fetch deadline, can still pass the deadline. The screen then reads the saved cursor again.
 - Only the Restore part uploads and the Restore start call use `NO_DEADLINE`, because a part's time depends on the owner's link.
 - Two tabs that press Start import at the same moment read the same cursor, and one of them ends as `stopped`. The cursor never moves back.
@@ -134,7 +134,7 @@ An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the me
 ### Pages and the cursor
 
 - A saved-order cursor stays valid between reads because an Item id is never reused, `saved_at` is written once at insert, and a Restore keeps both. A change to either rule breaks every open cursor.
-- A `posted-newest` cursor holds `posted_at`, which a refresh settles again and the X check can clear. An Item whose posted date changes between two page reads can come on two pages or on none. `joined` in `web/src/list-reads.ts` drops the earlier row of an Item that a later page repeats, and a reload reads again up to the loaded edge in the active order, so an Item a page skipped shows after the next read.
+- A `posted-newest` cursor holds `posted_at`, which a refresh settles again and the X check can clear. An Item whose posted date changes between two page reads can come on two pages or on none. `joined` drops the earlier row of an Item that a later page repeats, and a reload reads again up to the loaded edge in the active order, so an Item a page skipped shows after the next read.
 - A reload reads from the first page through the loaded edge, one request per page, so its cost grows with how far the owner scrolled. [Decisions and evidence](decisions-and-evidence.md#reloading-the-library-list) gives one measured reload and the two cheaper reloads it was chosen over.
 - A next page that answers after the Reader saved a new Reading progress for one of its rows keeps the saved value, as a reload does. A value that went from 20 to 80 and back to 20 during the read looks unchanged, so the row takes the answer's value.
 - The counts run only in a read with no cursor, because each one scans the whole `items` table.
@@ -176,7 +176,7 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 ### Post text renderer
 
 - `react-markdown` builds React elements and drops raw HTML by default, so the app has no `dangerouslySetInnerHTML` and no sanitizer of its own.
-- When the renderer chunk does not load, Try again reloads the page, which is what Vite documents for a failed dynamic import ([Vite, Load Error Handling](https://vite.dev/guide/build#load-error-handling)). A retried `import()` is not enough: in headless Chromium (2026-11-09) a second `import()` of a chunk whose first request failed sent no new request, and after a deploy only new HTML names the new chunk. The same holds for every lazy screen chunk. Not verified: Firefox, WebKit, browsers that ship the HTML Standard change that stopped caching HTTP error answers in the module map ([whatwg/html#6768](https://github.com/whatwg/html/issues/6768)), and a chunk that is missing after a deploy.
+- When the renderer chunk does not load, Try again reloads the page, which is what Vite documents for a failed dynamic import ([Vite, Load Error Handling](https://vite.dev/guide/build#load-error-handling)). A retried `import()` is not enough. In headless Chromium (2026-11-09) a second `import()` of a chunk whose first request failed sent no new request, and after a deploy only new HTML names the new chunk. The same holds for every lazy screen chunk. Not verified: Firefox, WebKit, browsers that ship the HTML Standard change that stopped caching HTTP error answers in the module map ([whatwg/html#6768](https://github.com/whatwg/html/issues/6768)), and a chunk that is missing after a deploy.
 - The page language is English, so the browser uses its English hyphenation points for the Reader post text even when the text is in another language. Without an English dictionary the browser leaves words whole.
 
 ### Comments
@@ -205,7 +205,7 @@ The repository keeps a script to mark the section in view instead of `scroll-tar
 
 ### Model list
 
-- A typed key goes only to the Base URL it was typed for. The key field clears as soon as the Base URL text becomes another address, and a changed Provider clears it too. A saved key never reaches the browser: the server uses it when the Provider and Base URL equal the saved ones.
+- A typed key goes only to the Base URL it was typed for. The key field clears as soon as the Base URL text becomes another address, and a changed Provider clears it too. A saved key never reaches the browser. The Instance uses it when the Provider and Base URL equal the saved ones.
 - A list of models draws at most `MODEL_ROWS_SHOWN` matches. A keystroke in the filter took 49 to 66 ms to the next paint with 100 rows drawn, 114 ms with 300, 184 ms with 1,000, 901 ms with 3,000 and 8,961 ms with 10,000 (Chromium 1284px wide, a local `/models` answer of that many ids, one run each, 2026-11-29), which is why the cap is 100.
 
 ### GitHub token section
@@ -215,7 +215,7 @@ The prefilled link to GitHub's new fine-grained token page omits `target_name`, 
 ## The Import screen
 
 - The browser parses the pasted text or the chosen file, so the Instance receives only links.
-- The skipped lines are the last element of the page. They appear when Links loses focus, which a pointer press causes before its release, so anywhere higher they would move a control from under the pointer and lose the press. The cost: after a run, or with a notice, they sit further from Links.
+- The skipped lines are the last element of the page. They appear when Links loses focus, which a pointer press causes before its release, so anywhere higher they would move a control from under the pointer and lose the press. The cost is that after a run, or with a notice, they sit further from Links.
 - The Import name needs `crypto.subtle`, which browsers offer only in secure contexts. The `__Host-` session cookie already limits the signed-in app to HTTPS or `localhost`.
 - The Provider notice can wait up to 15 s for the `claude auth status` probe, so it sits below the run controls, where its late arrival moves no control.
 
@@ -223,12 +223,12 @@ The prefilled link to GitHub's new fine-grained token page omits `target_name`, 
 
 - The Instance address comes from the configured public origin and never from the browser's address. The owner may sit on a LAN or `http` address, which the bot refuses, because it runs in Grok's cloud.
 - A failed Create token answer proves nothing, so the page reads the token list before and after the press.
-- Create token makes a token with `add` only. The box "Let the bot read the library" adds `read`, which chat search and X bookmark sync need, and the owner sees that a leaked token then reads every Item. The page never sends scopes: the server picks them from the box ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)). The box stays disabled while the request runs, the help line follows the box, and the token's reveal shows the scopes the server stored.
+- Create token makes a token with `add` only. The box "Let the bot read the library" adds `read`, which chat search and X bookmark sync need, and the owner sees that a leaked token then reads every Item. The page never sends scopes. The Instance picks them from the box ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)). The box stays disabled while the request runs, the help line follows the box, and the token's reveal shows the scopes the Instance stored.
 - Pressing Create token again makes the new token the one whose install report the Instance accepts. The earlier token stays valid until the owner revokes it, and the help line says so.
 - The address help names `THREADSIFT_PUBLIC_ORIGIN` as the way to use another address, because the address shown comes from that setting on both targets and never from the browser's address.
 
 ## Installable app and share arrivals
 
-- The app has no service worker. Chromium 156's installability code has no service-worker requirement, web.dev's Install criteria list none, and a `POST` share target that the server handles needs none. A service worker would only add offline handling, which the app does not offer.
+- The app has no service worker. Chromium 156's installability code has no service-worker requirement, web.dev's Install criteria list none, and a `POST` share target that the Instance handles needs none. A service worker would only add offline handling, which the app does not offer.
 - After a change to the icon source in the design system, run `pnpm run build:icons`. No check compares the committed icons with the source, because the generator needs Chromium, which the CI `check` job does not install.
 - A share arrival's address only selects what to show and never saves, so a forged address writes nothing.

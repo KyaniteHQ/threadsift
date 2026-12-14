@@ -3,7 +3,7 @@ import type { SeedHighlight, SeedItem } from "./seed-types.ts";
 export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   {
     key: "backups",
-    accent: "teal",
+    picture: "restore",
     url: "https://homelab-notes.example/restore-drill",
     page: {
       title: "A backup you have not restored is a hope",
@@ -25,7 +25,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "ups",
-    accent: "moss",
+    picture: "ups",
     url: "https://homelab-notes.example/ups-sizing",
     page: {
       title: "Sizing a UPS for a small rack",
@@ -44,7 +44,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "vacuum",
-    accent: "cobalt",
+    picture: "vacuum",
     url: "https://sqlite-notes.example/vacuum-into",
     page: {
       title: "VACUUM INTO as a backup",
@@ -63,7 +63,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "margins",
-    accent: "iris",
+    picture: "margins",
     url: "https://kerning.example/optical-margins",
     page: {
       title: "Optical margins",
@@ -82,7 +82,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "versions",
-    accent: "rust",
+    picture: "versions",
     url: "https://localfirst.example/show-both-versions",
     page: {
       title: "Show both versions",
@@ -101,7 +101,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "log",
-    accent: "cobalt",
+    picture: "log",
     url: "https://localfirst.example/an-append-only-log",
     page: {
       title: "Why we replaced the sync engine with a log",
@@ -120,7 +120,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "stabilizers",
-    accent: "moss",
+    picture: "keyboard",
     url: "https://keebworkshop.example/stabilizer-tuning",
     page: {
       title: "Tuning a stabilizer in five minutes",

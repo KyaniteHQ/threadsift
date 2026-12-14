@@ -12,7 +12,7 @@ People with a large pile of saved Reddit posts and comments, X posts, GitHub rep
 
 ## Product Purpose
 
-Threadsift is a reading library. A person pastes a link, the app fetches it and keeps only the useful parts, an agent tags and summarizes it, and everything reads, searches and filters on one page. Success is a saved thread that someone actually reads, and a library that gets more useful as it grows.
+Threadsift is a reading library. A person pastes a link, the app fetches it and keeps only the useful parts, an agent tags and summarizes it, and everything reads, searches and filters on one page. Success is a saved thread that someone reads, and a library that gets more useful as it grows.
 
 ## Goal
 
@@ -23,10 +23,10 @@ Threadsift has two aims:
 
 ## Positioning
 
-Two mechanisms carry the claim:
+Threadsift differs from other read-later tools in two ways:
 
 - Sifted threads: an agent keeps a comment only when it adds something, so a saved Reddit or X thread reads as its useful part.
-- A library wiki: the agent keeps Topic pages, Related Items, an Index and a Log, so the library compounds as Items arrive.
+- A library wiki: the agent keeps Topic pages, Related Items, an Index and a Log, so the library gains Topic pages and Related Items as Items arrive.
 
 Karakeep, the closest open-source tool, has no comment-thread model, so it would flatten a saved thread to text ([Decisions and evidence](docs/architecture/decisions-and-evidence.md), Build or adopt).
 
@@ -86,9 +86,9 @@ These rules hold for every text a person reads in the web app, the browser exten
 
 The chosen direction is Quarto, a technical monograph: one grotesque family, a ruled matrix of hairlines, and a green ink. [The design system](DESIGN.md#brand-brief) owns the brand's visual rules.
 
-- **The idea.** Threadsift shows its sifting: every Item says what the Reader shows of what was saved, and the library files itself into an index as it grows.
-- **The signature element.** The kept strip: the monospaced text that opens every List row and Grid card. In the Reader it sits under the title, at the start of the line with the author and the date. It wraps between its parts when the space is narrow. It names where the Item came from and counts its comments in the list row's words. Before a Digest covers the thread it reads like `r/selfhosted · 184 comments · 31 shown`, the comments the Reader shows out of the thread's comments (the number its Source reports, or the number saved when that is larger), and draws no share of Kept comments. Once a Digest covers the thread it reads like `r/selfhosted · 184 comments · 9 kept`. The Comments heading uses the same count. The Comments button and Contents count visible comments, including those shown only because they hold a Highlight. A saved Reddit comment reads like `r/typesetters · Saved comment`. A Link-only Item shows only what the Instance stores for it, its Source and, when stored, its community, and no count. An Item without comments shows a fact the Instance already stores in that place, such as a repository's language or an article's domain. An engagement count never leads it. The covers belong to the signature too: what a Grid card and a List row draw for an Item with no picture to show is in [the design system's Covers](DESIGN.md#covers).
-- **The brand is what never changes,** so a screenshot in any Style, Theme, Accent or Font is still Threadsift. The design system's Brand Brief, What no Style may change, holds the one list.
+- **The idea.** Every Item says what the Reader shows of what was saved. As Items arrive, the agent adds them to Topic pages and updates the Index.
+- **The signature element.** The Kept strip: the monospaced text that opens every List row and Grid card. In the Reader it sits under the title, at the start of the line with the author and the date. It wraps between its parts when the space is narrow. It names where the Item came from and counts its comments in the list row's words. Before a Digest covers the thread it reads like `r/selfhosted · 184 comments · 31 shown`, the comments the Reader shows out of the thread's comments (the number its Source reports, or the number saved when that is larger), and draws no share of Kept comments. Once a Digest covers the thread it reads like `r/selfhosted · 184 comments · 9 kept`. The Comments heading uses the same count. The Comments button and Contents count visible comments, including those shown only because they hold a Highlight. A saved Reddit comment reads like `r/typesetters · Saved comment`. A Link-only Item shows only what the Instance stores for it, its Source and, when stored, its community, and no count. An Item without comments shows a fact the Instance already stores in that place, such as a repository's language or an article's domain. An engagement count never leads it. The covers belong to the signature too: what a Grid card and a List row draw for an Item with no picture to show is in [the design system's Covers](DESIGN.md#covers).
+- **What stays fixed.** A screenshot in any Style, Theme, Accent or Font is still Threadsift. The design system's Brand Brief, What no Style may change, holds the one list.
 - **A Style is a material.** It changes only the token values the design system's Brand Brief lists: never where things are or what a component is made of. Choosing a Style writes its Font and Accent into the settings, and the owner can change either afterwards. No control is disabled.
 - **Three Styles.** Library is the brand's default and is built from Quarto. Beside it sit Broadsheet, a print Style, and Workbench, a technical Style. Broadsheet has sharp corners, hairline rules, no shadows and a serif reading face. Workbench has a mono-forward face for a library of repositories and code. Dark is a Theme, so no Style is the dark one.
 - **The voice.** Plain, exact and quiet, like a catalogue note: a text names a count, a state or the next action in the glossary's words, and never cheers, hurries or claims. Brand Commitments, Interface voice, holds the rules written from this line.

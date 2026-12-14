@@ -28,7 +28,7 @@ A pick shows only on the Item that made it. Showing it in both directions would 
 
 ### When it starts
 
-Related Items have no backfill for stored Digests. A backfill costs one model call for each stored Digest, and that spend needs the owner's approval.
+Related Items have no backfill for stored Digests. A backfill costs one Provider request for each stored Digest, and that spend needs the owner's approval.
 
 Publishing a Digest queues a pick. The pick sees only the Items that have a Digest when it reads its candidates. In a library seeded in one burst, the first Items to publish see fewer candidates, and an Item's set is not complete until its own next pick.
 
@@ -45,14 +45,14 @@ Every Digest that publishes for an Item closes the open pick of that Item that a
 
 The test is the generation of the stored Digest and those fields. A re-Paste of the same text, or a refresh by fetch that finds the same text, carries the stored Digest forward to the new generation when that Digest covered the generation the text was compared at, so the links stay and the Reader keeps its thread and read marks. A Digest the caller sends with it, and a Digest made again for the same version of the text, such as after a Provider change, keep the links while none of those fields differs. When one does, the links go until the next pick writes a reason from the new Digest, and an empty or refused pick leaves them missing. A re-Paste of replaced text whose Digest has not published yet is not carried: the stored Digest covers an older generation, so its Digest removes the links that other Items hold to it, even when it is byte for byte the stored one.
 
-A pick that a Digest creates for a source that lost a link sends the Provider at most one request, retries included. An empty pick, which finds no candidate, sends none. The cap counts the requests the Instance itself sends to a Provider. The job carries a mark that is set when it opens and spent when the request starts, so a retry, a lease that expires and a stale answer never send a second one. A refusal ends the pick after that one attempt, and a stale answer is not asked again, so the source's next Digest queues the next pick. A refusal that the Provider adapter marks `undispatched` (the wait for a CLI slot was cancelled, or the Codex tool-surface check failed or was interrupted before the model command started) restores the mark, and the ordinary retry policy then applies. An HTTP error, a timeout of a request and any other refusal count as sent, so the mark stays spent. Picks that other Digests create keep the retry policy of every other pick.
+A pick that a Digest creates for a source that lost a link sends the Provider at most one request, retries included. An empty pick, which finds no candidate, sends none. The cap counts the requests the Instance itself sends to a Provider. The job carries a mark that is set when it opens and spent when the request starts, so a retry, a lease that expires and a stale answer never send a second one. A refusal ends the pick after that one attempt, and a stale answer is not asked again, so the source's next Digest queues the next pick. A refusal that the Provider adapter marks `undispatched` (the wait for a CLI slot was cancelled, or the check of the tools Codex loads failed or was interrupted before the model command started) restores the mark, and the ordinary retry policy then applies. An HTTP error, a timeout of a request and any other refusal count as sent, so the mark stays spent. Picks that other Digests create keep the retry policy of every other pick.
 
 When the Provider is the Grok Bot, the Instance does not send a model request. It delivers the task to the Bot through the separate task path and waits for the answer, so the cap does not apply there, and the cap says nothing about what the Bot does with the task.
 
 ### Status and cost
 
 - The Reader shows no status for a pick, only the kept set. "Not run", "failed" and "picked none" therefore look the same, and no Try again exists. A later Digest of the Item runs the pick again.
-- An Import of 100 links can add up to 100 pick calls plus retries, and the CLI Providers run 2 tasks at a time.
+- An Import of 100 links can add up to 100 Related Items picks plus retries, and the CLI Providers run 2 tasks at a time.
 
 ### The candidates
 
@@ -111,7 +111,7 @@ A Topic whose uncovered Items have only unparsable Digests is never covered. Its
 - An unparsable Digest never stops a merge, because one running merge blocks every other merge Accept.
 - A Topic unit also sets the `topic` of each moved Item's stored Digest to the survivor's name. A stored Digest must not name a Topic that no longer exists, because the Export and the Vault mirror carry it. The Reader shows the linked Topic's name either way.
 - A Topic unit closes only when no Item and no Log entry names the losing Topic. Digest publication keeps adding Log entries for a Topic, so a Topic with few Items can need more than one unit for its Log entries.
-- One overview run covers at most 40 Items (`ADDED_READ_LIMIT`), so the overview chain after a big merge is long. On 2026-11-12 a merge that moved 600 Items needed 16 jobs and 16 model calls on Claude Code.
+- One overview run covers at most 40 Items (`ADDED_READ_LIMIT`), so the overview chain after a big merge is long. On 2026-11-12 a merge that moved 600 Items needed 16 jobs and 16 Provider requests on Claude Code.
 
 **Who runs the units.** The Accept route and the `merges` sweep stage call one function, because a Topic unit that opens an overview job must wake the runner.
 
@@ -140,7 +140,7 @@ The reason is the agent's own sentence and cites no Item text beyond what the ag
 
 ### The weekly Tag and Topic checks
 
-- **Candidate pairs.** The two pairing rules of `candidatePairs`, a loose key (letters and numbers only, one final `s` dropped, English only) and an initialism, are our choice. Accents stay in the loose key, because `catalogKey` keeps `café` and `cafe` apart on purpose. Both rules only produce pairs for the model to judge: `c`, `c++` and `c#` meet under the loose key and are different things. No embeddings exist, so a semantic duplicate that neither rule pairs is never proposed. A group of Tags, or of Topics, that share one loose key keeps only its `TAGS_PER_LOOSE_KEY` entries with the most Items before pairing, because the pairs of a group grow with the square of its size and the names come from saved content. An entry below the cut meets no pair with its own group until the entries above it merge or lose their Items. It can still be the long form of an initialism pair, because the initialism rule reads every entry and pairs it with the capped group of its initials.
+- **Candidate pairs.** The two pairing rules of `candidatePairs`, a loose key (letters and numbers only, one final `s` dropped, English only) and an initialism, are a design choice. Accents stay in the loose key, because `catalogKey` keeps `café` and `cafe` apart on purpose. Both rules only produce pairs for the model to judge: `c`, `c++` and `c#` meet under the loose key and are different things. No embeddings exist, so a semantic duplicate that neither rule pairs is never proposed. A group of Tags, or of Topics, that share one loose key keeps only its `TAGS_PER_LOOSE_KEY` entries with the most Items before pairing, because the pairs of a group grow with the square of its size and the names come from saved content. An entry below the cut meets no pair with its own group until the entries above it merge or lose their Items. It can still be the long form of an initialism pair, because the initialism rule reads every entry and pairs it with the capped group of its initials.
 - **Paged reads.** The run reads the Tags or Topics that have an Item in pages of 1,000 by id, because D1 caps one result at 50 MB. It reads the rows of its kind from the subject table in one query, because a row is under 100 bytes and at most 20 rows are added a week, so they need about 480 years to reach 50 MB (guess).
 - **Disjoint pairs.** `disjointPairs` takes a pair only when neither Tag is in a pair already taken. The model can then return every pair it judges a match, so a sent pair it does not return is a real no and is stored as `declined`.
 

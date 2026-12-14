@@ -3,7 +3,10 @@ import { unified } from "unified";
 
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
+import { ARTICLE_KIND } from "../../../core/contract/item-contract.ts";
+import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
+import { quoteChainStart } from "../../../core/contract/x-quote-block.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
 
@@ -66,12 +69,17 @@ export function firstHighlightLine(quote: string): string {
   return first;
 }
 
-export function coverExcerpt(source: string | null, article: boolean): string | null {
+export function coverExcerpt(source: string | null, kind: Kind): string | null {
   if (source === null || source === "") return null;
-  const window = sourceWindow(source);
+  const article = kind === ARTICLE_KIND;
+  const own =
+    kind === "x-post"
+      ? source.slice(0, quoteChainStart(source, Array.from(source).length <= COVER_SOURCE_WINDOW))
+      : source;
+  const root = markdown.parse(sourceWindow(own));
   const lines: Array<string> = [];
   let length = 0;
-  for (const block of blocks(markdown.parse(window), article)) {
+  for (const block of blocks(root, article)) {
     lines.push(block);
     length += block.length + 1;
     if (article || length >= COVER_CHARACTERS * 2) break;

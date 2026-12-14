@@ -53,7 +53,7 @@ export const LIST_CARD_COLUMNS = {
   >`case when ${items.source} = 'reddit' and not exists (select 1 ${postPart}) then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(
     (value: string): ListItem["firstKept"] => {
       const comment = FirstKeptSchema.parse(JSON.parse(value));
-      const text = coverExcerpt(comment.text, false);
+      const text = coverExcerpt(comment.text, "reddit-comment");
       return text === null ? null : { author: comment.author, text };
     },
   ),

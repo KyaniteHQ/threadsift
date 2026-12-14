@@ -42,7 +42,7 @@ export const BOT_SETUP_TEXT = {
     "After the bot creates threadsift-webhook, paste its webhook address and sender key from Routines. Threadsift keeps the key sealed on this instance and never shows it again. Saving sends nothing to the bot, and changing the address or key clears any earlier test result.",
   step4Title: "Send a test task",
   step4Body: filled(
-    "Sends one test task through the saved webhook, using one bot run. Threadsift waits up to {seconds} seconds for an answer. A pass confirms the webhook, routine, bot skill and instance address all work. Return to the bot’s chat afterward.",
+    "Uses one bot run. Threadsift waits up to {seconds} seconds for an answer. A pass confirms that the webhook, routine, bot skill and instance address all work. Return to the bot’s chat afterward.",
     WAIT,
   ),
   sendTask: "Send test task",

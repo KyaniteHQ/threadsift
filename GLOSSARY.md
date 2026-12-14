@@ -105,7 +105,7 @@ The list of committed library changes and files the Vault mirror skipped, newest
 _Avoid_: History, activity feed, audit trail
 
 **Log entry**:
-One line of the Log: an `ingest` (an Item's first Digest), a `digest` (a later one), a `topic` (a Topic created), an `overview` (a stored overview revision), a `related` (a stored set of picks), a `merge` (a Tag merged into another), a `merge-topic` (a Topic merged into another) a `vault-file-skipped` (a file above GitHub's size limit), or a `vault-file-conflict` (an unowned file at a Folder mode path). It keeps the title and names as they were when the change committed.
+One line of the Log: an `ingest` (an Item's first Digest), a `digest` (a later one), a `topic` (a Topic created), an `overview` (a stored overview revision), a `related` (a stored set of picks), a `merge` (a Tag merged into another), a `merge-topic` (a Topic merged into another), a `vault-file-skipped` (a file above GitHub's size limit), or a `vault-file-conflict` (an unowned file at a Folder mode path). It keeps the title and names as they were when the change committed.
 _Avoid_: Event, Audit record
 
 **Proposal**:
@@ -139,7 +139,7 @@ One line in a comment tree that stands in for comments not shown: a dropped pare
 _Avoid_: Placeholder, removed comment
 
 **Reader**:
-The view that shows one Item in full: header, Summary, Key points, post text, Related Items, the comments (Kept comments, and any comment that holds an attached Highlight, once a Digest covers the thread, otherwise every comment that passes the first step of the comment filter), the link a Reddit link post points at, the owner's Highlights and Note and, when it is wide enough, Contents.
+The view that shows one Item in full. It holds the header, Summary, Key points, post text, Related Items and comments. Once a Digest covers the thread, the comments are the Kept comments and any comment that holds an attached Highlight. Until then they are every comment that passes the first step of the comment filter. It also holds the link a Reddit link post points at and the owner's Highlights and Note. When it is wide enough, it holds Contents too.
 _Avoid_: Detail view, article view
 
 **Contents**:
@@ -159,7 +159,7 @@ The posts an X post's author wrote as a chain of replies to their own post. The 
 _Avoid_: Thread (alone, it also means the replies), self-replies, author chain
 
 **Quote chain**:
-The posts an X post quotes: the post it quotes, the post that one quotes, and so on, 5 at most. The Reader shows each as part of the post text under the post that quotes it, with its author, time and link, once it is checked against X (a Paste's own text is not checked); a quoted post that fails the check, with the ones after it, and a quoted post that X shows but the read did not return, are replaced by a line that says quoted posts were not saved.
+The posts an X post quotes: the post it quotes, the post that one quotes, and so on, 5 at most. The Reader shows each as part of the post text under the post that quotes it, with its author, time and link. It shows a quoted post once it is checked against X (a Paste's own text is not checked). A line that says quoted posts were not saved replaces a quoted post that fails the check, with the ones after it, and a quoted post that X shows but the read did not return.
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Today page**:

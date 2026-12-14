@@ -16,7 +16,7 @@ Not verified:
 
 ## Vault mirror
 
-Publishing each Item note to GitHub lists the whole Items folder. If the listing exceeds the 8 MiB response cap in `vaultRequest`, the writer stops at the queued Item before it reaches Topic pages, the Index or the Log. No note publishes while that Item waits. A modelled listing of about 195 bytes per Item reached the cap near 43,000 Items. The size of GitHub’s real listing is unmeasured. See [Vault mirror](vault-mirror.md).
+Publishing each Item note to GitHub lists the whole Items folder. If the listing exceeds the 8 MiB response cap in `vaultRequest`, the writer stops at the queued Item before it reaches Topic pages, the Index or the Log. No note publishes while that Item waits. A modelled listing of about 195 bytes per Item reached the cap near 43,000 Items. The size of GitHub's real listing is unmeasured. See [Vault mirror](vault-mirror.md).
 
 Not verified on either install target: a real GitHub `Retry-After` answer followed by a wait and a completed drain. Imports of 600 Items and two probes of 450 impossible-head mutations drew no rate refusal, and sending more load to force one is not an option. The proof needs a naturally returned `Retry-After`, a queued note kept through that deadline, an early tick that makes no GitHub attempt and a later tick that publishes the note, on each target ([Vault mirror](vault-mirror.md)).
 
@@ -329,7 +329,7 @@ A Restore whose tables phase ran on an earlier version already replaced the Redd
 
 ## Threadsift bot, Share target and bot script
 
-- Not run by the gate: the `failed` answer when `mark` cannot read random bytes. No core test exercises it. On 2026-11-21, a local run of `unshare -rm sh -c 'mount --bind /dev/null /dev/urandom && bash bot/scripts/threadsift.sh mark'` printed `failed` and `no random bytes` and exited with status 2. The `check` job leaves the setup action’s `unprivileged-userns` input at its default of `false`.
+- Not run by the gate: the `failed` answer when `mark` cannot read random bytes. No core test exercises it. On 2026-11-21, a local run of `unshare -rm sh -c 'mount --bind /dev/null /dev/urandom && bash bot/scripts/threadsift.sh mark'` printed `failed` and `no random bytes` and exited with status 2. The `check` job leaves the setup action's `unprivileged-userns` input at its default of `false`.
 - Not run by the gate: the bot script's update path (`update`, the install, a refusal, `notice`, `skill-staged` and `skill-saved`). The install fetches from raw.githubusercontent.com, which a core test may not reach, and a listener that stands in for it is a fake. On 2026-11-29, a local run used a copy of the script with `RAW` set to a loopback listener and `--proto =https` removed ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)). It showed each answer:
   - `staged <tag>` from `skill-staged` and `ok` from `skill-saved`, after `bookmarks-cursor` installed a newer expected release.
   - `refused <tag>` from `update auto` for a release whose `SKILL.md` or routine file did not match its hash line, then `refused <tag>` once from `notice` and `none` after it, also after a second refusal of that tag.

@@ -129,7 +129,7 @@ curl -sS -H @cf.headers "$URL" | jq --arg email "$EMAIL" '.result | .include = (
 
 Run step 10. The step is done when the diff shows only the removed entry and `updated_at`.
 
-Another Include rule of the policy, such as an email domain or a group, can still let the person in. A person who has already signed in keeps access until the session ends. To end it at once, revoke that person's session under **Team & Resources** > **Users** in Zero Trust. **Revoke existing tokens** on the application ends every session, yours included ([Session management](https://developers.cloudflare.com/cloudflare-one/identity/users/session-management/)).
+Another Include rule of the policy, such as an email domain or a group, can still let the person in. A person who has already signed in keeps access until the session ends. To end it at once, revoke that person's session under **Team & Resources**, then **Users** in Zero Trust. **Revoke existing tokens** on the application ends every session, yours included ([Session management](https://developers.cloudflare.com/cloudflare-one/identity/users/session-management/)).
 
 ### Undo a change
 
@@ -155,7 +155,7 @@ Open **Settings**, then the **Obsidian** section. Choose **Folder** and enter `/
 
 ## Deploy with the Cloudflare button
 
-Follow the [README's Cloudflare steps](../../README.md#deploy-on-cloudflare), then [set up updates](#update-a-cloudflare-copy).
+Follow the [README's Cloudflare steps](../../README.md#deploy-on-cloudflare), then [set up updates](#update-an-instance-on-cloudflare).
 
 ### Fix an expired GitHub authorization
 
@@ -201,12 +201,12 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
 
 6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file, save the owner key and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
 
-## Update a Cloudflare copy
+## Update an Instance on Cloudflare
 
-1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, and that build fails: Cloudflare requires a `previews` block for a preview, and the copy has none. A preview of this Worker also cannot run its Queue consumer or its cron schedule ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).
+1. Turn off preview builds in Cloudflare. With them on, each update pull request runs `npx wrangler preview`, and that build fails: Cloudflare requires a `previews` block for a preview, and the GitHub copy has none. A preview of this Instance also cannot run its Queue consumer or its cron schedule ([Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)).
 
-   Open your Worker's **Settings**, then **Build**, then **Branch control**. Turn off **Builds for non-production branches** (also labeled **Enable Preview Builds**). Confirm that the production branch matches your copy's default branch, which can be `master` ([Cloudflare branch build settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)).
+   Open your Instance's **Settings** in Cloudflare, then **Build**, then **Branch control**. Turn off **Builds for non-production branches** (also labeled **Enable Preview Builds**). Confirm that the production branch matches your GitHub copy's default branch, which can be `master` ([Cloudflare branch build settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)).
 2. Enable Actions and Issues in your GitHub copy. Create a fine-grained personal access token scoped to that repository. Give it read and write access to **Contents**, **Pull requests**, and **Workflows**, and read access to **Metadata**. Save it as a repository Actions secret named `UPDATE_TOKEN`. See how to [create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) and [add a repository Actions secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository).
-3. If the copy has no update workflow, copy [the update workflow from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml). Commit the file at the same path, `.github/workflows/update-from-upstream.yml`, on your copy's default branch. The button's copy can have no workflow files.
+3. If your GitHub copy has no update workflow, copy [the update workflow from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml). Commit the file at the same path, `.github/workflows/update-from-upstream.yml`, on your GitHub copy's default branch. The GitHub copy that the button makes can have no workflow files.
 
 The **Update from upstream** workflow runs weekly. To check sooner, select it in Actions and choose **Run workflow**. In a public repository, GitHub disables scheduled runs after 60 days without repository activity, and **Enable workflow** resumes them. Before you merge an update, review any local edits it would remove and provision any new bindings the pull request lists. An update that replaces the migrations, such as the one that adds `migrations/0000_baseline.sql`, needs your database moved first by the steps of [Moving a database onto the baseline](../architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline); without them its deploy fails. Workers Builds deploys the merge.

@@ -17,7 +17,7 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
 | Custom | The Model, the Effort, or both. | Model, Effort |
 
 - Codex offers the visible models of its bundled catalog. Run `podman exec <container> codex debug models --bundled` to see them, with `supported_reasoning_levels` and `default_reasoning_level`.
-- Claude Code has no command that lists models, so Threadsift offers the aliases of [Claude Code's model configuration](https://code.claude.com/docs/en/model-config). That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`. Claude Code runs a level a model does not support as the highest level it supports at or below it.
+- Claude Code has no command that lists models, so Threadsift offers the aliases of [Claude Code's model configuration](https://code.claude.com/docs/en/model-config). That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`. When a model does not support a level, Claude Code runs the highest level that model supports below it.
 
 ### Effort for an API Provider
 
@@ -99,7 +99,7 @@ Run no `codex` command in that home before step 2. A command that loads Codex's 
 
 ## Connect Grok Bot
 
-Threadsift hands X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
+Threadsift sends X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
 
 The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
 

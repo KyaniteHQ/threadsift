@@ -1,7 +1,7 @@
 import { prefixWithin, utf8Length } from "../../../core/contract/encoding.ts";
 import { INLINE_TEXT_BYTES, X_QUOTES_MAX } from "../../../core/contract/limits.ts";
-import { xStamp } from "../../../core/contract/reader-text.ts";
 import { isImageLine, withImages } from "../../../core/contract/x-images.ts";
+import { QUOTES_NOT_SAVED_NOTE, quoteHeader } from "../../../core/contract/x-quote-block.ts";
 import {
   judgementOn,
   photosRejectedOn,
@@ -14,8 +14,6 @@ import { joinedAuthorThread, partText } from "./x-author-thread.ts";
 import type { JoinedAuthorThread } from "./x-author-thread.ts";
 import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
-
-const NOT_SAVED_NOTE = "Quoted posts were not saved.";
 
 const CUT_NOTE = "The end of the post, author follow-up posts and quoted posts were not saved.";
 
@@ -59,18 +57,12 @@ function quotedLine(depth: number, line: string): string {
   return line === "" ? prefixOf(depth).trimEnd() : `${prefixOf(depth)}${line}`;
 }
 
-const LONGEST_NOTE = `${quotedLine(X_QUOTES_MAX, "")}\n${quotedLine(X_QUOTES_MAX, NOT_SAVED_NOTE)}`;
-
-function headerOf({ id, author, postedAt }: Readonly<XQuoted>): string {
-  const stamp = xStamp(postedAt);
-  const time = stamp ? ` · ${stamp.label}` : "";
-  return `[@${author.replaceAll("_", String.raw`\_`)}${time}](https://x.com/${author}/status/${id})`;
-}
+const LONGEST_NOTE = `${quotedLine(X_QUOTES_MAX, "")}\n${quotedLine(X_QUOTES_MAX, QUOTES_NOT_SAVED_NOTE)}`;
 
 function linesOf(quote: Readonly<XQuoted>, depth: number): Array<string> {
   const text = withImages(closedBlocks(quote.text.trimEnd()), quote.images);
 
-  return [headerOf(quote), ...(text === "" ? [] : ["", ...text.split(LINE_BREAK)])].map((line) =>
+  return [quoteHeader(quote), ...(text === "" ? [] : ["", ...text.split(LINE_BREAK)])].map((line) =>
     quotedLine(depth, line),
   );
 }
@@ -84,7 +76,7 @@ function blockOf(chain: ReadonlyArray<Readonly<XQuoted>>, notSaved: boolean): st
   const note = notSaved
     ? [
         ...(chain.length === 0 ? [] : [quotedLine(chain.length - 1, "")]),
-        quotedLine(chain.length, NOT_SAVED_NOTE),
+        quotedLine(chain.length, QUOTES_NOT_SAVED_NOTE),
       ]
     : [];
 
