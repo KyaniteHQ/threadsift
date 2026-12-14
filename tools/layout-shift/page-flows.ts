@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
+import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
@@ -150,26 +151,31 @@ export const settingsActions: Steps = (page, tools) => {
 };
 
 export const botSetupActions: Steps = async (page, tools) => {
-  const main = page.getByRole("main");
+  const templateStep = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: BOT_SETUP_TEXT.templateLabel });
 
   await page.context().grantPermissions(["clipboard-write"]);
   await inTurn(page, tools, [
     [
-      "Copy a command",
+      "Copy the template address",
       async () => {
-        await button(main, SETTINGS.copy).first().click();
-        await button(main, SETTINGS.copied).waitFor();
+        await button(templateStep, SETTINGS.copy).click();
+        await button(templateStep, SETTINGS.copied).waitFor();
       },
     ],
   ]);
 };
 
-export const todayActions: Steps = (page, tools) =>
-  inTurn(page, tools, [
+export const todayActions: Steps = (page, tools) => {
+  const title = page.getByRole("main").locator("a.rl-open").first();
+
+  return inTurn(page, tools, [
     [
       "open an Item from the Today page",
       async () => {
-        await page.locator("main article a").first().click();
+        await title.click();
         await page.locator(".reader").first().waitFor();
       },
     ],
@@ -177,10 +183,12 @@ export const todayActions: Steps = (page, tools) =>
       "go back to the Today page",
       async () => {
         await page.goBack();
-        await page.locator(".rl-row").first().waitFor();
+        await page.waitForURL("/today");
+        await title.waitFor();
       },
     ],
   ]);
+};
 
 export const highlightsActions: Steps = (page, tools) => {
   const search = page.getByRole("searchbox", { name: "Search highlights and notes" });
