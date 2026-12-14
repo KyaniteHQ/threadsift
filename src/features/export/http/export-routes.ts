@@ -140,7 +140,9 @@ export function registerExportRoutes(app: OpenAPIHono, ports: Ports): void {
 
     if (ready === null) return notFound(c);
 
-    return c.body(zipStream(ports.files, ready.keys), 200, {
+    const zip = ports.sizedBody(zipStream(ports.files, ready.keys), ready.size);
+
+    return c.body(zip, 200, {
       "content-type": "application/zip",
       "content-length": String(ready.size),
       "content-disposition": `attachment; filename="${ready.filename}"`,

@@ -38,16 +38,24 @@ export function BackupState({
   );
 }
 
-export function BackupFailure({ text }: Readonly<{ text: string | null }>) {
+function BackupLine({ text, failed }: Readonly<{ text: string | null; failed: boolean }>) {
   return (
-    <SequencedAnnouncement text={text ?? ""} phase="failure" failed>
+    <SequencedAnnouncement text={text ?? ""} phase={failed ? "failure" : "note"} failed={failed}>
       {(announced) =>
         text === null ? null : (
-          <p className="fld-err" aria-hidden={announced || undefined}>
+          <p className={failed ? "fld-err" : "ai-meta"} aria-hidden={announced || undefined}>
             {text}
           </p>
         )
       }
     </SequencedAnnouncement>
   );
+}
+
+export function BackupFailure({ text }: Readonly<{ text: string | null }>) {
+  return <BackupLine text={text} failed />;
+}
+
+export function BackupNote({ text }: Readonly<{ text: string | null }>) {
+  return <BackupLine text={text} failed={false} />;
 }

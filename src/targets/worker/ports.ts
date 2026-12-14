@@ -13,6 +13,9 @@ import type { FilesBucket } from "./file-store.ts";
 import { workerNetwork } from "./network.ts";
 import { workerPageReader } from "./page-reader.ts";
 
+// The runtime ignores a Content-Length that code sets, except the one of a FixedLengthStream body: https://developers.cloudflare.com/workers/runtime-apis/response/#set-the-content-length-header
+declare const FixedLengthStream: new (length: number) => TransformStream<Uint8Array, Uint8Array>;
+
 const MAX_QUEUE_DELAY_SECONDS = 86_400;
 
 // sendBatch takes at most 100 messages per call: https://developers.cloudflare.com/queues/platform/limits/
@@ -50,6 +53,7 @@ export function workerAdapters(env: Env): TargetAdapters {
     installTarget: "cloudflare",
     db: databaseOf(env.DB),
     files: r2FileStore(env.FILES),
+    sizedBody: (body, size) => body.pipeThrough(new FixedLengthStream(size)),
     network: workerNetwork,
     vaultFolder: null,
     pages: workerPageReader,

@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { z } from "zod";
 
 import { LAYOUT } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
@@ -18,6 +19,31 @@ export function shownText(
 
 export async function pastAnnouncements(page: Page): Promise<void> {
   await page.clock.runFor(2 * ANNOUNCE_SETTLE_MS);
+}
+
+export const LIVE_REGION = "output, [aria-live]";
+
+export async function watchSpoken(scope: Locator): Promise<void> {
+  await scope.evaluate((region, live) => {
+    const spoken: Array<string> = [];
+    const spokenIn = (node: Node): ReadonlyArray<string> => {
+      const element = node instanceof Element ? node : node.parentElement;
+      if (element === null) return [];
+      const regions = element.closest(live) ? [node] : [...element.querySelectorAll(live)];
+      return regions.map((spot) => spot.textContent ?? "").filter((text) => text !== "");
+    };
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const changed = record.type === "characterData" ? [record.target] : record.addedNodes;
+        for (const node of changed) spoken.push(...spokenIn(node));
+        region.dataset["spoken"] = JSON.stringify(spoken);
+      }
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  }, LIVE_REGION);
+}
+
+export async function spokenSoFar(scope: Locator): Promise<ReadonlyArray<string>> {
+  return z.array(z.string()).parse(JSON.parse((await scope.getAttribute("data-spoken")) ?? "[]"));
 }
 
 export const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
