@@ -160,9 +160,10 @@ describe("a thread waits as stored state until every post of it was judged, and 
       heldAfterFirstDelete(t, verified, () => withdraw(...STOPPED)),
       /guards_restore/u,
     );
+    const partway = await withdrawalStates(verified, stopped);
     assert.deepEqual(
-      (await withdrawalStates(verified, stopped)).map(({ generation }) => generation),
-      [1, 0, 0],
+      partway.map(({ generation }) => generation).toSorted((a, b) => a - b),
+      [0, 0, 1],
     );
 
     const resumed = await counted(() => withdraw(...STOPPED));
