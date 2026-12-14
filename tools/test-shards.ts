@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, globSync, statfsSync } from "node:fs";
 import {
   mkdir,
@@ -27,7 +28,11 @@ const SummarySchema = z.object({
 });
 type Summary = z.infer<typeof SummarySchema>;
 
-const testFiles = globSync("test/**/*.test.{js,cjs,mjs,ts,cts,mts}").toSorted();
+const NODE_DEFAULT_TEST_FILES =
+  "test/**/{test,test/**/*,test-*,*[._-]test}.{js,mjs,cjs,ts,mts,cts}";
+const testFiles = globSync(NODE_DEFAULT_TEST_FILES, {
+  exclude: (name) => name === "node_modules",
+}).toSorted();
 const fileCount = testFiles.length;
 const shardCount = z
   .string()
@@ -35,6 +40,12 @@ const shardCount = z
   .transform(Number)
   .pipe(z.int().max(fileCount));
 const args = z.tuple([shardCount.optional()]).safeParse(process.argv.slice(2));
+if (/--test[-_]global[-_]setup/u.test(process.env["NODE_OPTIONS"] ?? "")) {
+  process.stderr.write(
+    "pnpm test runs no global setup. Remove --test-global-setup from NODE_OPTIONS.\n",
+  );
+  process.exit(2);
+}
 if (fileCount === 0) {
   process.stderr.write("No test files found.\n");
   process.exit(1);
@@ -232,7 +243,11 @@ if (process.env["THREADSIFT_WEIGH_TESTS"] !== undefined && process.exitCode === 
     .flatMap(({ summary }) => Object.entries(summary?.seconds ?? {}))
     .toSorted(([left], [right]) => left.localeCompare(right, "en"))
     .map(([file, seconds]) => [file, Math.max(1, Math.round(seconds * 10)) / 10]);
-  const draft = new URL("./test-weights.json.tmp", import.meta.url);
-  await writeFile(draft, `${JSON.stringify(Object.fromEntries(weights), null, 2)}\n`);
-  await rename(draft, WEIGHTS_FILE);
+  const draft = new URL(`./test-weights.${randomUUID()}.tmp`, import.meta.url);
+  try {
+    await writeFile(draft, `${JSON.stringify(Object.fromEntries(weights), null, 2)}\n`);
+    await rename(draft, WEIGHTS_FILE);
+  } finally {
+    await rm(draft, { force: true }).catch(() => {});
+  }
 }
