@@ -20,6 +20,7 @@ const SummarySchema = z.object({
     todo: z.number(),
   }),
   failures: z.string(),
+  seconds: z.record(z.string(), z.number()),
 });
 
 const PASSING = `import { it } from "node:test";
@@ -122,5 +123,10 @@ describe("the shard reporter writes one summary of a shard, with each failed tes
     assert.equal(summary.counts.passed, 2);
     assert.match(summary.failures, /failing\.test\.mjs:4 fails with a message\nError: boom/u);
     assert.match(summary.failures, /also-failing\.test\.mjs:3 also fails\nError: second boom/u);
+    assert.deepEqual(Object.keys(summary.seconds).toSorted(), [
+      "also-failing.test.mjs",
+      "failing.test.mjs",
+      "passing.test.mjs",
+    ]);
   });
 });

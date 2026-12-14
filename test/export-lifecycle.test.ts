@@ -44,8 +44,6 @@ import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
 
 const CLONES = 2047;
 
-const RESTORE_DEADLINE_MS = 600_000;
-
 const CLONED_EXPORT_DEADLINE_MS = 180_000;
 
 const TASK_PAGE = /\/again\/(tasks\.\d+\.json)$/u;
@@ -57,7 +55,7 @@ async function restoredInto(zip: Uint8Array) {
     await into.setUp();
     await startedRestore(into, zip);
 
-    return await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS);
+    return await settledRestore(into, ["done", "failed"]);
   } finally {
     await into.close();
   }

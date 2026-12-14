@@ -1,8 +1,10 @@
+import { relative } from "node:path";
 import type { TestEvent } from "node:test/reporters";
 import { inspect } from "node:util";
 
 export default async function* report(events: AsyncIterable<TestEvent>) {
   const failures: Array<string> = [];
+  const seconds: Record<string, number> = {};
 
   for await (const event of events) {
     if (event.type === "test:fail" && event.data.todo === undefined) {
@@ -11,8 +13,16 @@ export default async function* report(events: AsyncIterable<TestEvent>) {
         `${file ?? ""}:${String(line)} ${name}\n${inspect(details.error.cause ?? details.error)}`,
       );
     }
+    if (
+      (event.type === "test:pass" || event.type === "test:fail") &&
+      event.data.nesting === 0 &&
+      event.data.file !== undefined
+    ) {
+      const file = relative(process.cwd(), event.data.file);
+      seconds[file] = (seconds[file] ?? 0) + event.data.details.duration_ms / 1000;
+    }
     if (event.type === "test:summary" && event.data.file === undefined) {
-      yield JSON.stringify({ ...event.data, failures: failures.join("\n") });
+      yield JSON.stringify({ ...event.data, failures: failures.join("\n"), seconds });
     }
   }
 }

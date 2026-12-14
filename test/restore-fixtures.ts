@@ -22,6 +22,8 @@ import { zipOfFiles } from "./zip-fixtures.ts";
 
 export { folderMirror } from "./library-fixtures.ts";
 
+export const RESTORE_DEADLINE_MS = 600_000;
+
 const ProgressSchema = z.object({
   state: z.string(),
   phase: z.string(),
@@ -141,13 +143,12 @@ const isSettled =
 export function settledRestore<State extends Settled>(
   instance: Instance,
   states: ReadonlyArray<State>,
-  deadlineMs?: number,
 ) {
   return until(
     `the Restore is ${states.join(" or ")}`,
     () => restoreStatus(instance),
     isSettled(states),
-    deadlineMs,
+    RESTORE_DEADLINE_MS,
   );
 }
 
@@ -156,6 +157,7 @@ export function pastCheck(instance: Instance) {
     "the Restore leaves its check",
     () => restoreStatus(instance),
     (status) => status.state !== "running" || status.phase !== "check",
+    RESTORE_DEADLINE_MS,
   );
 }
 
@@ -166,6 +168,7 @@ export const failedAfterRetries = (instance: Instance) =>
     "the Restore is failed",
     () => restoreStatus(instance),
     isSettled(["failed"]),
+    RESTORE_DEADLINE_MS,
   );
 
 export async function restoredDone(instance: Instance) {
