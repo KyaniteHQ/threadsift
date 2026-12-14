@@ -26,7 +26,6 @@ import { Instance } from "./instance.ts";
 import { assertChangedAfterEmptyListing, loggedRefusals, refusedOnMisses } from "./job-fixtures.ts";
 import { refusedOnFileKey, refusedOnSharedTask, refusedOnTaskId } from "./replaced-refusal-zips.ts";
 import {
-  changedAfterOf,
   publishedSoFar,
   refusedOnGuard,
   replacedOf,
@@ -200,7 +199,7 @@ const FileKeySchema = z.looseObject({ file_key: z.unknown() });
 
 export async function assertKeptReplacement(
   instance: Instance,
-  { id, entries }: Readonly<ChangedExport>,
+  { entries, status: ready }: Readonly<ChangedExport>,
   { itemId, otherId, fresh }: Readonly<{ itemId: number; otherId: number; fresh: StagedImages }>,
 ): Promise<void> {
   const task = taskOf(entries, itemId);
@@ -219,7 +218,7 @@ export async function assertKeptReplacement(
     againLines(entries, "media").map((line) => FileKeySchema.parse(JSON.parse(line)).file_key),
     keys,
   );
-  assert.equal(changedAfterOf(instance, id), 2);
+  assert.equal(ready.state === "ready" && ready.changedAfter, 2);
   await assertChangedAfterEmptyListing(instance, otherId);
   await restoredCopy(entries, async (into, status) => {
     assert.equal(status.state, "done", JSON.stringify(status));

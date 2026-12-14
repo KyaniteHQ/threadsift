@@ -101,6 +101,7 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     assertSameBytes(Buffer.concat(stored), zip, "the stored pieces in download order");
     assert.equal(status.state, "ready");
     assert.equal(status.zipBytes, zip.length);
+    assert.equal(status.changedAfter, 0);
 
     const answer = await instance.request(`/api/export/${String(exportId)}/download`);
 

@@ -4,18 +4,22 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 
-import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
+import { EXPORT_SLICE_ITEMS, ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
-import { EXPORT_TEXT } from "../web/src/export-text.ts";
-import { savedItem } from "./saved-item.ts";
+import { EXPORT_TEXT, changedItemsLabel, oversizeLabel } from "../web/src/export-text.ts";
+import { runOnDatabase, savedItem } from "./saved-item.ts";
 import { expectFitsPhone, openInstanceSettings, shownText } from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
 const EXPORT_WAIT_MS = 90_000;
+
+const CHANGED_AFTER = 2;
+
+const OVERSIZED_ENTRIES = 10_000_000;
 
 const ManifestSchema = z.object({
   format: z.number().int(),
@@ -103,6 +107,40 @@ function expectManifestNamesItems(
   expect(ids.toSorted((a, b) => a - b)).toEqual(itemIds);
 }
 
+async function readyStatus(page: Page) {
+  const read = await page.request.get("/api/export");
+  const status = ExportStatusSchema.parse(await read.json());
+
+  if (status.state !== "ready") throw new Error(`The export is ${status.state}, not ready`);
+
+  return status;
+}
+
+async function expectWarnings(page: Page): Promise<void> {
+  const { id, zipBytes } = await readyStatus(page);
+
+  await runOnDatabase(
+    `update exports set entries = ${String(OVERSIZED_ENTRIES)}, tally = json_set(tally, '$.replaced.changedAfter', ${String(CHANGED_AFTER)}) where id = ${String(id)}`,
+  );
+  await page.reload();
+
+  expect(await readyStatus(page)).toMatchObject({
+    entries: OVERSIZED_ENTRIES,
+    changedAfter: CHANGED_AFTER,
+  });
+  const warnings = [changedItemsLabel(CHANGED_AFTER), oversizeLabel(OVERSIZED_ENTRIES, zipBytes)];
+
+  expect(warnings).not.toContain(null);
+  await Promise.all(
+    warnings.map((warning) =>
+      expect(section(page).getByText(warning ?? "", { exact: true })).toBeVisible(),
+    ),
+  );
+  await expect(
+    section(page).getByRole("link", { name: EXPORT_TEXT.download, exact: true }),
+  ).toBeVisible();
+}
+
 export async function backupFlow(page: Page): Promise<void> {
   await fillPastPageSize(page);
   const itemIds = await savedItemIds(page);
@@ -127,6 +165,7 @@ export async function backupFlow(page: Page): Promise<void> {
 
   expectManifestNamesItems(await downloadedZip(page), itemIds);
 
+  await expectWarnings(page);
   await expectFitsPhone(page);
 
   await sectionButton(page, EXPORT_TEXT.remove).click();

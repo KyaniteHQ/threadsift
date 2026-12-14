@@ -154,6 +154,7 @@ const ReadyExportSchema = z.object({
   pendingDigests: z.boolean(),
   pendingPages: z.boolean(),
   zipBytes: WholeCount,
+  changedAfter: WholeCount.nullable(),
 });
 
 const FailedExportSchema = z.object({

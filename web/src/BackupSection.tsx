@@ -3,8 +3,10 @@ import { BackupFailure, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import {
   EXPORT_TEXT,
+  changedItemsLabel,
   failureLabel,
   openItemsLabel,
+  oversizeLabel,
   progressLabel,
   readyDetailLabel,
 } from "./export-text.ts";
@@ -41,18 +43,20 @@ function detailOf(view: ExportStatus): string | null {
   }
 }
 
-function openOf(view: ExportStatus): string | null {
+function notesOf(view: ExportStatus): ReadonlyArray<string | null> {
   switch (view.state) {
     case "none":
     case "failed":
-      return null;
+      return [];
     case "running":
-      return openItemsLabel(view.openItems, true);
+      return [openItemsLabel(view.openItems, true)];
     case "ready":
-      return (
+      return [
         openItemsLabel(view.openItems, view.recordsOpenWork) ??
-        (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
-      );
+          (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null),
+        changedItemsLabel(view.changedAfter),
+        oversizeLabel(view.entries, view.zipBytes),
+      ];
     default:
       return view satisfies never;
   }
@@ -60,7 +64,6 @@ function openOf(view: ExportStatus): string | null {
 
 function State({ view }: Readonly<{ view: ExportStatus }>) {
   const detail = detailOf(view);
-  const open = openOf(view);
 
   return (
     <>
@@ -70,7 +73,13 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
         text={STATUS_TEXT[view.state]}
       />
       {detail === null ? null : <p className="ai-meta">{detail}</p>}
-      {open === null ? null : <p className="ai-meta">{open}</p>}
+      {notesOf(view).map((note) =>
+        note === null ? null : (
+          <p key={note} className="ai-meta">
+            {note}
+          </p>
+        ),
+      )}
       <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>
   );

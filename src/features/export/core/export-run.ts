@@ -65,6 +65,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     recordsOpenWork,
     ...pendingOf(tally),
     zipBytes: zipSize(run),
+    changedAfter: replaced.changedAfter,
   };
 }
 

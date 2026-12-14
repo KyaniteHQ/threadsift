@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { INSTALL_TARGETS } from "./access-contract.ts";
+import type { InstallTarget } from "./access-contract.ts";
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
 import { START_CHECK } from "./restore-check-contract.ts";
@@ -97,8 +99,17 @@ export const RESTORE_ID_LIMIT = 2 ** 48;
 
 export const RESTORE_SEQUENCE_WRITE_LIMIT = RESTORE_ID_LIMIT / 2;
 
-export function restoreDirectoryLimits(target: keyof typeof RESTORE_DIRECTORY_ENTRIES) {
+export function restoreDirectoryLimits(target: InstallTarget) {
   return { bytes: RESTORE_DIRECTORY_BYTES, entries: RESTORE_DIRECTORY_ENTRIES[target] } as const;
+}
+
+export function restoringTargets({
+  bytes,
+  entries,
+}: Readonly<{ bytes: number; entries: number }>): ReadonlyArray<InstallTarget> {
+  return INSTALL_TARGETS.filter(
+    (target) => bytes <= RESTORE_MAX_BYTES && entries <= RESTORE_DIRECTORY_ENTRIES[target],
+  );
 }
 
 export const RESTORE_REFUSALS = [
