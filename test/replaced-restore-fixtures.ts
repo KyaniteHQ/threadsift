@@ -35,15 +35,6 @@ export const publishedSoFar = (instance: Instance): number =>
     "select json_extract(tally, '$.replaced.published') as published from exports order by id desc limit 1",
   )[0]?.published ?? 0;
 
-const ChangedAfterSchema = z.object({ changedAfter: z.number().nullable() });
-
-export const changedAfterOf = (instance: Instance, id: number): number | null =>
-  instance.database.rows(
-    ChangedAfterSchema,
-    "select json_extract(tally, '$.replaced.changedAfter') as changedAfter from exports where id = ?",
-    id,
-  )[0]?.changedAfter ?? null;
-
 export function replacedOf(entries: Entries, itemId: number) {
   return {
     entry: replacedPages(entries).index.find(([id]) => id === itemId),

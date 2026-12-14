@@ -1,7 +1,15 @@
+import { INSTALL_TARGETS } from "../../src/core/contract/access-contract.ts";
 import { EXPORT_KEEP_MS } from "../../src/core/contract/export-contract.ts";
 import type { ShownExportFailure } from "../../src/core/contract/export-contract.ts";
+import { groupedNumber } from "../../src/core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../src/core/contract/job-contract.ts";
+import {
+  RESTORE_MAX_BYTES,
+  restoreDirectoryLimits,
+  restoringTargets,
+} from "../../src/core/contract/restore-contract.ts";
 import { HOUR_MS } from "../../src/core/contract/time-units.ts";
+import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const EXPORT_TEXT = {
@@ -45,6 +53,24 @@ const OPEN_UNNAMED_ONE =
 
 const OPEN_UNNAMED_MANY =
   "{count} items had unfinished work when they were exported. This zip doesn’t say which items.";
+
+const CHANGED_ONE =
+  "This zip may be missing a late change to 1 item. To export its latest version, delete this export and start a new one.";
+
+const CHANGED_MANY =
+  "This zip may be missing late changes to {count} items. To export their latest versions, delete this export and start a new one.";
+
+const RESTORE_LIMITS =
+  "A restore takes a zip of up to {bytes}, with up to {container} files in a container or {cloudflare} on Cloudflare.";
+
+const OVER_BYTES =
+  "This zip is larger than the {bytes} a restore takes, so no instance can restore it. A restore also takes up to {container} files in a container or {cloudflare} on Cloudflare.";
+
+const CONTAINER_ONLY = "Only an instance in a container can restore this zip.";
+
+const NO_RESTORE = "No instance can restore this zip.";
+
+const WORKER_DOWNLOAD = "On Cloudflare, downloading a zip this large hasn’t been tested.";
 
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
@@ -99,6 +125,31 @@ export function openItemsLabel(count: number, named: boolean): string | null {
   return named
     ? plural(count, OPEN_ONE, OPEN_MANY)
     : plural(count, OPEN_UNNAMED_ONE, OPEN_UNNAMED_MANY);
+}
+
+export function changedItemsLabel(count: number | null): string | null {
+  return count === null || count === 0 ? null : plural(count, CHANGED_ONE, CHANGED_MANY);
+}
+
+export function oversizeLabel(entries: number, zipBytes: number): string | null {
+  const targets = restoringTargets({ bytes: zipBytes, entries });
+
+  if (targets.length === INSTALL_TARGETS.length) return null;
+
+  const limits = {
+    bytes: byteLabel(RESTORE_MAX_BYTES),
+    container: groupedNumber(restoreDirectoryLimits("container").entries),
+    cloudflare: groupedNumber(restoreDirectoryLimits("cloudflare").entries),
+  };
+  const verdict =
+    zipBytes > RESTORE_MAX_BYTES
+      ? [filled(OVER_BYTES, limits)]
+      : [
+          filled(RESTORE_LIMITS, limits),
+          targets.includes("container") ? CONTAINER_ONLY : NO_RESTORE,
+        ];
+
+  return [...verdict, WORKER_DOWNLOAD].join(" ");
 }
 
 export function failureLabel(failure: ShownExportFailure): string {
