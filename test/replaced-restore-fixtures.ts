@@ -15,12 +15,7 @@ import {
 } from "./missing-text-fixtures.ts";
 import { RowSchema, WINNING_TEXT, WINNING_TITLE } from "./replaced-zip-fixtures.ts";
 import { RESCAN_FILES, assertPublished, replacedZips } from "./replaced-zip-sets.ts";
-import {
-  RESTORE_DEADLINE_MS,
-  pastCheck,
-  settledRestore,
-  startedRestore,
-} from "./restore-fixtures.ts";
+import { pastCheck, settledRestore, startedRestore } from "./restore-fixtures.ts";
 import { againLines, entriesOf, replacedPages, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -57,7 +52,7 @@ export async function restoredCopy(
   try {
     await into.setUp();
     await startedRestore(into, zipOf(entries));
-    await check(into, await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS));
+    await check(into, await settledRestore(into, ["done", "failed"]));
   } finally {
     await into.close();
   }
@@ -88,21 +83,17 @@ function restoredInTurn(into: Instance, zips: ReadonlyArray<Entries>) {
     const statuses = await before;
     const id = await startedRestore(into, zipOf(zip));
 
-    const status = await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS);
-
-    return [...statuses, { id, status }];
+    return [...statuses, { id, status: await settledRestore(into, ["done", "failed"]) }];
   }, Promise.resolve<ReadonlyArray<{ id: number; status: Settled }>>([]));
 }
 
 async function checkedThenCancelled(into: Instance, zip: Entries): Promise<number> {
   const id = await startedRestore(into, zipOf(zip));
-  const past = await pastCheck(into, RESTORE_DEADLINE_MS);
+  const past = await pastCheck(into);
 
   assert.ok(past.state === "running", JSON.stringify(past));
   assert.ok([202, 204].includes((await into.send("DELETE", `/api/restore/${String(id)}`)).status));
-  const cancelled = await settledRestore(into, ["cancelled", "failed"], RESTORE_DEADLINE_MS);
-
-  assert.equal(cancelled.state, "cancelled");
+  assert.equal((await settledRestore(into, ["cancelled", "failed"])).state, "cancelled");
 
   return id;
 }

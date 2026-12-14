@@ -8,7 +8,12 @@ import { exportWithPostText, exportedZip, savedLibrary } from "./export-restore-
 import { Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
-import { restoreStatus, settledRestore, uploadedRestore } from "./restore-fixtures.ts";
+import {
+  RESTORE_DEADLINE_MS,
+  restoreStatus,
+  settledRestore,
+  uploadedRestore,
+} from "./restore-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 import { entriesOf, rootOf, withoutEntry, zipOf } from "./zip-fixtures.ts";
 
@@ -110,6 +115,7 @@ export async function startedToFiles(instance: Instance, bytes: Uint8Array): Pro
     "the Restore is done or waits before its files",
     () => restoreStatus(instance),
     (status) => status.state === "done" || waitingRestores(instance) > 0,
+    RESTORE_DEADLINE_MS,
   );
 }
 
@@ -129,6 +135,7 @@ export const doneAfterRetries = (instance: Instance) =>
     "the Restore is done",
     () => restoreStatus(instance),
     (status) => status.state === "done",
+    RESTORE_DEADLINE_MS,
   );
 
 export async function keysAfterSweep(instance: Instance, itemId: number) {

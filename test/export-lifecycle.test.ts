@@ -39,13 +39,7 @@ import {
   strayExportObject,
 } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import {
-  RESTORE_DEADLINE_MS,
-  refusal,
-  settledRestore,
-  startedRestore,
-  whileHeld,
-} from "./restore-fixtures.ts";
+import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
 
 const CLONES = 2047;
@@ -61,7 +55,7 @@ async function restoredInto(zip: Uint8Array) {
     await into.setUp();
     await startedRestore(into, zip);
 
-    return await settledRestore(into, ["done", "failed"], RESTORE_DEADLINE_MS);
+    return await settledRestore(into, ["done", "failed"]);
   } finally {
     await into.close();
   }
