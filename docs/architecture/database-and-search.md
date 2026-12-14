@@ -47,7 +47,7 @@ A batch that may commit only while a condition holds starts with an insert into 
 
 ## Large text
 
-Two limits, which are our choice, keep every value and statement below D1's 2,000,000 bytes per string or row ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)):
+Two limits, which are a design choice, keep every value and statement below D1's 2,000,000 bytes per string or row ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)):
 
 - A title, author, subreddit, comment id, comment author or parent id over 4,096 bytes is refused. That is far above any real username, subreddit or title.
 - A comment whose stored row, as JSON with its escapes, is over 1,499,998 bytes is refused. That is the 1,500,000-byte statement budget less the array brackets, which leaves 500,000 bytes for the statement's own text under 2,000,000. A body of 300,000 control characters passes the body limit and fails the row limit, because each escapes to 6 bytes.
