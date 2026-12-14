@@ -10,9 +10,14 @@ import {
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
-import { EXPORT_TEXT, changedItemsLabel, oversizeLabel } from "../web/src/export-text.ts";
+import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { runOnDatabase, savedItem } from "./saved-item.ts";
-import { expectFitsPhone, openInstanceSettings, shownText } from "./screen-checks.ts";
+import {
+  expectFitsPhone,
+  openInstanceSettings,
+  pastAnnouncements,
+  shownText,
+} from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
 const EXPORT_WAIT_MS = 90_000;
@@ -20,6 +25,14 @@ const EXPORT_WAIT_MS = 90_000;
 const CHANGED_AFTER = 2;
 
 const OVERSIZED_ENTRIES = 10_000_000;
+
+const CONTAINER_ENTRIES = 100_001;
+
+const OVER_BYTE_LIMIT = 50_000_000_001;
+
+const ENTRY_LIMITS = "up to 2,000,000 files in a container or 100,000 on Cloudflare.";
+
+const CLOUDFLARE_DOWNLOAD = "On Cloudflare, downloading a zip this large hasn’t been tested.";
 
 const ManifestSchema = z.object({
   format: z.number().int(),
@@ -116,34 +129,82 @@ async function readyStatus(page: Page) {
   return status;
 }
 
-async function expectWarnings(page: Page): Promise<void> {
-  const { id, zipBytes } = await readyStatus(page);
-  const warnings = [changedItemsLabel(CHANGED_AFTER), oversizeLabel(OVERSIZED_ENTRIES, zipBytes)];
-  const shown = warnings.map((warning) => shownText(section(page), warning ?? "", { exact: true }));
+const lateChange = (page: Page) => section(page).locator("p").filter({ hasText: "may be missing" });
 
-  expect(warnings).not.toContain(null);
-  await runOnDatabase(
-    `update exports set state = 'running', entries = ${String(OVERSIZED_ENTRIES)}, tally = json_set(tally, '$.replaced.changedAfter', ${String(CHANGED_AFTER)}) where id = ${String(id)}`,
+const sizeWarning = (page: Page) =>
+  section(page).locator("p").filter({ hasText: CLOUDFLARE_DOWNLOAD });
+
+const announced = (page: Page) =>
+  section(page).locator("output").filter({ hasText: EXPORT_TEXT.ready });
+
+async function expectSizeFacts(page: Page, facts: ReadonlyArray<string>): Promise<void> {
+  await Promise.all(
+    [...facts, ENTRY_LIMITS, CLOUDFLARE_DOWNLOAD].map((fact) =>
+      expect(sizeWarning(page)).toContainText(fact),
+    ),
+  );
+}
+
+function seeded(id: number, values: string): Promise<void> {
+  return runOnDatabase(`update exports set ${values} where id = ${String(id)}`);
+}
+
+async function expectQuietLoad(page: Page): Promise<void> {
+  await page.reload();
+  await expect(sizeWarning(page)).toBeVisible();
+  await pastAnnouncements(page);
+  await expect(announced(page)).toHaveCount(0);
+  await expect(sizeWarning(page)).not.toHaveAttribute("aria-hidden");
+}
+
+async function expectWarnings(page: Page): Promise<void> {
+  const { id } = await readyStatus(page);
+
+  await seeded(
+    id,
+    `state = 'running', entries = ${String(OVERSIZED_ENTRIES)}, tally = json_set(tally, '$.replaced.changedAfter', ${String(CHANGED_AFTER)})`,
   );
   await page.reload();
   await expect(shownText(section(page), EXPORT_TEXT.running)).toBeVisible();
-  await runOnDatabase(`update exports set state = 'ready' where id = ${String(id)}`);
-  await expect(section(page).locator("output").filter({ hasText: EXPORT_TEXT.ready })).toHaveText(
-    [EXPORT_TEXT.ready, ...warnings].join(" "),
-    { timeout: EXPORT_WAIT_MS },
-  );
-  await Promise.all(shown.map((warning) => expect(warning).toHaveAttribute("aria-hidden", "true")));
+  await seeded(id, "state = 'ready'");
+  await expect(sizeWarning(page)).toBeVisible({ timeout: EXPORT_WAIT_MS });
+  await expect(lateChange(page)).toHaveText(/^This zip may be missing late changes to 2 items\./u);
+  await expectSizeFacts(page, [
+    "A restore takes a zip of up to 50.0 GB",
+    "No instance can restore this zip.",
+  ]);
+  const shown = [
+    (await lateChange(page).textContent()) ?? "",
+    (await sizeWarning(page).textContent()) ?? "",
+  ];
+  await expect(announced(page)).toHaveText([EXPORT_TEXT.ready, ...shown].join(" "));
+  await expect(lateChange(page)).toHaveAttribute("aria-hidden", "true");
+  await expect(sizeWarning(page)).toHaveAttribute("aria-hidden", "true");
 
-  await page.reload();
+  await page.clock.install();
+  await expectQuietLoad(page);
   expect(await readyStatus(page)).toMatchObject({
     entries: OVERSIZED_ENTRIES,
     changedAfter: CHANGED_AFTER,
   });
-  await Promise.all(shown.map((warning) => expect(warning).toBeVisible()));
-  await Promise.all(shown.map((warning) => expect(warning).not.toHaveAttribute("aria-hidden")));
-  await expect(section(page).locator("output").filter({ hasText: EXPORT_TEXT.ready })).toHaveCount(
-    0,
+  await expect(lateChange(page)).not.toHaveAttribute("aria-hidden");
+
+  await seeded(
+    id,
+    `entries = ${String(CONTAINER_ENTRIES)}, tally = json_set(tally, '$.replaced.changedAfter', 0)`,
   );
+  await expectQuietLoad(page);
+  await expect(lateChange(page)).toHaveCount(0);
+  await expectSizeFacts(page, [
+    "A restore takes a zip of up to 50.0 GB",
+    "Only an instance in a container can restore this zip.",
+  ]);
+
+  await seeded(id, `entries = 1, data_bytes = ${String(OVER_BYTE_LIMIT)}`);
+  await expectQuietLoad(page);
+  await expectSizeFacts(page, [
+    "This zip is larger than the 50.0 GB a restore takes, so no instance can restore it.",
+  ]);
   await expect(
     section(page).getByRole("link", { name: EXPORT_TEXT.download, exact: true }),
   ).toBeVisible();

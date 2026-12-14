@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { LAYOUT } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
+import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
 import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
@@ -13,6 +14,10 @@ export function shownText(
   options?: { exact?: boolean },
 ): Locator {
   return scope.getByText(text, options).and(scope.locator(":not(.vh, .vh *)"));
+}
+
+export async function pastAnnouncements(page: Page): Promise<void> {
+  await page.clock.runFor(2 * ANNOUNCE_SETTLE_MS);
 }
 
 export const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
