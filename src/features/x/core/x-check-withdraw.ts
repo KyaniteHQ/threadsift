@@ -5,7 +5,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import {
   highlights,
   items,
@@ -20,6 +19,7 @@ import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
+import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
@@ -103,11 +103,11 @@ export async function withdrawnPost(
     ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
   ] as const;
-  const held = await heldBatch(db, [...itemFileReads(db, itemId), ...writes] as const);
+  const written = await batchedUnlessHeld(db, [...itemFileReads(db, itemId), ...writes] as const);
 
-  if (held === null) return "held";
+  if (written === "held") return "held";
 
-  const [texts, images, ...results] = held;
+  const [texts, images, ...results] = written;
 
   await enqueueRows(ports, [
     ...departedJobRows(results, departure),

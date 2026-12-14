@@ -3,13 +3,13 @@ import { eq, sql } from "drizzle-orm";
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
-import { restoreHoldsLibrary, heldBatch } from "../../../core/kernel/restore-hold.ts";
+import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
-import { droppedReplies } from "./x-reply-withdraw.ts";
+import { batchedUnlessHeld, droppedReplies } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { removedRetiredQuietly } from "./x-withdraw-files.ts";
 
@@ -50,7 +50,7 @@ async function refreshedBatch(
     })
     .from(items)
     .where(sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`);
-  const results = await heldBatch(
+  const results = await batchedUnlessHeld(
     db,
     rows.flatMap((row) => [
       reopenedFetch(db, eq(items.id, row.itemId), null),
@@ -63,7 +63,7 @@ async function refreshedBatch(
     ]),
   );
 
-  if (results === null) return "held";
+  if (results === "held") return "held";
 
   await enqueueRows(
     ports,
@@ -142,14 +142,14 @@ export async function appliedResults(
   if (await restoreHoldsLibrary(db)) return { kind: "held" };
 
   const plan = await planned(db, results);
-  const outcomes = [
-    await inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
-    await inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
-    await inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
-    await refreshedItems(ports, plan.edited, now),
+  const phases = [
+    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
+    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
+    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
+    () => refreshedItems(ports, plan.edited, now),
   ];
 
-  if (outcomes.includes("held")) return { kind: "held" };
+  if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };
 
   if (plan.absent.length + plan.refetched.length > 0) await removedRetiredQuietly(ports);
 
