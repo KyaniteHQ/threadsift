@@ -13,12 +13,11 @@ function allowed(id: number, tries: number): number {
   return tries;
 }
 
-export function firstAttempt(id: number, listedAt: number, missed: number): ChangedPartial {
+export function firstAttempt(id: number, listedAt: number, spent: number): ChangedPartial {
   return {
     id,
     attempt: 1,
-    tries: allowed(id, 1 + missed),
-    missed,
+    tries: allowed(id, 1 + spent),
     listedAt,
     stamp: null,
     tOld: 0,
@@ -39,18 +38,11 @@ export function againAttempt(partial: Readonly<ChangedPartial>): ChangedPartial 
     ...firstAttempt(partial.id, partial.listedAt, 0),
     attempt: partial.attempt + 1,
     tries: partial.tries + 1,
-    missed: partial.missed,
   };
 }
 
-export function chargedPartial(partial: Readonly<ChangedPartial>, missed: number): ChangedPartial {
-  const owed = Math.max(0, missed - partial.missed);
-
-  return {
-    ...partial,
-    tries: allowed(partial.id, partial.tries + owed),
-    missed: partial.missed + owed,
-  };
+export function chargedPartial(partial: Readonly<ChangedPartial>, spent: number): ChangedPartial {
+  return spent < partial.tries ? partial : againAttempt({ ...partial, tries: spent });
 }
 
 export function pausedAt(

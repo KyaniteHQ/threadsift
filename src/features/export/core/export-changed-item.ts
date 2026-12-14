@@ -31,6 +31,7 @@ import { ITEM_MARKS, marksOf } from "./export-record-line.ts";
 import { tablePage } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import { guardFits, stampOfId, stampedPlan, taskOfStamp } from "./export-stamp.ts";
+import type { Published } from "./export-stamp.ts";
 
 type Stage = (
   ctx: Readonly<EndContext>,
@@ -52,7 +53,7 @@ async function oldTaskOf(ctx: Readonly<EndContext>, id: number): Promise<number>
   return represented(row === null ? null : (row[1] ?? 0), id);
 }
 
-function missedOf(ctx: Readonly<EndContext>, id: number): number {
+function spentOn(ctx: Readonly<EndContext>, id: number): number {
   return ctx.misses.find(([missed]) => missed === id)?.[1] ?? 0;
 }
 
@@ -211,16 +212,22 @@ const publishStage: Stage = async (ctx, progress, held) => {
 
   refusedPublication(progress, partial, { tNew, owner: reads.owner });
 
-  if (!guardFits([...progress.published, [id, stamp]])) return pausedAt(after, partial);
+  const publication = [id, stamp, partial.tries] as const;
+
+  if (!guardFits([...progress.published, publication])) return pausedAt(after, partial);
   if (!ctx.writer.line([0, "items"], row, id)) return pausedAt(after, partial);
 
-  return published(ctx, after, { row, entry: [id, attempt, tOld, tNew], stamp });
+  return published(ctx, after, { row, entry: [id, attempt, tOld, tNew], publication });
 };
 
 async function published(
   ctx: Readonly<EndContext>,
   progress: Readonly<EndProgress>,
-  { row, entry, stamp }: Readonly<{ row: RecordRow; entry: IndexEntry; stamp: string }>,
+  {
+    row,
+    entry,
+    publication,
+  }: Readonly<{ row: RecordRow; entry: IndexEntry; publication: Published[number] }>,
 ): Promise<ItemOutcome> {
   const [id, , , tNew] = entry;
   if (!(await ctx.tasks.insert(triplesOf(entry)))) {
@@ -234,7 +241,7 @@ async function published(
   const change = (mark: number) => (is & mark ? 1 : 0) - (was & mark ? 1 : 0);
   const counted = {
     ...progress,
-    published: [...progress.published, [id, stamp] as const],
+    published: [...progress.published, publication],
     replaced: {
       ...replaced,
       published: replaced.published + 1,
@@ -257,7 +264,7 @@ export async function resumed(
   progress: Readonly<EndProgress>,
   held: Readonly<ChangedPartial>,
 ): Promise<ItemOutcome> {
-  const partial = chargedPartial(held, missedOf(ctx, held.id));
+  const partial = chargedPartial(held, spentOn(ctx, held.id));
 
   if (partial.stage === "note" || partial.stage === "files") {
     return filesStage(ctx, progress, partial);
@@ -282,5 +289,5 @@ export function started(
   id: number,
   listedAt: number,
 ): Promise<ItemOutcome> {
-  return filesStage(ctx, progress, firstAttempt(id, listedAt, missedOf(ctx, id)));
+  return filesStage(ctx, progress, firstAttempt(id, listedAt, spentOn(ctx, id)));
 }

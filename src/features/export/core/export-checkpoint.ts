@@ -38,16 +38,12 @@ export function sliceHolds(db: Database, run: Readonly<ExportRow>, published: Pu
   return published.length === 0 ? held : (and(held, stampsHold(published)) ?? held);
 }
 
-function charged(
-  misses: ReplacedTally["misses"],
-  missed: ReadonlyArray<number>,
-): ReplacedTally["misses"] {
-  const counted = misses.map(
-    ([id, count]) => [id, missed.includes(id) ? count + 1 : count] as const,
-  );
-  const added = missed.filter((id) => !misses.some(([held]) => held === id));
+function charged(misses: ReplacedTally["misses"], missed: Published): ReplacedTally["misses"] {
+  const spent = new Map(misses);
 
-  return [...counted, ...added.map((id) => [id, 1] as const)];
+  for (const [id, , tries] of missed) spent.set(id, Math.max(spent.get(id) ?? 0, tries));
+
+  return [...spent];
 }
 
 export async function guardMissWrites(
@@ -64,7 +60,10 @@ export async function guardMissWrites(
 
   if (held === undefined) return [];
 
-  const misses = charged(tallyOf(run).replaced.misses, missed);
+  const misses = charged(
+    tallyOf(run).replaced.misses,
+    published.filter(([id]) => missed.includes(id)),
+  );
 
   return [
     db

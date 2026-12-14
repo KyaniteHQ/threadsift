@@ -28,6 +28,7 @@ import type { Instance } from "./instance.ts";
 import { TaskSchema, loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { entriesOf, recordLines } from "./zip-fixtures.ts";
 
+export { assertOneTryPerRead } from "./export-miss-fixtures.ts";
 export { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 
 const RowSchema = z.record(z.string(), z.unknown());

@@ -76,7 +76,6 @@ const ChangedPartialSchema = z
     id: Id,
     attempt: Attempt,
     tries: Attempt,
-    missed: WholeCount,
     listedAt: z.number().int(),
     stamp: z.string().nullable(),
     tOld: WholeCount,
