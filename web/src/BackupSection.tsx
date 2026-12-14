@@ -43,43 +43,57 @@ function detailOf(view: ExportStatus): string | null {
   }
 }
 
-function notesOf(view: ExportStatus): ReadonlyArray<string | null> {
+function openOf(view: ExportStatus): string | null {
   switch (view.state) {
     case "none":
     case "failed":
-      return [];
+      return null;
     case "running":
-      return [openItemsLabel(view.openItems, true)];
+      return openItemsLabel(view.openItems, true);
     case "ready":
-      return [
+      return (
         openItemsLabel(view.openItems, view.recordsOpenWork) ??
-          (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null),
-        changedItemsLabel(view.changedAfter),
-        oversizeLabel(view.entries, view.zipBytes),
-      ];
+        (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
+      );
     default:
       return view satisfies never;
   }
 }
 
+function warningsOf(view: ExportStatus): ReadonlyArray<string> {
+  if (view.state !== "ready") return [];
+
+  return [changedItemsLabel(view.changedAfter), oversizeLabel(view.entries, view.zipBytes)].filter(
+    (warning) => warning !== null,
+  );
+}
+
 function State({ view }: Readonly<{ view: ExportStatus }>) {
   const detail = detailOf(view);
+  const open = openOf(view);
+  const status = STATUS_TEXT[view.state];
+  const warnings = warningsOf(view);
 
   return (
     <>
       <BackupState
         phase={view.state}
         working={view.state === "running"}
-        text={STATUS_TEXT[view.state]}
-      />
-      {detail === null ? null : <p className="ai-meta">{detail}</p>}
-      {notesOf(view).map((note) =>
-        note === null ? null : (
-          <p key={note} className="ai-meta">
-            {note}
-          </p>
-        ),
-      )}
+        text={status}
+        spoken={status === null ? null : [status, ...warnings].join(" ")}
+      >
+        {(announced) => (
+          <>
+            {detail === null ? null : <p className="ai-meta">{detail}</p>}
+            {open === null ? null : <p className="ai-meta">{open}</p>}
+            {warnings.map((warning) => (
+              <p key={warning} className="ai-meta" aria-hidden={announced || undefined}>
+                {warning}
+              </p>
+            ))}
+          </>
+        )}
+      </BackupState>
       <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>
   );

@@ -55,13 +55,16 @@ const OPEN_UNNAMED_MANY =
   "{count} items had unfinished work when they were exported. This zip doesn’t say which items.";
 
 const CHANGED_ONE =
-  "1 item was saved, refreshed or given a new digest too late in the export for this zip to hold the change. To include it, delete this export and start a new one.";
+  "This zip may be missing a late change to 1 item. To export its latest version, delete this export and start a new one.";
 
 const CHANGED_MANY =
-  "{count} items were saved, refreshed or given a new digest too late in the export for this zip to hold the changes. To include them, delete this export and start a new one.";
+  "This zip may be missing late changes to {count} items. To export their latest versions, delete this export and start a new one.";
 
 const RESTORE_LIMITS =
   "A restore takes a zip of up to {bytes}, with up to {container} files in a container or {cloudflare} on Cloudflare.";
+
+const OVER_BYTES =
+  "This zip is larger than the {bytes} a restore takes, so no instance can restore it. A restore also takes up to {container} files in a container or {cloudflare} on Cloudflare.";
 
 const CONTAINER_ONLY = "Only an instance in a container can restore this zip.";
 
@@ -133,17 +136,20 @@ export function oversizeLabel(entries: number, zipBytes: number): string | null 
 
   if (targets.length === INSTALL_TARGETS.length) return null;
 
-  const limits = filled(RESTORE_LIMITS, {
+  const limits = {
     bytes: byteLabel(RESTORE_MAX_BYTES),
     container: groupedNumber(restoreDirectoryLimits("container").entries),
     cloudflare: groupedNumber(restoreDirectoryLimits("cloudflare").entries),
-  });
+  };
+  const verdict =
+    zipBytes > RESTORE_MAX_BYTES
+      ? [filled(OVER_BYTES, limits)]
+      : [
+          filled(RESTORE_LIMITS, limits),
+          targets.includes("container") ? CONTAINER_ONLY : NO_RESTORE,
+        ];
 
-  return [
-    limits,
-    targets.includes("container") ? CONTAINER_ONLY : NO_RESTORE,
-    WORKER_DOWNLOAD,
-  ].join(" ");
+  return [...verdict, WORKER_DOWNLOAD].join(" ");
 }
 
 export function failureLabel(failure: ShownExportFailure): string {

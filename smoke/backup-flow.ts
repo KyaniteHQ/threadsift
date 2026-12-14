@@ -118,23 +118,31 @@ async function readyStatus(page: Page) {
 
 async function expectWarnings(page: Page): Promise<void> {
   const { id, zipBytes } = await readyStatus(page);
+  const warnings = [changedItemsLabel(CHANGED_AFTER), oversizeLabel(OVERSIZED_ENTRIES, zipBytes)];
+  const shown = warnings.map((warning) => shownText(section(page), warning ?? "", { exact: true }));
 
+  expect(warnings).not.toContain(null);
   await runOnDatabase(
-    `update exports set entries = ${String(OVERSIZED_ENTRIES)}, tally = json_set(tally, '$.replaced.changedAfter', ${String(CHANGED_AFTER)}) where id = ${String(id)}`,
+    `update exports set state = 'running', entries = ${String(OVERSIZED_ENTRIES)}, tally = json_set(tally, '$.replaced.changedAfter', ${String(CHANGED_AFTER)}) where id = ${String(id)}`,
   );
   await page.reload();
+  await expect(shownText(section(page), EXPORT_TEXT.running)).toBeVisible();
+  await runOnDatabase(`update exports set state = 'ready' where id = ${String(id)}`);
+  await expect(section(page).locator("output").filter({ hasText: EXPORT_TEXT.ready })).toHaveText(
+    [EXPORT_TEXT.ready, ...warnings].join(" "),
+    { timeout: EXPORT_WAIT_MS },
+  );
+  await Promise.all(shown.map((warning) => expect(warning).toHaveAttribute("aria-hidden", "true")));
 
+  await page.reload();
   expect(await readyStatus(page)).toMatchObject({
     entries: OVERSIZED_ENTRIES,
     changedAfter: CHANGED_AFTER,
   });
-  const warnings = [changedItemsLabel(CHANGED_AFTER), oversizeLabel(OVERSIZED_ENTRIES, zipBytes)];
-
-  expect(warnings).not.toContain(null);
-  await Promise.all(
-    warnings.map((warning) =>
-      expect(section(page).getByText(warning ?? "", { exact: true })).toBeVisible(),
-    ),
+  await Promise.all(shown.map((warning) => expect(warning).toBeVisible()));
+  await Promise.all(shown.map((warning) => expect(warning).not.toHaveAttribute("aria-hidden")));
+  await expect(section(page).locator("output").filter({ hasText: EXPORT_TEXT.ready })).toHaveCount(
+    0,
   );
   await expect(
     section(page).getByRole("link", { name: EXPORT_TEXT.download, exact: true }),
