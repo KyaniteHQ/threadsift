@@ -231,7 +231,7 @@ export function restartedOnFirstRun(t: TestContext, instance: Instance) {
   });
 
   return {
-    ready: async () => {
+    ready: async (deadlineMs: number) => {
       instance.database.exec(STOP_FIRST_RUN);
 
       const answer = await instance.send("POST", "/api/export");
@@ -245,6 +245,7 @@ export function restartedOnFirstRun(t: TestContext, instance: Instance) {
           "a ready Export",
           status,
           (s) => s.state === "ready",
+          deadlineMs,
         );
       } finally {
         instance.database.exec("drop trigger if exists stop_first_run");

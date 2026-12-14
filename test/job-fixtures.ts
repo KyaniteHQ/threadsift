@@ -77,6 +77,7 @@ export function untilRetried<Value, Done extends Value>(
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => value is Done,
+  deadlineMs?: number,
 ): Promise<Done>;
 export function untilRetried<Value>(
   instance: Instance,
@@ -84,6 +85,7 @@ export function untilRetried<Value>(
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => boolean,
+  deadlineMs?: number,
 ): Promise<Value>;
 export function untilRetried<Value>(
   instance: Instance,
@@ -91,6 +93,7 @@ export function untilRetried<Value>(
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => boolean,
+  deadlineMs?: number,
 ): Promise<Value> {
   return until(
     `${what} after retries`,
@@ -100,6 +103,7 @@ export function untilRetried<Value>(
       return read();
     },
     isDone,
+    deadlineMs,
   );
 }
 

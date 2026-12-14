@@ -6,7 +6,7 @@ import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { bytesOfKey, exportKeys, movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
-import { pasteInOrder, until, inOrder } from "./library-fixtures.ts";
+import { SETTLE_DEADLINE_MS, inOrder, pasteInOrder, until } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { directoryOf, entriesOf, manifestOf } from "./zip-fixtures.ts";
@@ -119,13 +119,14 @@ export async function savedLibrary(
   };
 }
 
-export async function readyExport(instance: Instance) {
+export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) {
   const started = await instance.read("POST", "/api/export", StartedExportSchema);
 
   const status = await until(
     "the Export has stopped running",
     () => instance.read("GET", "/api/export", ExportStatusSchema),
     ({ state }) => state !== "running",
+    deadlineMs,
   );
 
   assert.equal(status.state, "ready");

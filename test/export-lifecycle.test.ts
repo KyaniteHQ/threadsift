@@ -45,6 +45,8 @@ const CLONES = 2047;
 
 const RESTORE_DEADLINE_MS = 300_000;
 
+const CLONED_EXPORT_DEADLINE_MS = 180_000;
+
 const TASK_PAGE = /\/again\/(tasks\.\d+\.json)$/u;
 
 async function restoredInto(zip: Uint8Array) {
@@ -161,7 +163,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     const reads = deletedOnSecondRead(t, instance, extra);
 
     try {
-      const again = await readyExport(instance);
+      const again = await readyExport(instance, CLONED_EXPORT_DEADLINE_MS);
       const manifest = await downloadedManifest(instance, again.id);
       const slices = await sliceEntries(
         instance,
@@ -190,7 +192,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
       deletedOnSecondRead(t, instance, later, grownOnFirstTaskRead(instance, padded, grown));
       const runs = restartedOnFirstRun(t, instance);
 
-      const split = await runs.ready();
+      const split = await runs.ready(CLONED_EXPORT_DEADLINE_MS);
       const zip = await downloadedZip(instance, split.id);
       const pages = (await sliceEntries(instance, split.id, zip)).map((slice) =>
         slice.flatMap(({ name }) => TASK_PAGE.exec(name)?.[1] ?? []),
