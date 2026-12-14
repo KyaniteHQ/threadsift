@@ -9,16 +9,17 @@ import { expectFitsPhone, openInstanceSettings, shownText } from "./screen-check
 const SESSION = "a-smoke-session-value.that_is-not-real";
 
 const section = (page: Page) =>
-  page.getByRole("region", { name: REDDIT_ACCOUNT_TEXT.sectionTitle });
+  page.getByRole("region", { name: REDDIT_ACCOUNT_TEXT.sectionTitle, exact: true });
 
 const button = (page: Page, name: string) =>
   section(page).getByRole("button", { name, exact: true });
 
-const sessionField = (page: Page) => page.getByLabel(REDDIT_ACCOUNT_TEXT.fieldLabel);
+const sessionField = (page: Page) =>
+  page.getByLabel(REDDIT_ACCOUNT_TEXT.fieldLabel, { exact: true });
 
 async function pickArchiveFill(page: Page, option: string, note: string): Promise<void> {
   const radio = page
-    .getByRole("radiogroup", { name: REDDIT_TEXT.fieldLabel })
+    .getByRole("radiogroup", { name: REDDIT_TEXT.fieldLabel, exact: true })
     .getByRole("radio", { name: option, exact: true });
 
   await radio.click();
@@ -28,8 +29,10 @@ async function pickArchiveFill(page: Page, option: string, note: string): Promis
 
 export async function redditAccountFlow(page: Page): Promise<void> {
   await openInstanceSettings(page);
-  await expect(page.getByRole("heading", { name: REDDIT_ACCOUNT_TEXT.sectionTitle })).toBeVisible();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: REDDIT_ACCOUNT_TEXT.sectionTitle, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled, { exact: true })).toBeVisible();
   await pickArchiveFill(page, REDDIT_TEXT.optionOff, REDDIT_TEXT.stateOff);
   await expect(section(page).getByText(REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly)).toBeVisible();
   await pickArchiveFill(page, REDDIT_TEXT.optionOn, REDDIT_TEXT.stateOn);
@@ -46,12 +49,12 @@ export async function redditAccountFlow(page: Page): Promise<void> {
   ).toHaveCount(0);
 
   await button(page, REDDIT_ACCOUNT_TEXT.connect).click();
-  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.valueNeeded)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.valueNeeded, { exact: true })).toBeVisible();
 
   await sessionField(page).fill(SESSION);
   await button(page, REDDIT_ACCOUNT_TEXT.connect).click();
-  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.connected)).toBeVisible();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateConnected)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.connected, { exact: true })).toBeVisible();
+  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateConnected, { exact: true })).toBeVisible();
   await expect(button(page, REDDIT_ACCOUNT_TEXT.verify)).not.toHaveAttribute("aria-describedby");
   await expect(sessionField(page)).toHaveAttribute(
     "placeholder",
@@ -60,21 +63,23 @@ export async function redditAccountFlow(page: Page): Promise<void> {
   await expect(sessionField(page)).toHaveValue("");
 
   await page.reload();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateConnected)).toBeVisible();
+  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateConnected, { exact: true })).toBeVisible();
   await expect(page.getByText(SESSION)).toHaveCount(0);
 
   await expectFitsPhone(page);
 
   await button(page, REDDIT_ACCOUNT_TEXT.disconnect).click();
-  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.disconnected)).toBeVisible();
-  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled)).toBeVisible();
+  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.disconnected, { exact: true })).toBeVisible();
+  await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled, { exact: true })).toBeVisible();
 
   await button(page, REDDIT_ACCOUNT_TEXT.connectExtension).click();
-  await expect(shownText(page, REDDIT_ACCOUNT_TEXT.extensionMissing)).toBeVisible();
+  await expect(
+    shownText(page, REDDIT_ACCOUNT_TEXT.extensionMissing, { exact: true }),
+  ).toBeVisible();
 
   await expectFitsPhone(page);
 
-  const scopes = page.getByRole("group", { name: SETTINGS.scopesLabel });
+  const scopes = page.getByRole("group", { name: SETTINGS.scopesLabel, exact: true });
 
   await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeReddit })).not.toBeChecked();
   await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeRead })).toBeChecked();

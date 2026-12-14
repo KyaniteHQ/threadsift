@@ -135,9 +135,9 @@ async function layoutToggle(page: Page): Promise<void> {
 }
 
 async function expectFirstRun(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading })).toBeVisible();
+  await expect(page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true })).toBeVisible();
   await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
-  await expect(page.getByRole("link", { name: "AI settings" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "AI settings", exact: true })).toHaveAttribute(
     "href",
     "/settings#ai",
   );
@@ -227,7 +227,7 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   await page.goto("/");
   await page.route(logReads, log.hold);
   await openFromMasthead(page, LOG_PAGE.masthead);
-  await expect(page.getByText(LOG_PAGE.loading)).toBeVisible();
+  await expect(page.getByText(LOG_PAGE.loading, { exact: true })).toBeVisible();
   await openOwnerMenu(page);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("tr.lg-row")).toHaveCount(0);

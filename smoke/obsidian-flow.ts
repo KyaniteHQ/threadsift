@@ -42,7 +42,7 @@ export async function obsidianFlow(page: Page): Promise<void> {
     vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }),
   ).toHaveAccessibleDescription(OBSIDIAN_TEXT.missing);
   await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
-  const destination = page.getByRole("radiogroup", { name: OBSIDIAN_TEXT.modeLabel });
+  const destination = page.getByRole("radiogroup", { name: OBSIDIAN_TEXT.modeLabel, exact: true });
   if (process.env["THREADSIFT_TARGET"] === "worker") {
     await expect(destination).toHaveCount(0);
     const data = { mode: "folder", folder: "/vault" };

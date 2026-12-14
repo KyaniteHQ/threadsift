@@ -221,7 +221,7 @@ async function everyScreen(page: Page, scene: Scene): Promise<void> {
 
 async function emptyScreens(page: Page, scene: Scene): Promise<void> {
   const line = await lineOfGrid(page, scene);
-  const heading = page.getByRole("heading", { name: EMPTY_LIST.heading });
+  const heading = page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true });
 
   await expect(heading).toBeVisible();
   await expectEdges(page, [EMPTY_HEADING], line, line.content);
