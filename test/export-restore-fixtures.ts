@@ -135,11 +135,11 @@ export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLI
 }
 
 export async function downloadedZip(instance: Instance, id: number): Promise<Uint8Array> {
-  const download = await instance.request(`/api/export/${String(id)}/download`);
+  const { head, get, bytes } = await instance.headThenGet(`/api/export/${String(id)}/download`);
 
-  assert.equal(download.status, 200);
+  assert.deepEqual([head.status, get.status], [200, 200]);
 
-  return new Uint8Array(await download.arrayBuffer());
+  return bytes;
 }
 
 export async function downloadedManifest(instance: Instance, id: number) {

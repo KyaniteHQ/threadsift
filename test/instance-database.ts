@@ -1,11 +1,20 @@
-import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
+import { errnoCodeOf } from "../src/core/kernel/failure-log.ts";
 import { openDatabase } from "../src/targets/node/database.ts";
+import { until } from "./library-fixtures.ts";
 
 const MIGRATIONS = join(import.meta.dirname, "..", "migrations");
 
@@ -96,4 +105,27 @@ export function databaseOf(file: string) {
     libraryName: (): string =>
       rows(IdentitySchema, "select value from database_identity where id = 1")[0]?.value ?? "",
   };
+}
+
+function openFileOf(descriptor: string): ReadonlyArray<string> {
+  try {
+    return [readlinkSync(join("/proc/self/fd", descriptor))];
+  } catch (error) {
+    if (errnoCodeOf(error) === "ENOENT") return [];
+
+    throw error;
+  }
+}
+
+export async function untilStoredFilesClosed(databaseFile: string): Promise<void> {
+  const stored = `${join(realpathSync(dirname(databaseFile)), "data", "files")}${sep}`;
+
+  await until(
+    "every stored file is closed",
+    () =>
+      readdirSync("/proc/self/fd")
+        .flatMap((descriptor) => openFileOf(descriptor))
+        .filter((file) => file.startsWith(stored)),
+    (open) => open.length === 0,
+  );
 }

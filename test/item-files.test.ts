@@ -154,16 +154,17 @@ describe("an Article's inline images are stored when the declared type and the b
   });
 
   it("serves a stored image with its own bytes, a generated filename and nosniff", async () => {
-    const response = await instance.request(`/api/files/${storedPng().file_key}`);
+    const { head, get, bytes } = await instance.headThenGet(`/api/files/${storedPng().file_key}`);
 
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("content-type"), "image/png");
-    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(head.status, 200);
+    assert.equal(get.status, 200);
+    assert.equal(get.headers.get("content-type"), "image/png");
+    assert.equal(get.headers.get("x-content-type-options"), "nosniff");
     assert.match(
-      response.headers.get("content-disposition") ?? "",
+      get.headers.get("content-disposition") ?? "",
       /^inline; filename="image-\d+\.png"$/u,
     );
-    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), PNG);
+    assert.deepEqual(bytes, PNG);
   });
 
   it("serves every stored type with its own content type", async () => {

@@ -15,6 +15,7 @@ import {
 import type { Ports } from "../core/kernel/ports.ts";
 import { admit } from "./access-steps.ts";
 import type { CallbackEnv, Ctx, OriginCheck, Plan } from "./access-steps.ts";
+import { releaseHeadBody } from "./head-body.ts";
 import { READ_METHODS } from "./policy-check.ts";
 import { answerFailure } from "./refusals.ts";
 import { applyCache } from "./response-headers.ts";
@@ -274,6 +275,7 @@ export function withPorts(ports: Ports): MiddlewareHandler {
     c.set("ports", ports);
 
     await next();
+    await releaseHeadBody(c);
   });
 
   PORTS.add(middleware);
