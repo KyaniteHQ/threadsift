@@ -102,6 +102,9 @@ async function downloadedZip(page: Page): Promise<ReadonlyMap<string, Uint8Array
   expect(download.suggestedFilename()).toMatch(/^threadsift-\d{4}-\d{2}-\d{2}\.zip$/u);
   await expect(note).toBeVisible();
   await expect.poll(() => spokenSoFar(section(page))).toEqual([EXPORT_TEXT.downloading]);
+  await expect(note).toHaveAttribute("aria-hidden", "true");
+  await pastAnnouncements(page);
+  expect(await spokenSoFar(section(page))).toEqual([EXPORT_TEXT.downloading]);
 
   const answer = await page.request.get(download.url());
 
@@ -209,7 +212,6 @@ async function expectReadyOnce(page: Page, id: number): Promise<void> {
 async function expectWarnings(page: Page): Promise<void> {
   const { id } = await readyStatus(page);
 
-  await page.clock.install();
   await seeded(
     id,
     `state = 'running', entries = ${String(OVERSIZED_ENTRIES)}, ${changedAfter(CHANGED_AFTER)}`,
@@ -268,6 +270,7 @@ export async function backupFlow(page: Page): Promise<void> {
   });
   await expect(sectionButton(page, EXPORT_TEXT.remove)).toBeVisible();
 
+  await page.clock.install();
   await page.reload();
   await expect(shownText(section(page), EXPORT_TEXT.ready)).toBeVisible();
   await expect(sizeWarning(page)).toHaveCount(0);

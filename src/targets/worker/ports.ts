@@ -13,7 +13,7 @@ import type { FilesBucket } from "./file-store.ts";
 import { workerNetwork } from "./network.ts";
 import { workerPageReader } from "./page-reader.ts";
 
-// The runtime ignores a Content-Length that code sets, except the one of a FixedLengthStream body: https://developers.cloudflare.com/workers/runtime-apis/response/#set-the-content-length-header
+// The runtime derives Content-Length from the FixedLengthStream body instead of using the supplied header: https://developers.cloudflare.com/workers/runtime-apis/response/#set-the-content-length-header
 declare const FixedLengthStream: new (length: number) => TransformStream<Uint8Array, Uint8Array>;
 
 const MAX_QUEUE_DELAY_SECONDS = 86_400;
