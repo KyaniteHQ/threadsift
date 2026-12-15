@@ -3,12 +3,13 @@ import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
-import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
 import type { CheckLease } from "../src/features/x/core/x-check-lease.ts";
 import { checkNow, checkView } from "../src/features/x/core/x-check.ts";
 import type { Instance } from "./instance.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
+import { UNRECORDED_RUN, appliedBy, manualRun } from "./x-lease-apply.ts";
+import type { CountedRun } from "./x-lease-apply.ts";
 import { evictedSeen } from "./x-lease-evicted.ts";
 import { lostSeen } from "./x-lease-lost.ts";
 import { stampedSeen } from "./x-lease-stamped.ts";
@@ -23,7 +24,7 @@ const REFRESHED = "1000000000000000019";
 const REPLIED = "1000000000000000020";
 const REPLY = "1000000000000000021";
 
-type Results = Parameters<typeof appliedResults>[1];
+type Results = Parameters<typeof appliedBy>[1];
 
 export async function leaseSeen(t: TestContext, instance: Instance, now: number) {
   const { core } = instance;
@@ -44,9 +45,10 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
       return work(lease);
     });
   const stored = (id: string) => filedXItem(instance, insertedXItem(instance, id));
-  const applying = (results: Results, at: number) => (lease: Readonly<CheckLease>) =>
-    appliedResults(core, results, at, lease, null);
-  const deleting = (id: string, at: number) => applying([{ id, action: "delete" }], at);
+  const applying = (results: Results, at: number, fence: CountedRun["fence"]) =>
+    appliedBy(instance, results, at, fence);
+  const deleting = (id: string, at: number, fence: CountedRun["fence"]) =>
+    applying([{ id, action: "delete" }], at, fence);
   const taking = async (at: number, finish: Promise<void>) => {
     const taken = Promise.withResolvers<void>();
     const done = leased(at, () => {
@@ -73,8 +75,8 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
   );
 
   const answers = await Promise.all([
-    leased(now, deleting(LEASED, now)),
-    leased(now, deleting(LEASED, now)),
+    leased(now, deleting(LEASED, now, UNRECORDED_RUN)),
+    leased(now, deleting(LEASED, now, UNRECORDED_RUN)),
   ]);
 
   const concurrent = {
@@ -102,12 +104,14 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
   finishScheduled.resolve();
   await scheduled.done;
 
+  const run = manualRun(instance);
+
   await taking(now, Promise.withResolvers<void>().promise);
-  await leased(now + WINDOW_MS - 1, deleting(CRASHED, now));
+  await leased(now + WINDOW_MS - 1, deleting(CRASHED, now, run.fence));
 
   const early = { states: await withdrawalStates(instance, [crashed]), holders: holders() };
 
-  await leased(now + WINDOW_MS, deleting(CRASHED, now));
+  await leased(now + WINDOW_MS, deleting(CRASHED, now, run.fence));
 
   const expired = { states: await withdrawalStates(instance, [crashed]), holders: holders() };
 
@@ -128,13 +132,14 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
   const afterBoth = holders();
 
   const evictedThenApplied = async (at: number, results: Results) => {
+    const before = run.counts();
     const entered = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     const evicted = leased(at, async (lease) => {
       entered.resolve();
       await gate.promise;
 
-      return applying(results, at)(lease);
+      return applying(results, at, run.fence)(lease);
     });
 
     await Promise.race([entered.promise, evicted]);
@@ -142,12 +147,20 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
     const takenOver = leased(at + WINDOW_MS, (lease) => {
       gate.resolve();
 
-      return applying(results, at)(lease);
+      return applying(results, at, run.fence)(lease);
     }).finally(() => {
       gate.resolve();
     });
+    const held = await Promise.all([evicted, takenOver]);
+    const after = run.counts();
 
-    return Promise.all([evicted, takenOver]);
+    return {
+      answers: held.map((answer) => answer?.kind ?? null),
+      counted: {
+        removed: after.removed - before.removed,
+        refreshed: after.refreshed - before.refreshed,
+      },
+    };
   };
 
   const fencedOut = {

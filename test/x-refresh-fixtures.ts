@@ -5,7 +5,8 @@ import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import type { Applied } from "../src/features/x/core/x-check-apply.ts";
 import type { Instance } from "./instance.ts";
 import { insertedXItem, xAddressOf } from "./x-intake-fixtures.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { appliedUnderLease, startedRun } from "./x-lease-apply.ts";
+import type { CountedRun } from "./x-lease-apply.ts";
 import { xClient } from "./x-thread-client.ts";
 import { authored } from "./x-thread-fixtures.ts";
 import { allJudged, storedForVerification, valueOf } from "./x-verify-stored-fixtures.ts";
@@ -126,19 +127,23 @@ export async function refreshResumed(t: TestContext, instance: Instance): Promis
   const itemIds = stored.map(({ itemId }) => itemId);
   const downloadedAt = Date.now();
   const results = [...EDITED, NEWLY_EDITED];
-  const refresh = (...statusIds: ReadonlyArray<string>) =>
+  const run = startedRun(instance);
+  const refresh = (existing: CountedRun | null, ...statusIds: ReadonlyArray<string>) =>
     appliedUnderLease(
-      instance.core,
+      instance,
       statusIds.map((id) => ({ id, action: "rehydrate" })),
       downloadedAt + HOUR_MS,
       downloadedAt,
+      existing,
     );
   const fetches = (ids: ReadonlyArray<number>) =>
     ids.map((itemId) => database.rowCount("jobs", "kind = 'fetch' and item_id = ?", itemId));
 
-  assert.deepEqual(await heldAfterFirstRefresh(t, instance, () => refresh(...results)), {
+  assert.deepEqual(await heldAfterFirstRefresh(t, instance, () => refresh(run, ...results)), {
     kind: "held",
   });
+
+  assert.deepEqual(run.counts(), { removed: 0, refreshed: FIRST_GROUP });
 
   const firstCounts = fetches(itemIds);
 
@@ -192,11 +197,14 @@ export async function refreshResumed(t: TestContext, instance: Instance): Promis
 
   const newlyEdited = insertedXItem(instance, NEWLY_EDITED);
 
-  assert.deepEqual(await refresh(...results), {
+  const reopened = [gaveUp.itemId, readBefore.itemId, newlyEdited];
+
+  assert.deepEqual(await refresh(run, ...results), {
     kind: "applied",
     removed: 0,
-    refreshed: results.length,
+    refreshed: FIRST_GROUP + reopened.length,
   });
+  run.end();
   assert.deepEqual(
     fetches([...committed, ...left, { itemId: newlyEdited }].map(({ itemId }) => itemId)),
     [...ones(8), 2, 1, ...ones(FIRST_GROUP - OPENED_BY_THE_CHECK), 0, 1, 1],
@@ -206,10 +214,10 @@ export async function refreshResumed(t: TestContext, instance: Instance): Promis
 
   const raced = insertedXItem(instance, RACED);
 
-  assert.deepEqual(await pastedBeforeRefreshWrite(t, instance, RACED, () => refresh(RACED)), {
+  assert.deepEqual(await pastedBeforeRefreshWrite(t, instance, RACED, () => refresh(null, RACED)), {
     kind: "applied",
     removed: 0,
-    refreshed: 1,
+    refreshed: 0,
   });
 
   assert.ok(database.count("select fetched_at as n from items where id = ?", raced) > downloadedAt);

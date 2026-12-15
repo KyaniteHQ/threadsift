@@ -10,3 +10,4 @@ export { STAMPED_SEEN } from "./x-lease-stamped.ts";
 export { leaseSeen } from "./x-lease-fixtures.ts";
 export { LEASE_CALLS } from "./x-lease-apply.ts";
 export { refreshResumed } from "./x-refresh-fixtures.ts";
+export { COUNTED_SEEN, countedSeen, resumedWithdrawal } from "./x-count-fixtures.ts";

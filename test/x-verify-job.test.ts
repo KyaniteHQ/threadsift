@@ -14,13 +14,16 @@ import {
 import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
+  COUNTED_SEEN,
   EVICTED_SEEN,
   LEASE_CALLS,
   LOST_SEEN,
   STAMPED_SEEN,
   allJudged,
+  countedSeen,
   leaseSeen,
   refreshResumed,
+  resumedWithdrawal,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -28,7 +31,6 @@ import {
 import {
   WITHDRAWN_DIGEST,
   filedXItem,
-  heldAfterFirstDelete,
   heldWithdrawal,
   withdrawalStates,
   withdrawalTopic,
@@ -154,7 +156,6 @@ describe("a thread waits as stored state until every post of it was judged, and 
     const filed = (ids: ReadonlyArray<string>) =>
       Promise.all(ids.map((id) => filedXItem(verified, insertedXItem(verified, id))));
     const whole = await filed(WHOLE);
-    const stopped = await filed(STOPPED);
 
     assert.deepEqual(await withdraw(...WHOLE), { kind: "applied", removed: 3, refreshed: 0 });
     const uninterrupted = await withdrawalStates(verified, whole);
@@ -163,22 +164,22 @@ describe("a thread waits as stored state until every post of it was judged, and 
       Array.from(WHOLE, () => WITHDRAWN_STATE),
     );
 
-    assert.deepEqual(await heldAfterFirstDelete(t, verified, () => withdraw(...STOPPED)), {
-      kind: "held",
+    assert.deepEqual(await resumedWithdrawal(t, verified, STOPPED, counted), {
+      held: {
+        answer: { kind: "held" },
+        counts: { removed: 1, refreshed: 0 },
+        generations: [0, 0, 1],
+      },
+      resumed: {
+        value: { kind: "applied", removed: 3, refreshed: 0 },
+        calls: WITHDRAWAL_CALLS + LEASE_CALLS + CALLS_PER_WITHDRAWN_ITEM,
+      },
+      states: uninterrupted,
     });
-    const partway = await withdrawalStates(verified, stopped);
-    assert.deepEqual(
-      partway.map(({ generation }) => generation).toSorted((a, b) => a - b),
-      [0, 0, 1],
-    );
-
-    const resumed = await counted(() => withdraw(...STOPPED));
-
-    assert.deepEqual(resumed.value, { kind: "applied", removed: 2, refreshed: 0 });
-    assert.equal(resumed.calls, WITHDRAWAL_CALLS + LEASE_CALLS + CALLS_PER_WITHDRAWN_ITEM);
-    assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
 
     await refreshResumed(t, verified);
+
+    assert.deepEqual(await countedSeen(t, verified), COUNTED_SEEN);
 
     assert.deepEqual(await leaseSeen(t, verified, Date.now()), {
       concurrent: { applied: 1, states: [WITHDRAWN_STATE], holders: [] },
@@ -189,9 +190,9 @@ describe("a thread waits as stored state until every post of it was judged, and 
       },
       outlived: { afterFirst: [3], afterBoth: [] },
       fencedOut: {
-        root: [{ kind: "held" }, { kind: "applied", removed: 1, refreshed: 0 }],
-        refresh: [{ kind: "held" }, { kind: "applied", removed: 0, refreshed: 1 }],
-        reply: [{ kind: "held" }, { kind: "applied", removed: 1, refreshed: 0 }],
+        root: { answers: ["held", "applied"], counted: { removed: 1, refreshed: 0 } },
+        refresh: { answers: ["held", "applied"], counted: { removed: 0, refreshed: 1 } },
+        reply: { answers: ["held", "applied"], counted: { removed: 1, refreshed: 0 } },
         states: [WITHDRAWN_STATE],
         replies: 0,
         holders: [],

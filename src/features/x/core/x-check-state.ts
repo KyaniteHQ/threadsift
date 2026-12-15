@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
@@ -35,6 +36,11 @@ const LIVE = ["claimed", "running"] as const;
 export interface Fence {
   readonly trigger: Trigger;
   readonly run: string;
+}
+
+export interface Holding {
+  readonly fence: Readonly<Fence>;
+  readonly lease: Readonly<CheckLease>;
 }
 
 export interface Claim extends Fence {
@@ -164,8 +170,6 @@ export async function stampedDownload(
 interface Progress {
   readonly now: number;
   readonly looked: number;
-  readonly removed: number;
-  readonly refreshed: number;
   readonly cursor: string | null;
 }
 
@@ -180,8 +184,6 @@ export async function progressedRun(
     .set({
       touchedAt: progress.now,
       looked: sql`${xChecks.looked} + ${progress.looked}`,
-      removed: sql`${xChecks.removed} + ${progress.removed}`,
-      refreshed: sql`${xChecks.refreshed} + ${progress.refreshed}`,
       cursor: progress.cursor,
     })
     .where(and(fenced(fence), eq(xChecks.state, "running"), ownedBy(lease)))
@@ -190,15 +192,26 @@ export async function progressedRun(
   return written.length > 0;
 }
 
-export interface Counts {
-  readonly looked?: number;
-  readonly removed: number;
-  readonly refreshed: number;
+export type Counts = Readonly<{ looked: number }>;
+
+export interface Counted {
+  readonly removed: SQLWrapper | number;
+  readonly refreshed: SQLWrapper | number;
+}
+
+export function countedRun(db: Database, fence: Readonly<Fence>, counted: Readonly<Counted>) {
+  return db
+    .update(xChecks)
+    .set({
+      removed: sql`${xChecks.removed} + ${counted.removed}`,
+      refreshed: sql`${xChecks.refreshed} + ${counted.refreshed}`,
+    })
+    .where(and(fenced(fence), eq(xChecks.state, "running")));
 }
 
 export type Outcome =
-  | { readonly kind: "done"; readonly counts?: Readonly<Counts> }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly counts?: Readonly<Counts> };
+  | { readonly kind: "done"; readonly counts?: Counts }
+  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly counts?: Counts };
 
 export async function endedRun(
   db: Database,
@@ -215,8 +228,6 @@ export async function endedRun(
       touchedAt: now,
       reason: outcome.kind === "failed" ? outcome.reason : null,
       looked: outcome.counts?.looked ?? sql`${xChecks.looked}`,
-      removed: outcome.counts?.removed ?? sql`${xChecks.removed}`,
-      refreshed: outcome.counts?.refreshed ?? sql`${xChecks.refreshed}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
     })
     .where(and(fenced(fence), inArray(xChecks.state, LIVE), ownedBy(lease)))

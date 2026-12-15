@@ -1,9 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   highlights,
@@ -18,7 +18,7 @@ import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
-import type { CheckLease } from "./x-check-lease.ts";
+import type { Counted, Holding } from "./x-check-state.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
@@ -69,21 +69,36 @@ function clearedItem(db: Database, itemId: number, after: After) {
     .where(eq(items.id, itemId));
 }
 
-function refetchWrites(
-  db: Database,
-  itemId: number,
-  target: { readonly address: string; readonly normalizedUrl: string },
-  now: number,
-) {
+function refetchWrites(db: Database, itemId: number, address: string, now: number) {
   return [
     reopenedFetch(db, eq(items.id, itemId), null),
-    openingJob(db, {
-      kind: "fetch",
-      address: target.address,
-      normalizedUrl: target.normalizedUrl,
-      now,
-    }),
+    opening(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
   ] as const;
+}
+
+function countedWithdrawal(db: Database, itemId: number, after: After): Counted {
+  const stored = eq(items.id, itemId);
+
+  if (after === "refresh") {
+    const refetched = db.$count(items, stored);
+
+    return { removed: refetched, refreshed: refetched };
+  }
+
+  const withdrawn = and(
+    stored,
+    or(
+      sql`${items.xNote} is not 'x-post-absent'`,
+      isNotNull(items.postText),
+      isNotNull(items.postTextKey),
+      isNotNull(items.title),
+      sql`exists (select 1 from ${threads} where ${threads.itemId} = ${items.id})`,
+      sql`exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${items.id})`,
+      sql`exists (select 1 from ${media} where ${media.itemId} = ${items.id})`,
+    ),
+  );
+
+  return { removed: db.$count(items, withdrawn), refreshed: 0 };
 }
 
 export async function withdrawnPost(
@@ -91,17 +106,17 @@ export async function withdrawnPost(
   itemId: number,
   after: After,
   now: number,
-  lease: Readonly<CheckLease>,
+  holding: Readonly<Holding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
   const [fetchTarget] = await db
-    .select({ address: items.originalUrl, normalizedUrl: items.normalizedUrl })
+    .select({ address: items.originalUrl })
     .from(items)
     .where(eq(items.id, itemId));
 
   if (fetchTarget === undefined) return "withdrawn";
 
-  const refetch = after === "refresh" ? refetchWrites(db, itemId, fetchTarget, now) : [];
+  const refetch = after === "refresh" ? refetchWrites(db, itemId, fetchTarget.address, now) : [];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
@@ -114,7 +129,8 @@ export async function withdrawnPost(
   const written = await batchedUnlessHeld(
     db,
     [...itemFileReads(db, itemId), ...writes] as const,
-    lease,
+    holding,
+    countedWithdrawal(db, itemId, after),
   );
 
   if (written === "held") return "held";

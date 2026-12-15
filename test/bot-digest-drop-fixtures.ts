@@ -61,7 +61,7 @@ export async function replyDroppedAfterAnswer(instance: Instance): Promise<void>
   assert.equal(await outcome.currency.current(), true);
 
   const dropped = await appliedUnderLease(
-    instance.core,
+    instance,
     [{ id: reply.id, action: "delete" }],
     Date.now(),
   );
