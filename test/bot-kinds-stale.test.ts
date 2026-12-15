@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
+import { replyDroppedAfterAnswer } from "./bot-digest-drop-fixtures.ts";
 import { KIND_CASES } from "./bot-kinds-cases.ts";
 import type { KindCase } from "./bot-kinds-cases.ts";
 import { answeredAs, botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
@@ -47,6 +48,8 @@ describe("an answer whose guard moved between the send and the answer is accepte
             ["queued", 0, 3],
           );
           assert.equal(kindCase.wrote(instance, owner), false);
+
+          if (kindCase.kind === "digest") await replyDroppedAfterAnswer(instance);
         });
       });
     }
