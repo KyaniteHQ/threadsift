@@ -382,7 +382,7 @@ The app differs from this section in these places:
 
 - **Contrast check.** No check measures every combination of Style, Theme, Accent and Font ([Testing](docs/testing.md#what-no-check-covers)). That check is still a target.
 - **Selected state.** The current entry of the Instance menu, and in the phone sheet the current page's link, carry a 2px accent-ink line at their start (Components, Navigation).
-- **Agent work.** A processing List row or Grid card shows a spinner in its Kept strip, with its status words hidden from sight unless the Item is waiting. The paste card shows a spinner beside its status words, whether they name the read, the Digest or a wait. The Reader draws a waiting line only in the case that Components, Reader, states.
+- **Agent work.** A processing List row or Grid card of a Source whose read can fail (every Source but X) that is not waiting shows its status line: a spinner beside the status words, as tall as a failure line with its Try again button, so the failure replaces it in place. A processing X row and a waiting row show the spinner at the end of the Kept strip, and the status words stay hidden from sight unless the Item is waiting. The paste card shows a spinner beside its status words, whether they name the read, the Digest or a wait. The Reader draws a waiting line only in the case that Components, Reader, states.
 
 Where the app and this section differ, a change to the app follows the earlier sections.
 

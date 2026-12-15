@@ -5,10 +5,10 @@ import type { ListItem } from "../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { Byline, ReadingValue } from "./ItemRowLines.tsx";
+import { Byline, ReadingValue, showsPendingLine } from "./ItemRowLines.tsx";
 import { itemNotice, rejectsToken } from "./paste-card.ts";
 import { SETTINGS_PATH } from "./routing.ts";
-import { RETRY_LABEL, TOKEN_REFUSED } from "./text.ts";
+import { processingTitle, RETRY_LABEL, TOKEN_REFUSED } from "./text.ts";
 import { WaitText } from "./WaitText.tsx";
 
 export type RowIds = Readonly<{
@@ -104,6 +104,17 @@ function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
   );
 }
 
+function Pending({ item }: Readonly<{ item: ListItem }>) {
+  return (
+    <div className="it-fail it-pending" aria-hidden="true">
+      <p>
+        <Icon name="spin" className="ic ic-s proc-ic spin" />
+        {processingTitle(item)}
+      </p>
+    </div>
+  );
+}
+
 function StatusLines({
   item,
   sort,
@@ -122,7 +133,10 @@ function StatusLines({
   if (showsSkeleton(item)) {
     return (
       <>
-        <div className="it-end">{byline}</div>
+        <div className="it-end">
+          {byline}
+          {showsPendingLine(item) ? <Pending item={item} /> : null}
+        </div>
         <div className="skel" aria-hidden="true">
           <i />
         </div>
@@ -139,6 +153,7 @@ function StatusLines({
         </OwnerOnly>
       ) : null}
       {item.wait === null ? null : <Waiting wait={item.wait} />}
+      {showsPendingLine(item) ? <Pending item={item} /> : null}
       {item.retry === null &&
       (item.xNote === null || item.status === "processing") ? null : item.source === "x" ? (
         <OwnerOnly>

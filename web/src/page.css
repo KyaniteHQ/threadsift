@@ -189,6 +189,10 @@ dialog.sheet::backdrop {
   line-height: var(--lh-label);
 }
 
+.it-pending {
+  min-height: calc(var(--s2) + var(--ctl-h));
+}
+
 .it-fail p {
   display: flex;
   align-items: center;

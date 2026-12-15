@@ -78,18 +78,22 @@ export function RowBars({ item }: Readonly<{ item: ListItem }>) {
   );
 }
 
+export function showsPendingLine(item: Readonly<ListItem>): boolean {
+  return item.status === "processing" && item.wait === null && item.source !== "x";
+}
+
 export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>) {
   return (
     <p id={id} className="it-src">
-      {item.status === "processing" ? (
-        <>
-          <Icon name="spin" className="ic ic-s proc-ic spin" />
-          <span className="vh">{processingTitle(item)}</span>
-        </>
-      ) : null}
       {keyed(rowStrip(item).parts).map(({ key, text }) => (
         <span key={key}>{text}</span>
       ))}
+      {item.status === "processing" ? (
+        <>
+          {showsPendingLine(item) ? null : <Icon name="spin" className="ic ic-s proc-ic spin" />}
+          <span className="vh">{processingTitle(item)}</span>
+        </>
+      ) : null}
     </p>
   );
 }
