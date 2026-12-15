@@ -25,7 +25,7 @@ import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files
 
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 
-export type After = "absent" | "refresh";
+export type After = "absent" | { readonly tag: string };
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
 
@@ -62,7 +62,7 @@ function clearedItem(db: Database, itemId: number, after: After) {
       digestFailure: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
-      xNote: after === "refresh" ? null : "x-post-absent",
+      xNote: after === "absent" ? "x-post-absent" : null,
       reason: null,
     })
     .where(eq(items.id, itemId));
@@ -83,17 +83,17 @@ export async function withdrawnPost(
   if (fetchTarget === undefined) return "withdrawn";
 
   const refetch =
-    after === "refresh"
-      ? [
+    after === "absent"
+      ? []
+      : [
           reopenedFetch(db, eq(items.id, itemId), null),
           openingJob(db, {
             kind: "fetch",
-            address: fetchTarget.address,
+            address: `${fetchTarget.address}${after.tag}`,
             normalizedUrl: fetchTarget.normalizedUrl,
             now,
           }),
-        ]
-      : [];
+        ];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,

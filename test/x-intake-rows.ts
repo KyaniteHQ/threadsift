@@ -169,35 +169,61 @@ export function stagedEdits(
   statusIds: ReadonlyArray<string>,
 ) {
   const { database, core } = instance;
-  const older = offlineXItem(instance, uneditedId);
-  const itemIds = [older, ...statusIds.map((statusId) => offlineXItem(instance, statusId))];
+  const itemIds = [uneditedId, ...statusIds].map((statusId) => offlineXItem(instance, statusId));
+  let run = "staged";
   database.exec(
-    "insert into x_checks (id, trigger, run, state, job_id, job_name, started_at, touched_at, ids) values (1, 'schedule', 'staged', 'running', 'staged-job', 'threadsift-staged', ?, ?, ?)",
+    "insert into x_checks (id, trigger, run, state, job_id, job_name, started_at, touched_at, ids) values (1, 'schedule', ?, 'running', 'staged-job', 'threadsift-staged', ?, ?, ?)",
+    run,
     Date.now(),
     Date.now(),
     statusIds.length,
   );
 
-  const listed = JSON.stringify(itemIds);
+  const fence = () => ({ trigger: "schedule", run }) as const;
+  const apply = (ids: ReadonlyArray<string>) =>
+    appliedResults(
+      core,
+      ids.map((id) => ({ id, action: "rehydrate" })),
+      Date.now(),
+      fence(),
+    );
+  const fetchesOf = (ids: ReadonlyArray<number>) =>
+    database.count(`select count(*) as n from jobs where ${FETCHES}`, JSON.stringify(ids));
+  const finishFetches = () => {
+    for (const jobId of itemIds.flatMap((itemId) => openJobIds(instance, itemId))) {
+      closedJob(instance, jobId);
+    }
+  };
 
   return {
-    older,
-    fetches: () => database.count(`select count(*) as n from jobs where ${FETCHES}`, listed),
-    finishFetches: () => {
-      for (const jobId of itemIds.flatMap((itemId) => openJobIds(instance, itemId))) {
-        closedJob(instance, jobId);
-      }
+    fetches: () => fetchesOf(itemIds),
+    fetchesOf,
+    finishFetches,
+    refresh: () => apply(statusIds),
+    newRun: () => {
+      finishFetches();
+      run = `${run}-next`;
+      database.exec("update x_checks set run = ?, cursor = null where id = 1", run);
     },
-    unmark: () => {
-      database.exec("update x_checks set cursor = null where id = 1");
+    endRun: () => {
+      database.exec(
+        "update x_checks set state = 'failed', ended_at = 1, reason = 'timed-out' where id = 1",
+      );
     },
-    refresh: () =>
-      appliedResults(
-        core,
-        statusIds.map((id) => ({ id, action: "rehydrate" })),
-        Date.now(),
-        { trigger: "schedule", run: "staged" },
-      ),
+    replace: async (statusId: string) => {
+      const [item] = database.rows(
+        z.object({ id: z.number() }),
+        "select id from items where normalized_url = ?",
+        `https://x.com/i/status/${statusId}`,
+      );
+      await instance.send("DELETE", `/api/items/${String(item?.id)}`);
+      const replacement = offlineXItem(instance, statusId);
+      itemIds.push(replacement);
+      await apply([statusId]);
+      finishFetches();
+
+      return replacement;
+    },
   };
 }
 
@@ -229,28 +255,28 @@ export async function heldAfterFirstFetch<Answer>(
   }
 }
 
-export async function overtakenApply<Answer>(
+export async function beforeFirstBatch<Answer>(
   t: TestContext,
   instance: Instance,
-  finish: () => void,
+  intervene: () => void | Promise<void>,
   apply: () => Promise<Answer>,
-) {
+): Promise<Answer> {
   const { db } = instance.core;
   const batch = db.batch.bind(db);
-  const first = new AsyncLocalStorage<true>();
-  let overtaking: Answer | null = null;
-  const overtaken = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
-    if (first.getStore() === true && overtaking === null) {
-      overtaking = await first.exit(apply);
-      finish();
+  const applying = new AsyncLocalStorage<true>();
+  let pending = true;
+  const mocked = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    if (pending && applying.getStore() === true) {
+      pending = false;
+      await applying.exit(intervene);
     }
 
     return batch(...args);
   });
 
   try {
-    return { overtaken: await first.run(true, apply), overtaking };
+    return await applying.run(true, apply);
   } finally {
-    overtaken.mock.restore();
+    mocked.mock.restore();
   }
 }

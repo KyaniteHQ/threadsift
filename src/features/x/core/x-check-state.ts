@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
@@ -14,7 +14,7 @@ import type {
 } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { jobs, xChecks } from "../../../core/kernel/schema.ts";
+import { xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
@@ -65,16 +65,13 @@ function fenced({ trigger, run }: Readonly<Fence>) {
   return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
 }
 
-export async function refreshMark(db: Database, fence: Readonly<Fence>): Promise<number | null> {
-  const [marked] = await db
-    .update(xChecks)
-    .set({
-      cursor: sql`coalesce(${xChecks.cursor}, (select coalesce(max(${jobs.id}), 0) from ${jobs}))`,
-    })
-    .where(and(fenced(fence), eq(xChecks.state, "running")))
-    .returning({ cursor: xChecks.cursor });
-
-  return marked === undefined ? null : Number(marked.cursor);
+export function runStillRunning(db: Database, fence: Readonly<Fence>) {
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(xChecks)
+      .where(and(fenced(fence), eq(xChecks.state, "running"))),
+  );
 }
 
 export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<boolean> {
