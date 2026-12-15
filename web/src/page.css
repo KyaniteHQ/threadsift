@@ -55,8 +55,7 @@ fieldset.fl-g {
 }
 
 .list-head[data-loading] {
-  height: var(--row-h);
-  box-sizing: content-box;
+  visibility: hidden;
 }
 
 [data-layout="list"]:not([data-bp~="narrow"]) :where(.lib) .search {

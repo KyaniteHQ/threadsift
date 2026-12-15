@@ -89,9 +89,13 @@ export function Notice({
   );
 }
 
-export function ListHead({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+export function ListHead({
+  label,
+  loading = false,
+  children,
+}: Readonly<{ label: string; loading?: boolean; children: ReactNode }>) {
   return (
-    <section className="list-head">
+    <section className="list-head" data-loading={loading ? true : undefined}>
       <p id={RESULTS_ID} className="results">
         {label}
       </p>

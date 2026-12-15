@@ -259,9 +259,9 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 /* 5. Items: one structure; rows and cards place the parts with grid areas ------ */
 .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
 .list-head p { margin: 0; }
-.list-head > p.results { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.list-head > p.results:has(+ .sort-by) { margin-block-end: -1lh; line-height: var(--lh-display); }
-.app[data-bp~="narrow"] .list-head:has(> p.results + p.label) { box-sizing: content-box; min-height: 2lh; line-height: var(--lh-display); }
+.list-head > p.results { flex: 1 1 8em; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.list-head > p.results:empty::before { content: '\a0'; }
+.list-head > p.results:has(+ .sort-by), .app[data-bp~="narrow"] .list-head > p.results { min-height: 2lh; line-height: var(--lh-display); }
 .results { color: var(--muted); }
 .sort-by { display: inline-flex; max-width: 100%; }
 .list-head .fl-sel { min-height: var(--row-h); }
@@ -385,7 +385,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 [data-layout="list"] .lib { position: relative; display: grid; height: 100%; grid-template-columns: var(--rail-w) minmax(var(--list-min), var(--list-w)) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
 [data-layout="list"] .lib-side { grid-column: 1; grid-row: 1 / -1; overflow-y: auto; scrollbar-gutter: stable; padding: var(--s5) var(--frame-pad); border-inline-end: var(--hw) solid var(--line); background: var(--surface-2); }
 [data-layout="list"] :where(.lib) .search { grid-column: 2; grid-row: 1; padding: var(--s4) var(--s4) var(--s2); }
-[data-layout="list"] :where(.lib) .list-head { grid-column: 2; grid-row: 2; padding: 0 var(--s4) var(--s3); border-bottom: var(--hw) solid var(--line); }
+[data-layout="list"] :where(.lib) .list-head { grid-column: 2; grid-row: 2; padding: var(--s1) var(--s4) var(--s2); border-bottom: var(--hw) solid var(--line); }
 [data-layout="list"] :where(.lib) .list { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
 [data-layout="list"] :where(.lib) :is(.search, .list-head, .list) { border-inline-end: var(--hw) solid var(--line); background: var(--surface); }
 
