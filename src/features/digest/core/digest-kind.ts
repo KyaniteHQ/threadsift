@@ -5,7 +5,7 @@ import { keptNotUpdated, markDigest } from "../../../core/kernel/digest-marker.t
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
 import { defineBasedAiKind } from "../../ai/core/ai-kind.ts";
-import { digestInput, generationCurrent } from "./digest-input.ts";
+import { digestInput, promptCurrent } from "./digest-input.ts";
 import { preparedDigest } from "./digest-prepare.ts";
 import { digestStored } from "./digest-publish.ts";
 import { DIGEST_TASK } from "./digest-task.ts";
@@ -23,8 +23,7 @@ export const digestKind = defineBasedAiKind({
   context: ContextSchema,
   label: "Digest",
   task: () => DIGEST_TASK,
-  current: ({ itemId, generation }) =>
-    generationCurrent({ id: itemId, generation, pendingDigest: null }),
+  current: promptCurrent,
   prepare: async (ports, job) => {
     const [item] = await digestInput(ports.db, job.itemId);
 

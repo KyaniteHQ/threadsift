@@ -7,6 +7,7 @@ import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
+import { commentsStored } from "../../thread/core/thread-selection.ts";
 
 export function digestInput(db: Database, id: number) {
   return db
@@ -37,6 +38,14 @@ export function generationCurrent(
   item: Readonly<Pick<DigestInput, "id" | "generation" | "pendingDigest">>,
 ) {
   return sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and ${items.generation} = ${item.generation} and ${items.pendingDigest} is ${item.pendingDigest} and not exists ${hasOpenJob("fetch")})`;
+}
+
+export function promptCurrent({
+  itemId,
+  generation,
+  submitted,
+}: Readonly<{ itemId: number; generation: number; submitted: ReadonlyArray<string> }>) {
+  return sql`${generationCurrent({ id: itemId, generation, pendingDigest: null })} and ${commentsStored({ itemId, generation }, submitted)}`;
 }
 
 export async function staleOutcome(
