@@ -259,6 +259,9 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 /* 5. Items: one structure; rows and cards place the parts with grid areas ------ */
 .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
 .list-head p { margin: 0; }
+.list-head > p.results { flex: 1 1 var(--sel-w); min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.list-head > p.results:empty::before { content: '\a0'; }
+.list-head > p.results:has(+ .sort-by), .app[data-bp~="narrow"] .list-head > p.results { min-height: 2lh; line-height: var(--lh-display); }
 .results { color: var(--muted); }
 .sort-by { display: inline-flex; max-width: 100%; }
 .list-head .fl-sel { min-height: var(--row-h); }

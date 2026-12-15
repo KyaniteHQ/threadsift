@@ -77,13 +77,9 @@ function Tools({
       >
         <LayoutToggle layout={layout} pick={pick} />
       </SearchField>
-      {list.status === "loading" ? (
-        <div className="list-head" data-loading aria-hidden="true" />
-      ) : (
-        <ListHead label={head}>
-          <SortSelect sort={sort} pick={pick} />
-        </ListHead>
-      )}
+      <ListHead label={head} loading={list.status === "loading"}>
+        <SortSelect sort={sort} pick={pick} />
+      </ListHead>
     </>
   );
 }
