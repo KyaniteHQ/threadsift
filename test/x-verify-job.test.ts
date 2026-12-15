@@ -14,7 +14,11 @@ import {
 import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
+  EVICTED_SEEN,
+  LEASE_CALLS,
+  LOST_SEEN,
   allJudged,
+  leaseSeen,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -38,6 +42,7 @@ const HELD_LATER = "1000000000000000007";
 const HELD_LISTING = "1000000000000000008";
 const WHOLE = ["1000000000000000009", "1000000000000000010", "1000000000000000011"];
 const STOPPED = ["1000000000000000012", "1000000000000000013", "1000000000000000014"];
+const UNTOUCHED_STATE = { generation: 0, cleared: 0, files: 1 };
 const WITHDRAWAL_CALLS = 9;
 const CALLS_PER_WITHDRAWN_ITEM = 3;
 const WITHDRAWN_STATE = { generation: 1, cleared: 1, files: 0 };
@@ -96,7 +101,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
     );
 
     assert.deepEqual(withdrawn.answer.value, { kind: "applied", removed: 1, refreshed: 0 });
-    assert.equal(withdrawn.answer.calls, WITHDRAWAL_CALLS);
+    assert.equal(withdrawn.answer.calls, WITHDRAWAL_CALLS + LEASE_CALLS);
     assert.equal(withdrawn.withdrawn, null);
     assert.equal(withdrawn.reclaimed, withdrawn.image);
     assert.equal(withdrawn.unclaimed, null);
@@ -168,8 +173,32 @@ describe("a thread waits as stored state until every post of it was judged, and 
     const resumed = await counted(() => withdraw(...STOPPED));
 
     assert.deepEqual(resumed.value, { kind: "applied", removed: 2, refreshed: 0 });
-    assert.equal(resumed.calls, WITHDRAWAL_CALLS + CALLS_PER_WITHDRAWN_ITEM);
+    assert.equal(resumed.calls, WITHDRAWAL_CALLS + LEASE_CALLS + CALLS_PER_WITHDRAWN_ITEM);
     assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
+
+    assert.deepEqual(await leaseSeen(t, verified, Date.now()), {
+      concurrent: { applied: 1, states: [WITHDRAWN_STATE], holders: [] },
+      checkNow: { manual: ["running", 0, 0], states: [UNTOUCHED_STATE], holders: [0] },
+      crashed: {
+        early: { states: [UNTOUCHED_STATE], holders: [0] },
+        expired: { states: [WITHDRAWN_STATE], holders: [] },
+      },
+      outlived: { afterFirst: [3], afterBoth: [] },
+      fencedOut: {
+        root: [{ kind: "held" }, { kind: "applied", removed: 1, refreshed: 0 }],
+        refresh: [{ kind: "held" }, { kind: "applied", removed: 0, refreshed: 1 }],
+        reply: [{ kind: "held" }, { kind: "applied", removed: 1, refreshed: 0 }],
+        states: [WITHDRAWN_STATE],
+        replies: 0,
+        holders: [],
+      },
+      reused: { afterOld: [8], afterBoth: [] },
+      backward: { answer: null, holders: [12] },
+      contested: [61],
+      ...EVICTED_SEEN,
+      ...LOST_SEEN,
+      failed: { during: [[4]], after: [] },
+    });
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {

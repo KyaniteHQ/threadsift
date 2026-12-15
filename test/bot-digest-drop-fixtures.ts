@@ -4,7 +4,6 @@ import { applyOutcome } from "../src/core/compose/job-finish.ts";
 import { latestTask } from "../src/features/ai/core/bot-task-rows.ts";
 import { digestHandler } from "../src/features/digest/core/digest-job.ts";
 import { digestKind } from "../src/features/digest/core/digest-kind.ts";
-import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import { DIGEST_ANSWER, caseOf } from "./bot-kinds-cases.ts";
 import {
   answeredAs,
@@ -16,6 +15,7 @@ import {
 } from "./bot-kinds-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
+import { appliedUnderLease } from "./x-lease-apply.ts";
 import { allJudged, storedForVerification, withOneReply } from "./x-verify-job-fixtures.ts";
 
 const STATUS_ID = "1000000000000000002";
@@ -60,7 +60,7 @@ export async function replyDroppedAfterAnswer(instance: Instance): Promise<void>
   assert.ok("currency" in outcome);
   assert.equal(await outcome.currency.current(), true);
 
-  const dropped = await appliedResults(
+  const dropped = await appliedUnderLease(
     instance.core,
     [{ id: reply.id, action: "delete" }],
     Date.now(),

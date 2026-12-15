@@ -1,6 +1,7 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import { settledReservation } from "./x-check-charge.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { endedRun } from "./x-check-state.ts";
@@ -12,15 +13,16 @@ export interface Batch {
   readonly ports: Readonly<CheckPorts>;
   readonly token: string | null;
   readonly fence: Fence;
+  readonly lease: Readonly<CheckLease>;
 }
 
 export async function cancelledQuietly(batch: Readonly<Batch>, jobId: string): Promise<void> {
-  const { ports, token } = batch;
+  const { ports, token, lease } = batch;
 
   if (token === null) return;
 
   await bestEffort({ event: "x-check-job-not-cancelled", fields: {} }, async () => {
-    const refused = await cancelledJob(wireOf(ports, token), jobId);
+    const refused = await cancelledJob(wireOf(ports, token, lease), jobId);
 
     if (refused !== null) report("x-check", { phase: "cancel", reason: refused.reason });
   });
@@ -43,13 +45,13 @@ export async function endedBatch(
   batch: Readonly<Batch>,
   outcome: Readonly<Outcome>,
 ): Promise<void> {
-  const { ports, token, fence } = batch;
-  const ended = await endedRun(ports.db, fence, Date.now(), outcome);
+  const { ports, token, fence, lease } = batch;
+  const ended = await endedRun(ports.db, fence, Date.now(), outcome, lease);
 
   if (ended === null) return;
 
-  await settledReservation(ports.db, ended, token === null ? null : wireOf(ports, token));
   reportedEnd(ended);
+  await settledReservation(ports.db, ended, token === null ? null : wireOf(ports, token, lease));
 }
 
 export async function failedBatchJob(
@@ -66,13 +68,13 @@ export async function uploadedBatch(
   opened: Readonly<Opened>,
   ids: ReadonlyArray<string>,
 ): Promise<void> {
-  const { ports, token } = batch;
+  const { ports, token, lease } = batch;
 
   if (token === null) return;
 
   if (opened.uploadPath === null) return failedBatchJob(batch, opened.job.id, "upload-refused");
 
-  const refused = await uploadedIds(wireOf(ports, token), opened.uploadPath, ids);
+  const refused = await uploadedIds(wireOf(ports, token, lease), opened.uploadPath, ids);
 
   if (refused === null) return;
 

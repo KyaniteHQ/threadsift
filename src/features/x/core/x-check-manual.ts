@@ -6,6 +6,8 @@ import { appliedResults } from "./x-check-apply.ts";
 import { LOOKUP_RESERVE_MS, lookedChunk } from "./x-check-chunk.ts";
 import { reportedEnd } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
+import { underCheckLease } from "./x-check-lease.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import {
   claimedRun,
@@ -28,6 +30,7 @@ interface Looking {
   readonly ports: Readonly<CheckPorts>;
   readonly fence: Fence;
   readonly deadline: number;
+  readonly lease: Readonly<CheckLease>;
 }
 
 function afterCursor(ids: ReadonlyArray<string>, cursor: string | null): ReadonlyArray<string> {
@@ -39,10 +42,10 @@ function afterCursor(ids: ReadonlyArray<string>, cursor: string | null): Readonl
 }
 
 async function endedManual(
-  { ports, fence }: Readonly<Looking>,
+  { ports, fence, lease }: Readonly<Looking>,
   outcome: { readonly kind: "done" } | { readonly kind: "failed"; readonly reason: XCheckFailure },
 ): Promise<void> {
-  const ended = await endedRun(ports.db, fence, Date.now(), outcome);
+  const ended = await endedRun(ports.db, fence, Date.now(), outcome, lease);
 
   if (ended === null) return;
 
@@ -53,7 +56,7 @@ async function lookedThrough(
   looking: Readonly<Looking>,
   rest: ReadonlyArray<string>,
 ): Promise<void> {
-  const { ports, fence } = looking;
+  const { ports, fence, lease } = looking;
 
   if (rest.length === 0) return endedManual(looking, { kind: "done" });
 
@@ -61,7 +64,7 @@ async function lookedThrough(
 
   if (await restoreHoldsLibrary(ports.db)) return;
 
-  const looked = await lookedChunk(ports, rest);
+  const looked = await lookedChunk(ports, rest, lease);
 
   if (looked.kind === "failed") return endedManual(looking, looked);
 
@@ -69,17 +72,23 @@ async function lookedThrough(
     ports,
     looked.absent.map((id) => ({ id, action: "delete" })),
     Date.now(),
+    lease,
   );
 
   if (applied.kind === "held") return;
 
-  const kept = await progressedRun(ports.db, fence, {
-    now: Date.now(),
-    looked: looked.chunk.length,
-    removed: applied.removed,
-    refreshed: applied.refreshed,
-    cursor: looked.chunk.at(-1) ?? null,
-  });
+  const kept = await progressedRun(
+    ports.db,
+    fence,
+    {
+      now: Date.now(),
+      looked: looked.chunk.length,
+      removed: applied.removed,
+      refreshed: applied.refreshed,
+      cursor: looked.chunk.at(-1) ?? null,
+    },
+    lease,
+  );
 
   if (kept) await lookedThrough(looking, rest.slice(looked.chunk.length));
 }
@@ -109,12 +118,14 @@ export async function startedManual(ports: Readonly<CheckPorts>, now: number): P
     return;
   }
 
-  if (!(await claimedRun(db, claim))) return;
+  if (!(await claimedRun(db, claim, null))) return;
 
   report("x-check", { phase: "started", trigger: "manual", ids: ids.length });
-  await lookedThrough(
-    { ports, fence: claim, deadline: now + MANUAL_BUDGET_MS },
-    afterCursor(ids, claim.cursor),
+  await underCheckLease(db, now, (lease) =>
+    lookedThrough(
+      { ports, fence: claim, deadline: now + MANUAL_BUDGET_MS, lease },
+      afterCursor(ids, claim.cursor),
+    ),
   );
 }
 
@@ -122,15 +133,16 @@ export async function continuedManual(
   ports: Readonly<CheckPorts>,
   row: Readonly<CheckRow>,
   now: number,
+  lease: Readonly<CheckLease>,
 ): Promise<void> {
   if (now - row.touchedAt < MANUAL_STALE_MS) return;
 
   const fence = fenceOf(row);
 
-  if (!(await recordedRun(ports.db, fence, { now }))) return;
+  if (!(await recordedRun(ports.db, fence, { now }, lease))) return;
 
   await lookedThrough(
-    { ports, fence, deadline: now + TAKEOVER_BUDGET_MS },
+    { ports, fence, deadline: now + TAKEOVER_BUDGET_MS, lease },
     afterCursor(await storedPostIds(ports.db), row.cursor),
   );
 }

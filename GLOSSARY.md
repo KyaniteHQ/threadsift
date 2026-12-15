@@ -57,7 +57,7 @@ An Item stored with its link and, when the source gave them, its title, author a
 _Avoid_: Stub, placeholder, bookmark
 
 **Daily check**:
-The job that, once a UTC day, asks X about every X post an Item stores (its post, its stored replies, the posts it quotes and the follow-ups of its Author thread), removes the X content of an Item whose post X reports deleted, protected, suspended or deactivated, and reads an edited post again. **Check now** (a Settings button) asks X about the same posts at once with a plain lookup, which costs X credit, and finds no edit. Settings shows the last result of each apart from the other. Both spend the Daily check limit, apart from the limits of the X API reader.
+The job that, once a UTC day, asks X about every X post an Item stores (its post, its stored replies, the posts it quotes and the follow-ups of its Author thread), removes the X content of an Item whose post X reports deleted, protected, suspended or deactivated, and reads an edited post again. **Check now** (a Settings button) asks X about the same posts with a plain lookup, which costs X credit, removes the X content of Items whose posts X no longer shows, and finds no edit. If it has to wait, it stays a run that has checked nothing, and a later scheduled run continues it. Only one application of the Daily check holds the stored lease at a time. A holder whose lease ended writes no withdrawal, no update of its run and no reservation of the Daily check limit, but a request it had already sent stays paid. Settings shows the last result of each apart from the other. Both spend the Daily check limit, apart from the limits of the X API reader.
 _Avoid_: Sweep, compliance job, sync
 
 **Threadsift bot**:

@@ -1,17 +1,18 @@
 import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { balanceMicrosOf } from "./x-api-credits.ts";
-import { xApiSend } from "./x-api-request.ts";
 import { utcDayOf } from "./x-api-spend.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import { checkReleased, checkReserved } from "./x-check-spend.ts";
 import { batchNeedMicros, recordedRun } from "./x-check-state.ts";
 import type { CheckRow, Fence } from "./x-check-state.ts";
+import { sentOver } from "./x-check-wire.ts";
 import type { Wire } from "./x-check-wire.ts";
 
 const OK = 200;
 
 export async function balanceMicros(wire: Readonly<Wire>): Promise<number | null> {
-  const { delivery } = await xApiSend({ ...wire, path: "/2/usage/credits" });
+  const { delivery } = await sentOver(wire, { path: "/2/usage/credits" });
 
   return delivery.kind === "answered" && delivery.status === OK
     ? balanceMicrosOf(delivery.text)
@@ -43,21 +44,40 @@ export async function settledReservation(
 
 export type Reserved = "reserved" | "over-limit" | "superseded";
 
+export interface Reservation {
+  readonly micros: number;
+  readonly day: string;
+}
+
+export function reservationOf(ids: number, now: number): Reservation {
+  return { micros: batchNeedMicros(ids), day: utcDayOf(now) };
+}
+
+export function releasedReservation(db: Database, { micros, day }: Readonly<Reservation>) {
+  return checkReleased(db, day, micros);
+}
+
 export async function reservedBatch(
   db: Database,
   fence: Readonly<Fence>,
-  request: Readonly<{ ids: number; limitMicros: number; now: number }>,
+  request: Readonly<{ reservation: Reservation; limitMicros: number; now: number }>,
+  lease: Readonly<CheckLease>,
 ): Promise<Reserved> {
-  const day = utcDayOf(request.now);
-  const micros = batchNeedMicros(request.ids);
+  const { reservation, limitMicros, now } = request;
 
-  if (!(await checkReserved(db, day, micros, request.limitMicros))) return "over-limit";
+  const reserving = await checkReserved(
+    db,
+    reservation.day,
+    reservation.micros,
+    limitMicros,
+    lease,
+  );
 
-  if (await recordedRun(db, fence, { now: request.now, reservation: { micros, day } })) {
-    return "reserved";
-  }
+  if (reserving !== "reserved") return reserving === "lost" ? "superseded" : reserving;
 
-  await checkReleased(db, day, micros);
+  if (await recordedRun(db, fence, { now, reservation }, lease)) return "reserved";
+
+  await releasedReservation(db, reservation);
 
   return "superseded";
 }

@@ -6,6 +6,7 @@ import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-ro
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
@@ -40,6 +41,7 @@ async function refreshedBatch(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
   now: number,
+  lease: Readonly<CheckLease>,
 ): Promise<Withdrawn> {
   const { db } = ports;
   const rows = await db
@@ -61,6 +63,7 @@ async function refreshedBatch(
         now,
       }),
     ]),
+    lease,
   );
 
   if (results === "held") return "held";
@@ -77,12 +80,15 @@ async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
   now: number,
+  lease: Readonly<CheckLease>,
 ): Promise<Withdrawn> {
   if (itemIds.length === 0) return "withdrawn";
 
-  const head = await refreshedBatch(ports, itemIds.slice(0, REFRESH_BATCH_ITEMS), now);
+  const head = await refreshedBatch(ports, itemIds.slice(0, REFRESH_BATCH_ITEMS), now, lease);
 
-  return head === "held" ? head : refreshedItems(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now);
+  return head === "held"
+    ? head
+    : refreshedItems(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now, lease);
 }
 
 function repliesByItem(
@@ -136,6 +142,7 @@ export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
+  lease: Readonly<CheckLease>,
 ): Promise<Applied> {
   const { db } = ports;
 
@@ -143,10 +150,10 @@ export async function appliedResults(
 
   const plan = await planned(db, results);
   const phases = [
-    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
-    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
-    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
-    () => refreshedItems(ports, plan.edited, now),
+    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, lease)),
+    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now, lease)),
+    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids, lease)),
+    () => refreshedItems(ports, plan.edited, now, lease),
   ];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };

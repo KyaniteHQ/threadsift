@@ -6,6 +6,7 @@ import { appliedResults } from "./x-check-apply.ts";
 import { endedBatch, failedBatchJob, uploadedBatch } from "./x-check-end.ts";
 import type { Batch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
 import { fenceOf, recordedRun } from "./x-check-state.ts";
 import type { CheckRow } from "./x-check-state.ts";
@@ -35,7 +36,12 @@ async function retriedDownload(
     return endedBatch(batch, { kind: "failed", reason });
   }
 
-  await recordedRun(batch.ports.db, batch.fence, { now: Date.now(), attempts: row.attempts + 1 });
+  await recordedRun(
+    batch.ports.db,
+    batch.fence,
+    { now: Date.now(), attempts: row.attempts + 1 },
+    batch.lease,
+  );
 }
 
 async function downloadedBatch(
@@ -53,7 +59,7 @@ async function downloadedBatch(
 
   if (path === null) return endedBatch(batch, { kind: "failed", reason: "download-failed" });
 
-  const downloaded = await downloadedResults(wireOf(ports, token), path);
+  const downloaded = await downloadedResults(wireOf(ports, token, batch.lease), path);
 
   if (downloaded.kind === "expired") {
     return endedBatch(batch, { kind: "failed", reason: "download-expired" });
@@ -65,7 +71,7 @@ async function downloadedBatch(
 
   if (downloaded.kind === "failed") return retriedDownload(batch, row, downloaded.reason);
 
-  const applied = await appliedResults(ports, downloaded.results, now);
+  const applied = await appliedResults(ports, downloaded.results, now, batch.lease);
 
   if (applied.kind === "held") return;
 
@@ -111,11 +117,12 @@ export async function steppedBatch(
   ports: Batch["ports"],
   row: Readonly<CheckRow>,
   now: number,
+  lease: Readonly<CheckLease>,
 ): Promise<void> {
   const { auth } = await loadXApi(ports);
   const { jobId } = row;
   const token = auth.kind === "token" ? auth.token : null;
-  const batch = { ports, token, fence: fenceOf(row) };
+  const batch = { ports, token, fence: fenceOf(row), lease };
 
   if (jobId === null) return;
 
@@ -123,7 +130,7 @@ export async function steppedBatch(
 
   if (token === null) return;
 
-  const read = await readJob(wireOf(ports, token), jobId);
+  const read = await readJob(wireOf(ports, token, lease), jobId);
 
   if (read.kind === "gone") return endedBatch(batch, { kind: "failed", reason: "job-failed" });
 

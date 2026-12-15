@@ -14,9 +14,12 @@ import type {
 } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
+import { holdsCheckLease } from "./x-check-lease.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
 
 export type CheckRow = typeof xChecks.$inferSelect;
@@ -65,7 +68,15 @@ function fenced({ trigger, run }: Readonly<Fence>) {
   return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
 }
 
-export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<boolean> {
+function ownedBy(lease: Readonly<CheckLease> | null) {
+  return lease === null ? undefined : holdsCheckLease(lease);
+}
+
+export async function claimedRun(
+  db: Database,
+  claim: Readonly<Claim>,
+  lease: Readonly<CheckLease> | null,
+): Promise<boolean> {
   const values = {
     trigger: claim.trigger,
     run: claim.run,
@@ -87,7 +98,7 @@ export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<
     balanceMicros: null,
     reason: null,
   } as const;
-  const written = await db
+  const claiming = db
     .insert(xChecks)
     .values({ id: ROW_ID[claim.trigger], jobName: claim.jobName, ...values })
     .onConflictDoUpdate({
@@ -96,8 +107,10 @@ export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<
       setWhere: sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${xChecks.touchedAt} < ${claim.now - CLAIM_STALE_MS})`,
     })
     .returning({ id: xChecks.id });
+  const written =
+    lease === null ? await claiming : await guardedWrite(db, holdsCheckLease(lease), claiming, []);
 
-  return written.length > 0;
+  return written !== null && written.length > 0;
 }
 
 interface Recorded {
@@ -112,6 +125,7 @@ export async function recordedRun(
   db: Database,
   fence: Readonly<Fence>,
   { now, jobId, balanceMicros, attempts, reservation }: Readonly<Recorded>,
+  lease: Readonly<CheckLease>,
 ): Promise<boolean> {
   const written = await db
     .update(xChecks)
@@ -124,7 +138,7 @@ export async function recordedRun(
       reservedMicros: reservation?.micros ?? sql`${xChecks.reservedMicros}`,
       reservedDay: reservation?.day ?? sql`${xChecks.reservedDay}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE)))
+    .where(and(fenced(fence), inArray(xChecks.state, LIVE), holdsCheckLease(lease)))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -142,6 +156,7 @@ export async function progressedRun(
   db: Database,
   fence: Readonly<Fence>,
   progress: Readonly<Progress>,
+  lease: Readonly<CheckLease>,
 ): Promise<boolean> {
   const written = await db
     .update(xChecks)
@@ -152,7 +167,7 @@ export async function progressedRun(
       refreshed: sql`${xChecks.refreshed} + ${progress.refreshed}`,
       cursor: progress.cursor,
     })
-    .where(and(fenced(fence), eq(xChecks.state, "running")))
+    .where(and(fenced(fence), eq(xChecks.state, "running"), ownedBy(lease)))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -173,6 +188,7 @@ export async function endedRun(
   fence: Readonly<Fence>,
   now: number,
   outcome: Readonly<Outcome>,
+  lease: Readonly<CheckLease> | null,
 ): Promise<CheckRow | null> {
   const [ended] = await db
     .update(xChecks)
@@ -186,7 +202,7 @@ export async function endedRun(
       refreshed: outcome.counts?.refreshed ?? sql`${xChecks.refreshed}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE)))
+    .where(and(fenced(fence), inArray(xChecks.state, LIVE), ownedBy(lease)))
     .returning();
 
   return ended ?? null;
@@ -197,7 +213,9 @@ export async function failedRun(
   claim: Readonly<Claim>,
   reason: XCheckFailure,
 ): Promise<void> {
-  if (await claimedRun(db, claim)) await endedRun(db, claim, claim.now, { kind: "failed", reason });
+  if (!(await claimedRun(db, claim, null))) return;
+
+  await endedRun(db, claim, claim.now, { kind: "failed", reason }, null);
 }
 
 const NEVER: XCheckRunView = {

@@ -171,6 +171,12 @@
       "x-api-posts.ts",
       "x-api-spend.ts",
       "x-check-apply.ts",
+      "x-check-batch.ts",
+      "x-check-charge.ts",
+      "x-check-chunk.ts",
+      "x-check-end.ts",
+      "x-check-lease.ts",
+      "x-check-state.ts",
       "x-oembed.ts",
       "x-verify-state.ts",
       "x-verify-store.ts"
