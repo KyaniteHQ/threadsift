@@ -188,7 +188,6 @@ a.btn { text-decoration: none; }
   .field:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; }
   .nt-field:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px; }
   .skel i { outline: 1px solid CanvasText; }
-  .it-proc .skel i { background: CanvasText; }
 }
 
 /* 3. Paste box and paste card -------------------------------------------- */
@@ -299,8 +298,9 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .skel i, .it-ghost i { display: block; height: var(--s2); border-radius: var(--r1); background: var(--surface-2); }
 @media (prefers-reduced-motion: no-preference) { .skel i, .it-ghost i { animation: shimmer var(--loop-pulse) ease-in-out infinite; } }
 .skel i { position: absolute; top: var(--s1); width: 60%; height: var(--s1); }
-.it-proc .skel i { background: linear-gradient(var(--acc-ink), var(--acc-ink)) 0 0 / 30% 100% no-repeat, var(--line); }
+.it-proc .skel i { top: calc(var(--s1) * var(--k)); height: var(--kept-h); background: linear-gradient(var(--acc-ink), var(--acc-ink)) 0 0 / 30% 100% no-repeat, var(--line); }
 @media (prefers-reduced-motion: no-preference) { .it-proc .skel i { animation: wait-sweep var(--loop-pulse) var(--ease-move) infinite alternate; } }
+@media (forced-colors: active) { .it-proc .skel i { forced-color-adjust: none; background: CanvasText; animation: none; outline: 0; } }
 
 [data-layout="list"] .it { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "share share" "meta meta" "title media" "tags media" "byline media" "note note"; column-gap: var(--s3); padding: 0 var(--s4) calc(var(--s3) * var(--k)); border-bottom: var(--hw) solid var(--line); }
 [data-layout="list"] .it > .tags, [data-layout="list"] .it-highlight { margin-top: calc(var(--s1) * var(--k)); }
