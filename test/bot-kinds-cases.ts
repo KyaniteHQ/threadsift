@@ -115,6 +115,15 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
           );
         },
       },
+      {
+        name: "a dropped reply",
+        move: (instance, context) => {
+          instance.database.exec(
+            "delete from thread_comments where item_id = ? and id = 'c1'",
+            DigestContext.parse(JSON.parse(context)).itemId,
+          );
+        },
+      },
     ],
   },
   {

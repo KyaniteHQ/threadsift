@@ -85,6 +85,13 @@ export function highlightedComments(
   return ids.length === 0 ? Promise.resolve([]) : commentsWhere(db, snapshot, selected(ids));
 }
 
+export function commentsStored(
+  snapshot: Readonly<{ itemId: number; generation: number }>,
+  ids: ReadonlyArray<string>,
+): SQL {
+  return sql`not exists (select 1 from json_each(${JSON.stringify(ids)}) as sent where not exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${snapshot.itemId} and ${threadComments.generation} = ${snapshot.generation} and ${threadComments.id} = sent.value))`;
+}
+
 export function submittedAmong(
   ids: ReadonlyArray<string>,
   submitted: ReadonlyArray<string>,
