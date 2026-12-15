@@ -294,7 +294,6 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-byline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--s2) * 2 + var(--sep)); margin: calc(var(--s1) * var(--k) * 1.5) 0 0; overflow-x: clip; color: var(--muted); }
 .it-byline > * { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .it-byline > .it-name { word-break: break-all; }
-.it-proc.it-link-only .it-title { min-height: calc(var(--t-title) * var(--lh-title)); font-family: var(--f-mono); font-size: var(--t-meta); overflow-wrap: anywhere; }
 .it-link-only .it-title { display: block; min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
 .it-link-only .it-open .vh { inset-inline-start: 0; }   /* the hidden text sits at the row's edge, not after the long link, so it adds no sideways scroll */
 .proc-ic { color: var(--acc-ink); }
@@ -302,6 +301,9 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .skel i, .it-ghost i { display: block; height: var(--s2); border-radius: var(--r1); background: var(--surface-2); }
 @media (prefers-reduced-motion: no-preference) { .skel i, .it-ghost i { animation: shimmer var(--loop-pulse) ease-in-out infinite; } }
 .skel i { position: absolute; top: var(--s1); width: 60%; height: var(--s1); }
+.it-proc .skel i { top: calc(var(--s1) * var(--k)); height: var(--kept-h); background: linear-gradient(var(--acc-ink), var(--acc-ink)) 0 0 / 30% 100% no-repeat, var(--line); }
+@media (prefers-reduced-motion: no-preference) { .it-proc .skel i { animation: wait-sweep var(--loop-pulse) var(--ease-move) infinite alternate; } }
+@media (forced-colors: active) { .it-proc .skel i { forced-color-adjust: none; background: CanvasText; animation: none; outline: 0; } }
 
 [data-layout="list"] .it { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "share share" "meta meta" "title media" "tags media" "byline media" "note note"; column-gap: var(--s3); padding: 0 var(--s4) calc(var(--s3) * var(--k)); border-bottom: var(--hw) solid var(--line); }
 [data-layout="list"] .it > .tags, [data-layout="list"] .it-highlight { margin-top: calc(var(--s1) * var(--k)); }

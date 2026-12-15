@@ -196,6 +196,22 @@ dialog.sheet::backdrop {
   color: var(--text);
 }
 
+.it-pending p {
+  display: grid;
+}
+
+.it-pending p > span {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.it-pending p > span + span,
+.it-pending .btn {
+  visibility: hidden;
+}
+
 .it-end {
   grid-area: byline;
 }

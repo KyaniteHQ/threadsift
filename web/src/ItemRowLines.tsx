@@ -1,6 +1,5 @@
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
-import { Icon } from "./Icon.tsx";
 import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { isDate } from "./saved-label.ts";
@@ -78,18 +77,21 @@ export function RowBars({ item }: Readonly<{ item: ListItem }>) {
   );
 }
 
+export function showsSkeleton(item: Readonly<ListItem>): boolean {
+  return item.status === "processing" && item.title === null && item.wait === null;
+}
+
+export function showsPendingLine(item: Readonly<ListItem>): boolean {
+  return showsSkeleton(item) && item.source !== "x";
+}
+
 export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>) {
   return (
     <p id={id} className="it-src">
-      {item.status === "processing" ? (
-        <>
-          <Icon name="spin" className="ic ic-s proc-ic spin" />
-          <span className="vh">{processingTitle(item)}</span>
-        </>
-      ) : null}
       {keyed(rowStrip(item).parts).map(({ key, text }) => (
         <span key={key}>{text}</span>
       ))}
+      {item.status === "processing" ? <span className="vh">{processingTitle(item)}</span> : null}
     </p>
   );
 }
