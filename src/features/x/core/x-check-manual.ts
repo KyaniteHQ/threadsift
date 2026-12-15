@@ -72,7 +72,7 @@ async function lookedThrough(
     ports,
     looked.absent.map((id) => ({ id, action: "delete" })),
     Date.now(),
-    lease,
+    looking,
     null,
   );
 
@@ -84,8 +84,6 @@ async function lookedThrough(
     {
       now: Date.now(),
       looked: looked.chunk.length,
-      removed: applied.removed,
-      refreshed: applied.refreshed,
       cursor: looked.chunk.at(-1) ?? null,
     },
     lease,

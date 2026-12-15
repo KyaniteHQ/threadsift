@@ -75,13 +75,13 @@ async function downloadedBatch(
 
   if (downloadedAt === null) return;
 
-  const applied = await appliedResults(ports, downloaded.results, now, batch.lease, downloadedAt);
+  const applied = await appliedResults(ports, downloaded.results, now, batch, downloadedAt);
 
   if (applied.kind === "held") return;
 
   await endedBatch(batch, {
     kind: "done",
-    counts: { looked: row.ids, removed: applied.removed, refreshed: applied.refreshed },
+    counts: { looked: row.ids },
   });
 }
 

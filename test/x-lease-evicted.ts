@@ -60,8 +60,6 @@ export const claimOf = (at: number, ids: number): Claim => ({
 const progress = (looked: number, cursor: string, at: number) => ({
   now: at,
   looked,
-  removed: 0,
-  refreshed: 0,
   cursor,
 });
 

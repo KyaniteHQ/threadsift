@@ -6,7 +6,6 @@ import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
-import type { CheckLease } from "./x-check-lease.ts";
 import {
   followingItemsOf,
   quotingItemsOf,
@@ -15,15 +14,14 @@ import {
   unrefreshed,
   unrefreshedItemsOf,
 } from "./x-check-locate.ts";
+import type { Holding } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { batchedUnlessHeld, droppedReplies } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { removedRetiredQuietly } from "./x-withdraw-files.ts";
 
-export type Applied =
-  | { readonly kind: "applied"; readonly removed: number; readonly refreshed: number }
-  | { readonly kind: "held" };
+export type Applied = { readonly kind: "applied" } | { readonly kind: "held" };
 
 const REFRESH_BATCH_ITEMS = 20;
 
@@ -48,10 +46,11 @@ async function refreshedBatch(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
   now: number,
-  lease: Readonly<CheckLease>,
+  holding: Readonly<Holding>,
   downloadedAt: number | null,
 ): Promise<Withdrawn> {
   const { db } = ports;
+  const listed = sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`;
   const stillUnrefreshed = (itemId: number) =>
     sql`${items.id} = ${itemId} and ${unrefreshed(downloadedAt)}`;
   const rows = await db
@@ -60,7 +59,7 @@ async function refreshedBatch(
       originalUrl: items.originalUrl,
     })
     .from(items)
-    .where(sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`);
+    .where(listed);
   const results = await batchedUnlessHeld(
     db,
     rows.flatMap((row) => [
@@ -72,7 +71,8 @@ async function refreshedBatch(
         where: stillUnrefreshed(row.itemId),
       }),
     ]),
-    lease,
+    holding,
+    { removed: 0, refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`) },
   );
 
   if (results === "held") return "held";
@@ -89,7 +89,7 @@ async function refreshedGroups(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
   now: number,
-  lease: Readonly<CheckLease>,
+  holding: Readonly<Holding>,
   downloadedAt: number | null,
 ): Promise<Withdrawn> {
   if (itemIds.length === 0) return "withdrawn";
@@ -98,25 +98,25 @@ async function refreshedGroups(
     ports,
     itemIds.slice(0, REFRESH_BATCH_ITEMS),
     now,
-    lease,
+    holding,
     downloadedAt,
   );
 
   return head === "held"
     ? head
-    : refreshedGroups(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now, lease, downloadedAt);
+    : refreshedGroups(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now, holding, downloadedAt);
 }
 
 async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
   now: number,
-  lease: Readonly<CheckLease>,
+  holding: Readonly<Holding>,
   downloadedAt: number | null,
 ): Promise<Withdrawn> {
   const pending = await unrefreshedItemsOf(ports.db, itemIds, downloadedAt);
 
-  return refreshedGroups(ports, pending, now, lease, downloadedAt);
+  return refreshedGroups(ports, pending, now, holding, downloadedAt);
 }
 
 function repliesByItem(
@@ -132,7 +132,6 @@ interface Plan {
   readonly refetched: ReadonlyArray<number>;
   readonly dropped: ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
   readonly edited: ReadonlyArray<number>;
-  readonly removed: number;
 }
 
 async function planned(
@@ -162,7 +161,6 @@ async function planned(
     refetched: [...passages].filter((itemId) => !absent.has(itemId)),
     dropped,
     edited: [...changed].filter((itemId) => !handled.has(itemId)),
-    removed: absent.size + passages.size + dropped.reduce((sum, [, ids]) => sum + ids.length, 0),
   };
 }
 
@@ -170,7 +168,7 @@ export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
-  lease: Readonly<CheckLease>,
+  holding: Readonly<Holding>,
   downloadedAt: number | null,
 ): Promise<Applied> {
   const { db } = ports;
@@ -179,19 +177,15 @@ export async function appliedResults(
 
   const plan = await planned(db, results);
   const phases = [
-    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, lease)),
-    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now, lease)),
-    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids, lease)),
-    () => refreshedItems(ports, plan.edited, now, lease, downloadedAt),
+    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
+    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now, holding)),
+    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids, holding)),
+    () => refreshedItems(ports, plan.edited, now, holding, downloadedAt),
   ];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };
 
   if (plan.absent.length + plan.refetched.length > 0) await removedRetiredQuietly(ports);
 
-  return {
-    kind: "applied",
-    removed: plan.removed,
-    refreshed: plan.edited.length + plan.refetched.length,
-  };
+  return { kind: "applied" };
 }

@@ -37,7 +37,7 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
       ),
     withdraw: (...statusIds: ReadonlyArray<string>) =>
       appliedUnderLease(
-        instance.core,
+        instance,
         statusIds.map((id) => ({ id, action: "delete" })),
         Date.now(),
       ),
