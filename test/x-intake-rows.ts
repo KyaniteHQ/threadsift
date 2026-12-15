@@ -96,7 +96,16 @@ export function refusalsIn(lines: ReadonlyArray<string>) {
   );
 }
 
-async function instanceConnection(t: TestContext, instance: Instance): Promise<DatabaseSync> {
+const CONNECTIONS = new WeakMap<Instance, DatabaseSync>();
+
+export async function instanceConnection(
+  t: TestContext,
+  instance: Instance,
+): Promise<DatabaseSync> {
+  const known = CONNECTIONS.get(instance);
+
+  if (known !== undefined) return known;
+
   const opened = t.mock.method(DatabaseSync.prototype, "prepare");
   await instance.core.db.run(sql`select 1`);
   const connection = opened.mock.calls.at(-1)?.this;
@@ -105,6 +114,8 @@ async function instanceConnection(t: TestContext, instance: Instance): Promise<D
   if (!(connection instanceof DatabaseSync)) {
     throw new TypeError("The Instance's database was not reached");
   }
+
+  CONNECTIONS.set(instance, connection);
 
   return connection;
 }

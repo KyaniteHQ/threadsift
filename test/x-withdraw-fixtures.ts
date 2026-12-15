@@ -5,12 +5,12 @@ import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { TodayListResponseSchema } from "../src/core/contract/today-contract.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
-import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { storePage } from "./overview-gap-fixtures.ts";
 import { digestOf } from "./x-intake-bodies.ts";
+import { appliedUnderLease } from "./x-lease-apply.ts";
 
 export const WITHDRAWN_DIGEST = digestOf();
 
@@ -36,7 +36,7 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
         key,
       ),
     withdraw: (...statusIds: ReadonlyArray<string>) =>
-      appliedResults(
+      appliedUnderLease(
         instance.core,
         statusIds.map((id) => ({ id, action: "delete" })),
         Date.now(),

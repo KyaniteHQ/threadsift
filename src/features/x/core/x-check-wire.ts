@@ -20,6 +20,7 @@ import type {
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
 import { xApiSend } from "./x-api-request.ts";
+import type { XApiRequest, XApiSent } from "./x-api-request.ts";
 
 const OK = { from: 200, below: 300 };
 
@@ -35,6 +36,18 @@ export interface Wire {
   readonly origin: string;
   readonly token: string;
   readonly signal: AbortSignal;
+  readonly held: () => Promise<void>;
+}
+
+export async function sentOver(
+  wire: Readonly<Wire>,
+  call: Readonly<XApiRequest & { readonly maxBytes?: number }>,
+): Promise<XApiSent> {
+  const { held, ...target } = wire;
+
+  await held();
+
+  return xApiSend({ ...target, ...call });
 }
 
 export interface Failed {
@@ -54,9 +67,9 @@ async function answered(
   call: Readonly<ComplianceCall>,
   maxBytes?: number,
 ): Promise<Answered> {
-  const sendable = { ...wire, ...call };
-  const { answer, delivery } = await xApiSend(
-    maxBytes === undefined ? sendable : { ...sendable, maxBytes },
+  const { answer, delivery } = await sentOver(
+    wire,
+    maxBytes === undefined ? call : { ...call, maxBytes },
   );
 
   if (delivery.kind === "answered") {

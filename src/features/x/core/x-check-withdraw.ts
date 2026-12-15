@@ -18,6 +18,7 @@ import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
+import type { CheckLease } from "./x-check-lease.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
@@ -68,11 +69,29 @@ function clearedItem(db: Database, itemId: number, after: After) {
     .where(eq(items.id, itemId));
 }
 
+function refetchWrites(
+  db: Database,
+  itemId: number,
+  target: { readonly address: string; readonly normalizedUrl: string },
+  now: number,
+) {
+  return [
+    reopenedFetch(db, eq(items.id, itemId), null),
+    openingJob(db, {
+      kind: "fetch",
+      address: target.address,
+      normalizedUrl: target.normalizedUrl,
+      now,
+    }),
+  ] as const;
+}
+
 export async function withdrawnPost(
   ports: Readonly<WithdrawPorts>,
   itemId: number,
   after: After,
   now: number,
+  lease: Readonly<CheckLease>,
 ): Promise<Withdrawn> {
   const { db } = ports;
   const [fetchTarget] = await db
@@ -82,18 +101,7 @@ export async function withdrawnPost(
 
   if (fetchTarget === undefined) return "withdrawn";
 
-  const refetch =
-    after === "refresh"
-      ? [
-          reopenedFetch(db, eq(items.id, itemId), null),
-          openingJob(db, {
-            kind: "fetch",
-            address: fetchTarget.address,
-            normalizedUrl: fetchTarget.normalizedUrl,
-            now,
-          }),
-        ]
-      : [];
+  const refetch = after === "refresh" ? refetchWrites(db, itemId, fetchTarget, now) : [];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
@@ -103,7 +111,11 @@ export async function withdrawnPost(
     ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
   ] as const;
-  const written = await batchedUnlessHeld(db, [...itemFileReads(db, itemId), ...writes] as const);
+  const written = await batchedUnlessHeld(
+    db,
+    [...itemFileReads(db, itemId), ...writes] as const,
+    lease,
+  );
 
   if (written === "held") return "held";
 

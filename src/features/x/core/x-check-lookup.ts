@@ -5,7 +5,7 @@ import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
 import { chargeOf } from "./x-api-metered.ts";
 import { isAbsentProblem } from "./x-api-posts.ts";
-import { xApiSend } from "./x-api-request.ts";
+import { sentOver } from "./x-check-wire.ts";
 import type { Wire } from "./x-check-wire.ts";
 
 export const LOOKUP_IDS = 100;
@@ -45,7 +45,7 @@ function absentIds(text: string): ReadonlyArray<string> | null {
 }
 
 export async function lookedUp(wire: Readonly<Wire>, ids: ReadonlyArray<string>): Promise<Looked> {
-  const { answer, delivery } = await xApiSend({ ...wire, path: `/2/tweets?ids=${ids.join(",")}` });
+  const { answer, delivery } = await sentOver(wire, { path: `/2/tweets?ids=${ids.join(",")}` });
   const { micros: chargedMicros } = chargeOf(
     { kind: "resources", worst: { posts: ids.length, users: 0 } },
     delivery,

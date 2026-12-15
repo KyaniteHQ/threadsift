@@ -57,3 +57,8 @@ export async function storedForVerification(
     (found) => found.length > 0 && found.every(({ state }) => state === "done"),
   );
 }
+
+export { EVICTED_SEEN } from "./x-lease-evicted.ts";
+export { LOST_SEEN } from "./x-lease-lost.ts";
+export { leaseSeen } from "./x-lease-fixtures.ts";
+export { LEASE_CALLS } from "./x-lease-apply.ts";
