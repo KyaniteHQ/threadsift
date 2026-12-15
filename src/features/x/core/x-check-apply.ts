@@ -1,13 +1,20 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { enqueueRows, openedRows, openingJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import type { CheckLease } from "./x-check-lease.ts";
-import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
+import {
+  followingItemsOf,
+  quotingItemsOf,
+  repliesOf,
+  rootItemsOf,
+  unrefreshed,
+  unrefreshedItemsOf,
+} from "./x-check-locate.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { batchedUnlessHeld, droppedReplies } from "./x-reply-withdraw.ts";
@@ -42,25 +49,27 @@ async function refreshedBatch(
   itemIds: ReadonlyArray<number>,
   now: number,
   lease: Readonly<CheckLease>,
+  downloadedAt: number | null,
 ): Promise<Withdrawn> {
   const { db } = ports;
+  const stillUnrefreshed = (itemId: number) =>
+    sql`${items.id} = ${itemId} and ${unrefreshed(downloadedAt)}`;
   const rows = await db
     .select({
       itemId: items.id,
       originalUrl: items.originalUrl,
-      normalizedUrl: items.normalizedUrl,
     })
     .from(items)
     .where(sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`);
   const results = await batchedUnlessHeld(
     db,
     rows.flatMap((row) => [
-      reopenedFetch(db, eq(items.id, row.itemId), null),
-      openingJob(db, {
+      reopenedFetch(db, stillUnrefreshed(row.itemId), null),
+      opening(db, {
         kind: "fetch",
         address: row.originalUrl,
-        normalizedUrl: row.normalizedUrl,
         now,
+        where: stillUnrefreshed(row.itemId),
       }),
     ]),
     lease,
@@ -76,19 +85,38 @@ async function refreshedBatch(
   return "withdrawn";
 }
 
+async function refreshedGroups(
+  ports: Readonly<WithdrawPorts>,
+  itemIds: ReadonlyArray<number>,
+  now: number,
+  lease: Readonly<CheckLease>,
+  downloadedAt: number | null,
+): Promise<Withdrawn> {
+  if (itemIds.length === 0) return "withdrawn";
+
+  const head = await refreshedBatch(
+    ports,
+    itemIds.slice(0, REFRESH_BATCH_ITEMS),
+    now,
+    lease,
+    downloadedAt,
+  );
+
+  return head === "held"
+    ? head
+    : refreshedGroups(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now, lease, downloadedAt);
+}
+
 async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
   now: number,
   lease: Readonly<CheckLease>,
+  downloadedAt: number | null,
 ): Promise<Withdrawn> {
-  if (itemIds.length === 0) return "withdrawn";
+  const pending = await unrefreshedItemsOf(ports.db, itemIds, downloadedAt);
 
-  const head = await refreshedBatch(ports, itemIds.slice(0, REFRESH_BATCH_ITEMS), now, lease);
-
-  return head === "held"
-    ? head
-    : refreshedItems(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now, lease);
+  return refreshedGroups(ports, pending, now, lease, downloadedAt);
 }
 
 function repliesByItem(
@@ -143,6 +171,7 @@ export async function appliedResults(
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
   lease: Readonly<CheckLease>,
+  downloadedAt: number | null,
 ): Promise<Applied> {
   const { db } = ports;
 
@@ -153,7 +182,7 @@ export async function appliedResults(
     () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, lease)),
     () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now, lease)),
     () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids, lease)),
-    () => refreshedItems(ports, plan.edited, now, lease),
+    () => refreshedItems(ports, plan.edited, now, lease, downloadedAt),
   ];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };

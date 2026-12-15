@@ -144,6 +144,23 @@ export async function recordedRun(
   return written.length > 0;
 }
 
+export async function stampedDownload(
+  db: Database,
+  fence: Readonly<Fence>,
+  now: number,
+  lease: Readonly<CheckLease>,
+): Promise<number | null> {
+  const [written] = await db
+    .update(xChecks)
+    .set({ cursor: sql`coalesce(${xChecks.cursor}, ${String(now)})` })
+    .where(and(fenced(fence), eq(xChecks.state, "running"), holdsCheckLease(lease)))
+    .returning({ cursor: xChecks.cursor });
+
+  const stamp = written?.cursor ?? null;
+
+  return stamp === null ? null : Number(stamp);
+}
+
 interface Progress {
   readonly now: number;
   readonly looked: number;

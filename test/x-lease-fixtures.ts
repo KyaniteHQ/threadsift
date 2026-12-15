@@ -11,6 +11,7 @@ import type { Instance } from "./instance.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
 import { evictedSeen } from "./x-lease-evicted.ts";
 import { lostSeen } from "./x-lease-lost.ts";
+import { stampedSeen } from "./x-lease-stamped.ts";
 import { filedXItem, withdrawalStates } from "./x-withdraw-fixtures.ts";
 
 const WINDOW_MS = 16 * 60_000;
@@ -44,7 +45,7 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
     });
   const stored = (id: string) => filedXItem(instance, insertedXItem(instance, id));
   const applying = (results: Results, at: number) => (lease: Readonly<CheckLease>) =>
-    appliedResults(core, results, at, lease);
+    appliedResults(core, results, at, lease, null);
   const deleting = (id: string, at: number) => applying([{ id, action: "delete" }], at);
   const taking = async (at: number, finish: Promise<void>) => {
     const taken = Promise.withResolvers<void>();
@@ -213,6 +214,8 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
     (thrown: Error) => thrown === failure,
   );
 
+  const stamped = await stampedSeen(instance, leased, now);
+
   return {
     concurrent,
     checkNow: checkNowSeen,
@@ -224,6 +227,7 @@ export async function leaseSeen(t: TestContext, instance: Instance, now: number)
     contested,
     ...evicted,
     ...lost,
+    ...stamped,
     failed: { during, after: holders() },
   };
 }

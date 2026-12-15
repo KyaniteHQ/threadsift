@@ -17,8 +17,10 @@ import {
   EVICTED_SEEN,
   LEASE_CALLS,
   LOST_SEEN,
+  STAMPED_SEEN,
   allJudged,
   leaseSeen,
+  refreshResumed,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -176,6 +178,8 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(resumed.calls, WITHDRAWAL_CALLS + LEASE_CALLS + CALLS_PER_WITHDRAWN_ITEM);
     assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
 
+    await refreshResumed(t, verified);
+
     assert.deepEqual(await leaseSeen(t, verified, Date.now()), {
       concurrent: { applied: 1, states: [WITHDRAWN_STATE], holders: [] },
       checkNow: { manual: ["running", 0, 0], states: [UNTOUCHED_STATE], holders: [0] },
@@ -197,6 +201,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       contested: [61],
       ...EVICTED_SEEN,
       ...LOST_SEEN,
+      ...STAMPED_SEEN,
       failed: { during: [[4]], after: [] },
     });
   });
