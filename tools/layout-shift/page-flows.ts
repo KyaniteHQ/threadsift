@@ -2,7 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
+import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
+import { modelRetryPresses } from "./model-flows.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
 
@@ -94,34 +96,11 @@ function confirmationPresses(section: Locator, label: string): ReadonlyArray<Pre
   ];
 }
 
-function modelRetryPresses(page: Page): ReadonlyArray<Press> {
-  const ai = page.locator("#ai");
-  return [
-    [
-      "AI Save with the saved values",
-      async () => {
-        await page.route(
-          "**/api/settings/ai/models",
-          (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }),
-          { times: 1 },
-        );
-        await button(ai, "Save").click();
-      },
-    ],
-    [
-      "Model list Try again",
-      async () => {
-        await button(ai, "Try again").click();
-        await ai.getByRole("radiogroup", { name: "Model", exact: true }).waitFor();
-      },
-    ],
-  ];
-}
-
 export const settingsActions: Steps = (page, tools) => {
   const main = page.getByRole("main");
   const sections = page.getByRole("navigation", { name: "Settings sections" });
   const keySection = page.locator("#owner-key");
+  const tokens = page.locator("#tokens");
   const provider = main.getByRole("combobox", { name: "Provider" });
   const jump: ReadonlyArray<Press> = tools.phone
     ? [["Jump to section", () => button(page, "Jump to section").click()]]
@@ -131,6 +110,16 @@ export const settingsActions: Steps = (page, tools) => {
     ...jump,
     ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
     ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
+    [
+      "Create token with no scope",
+      async () => {
+        await fill(tokens.getByLabel(SETTINGS.tokenName, { exact: true }), "Sweep token");
+        await tokens.getByRole("checkbox", { name: SETTINGS.scopeRead, exact: true }).uncheck();
+        await tokens.getByRole("checkbox", { name: SETTINGS.scopeAdd, exact: true }).uncheck();
+        await button(tokens, SETTINGS.createToken).click();
+        await tokens.getByText(SETTINGS.scopesRequired).waitFor();
+      },
+    ],
     ["Change owner key with no current key", () => button(keySection, OWNER_KEY.change).click()],
     [
       "change with a wrong owner key",
@@ -156,6 +145,21 @@ export const botSetupActions: Steps = async (page, tools) => {
     .getByRole("listitem")
     .filter({ hasText: BOT_SETUP_TEXT.templateLabel });
 
+  const webhookStep = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: BOT_SETUP_TEXT.step3Title });
+
+  const address = webhookStep.getByLabel(GROK_BOT_TEXT.addressLabel, { exact: true });
+  const save = (when: string, value: string, refusal: string): Press => [
+    `Save the webhook ${when}`,
+    async () => {
+      await fill(address, value);
+      await button(webhookStep, GROK_BOT_TEXT.save).click();
+      await webhookStep.getByText(refusal).waitFor();
+    },
+  ];
+
   await page.context().grantPermissions(["clipboard-write"]);
   await inTurn(page, tools, [
     [
@@ -165,6 +169,8 @@ export const botSetupActions: Steps = async (page, tools) => {
         await button(templateStep, SETTINGS.copied).waitFor();
       },
     ],
+    save("with an address and no key", "https://example.com/hook", GROK_BOT_TEXT.keyNeeded),
+    save("with no address", "", GROK_BOT_TEXT.invalidAddress),
   ]);
 };
 

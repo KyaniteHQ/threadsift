@@ -270,7 +270,7 @@ No run has covered these Proposal cases:
 - Layout shifts that the [layout shift sweep](../testing.md#layout-shift-sweep) still finds, or that no flow of it reaches:
   - The Paste card grows from its reading face to its failed face, about 106 px, when Try again and Dismiss appear, and its address moves 18 px.
   - A pasted link's failure line still adds height when its message is longer than the network failure's, for the GitHub token refusal, for every X failure and for a Digest failure.
-  - A Settings field message or field status that wraps adds its extra lines and moves what is below it. The scope error of Create token and the error of the model choice list take no room until they show. Bot setup keeps no message line under its Grok Bot fields, so its Save moves when a message appears.
+  - A Settings field message or field status that wraps adds its extra lines and moves what is below it. On Bot setup at 390 px wide, the address error of the Grok Bot step wraps to a second line.
   - On the Highlights page from 760 px wide, a search long enough to wrap the count moves the list.
 
 ## Export and Restore

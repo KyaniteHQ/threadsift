@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 
 import { AiSettingsViewSchema } from "../../src/core/contract/ai-settings-contract.ts";
 import type { AiSettingsView, ModelList } from "../../src/core/contract/ai-settings-contract.ts";
-import type { Steps } from "./presses.ts";
+import { button } from "./presses.ts";
+import type { Press, Steps } from "./presses.ts";
 
 type Saved = NonNullable<AiSettingsView["settings"]>;
 
@@ -134,6 +135,30 @@ async function sample(
     release.resolve();
     await page.unroute(path);
   }
+}
+
+export function modelRetryPresses(page: Page): ReadonlyArray<Press> {
+  const ai = page.locator("#ai");
+  return [
+    [
+      "AI Save with the saved values",
+      async () => {
+        await page.route(
+          "**/api/settings/ai/models",
+          (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }),
+          { times: 1 },
+        );
+        await button(ai, "Save").click();
+      },
+    ],
+    [
+      "Model list Try again",
+      async () => {
+        await button(ai, "Try again").click();
+        await ai.getByRole("radiogroup", { name: "Model", exact: true }).waitFor();
+      },
+    ],
+  ];
 }
 
 export function modelRegionCase(name: keyof typeof CASES): Steps {
