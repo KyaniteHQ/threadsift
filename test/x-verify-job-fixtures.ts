@@ -1,7 +1,10 @@
+import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
 import type { Judged } from "../src/core/contract/x-verdict.ts";
 import { XThreadSchema } from "../src/core/contract/x-wire.ts";
 import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import { enqueueItemJobs } from "../src/core/kernel/job-rows.ts";
+import { endedRun } from "../src/features/x/core/x-check-state.ts";
+import type { Counts } from "../src/features/x/core/x-check-state.ts";
 import { startingJudged } from "../src/features/x/core/x-verify-state.ts";
 import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
 import type { Instance } from "./instance.ts";
@@ -20,6 +23,28 @@ export const allJudged = (value: XThreadValue, verdicts: Judged = {}): Judged =>
   ...startingJudged(value),
   ...verdicts,
 });
+
+export function stagedDailyCheck(instance: Instance) {
+  const fence = { trigger: "schedule", run: "staged" } as const;
+  const now = Date.now();
+
+  instance.database.exec(
+    "insert into x_checks (id, trigger, run, state, job_id, job_name, started_at, touched_at) values (1, 'schedule', 'staged', 'running', 'staged-job', 'threadsift-staged', ?, ?)",
+    now,
+    now,
+  );
+
+  return {
+    fence,
+    shownAfterEnd: async (counts: Readonly<Counts>) => {
+      await endedRun(instance.core.db, fence, Date.now(), { kind: "done", counts });
+
+      const view = await instance.read("GET", "/api/settings/x-api", XApiSettingsViewSchema);
+
+      return view.check.scheduled;
+    },
+  };
+}
 
 export async function storedForVerification(
   instance: Instance,

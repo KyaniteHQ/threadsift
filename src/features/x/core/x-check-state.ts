@@ -1,4 +1,5 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
@@ -14,10 +15,11 @@ import type {
 } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { xChecks } from "../../../core/kernel/schema.ts";
+import { items, threadComments, threads, xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
+import type { After } from "./x-check-withdraw.ts";
 
 export type CheckRow = typeof xChecks.$inferSelect;
 
@@ -158,15 +160,62 @@ export async function progressedRun(
   return written.length > 0;
 }
 
+function countedRun(
+  db: Database,
+  fence: Readonly<Fence> | null,
+  { removed, refreshed }: Readonly<{ removed: SQL; refreshed: SQL }>,
+) {
+  if (fence === null) return [];
+
+  return [
+    db
+      .update(xChecks)
+      .set({
+        removed: sql`${xChecks.removed} + ${removed}`,
+        refreshed: sql`${xChecks.refreshed} + ${refreshed}`,
+      })
+      .where(and(fenced(fence), eq(xChecks.state, "running"))),
+  ];
+}
+
+export function countedWithdrawal(
+  db: Database,
+  fence: Readonly<Fence> | null,
+  { itemId, after }: Readonly<{ itemId: number; after: After }>,
+) {
+  const stored =
+    after === "absent"
+      ? sql`${items.xNote} is not 'x-post-absent'`
+      : exists(
+          db.select({ itemId: threads.itemId }).from(threads).where(eq(threads.itemId, items.id)),
+        );
+  const withdrawn = db.$count(items, and(eq(items.id, itemId), stored));
+
+  return countedRun(db, fence, {
+    removed: withdrawn,
+    refreshed: after === "refresh" ? withdrawn : sql`0`,
+  });
+}
+
+export function countedReplies(
+  db: Database,
+  fence: Readonly<Fence> | null,
+  dropped: SQL | undefined,
+) {
+  return countedRun(db, fence, {
+    removed: db.$count(threadComments, dropped),
+    refreshed: sql`0`,
+  });
+}
+
 export interface Counts {
-  readonly looked?: number;
-  readonly removed: number;
-  readonly refreshed: number;
+  readonly looked: number;
+  readonly edited: number;
 }
 
 export type Outcome =
   | { readonly kind: "done"; readonly counts?: Readonly<Counts> }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly counts?: Readonly<Counts> };
+  | { readonly kind: "failed"; readonly reason: XCheckFailure };
 
 export async function endedRun(
   db: Database,
@@ -174,6 +223,7 @@ export async function endedRun(
   now: number,
   outcome: Readonly<Outcome>,
 ): Promise<CheckRow | null> {
+  const counts = outcome.kind === "done" ? outcome.counts : undefined;
   const [ended] = await db
     .update(xChecks)
     .set({
@@ -181,9 +231,8 @@ export async function endedRun(
       endedAt: now,
       touchedAt: now,
       reason: outcome.kind === "failed" ? outcome.reason : null,
-      looked: outcome.counts?.looked ?? sql`${xChecks.looked}`,
-      removed: outcome.counts?.removed ?? sql`${xChecks.removed}`,
-      refreshed: outcome.counts?.refreshed ?? sql`${xChecks.refreshed}`,
+      looked: counts?.looked ?? sql`${xChecks.looked}`,
+      refreshed: sql`${xChecks.refreshed} + ${counts?.edited ?? 0}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
     })
     .where(and(fenced(fence), inArray(xChecks.state, LIVE)))

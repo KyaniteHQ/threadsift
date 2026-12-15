@@ -7,14 +7,21 @@ import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
+import { countedReplies, countedWithdrawal } from "./x-check-state.ts";
+import type { Fence } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
-import type { WithdrawPorts } from "./x-check-withdraw.ts";
-import { batchedUnlessHeld, droppedReplies } from "./x-reply-withdraw.ts";
+import type { After, WithdrawPorts } from "./x-check-withdraw.ts";
+import { batchedUnlessHeld, droppedReplies, droppedRows } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { removedRetiredQuietly } from "./x-withdraw-files.ts";
 
 export type Applied =
-  | { readonly kind: "applied"; readonly removed: number; readonly refreshed: number }
+  | {
+      readonly kind: "applied";
+      readonly removed: number;
+      readonly refreshed: number;
+      readonly edited: number;
+    }
   | { readonly kind: "held" };
 
 const REFRESH_BATCH_ITEMS = 20;
@@ -136,16 +143,21 @@ export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
+  fence: Readonly<Fence> | null,
 ): Promise<Applied> {
   const { db } = ports;
 
   if (await restoreHoldsLibrary(db)) return { kind: "held" };
 
   const plan = await planned(db, results);
+  const withdrawn = (after: After) => (itemId: number) =>
+    withdrawnPost(ports, itemId, after, now, countedWithdrawal(db, fence, { itemId, after }));
+  const dropped = ([itemId, ids]: Plan["dropped"][number]) =>
+    droppedReplies(db, itemId, ids, countedReplies(db, fence, droppedRows(itemId, ids)));
   const phases = [
-    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
-    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
-    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
+    () => inTurn(plan.absent, withdrawn("absent")),
+    () => inTurn(plan.refetched, withdrawn("refresh")),
+    () => inTurn(plan.dropped, dropped),
     () => refreshedItems(ports, plan.edited, now),
   ];
 
@@ -157,5 +169,6 @@ export async function appliedResults(
     kind: "applied",
     removed: plan.removed,
     refreshed: plan.edited.length + plan.refetched.length,
+    edited: plan.edited.length,
   };
 }

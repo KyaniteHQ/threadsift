@@ -69,6 +69,7 @@ async function lookedThrough(
     ports,
     looked.absent.map((id) => ({ id, action: "delete" })),
     Date.now(),
+    null,
   );
 
   if (applied.kind === "held") return;

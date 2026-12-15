@@ -15,6 +15,7 @@ import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
   allJudged,
+  stagedDailyCheck,
   storedForVerification,
   valueOf,
   withOneReply,
@@ -52,7 +53,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and the check then shows what both calls removed", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -81,7 +82,10 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(verificationRow(verified, itemId), undefined);
 
     const text = `About the X Item [${String(itemId)}]`;
-    const { kept, readPage, readToday, revision, withdraw } = await withdrawalTopic(verified, text);
+    const { kept, readPage, readToday, revision, withdraw, withdrawIn } = await withdrawalTopic(
+      verified,
+      text,
+    );
     const beforeWithdrawal = await readPage();
     const previousRevision = revision();
 
@@ -95,7 +99,12 @@ describe("a thread waits as stored state until every post of it was judged, and 
       counted(() => withdraw(FRESH)),
     );
 
-    assert.deepEqual(withdrawn.answer.value, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(withdrawn.answer.value, {
+      kind: "applied",
+      removed: 1,
+      refreshed: 0,
+      edited: 0,
+    });
     assert.equal(withdrawn.answer.calls, WITHDRAWAL_CALLS);
     assert.equal(withdrawn.withdrawn, null);
     assert.equal(withdrawn.reclaimed, withdrawn.image);
@@ -124,7 +133,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD),
     });
 
-    assert.deepEqual(held.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(held.answer, { kind: "applied", removed: 1, refreshed: 0, edited: 0 });
     assert.deepEqual(held.kept, [held.text, held.exported]);
 
     const heldLater = await heldWithdrawal(t, verified, insertedXItem(verified, HELD_LATER), {
@@ -132,7 +141,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD_LATER),
     });
 
-    assert.deepEqual(heldLater.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(heldLater.answer, { kind: "applied", removed: 1, refreshed: 0, edited: 0 });
     assert.deepEqual(heldLater.kept, [heldLater.exported]);
     assert.equal(heldLater.exportListed, false);
 
@@ -141,7 +150,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD_LISTING),
     });
 
-    assert.deepEqual(heldListing.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(heldListing.answer, { kind: "applied", removed: 1, refreshed: 0, edited: 0 });
     assert.deepEqual(heldListing.kept, [heldListing.exported]);
 
     const filed = (ids: ReadonlyArray<string>) =>
@@ -149,14 +158,22 @@ describe("a thread waits as stored state until every post of it was judged, and 
     const whole = await filed(WHOLE);
     const stopped = await filed(STOPPED);
 
-    assert.deepEqual(await withdraw(...WHOLE), { kind: "applied", removed: 3, refreshed: 0 });
+    assert.deepEqual(await withdraw(...WHOLE), {
+      kind: "applied",
+      removed: 3,
+      refreshed: 0,
+      edited: 0,
+    });
     const uninterrupted = await withdrawalStates(verified, whole);
     assert.deepEqual(
       uninterrupted,
       Array.from(WHOLE, () => WITHDRAWN_STATE),
     );
 
-    assert.deepEqual(await heldAfterFirstDelete(t, verified, () => withdraw(...STOPPED)), {
+    const check = stagedDailyCheck(verified);
+    const withdrawStopped = () => withdrawIn(check.fence)(...STOPPED);
+
+    assert.deepEqual(await heldAfterFirstDelete(t, verified, withdrawStopped), {
       kind: "held",
     });
     const partway = await withdrawalStates(verified, stopped);
@@ -165,11 +182,18 @@ describe("a thread waits as stored state until every post of it was judged, and 
       [0, 0, 1],
     );
 
-    const resumed = await counted(() => withdraw(...STOPPED));
+    const resumed = await counted(withdrawStopped);
 
-    assert.deepEqual(resumed.value, { kind: "applied", removed: 2, refreshed: 0 });
+    assert.deepEqual(resumed.value, { kind: "applied", removed: 2, refreshed: 0, edited: 0 });
     assert.equal(resumed.calls, WITHDRAWAL_CALLS + CALLS_PER_WITHDRAWN_ITEM);
     assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
+
+    const shown = await check.shownAfterEnd({ ...resumed.value, looked: STOPPED.length });
+
+    assert.deepEqual(
+      [shown.state, shown.looked, shown.removed, shown.refreshed],
+      ["done", 3, 3, 0],
+    );
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {

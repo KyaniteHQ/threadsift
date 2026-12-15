@@ -22,10 +22,20 @@ function listedIds(ids: ReadonlyArray<string>) {
   return sql`(select value from json_each(${JSON.stringify(ids)}))`;
 }
 
+export function droppedRows(itemId: number, replyIds: ReadonlyArray<string>) {
+  return and(
+    eq(threadComments.itemId, itemId),
+    eq(threadComments.source, "x"),
+    eq(threadComments.kind, "comment"),
+    sql`${threadComments.id} in ${listedIds(replyIds)}`,
+  );
+}
+
 export async function droppedReplies(
   db: Database,
   itemId: number,
   replyIds: ReadonlyArray<string>,
+  counted: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<Withdrawn> {
   const remaining = await db
     .select({ body: threadComments.body })
@@ -45,16 +55,8 @@ export async function droppedReplies(
       .where(
         and(eq(highlights.itemId, itemId), sql`${highlights.commentId} in ${listedIds(replyIds)}`),
       ),
-    db
-      .delete(threadComments)
-      .where(
-        and(
-          eq(threadComments.itemId, itemId),
-          eq(threadComments.source, "x"),
-          eq(threadComments.kind, "comment"),
-          sql`${threadComments.id} in ${listedIds(replyIds)}`,
-        ),
-      ),
+    ...counted,
+    db.delete(threadComments).where(droppedRows(itemId, replyIds)),
     ...commentPartWrites(
       db,
       eq(items.id, itemId),

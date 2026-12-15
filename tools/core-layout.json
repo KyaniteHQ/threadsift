@@ -171,6 +171,7 @@
       "x-api-posts.ts",
       "x-api-spend.ts",
       "x-check-apply.ts",
+      "x-check-state.ts",
       "x-oembed.ts",
       "x-verify-state.ts",
       "x-verify-store.ts"

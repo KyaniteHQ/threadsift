@@ -65,13 +65,13 @@ async function downloadedBatch(
 
   if (downloaded.kind === "failed") return retriedDownload(batch, row, downloaded.reason);
 
-  const applied = await appliedResults(ports, downloaded.results, now);
+  const applied = await appliedResults(ports, downloaded.results, now, batch.fence);
 
   if (applied.kind === "held") return;
 
   await endedBatch(batch, {
     kind: "done",
-    counts: { looked: row.ids, removed: applied.removed, refreshed: applied.refreshed },
+    counts: { looked: row.ids, edited: applied.edited },
   });
 }
 

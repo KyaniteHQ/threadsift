@@ -29,8 +29,13 @@ export type After = "absent" | "refresh";
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
 
-function contentWrites(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
+function contentWrites(
+  db: Database,
+  itemId: number,
+  counted: ReadonlyArray<BatchItem<"sqlite">>,
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
+    ...counted,
     ...closeItemJobs(db, sql`${itemId}`),
     db
       .delete(searchParts)
@@ -73,6 +78,7 @@ export async function withdrawnPost(
   itemId: number,
   after: After,
   now: number,
+  counted: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<Withdrawn> {
   const { db } = ports;
   const [fetchTarget] = await db
@@ -98,7 +104,7 @@ export async function withdrawnPost(
   const writes = [
     ...departure,
     ...derivedWrites(db, itemId, now),
-    ...contentWrites(db, itemId),
+    ...contentWrites(db, itemId, counted),
     clearedItem(db, itemId, after),
     ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
