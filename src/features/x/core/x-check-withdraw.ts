@@ -19,8 +19,8 @@ import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
-import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
-import type { Withdrawn } from "./x-reply-withdraw.ts";
+import { batchedUnlessStopped } from "./x-reply-withdraw.ts";
+import type { Unit, Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
@@ -29,13 +29,8 @@ export type After = "absent" | "refresh";
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
 
-function contentWrites(
-  db: Database,
-  itemId: number,
-  counted: ReadonlyArray<BatchItem<"sqlite">>,
-): ReadonlyArray<BatchItem<"sqlite">> {
+function contentWrites(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    ...counted,
     ...closeItemJobs(db, sql`${itemId}`),
     db
       .delete(searchParts)
@@ -73,12 +68,27 @@ function clearedItem(db: Database, itemId: number, after: After) {
     .where(eq(items.id, itemId));
 }
 
+function refetchWrites(
+  db: Database,
+  itemId: number,
+  {
+    address,
+    normalizedUrl,
+    now,
+  }: Readonly<{ address: string; normalizedUrl: string; now: number }>,
+) {
+  return [
+    reopenedFetch(db, eq(items.id, itemId), null),
+    openingJob(db, { kind: "fetch", address, normalizedUrl, now }),
+  ];
+}
+
 export async function withdrawnPost(
   ports: Readonly<WithdrawPorts>,
   itemId: number,
   after: After,
   now: number,
-  counted: ReadonlyArray<BatchItem<"sqlite">>,
+  unit: Readonly<Unit>,
 ): Promise<Withdrawn> {
   const { db } = ports;
   const [fetchTarget] = await db
@@ -88,30 +98,21 @@ export async function withdrawnPost(
 
   if (fetchTarget === undefined) return "withdrawn";
 
-  const refetch =
-    after === "refresh"
-      ? [
-          reopenedFetch(db, eq(items.id, itemId), null),
-          openingJob(db, {
-            kind: "fetch",
-            address: fetchTarget.address,
-            normalizedUrl: fetchTarget.normalizedUrl,
-            now,
-          }),
-        ]
-      : [];
+  const refetch = after === "refresh" ? refetchWrites(db, itemId, { ...fetchTarget, now }) : [];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
     ...derivedWrites(db, itemId, now),
-    ...contentWrites(db, itemId, counted),
+    ...unit.counted,
+    ...contentWrites(db, itemId),
     clearedItem(db, itemId, after),
     ...itemTextReplaced(db, eq(items.id, itemId), null),
     ...refetch,
   ] as const;
-  const written = await batchedUnlessHeld(db, [...itemFileReads(db, itemId), ...writes] as const);
+  const reads = itemFileReads(db, itemId);
+  const written = await batchedUnlessStopped(db, [...reads, ...writes] as const, unit);
 
-  if (written === "held") return "held";
+  if (!Array.isArray(written)) return written;
 
   const [texts, images, ...results] = written;
 

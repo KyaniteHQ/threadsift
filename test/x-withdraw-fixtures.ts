@@ -22,14 +22,16 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
 
   const day = startOfUtcDay(Date.now()) + DAY_MS;
 
+  const checkedIn = (
+    fence: Parameters<typeof appliedResults>[3],
+    results: Parameters<typeof appliedResults>[1],
+  ) => appliedResults(instance.core, results, Date.now(), fence);
   const withdrawIn =
     (fence: Parameters<typeof appliedResults>[3]) =>
     (...statusIds: ReadonlyArray<string>) =>
-      appliedResults(
-        instance.core,
-        statusIds.map((id) => ({ id, action: "delete" })),
-        Date.now(),
+      checkedIn(
         fence,
+        statusIds.map((id) => ({ id, action: "delete" })),
       );
 
   return {
@@ -47,6 +49,7 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
       ),
     withdraw: withdrawIn(null),
     withdrawIn,
+    checkedIn,
   };
 }
 

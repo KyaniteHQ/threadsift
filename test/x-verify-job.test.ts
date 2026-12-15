@@ -15,6 +15,9 @@ import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
   allJudged,
+  editedPassage,
+  lateTick,
+  refilledPassage,
   stagedDailyCheck,
   storedForVerification,
   valueOf,
@@ -53,7 +56,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and the check then shows what both calls removed", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and the check then shows what both calls removed, counts a passage once when a late batch finds it replaced or its edited Item is planned again, and commits no withdrawal after the check ended", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -82,10 +85,8 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(verificationRow(verified, itemId), undefined);
 
     const text = `About the X Item [${String(itemId)}]`;
-    const { kept, readPage, readToday, revision, withdraw, withdrawIn } = await withdrawalTopic(
-      verified,
-      text,
-    );
+    const { kept, readPage, readToday, revision, withdraw, withdrawIn, checkedIn } =
+      await withdrawalTopic(verified, text);
     const beforeWithdrawal = await readPage();
     const previousRevision = revision();
 
@@ -194,6 +195,11 @@ describe("a thread waits as stored state until every post of it was judged, and 
       [shown.state, shown.looked, shown.removed, shown.refreshed],
       ["done", 3, 3, 0],
     );
+
+    assert.deepEqual(await refilledPassage(t, verified, withdrawIn), [1, 1, 1]);
+    assert.deepEqual(await editedPassage(verified, checkedIn), [1, 1, 1, 1]);
+    const late = await lateTick(verified, withdrawIn);
+    assert.deepEqual(late, ["superseded", "superseded", "superseded", 0, 1, 1]);
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {

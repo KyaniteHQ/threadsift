@@ -15,11 +15,10 @@ import type {
 } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { items, threadComments, threads, xChecks } from "../../../core/kernel/schema.ts";
+import { xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
-import type { After } from "./x-check-withdraw.ts";
 
 export type CheckRow = typeof xChecks.$inferSelect;
 
@@ -65,6 +64,15 @@ export function fenceOf(row: Readonly<Pick<CheckRow, "trigger" | "run">>): Fence
 
 function fenced({ trigger, run }: Readonly<Fence>) {
   return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
+}
+
+export function runStillRunning(db: Database, fence: Readonly<Fence>) {
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(xChecks)
+      .where(and(fenced(fence), eq(xChecks.state, "running"))),
+  );
 }
 
 export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<boolean> {
@@ -160,10 +168,10 @@ export async function progressedRun(
   return written.length > 0;
 }
 
-function countedRun(
+export function countedRun(
   db: Database,
   fence: Readonly<Fence> | null,
-  { removed, refreshed }: Readonly<{ removed: SQL; refreshed: SQL }>,
+  { removed, refreshed }: Readonly<{ removed: SQL; refreshed: number }>,
 ) {
   if (fence === null) return [];
 
@@ -176,36 +184,6 @@ function countedRun(
       })
       .where(and(fenced(fence), eq(xChecks.state, "running"))),
   ];
-}
-
-export function countedWithdrawal(
-  db: Database,
-  fence: Readonly<Fence> | null,
-  { itemId, after }: Readonly<{ itemId: number; after: After }>,
-) {
-  const stored =
-    after === "absent"
-      ? sql`${items.xNote} is not 'x-post-absent'`
-      : exists(
-          db.select({ itemId: threads.itemId }).from(threads).where(eq(threads.itemId, items.id)),
-        );
-  const withdrawn = db.$count(items, and(eq(items.id, itemId), stored));
-
-  return countedRun(db, fence, {
-    removed: withdrawn,
-    refreshed: after === "refresh" ? withdrawn : sql`0`,
-  });
-}
-
-export function countedReplies(
-  db: Database,
-  fence: Readonly<Fence> | null,
-  dropped: SQL | undefined,
-) {
-  return countedRun(db, fence, {
-    removed: db.$count(threadComments, dropped),
-    refreshed: sql`0`,
-  });
 }
 
 export interface Counts {

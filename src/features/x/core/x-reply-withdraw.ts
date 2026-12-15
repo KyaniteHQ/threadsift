@@ -1,21 +1,37 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { guardHolds } from "../../../core/kernel/guards.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { highlights, items, threadComments } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { commentPartWrites } from "../../item/core/search.ts";
+import { runStillRunning } from "./x-check-state.ts";
+import type { Fence } from "./x-check-state.ts";
 
-export type Withdrawn = "withdrawn" | "held";
+export type Withdrawn = "withdrawn" | "held" | "superseded";
 
-export async function batchedUnlessHeld<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
+export interface Unit {
+  readonly fence: Readonly<Fence> | null;
+  readonly stored?: SQL;
+  readonly counted: ReadonlyArray<BatchItem<"sqlite">>;
+}
+
+export async function batchedUnlessStopped<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
   db: Database,
   writes: Writes,
+  { fence, stored }: Readonly<Pick<Unit, "fence" | "stored">>,
 ) {
-  const results = await whileOpen(() => heldBatch(db, writes));
+  const running = fence === null ? undefined : runStillRunning(db, fence);
+  const results = await whileOpen(() => heldBatch(db, writes, and(running, stored)));
 
-  return results === null || isClosed(results) ? "held" : results;
+  if (isClosed(results)) return "held";
+
+  if (results !== null) return results;
+
+  return running === undefined || (await guardHolds(db, running)) ? "withdrawn" : "superseded";
 }
 
 function listedIds(ids: ReadonlyArray<string>) {
@@ -35,7 +51,7 @@ export async function droppedReplies(
   db: Database,
   itemId: number,
   replyIds: ReadonlyArray<string>,
-  counted: ReadonlyArray<BatchItem<"sqlite">>,
+  unit: Readonly<Unit>,
 ): Promise<Withdrawn> {
   const remaining = await db
     .select({ body: threadComments.body })
@@ -48,21 +64,22 @@ export async function droppedReplies(
       ),
     )
     .orderBy(threadComments.position);
-  const written = await batchedUnlessHeld(db, [
+  const writes = [
     ...STALE.itemChanged(db, eq(items.id, itemId)),
     db
       .delete(highlights)
       .where(
         and(eq(highlights.itemId, itemId), sql`${highlights.commentId} in ${listedIds(replyIds)}`),
       ),
-    ...counted,
+    ...unit.counted,
     db.delete(threadComments).where(droppedRows(itemId, replyIds)),
     ...commentPartWrites(
       db,
       eq(items.id, itemId),
       remaining.flatMap(({ body }) => (body === null ? [] : [body])),
     ),
-  ] as const);
+  ] as const;
+  const written = await batchedUnlessStopped(db, writes, unit);
 
-  return written === "held" ? "held" : "withdrawn";
+  return Array.isArray(written) ? "withdrawn" : written;
 }
