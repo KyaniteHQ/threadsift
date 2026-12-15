@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
@@ -14,7 +14,7 @@ import type {
 } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { xChecks } from "../../../core/kernel/schema.ts";
+import { jobs, xChecks } from "../../../core/kernel/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { storedPostCount } from "./x-check-ids.ts";
 import { checkSpentOn } from "./x-check-spend.ts";
@@ -65,37 +65,16 @@ function fenced({ trigger, run }: Readonly<Fence>) {
   return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
 }
 
-export interface RefreshPosition {
-  readonly fence: Fence;
-  readonly through: number | null;
-}
+export async function refreshMark(db: Database, fence: Readonly<Fence>): Promise<number | null> {
+  const [marked] = await db
+    .update(xChecks)
+    .set({
+      cursor: sql`coalesce(${xChecks.cursor}, (select coalesce(max(${jobs.id}), 0) from ${jobs}))`,
+    })
+    .where(and(fenced(fence), eq(xChecks.state, "running")))
+    .returning({ cursor: xChecks.cursor });
 
-export function refreshPositionOf(
-  row: Readonly<Pick<CheckRow, "trigger" | "run" | "cursor">>,
-): RefreshPosition {
-  return { fence: fenceOf(row), through: row.cursor === null ? null : Number(row.cursor) };
-}
-
-export function refreshAdvance(
-  db: Database,
-  { fence, through }: Readonly<RefreshPosition>,
-  to: number,
-) {
-  const running = and(fenced(fence), eq(xChecks.state, "running"));
-  const expected = through === null ? null : String(through);
-
-  return {
-    unmoved: exists(
-      db
-        .select({ one: sql`1` })
-        .from(xChecks)
-        .where(and(running, sql`${xChecks.cursor} is ${expected}`)),
-    ),
-    write: db
-      .update(xChecks)
-      .set({ cursor: String(to) })
-      .where(running),
-  };
+  return marked === undefined ? null : Number(marked.cursor);
 }
 
 export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<boolean> {

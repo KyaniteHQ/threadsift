@@ -9,15 +9,17 @@ import {
   countedDatabaseCalls,
   heldAfterFirstFetch,
   itemRow,
+  overtakenApply,
   stagedEdits,
   verificationRow,
   verifyJobStates,
 } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
-import { authored, reply, thread } from "./x-thread-fixtures.ts";
+import { QUOTE_ID, authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
   allJudged,
   storedForVerification,
+  storedQuote,
   valueOf,
   withOneReply,
 } from "./x-verify-job-fixtures.ts";
@@ -40,10 +42,9 @@ const HELD_LATER = "1000000000000000007";
 const HELD_LISTING = "1000000000000000008";
 const WHOLE = ["1000000000000000009", "1000000000000000010", "1000000000000000011"];
 const STOPPED = ["1000000000000000012", "1000000000000000013", "1000000000000000014"];
-const EDITED = Array.from({ length: 21 }, (_, index) =>
-  String(1_000_000_000_000_000_100n + BigInt(index)),
-);
-const RESUMED_REFRESH_CALLS = 7;
+const EDITED = Array.from({ length: 21 }, (_, index) => String(BigInt(QUOTE_ID) + BigInt(index)));
+const RESUMED_REFRESH_CALLS = 8;
+const LATE_QUOTER = "1000000000000000015";
 const WITHDRAWAL_CALLS = 9;
 const CALLS_PER_WITHDRAWN_ITEM = 3;
 const WITHDRAWN_STATE = { generation: 1, cleared: 1, files: 0 };
@@ -58,7 +59,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and reads again only the edited Items after the last group a stopped check committed", async (t) => {
+  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway, and reads again only the edited Items a stopped check has not refreshed, also one below them that came to quote an edited post, and opens no second fetch when another call overtakes it", async (t) => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -177,35 +178,30 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(resumed.calls, WITHDRAWAL_CALLS + CALLS_PER_WITHDRAWN_ITEM);
     assert.deepEqual(await withdrawalStates(verified, stopped), uninterrupted);
 
-    const edits = stagedEdits(verified, EDITED);
+    const edits = stagedEdits(verified, LATE_QUOTER, EDITED);
 
-    assert.deepEqual(
-      await heldAfterFirstFetch(t, verified, edits.fetches, () => edits.refresh(edits.position())),
-      { kind: "held" },
-    );
+    assert.deepEqual(await heldAfterFirstFetch(t, verified, edits.fetches, edits.refresh), {
+      kind: "held",
+    });
     assert.equal(edits.fetches(), EDITED.length - 1);
     edits.finishFetches();
+    await storedQuote(verified, edits.older, LATE_QUOTER);
 
-    const rest = await counted(() => edits.refresh(edits.position()));
+    const rest = await counted(edits.refresh);
+    const refreshed = { kind: "applied", removed: 0, refreshed: EDITED.length + 1 };
 
     assert.deepEqual(
-      {
-        answer: rest.value,
-        calls: rest.calls,
-        fetches: edits.fetches(),
-        position: edits.position(),
-      },
-      {
-        answer: { kind: "applied", removed: 0, refreshed: EDITED.length },
-        calls: RESUMED_REFRESH_CALLS,
-        fetches: EDITED.length,
-        position: edits.itemIds.at(-1),
-      },
+      { ...rest, fetches: edits.fetches() },
+      { value: refreshed, calls: RESUMED_REFRESH_CALLS, fetches: EDITED.length + 1 },
     );
 
     edits.finishFetches();
-    assert.deepEqual(await edits.refresh(null), { kind: "superseded" });
-    assert.equal(edits.fetches(), EDITED.length);
+    edits.unmark();
+    assert.deepEqual(await overtakenApply(t, verified, edits.finishFetches, edits.refresh), {
+      overtaken: { kind: "superseded" },
+      overtaking: refreshed,
+    });
+    assert.equal(edits.fetches(), 2 * (EDITED.length + 1));
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {

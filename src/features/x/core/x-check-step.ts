@@ -7,7 +7,7 @@ import { endedBatch, failedBatchJob, uploadedBatch } from "./x-check-end.ts";
 import type { Batch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
 import { wireOf } from "./x-check-ports.ts";
-import { fenceOf, recordedRun, refreshPositionOf } from "./x-check-state.ts";
+import { fenceOf, recordedRun } from "./x-check-state.ts";
 import type { CheckRow } from "./x-check-state.ts";
 import { downloadedResults, readJob } from "./x-check-wire.ts";
 import type { Opened } from "./x-check-wire.ts";
@@ -65,7 +65,7 @@ async function downloadedBatch(
 
   if (downloaded.kind === "failed") return retriedDownload(batch, row, downloaded.reason);
 
-  const applied = await appliedResults(ports, downloaded.results, now, refreshPositionOf(row));
+  const applied = await appliedResults(ports, downloaded.results, now, batch.fence);
 
   if (applied.kind !== "applied") return;
 

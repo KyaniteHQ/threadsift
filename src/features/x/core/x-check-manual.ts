@@ -69,7 +69,7 @@ async function lookedThrough(
     ports,
     looked.absent.map((id) => ({ id, action: "delete" })),
     Date.now(),
-    { fence, through: null },
+    fence,
   );
 
   if (applied.kind !== "applied") return;

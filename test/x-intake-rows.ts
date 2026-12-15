@@ -152,50 +152,51 @@ export async function countedDatabaseCalls(t: TestContext, instance: Instance) {
 
 const FETCHES = "kind = 'fetch' and item_id in (select value from json_each(?))";
 
-export function stagedEdits(instance: Instance, statusIds: ReadonlyArray<string>) {
-  const { database, core } = instance;
-  const itemIds = statusIds.map((statusId) => {
-    const itemId = insertedXItem(instance, statusId);
-    database.exec(
-      "update items set original_url = ? where id = ?",
-      `https://x.invalid/someone/status/${statusId}`,
-      itemId,
-    );
+function offlineXItem(instance: Instance, statusId: string): number {
+  const itemId = insertedXItem(instance, statusId);
+  instance.database.exec(
+    "update items set original_url = ? where id = ?",
+    `https://x.invalid/someone/status/${statusId}`,
+    itemId,
+  );
 
-    return itemId;
-  });
+  return itemId;
+}
+
+export function stagedEdits(
+  instance: Instance,
+  uneditedId: string,
+  statusIds: ReadonlyArray<string>,
+) {
+  const { database, core } = instance;
+  const older = offlineXItem(instance, uneditedId);
+  const itemIds = [older, ...statusIds.map((statusId) => offlineXItem(instance, statusId))];
   database.exec(
     "insert into x_checks (id, trigger, run, state, job_id, job_name, started_at, touched_at, ids) values (1, 'schedule', 'staged', 'running', 'staged-job', 'threadsift-staged', ?, ?, ?)",
     Date.now(),
     Date.now(),
-    itemIds.length,
+    statusIds.length,
   );
 
   const listed = JSON.stringify(itemIds);
 
   return {
-    itemIds,
+    older,
     fetches: () => database.count(`select count(*) as n from jobs where ${FETCHES}`, listed),
     finishFetches: () => {
       for (const jobId of itemIds.flatMap((itemId) => openJobIds(instance, itemId))) {
         closedJob(instance, jobId);
       }
     },
-    position: () => {
-      const [row] = database.rows(
-        z.object({ cursor: z.string().nullable() }),
-        "select cursor from x_checks where id = 1",
-      );
-      const cursor = row?.cursor ?? null;
-
-      return cursor === null ? null : Number(cursor);
+    unmark: () => {
+      database.exec("update x_checks set cursor = null where id = 1");
     },
-    refresh: (through: number | null) =>
+    refresh: () =>
       appliedResults(
         core,
         statusIds.map((id) => ({ id, action: "rehydrate" })),
         Date.now(),
-        { fence: { trigger: "schedule", run: "staged" }, through },
+        { trigger: "schedule", run: "staged" },
       ),
   };
 }
@@ -225,5 +226,31 @@ export async function heldAfterFirstFetch<Answer>(
   } finally {
     held.mock.restore();
     instance.database.exec(RELEASE_LIBRARY);
+  }
+}
+
+export async function overtakenApply<Answer>(
+  t: TestContext,
+  instance: Instance,
+  finish: () => void,
+  apply: () => Promise<Answer>,
+) {
+  const { db } = instance.core;
+  const batch = db.batch.bind(db);
+  const first = new AsyncLocalStorage<true>();
+  let overtaking: Answer | null = null;
+  const overtaken = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    if (first.getStore() === true && overtaking === null) {
+      overtaking = await first.exit(apply);
+      finish();
+    }
+
+    return batch(...args);
+  });
+
+  try {
+    return { overtaken: await first.run(true, apply), overtaking };
+  } finally {
+    overtaken.mock.restore();
   }
 }

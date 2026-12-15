@@ -40,7 +40,7 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
         instance.core,
         statusIds.map((id) => ({ id, action: "delete" })),
         Date.now(),
-        { fence: { trigger: "schedule", run: "staged" }, through: null },
+        { trigger: "schedule", run: "staged" },
       ),
   };
 }

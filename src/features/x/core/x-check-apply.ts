@@ -1,4 +1,5 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, notExists, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -9,11 +10,11 @@ import {
   restoreHoldsLibrary,
   whileOpen,
 } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items, jobs } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
 import { followingItemsOf, quotingItemsOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
-import { refreshAdvance } from "./x-check-state.ts";
-import type { RefreshPosition } from "./x-check-state.ts";
+import { refreshMark } from "./x-check-state.ts";
+import type { Fence } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { droppedReplies } from "./x-reply-withdraw.ts";
@@ -48,22 +49,27 @@ function idsOf(
   return [...new Set(results.flatMap((result) => (result.action === action ? [result.id] : [])))];
 }
 
+interface Refetch {
+  readonly itemId: number;
+  readonly originalUrl: string;
+  readonly normalizedUrl: string;
+}
+
+function fetchesSince(db: Database, mark: number, ofItems: SQL) {
+  return db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(ofItems, eq(jobs.kind, "fetch"), gt(jobs.id, mark)));
+}
+
 async function refreshedBatch(
   ports: Readonly<WithdrawPorts>,
-  itemIds: ReadonlyArray<number>,
-  advance: Readonly<ReturnType<typeof refreshAdvance>>,
+  group: ReadonlyArray<Readonly<Refetch>>,
+  mark: number,
   now: number,
 ): Promise<Step> {
   const { db } = ports;
-  const rows = await db
-    .select({
-      itemId: items.id,
-      originalUrl: items.originalUrl,
-      normalizedUrl: items.normalizedUrl,
-    })
-    .from(items)
-    .where(sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`);
-  const writes = rows.flatMap((row) => [
+  const writes = group.flatMap((row) => [
     reopenedFetch(db, eq(items.id, row.itemId), null),
     openingJob(db, {
       kind: "fetch",
@@ -72,7 +78,9 @@ async function refreshedBatch(
       now,
     }),
   ]);
-  const results = await whileOpen(() => heldBatch(db, [...writes, advance.write], advance.unmoved));
+  const itemIds = group.map(({ itemId }) => itemId);
+  const unfetched = notExists(fetchesSince(db, mark, inArray(jobs.itemId, itemIds)));
+  const results = await whileOpen(() => heldBatch(db, writes, unfetched));
 
   if (results === null) return "superseded";
 
@@ -80,7 +88,7 @@ async function refreshedBatch(
 
   await enqueueRows(
     ports,
-    rows.flatMap((_row, index) => openedRows(results, index * 2 + 1, 1)),
+    group.flatMap((_row, index) => openedRows(results, index * 2 + 1, 1)),
   );
 
   return "withdrawn";
@@ -89,19 +97,33 @@ async function refreshedBatch(
 async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
-  position: Readonly<RefreshPosition>,
+  mark: number | null,
   now: number,
 ): Promise<Step> {
-  const group = itemIds.slice(0, REFRESH_BATCH_ITEMS);
-  const through = group.at(-1);
+  const { db } = ports;
 
-  if (through === undefined) return "withdrawn";
+  if (itemIds.length === 0) return "withdrawn";
 
-  const head = await refreshedBatch(ports, group, refreshAdvance(ports.db, position, through), now);
+  if (mark === null) return "superseded";
 
-  return head === "withdrawn"
-    ? refreshedItems(ports, itemIds.slice(REFRESH_BATCH_ITEMS), { ...position, through }, now)
-    : head;
+  const rows = await db
+    .select({
+      itemId: items.id,
+      originalUrl: items.originalUrl,
+      normalizedUrl: items.normalizedUrl,
+    })
+    .from(items)
+    .where(
+      and(
+        sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`,
+        notExists(fetchesSince(db, mark, eq(jobs.itemId, items.id))),
+      ),
+    );
+  const groups = Array.from({ length: Math.ceil(rows.length / REFRESH_BATCH_ITEMS) }, (_, index) =>
+    rows.slice(index * REFRESH_BATCH_ITEMS, (index + 1) * REFRESH_BATCH_ITEMS),
+  );
+
+  return inTurn(groups, (group) => refreshedBatch(ports, group, mark, now));
 }
 
 function repliesByItem(
@@ -146,7 +168,7 @@ async function planned(
     absent: [...absent],
     refetched: [...passages].filter((itemId) => !absent.has(itemId)),
     dropped,
-    edited: [...changed].filter((itemId) => !handled.has(itemId)).toSorted((a, b) => a - b),
+    edited: [...changed].filter((itemId) => !handled.has(itemId)),
     removed: absent.size + passages.size + dropped.reduce((sum, [, ids]) => sum + ids.length, 0),
   };
 }
@@ -155,19 +177,20 @@ export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
-  position: Readonly<RefreshPosition>,
+  fence: Readonly<Fence>,
 ): Promise<Applied> {
   const { db } = ports;
 
   if (await restoreHoldsLibrary(db)) return { kind: "held" };
 
   const plan = await planned(db, results);
-  const unopened = plan.edited.filter((itemId) => itemId > (position.through ?? 0));
+  const rehydrates = results.some(({ action }) => action === "rehydrate");
+  const mark = rehydrates ? await refreshMark(db, fence) : null;
   const phases = [
     () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now)),
     () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now)),
     () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids)),
-    () => refreshedItems(ports, unopened, position, now),
+    () => refreshedItems(ports, plan.edited, mark, now),
   ];
   const step = await inTurn(phases, (phase) => phase());
 

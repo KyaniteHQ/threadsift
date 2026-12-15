@@ -8,7 +8,7 @@ import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { verifyJobStates } from "./x-intake-rows.ts";
-import { authored, reply, thread } from "./x-thread-fixtures.ts";
+import { QUOTE_ID, authored, reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
 export const valueOf = (statusId: string): XThreadValue => XThreadSchema.parse(authored(statusId));
 
@@ -56,4 +56,11 @@ export async function storedForVerification(
     () => verifyJobStates(instance, itemId),
     (found) => found.length > 0 && found.every(({ state }) => state === "done"),
   );
+}
+
+export function storedQuote(instance: Instance, itemId: number, statusId: string): Promise<void> {
+  const value = XThreadSchema.parse(withQuote(thread([], { id: statusId })));
+  const judged = allJudged(value, { [QUOTE_ID]: "verified" });
+
+  return storedForVerification(instance, itemId, statusId, value, { judged });
 }
