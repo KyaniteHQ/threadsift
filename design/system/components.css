@@ -291,7 +291,6 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-byline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--s2) * 2 + var(--sep)); margin: calc(var(--s1) * var(--k) * 1.5) 0 0; overflow-x: clip; color: var(--muted); }
 .it-byline > * { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .it-byline > .it-name { word-break: break-all; }
-.it-proc.it-link-only .it-title { min-height: calc(var(--t-title) * var(--lh-title)); font-family: var(--f-mono); font-size: var(--t-meta); overflow-wrap: anywhere; }
 .it-link-only .it-title { display: block; min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
 .it-link-only .it-open .vh { inset-inline-start: 0; }   /* the hidden text sits at the row's edge, not after the long link, so it adds no sideways scroll */
 .proc-ic { color: var(--acc-ink); }
