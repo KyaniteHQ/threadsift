@@ -34,7 +34,8 @@
   position: absolute;
 }
 
-.auth form .fld:not(:has(~ .fld)) > .fld-err:empty:last-child {
+.auth form .fld:not(:has(~ .fld)) > .fld-err:empty:last-child,
+.sec .fld:not(:has(> .fld-status[data-kind="loading"])) > .field ~ .fld-err:empty:last-child {
   position: static;
   min-block-size: 1lh;
 }
