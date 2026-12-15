@@ -5,7 +5,10 @@ import type { TestContext } from "node:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import type { Instance } from "./instance.ts";
+import { closedJob, insertedXItem, openJobIds } from "./x-intake-fixtures.ts";
+import { HOLD_LIBRARY, RELEASE_LIBRARY } from "./x-withdraw-fixtures.ts";
 
 const ALL_TABLES = [
   "items",
@@ -145,4 +148,82 @@ export async function countedDatabaseCalls(t: TestContext, instance: Instance) {
 
     return { value, calls: calls - before };
   };
+}
+
+const FETCHES = "kind = 'fetch' and item_id in (select value from json_each(?))";
+
+export function stagedEdits(instance: Instance, statusIds: ReadonlyArray<string>) {
+  const { database, core } = instance;
+  const itemIds = statusIds.map((statusId) => {
+    const itemId = insertedXItem(instance, statusId);
+    database.exec(
+      "update items set original_url = ? where id = ?",
+      `https://x.invalid/someone/status/${statusId}`,
+      itemId,
+    );
+
+    return itemId;
+  });
+  database.exec(
+    "insert into x_checks (id, trigger, run, state, job_id, job_name, started_at, touched_at, ids) values (1, 'schedule', 'staged', 'running', 'staged-job', 'threadsift-staged', ?, ?, ?)",
+    Date.now(),
+    Date.now(),
+    itemIds.length,
+  );
+
+  const listed = JSON.stringify(itemIds);
+
+  return {
+    itemIds,
+    fetches: () => database.count(`select count(*) as n from jobs where ${FETCHES}`, listed),
+    finishFetches: () => {
+      for (const jobId of itemIds.flatMap((itemId) => openJobIds(instance, itemId))) {
+        closedJob(instance, jobId);
+      }
+    },
+    position: () => {
+      const [row] = database.rows(
+        z.object({ cursor: z.string().nullable() }),
+        "select cursor from x_checks where id = 1",
+      );
+      const cursor = row?.cursor ?? null;
+
+      return cursor === null ? null : Number(cursor);
+    },
+    refresh: (through: number | null) =>
+      appliedResults(
+        core,
+        statusIds.map((id) => ({ id, action: "rehydrate" })),
+        Date.now(),
+        { fence: { trigger: "schedule", run: "staged" }, through },
+      ),
+  };
+}
+
+export async function heldAfterFirstFetch<Answer>(
+  t: TestContext,
+  instance: Instance,
+  fetches: () => number,
+  apply: () => Promise<Answer>,
+): Promise<Answer> {
+  const { db } = instance.core;
+  const batch = db.batch.bind(db);
+  let holding = false;
+  const held = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    const results = await batch(...args);
+
+    if (!holding && fetches() > 0) {
+      holding = true;
+      instance.database.exec(HOLD_LIBRARY);
+    }
+
+    return results;
+  });
+
+  try {
+    return await apply();
+  } finally {
+    held.mock.restore();
+    instance.database.exec(RELEASE_LIBRARY);
+  }
 }

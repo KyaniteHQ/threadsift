@@ -69,9 +69,10 @@ async function lookedThrough(
     ports,
     looked.absent.map((id) => ({ id, action: "delete" })),
     Date.now(),
+    { fence, through: null },
   );
 
-  if (applied.kind === "held") return;
+  if (applied.kind !== "applied") return;
 
   const kept = await progressedRun(ports.db, fence, {
     now: Date.now(),

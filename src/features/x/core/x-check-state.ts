@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
@@ -63,6 +63,39 @@ export function fenceOf(row: Readonly<Pick<CheckRow, "trigger" | "run">>): Fence
 
 function fenced({ trigger, run }: Readonly<Fence>) {
   return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
+}
+
+export interface RefreshPosition {
+  readonly fence: Fence;
+  readonly through: number | null;
+}
+
+export function refreshPositionOf(
+  row: Readonly<Pick<CheckRow, "trigger" | "run" | "cursor">>,
+): RefreshPosition {
+  return { fence: fenceOf(row), through: row.cursor === null ? null : Number(row.cursor) };
+}
+
+export function refreshAdvance(
+  db: Database,
+  { fence, through }: Readonly<RefreshPosition>,
+  to: number,
+) {
+  const running = and(fenced(fence), eq(xChecks.state, "running"));
+  const expected = through === null ? null : String(through);
+
+  return {
+    unmoved: exists(
+      db
+        .select({ one: sql`1` })
+        .from(xChecks)
+        .where(and(running, sql`${xChecks.cursor} is ${expected}`)),
+    ),
+    write: db
+      .update(xChecks)
+      .set({ cursor: String(to) })
+      .where(running),
+  };
 }
 
 export async function claimedRun(db: Database, claim: Readonly<Claim>): Promise<boolean> {
