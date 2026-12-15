@@ -81,7 +81,7 @@ const followUpKept = (instance: Instance, itemId: number, followUpId: string) =>
 async function behindBatch<Answer>(
   t: TestContext,
   instance: Instance,
-  competing: () => Promise<void>,
+  competing: () => Promise<void> | void,
   withdraw: () => Promise<Answer>,
 ): Promise<Answer> {
   const { db } = instance.core;
@@ -150,6 +150,69 @@ export async function editedPassage(instance: Instance, checkedIn: Topic["checke
   return [first, second, removed, refreshed];
 }
 
+function storedReply(instance: Instance, itemId: number, replyId: string): void {
+  instance.database.exec(
+    "insert into thread_comments (item_id, source, generation, position, id, depth, kind, body, eligible, kept) values (?, 'x', 1, 0, ?, 0, 'comment', 'body', 1, 0)",
+    itemId,
+    replyId,
+  );
+}
+
+export async function newerThread(
+  t: TestContext,
+  instance: Instance,
+  checkedIn: Topic["checkedIn"],
+  {
+    base,
+    scheduled = true,
+    replied = false,
+    edited = false,
+    stillHeld = false,
+  }: Readonly<{
+    base: number;
+    scheduled?: boolean;
+    replied?: boolean;
+    edited?: boolean;
+    stillHeld?: boolean;
+  }>,
+) {
+  const statusId = (offset: number) => `1000000000000000${String(base + offset).padStart(3, "0")}`;
+  const [root, gone, later, ordinary] = [statusId(0), statusId(1), statusId(2), statusId(3)];
+  const check = stagedDailyCheck(instance);
+  const itemId = followedXItem(instance, root, gone);
+
+  if (replied) storedReply(instance, itemId, ordinary);
+
+  const results = [
+    ...(replied ? [gone, ordinary] : [gone]).map((id) => ({ id, action: "delete" })),
+    ...(edited ? [{ id: root, action: "rehydrate" }] : []),
+  ];
+  const answer = await behindBatch(
+    t,
+    instance,
+    () => {
+      instance.database.exec(
+        "update threads set follow_up_ids = ? where item_id = ?",
+        JSON.stringify(stillHeld ? [gone, later] : [later]),
+        itemId,
+      );
+    },
+    () => checkedIn(scheduled ? check.fence : null, results),
+  );
+  const applied = answer.kind === "applied" ? answer : { removed: -1, refreshed: -1, edited: -1 };
+  const { removed, refreshed } = scheduled
+    ? await check.shownAfterEnd({ looked: results.length, edited: applied.edited })
+    : applied;
+
+  return [
+    removed,
+    refreshed,
+    instance.database.rowCount("threads", "item_id = ?", itemId),
+    instance.database.rowCount("thread_comments", "item_id = ?", itemId),
+    instance.database.rowCount("jobs", "item_id = ? and kind = 'fetch'", itemId),
+  ];
+}
+
 export async function lateTick(instance: Instance, withdrawIn: Topic["withdrawIn"]) {
   const check = stagedDailyCheck(instance);
 
@@ -159,10 +222,7 @@ export async function lateTick(instance: Instance, withdrawIn: Topic["withdrawIn
   const quoting = followedXItem(instance, "1000000000000000046", "1000000000000000047");
   const replied = insertedXItem(instance, "1000000000000000048");
 
-  instance.database.exec(
-    "insert into thread_comments (item_id, source, generation, position, id, depth, kind, body, eligible, kept) values (?, 'x', 1, 0, '1000000000000000049', 0, 'comment', 'body', 1, 0)",
-    replied,
-  );
+  storedReply(instance, replied, "1000000000000000049");
 
   const apply = withdrawIn(check.fence);
   const answers = [

@@ -11,7 +11,13 @@ import { commentPartWrites } from "../../item/core/search.ts";
 import { runStillRunning } from "./x-check-state.ts";
 import type { Fence } from "./x-check-state.ts";
 
-export type Withdrawn = "withdrawn" | "held" | "superseded";
+export type Stopped = "held" | "superseded";
+
+export type Withdrawn = "withdrawn" | "skipped" | Stopped;
+
+export function isStopped(step: Withdrawn): step is Stopped {
+  return step === "held" || step === "superseded";
+}
 
 export interface Unit {
   readonly fence: Readonly<Fence> | null;
@@ -31,7 +37,7 @@ export async function batchedUnlessStopped<Writes extends ReadonlyArray<BatchIte
 
   if (results !== null) return results;
 
-  return running === undefined || (await guardHolds(db, running)) ? "withdrawn" : "superseded";
+  return running === undefined || (await guardHolds(db, running)) ? "skipped" : "superseded";
 }
 
 function listedIds(ids: ReadonlyArray<string>) {
