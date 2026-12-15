@@ -1,7 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 
+import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { openJobsOfKinds } from "../../../core/kernel/job-rows.ts";
 import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
 import { X_ROOT_PREFIX } from "./x-check-ids.ts";
 
@@ -11,7 +14,7 @@ export interface Reply {
   readonly kept: boolean;
 }
 
-function chunksOf(values: ReadonlyArray<string>): ReadonlyArray<string> {
+function chunksOf(values: ReadonlyArray<string | number>): ReadonlyArray<string> {
   return jsonArrays(values.map((value) => JSON.stringify(value)));
 }
 
@@ -35,6 +38,29 @@ export async function rootItemsOf(
             sql`${items.normalizedUrl} in ${listed(json)}`,
           ),
         ),
+    ),
+  );
+
+  return found.flat().map(({ itemId }) => itemId);
+}
+
+export function unrefreshed(downloadedAt: number | null) {
+  if (downloadedAt === null) return sql`1`;
+
+  return sql`(${items.fetchedAt} is null or ${items.fetchedAt} <= ${downloadedAt}) and not exists ${openJobsOfKinds(INTAKE_JOB_KINDS)}`;
+}
+
+export async function unrefreshedItemsOf(
+  db: Database,
+  itemIds: ReadonlyArray<number>,
+  downloadedAt: number | null,
+): Promise<ReadonlyArray<number>> {
+  const found = await Promise.all(
+    chunksOf(itemIds).map((json) =>
+      db
+        .select({ itemId: items.id })
+        .from(items)
+        .where(and(amongJson(items.id, json), unrefreshed(downloadedAt))),
     ),
   );
 

@@ -73,6 +73,7 @@ async function lookedThrough(
     looked.absent.map((id) => ({ id, action: "delete" })),
     Date.now(),
     lease,
+    null,
   );
 
   if (applied.kind === "held") return;

@@ -46,10 +46,10 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
 
 const BYTES = new TextEncoder();
 
-const HOLD_LIBRARY =
+export const HOLD_LIBRARY =
   "insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', '{}', 1, 1, 1, 1, 1)";
 
-const RELEASE_LIBRARY = "delete from restores where id = 1";
+export const RELEASE_LIBRARY = "delete from restores where id = 1";
 
 const withdrawalCommitted = (instance: Instance, itemId: number) =>
   instance.database.count(
