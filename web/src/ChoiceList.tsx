@@ -174,7 +174,7 @@ export function ChoiceList({
   change,
   disabled,
   help,
-  error = null,
+  error,
   marked = false,
   required = false,
   listRef,
@@ -183,9 +183,10 @@ export function ChoiceList({
   const id = useId();
   const helpId = help === undefined ? null : `${id}-help`;
   const errorId = `${id}-error`;
+  const failure = error ?? null;
 
   useShowChecked(listRef);
-  useFocusOnError(error, listRef);
+  useFocusOnError(failure, listRef);
 
   return (
     <div className="fld mc">
@@ -198,14 +199,16 @@ export function ChoiceList({
         disabled={disabled}
         change={change}
         listRef={listRef}
-        described={joined(helpId, error === null ? null : errorId)}
-        invalid={error !== null}
+        described={joined(helpId, failure === null ? null : errorId)}
+        invalid={failure !== null}
         required={required}
         labelledBy={id}
       />
-      <AssertiveNote className="fld-err" id={errorId}>
-        {error}
-      </AssertiveNote>
+      {error === undefined ? null : (
+        <AssertiveNote className="fld-err" id={errorId}>
+          {error}
+        </AssertiveNote>
+      )}
     </div>
   );
 }

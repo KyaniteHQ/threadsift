@@ -35,9 +35,9 @@
 }
 
 .auth form .fld:not(:has(~ .fld)) > .fld-err:empty:last-child,
-.sec
+:is(.sec, .bs-step)
   .fld:not(:has(> .field ~ .fld-status > .fld-status-text:not(:empty)))
-  > .field
+  > :is(.field, .tok-scopes, .mc-list, .model-height)
   ~ .fld-err:empty:last-child {
   position: static;
   min-block-size: 1lh;

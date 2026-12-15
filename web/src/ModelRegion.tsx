@@ -11,6 +11,7 @@ const MAX_MODEL_LAYOUT_TARGETS = 12;
 
 const Size = z.number().nonnegative();
 const LayoutSchema = z.object({
+  withMessageLine: z.literal(true).optional(),
   rows: Size.int(),
   filter: z.boolean(),
   effort: z.enum(["none", "text", "list"]),
@@ -24,7 +25,13 @@ type Layout = z.infer<typeof LayoutSchema>;
 function stored(database: string): Record<string, Layout> {
   const text = readEntry(MODEL_LAYOUTS, database, 0);
   try {
-    return z.record(z.string(), LayoutSchema).parse(JSON.parse(text ?? "{}"));
+    const entries = z.record(z.string(), z.unknown()).parse(JSON.parse(text ?? "{}"));
+    return Object.fromEntries(
+      Object.entries(entries).flatMap(([target, entry]) => {
+        const layout = LayoutSchema.safeParse(entry);
+        return layout.success ? [[target, layout.data]] : [];
+      }),
+    );
   } catch {
     return {};
   }
@@ -34,7 +41,13 @@ function Reserve({
   help,
   filter,
   rows,
-}: Readonly<{ help: string | undefined; filter?: boolean; rows?: number | undefined }>) {
+  line,
+}: Readonly<{
+  help: string | undefined;
+  filter?: boolean;
+  rows?: number | undefined;
+  line?: boolean;
+}>) {
   const style =
     rows === undefined
       ? undefined
@@ -51,6 +64,16 @@ function Reserve({
         </div>
       ) : null}
       <div className="mc-list" style={style} />
+      {line === true ? <p className="fld-err" /> : null}
+    </div>
+  );
+}
+
+function ReserveHeight({ height }: Readonly<{ height: number }>) {
+  return (
+    <div className="model-reserve fld" aria-hidden="true">
+      <div className="model-height" style={{ blockSize: height }} />
+      <p className="fld-err" />
     </div>
   );
 }
@@ -58,6 +81,7 @@ function Reserve({
 function sameLayout(saved: Layout | undefined, layout: Layout): boolean {
   return (
     saved?.width === layout.width &&
+    saved.withMessageLine === layout.withMessageLine &&
     saved.modelHeight === layout.modelHeight &&
     saved.effortHeight === layout.effortHeight &&
     saved.rows === layout.rows &&
@@ -79,6 +103,7 @@ function remember(
     return;
   }
   const layout: Layout = {
+    withMessageLine: true,
     width,
     modelHeight: modelNode.getBoundingClientRect().height,
     effortHeight: effortNode?.getBoundingClientRect().height ?? 0,
@@ -151,15 +176,24 @@ export function ModelRegion(props: Readonly<RegionProps>) {
   const hasEffort = effort !== undefined && effort !== null;
   const { modelBox, effortBox, remembered, width, settled } = useRegionLayout(props, hasEffort);
   const exact = remembered?.width === width;
+  const withLine = remembered?.withMessageLine === true || remembered?.rows === 0;
   const reserve = hasTarget && (remembered === undefined || !settled);
   const reserveEffort = offersEffort && reserve && remembered?.effort !== "none";
-  const modelMin = reserve && exact ? { minBlockSize: remembered.modelHeight } : undefined;
+  const modelMin =
+    reserve && exact && withLine ? { minBlockSize: remembered.modelHeight } : undefined;
+  const legacyHeight = reserve && exact && !withLine ? remembered.modelHeight : undefined;
   const effortMin = reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined;
   return (
     <div className="model-field">
       <div className="model-slot" style={modelMin}>
+        {legacyHeight === undefined ? null : <ReserveHeight height={legacyHeight} />}
         {reserve && !exact ? (
-          <Reserve help={modelHelp} filter={remembered?.filter ?? true} rows={remembered?.rows} />
+          <Reserve
+            help={modelHelp}
+            filter={remembered?.filter ?? true}
+            rows={remembered?.rows}
+            line
+          />
         ) : null}
         <div className="model-controls" ref={modelBox}>
           {model}
