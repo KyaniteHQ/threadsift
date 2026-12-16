@@ -5,7 +5,6 @@ import type { Ports } from "../core/kernel/ports.ts";
 import { getItem } from "../features/item/core/item-detail.ts";
 import { itemFilters } from "../features/item/core/item-filters.ts";
 import { listItems } from "../features/item/core/item-selection.ts";
-import { requireIndexed } from "../features/item/core/search-index.ts";
 import { itemView } from "./item-view.ts";
 import type { ItemQuerySchema } from "./route-input.ts";
 
@@ -20,8 +19,6 @@ export async function readItemPage(ports: Ports, query: Readonly<z.infer<typeof 
   const { cursor, sort = DEFAULT_SORT, ...typed } = query;
 
   const filters = await itemFilters(ports.db, typed);
-
-  await requireIndexed(ports.db, filters.terms);
 
   const { items, next, counts } = await listItems(ports.db, filters, cursor ?? { sort });
 

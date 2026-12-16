@@ -16,7 +16,6 @@ import {
 import { HighlightsQuerySchema } from "../../../http/route-input.ts";
 import { highlightsPage } from "../core/highlights-page.ts";
 import { itemFilters } from "../core/item-filters.ts";
-import { requireIndexed } from "../core/search-index.ts";
 
 const READER = access("read", { demoRead: true });
 
@@ -45,8 +44,6 @@ export function registerHighlightsPageRoute(app: OpenAPIHono, ports: Ports): voi
     const { cursor = null, ...typed } = c.req.valid("query");
 
     const filters = await itemFilters(ports.db, typed);
-
-    await requireIndexed(ports.db, filters.terms);
 
     const { counts, ...page } = await highlightsPage(ports.db, filters, cursor);
 

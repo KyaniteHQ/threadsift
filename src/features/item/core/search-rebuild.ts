@@ -21,7 +21,7 @@ export interface RebuiltParts {
   readonly title: string | null;
   readonly postText: string | null;
   readonly digest: Readonly<{ title: string | null; summary: string | null }>;
-  readonly tagNames: string;
+  readonly tagNames: ReadonlyArray<string>;
   readonly repository: string | null;
   readonly extras: string;
   readonly comments: ReadonlyArray<string>;
@@ -40,7 +40,7 @@ export function rebuiltPartWrites(
 
   return [
     ...fetchedPartWrites(db, scope, parts),
-    ...digestPartWrites(db, scope, parts.digest, NameListSchema.parse(JSON.parse(parts.tagNames))),
+    ...digestPartWrites(db, scope, parts.digest, parts.tagNames),
     ...commentPartWrites(db, scope, parts.comments),
     ...repositoryPartWrites(db, scope, parts.repository === null ? null : { description, topics }),
     ...highlightPartWrites(db, scope, parts.highlights),

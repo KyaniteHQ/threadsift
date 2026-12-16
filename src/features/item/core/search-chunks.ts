@@ -1,5 +1,7 @@
 import { startsPair } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { HIGHLIGHT_EXACT_BYTES } from "../../../core/contract/highlight-contract.ts";
+import { searchText } from "../../../core/contract/search-terms.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 
 const CHUNK_UNITS = 125_000;
@@ -54,6 +56,16 @@ function chunkWords(text: string): ReadonlyArray<string> {
   return chunked(text, wordStartBefore);
 }
 
+export function splitsInChunks(kind: SearchPartKind): boolean {
+  return kind !== "highlight" && kind !== "note";
+}
+
 export function partChunks(kind: SearchPartKind, body: string): ReadonlyArray<string> {
+  if (!splitsInChunks(kind)) return body.trim() === "" ? [] : [body];
+
   return kind === "post-text" || kind === "comment" ? chunkPostText(body) : chunkWords(body);
+}
+
+export function partFolded(kind: SearchPartKind, body: string): string {
+  return !splitsInChunks(kind) && utf8Length(body) > HIGHLIGHT_EXACT_BYTES ? "" : searchText(body);
 }

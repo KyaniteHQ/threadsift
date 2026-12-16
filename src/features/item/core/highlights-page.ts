@@ -16,7 +16,7 @@ import { digests, highlights, items, notes, searchParts } from "../../../core/ke
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
-import { partMatching } from "./search.ts";
+import { partMatching, pendingRead, unlessPending } from "./search.ts";
 
 export interface HighlightsRead {
   readonly entries: ReadonlyArray<Entry>;
@@ -36,13 +36,18 @@ interface EntryMatches {
 async function entryMatches(db: Database, terms: ReadonlyArray<string>): Promise<EntryMatches> {
   if (terms.length === 0) return { highlight: undefined, note: undefined };
 
-  const [matches] = await db
-    .select({
-      highlights: sql<string>`json_group_array(${searchParts.highlightId}) filter (where ${searchParts.highlightId} is not null)`,
-      notes: sql<string>`json_group_array(${searchParts.itemId}) filter (where ${searchParts.kind} = 'note')`,
-    })
-    .from(searchParts)
-    .where(partMatching(terms));
+  const [matches] = unlessPending(
+    await db.batch([
+      pendingRead(db),
+      db
+        .select({
+          highlights: sql<string>`json_group_array(${searchParts.highlightId}) filter (where ${searchParts.highlightId} is not null)`,
+          notes: sql<string>`json_group_array(${searchParts.itemId}) filter (where ${searchParts.kind} = 'note')`,
+        })
+        .from(searchParts)
+        .where(partMatching(terms)),
+    ]),
+  );
 
   return {
     highlight: amongJson(highlights.id, matches?.highlights ?? "[]"),

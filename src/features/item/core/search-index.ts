@@ -1,12 +1,9 @@
 import { and, asc, between, eq, gt, isNull, sql } from "drizzle-orm";
 
-import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
-import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
-import { CHUNK_TRIGGER_BYTES } from "./search-chunks.ts";
-import { foldedHighlight } from "./search-highlights.ts";
+import { CHUNK_TRIGGER_BYTES, partFolded, splitsInChunks } from "./search-chunks.ts";
 import { chunkedPendingPart } from "./search.ts";
 
 const SLICE_BYTES = 500_000;
@@ -17,24 +14,6 @@ interface PendingPart {
   readonly id: number;
   readonly kind: SearchPartKind;
   readonly bytes: number;
-}
-
-export function pendingRead(db: Database) {
-  return db
-    .select({
-      pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
-    })
-    .from(sql`(select 1)`);
-}
-
-export async function searchPending(db: Database): Promise<boolean> {
-  const [row] = await pendingRead(db);
-
-  return row?.pending === 1;
-}
-
-export async function requireIndexed(db: Database, terms: ReadonlyArray<string>): Promise<void> {
-  if (terms.length > 0 && (await searchPending(db))) throw new SearchIndexing();
 }
 
 function sliceWithin(sizes: ReadonlyArray<PendingPart>): ReadonlyArray<PendingPart> {
@@ -85,7 +64,7 @@ async function foldedSlice(db: Database, after: number): Promise<number> {
 
   if (first === undefined || last === undefined) return after;
 
-  if (first.bytes > CHUNK_TRIGGER_BYTES && first.kind !== "highlight") {
+  if (first.bytes > CHUNK_TRIGGER_BYTES && splitsInChunks(first.kind)) {
     await chunkedPart(db, first.id);
 
     return first.id;
@@ -99,7 +78,7 @@ async function foldedSlice(db: Database, after: number): Promise<number> {
   const folded = JSON.stringify(
     rows.map(({ id, kind, body }) => ({
       id,
-      f: kind === "highlight" ? foldedHighlight(body) : searchText(body),
+      f: partFolded(kind, body),
     })),
   );
 

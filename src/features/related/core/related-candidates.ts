@@ -4,8 +4,8 @@ import { searchTerms } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { hasDigest } from "../../../core/kernel/digest-stored.ts";
 import { items, searchParts } from "../../../core/kernel/schema.ts";
-import { pendingRead } from "../../item/core/search-index.ts";
 import { PART_GROUPS } from "../../item/core/search-part-groups.ts";
+import { pendingRead } from "../../item/core/search.ts";
 
 const FUNCTION_WORDS = new Set([
   "a",

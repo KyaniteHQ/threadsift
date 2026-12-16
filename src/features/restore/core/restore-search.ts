@@ -27,8 +27,19 @@ import { keptBodies, keptCommentIds } from "../../thread/core/thread-selection.t
 import { restoredAttribution } from "./restore-attribution.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
-function tagNamesOfItem() {
-  return sql<string>`(select coalesce(json_group_array(name), '[]') from (select ${tags.name} as name from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id} order by ${tags.key}))`;
+function tagsOfItem() {
+  return sql<string>`(select json_array(count(*), coalesce(sum(${tags.id}), 0), coalesce(sum(length(cast(${tags.name} as blob))), 0)) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id})`;
+}
+
+async function tagNamesOf(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
+  const rows = await db
+    .select({ name: tags.name })
+    .from(itemTags)
+    .innerJoin(tags, eq(tags.id, itemTags.tagId))
+    .where(eq(itemTags.itemId, itemId))
+    .orderBy(asc(tags.key));
+
+  return rows.map(({ name }) => name);
 }
 
 function extrasOfItem() {
@@ -61,7 +72,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
       digest: digests.digest,
       digestTitle: digestField("title", digests.digest),
       digestSummary: digestField("summary", digests.digest),
-      tagNames: tagNamesOfItem(),
+      tags: tagsOfItem(),
       extras: extrasOfItem(),
       repository: repositoryOfItem(),
       digestGeneration: digests.generation,
@@ -77,7 +88,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
 type ItemToIndex = Awaited<ReturnType<typeof itemsToIndex>>[number];
 
 function snapshotHolds(row: Readonly<ItemToIndex>) {
-  return sql`exists (select 1 from ${items} where ${items.id} = ${row.id} and ${items.title} is ${row.title} and ${items.postText} is ${row.postText} and ${items.postTextKey} is ${row.postTextKey} and (select ${digests.digest} from ${digests} where ${digestOn("current")}) is ${row.digest} and (select ${digests.generation} from ${digests} where ${digestOn("current")}) is ${row.digestGeneration} and ${tagNamesOfItem()} = ${row.tagNames} and ${repositoryOfItem()} is ${row.repository} and ${extrasOfItem()} = ${row.extras} and ${keptCommentIds()} = ${row.comments})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${row.id} and ${items.title} is ${row.title} and ${items.postText} is ${row.postText} and ${items.postTextKey} is ${row.postTextKey} and (select ${digests.digest} from ${digests} where ${digestOn("current")}) is ${row.digest} and (select ${digests.generation} from ${digests} where ${digestOn("current")}) is ${row.digestGeneration} and ${tagsOfItem()} = ${row.tags} and ${repositoryOfItem()} is ${row.repository} and ${extrasOfItem()} = ${row.extras} and ${keptCommentIds()} = ${row.comments})`;
 }
 
 async function restoredPartWrites(
@@ -94,6 +105,7 @@ async function restoredPartWrites(
       : await keptBodies(db, { itemId: row.id, generation: row.digestGeneration });
 
   const exacts = await highlightTexts(db, row.id);
+  const tagNames = await tagNamesOf(db, row.id);
 
   return {
     writes: [
@@ -101,7 +113,7 @@ async function restoredPartWrites(
         title: row.title,
         postText,
         digest: { title: row.digestTitle, summary: row.digestSummary },
-        tagNames: row.tagNames,
+        tagNames,
         repository: row.repository,
         extras: row.extras,
         comments,
@@ -109,7 +121,10 @@ async function restoredPartWrites(
       }),
       ...(await restoredAttribution(ports, row.id)),
     ],
-    commentBytes: [...comments, ...exacts].reduce((sum, body) => sum + utf8Length(body), 0),
+    commentBytes: [...comments, ...exacts, ...tagNames].reduce(
+      (sum, body) => sum + utf8Length(body),
+      0,
+    ),
   };
 }
 

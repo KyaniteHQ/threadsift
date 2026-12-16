@@ -5,7 +5,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { searchText } from "../../../core/contract/search-terms.ts";
+import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   digestOn,
@@ -16,8 +16,26 @@ import { digests, itemTags, items, searchParts } from "../../../core/kernel/sche
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import type { Repository } from "../../media/core/details.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
-import { partChunks } from "./search-chunks.ts";
+import { partChunks, partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
+
+export function pendingRead(db: Database) {
+  return db
+    .select({
+      pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
+    })
+    .from(sql`(select 1)`);
+}
+
+export function unlessPending<Rows>(
+  snapshot: readonly [ReadonlyArray<{ readonly pending: number }>, Rows],
+): Rows {
+  const [[row], rows] = snapshot;
+
+  if (row?.pending === 1) throw new SearchIndexing();
+
+  return rows;
+}
 
 export const siblingTags = alias(itemTags, "sibling");
 
@@ -82,7 +100,7 @@ function written(
         kind: sql<SearchPartKind>`${kind}`.as("kind"),
         body: sql<string>`${body}`.as("body"),
         highlightId: sql<null>`null`.as("highlight_id"),
-        folded: sql<string>`${searchText(body)}`.as("folded"),
+        folded: sql<string>`${partFolded(kind, body)}`.as("folded"),
       })
       .from(items)
       .where(and(sql`${scope}`, also)),
@@ -136,7 +154,9 @@ function manyWritten(
   const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
 
   const jsons = jsonArrays(
-    small.map(({ itemId, body }) => JSON.stringify({ i: itemId, b: body, f: searchText(body) })),
+    small.map(({ itemId, body }) =>
+      JSON.stringify({ i: itemId, b: body, f: partFolded(kind, body) }),
+    ),
   );
 
   return [

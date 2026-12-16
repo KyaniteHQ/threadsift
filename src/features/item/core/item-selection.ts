@@ -12,7 +12,13 @@ import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
 import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
 import { coverExcerpt } from "./cover-excerpt.ts";
-import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
+import {
+  countQueries,
+  filterCounts,
+  itemConditions,
+  listScope,
+  withoutPending,
+} from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
@@ -133,14 +139,24 @@ function itemPage(rows: ReadonlyArray<PageRow>, sort: ItemSort) {
   return { items: page.items.map(withExcerpt), next: page.next };
 }
 
+function pageRows(
+  db: Database,
+  filters: Readonly<ItemScope>,
+  sort: ItemSort,
+  position: SQL,
+  limit?: number,
+) {
+  return withoutPending(db, filters, pageQuery(db, filters, sort, position, limit));
+}
+
 async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
-  const dated = await pageQuery(db, filters, cursor.sort, afterCursor(cursor));
+  const dated = await pageRows(db, filters, cursor.sort, afterCursor(cursor));
 
   if (cursor.sort !== "posted-newest" || cursor.postedAt === null || dated.length > PAGE_SIZE) {
     return dated;
   }
 
-  const undated = await pageQuery(
+  const undated = await pageRows(
     db,
     filters,
     cursor.sort,
