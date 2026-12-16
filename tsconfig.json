@@ -24,6 +24,7 @@
     "src/**/*.ts",
     "web/**/*.ts",
     "web/**/*.tsx",
+    "oracles/**/*.ts",
     "test/**/*.ts",
     "smoke/**/*.ts",
     "tools/**/*.ts"

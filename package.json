@@ -57,6 +57,7 @@
     "@modelcontextprotocol/client": "2.5.0",
     "@oxlint/plugins": "1.97.0",
     "@playwright/test": "1.64.1",
+    "@tanstack/oracles": "0.0.7",
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
@@ -64,6 +65,7 @@
     "agentation": "3.1.2",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
     "jsonc-parser": "3.3.1",
     "lightningcss": "1.33.0",
     "oxfmt": "0.82.0",
@@ -71,6 +73,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "vite": "8.4.2",
+    "vitest": "4.1.12",
     "wrangler": "4.173.1"
   },
   "engines": {
