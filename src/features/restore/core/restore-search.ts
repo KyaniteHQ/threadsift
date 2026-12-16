@@ -28,7 +28,7 @@ import { restoredAttribution } from "./restore-attribution.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
 function tagsOfItem() {
-  return sql<string>`(select json_array(count(*), coalesce(sum(${tags.id}), 0), coalesce(sum(length(cast(${tags.name} as blob))), 0)) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id})`;
+  return sql<string>`(select json_array(count(*), coalesce(sum(${tags.id} & 16777215), 0), coalesce(sum(${tags.id} >> 24), 0), coalesce(sum(length(cast(${tags.name} as blob))), 0)) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id})`;
 }
 
 async function tagNamesOf(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
