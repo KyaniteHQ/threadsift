@@ -5,7 +5,6 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   digestOn,
@@ -25,16 +24,6 @@ export function pendingRead(db: Database) {
       pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
     })
     .from(sql`(select 1)`);
-}
-
-export function unlessPending<Rows>(
-  snapshot: readonly [ReadonlyArray<{ readonly pending: number }>, Rows],
-): Rows {
-  const [[row], rows] = snapshot;
-
-  if (row?.pending === 1) throw new SearchIndexing();
-
-  return rows;
 }
 
 export const siblingTags = alias(itemTags, "sibling");
