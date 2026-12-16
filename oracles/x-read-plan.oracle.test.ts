@@ -686,16 +686,6 @@ const within =
 
 const HISTORIES = { arbitrary: history, fixedSeeds: [20_261_215] } as const;
 
-const OWNS = [
-  "src/features/x/core/x-api-plan.ts#nextRequest",
-  "src/features/x/core/x-api-plan.ts#smallConversation",
-  "src/features/x/core/x-api-plan.ts#largeConversation",
-  "src/features/x/core/x-api-plan.ts#search",
-  "src/features/x/core/x-api-plan.ts#lookup",
-  "src/features/x/core/x-api-read.ts#fetchedByXApi",
-  "src/features/x/core/x-api-publish.ts#apiPublished",
-] as const;
-
 const OTHERS_STATES = [
   "small conversation",
   "large conversation",
@@ -715,7 +705,22 @@ const withNote = (trace: ReadonlyArray<Observation>, change: (seen: Seen) => See
 
 oracleProperty<History, Owed, Plan>({
   id: "the read takes the replies of other people up to 40, whatever the author wrote",
-  owns: OWNS,
+  owns: [
+    "src/features/x/core/x-api-plan.ts#nextRequest",
+    "src/features/x/core/x-api-plan.ts#planned",
+    "src/features/x/core/x-api-plan.ts#heldBack",
+    "src/features/x/core/x-api-plan.ts#lastSearch",
+    "src/features/x/core/x-api-plan.ts#cutByLimit",
+    "src/features/x/core/x-api-plan.ts#smallConversation",
+    "src/features/x/core/x-api-plan.ts#largeConversation",
+    "src/features/x/core/x-api-plan.ts#search",
+    "src/features/x/core/x-api-plan.ts#lookup",
+    "src/features/x/core/x-api-map.ts#factsOf",
+    "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
+    "src/features/x/core/x-api-stored.ts#storedOf",
+    "src/features/x/core/x-api-read.ts#fetchedByXApi",
+    "src/features/x/core/x-api-publish.ts#apiPublished",
+  ],
   law: {
     statement:
       "For every conversation whose first post is pasted and every number of posts that its author wrote in it, the read takes the replies of other people that X holds, up to 40, unless X fails an answer or the limits leave less than a full page, and the Item stores at least 20 of the replies it took.",
@@ -770,7 +775,22 @@ const STOPPED_STATES = [
 
 oracleProperty<History, Owed, Plan>({
   id: "a read that ends early is shown as stopped and keeps what it took",
-  owns: OWNS,
+  owns: [
+    "src/features/x/core/x-api-plan.ts#nextRequest",
+    "src/features/x/core/x-api-plan.ts#planned",
+    "src/features/x/core/x-api-plan.ts#heldBack",
+    "src/features/x/core/x-api-plan.ts#lastSearch",
+    "src/features/x/core/x-api-plan.ts#cutByLimit",
+    "src/features/x/core/x-api-plan.ts#smallConversation",
+    "src/features/x/core/x-api-plan.ts#largeConversation",
+    "src/features/x/core/x-api-plan.ts#search",
+    "src/features/x/core/x-api-plan.ts#lookup",
+    "src/features/x/core/x-api-map.ts#factsOf",
+    "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
+    "src/features/x/core/x-api-stored.ts#storedOf",
+    "src/features/x/core/x-api-read.ts#fetchedByXApi",
+    "src/features/x/core/x-api-publish.ts#apiPublished",
+  ],
   law: {
     statement:
       "For every read, if X fails or garbles an answer after the first post, or the limits end the read before it holds the author's posts and the replies it owes, the Item's X note names the cause, the Item offers Try again and keeps the post and everything the read took; every read that ends complete shows no note.",
@@ -826,7 +846,22 @@ const SPEND_STATES = [
 
 oracleProperty<History, Owed, Plan>({
   id: "the read stays within the limits and records what X's answers cost",
-  owns: OWNS,
+  owns: [
+    "src/features/x/core/x-api-plan.ts#nextRequest",
+    "src/features/x/core/x-api-plan.ts#planned",
+    "src/features/x/core/x-api-plan.ts#heldBack",
+    "src/features/x/core/x-api-plan.ts#lastSearch",
+    "src/features/x/core/x-api-plan.ts#cutByLimit",
+    "src/features/x/core/x-api-plan.ts#smallConversation",
+    "src/features/x/core/x-api-plan.ts#largeConversation",
+    "src/features/x/core/x-api-plan.ts#search",
+    "src/features/x/core/x-api-plan.ts#lookup",
+    "src/features/x/core/x-api-map.ts#factsOf",
+    "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
+    "src/features/x/core/x-api-stored.ts#storedOf",
+    "src/features/x/core/x-api-read.ts#fetchedByXApi",
+    "src/features/x/core/x-api-publish.ts#apiPublished",
+  ],
   law: {
     statement:
       "For every read, no request asks for more than the per-Item limit and the day's limit leave, the spend that the Instance records for the Item and the day is what X's answers cost, and a post with no replies, or a link to a reply, sends no search.",
