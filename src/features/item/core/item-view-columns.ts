@@ -23,12 +23,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-store.ts";
-import {
-  COVER_PARTS,
-  COVER_SOURCE_WINDOW,
-  coverExcerpt,
-  firstHighlightLine,
-} from "./cover-excerpt.ts";
+import { COVER_SOURCE_WINDOW, coverExcerpt, firstHighlightLine } from "./cover-excerpt.ts";
 
 const postPart = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
 
@@ -52,7 +47,7 @@ export const LIST_CARD_COLUMNS = {
   description: githubRepos.description,
   excerpt: sql<
     string | null
-  >`(select substr(group_concat(piece, '' order by id), 1, ${COVER_SOURCE_WINDOW + 1}) from (select ${searchParts.id} as id, substr(${searchParts.body}, 1, ${COVER_SOURCE_WINDOW + 1}) as piece ${postPart} order by ${searchParts.id} limit ${COVER_PARTS}))`,
+  >`case when ${items.postText} is not null then substr(${items.postText}, 1, ${COVER_SOURCE_WINDOW + 1}) else (select substr(${searchParts.body}, 1, ${COVER_SOURCE_WINDOW + 1}) ${postPart} order by ${searchParts.id} limit 1) end`,
   firstKept: sql<
     string | null
   >`case when ${items.source} = 'reddit' and not exists (select 1 ${postPart}) then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(
