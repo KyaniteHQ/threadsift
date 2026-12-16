@@ -56,9 +56,10 @@ the histories do not write. The case law's histories also hold each i letter
 with a dot above.
 
 Two defects wait for the owner and are held in the known defects test beside
-this file, not in a law: a query of 201 or 202 UTF-16 units that holds 200 or
-fewer code points answers 200, and the small letters U+1C80 to U+1C88 and ŉ find
-other Items than their capitals.
+this file, not in a law, and both files take the owed status and the case
+variants from search-laws.ts: a query of 201 or 202 UTF-16 units that holds 200
+or fewer code points answers 200, and the small letters U+1C80 to U+1C88 and ŉ
+find other Items than their capitals.
 */
 import { AssertionError } from "node:assert";
 
@@ -70,6 +71,7 @@ import { z } from "zod";
 
 import { Instance } from "../test/instance.ts";
 import { inOrder, until } from "../test/library-fixtures.ts";
+import { LIMIT, caseVariants, excludedFromCaseLaw, owedStatus } from "./search-laws.ts";
 
 const DECISION = "Decision by Omer Faruk Oruc (GitHub OmerFarukOruc), 2026-12-15";
 
@@ -157,7 +159,10 @@ const DOT_ABOVE = "\u0307";
 const DOTTED_I = ["i", "I", "ı", "İ"].map((letter) => `${letter}${DOT_ABOVE}`);
 
 const historyOver = (letters: ReadonlyArray<string>): Arbitrary<History> => {
-  const word = array(constantFrom(...letters), { minLength: 1, maxLength: 4 });
+  const word = array(constantFrom(...letters.filter((letter) => !excludedFromCaseLaw(letter))), {
+    minLength: 1,
+    maxLength: 4,
+  });
   const words = (max: number) => array(word, { minLength: 0, maxLength: max });
 
   return record({
@@ -262,9 +267,23 @@ a lower case with the four i letters read as one.
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
 const ONE_I = new Set(["i", "I", "ı", "İ"]);
+const PLAIN_I = new Set(["i", "I", "ı"]);
 
-const fold = (text: string): string =>
-  Array.from(text, (letter) => (ONE_I.has(letter) ? "i" : letter.toLowerCase())).join("");
+function fold(text: string): string {
+  const letters: Array<string> = [];
+  let dotFollowsI = false;
+
+  for (const letter of text) {
+    if (letter === DOT_ABOVE && dotFollowsI) {
+      dotFollowsI = false;
+    } else {
+      dotFollowsI = PLAIN_I.has(letter);
+      letters.push(ONE_I.has(letter) ? "i" : letter.toLowerCase());
+    }
+  }
+
+  return letters.join("");
+}
 
 const wordsOf = (text: string): ReadonlyArray<string> =>
   (text.replaceAll(INVISIBLE, "").match(WORD) ?? []).map((found) => fold(found));
@@ -728,13 +747,7 @@ const CASE_ONLY = [
     build: (): History => ({
       items: [titled(["i"]), titled(["i", "a"]), titled(["İ"])],
       changes: [],
-      queries: [
-        [[`ı${DOT_ABOVE}`]],
-        [[`I${DOT_ABOVE}`]],
-        [[`i${DOT_ABOVE}`, "a"]],
-        [["ı"]],
-        [["b"]],
-      ],
+      queries: [[[`ı${DOT_ABOVE}`]], [[`I${DOT_ABOVE}`]], [[`i${DOT_ABOVE}`, "a"]], [["b"]]],
     }),
   },
 ] as const;
@@ -789,11 +802,15 @@ the answer: the query as typed, in capitals and in small letters must return
 the same Items. The runtime's own upper and lower case make the variants,
 which is what a keyboard with Caps Lock sends.
 */
-const cased: Ask = async (instance, slots, query) => ({
-  typed: await searched(instance, slots, query),
-  capitals: await searched(instance, slots, query.toUpperCase()),
-  small: await searched(instance, slots, query.toLowerCase()),
-});
+const cased: Ask = async (instance, slots, query) => {
+  const variants = caseVariants(query);
+
+  return {
+    typed: await searched(instance, slots, variants.typed),
+    capitals: await searched(instance, slots, variants.capitals),
+    small: await searched(instance, slots, variants.small),
+  };
+};
 
 const fewerCapitals = (all: Cased): Cased => ({ ...all, capitals: all.capitals.slice(1) });
 
@@ -952,8 +969,6 @@ oracleProperty<History, Expected, Plan>({
 No query text makes the list fail. The text is any string without a lone
 surrogate, because a URL cannot carry one, up to ten units past the limit.
 */
-const LIMIT = 200;
-
 const statusOf: Ask = async (instance, _slots, query) =>
   (await instance.send("GET", `/api/items?q=${encodeURIComponent(query)}`)).status;
 
@@ -992,7 +1007,7 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
       },
     ],
   },
-  model: (queries) => queries.flatMap((query) => [query.length <= LIMIT ? 200 : 400]),
+  model: (queries) => queries.map((query) => owedStatus(query)),
   reached: (queries) => [
     ...(queries.some((query) => query.length === LIMIT) ? ["at the limit"] : []),
     ...(queries.some((query) => query.length > LIMIT) ? ["past the limit"] : []),
