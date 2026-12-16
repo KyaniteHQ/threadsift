@@ -2,6 +2,7 @@ import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
+import { NameListSchema } from "../../../core/contract/item-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { highlightPartWrites } from "./search-highlights.ts";
 import {
@@ -12,11 +13,9 @@ import {
   repositoryPartWrites,
 } from "./search.ts";
 
-const NamesSchema = z.array(z.string());
-
 const ExtrasSchema = z.tuple([z.number(), z.number(), z.number(), z.string().nullable()]);
 
-const RepositorySchema = z.tuple([z.string().nullable(), z.array(z.string())]);
+const RepositorySchema = z.tuple([z.string().nullable(), NameListSchema]);
 
 export interface RebuiltParts {
   readonly title: string | null;
@@ -41,7 +40,7 @@ export function rebuiltPartWrites(
 
   return [
     ...fetchedPartWrites(db, scope, parts),
-    ...digestPartWrites(db, scope, parts.digest, NamesSchema.parse(JSON.parse(parts.tagNames))),
+    ...digestPartWrites(db, scope, parts.digest, NameListSchema.parse(JSON.parse(parts.tagNames))),
     ...commentPartWrites(db, scope, parts.comments),
     ...repositoryPartWrites(db, scope, parts.repository === null ? null : { description, topics }),
     ...highlightPartWrites(db, scope, parts.highlights),

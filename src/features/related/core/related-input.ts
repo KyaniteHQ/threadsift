@@ -13,7 +13,6 @@ import {
 } from "../../../core/kernel/digest-stored.ts";
 import type { StoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
-import { searchPending } from "../../item/core/search-index.ts";
 import { candidateIds, relatedTerms } from "./related-candidates.ts";
 
 export interface PickItem {
@@ -126,9 +125,9 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
 
   const terms = relatedTerms(source);
 
-  if (await searchPending(db)) return { kind: "indexing" };
-
   const ids = await candidateIds(db, itemId, terms);
+
+  if (ids === "indexing") return { kind: "indexing" };
 
   const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
 

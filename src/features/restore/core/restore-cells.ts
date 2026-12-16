@@ -4,6 +4,7 @@ import { ExactSchema, HighlightContextSchema } from "../../../core/contract/high
 import {
   ArticleWordsSchema,
   DigestFailureSchema,
+  NameListSchema,
   ReadingProgressSchema,
 } from "../../../core/contract/item-wire.ts";
 import {
@@ -17,7 +18,7 @@ import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
 import { capturesItem, isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
 import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
-import { highlights, items } from "../../../core/kernel/schema.ts";
+import { githubRepos, highlights, items } from "../../../core/kernel/schema.ts";
 import type { Row } from "./restore-lines.ts";
 
 function isJson(text: string): boolean {
@@ -31,6 +32,14 @@ function isJson(text: string): boolean {
 }
 
 const Names = z.array(z.string()).optional();
+
+function isNameList(text: string): boolean {
+  try {
+    return NameListSchema.safeParse(JSON.parse(text)).success;
+  } catch {
+    return false;
+  }
+}
 
 function valueOf(
   { name, columnType, primary }: Readonly<{ name: string; columnType: string; primary: boolean }>,
@@ -58,6 +67,7 @@ const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType
   [`items.${items.readingProgress.name}`, ReadingProgressSchema],
   [`items.${items.readToEnd.name}`, ReadToEndSchema],
   [`items.${items.resurfacedOn.name}`, ResurfacedOnSchema],
+  [`github_repos.${githubRepos.topics.name}`, z.string().refine((text) => isNameList(text))],
   [`highlights.${highlights.exact.name}`, ExactSchema],
   [`highlights.${highlights.prefix.name}`, HighlightContextSchema],
   [`highlights.${highlights.suffix.name}`, HighlightContextSchema],

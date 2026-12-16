@@ -195,7 +195,7 @@ A file key holds the id of the job that stored it, and the `jobs` table is not e
 
 ### Search
 
-`RESTORE_INDEX_ITEMS` (6) keeps the commit guard below D1's limit of 100 bound parameters per statement: each Item binds 10, and the statement 7 more (measured on `restore-run.test.ts`: 49 parameters in the largest guard statement). The guard compares one signature of an Item's Highlights and Note, not their texts, so no bound value grows with them.
+`RESTORE_INDEX_ITEMS` (6) keeps the commit guard below D1's limit of 100 bound parameters per statement: each Item binds 10, and the statement 7 more, 67 in all for a full statement (a production guard of 6 Items, counted with its null parameters). The guard compares one signature of an Item's Highlights (count, highest id, total bytes) and its Note and repository values, not the Highlight texts. The Note body (at most 10,000 code points) is the one text that travels in it. A Restore refuses a Highlight quote over 750,000 bytes (`HIGHLIGHT_EXACT_BYTES`) and a `github_repos.topics` value that is not a list of strings, so the search rebuild never meets a record that it cannot write.
 
 ### Highlights
 

@@ -1,11 +1,17 @@
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
+import { utf8Length } from "../../../core/contract/encoding.ts";
+import { HIGHLIGHT_EXACT_BYTES } from "../../../core/contract/highlight-contract.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
+
+export function foldedHighlight(exact: string): string {
+  return utf8Length(exact) > HIGHLIGHT_EXACT_BYTES ? "" : searchText(exact);
+}
 
 export function highlightPartWrites(
   db: Database,
@@ -46,7 +52,7 @@ export function highlightPartWrites(
             kind: sql<SearchPartKind>`'highlight'`.as("kind"),
             body: sql<string>`${exact}`.as("body"),
             highlightId: highlights.id,
-            folded: sql<string>`${searchText(exact)}`.as("folded"),
+            folded: sql<string>`${foldedHighlight(exact)}`.as("folded"),
           })
           .from(highlights)
           .innerJoin(items, sql`${items.id} = ${highlights.itemId}`)

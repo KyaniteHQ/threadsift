@@ -1,22 +1,33 @@
 import { startsPair } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 
 const CHUNK_UNITS = 125_000;
 export const CHUNK_TRIGGER_BYTES = 500_000;
+const WORD_RUN = /[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/gu;
 
-function lastSeparatorBefore(text: string, limit: number): number {
-  for (let at = limit; at > 0; at -= 1) {
+function lastSeparatorBefore(text: string): number {
+  for (let at = CHUNK_UNITS; at > 0; at -= 1) {
     if (/\s/u.test(text.charAt(at))) return at;
   }
 
   return 0;
 }
 
-function hardCut(text: string): number {
+function limitCut(text: string): number {
   return startsPair(text, CHUNK_UNITS - 1) ? CHUNK_UNITS - 1 : CHUNK_UNITS;
 }
 
-export function chunkPostText(text: string): ReadonlyArray<string> {
+function wordStartBefore(text: string): number {
+  const window = text.slice(0, startsPair(text, CHUNK_UNITS) ? CHUNK_UNITS + 2 : CHUNK_UNITS + 1);
+  const last = [...window.matchAll(WORD_RUN)].at(-1);
+
+  return last === undefined || last.index + last[0].length < window.length
+    ? limitCut(text)
+    : last.index;
+}
+
+function chunked(text: string, cutAt: (rest: string) => number): ReadonlyArray<string> {
   if (utf8Length(text) <= CHUNK_TRIGGER_BYTES) {
     return text.trim() === "" ? [] : [text];
   }
@@ -25,7 +36,7 @@ export function chunkPostText(text: string): ReadonlyArray<string> {
   let rest = text;
 
   while (rest.length > CHUNK_UNITS) {
-    const at = lastSeparatorBefore(rest, CHUNK_UNITS) || hardCut(rest);
+    const at = cutAt(rest) || limitCut(rest);
     chunks.push(rest.slice(0, at));
     rest = rest.slice(at);
   }
@@ -33,4 +44,16 @@ export function chunkPostText(text: string): ReadonlyArray<string> {
   chunks.push(rest);
 
   return chunks.filter((chunk) => chunk.trim() !== "");
+}
+
+function chunkPostText(text: string): ReadonlyArray<string> {
+  return chunked(text, lastSeparatorBefore);
+}
+
+function chunkWords(text: string): ReadonlyArray<string> {
+  return chunked(text, wordStartBefore);
+}
+
+export function partChunks(kind: SearchPartKind, body: string): ReadonlyArray<string> {
+  return kind === "post-text" || kind === "comment" ? chunkPostText(body) : chunkWords(body);
 }

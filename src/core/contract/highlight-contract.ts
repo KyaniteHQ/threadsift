@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { codePointCount } from "./code-points.ts";
 import { CommentId } from "./comment-id.ts";
+import { utf8Length } from "./encoding.ts";
 import { CONTEXT_CODE_POINTS } from "./highlight-anchor.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -14,10 +15,16 @@ const HighlightTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("comment"), commentId: CommentId }),
 ]);
 
+export const HIGHLIGHT_EXACT_BYTES = 750_000;
+
 export const ExactSchema = z
   .string()
   .refine((quote) => quote.trim() !== "", "a quote holds a character that shows")
-  .refine((quote) => quote.isWellFormed(), "a quote is well-formed Unicode");
+  .refine((quote) => quote.isWellFormed(), "a quote is well-formed Unicode")
+  .refine(
+    (quote) => utf8Length(quote) <= HIGHLIGHT_EXACT_BYTES,
+    `a quote holds at most ${String(HIGHLIGHT_EXACT_BYTES)} bytes`,
+  );
 
 export const HighlightContextSchema = z
   .string()

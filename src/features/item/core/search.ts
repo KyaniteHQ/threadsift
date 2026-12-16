@@ -16,7 +16,7 @@ import { digests, itemTags, items, searchParts } from "../../../core/kernel/sche
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import type { Repository } from "../../media/core/details.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
-import { chunkPostText } from "./search-chunks.ts";
+import { partChunks } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
 export const siblingTags = alias(itemTags, "sibling");
@@ -115,6 +115,16 @@ function writtenFromJson(
   );
 }
 
+function writtenChunks(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  kind: SearchPartKind,
+  body: string,
+  also?: SQL,
+) {
+  return partChunks(kind, body).map((chunk) => written(db, scope, { kind, body: chunk }, also));
+}
+
 function manyWritten(
   db: Database,
   scope: Readonly<SQLWrapper>,
@@ -155,9 +165,7 @@ export function fetchedPartWrites(
       ? []
       : [
           replacing(db, scope, PART_GROUPS.title),
-          ...(title === null ? [] : chunkPostText(title)).map((body) =>
-            written(db, scope, { kind: "title", body }),
-          ),
+          ...(title === null ? [] : writtenChunks(db, scope, "title", title)),
         ];
 
   if (postText === undefined) return titled;
@@ -165,9 +173,7 @@ export function fetchedPartWrites(
   return [
     ...titled,
     replacing(db, scope, PART_GROUPS.postText),
-    ...(postText === null ? [] : chunkPostText(postText)).map((body) =>
-      written(db, scope, { kind: "post-text", body }),
-    ),
+    ...(postText === null ? [] : writtenChunks(db, scope, "post-text", postText)),
   ];
 }
 
@@ -182,7 +188,7 @@ export function commentPartWrites(
       db,
       scope,
       "comment",
-      bodies.flatMap((body) => chunkPostText(body)).map((body) => ({ body })),
+      bodies.flatMap((body) => partChunks("comment", body)).map((body) => ({ body })),
     ),
   ];
 }
@@ -198,7 +204,9 @@ export function tagPartWrites(
       db,
       scope,
       "tags",
-      parts.map(({ itemId, names }) => ({ itemId, body: names.join("\n") })),
+      parts.flatMap(({ itemId, names }) =>
+        partChunks("tags", names.join("\n")).map((body) => ({ itemId, body })),
+      ),
       not(hasAheadDigest(items.id)),
     ),
   ];
@@ -217,19 +225,12 @@ export function digestPartWrites(
     ...(title === null || summary === null
       ? []
       : [
-          written(db, scope, { kind: "digest-title", body: title }, current),
-          written(db, scope, { kind: "summary", body: summary }, current),
+          ...writtenChunks(db, scope, "digest-title", title, current),
+          ...writtenChunks(db, scope, "summary", summary, current),
         ]),
     ...(tagNames.length === 0
       ? []
-      : [
-          written(
-            db,
-            scope,
-            { kind: "tags", body: tagNames.join("\n") },
-            not(hasAheadDigest(items.id)),
-          ),
-        ]),
+      : writtenChunks(db, scope, "tags", tagNames.join("\n"), not(hasAheadDigest(items.id)))),
   ];
 }
 
@@ -245,9 +246,7 @@ export function chunkedPendingPart(
   const pending = sql`exists (select 1 from ${searchParts} where ${searchParts.id} = ${id} and ${isNull(searchParts.folded)})`;
 
   return [
-    ...chunkPostText(body).map((chunk) =>
-      written(db, eq(items.id, itemId), { kind, body: chunk }, pending),
-    ),
+    ...writtenChunks(db, eq(items.id, itemId), kind, body, pending),
     db.delete(searchParts).where(and(eq(searchParts.id, id), isNull(searchParts.folded))),
   ];
 }
@@ -255,7 +254,7 @@ export function chunkedPendingPart(
 export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>, body: string | null) {
   return [
     replacing(db, scope, PART_GROUPS.notes),
-    ...(body === null ? [] : [written(db, scope, { kind: "note", body })]),
+    ...(body === null ? [] : writtenChunks(db, scope, "note", body)),
   ] as const;
 }
 
@@ -275,6 +274,6 @@ export function repositoryPartWrites(
 
   return [
     replacing(db, scope, PART_GROUPS.repository),
-    ...(body.trim() === "" ? [] : [written(db, scope, { kind: "repository", body })]),
+    ...(body.trim() === "" ? [] : writtenChunks(db, scope, "repository", body)),
   ];
 }

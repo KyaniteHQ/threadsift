@@ -4,7 +4,9 @@ import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { searchParts } from "../../../core/kernel/schema.ts";
+import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { CHUNK_TRIGGER_BYTES } from "./search-chunks.ts";
+import { foldedHighlight } from "./search-highlights.ts";
 import { chunkedPendingPart } from "./search.ts";
 
 const SLICE_BYTES = 500_000;
@@ -13,15 +15,20 @@ const SLICES_PER_SWEEP = 49;
 
 interface PendingPart {
   readonly id: number;
+  readonly kind: SearchPartKind;
   readonly bytes: number;
 }
 
-export async function searchPending(db: Database): Promise<boolean> {
-  const [row] = await db
+export function pendingRead(db: Database) {
+  return db
     .select({
       pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
     })
     .from(sql`(select 1)`);
+}
+
+export async function searchPending(db: Database): Promise<boolean> {
+  const [row] = await pendingRead(db);
 
   return row?.pending === 1;
 }
@@ -62,7 +69,11 @@ async function chunkedPart(db: Database, id: number): Promise<void> {
 
 async function foldedSlice(db: Database, after: number): Promise<number> {
   const sizes = await db
-    .select({ id: searchParts.id, bytes: sql<number>`length(cast(${searchParts.body} as blob))` })
+    .select({
+      id: searchParts.id,
+      kind: searchParts.kind,
+      bytes: sql<number>`length(cast(${searchParts.body} as blob))`,
+    })
     .from(searchParts)
     .where(and(isNull(searchParts.folded), gt(searchParts.id, after)))
     .orderBy(asc(searchParts.id))
@@ -74,18 +85,23 @@ async function foldedSlice(db: Database, after: number): Promise<number> {
 
   if (first === undefined || last === undefined) return after;
 
-  if (first.bytes > CHUNK_TRIGGER_BYTES) {
+  if (first.bytes > CHUNK_TRIGGER_BYTES && first.kind !== "highlight") {
     await chunkedPart(db, first.id);
 
     return first.id;
   }
 
   const rows = await db
-    .select({ id: searchParts.id, body: searchParts.body })
+    .select({ id: searchParts.id, kind: searchParts.kind, body: searchParts.body })
     .from(searchParts)
     .where(and(isNull(searchParts.folded), between(searchParts.id, first.id, last.id)));
 
-  const folded = JSON.stringify(rows.map(({ id, body }) => ({ id, f: searchText(body) })));
+  const folded = JSON.stringify(
+    rows.map(({ id, kind, body }) => ({
+      id,
+      f: kind === "highlight" ? foldedHighlight(body) : searchText(body),
+    })),
+  );
 
   await db
     .update(searchParts)
