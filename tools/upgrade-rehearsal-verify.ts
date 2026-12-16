@@ -112,6 +112,6 @@ export function stepTwoChecks(
       ...contentFindings(files.before, files.now, EXACT),
       ...counterFindings(files.before, files.now, true),
     ],
-    "ledger holds the candidate's files, baseline row unchanged, read_to_end equals reading_progress = 100, every search part still has no folded text and search_index holds no document, every existing column, identity value and counter equal",
+    "ledger holds the candidate's files, baseline row unchanged, read_to_end equals reading_progress = 100, every search part still has no folded text, search_index still holds every part and search_words holds none, every existing column, identity value and counter equal",
   );
 }

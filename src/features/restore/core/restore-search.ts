@@ -21,7 +21,7 @@ import {
   tags,
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { rebuiltPartWrites, repositoryText } from "../../item/core/search-rebuild.ts";
+import { rebuiltPartWrites } from "../../item/core/search-rebuild.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
 import { keptBodies, keptCommentIds } from "../../thread/core/thread-selection.ts";
 import { restoredAttribution } from "./restore-attribution.ts";
@@ -31,20 +31,24 @@ function tagNamesOfItem() {
   return sql<string>`(select coalesce(json_group_array(name), '[]') from (select ${tags.name} as name from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id} order by ${tags.key}))`;
 }
 
-function highlightsOfItem() {
-  return sql<string>`(select coalesce(json_group_array(exact), '[]') from (select ${highlights.exact} as exact from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id}))`;
-}
-
-function noteOfItem() {
-  return sql<
-    string | null
-  >`(select ${notes.body} from ${notes} where ${notes.itemId} = ${items.id})`;
+function extrasOfItem() {
+  return sql<string>`json_array((select count(*) from ${highlights} where ${highlights.itemId} = ${items.id}), (select coalesce(max(${highlights.id}), 0) from ${highlights} where ${highlights.itemId} = ${items.id}), (select coalesce(sum(length(cast(${highlights.exact} as blob))), 0) from ${highlights} where ${highlights.itemId} = ${items.id}), (select ${notes.body} from ${notes} where ${notes.itemId} = ${items.id}))`;
 }
 
 function repositoryOfItem() {
   return sql<
     string | null
-  >`(select ${repositoryText()} from ${githubRepos} where ${githubRepos.itemId} = ${items.id})`;
+  >`(select json_array(${githubRepos.description}, json(${githubRepos.topics})) from ${githubRepos} where ${githubRepos.itemId} = ${items.id})`;
+}
+
+async function highlightTexts(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
+  const rows = await db
+    .select({ exact: highlights.exact })
+    .from(highlights)
+    .where(eq(highlights.itemId, itemId))
+    .orderBy(asc(highlights.id));
+
+  return rows.map(({ exact }) => exact);
 }
 
 function itemsToIndex(db: Database, where: SQL, limit: number) {
@@ -58,8 +62,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
       digestTitle: digestField("title", digests.digest),
       digestSummary: digestField("summary", digests.digest),
       tagNames: tagNamesOfItem(),
-      highlights: highlightsOfItem(),
-      note: noteOfItem(),
+      extras: extrasOfItem(),
       repository: repositoryOfItem(),
       digestGeneration: digests.generation,
       comments: keptCommentIds(),
@@ -74,7 +77,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
 type ItemToIndex = Awaited<ReturnType<typeof itemsToIndex>>[number];
 
 function snapshotHolds(row: Readonly<ItemToIndex>) {
-  return sql`exists (select 1 from ${items} where ${items.id} = ${row.id} and ${items.title} is ${row.title} and ${items.postText} is ${row.postText} and ${items.postTextKey} is ${row.postTextKey} and (select ${digests.digest} from ${digests} where ${digestOn("current")}) is ${row.digest} and (select ${digests.generation} from ${digests} where ${digestOn("current")}) is ${row.digestGeneration} and ${tagNamesOfItem()} = ${row.tagNames} and ${repositoryOfItem()} is ${row.repository} and ${highlightsOfItem()} = ${row.highlights} and ${noteOfItem()} is ${row.note} and ${keptCommentIds()} = ${row.comments})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${row.id} and ${items.title} is ${row.title} and ${items.postText} is ${row.postText} and ${items.postTextKey} is ${row.postTextKey} and (select ${digests.digest} from ${digests} where ${digestOn("current")}) is ${row.digest} and (select ${digests.generation} from ${digests} where ${digestOn("current")}) is ${row.digestGeneration} and ${tagNamesOfItem()} = ${row.tagNames} and ${repositoryOfItem()} is ${row.repository} and ${extrasOfItem()} = ${row.extras} and ${keptCommentIds()} = ${row.comments})`;
 }
 
 async function restoredPartWrites(
@@ -90,6 +93,8 @@ async function restoredPartWrites(
       ? []
       : await keptBodies(db, { itemId: row.id, generation: row.digestGeneration });
 
+  const exacts = await highlightTexts(db, row.id);
+
   return {
     writes: [
       ...rebuiltPartWrites(db, scope, {
@@ -98,13 +103,13 @@ async function restoredPartWrites(
         digest: { title: row.digestTitle, summary: row.digestSummary },
         tagNames: row.tagNames,
         repository: row.repository,
+        extras: row.extras,
         comments,
-        highlights: row.highlights,
-        note: row.note,
+        highlights: exacts,
       }),
       ...(await restoredAttribution(ports, row.id)),
     ],
-    commentBytes: comments.reduce((sum, body) => sum + utf8Length(body), 0),
+    commentBytes: [...comments, ...exacts].reduce((sum, body) => sum + utf8Length(body), 0),
   };
 }
 

@@ -1,21 +1,22 @@
-import { and, eq, inArray, not, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   digestOn,
   hasAheadDigest,
   holdsTitleAndSummary,
 } from "../../../core/kernel/digest-stored.ts";
-import { digests, highlights, itemTags, items, searchParts } from "../../../core/kernel/schema.ts";
+import { digests, itemTags, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import type { Repository } from "../../media/core/details.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
 import { chunkPostText } from "./search-chunks.ts";
-import { foldedPart } from "./search-fold.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
 export const siblingTags = alias(itemTags, "sibling");
@@ -39,13 +40,13 @@ function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
 export function matching(terms: ReadonlyArray<string>): SQL {
   const wanted = JSON.stringify(termQueries(terms));
 
-  return sql`${items.id} in (select ${searchParts.itemId} from json_each(${wanted}) as wanted join search_index on search_index match wanted.value join ${searchParts} on ${searchParts.id} = search_index.rowid group by ${searchParts.itemId} having count(distinct wanted.key) = ${terms.length})`;
+  return sql`${items.id} in (select ${searchParts.itemId} from json_each(${wanted}) as wanted join search_words on search_words match wanted.value join ${searchParts} on ${searchParts.id} = search_words.rowid group by ${searchParts.itemId} having count(distinct wanted.key) = ${terms.length})`;
 }
 
 export function partMatching(terms: ReadonlyArray<string>): SQL {
   const query = termQueries(terms).join(" ");
 
-  return sql`${searchParts.id} in (select rowid from search_index where search_index match ${query})`;
+  return sql`${searchParts.id} in (select rowid from search_words where search_words match ${query})`;
 }
 
 function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
@@ -81,7 +82,7 @@ function written(
         kind: sql<SearchPartKind>`${kind}`.as("kind"),
         body: sql<string>`${body}`.as("body"),
         highlightId: sql<null>`null`.as("highlight_id"),
-        folded: sql<string>`${foldedPart(body)}`.as("folded"),
+        folded: sql<string>`${searchText(body)}`.as("folded"),
       })
       .from(items)
       .where(and(sql`${scope}`, also)),
@@ -125,11 +126,18 @@ function manyWritten(
   const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
 
   const jsons = jsonArrays(
-    small.map(({ itemId, body }) => JSON.stringify({ i: itemId, b: body, f: foldedPart(body) })),
+    small.map(({ itemId, body }) => JSON.stringify({ i: itemId, b: body, f: searchText(body) })),
   );
 
   return [
-    ...large.map(({ body }) => written(db, scope, { kind, body }, also)),
+    ...large.map(({ itemId, body }) =>
+      written(
+        db,
+        scope,
+        { kind, body },
+        itemId === undefined ? also : and(also, eq(items.id, itemId)),
+      ),
+    ),
     ...jsons.map((json) => writtenFromJson(db, scope, kind, json, also)),
   ];
 }
@@ -147,9 +155,9 @@ export function fetchedPartWrites(
       ? []
       : [
           replacing(db, scope, PART_GROUPS.title),
-          ...(title === null || title === ""
-            ? []
-            : [written(db, scope, { kind: "title", body: title })]),
+          ...(title === null ? [] : chunkPostText(title)).map((body) =>
+            written(db, scope, { kind: "title", body }),
+          ),
         ];
 
   if (postText === undefined) return titled;
@@ -225,51 +233,23 @@ export function digestPartWrites(
   ];
 }
 
-export function highlightPartWrites(
+export function chunkedPendingPart(
   db: Database,
-  scope: Readonly<SQLWrapper>,
-  exacts: ReadonlyArray<string>,
+  {
+    id,
+    itemId,
+    kind,
+    body,
+  }: Readonly<{ id: number; itemId: number; kind: SearchPartKind; body: string }>,
 ) {
-  const owners = ownersIn(db, scope);
-
-  const current = db
-    .select({ one: sql`1` })
-    .from(highlights)
-    .where(and(eq(highlights.id, searchParts.highlightId), eq(highlights.exact, searchParts.body)));
-
-  const indexed = db
-    .select({ one: sql`1` })
-    .from(searchParts)
-    .where(eq(searchParts.highlightId, highlights.id));
+  const pending = sql`exists (select 1 from ${searchParts} where ${searchParts.id} = ${id} and ${isNull(searchParts.folded)})`;
 
   return [
-    db
-      .delete(searchParts)
-      .where(
-        and(
-          inArray(searchParts.itemId, owners),
-          eq(searchParts.kind, PART_GROUPS.highlights[0]),
-          notExists(current),
-        ),
-      ),
-    ...[...new Set(exacts)].map((exact) =>
-      db.insert(searchParts).select(
-        db
-          .select({
-            id: sql<null>`null`.as("id"),
-            itemId: items.id,
-            kind: sql<SearchPartKind>`'highlight'`.as("kind"),
-            body: sql<string>`${exact}`.as("body"),
-            highlightId: highlights.id,
-            folded: sql<string>`${foldedPart(exact)}`.as("folded"),
-          })
-          .from(highlights)
-          .innerJoin(items, sql`${items.id} = ${highlights.itemId}`)
-          .where(and(sql`${scope}`, eq(highlights.exact, exact), notExists(indexed)))
-          .orderBy(highlights.id),
-      ),
+    ...chunkPostText(body).map((chunk) =>
+      written(db, eq(items.id, itemId), { kind, body: chunk }, pending),
     ),
-  ] as const;
+    db.delete(searchParts).where(and(eq(searchParts.id, id), isNull(searchParts.folded))),
+  ];
 }
 
 export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>, body: string | null) {
@@ -279,13 +259,22 @@ export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>, body: 
   ] as const;
 }
 
+export function repositoryBody({
+  description,
+  topics,
+}: Readonly<Pick<Repository, "description" | "topics">>): string {
+  return `${description ?? ""}\n${topics.join("\n")}`;
+}
+
 export function repositoryPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  body: string | null,
+  repository: Readonly<Pick<Repository, "description" | "topics">> | null,
 ): ReadonlyArray<BatchItem<"sqlite">> {
+  const body = repository === null ? "" : repositoryBody(repository);
+
   return [
     replacing(db, scope, PART_GROUPS.repository),
-    ...(body === null || body === "" ? [] : [written(db, scope, { kind: "repository", body })]),
+    ...(body.trim() === "" ? [] : [written(db, scope, { kind: "repository", body })]),
   ];
 }

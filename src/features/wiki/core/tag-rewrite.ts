@@ -66,13 +66,21 @@ function mergedTagNames(
 ): ReadonlyArray<TagParts> {
   const byItem = Map.groupBy(links, ({ itemId }) => itemId);
 
-  return [...byItem].map(([itemId, held]) => ({
-    itemId,
-    names: [
-      ...held.filter(({ tagId }) => tagId !== from.id && tagId !== into.id).map(({ name }) => name),
-      into.name,
-    ],
-  }));
+  return [...byItem].flatMap(([itemId, held]) =>
+    held.some(({ tagId }) => tagId === from.id)
+      ? [
+          {
+            itemId,
+            names: [
+              ...held
+                .filter(({ tagId }) => tagId !== from.id && tagId !== into.id)
+                .map(({ name }) => name),
+              into.name,
+            ],
+          },
+        ]
+      : [],
+  );
 }
 
 function tagMoves(
@@ -82,7 +90,14 @@ function tagMoves(
   parts: ReadonlyArray<TagParts>,
 ) {
   return [
-    ...tagPartWrites(db, within(items.id), parts),
+    ...tagPartWrites(
+      db,
+      sql`${within(items.id)} and ${among(
+        items.id,
+        parts.map(({ itemId }) => itemId),
+      )}`,
+      parts,
+    ),
     db
       .update(itemTags)
       .set({ tagId: survivor })

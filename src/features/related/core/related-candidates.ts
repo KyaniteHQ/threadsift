@@ -44,7 +44,7 @@ function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
     sql`, `,
   );
 
-  return sql`(with scored as materialized (select ${searchParts.itemId} as item_id, bm25(search_index) as score from search_index join ${searchParts} on ${searchParts.id} = search_index.rowid where search_index match ${query} and ${searchParts.kind} in (${kinds}) and ${searchParts.itemId} <> ${sourceId} and ${hasDigest(searchParts.itemId)}) select item_id, score from scored) as ranked`;
+  return sql`(with scored as materialized (select ${searchParts.itemId} as item_id, bm25(search_words) as score from search_words join ${searchParts} on ${searchParts.id} = search_words.rowid where search_words match ${query} and ${searchParts.kind} in (${kinds}) and ${searchParts.itemId} <> ${sourceId} and ${hasDigest(searchParts.itemId)}) select item_id, score from scored) as ranked`;
 }
 
 async function matchingIds(

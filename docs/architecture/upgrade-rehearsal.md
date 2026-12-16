@@ -46,7 +46,7 @@ A file's time here is the write pause of a container or of one D1 batch. At this
 
 ## What it leaves out
 
-- The rehearsal does not run the fold of the search parts, which the application does after the update. It checks that 0004 leaves every part pending and `search_index` empty.
+- The rehearsal does not run the fold of the search parts, which the application does after the update. It checks that 0004 leaves every part pending, `search_index` holding every part and `search_words` empty.
 - Scans, index builds and Vault work are counted by statement kind only. No seeded Instance has a Vault, so the Vault mirror is not exercised.
 - The Worker is not started on the local D1 state. D1 is checked at the database level: ledger, schema, rows, owner and token rows.
 - Local D1 has no Time Travel, so the D1 recovery point is a copy of the state folder, and a bookmark is not rehearsed.

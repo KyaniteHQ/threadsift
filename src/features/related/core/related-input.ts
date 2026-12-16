@@ -126,7 +126,7 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
 
   const terms = relatedTerms(source);
 
-  if (await searchPending(db, terms)) return { kind: "indexing" };
+  if (await searchPending(db)) return { kind: "indexing" };
 
   const ids = await candidateIds(db, itemId, terms);
 

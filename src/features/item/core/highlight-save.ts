@@ -14,7 +14,7 @@ import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
-import { highlightPartWrites } from "./search.ts";
+import { highlightPartWrites } from "./search-highlights.ts";
 
 function revisionHolds(itemId: number, target: Readonly<HighlightTarget>, revision: number): SQL {
   const current = target.kind === "post" ? items.generation : readGeneration(items.id);

@@ -195,7 +195,7 @@ A file key holds the id of the job that stored it, and the `jobs` table is not e
 
 ### Search
 
-`RESTORE_INDEX_ITEMS` keeps the commit guard below D1's limit of 100 bound parameters per statement.
+`RESTORE_INDEX_ITEMS` (6) keeps the commit guard below D1's limit of 100 bound parameters per statement: each Item binds 10, and the statement 7 more (measured on `restore-run.test.ts`: 49 parameters in the largest guard statement). The guard compares one signature of an Item's Highlights and Note, not their texts, so no bound value grows with them.
 
 ### Highlights
 

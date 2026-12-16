@@ -1,9 +1,11 @@
-import { and, asc, between, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, between, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
+import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { searchParts } from "../../../core/kernel/schema.ts";
-import { foldedPart } from "./search-fold.ts";
+import { CHUNK_TRIGGER_BYTES } from "./search-chunks.ts";
+import { chunkedPendingPart } from "./search.ts";
 
 const SLICE_BYTES = 500_000;
 const PARTS_PER_READ = 1000;
@@ -14,9 +16,7 @@ interface PendingPart {
   readonly bytes: number;
 }
 
-export async function searchPending(db: Database, terms: ReadonlyArray<string>): Promise<boolean> {
-  if (terms.length === 0) return false;
-
+export async function searchPending(db: Database): Promise<boolean> {
   const [row] = await db
     .select({
       pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
@@ -27,7 +27,7 @@ export async function searchPending(db: Database, terms: ReadonlyArray<string>):
 }
 
 export async function requireIndexed(db: Database, terms: ReadonlyArray<string>): Promise<void> {
-  if (await searchPending(db, terms)) throw new SearchIndexing();
+  if (terms.length > 0 && (await searchPending(db))) throw new SearchIndexing();
 }
 
 function sliceWithin(sizes: ReadonlyArray<PendingPart>): ReadonlyArray<PendingPart> {
@@ -44,6 +44,22 @@ function sliceWithin(sizes: ReadonlyArray<PendingPart>): ReadonlyArray<PendingPa
   return slice;
 }
 
+async function chunkedPart(db: Database, id: number): Promise<void> {
+  const [part] = await db
+    .select({
+      id: searchParts.id,
+      itemId: searchParts.itemId,
+      kind: searchParts.kind,
+      body: searchParts.body,
+    })
+    .from(searchParts)
+    .where(and(isNull(searchParts.folded), eq(searchParts.id, id)));
+
+  const [first, ...rest] = part === undefined ? [] : chunkedPendingPart(db, part);
+
+  if (first !== undefined) await db.batch([first, ...rest]);
+}
+
 async function foldedSlice(db: Database, after: number): Promise<number> {
   const sizes = await db
     .select({ id: searchParts.id, bytes: sql<number>`length(cast(${searchParts.body} as blob))` })
@@ -58,12 +74,18 @@ async function foldedSlice(db: Database, after: number): Promise<number> {
 
   if (first === undefined || last === undefined) return after;
 
+  if (first.bytes > CHUNK_TRIGGER_BYTES) {
+    await chunkedPart(db, first.id);
+
+    return first.id;
+  }
+
   const rows = await db
     .select({ id: searchParts.id, body: searchParts.body })
     .from(searchParts)
     .where(and(isNull(searchParts.folded), between(searchParts.id, first.id, last.id)));
 
-  const folded = JSON.stringify(rows.map(({ id, body }) => ({ id, f: foldedPart(body) })));
+  const folded = JSON.stringify(rows.map(({ id, body }) => ({ id, f: searchText(body) })));
 
   await db
     .update(searchParts)
