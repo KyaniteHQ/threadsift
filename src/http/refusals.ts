@@ -6,6 +6,11 @@ import type { JSONParsed } from "hono/utils/types";
 import { LIBRARY_CHANGED_CODE } from "../core/contract/access-contract.ts";
 import { NOT_FOUND } from "../core/contract/error-wire.ts";
 import { RESTORING_REFUSAL } from "../core/contract/restore-contract.ts";
+import {
+  SEARCH_INDEXING_REFUSAL,
+  SEARCH_INDEXING_RETRY_SECONDS,
+  SearchIndexing,
+} from "../core/contract/search-indexing.ts";
 import { logFailure } from "../core/kernel/failure-log.ts";
 import type { AdmissionRefusal, Refusal } from "../features/paste/core/paste-refusal.ts";
 import { challengeOf } from "./bearer.ts";
@@ -52,6 +57,12 @@ export async function answerFailure(
     }
 
     return c.json({ error: (await refusal.text()) || "Request refused" }, error.status);
+  }
+
+  if (error instanceof SearchIndexing) {
+    return c.json(SEARCH_INDEXING_REFUSAL, 503, {
+      "Retry-After": String(SEARCH_INDEXING_RETRY_SECONDS),
+    });
   }
 
   logRequestFailure(c.req.path, error);

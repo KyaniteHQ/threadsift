@@ -263,6 +263,23 @@ export function readToEndFindings(file: string): ReadonlyArray<Finding> {
   });
 }
 
+export function searchFindings(file: string): ReadonlyArray<Finding> {
+  return readOnly(file, (sqlite) => {
+    const parts = count(sqlite, "SELECT count(*) AS n FROM search_parts");
+    const pending = count(sqlite, "SELECT count(*) AS n FROM search_parts WHERE folded IS NULL");
+    const indexed = count(sqlite, "SELECT count(*) AS n FROM search_index_docsize");
+
+    return parts > 0 && pending === parts && indexed === 0
+      ? []
+      : [
+          {
+            code: "search-pending",
+            detail: `${String(pending)} of ${String(parts)} search parts are pending and the index holds ${String(indexed)} documents`,
+          },
+        ];
+  });
+}
+
 export function ownerFindings(file: string): ReadonlyArray<Finding> {
   return readOnly(file, (sqlite) => {
     const owners = count(sqlite, "SELECT count(*) AS n FROM owner WHERE key_digest IS NULL");

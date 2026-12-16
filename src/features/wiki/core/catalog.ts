@@ -40,6 +40,21 @@ function catalogEntries(digest: Readonly<Digest>) {
 
 export type CatalogEntries = Readonly<ReturnType<typeof catalogEntries>>;
 
+export async function storedTagNames(db: Database, entries: CatalogEntries) {
+  const known = await db
+    .select({ key: tags.key, name: tags.name })
+    .from(tags)
+    .where(amongJson(tags.key, entries.tagKeys));
+
+  const named = new Map(known.map(({ key, name }) => [key, name]));
+  const wanted = entries.tags.map(({ key, name }) => ({ key, name: named.get(key) ?? name }));
+
+  return {
+    names: wanted.map(({ name }) => name),
+    current: sql`not exists (select 1 from json_each(${JSON.stringify(wanted)}) as wanted join ${tags} on ${tags.key} = json_extract(wanted.value, '$.key') where ${tags.name} is not json_extract(wanted.value, '$.name'))`,
+  };
+}
+
 export async function pinnedCatalog(db: Database, digest: Readonly<Digest>) {
   const pinned = await pinnedDigest(db, digest);
 

@@ -171,7 +171,7 @@ export async function seedGridCovers(page: Page) {
             "🎵".repeat(680);
       const language = at === 0 ? "'Rust'" : "null";
       return `insert into items (source,kind,normalized_url,original_url,saved_at,title,post_text,fetch_result) values ('github','github-repo','${url}','${url}',${String(now)},'${name}','${opening}','ok');
-        insert into search_parts (item_id,kind,body) select id,'post-text',post_text from items where normalized_url='${url}';
+        insert into search_parts (item_id,kind,body,folded) select id,'post-text',post_text,lower(post_text) from items where normalized_url='${url}';
         insert into github_repos (item_id,description,stars,topics,language) select id,'${DESCRIPTION}',17,'[]',${language} from items where normalized_url='${url}';`;
     }).join("\n"),
   );

@@ -263,7 +263,7 @@ An older build cannot write the rows of a table whose migration added a `NOT NUL
 - Worker. Use D1 Time Travel to a minute before the migration ([Export, backup and restore](export-backup-and-restore.md)). Writes after that minute are lost.
 - Container. Copy the database file before the upgrade.
 
-A migration that renames or drops a table, column or trigger that an older build uses needs the same rollback, because that build fails on each read or write of it. A migration that narrows a CHECK constraint needs a schema undo, because an older build can save a value the new CHECK refuses; the data changes of such a migration stay.
+A migration that renames or drops a table, column or trigger that an older build uses needs the same rollback, because that build fails on each read or write of it. Migration `0004_search_folded.sql` is of this kind: its trigger refuses a search part with no folded text, which an older build inserts with every Item, Note and Highlight, and the older build reads an index of another shape. A migration that narrows a CHECK constraint needs a schema undo, because an older build can save a value the new CHECK refuses; the data changes of such a migration stay.
 
 To undo the schema of a migration that has a rollback file, stop every writer first. On a container, run the file in one transaction with `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`; on D1, run `wrangler d1 execute DB --remote --file <rollback file>`. A schema undo by hand must also delete the migration's row from `d1_migrations`, or the next update does not apply the migration again. [Dry run of a migration](#dry-run-of-a-migration) checks a rollback file.
 

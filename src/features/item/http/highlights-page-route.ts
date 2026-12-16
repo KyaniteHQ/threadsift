@@ -7,10 +7,16 @@ import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { withCounts } from "../../../http/item-read.ts";
-import { jsonBody, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import {
+  jsonBody,
+  accessNote,
+  accessRefusals,
+  searchIndexingResponse,
+} from "../../../http/openapi.ts";
 import { HighlightsQuerySchema } from "../../../http/route-input.ts";
 import { highlightsPage } from "../core/highlights-page.ts";
 import { itemFilters } from "../core/item-filters.ts";
+import { requireIndexed } from "../core/search-index.ts";
 
 const READER = access("read", { demoRead: true });
 
@@ -30,6 +36,7 @@ const listHighlightsRoute = createRoute({
       ErrorResponseSchema,
       `\`cursor\` is malformed: not \`<date>.<highlight or note>.<id>\`, or a number in it above ${String(Number.MAX_SAFE_INTEGER)} (the largest safe integer). A well-formed cursor that no page gave is accepted and answers the entries below that position.`,
     ),
+    503: searchIndexingResponse(),
   },
 });
 
@@ -37,11 +44,11 @@ export function registerHighlightsPageRoute(app: OpenAPIHono, ports: Ports): voi
   app.openapi(listHighlightsRoute, async (c) => {
     const { cursor = null, ...typed } = c.req.valid("query");
 
-    const { counts, ...page } = await highlightsPage(
-      ports.db,
-      await itemFilters(ports.db, typed),
-      cursor,
-    );
+    const filters = await itemFilters(ports.db, typed);
+
+    await requireIndexed(ports.db, filters.terms);
+
+    const { counts, ...page } = await highlightsPage(ports.db, filters, cursor);
 
     return c.json(withCounts(page, counts), 200);
   });

@@ -256,6 +256,19 @@ Not verified:
   - A Provider that returns between the refused batch of an overview-gap Accept and its recheck. The recheck is a read, and no lock stops a read.
   - The Paste of an X thread with fewer replies than a thread that another Paste saves after its check.
 
+## Search
+
+Not decided. The owner's rule (2026-12-15) leaves these as they are, so each is a different letter: `ß` and `ss`, a ligature and its letters (`ﬁ` and `fi`), a fullwidth letter and its plain one, and `ё` and `е`. `kiz` finds `kız` on purpose, and `kız` finds `kiz`.
+
+Not verified on a deployed D1: migration 0004 (the FTS5 `categories` option, the `RAISE` triggers, `UPDATE ... FROM json_each(?)` and a 2,000,000-byte row) ran only on local D1 (wrangler 4.173.1, 2026-12-16), and the backfill's 147 queries per sweep rest on D1's documented 1,000 queries per invocation. What D1 answers to a row over 2,000,000 bytes is not recorded.
+
+Older behaviour that this change keeps (origin/main `16ed2937`, found 2026-12-16):
+
+- The Item list reads the matching ids, then the page rows and counts, in separate reads. A Note cleared, or a Highlight removed, between the two lists an Item that no longer matches. Reproduce it by clearing the Note inside the first `batch` call that `listItems` makes, for an Item whose only match for `needle` is its Note: the answer lists the Item and a new request lists none. The Highlights page reads in the same two steps.
+- `readPick` reads the candidate ids, then their Digests, in separate reads, and drops a candidate that was deleted between them. When none is left, the Related write deletes the links of the source Item. Read from the code; not run on origin/main.
+- The Daily check's withdrawal and a Digest's Kept comments write the parts from comment bodies that an earlier read returned. A comment the owner or a refresh changes in between is indexed as it was until the next write of that Item's comments.
+- A text of one unbroken run of 125,000 UTF-16 units, with no space, no punctuation and no default-ignorable character where it can be cut, is cut inside the run, so a search for the word that spans the cut finds neither half. The text must be over 500,000 bytes to be cut at all.
+
 ## Proposals
 
 No run has covered these Proposal cases:

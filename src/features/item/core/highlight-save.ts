@@ -71,7 +71,7 @@ export function saveHighlight(
       db,
       [
         highlightInsert(db, itemId, request).returning(),
-        ...highlightPartWrites(db, item),
+        ...highlightPartWrites(db, item, [request.selector.exact]),
         ...STALE.itemChanged(db, item),
       ] as const,
       sql`${showsLibrary(shown)} and ${revisionHolds(itemId, request.target, request.revision)} and not exists ${existingHighlight(db, itemId, request)}`,

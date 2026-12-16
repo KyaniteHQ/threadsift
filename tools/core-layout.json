@@ -82,7 +82,9 @@
       "item-selection.ts",
       "item-text-replaced.ts",
       "plan-source.ts",
+      "search-index.ts",
       "search-part-groups.ts",
+      "search-rebuild.ts",
       "search.ts",
       "settle.ts"
     ],

@@ -161,7 +161,7 @@ function switchPhase(bench: Readonly<Bench>, beforeSwitch: string): void {
     nothingPending(bench, configs.baseline),
     "No migrations to apply!",
   );
-  applied(bench, "step 2: 0001 to 0003", configs.candidate);
+  applied(bench, "step 2: the candidate's files", configs.candidate);
   stepTwoChecks(ctx, "d1", lab, { now: plain(place, "final.db"), before: beforeSwitch });
 }
 

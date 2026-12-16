@@ -4,6 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../../../core/kernel/database.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
 import type { Fetched, Repository } from "../../media/core/details.ts";
+import { repositoryBody } from "./search-rebuild.ts";
 import { repositoryPartWrites } from "./search.ts";
 
 export const REPOSITORY_COLUMNS = {
@@ -25,7 +26,7 @@ export function repositoryWrites(
       .insert(githubRepos)
       .values({ itemId, ...repository })
       .onConflictDoUpdate({ target: githubRepos.itemId, set: repository }),
-    ...repositoryPartWrites(db, eq(items.id, itemId)),
+    ...repositoryPartWrites(db, eq(items.id, itemId), repositoryBody(repository)),
   ];
 }
 

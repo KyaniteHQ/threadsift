@@ -19,6 +19,7 @@ import {
   jsonBody,
   libraryChangedResponse,
   restoringResponse,
+  searchIndexingResponse,
 } from "../../../http/openapi.ts";
 import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
 import { IdParamSchema, ItemQuerySchema, shownLibrary } from "../../../http/route-input.ts";
@@ -43,6 +44,7 @@ const listItemsRoute = createRoute({
       ErrorResponseSchema,
       `\`cursor\` is malformed: not \`<saved date>.<id>\` for \`saved-newest\`, \`oldest.<saved date>.<id>\` for \`saved-oldest\` or \`posted.<posted date, or none>.<id>\` for \`posted-newest\`, or a number in it is not a whole number in decimal digits with no leading zero: an \`id\` runs from 1 to ${String(Number.MAX_SAFE_INTEGER)}, and a saved date or a posted date from -${String(Number.MAX_SAFE_INTEGER)} to ${String(Number.MAX_SAFE_INTEGER)}, where only a date takes a leading minus sign. A cursor that another \`sort\` gave answers 400 too. A well-formed cursor that no page gave is accepted and answers the Items after that position.`,
     ),
+    503: searchIndexingResponse(),
   },
 });
 

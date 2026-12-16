@@ -4,7 +4,7 @@
 
 ## Scope
 
-The rehearsal covers one chain: the release `85dc4a1d`, its 22 later files up to the baseline, the ledger switch and the candidate's files 0001 to 0003. Its lists of rewritten cells, dropped columns, the removed table and the renamed tables (`upgrade-rehearsal-compare.ts`) describe that chain only. A future migration that changes data or drops a column makes the run fail until someone reads the change and edits the list. A green run says nothing about an arbitrary future migration.
+The rehearsal covers one chain: the release `85dc4a1d`, its 22 later files up to the baseline, the ledger switch and the candidate's files 0001 to 0004. Its lists of rewritten cells, dropped columns, the removed table and the renamed tables (`upgrade-rehearsal-compare.ts`) describe that chain only. A future migration that changes data or drops a column makes the run fail until someone reads the change and edits the list. A green run says nothing about an arbitrary future migration.
 
 ## What it runs
 
@@ -46,6 +46,7 @@ A file's time here is the write pause of a container or of one D1 batch. At this
 
 ## What it leaves out
 
+- The rehearsal does not run the fold of the search parts, which the application does after the update. It checks that 0004 leaves every part pending and `search_index` empty.
 - Scans, index builds and Vault work are counted by statement kind only. No seeded Instance has a Vault, so the Vault mirror is not exercised.
 - The Worker is not started on the local D1 state. D1 is checked at the database level: ledger, schema, rows, owner and token rows.
 - Local D1 has no Time Travel, so the D1 recovery point is a copy of the state folder, and a bookmark is not rehearsed.

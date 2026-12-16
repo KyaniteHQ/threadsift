@@ -1,0 +1,90 @@
+import { and, asc, between, gt, isNull, sql } from "drizzle-orm";
+
+import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { searchParts } from "../../../core/kernel/schema.ts";
+import { foldedPart } from "./search-fold.ts";
+
+const SLICE_BYTES = 500_000;
+const PARTS_PER_READ = 1000;
+const SLICES_PER_SWEEP = 49;
+
+interface PendingPart {
+  readonly id: number;
+  readonly bytes: number;
+}
+
+export async function searchPending(db: Database, terms: ReadonlyArray<string>): Promise<boolean> {
+  if (terms.length === 0) return false;
+
+  const [row] = await db
+    .select({
+      pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
+    })
+    .from(sql`(select 1)`);
+
+  return row?.pending === 1;
+}
+
+export async function requireIndexed(db: Database, terms: ReadonlyArray<string>): Promise<void> {
+  if (await searchPending(db, terms)) throw new SearchIndexing();
+}
+
+function sliceWithin(sizes: ReadonlyArray<PendingPart>): ReadonlyArray<PendingPart> {
+  let bytes = 0;
+  const slice: Array<PendingPart> = [];
+
+  for (const part of sizes) {
+    if (slice.length > 0 && bytes + part.bytes > SLICE_BYTES) break;
+
+    slice.push(part);
+    bytes += part.bytes;
+  }
+
+  return slice;
+}
+
+async function foldedSlice(db: Database, after: number): Promise<number> {
+  const sizes = await db
+    .select({ id: searchParts.id, bytes: sql<number>`length(cast(${searchParts.body} as blob))` })
+    .from(searchParts)
+    .where(and(isNull(searchParts.folded), gt(searchParts.id, after)))
+    .orderBy(asc(searchParts.id))
+    .limit(PARTS_PER_READ);
+
+  const slice = sliceWithin(sizes);
+  const first = slice.at(0);
+  const last = slice.at(-1);
+
+  if (first === undefined || last === undefined) return after;
+
+  const rows = await db
+    .select({ id: searchParts.id, body: searchParts.body })
+    .from(searchParts)
+    .where(and(isNull(searchParts.folded), between(searchParts.id, first.id, last.id)));
+
+  const folded = JSON.stringify(rows.map(({ id, body }) => ({ id, f: foldedPart(body) })));
+
+  await db
+    .update(searchParts)
+    .set({ folded: sql`json_extract(pair.value, '$.f')` })
+    .from(sql`json_each(${folded}) as pair`)
+    .where(
+      and(isNull(searchParts.folded), sql`${searchParts.id} = json_extract(pair.value, '$.id')`),
+    );
+
+  return last.id;
+}
+
+export async function indexInBackground(db: Database): Promise<void> {
+  let after = 0;
+
+  for (let slice = 0; slice < SLICES_PER_SWEEP; slice += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each slice starts after the last part of the slice before it.
+    const next = await foldedSlice(db, after);
+
+    if (next === after) return;
+
+    after = next;
+  }
+}

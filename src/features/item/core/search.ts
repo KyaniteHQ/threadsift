@@ -1,9 +1,9 @@
-import { and, eq, inArray, isNotNull, ne, not, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, not, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { codePointCount, startsPair } from "../../../core/contract/code-points.ts";
+import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
@@ -11,54 +11,25 @@ import {
   hasAheadDigest,
   holdsTitleAndSummary,
 } from "../../../core/kernel/digest-stored.ts";
-import {
-  digests,
-  githubRepos,
-  highlights,
-  itemTags,
-  items,
-  notes,
-  searchParts,
-  tags,
-} from "../../../core/kernel/schema.ts";
+import { digests, highlights, itemTags, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
+import { chunkPostText } from "./search-chunks.ts";
+import { foldedPart } from "./search-fold.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
 export const siblingTags = alias(itemTags, "sibling");
 
-const CHUNK_UNITS = 125_000;
-const CHUNK_TRIGGER_BYTES = 500_000;
+const JSON_PART_BYTES = 100_000;
 
-function lastSeparatorBefore(text: string, limit: number): number {
-  for (let at = limit; at > 0; at -= 1) {
-    if (/\s/u.test(text.charAt(at))) return at;
-  }
-
-  return 0;
+interface Part {
+  readonly kind: SearchPartKind;
+  readonly body: string;
 }
 
-function hardCut(text: string): number {
-  return startsPair(text, CHUNK_UNITS - 1) ? CHUNK_UNITS - 1 : CHUNK_UNITS;
-}
-
-function chunkPostText(text: string): ReadonlyArray<string> {
-  if (utf8Length(text) <= CHUNK_TRIGGER_BYTES) {
-    return text.trim() === "" ? [] : [text];
-  }
-
-  const chunks: Array<string> = [];
-  let rest = text;
-
-  while (rest.length > CHUNK_UNITS) {
-    const at = lastSeparatorBefore(rest, CHUNK_UNITS) || hardCut(rest);
-    chunks.push(rest.slice(0, at));
-    rest = rest.slice(at);
-  }
-
-  chunks.push(rest);
-
-  return chunks.filter((chunk) => chunk.trim() !== "");
+export interface TagParts {
+  readonly itemId: number;
+  readonly names: ReadonlyArray<string>;
 }
 
 function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
@@ -96,92 +67,100 @@ function replacing(
     .where(and(inArray(searchParts.itemId, owners), inArray(searchParts.kind, kinds)));
 }
 
-function partOf(
-  kind: SearchPartKind,
-  body: Readonly<SQLWrapper>,
-  highlightId: Readonly<SQLWrapper> | null = null,
+function written(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  { kind, body }: Readonly<Part>,
+  also?: SQL,
 ) {
-  return {
-    id: sql<null>`null`.as("id"),
-    itemId: items.id,
-    kind: sql<SearchPartKind>`${kind}`.as("kind"),
-    body: sql<string>`${body}`.as("body"),
-    highlightId: sql<number | null>`${highlightId ?? sql`null`}`.as("highlight_id"),
-  };
-}
-
-function titlePart(db: Database, scope: Readonly<SQLWrapper>) {
   return db.insert(searchParts).select(
     db
-      .select(partOf("title", items.title))
+      .select({
+        id: sql<null>`null`.as("id"),
+        itemId: items.id,
+        kind: sql<SearchPartKind>`${kind}`.as("kind"),
+        body: sql<string>`${body}`.as("body"),
+        highlightId: sql<null>`null`.as("highlight_id"),
+        folded: sql<string>`${foldedPart(body)}`.as("folded"),
+      })
       .from(items)
-      .where(and(sql`${scope}`, isNotNull(items.title), ne(items.title, ""))),
+      .where(and(sql`${scope}`, also)),
   );
 }
 
-function chunkPart(db: Database, scope: Readonly<SQLWrapper>, chunk: string) {
+function writtenFromJson(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  kind: SearchPartKind,
+  json: string,
+  also?: SQL,
+) {
   return db.insert(searchParts).select(
     db
-      .select(partOf("post-text", sql`${chunk}`))
+      .select({
+        id: sql<null>`null`.as("id"),
+        itemId: items.id,
+        kind: sql<SearchPartKind>`${kind}`.as("kind"),
+        body: sql<string>`json_extract(part.value, '$.b')`.as("body"),
+        highlightId: sql<null>`null`.as("highlight_id"),
+        folded: sql<string>`json_extract(part.value, '$.f')`.as("folded"),
+      })
       .from(items)
-      .where(sql`${scope}`),
+      .innerJoin(
+        sql`json_each(${json}) as part`,
+        sql`coalesce(json_extract(part.value, '$.i'), ${items.id}) = ${items.id}`,
+      )
+      .where(and(sql`${scope}`, also)),
   );
+}
+
+function manyWritten(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  kind: SearchPartKind,
+  bodies: ReadonlyArray<{ readonly itemId?: number; readonly body: string }>,
+  also?: SQL,
+) {
+  const large = bodies.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES);
+  const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
+
+  const jsons = jsonArrays(
+    small.map(({ itemId, body }) => JSON.stringify({ i: itemId, b: body, f: foldedPart(body) })),
+  );
+
+  return [
+    ...large.map(({ body }) => written(db, scope, { kind, body }, also)),
+    ...jsons.map((json) => writtenFromJson(db, scope, kind, json, also)),
+  ];
 }
 
 export function fetchedPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  postText: string | null | undefined,
+  {
+    title,
+    postText,
+  }: Readonly<{ title?: string | null | undefined; postText?: string | null | undefined }>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const title = [replacing(db, scope, PART_GROUPS.title), titlePart(db, scope)];
+  const titled =
+    title === undefined
+      ? []
+      : [
+          replacing(db, scope, PART_GROUPS.title),
+          ...(title === null || title === ""
+            ? []
+            : [written(db, scope, { kind: "title", body: title })]),
+        ];
 
-  if (postText === undefined) return title;
+  if (postText === undefined) return titled;
 
   return [
-    ...title,
+    ...titled,
     replacing(db, scope, PART_GROUPS.postText),
-    ...(postText === null ? [] : chunkPostText(postText)).map((chunk) =>
-      chunkPart(db, scope, chunk),
+    ...(postText === null ? [] : chunkPostText(postText)).map((body) =>
+      written(db, scope, { kind: "post-text", body }),
     ),
   ];
-}
-
-function digestFieldPart(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  kind: "digest-title" | "summary",
-) {
-  const field = kind === "summary" ? "summary" : "title";
-
-  return db.insert(searchParts).select(
-    db
-      .select(partOf(kind, sql`json_extract(${digests.digest}, ${`$.${field}`})`))
-      .from(items)
-      .innerJoin(digests, digestOn("current"))
-      .where(and(sql`${scope}`, holdsTitleAndSummary())),
-  );
-}
-
-function tagsPart(db: Database, scope: Readonly<SQLWrapper>) {
-  return db.insert(searchParts).select(
-    db
-      .select(partOf("tags", sql`group_concat(${tags.name}, char(10))`))
-      .from(items)
-      .innerJoin(itemTags, sql`${itemTags.itemId} = ${items.id}`)
-      .innerJoin(tags, sql`${tags.id} = ${itemTags.tagId}`)
-      .where(and(sql`${scope}`, not(hasAheadDigest(items.id))))
-      .groupBy(items.id),
-  );
-}
-
-function commentPartInsert(db: Database, scope: Readonly<SQLWrapper>, json: string) {
-  return db.insert(searchParts).select(
-    db
-      .select(partOf("comment", sql`part.value`))
-      .from(items)
-      .innerJoin(sql`json_each(${json}) as part`, sql`1`)
-      .where(sql`${scope}`),
-  );
 }
 
 export function commentPartWrites(
@@ -189,34 +168,68 @@ export function commentPartWrites(
   scope: Readonly<SQLWrapper>,
   bodies: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const parts = bodies.flatMap((body) => chunkPostText(body)).map((part) => JSON.stringify(part));
-
   return [
     replacing(db, scope, PART_GROUPS.comments),
-    ...jsonArrays(parts).map((json) => commentPartInsert(db, scope, json)),
+    ...manyWritten(
+      db,
+      scope,
+      "comment",
+      bodies.flatMap((body) => chunkPostText(body)).map((body) => ({ body })),
+    ),
   ];
 }
 
 export function tagPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
+  parts: ReadonlyArray<Readonly<TagParts>>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  return [replacing(db, scope, PART_GROUPS.tags), tagsPart(db, scope)];
+  return [
+    replacing(db, scope, PART_GROUPS.tags),
+    ...manyWritten(
+      db,
+      scope,
+      "tags",
+      parts.map(({ itemId, names }) => ({ itemId, body: names.join("\n") })),
+      not(hasAheadDigest(items.id)),
+    ),
+  ];
 }
 
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
+  { title, summary }: Readonly<{ title: string | null; summary: string | null }>,
+  tagNames: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
+  const current = sql`exists (select 1 from ${digests} where ${digestOn("current")} and ${holdsTitleAndSummary()})`;
+
   return [
     replacing(db, scope, PART_GROUPS.digest),
-    digestFieldPart(db, scope, "digest-title"),
-    digestFieldPart(db, scope, "summary"),
-    tagsPart(db, scope),
+    ...(title === null || summary === null
+      ? []
+      : [
+          written(db, scope, { kind: "digest-title", body: title }, current),
+          written(db, scope, { kind: "summary", body: summary }, current),
+        ]),
+    ...(tagNames.length === 0
+      ? []
+      : [
+          written(
+            db,
+            scope,
+            { kind: "tags", body: tagNames.join("\n") },
+            not(hasAheadDigest(items.id)),
+          ),
+        ]),
   ];
 }
 
-export function highlightPartWrites(db: Database, scope: Readonly<SQLWrapper>) {
+export function highlightPartWrites(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  exacts: ReadonlyArray<string>,
+) {
   const owners = ownersIn(db, scope);
 
   const current = db
@@ -239,61 +252,40 @@ export function highlightPartWrites(db: Database, scope: Readonly<SQLWrapper>) {
           notExists(current),
         ),
       ),
-    db.insert(searchParts).select(
-      db
-        .select(partOf("highlight", highlights.exact, highlights.id))
-        .from(highlights)
-        .innerJoin(items, sql`${items.id} = ${highlights.itemId}`)
-        .where(and(sql`${scope}`, notExists(indexed)))
-        .orderBy(highlights.id),
+    ...[...new Set(exacts)].map((exact) =>
+      db.insert(searchParts).select(
+        db
+          .select({
+            id: sql<null>`null`.as("id"),
+            itemId: items.id,
+            kind: sql<SearchPartKind>`'highlight'`.as("kind"),
+            body: sql<string>`${exact}`.as("body"),
+            highlightId: highlights.id,
+            folded: sql<string>`${foldedPart(exact)}`.as("folded"),
+          })
+          .from(highlights)
+          .innerJoin(items, sql`${items.id} = ${highlights.itemId}`)
+          .where(and(sql`${scope}`, eq(highlights.exact, exact), notExists(indexed)))
+          .orderBy(highlights.id),
+      ),
     ),
   ] as const;
 }
 
-export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>) {
+export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>, body: string | null) {
   return [
     replacing(db, scope, PART_GROUPS.notes),
-    db.insert(searchParts).select(
-      db
-        .select(partOf("note", notes.body))
-        .from(items)
-        .innerJoin(notes, sql`${notes.itemId} = ${items.id}`)
-        .where(and(sql`${scope}`, isNotNull(notes.body))),
-    ),
+    ...(body === null ? [] : [written(db, scope, { kind: "note", body })]),
   ] as const;
-}
-
-export function repositoryText() {
-  return sql<string>`trim(coalesce(${githubRepos.description}, '') || char(10) || (select coalesce(group_concat(value, char(10)), '') from json_each(${githubRepos.topics})))`;
 }
 
 export function repositoryPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
+  body: string | null,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     replacing(db, scope, PART_GROUPS.repository),
-    db.insert(searchParts).select(
-      db
-        .select(partOf("repository", repositoryText()))
-        .from(items)
-        .innerJoin(githubRepos, sql`${githubRepos.itemId} = ${items.id}`)
-        .where(and(sql`${scope}`, ne(repositoryText(), ""))),
-    ),
-  ];
-}
-
-export function rebuiltPartWrites(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  { postText, comments }: Readonly<{ postText: string | null; comments: ReadonlyArray<string> }>,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  return [
-    ...fetchedPartWrites(db, scope, postText),
-    ...digestPartWrites(db, scope),
-    ...commentPartWrites(db, scope, comments),
-    ...repositoryPartWrites(db, scope),
-    ...highlightPartWrites(db, scope),
-    ...notePartWrites(db, scope),
+    ...(body === null || body === "" ? [] : [written(db, scope, { kind: "repository", body })]),
   ];
 }

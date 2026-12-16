@@ -14,10 +14,17 @@ import {
 import type { DigestRead, StoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { relatedLinksDropped } from "../../../core/kernel/related-links-dropped.ts";
-import { digests, items, itemTags, relatedItems } from "../../../core/kernel/schema.ts";
+import {
+  digests,
+  items,
+  itemTags,
+  relatedItems,
+  tags as tagRows,
+} from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { siblingTags, tagPartWrites } from "../../item/core/search.ts";
+import type { TagParts } from "../../item/core/search.ts";
 import type { Side } from "./merge-unit.ts";
 
 export const REWRITE_UNIT_ITEMS = 100;
@@ -29,13 +36,53 @@ interface RewriteUnit {
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
 }
 
+interface LinkedTag {
+  readonly itemId: number;
+  readonly tagId: number;
+  readonly name: string;
+}
+
+function linkedTags(db: Database, itemIds: ReadonlyArray<number>) {
+  return db
+    .select({ itemId: itemTags.itemId, tagId: itemTags.tagId, name: tagRows.name })
+    .from(itemTags)
+    .innerJoin(tagRows, eq(tagRows.id, itemTags.tagId))
+    .where(among(itemTags.itemId, itemIds))
+    .orderBy(asc(itemTags.itemId), asc(itemTags.tagId));
+}
+
+function linksUnchanged(links: ReadonlyArray<Readonly<LinkedTag>>, itemIds: ReadonlyArray<number>) {
+  const seen = itemIds.map((id) => ({
+    id,
+    tagIds: JSON.stringify(links.flatMap((link) => (link.itemId === id ? [link.tagId] : []))),
+  }));
+
+  return sql`select json_extract(seen.value, '$.id') from json_each(${JSON.stringify(seen)}) as seen where (select coalesce(json_group_array(tag_id), '[]') from (select ${itemTags.tagId} as tag_id from ${itemTags} where ${itemTags.itemId} = json_extract(seen.value, '$.id') order by ${itemTags.tagId})) = json_extract(seen.value, '$.tagIds')`;
+}
+
+function mergedTagNames(
+  links: ReadonlyArray<Readonly<LinkedTag>>,
+  { from, into }: Readonly<{ from: Side; into: Side }>,
+): ReadonlyArray<TagParts> {
+  const byItem = Map.groupBy(links, ({ itemId }) => itemId);
+
+  return [...byItem].map(([itemId, held]) => ({
+    itemId,
+    names: [
+      ...held.filter(({ tagId }) => tagId !== from.id && tagId !== into.id).map(({ name }) => name),
+      into.name,
+    ],
+  }));
+}
+
 function tagMoves(
   db: Database,
-  loser: number,
-  survivor: number,
+  { loser, survivor }: Readonly<{ loser: number; survivor: number }>,
   within: (column: Readonly<SQLWrapper>) => SQL,
+  parts: ReadonlyArray<TagParts>,
 ) {
   return [
+    ...tagPartWrites(db, within(items.id), parts),
     db
       .update(itemTags)
       .set({ tagId: survivor })
@@ -52,14 +99,27 @@ function tagMoves(
         ),
       ),
     db.delete(itemTags).where(and(eq(itemTags.tagId, loser), within(itemTags.itemId))),
-    ...tagPartWrites(db, within(items.id)),
   ];
 }
 
-function digestsUnchanged(reads: ReadonlyArray<DigestRead>) {
+function unchangedReads(
+  itemIds: ReadonlyArray<number>,
+  stored: ReadonlyArray<Readonly<StoredDigest>>,
+): ReadonlyArray<DigestRead> {
+  const read = new Map(stored.map((row) => [row.itemId, row]));
+
+  return itemIds.map((id) => ({
+    id,
+    task: read.get(id)?.taskId ?? null,
+    tags: read.get(id)?.tags ?? null,
+  }));
+}
+
+function digestsUnchanged(reads: ReadonlyArray<DigestRead>, links: SQL) {
   const unchanged = unchangedDigests(reads);
 
-  return (column: Readonly<SQLWrapper>) => sql`${column} in (${unchanged})`;
+  return (column: Readonly<SQLWrapper>) =>
+    sql`${column} in (${unchanged}) and ${column} in (${links})`;
 }
 
 function mergedTags(
@@ -143,14 +203,11 @@ export async function readRewrite(
 
   const stored = itemIds.length === 0 ? [] : await allStoredDigests(db, itemIds);
 
-  const read = new Map(stored.map((row) => [row.itemId, row]));
+  const links = itemIds.length === 0 ? [] : await linkedTags(db, itemIds);
 
   const unchanged = digestsUnchanged(
-    itemIds.map((id) => ({
-      id,
-      task: read.get(id)?.taskId ?? null,
-      tags: read.get(id)?.tags ?? null,
-    })),
+    unchangedReads(itemIds, stored),
+    linksUnchanged(links, itemIds),
   );
   const readable = readableDigests(stored, { from, into });
 
@@ -166,7 +223,12 @@ export async function readRewrite(
           readable.map(({ row }) => row.itemId),
         )} and ${items.id} in (select ${itemTags.itemId} from ${itemTags} where ${itemTags.tagId} = ${from.id} and ${unchanged(itemTags.itemId)})`,
       ),
-      ...tagMoves(db, from.id, into.id, unchanged),
+      ...tagMoves(
+        db,
+        { loser: from.id, survivor: into.id },
+        unchanged,
+        mergedTagNames(links, { from, into }),
+      ),
       ...rewrittenLinksDropped(db, readable),
       ...digestRewrites(db, readable),
     ],
