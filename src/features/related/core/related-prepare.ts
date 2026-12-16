@@ -18,6 +18,17 @@ type RelatedPrepared =
       readonly sent: ReadonlyArray<PickItem>;
     };
 
+const CANDIDATES_CHANGED_RETRY_SECONDS = 5;
+
+function deferred(seconds: number) {
+  return {
+    deferredUntil: Date.now() + seconds * 1000,
+    wait: null,
+    countsAttempt: false,
+    writes: [],
+  };
+}
+
 function logRefused(
   { source, candidates }: Readonly<ReadyPick>,
   reason: "source-over-cap" | "none-fit",
@@ -53,12 +64,9 @@ export async function preparedRelated(db: Database, itemId: number): Promise<Rel
     case "absent":
       return settled(noDigestOutcome(db, itemId));
     case "indexing":
-      return settled({
-        deferredUntil: Date.now() + SEARCH_INDEXING_RETRY_SECONDS * 1000,
-        wait: null,
-        countsAttempt: false,
-        writes: [],
-      });
+      return settled(deferred(SEARCH_INDEXING_RETRY_SECONDS));
+    case "changing":
+      return settled(deferred(CANDIDATES_CHANGED_RETRY_SECONDS));
     case "unreadable":
       return settled(closedOutcome(db, read.source));
     case "read":

@@ -13,10 +13,9 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { digests, highlights, items, notes, searchParts } from "../../../core/kernel/schema.ts";
-import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
+import { facetCounts, facetQueries, itemConditions, searchSnapshot } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
-import { partMatching, pendingRead, unlessPending } from "./search.ts";
+import { partMatching } from "./search.ts";
 
 export interface HighlightsRead {
   readonly entries: ReadonlyArray<Entry>;
@@ -33,25 +32,14 @@ interface EntryMatches {
   readonly note: SQL | undefined;
 }
 
-async function entryMatches(db: Database, terms: ReadonlyArray<string>): Promise<EntryMatches> {
+function entryMatches(terms: ReadonlyArray<string>): EntryMatches {
   if (terms.length === 0) return { highlight: undefined, note: undefined };
 
-  const [matches] = unlessPending(
-    await db.batch([
-      pendingRead(db),
-      db
-        .select({
-          highlights: sql<string>`json_group_array(${searchParts.highlightId}) filter (where ${searchParts.highlightId} is not null)`,
-          notes: sql<string>`json_group_array(${searchParts.itemId}) filter (where ${searchParts.kind} = 'note')`,
-        })
-        .from(searchParts)
-        .where(partMatching(terms)),
-    ]),
-  );
+  const matched = partMatching(terms);
 
   return {
-    highlight: amongJson(highlights.id, matches?.highlights ?? "[]"),
-    note: amongJson(notes.itemId, matches?.notes ?? "[]"),
+    highlight: sql`${highlights.id} in (select ${searchParts.highlightId} from ${searchParts} where ${matched} and ${searchParts.highlightId} is not null)`,
+    note: sql`${notes.itemId} in (select ${searchParts.itemId} from ${searchParts} where ${matched} and ${searchParts.kind} = 'note')`,
   };
 }
 
@@ -154,12 +142,16 @@ export async function highlightsPage(
   filters: Readonly<ItemFilters>,
   cursor: PageCursor | null,
 ): Promise<HighlightsRead> {
-  const scope = { ...filters, match: undefined, ...(await entryMatches(db, filters.terms)) };
+  const scope = { ...filters, match: undefined, ...entryMatches(filters.terms) };
+  const searching = filters.terms.length > 0;
+
   if (cursor !== null) {
-    return { ...pageOf(await pageQuery(db, scope, cursor)), counts: null };
+    const [rows] = await searchSnapshot(db, searching, [pageQuery(db, scope, cursor)]);
+
+    return { ...pageOf(rows), counts: null };
   }
 
-  const [rows, [highlightTotal], [noteTotal], ...counted] = await db.batch([
+  const [rows, [highlightTotal], [noteTotal], ...counted] = await searchSnapshot(db, searching, [
     pageQuery(db, scope, null),
     ...entryTotals(db),
     ...facetQueries(db, scope, () => entryUnit(scope)),

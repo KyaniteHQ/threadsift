@@ -58,6 +58,7 @@ When the Provider is the Grok Bot, the Instance does not send a model request. I
 
 A long title must leave room for the Tags. The search takes up to 12 distinct words, Tags first and then the title, skipping common English function words. A Topic can connect Items that use different words. If the search finds fewer than 20 candidates, the newest saved Items in the same Topic with a Digest fill the remaining places. The source and Items already found are excluded.
 
+- The pick reads the candidate ids and then their Digests, in two reads. An Item that is deleted, or that loses its Digest, between them leaves a candidate with no Digest, and a pick on the shorter list could replace the source's links with a set that no database state gave: an empty list writes an empty set, which removes the link to a candidate that still matches. The read therefore selects the candidates again, up to 3 times, and the job waits 5 seconds without counting an attempt and writes nothing when each of the 3 reads lost a candidate. A candidate whose stored Digest cannot be read is left out, with no new read, because it is not a change.
 - The terms are joined with `OR`, because `AND` would match almost nothing. This reason is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
 - `bm25()` works only where the FTS5 table is the row source, so `min(bm25(...))` over a `GROUP BY` fails on both targets. The query scores the rows in a materialized CTE, and the outer query takes the minimum for each Item.
 
