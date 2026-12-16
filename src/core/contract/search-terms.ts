@@ -1,6 +1,6 @@
 const DEFAULT_IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
-const ONE_LETTER_I = /[Iıİ]/gu;
+const ONE_LETTER_I = /[Ii]\u0307|[Iıİ]/gu;
 
 function folded(word: string): string {
   return word.replaceAll(ONE_LETTER_I, "i").replaceAll("Σ", "σ").toLowerCase();
