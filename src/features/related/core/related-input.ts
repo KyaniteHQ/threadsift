@@ -65,6 +65,7 @@ export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
 export type PickRead =
   | { readonly kind: "absent" }
   | { readonly kind: "indexing" }
+  | { readonly kind: "changing" }
   | {
       readonly kind: "unreadable";
       readonly source: Version;
@@ -105,6 +106,28 @@ function readableCandidate(row: Readonly<StoredDigest>) {
   return [];
 }
 
+const CANDIDATE_READS = 3;
+
+async function candidateDigests(
+  db: Database,
+  sourceId: number,
+  terms: ReadonlyArray<string>,
+  reads = CANDIDATE_READS,
+): Promise<ReadonlyArray<StoredDigest> | "indexing" | "changing"> {
+  if (reads === 0) return "changing";
+
+  const ids = await candidateIds(db, sourceId, terms);
+
+  if (ids === "indexing") return ids;
+
+  const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
+  const byId = new Map(rows.map((each) => [each.itemId, each]));
+
+  return byId.size === ids.length
+    ? ids.flatMap((id) => byId.get(id) ?? [])
+    : candidateDigests(db, sourceId, terms, reads - 1);
+}
+
 export async function readPick(db: Database, itemId: number): Promise<PickRead> {
   const [row] = await allStoredDigests(db, [itemId]);
 
@@ -125,23 +148,11 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
 
   const terms = relatedTerms(source);
 
-  const ids = await candidateIds(db, itemId, terms);
+  const rows = await candidateDigests(db, itemId, terms);
 
-  if (ids === "indexing") return { kind: "indexing" };
+  if (rows === "indexing" || rows === "changing") return { kind: rows };
 
-  const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
-
-  const byId = new Map(rows.map((each) => [each.itemId, each]));
-
-  return {
-    kind: "read",
-    source,
-    candidates: ids.flatMap((id) => {
-      const found = byId.get(id);
-
-      return found === undefined ? [] : readableCandidate(found);
-    }),
-  };
+  return { kind: "read", source, candidates: rows.flatMap((each) => readableCandidate(each)) };
 }
 
 function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): string {

@@ -1,11 +1,12 @@
 import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
 import { SOURCES } from "../../../core/contract/item-contract.ts";
 import type { Source } from "../../../core/contract/item-contract.ts";
+import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -13,8 +14,7 @@ import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
-import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import { matching, pendingRead, unlessPending } from "./search.ts";
+import { matching, pendingRead } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
@@ -55,37 +55,27 @@ export async function itemFilters(
   };
 }
 
-export async function listScope(
-  db: Database,
-  filters: Readonly<ItemFilters>,
-  { withCounts }: Readonly<{ withCounts: boolean }>,
-): Promise<ItemScope> {
-  if (filters.terms.length === 0) return { ...filters, match: undefined };
-
-  const match = matching(filters.terms);
-  if (!withCounts) return { ...filters, match };
-
-  const [row] = unlessPending(
-    await db.batch([
-      pendingRead(db),
-      db
-        .select({ ids: sql<string>`json_group_array(${items.id})` })
-        .from(items)
-        .where(match),
-    ]),
-  );
-
-  return { ...filters, match: amongJson(items.id, row?.ids ?? "[]") };
+export function listScope(filters: Readonly<ItemFilters>): ItemScope {
+  return {
+    ...filters,
+    match: filters.terms.length === 0 ? undefined : matching(filters.terms),
+  };
 }
 
-export async function withoutPending<Query extends BatchItem<"sqlite">>(
-  db: Database,
-  filters: Readonly<ItemScope>,
-  read: Query,
-): Promise<Query["_"]["result"]> {
-  if (filters.match === undefined) return read;
+type Reads = readonly [BatchItem<"sqlite">, ...Array<BatchItem<"sqlite">>];
 
-  return unlessPending(await db.batch([pendingRead(db), read]));
+export async function searchSnapshot<Queries extends Reads>(
+  db: Database,
+  searching: boolean,
+  reads: Queries,
+): Promise<BatchResponse<Queries>> {
+  if (!searching) return db.batch(reads);
+
+  const [[row], ...rows] = await db.batch([pendingRead(db), ...reads]);
+
+  if (row?.pending === 1) throw new SearchIndexing();
+
+  return rows;
 }
 
 function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, SQL | undefined>> {
