@@ -22,8 +22,9 @@ Three parts make the answer. A word is a run of letters and digits with the
 marks attached to them, by the Unicode tables of the runtime, read after
 every invisible character (Default_Ignorable_Code_Point) is dropped. The
 fold makes two words the same when they differ only in case, and reads i, I,
-ı and İ as one letter, also when İ is written as I or i followed by U+0307, the
-way lower-casing and decomposing it write it. The covered parts are the page title, the post text,
+ı and İ as one letter, also when a dot above (U+0307) follows I, i or ı: lower-casing and decomposing
+İ write the dot after i or I, and upper-casing ı with the dot writes I with
+the dot. The covered parts are the page title, the post text,
 the Digest's title, the Summary, the Tags and the Note of an Item as they
 stand at the moment of the search.
 
@@ -51,7 +52,13 @@ Limits: the histories hold no accented letter, no ß, no ligature, no Chinese
 or Japanese text and no query without a word, because which spellings are one
 word, and what a query without a word returns, are not decided. Kept
 comments, Highlights and a GitHub repository's text are covered parts that
-the histories do not write.
+the histories do not write. The case law's histories also hold each i letter
+with a dot above.
+
+Two defects wait for the owner and are held in the known defects test beside
+this file, not in a law: a query of 201 or 202 UTF-16 units that holds 200 or
+fewer code points answers 200, and the small letters U+1C80 to U+1C88 and ŉ find
+other Items than their capitals.
 */
 import { AssertionError } from "node:assert";
 
@@ -146,30 +153,39 @@ not others. The alphabet holds one member of each class a law names: plain
 letters in both cases, the four i letters, a digit, two invisible characters,
 a Georgian letter in both cases, and two Thai letters with a vowel mark.
 */
-const char = constantFrom(...ALPHABET);
-const word = array(char, { minLength: 1, maxLength: 4 });
-const words = (max: number) => array(word, { minLength: 0, maxLength: max });
+const DOT_ABOVE = "\u0307";
+const DOTTED_I = ["i", "I", "ı", "İ"].map((letter) => `${letter}${DOT_ABOVE}`);
 
-const rawItem = record({
-  title: words(2),
-  text: words(2),
-  digestTitle: words(1),
-  summary: words(1),
-  tags: words(2),
-  note: words(1),
-});
+const historyOver = (letters: ReadonlyArray<string>): Arbitrary<History> => {
+  const word = array(constantFrom(...letters), { minLength: 1, maxLength: 4 });
+  const words = (max: number) => array(word, { minLength: 0, maxLength: max });
 
-const rawChange = record({
-  kind: constantFrom("note" as const, "refresh" as const, "delete" as const),
-  item: nat({ max: 2 }),
-  words: words(4),
-});
+  return record({
+    items: array(
+      record({
+        title: words(2),
+        text: words(2),
+        digestTitle: words(1),
+        summary: words(1),
+        tags: words(2),
+        note: words(1),
+      }),
+      { minLength: 1, maxLength: 3 },
+    ),
+    changes: array(
+      record({
+        kind: constantFrom("note" as const, "refresh" as const, "delete" as const),
+        item: nat({ max: 2 }),
+        words: words(4),
+      }),
+      { minLength: 0, maxLength: 3 },
+    ),
+    queries: array(array(word, { minLength: 1, maxLength: 2 }), { minLength: 1, maxLength: 5 }),
+  });
+};
 
-const history: Arbitrary<History> = record({
-  items: array(rawItem, { minLength: 1, maxLength: 3 }),
-  changes: array(rawChange, { minLength: 0, maxLength: 3 }),
-  queries: array(array(word, { minLength: 1, maxLength: 2 }), { minLength: 1, maxLength: 5 }),
-});
+const history = historyOver(ALPHABET);
+const dottedHistory = historyOver([...ALPHABET, ...DOTTED_I]);
 
 /*
 A generated word may begin with a mark or an invisible character, which no
@@ -705,6 +721,24 @@ const CONSTRUCTED = [
   },
 ] as const;
 
+const CASE_ONLY = [
+  {
+    name: "a dotless i followed by a dot above in the cases of its capital",
+    enters: ["i letters", "a word found", "no Item found"],
+    build: (): History => ({
+      items: [titled(["i"]), titled(["i", "a"]), titled(["İ"])],
+      changes: [],
+      queries: [
+        [[`ı${DOT_ABOVE}`]],
+        [[`I${DOT_ABOVE}`]],
+        [[`i${DOT_ABOVE}`, "a"]],
+        [["ı"]],
+        [["b"]],
+      ],
+    }),
+  },
+] as const;
+
 const droppedSlot = (trace: ReadonlyArray<Observation>): ReadonlyArray<Observation> | undefined => {
   const index = trace.findIndex(({ value }) => Array.isArray(value) && value.length > 0);
   const seen = trace[index];
@@ -814,7 +848,13 @@ oracleProperty<History, number, Plan>({
     limits:
       "The variants are the runtime's toUpperCase and toLowerCase. No accented letter and no ß.",
   },
-  histories: { ...HISTORIES, runs: 6, states: [...EXACT_STATES], constructed: [...CONSTRUCTED] },
+  histories: {
+    ...HISTORIES,
+    arbitrary: dottedHistory,
+    runs: 6,
+    states: [...EXACT_STATES],
+    constructed: [...CONSTRUCTED, ...CASE_ONLY],
+  },
   resolve,
   model: (plan) => plan.queries.length * 2,
   reached: (plan) => reachedOf(plan, plan.queries, expectedOf(plan, plan.queries)),
