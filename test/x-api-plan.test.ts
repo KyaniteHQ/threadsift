@@ -20,7 +20,7 @@ const started: PlanFacts = {
   quoteToExpand: null,
   quoteLookups: 0,
   searches: [],
-  replies: 0,
+  repliesByOthers: 0,
 };
 
 function withRoot(replyCount: number, facts: Partial<PlanFacts> = {}): PlanFacts {
@@ -30,6 +30,9 @@ function withRoot(replyCount: number, facts: Partial<PlanFacts> = {}): PlanFacts
     ...facts,
   };
 }
+
+const held = (searches: PlanFacts["searches"], repliesByOthers: number) =>
+  nextRequest(withRoot(465, { searches, repliesByOthers }), 100_000);
 
 function requestOf(facts: PlanFacts, left = ENOUGH) {
   const next = nextRequest(facts, left);
@@ -97,8 +100,8 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
 
     const second = requestOf(
       withRoot(30, {
-        searches: [{ step: "replies", minLikes: null, nextToken: "next-1" }],
-        replies: 20,
+        searches: [{ step: "replies", minLikes: null, nextToken: "next-1", cut: false }],
+        repliesByOthers: 20,
       }),
     );
 
@@ -110,10 +113,10 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
       nextRequest(
         withRoot(30, {
           searches: [
-            { step: "replies", minLikes: null, nextToken: "next-1" },
-            { step: "replies", minLikes: null, nextToken: "next-2" },
+            { step: "replies", minLikes: null, nextToken: "next-1", cut: false },
+            { step: "replies", minLikes: null, nextToken: "next-2", cut: false },
           ],
-          replies: 30,
+          repliesByOthers: 30,
         }),
         ENOUGH,
       ),
@@ -121,9 +124,17 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
     );
   });
 
-  it("fits the page to the money left, and stops when fewer than 10 posts fit", () => {
+  it("fits the page to the money left, stops when fewer than 10 posts fit, and does not finish on a cut page while fewer than 40 replies of other people are held", () => {
     assert.equal(queryOf(requestOf(withRoot(30), 300_000).path).get("max_results"), "20");
     assert.deepEqual(nextRequest(withRoot(30), 149_999), { kind: "over-limit" });
+
+    const authorCut = { step: "author", minLikes: null, nextToken: "more", cut: true } as const;
+    const authorWhole = { ...authorCut, nextToken: null, cut: false } as const;
+    const rung = { step: "replies", minLikes: 1, nextToken: "more", cut: true } as const;
+    assert.deepEqual(held([authorCut], 40), { kind: "over-limit" });
+    assert.deepEqual(held([authorWhole, rung], 39), { kind: "over-limit" });
+    assert.deepEqual(held([authorWhole, rung], 40), { kind: "done" });
+    assert.deepEqual(held([authorWhole], 40), { kind: "done" });
   });
 
   it("reads a large conversation as the author's thread, then the replies with at least 100, 10 and 1 likes, until 40 replies are held", () => {
@@ -144,7 +155,7 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
       ],
     );
 
-    const afterAuthor = { step: "author", minLikes: null, nextToken: null } as const;
+    const afterAuthor = { step: "author", minLikes: null, nextToken: null, cut: false } as const;
     const ladder = [0, 1, 2].map((done) =>
       queryOf(
         requestOf(
@@ -153,9 +164,12 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
               afterAuthor,
               ...[100, 10, 1]
                 .slice(0, done)
-                .map((likes) => ({ step: "replies", minLikes: likes, nextToken: null }) as const),
+                .map(
+                  (likes) =>
+                    ({ step: "replies", minLikes: likes, nextToken: null, cut: false }) as const,
+                ),
             ],
-            replies: 5 * done,
+            repliesByOthers: 5 * done,
           }),
         ).path,
       ).get("query"),
@@ -170,8 +184,11 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
     assert.deepEqual(
       nextRequest(
         withRoot(465, {
-          searches: [afterAuthor, { step: "replies", minLikes: 100, nextToken: "more" }],
-          replies: 40,
+          searches: [
+            afterAuthor,
+            { step: "replies", minLikes: 100, nextToken: "more", cut: false },
+          ],
+          repliesByOthers: 40,
         }),
         ENOUGH,
       ),

@@ -274,10 +274,10 @@ describe("the X API answers map to the thread the other X readers produce", () =
       quoteToExpand: null,
       quoteLookups: 0,
       searches: [
-        { step: "author", minLikes: null, nextToken: null },
-        { step: "replies", minLikes: 10, nextToken: null },
+        { step: "author", minLikes: null, nextToken: null, cut: false },
+        { step: "replies", minLikes: 10, nextToken: null, cut: false },
       ],
-      replies: 3,
+      repliesByOthers: 2,
     });
   });
 

@@ -1,6 +1,7 @@
 import type { FetchResult } from "../../src/core/contract/fetch-results.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
+import { isXStoppedReadNote } from "../../src/core/contract/x-read-note.ts";
 import type { SaveTarget } from "./api.ts";
 import {
   CARD_TITLES,
@@ -124,7 +125,10 @@ function readResult(item: Readonly<Item>) {
   const reason =
     item.status === "failed" ? failureTitleOf(item) : key === null ? null : NOTICES[key];
   const saved =
-    item.xNote === null || key === null || key === "x-fewer-replies"
+    item.xNote === null ||
+    key === null ||
+    key === "x-fewer-replies" ||
+    isXStoppedReadNote(item.xNote)
       ? null
       : item.title === null
         ? X_COPY_RESULT.link

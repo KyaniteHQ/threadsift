@@ -8,7 +8,7 @@ import type { XApiReads } from "./x-api-map.ts";
 import { nextRequest } from "./x-api-plan.ts";
 import { leftFor, sent, spentBy } from "./x-api-send.ts";
 import type { ReadPorts, Run, Tally } from "./x-api-send.ts";
-import { appliedStep, unaffordable } from "./x-api-steps.ts";
+import { appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
 import type { Step } from "./x-api-steps.ts";
 import { ANSWER_REFUSED, storedOf } from "./x-api-stored.ts";
 import type { ApiRead } from "./x-api-stored.ts";
@@ -75,5 +75,7 @@ export async function fetchedByXApi(
     ended: step.kind === "finished" ? step.why : step.fetched.status,
   });
 
-  return step.kind === "ended" ? step.fetched : storedOf(ports.db, source.itemId, reads);
+  return step.kind === "ended"
+    ? step.fetched
+    : storedOf(ports.db, source.itemId, reads, stoppedNoteOf(step.why));
 }

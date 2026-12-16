@@ -114,13 +114,19 @@ export function settle(fetched: Readonly<Concluded>, current: string | null, now
   return { reason: null, fetch: result, xNote };
 }
 
-export function fetchedThread(thread: Readonly<StoredThread>): Concluded {
+export function fetchedThread(
+  thread: Readonly<StoredThread>,
+  note: XReadNote | null = null,
+): Concluded {
   const { title, author, community } = thread;
+  const found = {
+    title,
+    author,
+    community,
+    content: { kind: "thread", thread, archivedAt: null },
+  } as const;
 
-  return {
-    status: "ok",
-    found: { title, author, community, content: { kind: "thread", thread, archivedAt: null } },
-  };
+  return note === null ? { status: "ok", found } : { status: "ok", found, note };
 }
 
 export function withdrawnFetch(

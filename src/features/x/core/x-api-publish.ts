@@ -15,7 +15,7 @@ import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 export async function apiPublished(
   ports: JobPorts,
   job: Readonly<ClaimedJob>,
-  { thread }: Readonly<ApiRead>,
+  { thread, stopped }: Readonly<ApiRead>,
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {
   if (await fewerThanStored(ports.db, ownerOfItem(job.itemId), thread)) {
@@ -30,14 +30,14 @@ export async function apiPublished(
     );
   }
 
-  const outcome = await settledThread(ports, job, thread, deadline, null);
+  const outcome = await settledThread(ports, job, thread, deadline, null, stopped);
   const holds = holdsAtLeastStored(job.itemId, repliesOf(thread));
 
   return {
     ...outcome,
     precondition: {
       holds: sql`${holds} and ${outcome.precondition?.holds ?? sql`1`}`,
-      rebuild: () => apiPublished(ports, job, { status: "x-api", thread }, deadline),
+      rebuild: () => apiPublished(ports, job, { status: "x-api", thread, stopped }, deadline),
     },
   };
 }

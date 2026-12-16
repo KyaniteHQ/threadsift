@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-const X_FETCH_RETRY_NOTES = ["bot-timed-out", "x-unconfirmed"] as const;
+const X_STOPPED_READ_NOTES = [
+  "api-replies-over-limit",
+  "api-replies-rate-limited",
+  "api-replies-out-of-credits",
+  "api-replies-refused",
+  "api-replies-unanswered",
+] as const;
+
+const X_FETCH_RETRY_NOTES = ["bot-timed-out", "x-unconfirmed", ...X_STOPPED_READ_NOTES] as const;
 
 export const X_READ_NOTES = [
   "bot-not-set-up",
@@ -28,6 +36,12 @@ export type XReadNote = (typeof X_READ_NOTES)[number];
 export const XFetchRetryNoteSchema = z.enum(X_FETCH_RETRY_NOTES);
 
 export type XFetchRetryNote = (typeof X_FETCH_RETRY_NOTES)[number];
+
+export type XStoppedReadNote = (typeof X_STOPPED_READ_NOTES)[number];
+
+export function isXStoppedReadNote(note: XReadNote | null): note is XStoppedReadNote {
+  return X_STOPPED_READ_NOTES.some((stoppedNote) => stoppedNote === note);
+}
 
 export function isXFetchRetryNote(note: XReadNote | null): note is XFetchRetryNote {
   return X_FETCH_RETRY_NOTES.some((retryNote) => retryNote === note);

@@ -1,3 +1,4 @@
+import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
@@ -11,6 +12,7 @@ import { parseJoinedXThread } from "./x-thread.ts";
 export interface ApiRead {
   readonly status: "x-api";
   readonly thread: StoredThread;
+  readonly stopped: XStoppedReadNote | null;
 }
 
 export const ANSWER_REFUSED: Fetched = concludedOfRefusal("api-answer-refused");
@@ -19,6 +21,7 @@ export async function storedOf(
   db: Database,
   itemId: number,
   reads: Readonly<XApiReads>,
+  stopped: XStoppedReadNote | null,
 ): Promise<ApiRead | Fetched> {
   const value = threadOf(reads);
 
@@ -33,5 +36,7 @@ export async function storedOf(
     xApiRead: true,
   });
 
-  return parsed.kind === "thread" ? { status: "x-api", thread: parsed.thread } : ANSWER_REFUSED;
+  return parsed.kind === "thread"
+    ? { status: "x-api", thread: parsed.thread, stopped }
+    : ANSWER_REFUSED;
 }
