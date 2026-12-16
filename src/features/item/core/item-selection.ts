@@ -17,7 +17,7 @@ import {
   filterCounts,
   itemConditions,
   listScope,
-  withoutPending,
+  searchSnapshot,
 } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
@@ -111,17 +111,11 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
   }
 }
 
-function pageQuery(
-  db: Database,
-  filters: Readonly<ItemScope>,
-  sort: ItemSort,
-  position?: SQL,
-  limit = PAGE_SIZE + 1,
-) {
+function pageQuery(db: Database, filters: Readonly<ItemScope>, sort: ItemSort, position?: SQL) {
   return selectItems(db, { ...LISTED_COLUMNS, ...LIST_CARD_COLUMNS })
     .where(and(itemConditions(filters), position))
     .orderBy(...ORDER[sort])
-    .limit(limit);
+    .limit(PAGE_SIZE + 1);
 }
 
 type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
@@ -139,32 +133,22 @@ function itemPage(rows: ReadonlyArray<PageRow>, sort: ItemSort) {
   return { items: page.items.map(withExcerpt), next: page.next };
 }
 
-function pageRows(
-  db: Database,
-  filters: Readonly<ItemScope>,
-  sort: ItemSort,
-  position: SQL,
-  limit?: number,
-) {
-  return withoutPending(db, filters, pageQuery(db, filters, sort, position, limit));
+function pagesAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
+  const dated = pageQuery(db, filters, cursor.sort, afterCursor(cursor));
+
+  if (cursor.sort !== "posted-newest" || cursor.postedAt === null) return [dated] as const;
+
+  return [dated, pageQuery(db, filters, cursor.sort, sql`${items.postedAt} is null`)] as const;
 }
 
 async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
-  const dated = await pageRows(db, filters, cursor.sort, afterCursor(cursor));
-
-  if (cursor.sort !== "posted-newest" || cursor.postedAt === null || dated.length > PAGE_SIZE) {
-    return dated;
-  }
-
-  const undated = await pageRows(
+  const [dated, undated = []] = await searchSnapshot(
     db,
-    filters,
-    cursor.sort,
-    sql`${items.postedAt} is null`,
-    PAGE_SIZE + 1 - dated.length,
+    filters.match !== undefined,
+    pagesAfter(db, filters, cursor),
   );
 
-  return [...dated, ...undated];
+  return [...dated, ...undated].slice(0, PAGE_SIZE + 1);
 }
 
 export type ItemPlace = ItemCursor | { readonly sort: ItemSort };
@@ -176,13 +160,13 @@ export async function listItems(
 ) {
   const { sort } = place;
   const cursor = "id" in place ? place : null;
-  const scope = await listScope(db, filters, { withCounts: cursor === null });
+  const scope = listScope(filters);
 
   if (cursor !== null) {
     return { ...itemPage(await rowsAfter(db, scope, cursor), sort), counts: null };
   }
 
-  const [rows, ...counted] = await db.batch([
+  const [rows, ...counted] = await searchSnapshot(db, scope.match !== undefined, [
     pageQuery(db, scope, sort),
     ...countQueries(db, scope),
   ]);

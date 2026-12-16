@@ -43,6 +43,7 @@
 ### Fixed
 
 - Search finds a word as it reads. A soft hyphen or a zero-width space inside a stored word no longer hides it, a capital that SQLite does not lower-case (Georgian and Cherokee capitals among 445) finds its lower-case word and the other way round, `isik`, `ışık`, `IŞIK` and `İŞİK` find each other, and Thai and Devanagari words are found by their start. A word of one code point still matches a whole word only.
+- A search page no longer mixes two database states. The Item list, the Highlights page and the `search` tool read the page, the word match and the counts together, so a Tag merge or a Note save that lands while a request runs no longer gives a page of Items that matched in neither state, or a count that no state held. A `url` filter still resolves its address before that read. A Related Items pick reads its candidates again when a selected candidate has no Digest, instead of removing the link to a candidate that remains.
 - The link to GitHub's new token page asks for an expiry of 365 days. GitHub's form refused the 366 days the link asked for before. Choose a shorter expiry when the form reports a lower limit.
 - The Extension installs only on Firefox 140 or newer, the first version with Firefox's built-in consent screen for the data the Extension declares.
 - A Topic overview run works for the Topic it was opened for, also when its owner Item moves to another Topic first, and a run that gives up marks that Topic.
