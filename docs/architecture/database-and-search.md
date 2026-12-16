@@ -69,19 +69,23 @@ D1 refuses a string or row over 2,000,000 bytes ([D1 limits](https://developers.
 | A Highlight or a Note with a supported size (at most 750,000 bytes, `HIGHLIGHT_EXACT_BYTES`) | at most 750,000 bytes | at most 1,875,000 bytes |
 | A Highlight or a Note over 750,000 bytes (only an older Restore wrote one) | the original body | the original body and an empty folded text |
 
-The cut keeps a pair of surrogates together. The same function cuts a body at write time, in a Restore and in the backfill, so a part has one shape however it came to be.
+The cut keeps a pair of surrogates together. The same function cuts a body at write time, in a Restore and in the backfill, so a part that the current code writes has one shape however it came to be.
 
 | Kind | What bounds it in ordinary use | Stored as |
 |---|---|---|
 | `title` | A supplied page of at most 1,000,000 bytes (`PAGE_BYTES`). | Whole, or in chunks cut before the word that crosses the limit. |
-| `post-text`, `comment` | 1,000,000 bytes a text (`INLINE_TEXT_BYTES`). | Whole, or in chunks cut at the last whitespace before the limit, the cut the previous release made, so a library that was backfilled and a fresh one hold the same chunks. |
+| `post-text`, `comment` | 1,000,000 bytes a text (`INLINE_TEXT_BYTES`). | Whole, or in chunks cut before the word that crosses the limit. A chunk that the previous release stored was cut at the last whitespace, and it stays until the Item's post text or comments are written again ([Open items and unverified claims](open-items-and-unverified-claims.md#search)). |
 | `digest-title`, `tags` | 240 characters a title or Tag name, 3 Tags (`SHORT_TEXT_MAX`, `DIGEST_TAGS_MAX`). | Whole, or in chunks cut before a word. |
 | `summary` | 1,200 characters (`digest-text.ts`). | Whole, or in chunks cut before a word. |
 | `note` | 10,000 code points (`NOTE_MAX_CODE_POINTS`), and a Restore refuses a longer one. | One part, never in chunks, because the Highlights page needs every word of a query in one part. A Note that an earlier Restore stored over 750,000 bytes keeps its part with an empty folded text, so the Highlights page does not find it; one between 500,000 and 750,000 bytes is whole and found. |
 | `repository` | No limit of the app; the GitHub description and topics as GitHub returns them. | Whole, or in chunks cut before a word. |
 | `highlight` | The 64 KiB request body (`BODY_LIMIT_BYTES`). | One part for each Highlight, because the unique index `search_parts_highlight` allows one part to name a Highlight. A Restore refuses a quote over 750,000 bytes (`HIGHLIGHT_EXACT_BYTES`), so the row stays under 1,875,000 bytes. A quote that an earlier Restore stored over that size keeps its part and its link to the Highlight, and its folded text is empty, so the Item list and the Highlights page do not find it. |
 
-A cut before a word means that the word that crosses 125,000 units starts the next chunk, whatever characters sit inside it. Only a word that is longer than 125,000 units, ignorable characters included, is cut inside. The previous release's cut at whitespace has no such rule, so a text with no whitespace in 125,000 units is cut inside a word ([Open items and unverified claims](open-items-and-unverified-claims.md#search)).
+A cut before a word means that the word that crosses 125,000 units starts the next chunk, whatever characters sit inside it. `WORD_RUN` is the word that `searchText` reads, with its default-ignorable characters left in, because the fold removes them before it reads the word. A chunk can hold no word at all, such as a run of punctuation, and then its folded text is empty.
+
+A word longer than 125,000 units, ignorable characters included, cannot move to the next chunk. Its first 125,000 units end the chunk, and the rest of the word is not indexed, so the next chunk starts after the word and no chunk starts with a false word made of a tail. The word stays searchable by its start, as every word does, and nothing a query can ask for is lost: FTS5 tells tokens apart by their first 32,768 bytes only (below), and a query holds at most 800 bytes. A run of letters with no break, such as a long stretch of Chinese text without punctuation, is one word by this rule and is cut the same way.
+
+No code compares the chunks of a stored part with the chunks that a write makes. A Restore writes each Item's parts again from its records, the sweep folds a stored chunk as it is and cuts only a pending body over 500,000 bytes, and the upgrade rehearsal counts parts. A post text or comment chunk that the previous release stored keeps its cut at the last whitespace until the Item's post text or comments are written again.
 
 A comment part over 100,000 bytes is bound as its own value. The others travel as one JSON array; an element of at most 100,000 bytes escapes to at most 600,000 bytes (a control character becomes 6), so an array stays under the 1,500,000-byte budget.
 
