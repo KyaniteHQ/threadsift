@@ -6,8 +6,10 @@ import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 
 const CHUNK_UNITS = 125_000;
 export const CHUNK_TRIGGER_BYTES = 500_000;
-const WORD_RUN = /[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/gu;
+const WORD_RUN =
+  /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/gu;
 const WORD_REST = /^[\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/u;
+const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
 function limitCut(text: string): number {
   return startsPair(text, CHUNK_UNITS - 1) ? CHUNK_UNITS - 1 : CHUNK_UNITS;
@@ -22,8 +24,11 @@ function wordStartBefore(text: string): number {
     : last.index;
 }
 
-function wordEnd(text: string, from: number): number {
-  return from + (WORD_REST.exec(text.slice(from))?.[0].length ?? 0);
+function searchableWord(text: string) {
+  const word = WORD_REST.exec(text)?.[0] ?? "";
+  const kept = word.replaceAll(IGNORABLE, "");
+
+  return { kept: kept.slice(0, limitCut(kept)), length: word.length };
 }
 
 function chunked(text: string): ReadonlyArray<string> {
@@ -41,9 +46,9 @@ function chunked(text: string): ReadonlyArray<string> {
       chunks.push(rest.slice(0, at));
       rest = rest.slice(at);
     } else {
-      const cut = limitCut(rest);
-      chunks.push(rest.slice(0, cut));
-      rest = rest.slice(wordEnd(rest, cut));
+      const { kept, length } = searchableWord(rest);
+      chunks.push(kept);
+      rest = rest.slice(length);
     }
   }
 

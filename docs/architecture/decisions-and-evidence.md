@@ -263,6 +263,8 @@ A parse below the cap is the parse without the construct. A differential run com
 
 The source window of 4,096 code points (`COVER_SOURCE_WINDOW`) and the cover limit of 640 visible code points (`COVER_CHARACTERS`) are estimates for the 16:10 card. The server projects the Markdown before it sends the list, so HTTP, MCP and the Grid receive the same visible text. On a local Node run, projecting 50 link-heavy windows took 173 to 190 ms after warm-up and reduced 204,850 source bytes to 32,000 text bytes before JSON encoding. Each window held copies of `[Room notes](https://example.com/manual) for the next rehearsal. ` repeated to fill it.
 
+The source window is the first 4,097 code points of the Item's post-text search parts joined in order, from at most 20 parts (`COVER_PARTS`), because the search cut can leave a short first part: a post text of `「`, 170,000 `山` and `」` has a first part of one character. A short part comes only from a cut before a word longer than 125,000 units, so every second part takes at least 125,000 units of the text, and 20 parts reach a window in any text of the inline size, 1,000,000 bytes (`INLINE_TEXT_BYTES`).
+
 ## Worker: ports and app built for each request
 
 ### Why

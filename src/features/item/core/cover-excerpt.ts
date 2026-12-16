@@ -9,6 +9,7 @@ import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
 import { quoteChainStart } from "../../../core/contract/x-quote-block.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
+export const COVER_PARTS = 20;
 
 const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
 
