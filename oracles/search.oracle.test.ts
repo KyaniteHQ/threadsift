@@ -262,7 +262,9 @@ function resolve(raw: Readonly<History>): Plan {
 /*
 The model. It reads the plan only. The words of a text are what one regular
 expression finds after the invisible characters are dropped, and the fold is
-a lower case with the four i letters read as one.
+a lower case with the four i letters read as one. A match compares what the
+tokenizer keeps, which is the folded word without a dot above, while a typed
+word of one code point is decided before the tokenizer, on the folded word.
 */
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
@@ -318,10 +320,12 @@ const covered = ({ version, note }: Readonly<Shelf>): ReadonlyArray<string> =>
     note,
   ].flatMap((part) => wordsOf(part));
 
+const tokenOf = (word: string): string => word.replaceAll(DOT_ABOVE, "");
+
 const holds = (stored: ReadonlyArray<string>, typed: string): boolean =>
   Array.from(typed).length === 1
-    ? stored.includes(typed)
-    : stored.some((storedWord) => storedWord.startsWith(typed));
+    ? stored.some((storedWord) => tokenOf(storedWord) === tokenOf(typed))
+    : stored.some((storedWord) => tokenOf(storedWord).startsWith(tokenOf(typed)));
 
 function answer(shelves: ReadonlyMap<number, Shelf>, query: string): ReadonlyArray<number> {
   const typed = wordsOf(query);
@@ -742,6 +746,24 @@ const CONSTRUCTED = [
 
 const CASE_ONLY = [
   {
+    name: "a composed capital I followed by a second dot above",
+    enters: ["i letters", "a word found"],
+    build: (): History => ({
+      items: [titled(["i"]), titled(["i", "a"]), titled(["İ"])],
+      changes: [],
+      queries: [[[`İ${DOT_ABOVE}`]]],
+    }),
+  },
+  {
+    name: "a stored capital I with a second dot above, queried with one dot",
+    enters: ["i letters", "a word found"],
+    build: (): History => ({
+      items: [titled([`İ${DOT_ABOVE}`])],
+      changes: [],
+      queries: [[[`i${DOT_ABOVE}`]], [[`I${DOT_ABOVE}`]], [[`ı${DOT_ABOVE}`]]],
+    }),
+  },
+  {
     name: "a dotless i followed by a dot above in the cases of its capital",
     enters: ["i letters", "a word found", "no Item found"],
     build: (): History => ({
@@ -874,7 +896,11 @@ oracleProperty<History, number, Plan>({
   },
   resolve,
   model: (plan) => plan.queries.length * 2,
-  reached: (plan) => reachedOf(plan, plan.queries, expectedOf(plan, plan.queries)),
+  reached: (plan, trace) =>
+    reachedOf(plan, plan.queries, {
+      saved: at(trace, "saved", CasedSchema).map(({ typed }) => typed),
+      changed: at(trace, "changed", CasedSchema).map(({ typed }) => typed),
+    }),
   driver: (plan, observe) => driven(plan, plan.queries, observe, cased),
   check: (_plan, trace, owed) => sameInEveryCase(trace, owed),
   calibrations: [
