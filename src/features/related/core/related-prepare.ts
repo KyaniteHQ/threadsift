@@ -1,7 +1,8 @@
+import { SEARCH_INDEXING_RETRY_SECONDS } from "../../../core/contract/search-indexing.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
-import type { SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { pickPrompt, readPick } from "./related-input.ts";
 import type { PickItem, PickRead } from "./related-input.ts";
 import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts";
@@ -9,7 +10,7 @@ import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts
 type ReadyPick = Extract<PickRead, { kind: "read" }>;
 
 type RelatedPrepared =
-  | { readonly kind: "settled"; readonly outcome: SettledOutcome }
+  | { readonly kind: "settled"; readonly outcome: JobOutcome }
   | {
       readonly kind: "ask";
       readonly source: PickItem;
@@ -51,6 +52,13 @@ export async function preparedRelated(db: Database, itemId: number): Promise<Rel
   switch (read.kind) {
     case "absent":
       return settled(noDigestOutcome(db, itemId));
+    case "indexing":
+      return settled({
+        deferredUntil: Date.now() + SEARCH_INDEXING_RETRY_SECONDS * 1000,
+        wait: null,
+        countsAttempt: false,
+        writes: [],
+      });
     case "unreadable":
       return settled(closedOutcome(db, read.source));
     case "read":

@@ -6,9 +6,11 @@ import type { Scope } from "../core/contract/agent-token-contract.ts";
 import {
   ErrorResponseSchema,
   LibraryChangedSchema,
+  SearchIndexingResponseSchema,
   UnavailableResponseSchema,
 } from "../core/contract/error-wire.ts";
 import { RESTORING_CODE } from "../core/contract/restore-contract.ts";
+import { SEARCH_INDEXING_CODE } from "../core/contract/search-indexing.ts";
 import { CHALLENGES } from "./bearer.ts";
 import { cacheHeaders } from "./response-headers.ts";
 import type { CacheKind } from "./response-headers.ts";
@@ -77,6 +79,13 @@ export function libraryChangedResponse(whatIsSaved: string) {
   return jsonBody(
     LibraryChangedSchema,
     `The owner's session named another library in \`${DATABASE_HEADER}\` than the one the Instance holds now, because a Restore replaced it, or named none (\`code\` is \`${LIBRARY_CHANGED_CODE}\`). So ${whatIsSaved} The header holds \`database\` of GET /api/session; an agent token sends none.`,
+  );
+}
+
+export function searchIndexingResponse() {
+  return jsonBody(
+    SearchIndexingResponseSchema,
+    `A search (a request with \`q\`) found text of the library that its index does not hold yet after an update (\`code\` is \`${SEARCH_INDEXING_CODE}\`). It answers no Items, because a partial answer would look complete. A request without \`q\` is not affected. Send the request again after the seconds in \`Retry-After\`.`,
   );
 }
 

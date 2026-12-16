@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { DEFAULTS } from "../design/system/settings.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { knownLook, LookValuesSchema } from "../src/core/contract/look-contract.ts";
+import { searchText } from "../src/core/contract/search-terms.ts";
 import { reddit } from "../tools/readme-images/seed-wire.ts";
 import { NEWEST_LINE, QUOTE_COMMENT, expectHighlightLine } from "./grid-highlights.ts";
 import { STATUS_POST } from "./reader-items.ts";
@@ -171,7 +172,7 @@ export async function seedGridCovers(page: Page) {
             "🎵".repeat(680);
       const language = at === 0 ? "'Rust'" : "null";
       return `insert into items (source,kind,normalized_url,original_url,saved_at,title,post_text,fetch_result) values ('github','github-repo','${url}','${url}',${String(now)},'${name}','${opening}','ok');
-        insert into search_parts (item_id,kind,body) select id,'post-text',post_text from items where normalized_url='${url}';
+        insert into search_parts (item_id,kind,body,folded) select id,'post-text',post_text,'${searchText(opening)}' from items where normalized_url='${url}';
         insert into github_repos (item_id,description,stars,topics,language) select id,'${DESCRIPTION}',17,'[]',${language} from items where normalized_url='${url}';`;
     }).join("\n"),
   );

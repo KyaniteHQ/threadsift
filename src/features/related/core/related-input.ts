@@ -64,6 +64,7 @@ export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
 
 export type PickRead =
   | { readonly kind: "absent" }
+  | { readonly kind: "indexing" }
   | {
       readonly kind: "unreadable";
       readonly source: Version;
@@ -122,7 +123,11 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
 
   const source = pickItem(row, read.digest);
 
-  const ids = await candidateIds(db, itemId, relatedTerms(source));
+  const terms = relatedTerms(source);
+
+  const ids = await candidateIds(db, itemId, terms);
+
+  if (ids === "indexing") return { kind: "indexing" };
 
   const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
 

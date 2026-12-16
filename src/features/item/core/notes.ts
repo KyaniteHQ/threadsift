@@ -77,7 +77,7 @@ async function writtenNote(
     [
       ...STALE.itemChanged(db, sql`${item} and ${changed}`),
       noteUpsert(db, itemId, next),
-      ...notePartWrites(db, item),
+      ...notePartWrites(db, item, next.body),
     ],
     revisionHolds(itemId, revision, shown),
   );

@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
@@ -13,7 +14,7 @@ import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import { matching } from "./search.ts";
+import { matching, pendingRead, unlessPending } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
@@ -64,11 +65,27 @@ export async function listScope(
   const match = matching(filters.terms);
   if (!withCounts) return { ...filters, match };
 
-  const [row] = await db
-    .select({ ids: sql<string>`json_group_array(${items.id})` })
-    .from(items)
-    .where(match);
+  const [row] = unlessPending(
+    await db.batch([
+      pendingRead(db),
+      db
+        .select({ ids: sql<string>`json_group_array(${items.id})` })
+        .from(items)
+        .where(match),
+    ]),
+  );
+
   return { ...filters, match: amongJson(items.id, row?.ids ?? "[]") };
+}
+
+export async function withoutPending<Query extends BatchItem<"sqlite">>(
+  db: Database,
+  filters: Readonly<ItemScope>,
+  read: Query,
+): Promise<Query["_"]["result"]> {
+  if (filters.match === undefined) return read;
+
+  return unlessPending(await db.batch([pendingRead(db), read]));
 }
 
 function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, SQL | undefined>> {

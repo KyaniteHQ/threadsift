@@ -85,7 +85,7 @@ function columnsOf(sqlite: DatabaseSync, table: string): ReadonlyArray<string> {
 function userTables(sqlite: DatabaseSync): ReadonlyArray<string> {
   return sqlite
     .prepare(
-      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> '${LEDGER}' AND name NOT LIKE 'search_index%' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name`,
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> '${LEDGER}' AND name NOT LIKE 'search_index%' AND name NOT LIKE 'search_words%' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name`,
     )
     .all()
     .map((row) => NameRowSchema.parse(row).name);
@@ -260,6 +260,24 @@ export function readToEndFindings(file: string): ReadonlyArray<Finding> {
     return wrong === 0
       ? []
       : [{ code: "read-to-end", detail: `${String(wrong)} items disagree with their progress` }];
+  });
+}
+
+export function searchFindings(file: string): ReadonlyArray<Finding> {
+  return readOnly(file, (sqlite) => {
+    const parts = count(sqlite, "SELECT count(*) AS n FROM search_parts");
+    const pending = count(sqlite, "SELECT count(*) AS n FROM search_parts WHERE folded IS NULL");
+    const previous = count(sqlite, "SELECT count(*) AS n FROM search_index_docsize");
+    const words = count(sqlite, "SELECT count(*) AS n FROM search_words_docsize");
+
+    return parts > 0 && pending === parts && previous === parts && words === 0
+      ? []
+      : [
+          {
+            code: "search-pending",
+            detail: `${String(pending)} of ${String(parts)} search parts are pending, the previous index holds ${String(previous)} documents and the new one ${String(words)}`,
+          },
+        ];
   });
 }
 

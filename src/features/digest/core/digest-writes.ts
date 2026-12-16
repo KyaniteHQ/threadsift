@@ -21,11 +21,13 @@ interface DigestWriteInput {
   readonly stored: Readonly<typeof digests.$inferSelect>;
   readonly entries: CatalogEntries;
   readonly kept: Readonly<KeptSelection>;
+  readonly text: Readonly<{ title: string; summary: string }>;
+  readonly tagNames: ReadonlyArray<string>;
 }
 
 export async function digestWrites(
   db: Database,
-  { stored, entries, kept }: Readonly<DigestWriteInput>,
+  { stored, entries, kept, text, tagNames }: Readonly<DigestWriteInput>,
 ) {
   const { itemId, generation, title } = stored;
 
@@ -41,7 +43,7 @@ export async function digestWrites(
     db.insert(digests).values(stored).onConflictDoUpdate({ target: digests.itemId, set: stored }),
     ...wikiAfterDigest(db, itemId),
     ...selectionWrites(db, { itemId, generation }, kept.ids),
-    ...digestPartWrites(db, eq(items.id, itemId)),
+    ...digestPartWrites(db, eq(items.id, itemId), text, tagNames),
     ...commentPartWrites(db, eq(items.id, itemId), kept.bodies),
     db.update(items).set({ pendingDigest: null }).where(eq(items.id, itemId)),
     markDigest(db, itemId, null),

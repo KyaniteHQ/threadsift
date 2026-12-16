@@ -18,6 +18,7 @@ import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
 import { capturesItem, isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
 import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
+import { BOUNDED_CELLS } from "./restore-bounded-cells.ts";
 import type { Row } from "./restore-lines.ts";
 
 function isJson(text: string): boolean {
@@ -58,6 +59,7 @@ const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType
   [`items.${items.readingProgress.name}`, ReadingProgressSchema],
   [`items.${items.readToEnd.name}`, ReadToEndSchema],
   [`items.${items.resurfacedOn.name}`, ResurfacedOnSchema],
+  ...BOUNDED_CELLS,
   [`highlights.${highlights.exact.name}`, ExactSchema],
   [`highlights.${highlights.prefix.name}`, HighlightContextSchema],
   [`highlights.${highlights.suffix.name}`, HighlightContextSchema],

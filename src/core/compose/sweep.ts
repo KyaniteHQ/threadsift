@@ -1,18 +1,15 @@
 import { sweepConnectTransactions } from "../../features/ai/core/openrouter-connect.ts";
-import { cleanExports } from "../../features/export/core/export-cleanup.ts";
-import { cleanRestoreParts } from "../../features/restore/core/restore-parts.ts";
 import { continueMerges } from "../../features/wiki/core/merge-accept.ts";
 import { weeklyStages } from "../../features/wiki/core/proposal-kinds.ts";
 import { sweepDigests } from "../kernel/digest-sweep.ts";
 import { logFailure } from "../kernel/failure-log.ts";
 import type { JobPorts } from "../kernel/job-outcome.ts";
 import { restoreHoldsLibrary } from "../kernel/restore-hold.ts";
-import { cleanFiles } from "./file-cleanup.ts";
 import { enqueueDue } from "./jobs.ts";
+import { cleanupStages } from "./sweep-cleanups.ts";
+import type { Stage } from "./sweep-cleanups.ts";
 
 const SWEEP_LIMIT = 100;
-
-type Stage = readonly [name: string, run: () => Promise<void>];
 
 function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
   return [
@@ -36,9 +33,7 @@ function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
     ],
     ...weeklyStages(ports, now),
     ["merges", () => continueMerges(ports)],
-    ["exports", () => cleanExports(ports)],
-    ["restores", () => cleanRestoreParts(ports)],
-    ["files", () => cleanFiles(ports)],
+    ...cleanupStages(ports),
   ];
 }
 

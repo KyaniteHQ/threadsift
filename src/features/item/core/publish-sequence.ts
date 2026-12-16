@@ -75,7 +75,7 @@ function sequenced(
         })
         .where(where),
       ...beforeParts,
-      ...(title === undefined ? [] : fetchedPartWrites(db, where, postText)),
+      ...(title === undefined ? [] : fetchedPartWrites(db, where, { title, postText })),
       ...afterParts,
       ...(comparedAt === null ? [] : digestReusedWrites(db, owner, comparedAt)),
       ...(replaces

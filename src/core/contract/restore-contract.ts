@@ -67,7 +67,7 @@ export const RESTORE_FILE_ENTRIES = 1000;
 
 export const RESTORE_FILE_BYTES = 8 * 1024 * 1024;
 
-export const RESTORE_INDEX_ITEMS = 8;
+export const RESTORE_INDEX_ITEMS = 6;
 
 export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 

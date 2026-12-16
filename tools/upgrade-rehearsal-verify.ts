@@ -10,6 +10,7 @@ import {
   readToEndFindings,
   rowCounts,
   sameRows,
+  searchFindings,
   threadFindings,
 } from "./upgrade-rehearsal-compare.ts";
 import { checked } from "./upgrade-rehearsal-journal.ts";
@@ -99,17 +100,18 @@ export function stepTwoChecks(
 ): void {
   checked(
     ctx.journal,
-    `${target}: step 2 adds 0001 to 0003 and backfills read_to_end`,
+    `${target}: step 2 adds the candidate's files, backfills read_to_end and leaves the search parts pending`,
     [
       ...sameText(ledgerOf(files.now).join(), lab.candidate.names.join(), "ledger"),
       ...baselineRowFindings(files, lab.candidate.names.length),
       ...sameText(schemaOf(files.now), lab.finalSchema, "schema"),
       ...integrityFindings(files.now),
       ...readToEndFindings(files.now),
+      ...searchFindings(files.now),
       ...sameRows(rowCounts(files.before), rowCounts(files.now)),
       ...contentFindings(files.before, files.now, EXACT),
       ...counterFindings(files.before, files.now, true),
     ],
-    "ledger holds the candidate's 4 files, baseline row unchanged, read_to_end equals reading_progress = 100, every existing column, identity value and counter equal",
+    "ledger holds the candidate's files, baseline row unchanged, read_to_end equals reading_progress = 100, every search part still has no folded text, search_index still holds every part and search_words holds none, every existing column, identity value and counter equal",
   );
 }

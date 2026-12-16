@@ -14,7 +14,7 @@ import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
-import { highlightPartWrites } from "./search.ts";
+import { highlightPartWrites } from "./search-highlights.ts";
 
 function revisionHolds(itemId: number, target: Readonly<HighlightTarget>, revision: number): SQL {
   const current = target.kind === "post" ? items.generation : readGeneration(items.id);
@@ -71,7 +71,7 @@ export function saveHighlight(
       db,
       [
         highlightInsert(db, itemId, request).returning(),
-        ...highlightPartWrites(db, item),
+        ...highlightPartWrites(db, item, [request.selector.exact]),
         ...STALE.itemChanged(db, item),
       ] as const,
       sql`${showsLibrary(shown)} and ${revisionHolds(itemId, request.target, request.revision)} and not exists ${existingHighlight(db, itemId, request)}`,

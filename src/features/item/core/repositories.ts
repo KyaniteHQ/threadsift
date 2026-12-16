@@ -25,7 +25,7 @@ export function repositoryWrites(
       .insert(githubRepos)
       .values({ itemId, ...repository })
       .onConflictDoUpdate({ target: githubRepos.itemId, set: repository }),
-    ...repositoryPartWrites(db, eq(items.id, itemId)),
+    ...repositoryPartWrites(db, eq(items.id, itemId), repository),
   ];
 }
 

@@ -21,7 +21,7 @@ import {
   selectedBodies,
   submittedAmong,
 } from "../../thread/core/thread-selection.ts";
-import { catalogCurrent, pinnedCatalog } from "../../wiki/core/catalog.ts";
+import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
 import { digestInput, generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestWrites } from "./digest-writes.ts";
@@ -117,10 +117,17 @@ export async function digestStored(
   const kept = { ids, bodies: ids.length === 0 ? [] : await selectedBodies(db, snapshot, ids) };
 
   const stored = storedDigest(item, digest, taskId, origin, pinned);
+  const tagNames = await storedTagNames(db, entries);
 
   return {
-    also: sql`${origin.catalog} and ${pinned.current}`,
-    writes: await digestWrites(db, { stored, entries, kept }),
+    also: sql`${origin.catalog} and ${pinned.current} and ${tagNames.current}`,
+    writes: await digestWrites(db, {
+      stored,
+      entries,
+      kept,
+      text: published,
+      tagNames: tagNames.names,
+    }),
     result: published,
     settle: (outcome) =>
       anchoredOutcome(db, outcome, keptCommentsPublication(db, snapshot), anchors),

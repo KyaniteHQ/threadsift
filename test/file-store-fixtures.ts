@@ -47,13 +47,13 @@ export async function movedToFile(instance: Instance, id: number, text: string):
     { itemId: id, attemptKey: postTextKey(id) },
     text,
   );
-
   const key = columns?.postTextKey;
 
   assert.ok(columns !== null && key !== null && key !== undefined, "the text is placed in a file");
   const { db } = instance.core;
   const at = eq(items.id, id);
-  await db.batch([db.update(items).set(columns).where(at), ...fetchedPartWrites(db, at, text)]);
+  const parts = fetchedPartWrites(db, at, { postText: text });
+  await db.batch([db.update(items).set(columns).where(at), ...parts]);
 }
 
 export const storedItemKeys = (instance: Instance): Promise<ReadonlyArray<string>> =>

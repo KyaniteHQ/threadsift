@@ -40,8 +40,10 @@ const DIGEST = {
   keyPoints: ["A file copy can tear a page", "The backup command is safe while writers run"],
 };
 
+const READ_AS_TYPED = "Co\u00ADoperate with q\u200Bq and Işık, ᲐᲑᲒ, สัวสดี and हाथ दिन.";
+
 const PAGE = {
-  markdown: `${BODY}\n\nThe ${SECRET_WORD} rule: verify every backup by opening it.`,
+  markdown: `${BODY}\n\nThe ${SECRET_WORD} rule: verify every backup by opening it. ${READ_AS_TYPED}`,
   title: "Backing up SQLite",
   author: "Ada Example",
 };
@@ -79,6 +81,28 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.deepEqual(await listed("?q=a%20quok"), [saved.id]);
     assert.deepEqual(await listed("?q=q"), []);
     assert.deepEqual(await listed("?q=unmentioned"), []);
+    assert.deepEqual(await listed(`?q=${encodeURIComponent("हिंदी")}`), []);
+
+    const typedAsRead = [
+      "cooperate",
+      "qq",
+      "isik",
+      "ışık",
+      "IŞIK",
+      "İŞİK",
+      "ᲐᲑᲒ",
+      "აბგ",
+      "สัว",
+      "हा",
+    ];
+    const found = await Promise.all(
+      typedAsRead.map((typed) => listed(`?q=${encodeURIComponent(typed)}`)),
+    );
+
+    assert.deepEqual(
+      found,
+      typedAsRead.map(() => [saved.id]),
+    );
 
     const reader = await instance.detail(saved.id);
 
