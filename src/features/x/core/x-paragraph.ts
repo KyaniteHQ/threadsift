@@ -1,7 +1,11 @@
+import { collapsed } from "../../../core/contract/format.ts";
+
 const LINK_LENGTH = 23;
 const MIN_CUT_HEAD = 250;
 const ELLIPSIS = "\u2026";
 export const LINK = "\uFFFC";
+
+const SPACED_LINK = new RegExp(String.raw`\s*${LINK}\s*`, "gu");
 
 const TEXT_NODE = 3;
 const MEDIA_DISPLAY = /^(?:https?:\/\/)?pic\.(?:twitter|x)\.com\//u;
@@ -17,10 +21,7 @@ const WEIGHTED_TOKEN = new RegExp(
 );
 
 export function squashed(text: string): string {
-  return text
-    .replaceAll(new RegExp(String.raw`\s*${LINK}\s*`, "gu"), LINK)
-    .replaceAll(/\s+/gu, " ")
-    .trim();
+  return collapsed(text.replaceAll(SPACED_LINK, LINK));
 }
 
 export interface Anchor {

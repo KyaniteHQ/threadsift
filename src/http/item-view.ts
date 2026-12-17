@@ -46,7 +46,7 @@ function waitOf({
 
 export function itemView<Row extends StatusRow>(
   row: Readonly<Row>,
-  demo = false,
+  demo: boolean,
 ): Omit<Row, "inputs" | "status" | "reason" | "digestOutcome"> &
   ShownStatus & {
     readonly wait: Wait | null;
@@ -67,6 +67,6 @@ export function itemView<Row extends StatusRow>(
   };
 }
 
-export function savedView<Row extends StatusRow>(row: Readonly<Row>) {
-  return { item: itemView(row), url: itemPath(row.id) };
+export function savedView<Row extends StatusRow>(row: Readonly<Row>, demo: boolean) {
+  return { item: itemView(row, demo), url: itemPath(row.id) };
 }

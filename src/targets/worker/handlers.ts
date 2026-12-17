@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { runJob } from "../../core/compose/jobs.ts";
-import { tick, demoTick } from "../../core/compose/tick.ts";
+import { scheduledTick } from "../../core/compose/tick.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { createApp } from "../../http/app.ts";
 import { isServerPath } from "../../http/document-path.ts";
@@ -68,7 +68,6 @@ export default {
     await Promise.all(batch.messages.map((message) => runMessage(env, message)));
   },
   scheduled: async (_controller: ScheduledController, env: Env): Promise<void> => {
-    const ports = await build(env);
-    await (ports.config.demoMode ? demoTick(ports) : tick(ports));
+    await scheduledTick(await build(env));
   },
 };

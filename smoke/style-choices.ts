@@ -3,7 +3,7 @@ import type { Browser, CDPSession, Locator, Page } from "@playwright/test";
 
 import { SETTINGS } from "../design/system/settings-table.ts";
 import { DEFAULTS } from "../design/system/settings.ts";
-import { sharedLook } from "../src/core/contract/look-contract.ts";
+import { knownLook } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
 import { pickLayout } from "./screen-checks.ts";
@@ -55,7 +55,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   expect(
     (
       await page.request.patch("/api/settings/look", {
-        data: { ...sharedLook(DEFAULTS), accent: "rust" },
+        data: { ...knownLook(DEFAULTS), accent: "rust" },
       })
     ).ok(),
   ).toBe(true);

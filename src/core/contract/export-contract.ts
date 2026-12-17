@@ -23,8 +23,6 @@ export const ITEM_FILES_STREAM = "item-files";
 
 export const END_STREAMS = ["changed-items", "changed-topics", "changed-tags", "finalize"] as const;
 
-export type EndStream = (typeof END_STREAMS)[number];
-
 export const EXPORT_ENTRY_BYTES = 8 * 1024 * 1024;
 
 export const EXPORT_KEEP_MS = DAY_MS;

@@ -37,8 +37,6 @@ export const BotReleaseSchema = z.object({
   manifestSha256: z.string().regex(/^[0-9a-f]{64}$/u),
 });
 
-export type BotRelease = z.infer<typeof BotReleaseSchema>;
-
 export const BOT_TOKEN_NAME = "Threadsift bot";
 
 export const BotTokenRequestSchema = z.object({ read: z.boolean().default(false) });
