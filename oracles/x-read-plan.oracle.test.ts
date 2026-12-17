@@ -1115,6 +1115,14 @@ const CASES = {
     pick: true,
     refreshes: [{ world: "same", answered: false, renamed: false, fault: null }],
   },
+  "a refresh follows a caller's Digest that names the answer to a liked reply": {
+    ...BASE,
+    others: [100, ...sameLikes(30, 10)],
+    answers: 1,
+    answerLikes: 1000,
+    pick: true,
+    refreshes: [{ world: "same", answered: false, renamed: false, fault: null }],
+  },
   "the author changes the handle on a refresh": {
     ...BASE,
     others: sameLikes(5, 100),
@@ -1380,6 +1388,7 @@ oracleProperty<History, Owed, Plan>({
         "40 replies and 32 answers of 24,000 bytes each under 1 USD",
         "a caller's Digest keeps the author's answer to a reply nobody liked",
         "a refresh follows a caller's Digest",
+        "a refresh follows a caller's Digest that names the answer to a liked reply",
         "the author changes the handle on a refresh",
         "the author changes the handle and the refresh finds fewer replies",
         "a caller replaces its Digest during the read",
@@ -1501,7 +1510,9 @@ oracleProperty<History, Owed, Plan>({
     {
       name: "a refresh deletes the comments of the earlier generation and the Digest keeps none",
       law: "stopped",
-      history: { constructed: "a refresh follows a caller's Digest" },
+      history: {
+        constructed: "a refresh follows a caller's Digest that names the answer to a liked reply",
+      },
       corrupt: (trace) => withNote(trace, (seen) => ({ ...seen, keptIds: [] }), 1),
     },
     {
