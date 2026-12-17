@@ -14,6 +14,10 @@ function startsHeredoc(line: string, index: number): boolean {
 
 const ARITHMETIC = "((";
 
+function opensArithmetic(line: string, index: number): boolean {
+  return line.startsWith(ARITHMETIC, index) && line.includes("))", index + ARITHMETIC.length);
+}
+
 function inArithmetic(
   line: string,
   index: number,
@@ -22,7 +26,9 @@ function inArithmetic(
   const character = line[index] ?? "";
   const closesParen = character === ")" && contexts.at(-1) === "(";
 
-  if (character === "(") return { index, contexts: [...contexts, "("] };
+  if (character === "'" || character === '"' || character === "(") {
+    return { index, contexts: [...contexts, character] };
+  }
   if (closesParen) return { index, contexts: contexts.slice(0, -1) };
   if (line.startsWith("))", index)) return { index: index + 1, contexts: contexts.slice(0, -1) };
 
@@ -39,7 +45,7 @@ function scannedShellLine(line: string, contextsBefore: ReadonlyArray<string>): 
 
     if (context === "'") {
       if (character === "'") contexts.pop();
-    } else if (line.startsWith("$((", index)) {
+    } else if (character === "$" && opensArithmetic(line, index + 1)) {
       contexts.push(ARITHMETIC);
       index += 2;
     } else if (line.startsWith("$(", index)) {
@@ -52,7 +58,7 @@ function scannedShellLine(line: string, contextsBefore: ReadonlyArray<string>): 
       const step = inArithmetic(line, index, contexts);
       ({ index } = step);
       contexts = [...step.contexts];
-    } else if (line.startsWith(ARITHMETIC, index)) {
+    } else if (opensArithmetic(line, index)) {
       contexts.push(ARITHMETIC);
       index += 1;
     } else if (character === "'" || character === '"') contexts.push(character);

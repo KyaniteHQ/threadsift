@@ -158,7 +158,7 @@ function outsideYamlBlockScalars(source: string): string {
   return source
     .split("\n")
     .map((line) => {
-      const indent = line.length - line.trimStart().length;
+      const indent = /^ */u.exec(line)?.[0].length ?? 0;
 
       if (scalar !== null && line.trim() === "") return blanked(line);
 
