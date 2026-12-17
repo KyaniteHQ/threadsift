@@ -1,81 +1,4 @@
-/* oxlint-disable threadsift/no-comments, eslint/max-lines, typescript/prefer-readonly-parameter-types -- An oracle states each law as prose above its code, in one file that holds its model, driver and check, and its parameters are the test Instance and the framework's Observation. */
-/*
-This oracle owns what one pasted X link makes the X API reader take from X, and
-what the Item then stores and says about it: which replies and posts of the
-author it keeps, how far the read goes within the limits, and whether the Item
-shows that the read stopped early. It owns the request plan, nextRequest in
-src/features/x/core/x-api-plan.ts, the reader that carries it out,
-fetchedByXApi in src/features/x/core/x-api-read.ts, and the cut that stores
-what it read, rankedThread in src/features/x/core/x-replies-ranked.ts, with
-what each calls.
-
-    paste x.com/reader_one/status/<first post>   // → the Item holds the post, the author's own posts and the replies of other people that the read took, up to 40 of them
-    X answers 429 to the second search           // → the Item holds what the first search gave, and its note says that replies were not read
-    the per-Item limit leaves less than a page   // → the same note, naming the limit
-    a post with no replies, or a link to a reply // → no search is sent
-
-A conversation that reports 461 replies holds a thread of 45 posts that its
-author wrote and 60 replies of other people with up to 1,000 likes, and X's
-search returns no more of its replies. How many of the 60 does the Item keep?
-Every post of the thread is a reply too, so a count that adds them reads 45
-after the author's search, and the read stops there with none. Likewise an
-author whose answers have more likes than any reply of other people outranks
-those replies in a cut that ranks them together, so the Item keeps the answers
-and none of the replies of other people. A refresh whose earliest replies gain
-likes and the author's answers must still keep the replies of other people that
-the Item holds, though the answers fill the count of comments that it holds. An author
-who changes their handle between two reads is the same author, so the refresh is
-compared with the saved thread by that identity, and a caller who replaces its
-Digest while a read runs gets the picks of the Digest that is pending when the
-read publishes.
-
-The reader works in two sizes. A conversation that its first post says holds at
-most 100 replies is read in one or two pages of its newest posts. A larger one
-is read as the author's own posts first, then as the replies of other people
-with at least 100, then at least 10, then at least 1 like, until 40 of them are
-held. A search waits one second after the one before it. X bills each post and
-each user that an answer returns, so a read that stops keeps what it took and
-asks for nothing more. A page is as large as the money left allows, at most 100
-and at least 10, the least that X's search takes.
-
-The model writes that plan out for the generated conversation, request by
-request: the page each search holds, what it costs with the users it returns,
-where the plan ends, and whether a page that the limits shortened leaves the
-read short. It writes the documented cut for what the read took: the replies of
-other people ranked by likes, then the older first, at least 20 and at most 40
-of them, the 80% likes rule between, the author's answers with the replies they
-answer, and the author's unbroken thread of the posts that were taken. It
-repeats this for each refresh of the Item.
-
-Others' replies: for every conversation whose first post is pasted, the read
-takes the replies of other people that those pages hold, up to 40 of them
-however many posts the author wrote, unless X fails an answer or the limits
-leave less than the least page. Stopped reads: a read that ends before the
-plan does shows it in the Item's X note and offers Try again, a read that ends
-complete shows no note, and every read, stopped or complete, stores the
-author's thread and the replies that the cut keeps of what it took, and a
-refresh that took fewer replies than the Item stores keeps the saved thread
-and says why. Spend: no request asks for more than the limits leave, the
-searches are the plan's, the spend the Instance records is what X's answers
-cost, and a post with no replies, or a link to a reply, sends no search.
-
-The driver runs a real Instance on its own database whose X address is a
-loopback server that serves literal answers made from the conversation, newest
-first, in pages, with min_likes and start_time. The server fails the search
-that the history names, and counts every post and user it sends. The driver
-pastes the link and each refresh, reads the Item and the stored replies after
-each, and reads the spend rows. No call leaves the machine.
-
-Limits: no quoted post, so the quote lookups are not judged; the first lookup
-never fails; a refresh whose first lookup the limits would leave unpaid is not
-run; every reply of another person answers the first post and holds text; a
-conversation of at most 100 replies holds at most 200 posts; the author's own
-posts of the conversation hold the unbroken thread and the author's answers to
-the replies of others. The day's limit is read once, so a read that crosses
-00:00 UTC is not judged. A refresh that finds fewer replies is a conversation
-whose later posts X no longer shows, made by dropping half of the replies of
-other people.
-*/
+/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types -- One file holds the grammar, the driver and the three laws of this oracle, and its parameters are the test Instance and the framework's Observation. */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { array, boolean, constant, constantFrom, integer, nat, oneof, record } from "fast-check";
@@ -99,7 +22,7 @@ import { beforePublication, progressGuard } from "./x-database-hooks.ts";
 import type { ProgressGuard } from "./x-database-hooks.ts";
 import { FAILURES, startLoopback } from "./x-loopback.ts";
 import type { Fault } from "./x-loopback.ts";
-import { X_REPLIES_KEPT_MAX, expectedReads } from "./x-read-model.ts";
+import { LIKES_STEPS, X_REPLIES_KEPT_MAX, expectedReads } from "./x-read-model.ts";
 import type { Expected, PlannedRead } from "./x-read-model.ts";
 
 const DECISION = "Decision by Omer Faruk Oruc (GitHub OmerFarukOruc), 2026-12-16";
@@ -112,7 +35,13 @@ const REPLIES_PAGE_MICROS = FULL_PAGE * ROOT_MICROS;
 const MIN_DAY_LIMIT = 300_000;
 const NO_LIMIT = 10_000_000;
 const WIDE_DAY = 100_000_000;
-const LIKES = [0, 1, 2, 9, 10, 11, 99, 100, 101, 1000] as const;
+const MOST_LIKED = 1000;
+const likesAroundLadderSteps = LIKES_STEPS.toReversed().flatMap((step) => [
+  step - 1,
+  step,
+  step + 1,
+]);
+const LIKES = [...likesAroundLadderSteps, MOST_LIKED];
 const ITEM_LIMITS = [
   100_000,
   150_000,
@@ -170,19 +99,17 @@ interface Plan {
   readonly refreshes: ReadonlyArray<PlannedRead>;
 }
 
-/*
-The grammar. The likes of a reply sit on both sides of each step of the ladder,
-and the author's own posts run from none to 60 with the lengths around 40 over
--represented. The author's answers have likes of their own, so that a cut that
-ranks them with the replies of other people shows. A reply count that X
-reports can hold replies that search never returns, which is how a
-conversation of a few visible replies reads as large. A refresh reads the same
-conversation again, or one whose later replies X no longer shows, and may fail
-a search of its own.
-*/
+const AUTHOR_POSTS_MAX = 60;
+const authorPostsAroundKeptMax = [
+  X_REPLIES_KEPT_MAX - 2,
+  X_REPLIES_KEPT_MAX - 1,
+  X_REPLIES_KEPT_MAX,
+  X_REPLIES_KEPT_MAX + 1,
+];
+
 const authorPosts = oneof(
-  constantFrom(0, 1, 2, 38, 39, 40, 41, 45, 50, 60),
-  integer({ min: 0, max: 60 }),
+  constantFrom(0, 1, 2, ...authorPostsAroundKeptMax, 45, 50, AUTHOR_POSTS_MAX),
+  integer({ min: 0, max: AUTHOR_POSTS_MAX }),
 );
 
 const fault = oneof(
@@ -281,12 +208,6 @@ function resolve(raw: Readonly<History>): Plan {
   };
 }
 
-/*
-The model. It reads the plan only: the conversation, the limits, the failures
-that the history names, and each refresh. x-read-model.ts writes out the
-requests of the documented plan, what the Item stores of what they took, and
-what it shows.
-*/
 interface Owed {
   readonly reads: ReadonlyArray<Expected>;
   readonly large: boolean;
@@ -334,16 +255,6 @@ type Seen = z.infer<typeof SeenSchema>;
 const seenOf = (trace: ReadonlyArray<Observation>): ReadonlyArray<Seen> =>
   trace.flatMap((seen) => (seen.checkpoint === "read" ? [SeenSchema.parse(seen.value)] : []));
 
-/*
-The driver. One history is one Instance and one loopback server. It saves the
-token, the reader, the limits and the day's earlier spend through the routes
-and the table the Settings screen writes, pastes the link and each refresh,
-and waits until the Item shows a result or a job has failed or waits for a
-later day. An Item that cannot settle, or that cannot be read, is recorded as
-unsettled with the reason, never thrown, so a planted fault in the reader is
-judged by a law and is not a crash. It reads the Item, the stored replies and
-the spend rows once the Item has settled.
-*/
 const SavedSchema = z.object({ item: z.object({ id: z.number() }) });
 
 const RepliesSchema = z.object({ id: z.string() });
@@ -790,17 +701,8 @@ function spendOf(
   });
 }
 
-/*
-The states a law needs, read from the plan alone. The ladder's third step is
-owed when fewer than 40 replies hold 100 likes or more and fewer than 40 hold
-10 or more, and some hold at least 1.
-*/
-const bothSides = (plan: Readonly<Plan>): boolean =>
-  [
-    [99, 100],
-    [9, 10],
-    [0, 1],
-  ].some(([low, high]) => [low, high].every((likes) => plan.spec.others.includes(likes ?? 0)));
+const likesStraddleAStep = (plan: Readonly<Plan>): boolean =>
+  LIKES_STEPS.some((step) => [step - 1, step].every((likes) => plan.spec.others.includes(likes)));
 
 const pricePerPost = ({ large }: Readonly<Owed>): number =>
   large ? X_API_POST_MICROS : ROOT_MICROS;
@@ -855,7 +757,7 @@ function statesOf(plan: Readonly<Plan>): ReadonlyArray<string> {
   }
   if (plan.pick && pickedOf(spec) !== null) states.push("a Digest names an answer");
   if (owed.large && first?.searches === 4) states.push("third step of the ladder");
-  if (bothSides(plan)) states.push("likes on both sides of a step");
+  if (likesStraddleAStep(plan)) states.push("likes on both sides of a step");
   if (roomOf(plan) < REPLIES_PAGE_MICROS) states.push("limit below a full page");
   if (roomOf(plan) === LOOKUP_WORST_MICROS) states.push("limit leaves exactly the first lookup");
   if (reads && roomOf(plan) - ROOT_MICROS === SMALLEST_PAGE * pricePerPost(owed)) {
