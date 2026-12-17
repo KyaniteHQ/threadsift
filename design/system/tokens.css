@@ -1,15 +1,5 @@
-/* =====================================================================
-   tokens.css: the Library's design tokens, the one source for every value
-   in its design system. Every component uses these with no fallback values;
-   the app's script only sets attributes on the app's root, and in List the two
+/* The app's script only sets attributes on the app's root, and in List the two
    widths --rail-w and --list-w.
-
-   Who owns a default. This file owns what each option looks like. Every
-   setting's default option is its plain value, declared on :root and on any
-   element carrying the setting's attribute, and its block names it in a
-   comment (plain: <id>); every other option is a [data-*="<id>"] rule that
-   lists only what differs. Which option is the default is owned by the
-   settings table (SETTINGS in design/system/settings-table.ts).
 
    The app's root carries every attribute, built from the settings table:
    data-layout, data-sort, data-style, data-theme, data-font, data-size,
@@ -23,9 +13,7 @@
    --bp-medium up the library's script sets both on the root, in pixels: the
    width the owner chose for a pane, or its default, held between its minimum
    and maximum (--rail-max, --list-max) and to the room the Reader keeps
-   (--reader-min). The rail's minimum is not a token: the script measures the
-   widest Source row on one line, with its count at two digits, and adds the
-   rail's padding and edge. The item list's minimum is --list-min.
+   (--reader-min). The item list's minimum is --list-min.
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
@@ -44,72 +32,17 @@
    sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
    .reader, --rd-wide (the reading column, the column gap and the side column together),
    --rd-fit (--rd-wide and the side padding: the width a Reader needs for its side
-   column, registered as a length so script reads it in pixels).
+   column, registered as a length so script reads it in pixels), --paste-left,
+   --paste-bottom and --paste-width (the paste box's place, set on .paste-surface by
+   script), and --field-bleed (how far a
+   field's input reaches over the field's border, set on .field input).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
-   inside a frame or scaled sets it.
-
-   Literal values that stay in the component styles, on purpose:
-   - the 1px rings (a box-shadow) of a focused, invalid, pressed or
-     disabled control and of an open List row and Grid card, the 1px
-     forced-colours outline of an open List row,
-     the 1px comment indent guides and phone reply rail, the gaps between
-     filter segments and rows, the 3px
-     swatch inner ring, the 3px forced-colours borders of
-     an open Grid card and of a phone reply rail, and the 2px focus ring,
-     its offset, the 2px and 3px offsets of the read mark's hover and focus
-     rings, the progress line, the line under the masthead's current page
-     link and at the start of the Instance menu's current entry, and the
-     segmented controls' inset;
-   - the 1.5 step between a row's title and its byline (one and a half
-     --s1, times --k);
-   - the swatch's 2px border and the 2px overlay that covers it, the 2px
-     outline that marks the chosen swatch under forced colours, and the 24rem
-     panel width under which the Look panel stacks each label above its
-     control, plus the Grid's 1440px threshold for four columns
-     (a container query's size cannot read a custom property);
-   - font weights (400 to 700), SVG stroke widths (1.8, and 1.4 on the large
-     empty-state icons), opacity and brightness steps (0.45, 0.9);
-   - geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height
-     of a phone panel sheet and the fade-out stops of folded text;
-   - text-relative sizes in em: the Markdown rhythm in post text (0.2em to
-     1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em),
-     the settings label column (7.5em), the empty-state width (34em), the
-     filter rail's column minimum (15em), the 14em flex basis of a text
-     block that wraps under its neighbour (the settings footnote, a token
-     row's name, the revealed token);
-   - 1lh, the height of one line of text: the cover's mask and height rounding, a ghost row's line, the list
-     header's height, the margin that centres the read mark on the kept
-     strip and the room the strip keeps for it, the offset that centres the
-     square before a strip or byline part on the part's first line, the padding that centres
-     the revealed token in a field-high box, the margin that centres a tag's dot on the first line
-     of its name;
-   - 100vw in the maximum width of the Look panel, the Instance menu and a confirmation
-     dialog;
-   - the 2px underline offset of links and text buttons, and the 1px side
-     padding of a highlighted match;
-   - percentage widths of loading placeholders: 60% for the second line of a
-     skeleton, 40% and 70% for a ghost row's lines, and the 30% accent part
-     of the line under a Summary that is being written;
-   - the 1px box that visually hides text kept for screen readers, and the 2px
-     side padding of the reader bar's phone position text.
-   ===================================================================== */
-
-/* Fixed tokens -------------------------------------------------------
-   Nine type sizes: label, meta, code (code blocks, the one exception to the
-   16px reading floor), body (list text), title (list titles), read (post,
-   comment and summary text, never under 16px), h2 (section headings in the
-   reader), display (reader title) and brand (wordmark). They are in rem, so the browser's own
-   font size scales them (1rem is 16px at its default); Text size (--tz,
-   below) scales body, title and read, and label and meta never scale.
-   --t-floor is the 16px that reading text and a phone's text field and select
-   never go under: iOS Safari zooms the page when a focused field's text is smaller.
-   Six spacing steps. */
-
+   inside a frame or scaled sets it. */
 :root {
   --t-label: max(var(--t-floor-ui), 0.75rem); --t-meta: max(var(--t-floor-ui), 0.8125rem); --t-code: max(var(--t-floor-ui), 0.875rem); --t-h2: max(1.25rem, calc(var(--t-floor) / var(--post-h-cap))); --post-h-cap: 0.95; --rd-title-min: 1.12; --t-read-base: 1.0625rem; --t-floor: 16px; --t-floor-ui: 12px;
   --lh-display: 1.15; --lh-title: 1.25; --lh-label: 1.4; --lh-ui: 1.45; --lh-text: 1.5; --lh-read: 1.6; --lh-code: 1.5; --lh-tile: 1.5rem;
-  --ls-label: 0.06em;                 /* uppercase labels */
+  --ls-label: 0.06em;
   --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 750; --brand-ls: -0.045em; --brand-rule: 0.12em; --brand-width: calc(115.75em / 24);
   --look-mark-w: 600; --look-mark-ls: -0.015em;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
@@ -128,31 +61,32 @@
   --sample-h: 12rem;
   --hw-plain: 1px;
   --menu-w: 17rem;
-  --dlg-w: 26rem;                     /* a confirmation dialog, such as Delete */
+  --dlg-w: 26rem;
   --sel-w: 8rem;
-  --tag-c: 0.13;                      /* tag colour chroma; lightness per theme (--tag-l), hue per tag (data-tag) */
+  --tag-c: 0.13;
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
   --bar-h: 56px; --reader-bar-w: 960px; --side-w: 320px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
   --frame-pad: var(--s5);
-  --fold-show: 6;                     /* lines a folded comment shows */
+  --fold-show: 6;
   --note-lines: 3; --contents-rows: 4;
-  --code-show: 14;                    /* lines a folded code block shows */
-  /* motion: an item growing out of its card and back, and every fade or small turn */
+  --code-show: 14;
+
   --dur-move: 280ms; --dur-fade: 200ms; --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --loop-spin: 0.9s; --loop-pulse: 1.6s;   /* the reading spinner and the loading shimmer */
-  /* layers, bottom to top */
-  --z-raise: 1;                       /* a card's whole-card link */
-  --z-sticky: 3;                      /* the reader bar and the sheet's key hint */
-  --z-split: 4;                       /* a List pane's resize handle, over the reader bar's edge */
-  --z-float: 6;                       /* the paste card */
+  --loop-spin: 0.9s; --loop-pulse: 1.6s;
+
+  --z-raise: 1;
+  --z-raise-action: 2;
+  --z-sticky: 3;
+  --z-split: 4;
+  --z-float: 6;
   --z-mast: 10;
-  --z-reader: 20;                     /* the full-page reader */
-  --z-scrim: 20;                      /* the dimmed grid behind the sheet */
-  --z-sheet: 21;                      /* the sheet */
-  --z-sheet-nav: 22;                  /* the sheet's side buttons */
+  --z-reader: 20;
+  --z-scrim: 20;
+  --z-sheet: 21;
+  --z-sheet-nav: 22;
   --float-edge: 1px;
   --z-popover: 40;
   --vh: 100dvh;
@@ -162,9 +96,6 @@
 @font-face { font-family: 'Source Serif 4 Fallback'; src: local('Noto Serif'), local('NotoSerif-Regular'); size-adjust: 94.5%; ascent-override: 109.63%; descent-override: 35.45%; line-gap-override: 0%; }
 @font-face { font-family: 'Mono Fallback'; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono'); font-weight: 100 900; size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
 
-/* The look ------------------------------------------------------------ */
-
-/* plain: library */
 :root, .app, [data-style] {
   --nh: 180; --nc: 0.005;
   --r1: 2px; --r2: 2px; --r3: 2px; --r4: 2px; --hw: var(--hw-plain);
@@ -175,11 +106,6 @@
   --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
 }
 
-/* Font: the type pair's families (a variable font's family carries the suffix Fontsource gives it,
-   Variable, and the plain name follows as the fallback), the display weights, the display size factor
-   (--dz), the display letter and word spacing (--dls, --dws), the reading size factor (--rz) and --cw, the reading
-   font's average character width in em, which turns the text width into a column. */
-/* plain: library */
 :root, [data-font] {
   --f-display: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
   --f-read: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-mono: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
@@ -202,26 +128,20 @@
   --dw: 650; --dw-strong: 750; --cw: 0.49; --dws: 0em; --dls: -0.01em;
 }
 
-/* plain: medium */
 :root, [data-size] { --tz: 1; }
 [data-size="small"] { --tz: 0.9; }
 [data-size="large"] { --tz: 1.15; }
 
-/* Text width: the reading column in average characters per line (68 at most). */
-/* plain: medium */
 :root, [data-width] { --chars: 62; }
 [data-width="narrow"] { --chars: 56; }
 [data-width="wide"] { --chars: 68; }
 
-/* plain: off */
 :root, [data-hyphenation] { --post-hyphens: manual; }
 [data-hyphenation="on"] { --post-hyphens: auto; }
 
-/* plain: off */
 :root, [data-justify] { --post-align: start; }
 [data-justify="on"] { --post-align: justify; }
 
-/* plain: compact */
 :root, [data-density] {
   --k: 0.75; --t-body-base: 0.84375rem; --t-title-base: 0.9375rem;
   --grid-wide: 3; --grid-full: 4; --grid-gap: 0px;
@@ -233,10 +153,6 @@
   --grid-rule: 0px; --card-hw: var(--hw);
 }
 
-/* Accent: the hue. Its lightness and chroma come with the theme (--acc-l,
-   --acc-c); the colour itself (--acc) is worked out below, on every element that carries
-   data-accent, so a swatch shows its own accent as the current theme draws it. */
-/* plain: moss */
 :root, [data-accent] { --ah: 145; }
 [data-accent="cobalt"] { --ah: 258; }
 [data-accent="rust"] { --ah: 42; }
@@ -258,18 +174,11 @@
 [data-tag="6"] { --tag-h: 285; }
 [data-tag="7"] { --tag-h: 330; }
 
-/* Card images: the pictures on list rows and cards. The reader always shows an
-   item's picture. With pictures off, the app renders no card picture at all (nothing is
-   loaded), and every card is laid out as a text card. */
-/* plain: on */
 :root, [data-images] { --card-media: block; }
 [data-images="off"] { --card-media: none; }
 
 :root, .app, [data-theme], [data-accent] { --acc: oklch(var(--acc-l) var(--acc-c) var(--ah)); --press: color-mix(in oklab, var(--text) 4%, var(--surface-2)); --acc-hover: color-mix(in oklab, var(--acc) 90%, var(--text)); --press-soft: color-mix(in oklab, var(--text) 4%, var(--acc-soft)); }
 
-/* Worked out from the inputs above, declared again on every element where an input can
-   change: the body, title, reading and display sizes, the reading column, and the reading
-   column at the reading size (--measure-read). */
 :root, .app, [data-layout], [data-theme], [data-font], [data-size], [data-width], [data-density], [data-accent] {
   --t-body: max(var(--t-floor-ui), calc(var(--t-body-base) * var(--tz)));
   --t-title: max(var(--t-floor-ui), calc(var(--t-title-base) * var(--dz) * var(--tz)));
@@ -281,11 +190,10 @@
   --measure-help: calc(var(--help-chars) * var(--cw) * 1em);
 }
 
-/* Layouts. Each layout's sizes. --------------------------------------- */
 @property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --list-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
-/* plain: list */
+
 :root, [data-layout] {
   --display-base: 1.5rem;
   --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
@@ -302,14 +210,12 @@
   --cover-host-size: calc(var(--cover-size) * 1.15);
   --cover-line: calc(var(--cover-size) * var(--lh-text));
   --img-ratio: 16 / 10;
-  /* the sheet: its widest, the room kept on each side for its side buttons (a 44px button,
-     12px from the sheet, and 16px from the window's edge), and its width now */
+
   --sheet-w: 760px; --side-gap: calc(var(--target) + var(--s3) + var(--s4));
   --sheet-now: min(var(--sheet-w), calc(100% - var(--side-gap) * 2));
+  --side-nav-x: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3));
 }
 
-/* Themes. --acc-l and --acc-c are the accent's lightness and chroma. ---- */
-/* plain: light */
 :root, [data-theme] {
   color-scheme: light;
   --x-logo: oklch(0 0 0);
@@ -356,10 +262,7 @@
     --scrim: var(--dark-scrim); --tag-l: var(--dark-tag-l);
   }
 }
-/* Sepia's selected-row tint (--acc-soft) is the accent's light tint mixed 45% into Sepia's
-   surface-2, in oklab, so its hue cancels toward the paper: Cobalt and Iris come out a warm
-   grey, Moss and Rust a warm cream, Teal a faint sage, never a blue or cyan block. --acc-ink
-   on it is 4.5:1 or more with every accent. */
+
 [data-theme="sepia"] {
   color-scheme: light;
   --x-logo: oklch(0 0 0);
@@ -374,15 +277,6 @@
   --reader-bg: var(--bg);
 }
 
-/* Widths --------------------------------------------------------------
-   The Grid uses a container query at 1440px. The app measures its own width
-   and marks its root with data-bp for these bands.
-     band     under
-     phone     480
-     narrow    760     (items always open full screen)
-     medium   1080
-   data-bp, not media queries: the app answers to its own width, and a preview can draw the
-   phone form inside a wide window. */
 :root {
   --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px;
   --display-x: 1;
@@ -397,7 +291,6 @@
 .app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
 
-/* Styles -------------------------------------------------------------- */
 [data-style="broadsheet"] {
   --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px;
   --shadow: none; --shadow-lg: none;

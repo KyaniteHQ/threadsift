@@ -1,27 +1,6 @@
-/* =====================================================================
-   components.css: the Library's components. Every value is a token from
-   tokens.css (linked first); the literals tokens.css lists in its header are
-   the only others. Rules read the attributes on the app's root:
-   data-layout (list, grid), data-reader (pane, page, sheet), data-theme,
-   data-bp and the look attributes; while a List pane's handle is dragged,
-   data-resizing (rail or list).
-
-   1. Base: the app's root, icons, labels, keys, buttons, fields, tags
-   2. Masthead, Look panel and Instance menu (each panel a sheet under 760px)
-   3. Paste box and paste card
-   4. Filters: rail (List) and bar (Grid)
-   5. Items: list rows and grid cards
-   6. Layouts: List, Grid, and every width; what scrolls
-   7. Where the reader sits: pane, page, sheet
-   8. Reader: bar, column, header, summary, sections, repository, comments
-   9. Post text, inline text and pictures
-   10. Empty states, no results, loading
-   ===================================================================== */
-
-/* 1. Base ------------------------------------------------------------- */
 .app, .app *, .app *::before, .app *::after { box-sizing: border-box; }
 .vh, .rd-back.bare span, .rd-bar.icons .rd-act-l, .app[data-bp~="narrow"] .lg-table thead { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* The app's root never scrolls (overflow: clip): each pane scrolls itself (section 6). */
+
 .app { height: var(--vh); overflow: clip; background: var(--bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); -webkit-font-smoothing: antialiased; accent-color: var(--acc); }
 .app ::selection { background: var(--acc-soft); color: var(--text); }
 .ic { width: var(--ic); height: var(--ic); flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -52,7 +31,7 @@
 .field { display: flex; align-items: center; gap: var(--s2); min-height: var(--field-h); padding: 0 var(--s3); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--surface); color: var(--muted); }
 .field:has(input:user-invalid) { box-shadow: 0 0 0 1px var(--ctl-line); }
 .field:has(input:focus-visible) { border-color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink); }
-.field input { flex: 1; align-self: stretch; min-width: 0; margin: calc(var(--hw) * -1) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-size: var(--t-body); outline: none; }   /* reaches over the field's border, so the input itself is the field's full height (44px on phones) */
+.field input { --field-bleed: calc(var(--hw) * -1); flex: 1; align-self: stretch; min-width: 0; margin: var(--field-bleed) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-size: var(--t-body); outline: none; }
 .field input::placeholder { color: var(--muted); opacity: 1; }
 .search .field input { text-overflow: ellipsis; }
 .app .field input:focus-visible { outline: none; }
@@ -78,7 +57,6 @@ a.btn { text-decoration: none; }
 .tag { display: inline-flex; align-items: flex-start; gap: var(--s1); max-width: 100%; overflow-wrap: anywhere; color: var(--muted); }
 .tag-dot { flex: none; margin-block-start: calc((1lh - var(--mark)) / 2); width: var(--mark); height: var(--mark); background: oklch(var(--tag-l) var(--tag-c) var(--tag-h)); }
 
-/* 2. Masthead, Look panel and Instance menu ------------------------------ */
 .frame { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
 .frame > * { grid-column: 1 / -1; grid-row: 2; }
 .frame > .masthead { grid-row: 1; }
@@ -151,7 +129,7 @@ a.btn { text-decoration: none; }
 .st-sw > .st-in { inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); }
 .st-sel { width: 100%; min-height: var(--ctl-h); padding: 0 var(--s2); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--surface); color: var(--text); font: inherit; }
 .st-sws { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; margin: 0; padding: 0; border: 0; }
-/* data-accent on each swatch works out its own --acc (tokens.css) */
+
 .st-sw { position: relative; display: block; width: var(--ctl-h); height: var(--ctl-h); padding: 0; border: 2px solid transparent; border-radius: var(--r4); background: var(--acc); box-shadow: inset 0 0 0 3px var(--surface); cursor: pointer; }
 .st-sw:has(:checked) { border-color: var(--text); }
 .st-reset { font: inherit; font-weight: 500; }
@@ -190,12 +168,10 @@ a.btn { text-decoration: none; }
   .skel i { outline: 1px solid CanvasText; }
 }
 
-/* 3. Paste box and paste card -------------------------------------------- */
 .paste { position: relative; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .paste-row { display: flex; gap: var(--s2); min-width: 0; }
 .paste-row .field { flex: 1 1 auto; min-width: 0; }
-/* The paste card: icon and title, the item, the link wrapped in full, a note, then the actions
-   stacked at full width. It takes the width of the box it is placed in. */
+
 .ps { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding: var(--s3); border: var(--hw) solid var(--line-2); border-radius: var(--r2); background: var(--surface); font-size: var(--t-meta); line-height: var(--lh-label); }
 .ps p { margin: 0; }
 .ps-head { display: flex; align-items: center; gap: var(--s2); }
@@ -212,7 +188,6 @@ a.btn { text-decoration: none; }
 .app[data-layout="grid"]:not([data-bp~="narrow"]) .paste-card { inset-inline: auto 0; width: min(var(--paste-w), 100%); }
 .app[data-layout="list"][data-bp~="medium"]:not([data-bp~="narrow"]) .paste-card { max-block-size: calc(var(--vh) - var(--mast-h) - var(--target) - var(--s5) - var(--s3)); overflow-y: auto; }
 
-/* 4. Filters ------------------------------------------------------------- */
 .fl { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .fl-panel { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .fl-toggle { align-self: flex-start; }
@@ -256,7 +231,6 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 [data-bp~="narrow"] .fl-sel { flex: 1; }
 [data-bp~="medium"] .fl-rail .fl-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); align-items: start; gap: var(--s3) var(--s5); }
 
-/* 5. Items: one structure; rows and cards place the parts with grid areas ------ */
 .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
 .list-head p { margin: 0; }
 .list-head > p.results { flex: 1 1 var(--sel-w); min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
@@ -286,7 +260,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-title { margin: calc(var(--s1) * var(--k)) 0 0; font-size: var(--t-title); font-weight: inherit; line-height: var(--lh-title); text-wrap: balance; }
 .it-open { all: unset; cursor: pointer; color: var(--text); font-family: var(--f-display); font-weight: var(--dw-soft); letter-spacing: var(--dls); word-spacing: var(--dws); overflow-wrap: anywhere; }
 .it-open::after { content: ''; position: absolute; inset: 0; z-index: var(--z-raise); }
-.it :is(.btn, button, a):not(.it-open) { position: relative; z-index: calc(var(--z-raise) + 1); }   /* every action in a row sits above the row's stretched link */
+.it :is(.btn, button, a):not(.it-open) { position: relative; z-index: var(--z-raise-action); }
 .app .it-open:focus-visible { outline: none; }
 .app mark { padding: 0 1px; border-radius: var(--r1); background: var(--acc-soft); color: var(--text); }
 .it > .tags { grid-area: tags; align-self: start; margin-top: var(--s1); }
@@ -295,7 +269,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-byline > * { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .it-byline > .it-name { word-break: break-all; }
 .it-link-only .it-title { display: block; min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
-.it-link-only .it-open .vh { inset-inline-start: 0; }   /* the hidden text sits at the row's edge, not after the long link, so it adds no sideways scroll */
+.it-link-only .it-open .vh { inset-inline-start: 0; }
 .proc-ic { color: var(--acc-ink); }
 .skel { grid-area: note; position: relative; height: 0; }
 .skel i, .it-ghost i { display: block; height: var(--s2); border-radius: var(--r1); background: var(--surface-2); }
@@ -352,12 +326,6 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it:has(.it-open:focus-visible) { outline: 2px solid var(--acc-ink); outline-offset: calc(var(--s1) / -2); }
 .it:has(.it-open[aria-current="true"]:focus-visible) { outline-offset: calc(var(--s1) * -1); }
 
-/* 6. Layouts ---------------------------------------------------------------
-   What scrolls. The app's root never does. List: the rail, the list pane (.list) and the
-   reader pane each scroll on their own; the search field and the list's head stay above the
-   list pane. Grid, and List under 760px: .lib, the full-width page under the app's root.
-   Keeping an item in view scrolls its own pane only (Library.revealInPane), never with
-   scrollIntoView, which would also move every scrolling ancestor. */
 .lib, .list { min-width: 0; }
 .bg { display: contents; }
 .lib.covered .bg { visibility: hidden; }
@@ -381,9 +349,8 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .rd-bar.icons .rd-act[data-tip] { position: relative; }
 .rd-bar.icons .rd-act[data-tip]::after { left: auto; right: 0; transform: none; }
 .list { min-width: 0; }
-.list-hint { margin: var(--s2) 0 0; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); }   /* List's keys, when the reader bar has no room for them */
+.list-hint { margin: var(--s2) 0 0; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); }
 
-/* List: rail | list | reader. Medium: header over list | reader. Narrow: one column. */
 [data-layout="list"] .lib { position: relative; display: grid; height: 100%; grid-template-columns: var(--rail-w) minmax(var(--list-min), var(--list-w)) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
 [data-layout="list"] .lib-side { grid-column: 1; grid-row: 1 / -1; overflow-y: auto; scrollbar-gutter: stable; padding: var(--s5) var(--frame-pad); border-inline-end: var(--hw) solid var(--line); background: var(--surface-2); }
 [data-layout="list"] :where(.lib) .search { grid-column: 2; grid-row: 1; padding: var(--s4) var(--s4) var(--s2); }
@@ -444,10 +411,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 [data-layout="grid"][data-bp~="narrow"] .bg { gap: var(--s3); padding: var(--s4) var(--frame-pad) var(--s6); }
 [data-layout="grid"][data-bp~="narrow"] .list { gap: var(--s4); }
 
-/* 7. Where the reader sits: pane (List: beside the list), page (over the whole app: Grid as
-   Page, and both layouts under 760px) or sheet (centred over the dimmed grid: Grid as Sheet).
-   ------------------------------------------------------------------------- */
-.reader-slot { min-width: 0; background: var(--reader-bg); overflow-anchor: none; }   /* the app keeps the reading place itself, so the browser's scroll anchoring is off */
+.reader-slot { min-width: 0; background: var(--reader-bg); overflow-anchor: none; }
 .reader-slot { scroll-padding-top: var(--bar-h); scrollbar-gutter: stable; }
 .reader-ph { display: grid; place-items: center; align-content: center; gap: var(--s3); color: var(--muted); text-align: center; }
 [data-reader="pane"] .reader-slot, [data-reader="pane"] .reader-ph { position: relative; grid-column: 3; grid-row: 1 / -1; min-height: 0; overflow-y: auto; }
@@ -457,11 +421,11 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 [data-theme="dark"][data-reader="sheet"] .reader-slot { --reader-bg: var(--surface); }
 .app[data-reader="sheet"] .reader-slot { border: var(--float-edge) solid var(--line-2); }
 .scrim { position: fixed; inset: 0; z-index: var(--z-scrim); padding: 0; border: 0; background: var(--scrim); cursor: default; }
-/* the sheet's Previous and Next sit wholly outside it, in the room --side-gap keeps */
+
 .side-nav { position: fixed; z-index: var(--z-sheet-nav); top: 50%; display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; transform: translateY(-50%); border: var(--float-edge) solid var(--ctl-line); border-radius: var(--r4); background: var(--surface); color: var(--text); cursor: pointer; box-shadow: var(--shadow); }
 .side-nav:disabled { cursor: default; color: var(--muted); border-color: var(--line-2); }
-.side-prev { left: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3)); }
-.side-next { right: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3)); }
+.side-prev { left: var(--side-nav-x); }
+.side-next { right: var(--side-nav-x); }
 ::view-transition-group(.lib-item) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-move); }
 @media (prefers-reduced-motion: reduce) {
   :root { view-transition-name: none; }
@@ -472,13 +436,8 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-fade); }
 
-/* 8. Reader ----------------------------------------------------------------
-   The bar, then one text column capped at the reading measure (68 characters a line at
-   most). Post and comment text never drops below 16px. */
 .reader { --rd-wide: calc(var(--measure-read) + var(--s6) + var(--side-w)); --rd-fit: calc(var(--rd-wide) + var(--reader-pad) * 2); flex: 1 0 auto; display: flex; flex-direction: column; min-height: 100%; background: var(--reader-bg); color: var(--text); }
-/* bar: always one 56px row, measured after each render, once fonts load and when its width
-   changes; it gives up, in order, the key hint, the position text, the button labels, the
-   comments total and Back's word. Under 480px every control is 44px. */
+
 .rd-bar { --progress: 0; position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: calc((var(--bar-h) - var(--hw) - var(--target)) / 2) var(--reader-pad); border-bottom: var(--hw) solid var(--line); background: var(--reader-bg); }
 [data-reader="pane"] .rd-bar { padding-inline: max(var(--reader-pad), calc((100% - var(--reader-bar-w)) / 2)); }
 .rd-progress, .it-progress { position: absolute; left: 0; right: 0; bottom: calc(var(--hw) * -1); height: 2px; background: var(--acc); transform: scaleX(var(--progress)); transform-origin: 0 0; pointer-events: none; }
@@ -491,18 +450,17 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .rd-back { padding-inline-start: var(--s2); }
 .rd-back.bare { width: var(--ctl-h); padding: 0; }
 .rd-cm { font-variant-numeric: tabular-nums; }
-.rd-cm.full .rd-cm-ic { display: none; }   /* "Comments 2 of 14" in words; shorter forms get the icon */
+.rd-cm.full .rd-cm-ic { display: none; }
 .rd-cm:not(.full) { gap: var(--s1); padding: 0 var(--s2); }
 .rd-cm.digits { padding: 0; }
 .rd-cm.digits .rd-cm-ic { display: none; }
 .rd-bar :is(button, a):not(.rd-bar dialog *) { scroll-margin-block-end: var(--vh); }
 .rd-actions { display: flex; align-items: center; gap: var(--s2); min-width: 0; margin-inline-start: auto; }
-.rd-hint { min-width: 0; margin-block: 0; margin-inline: 0 var(--s1); overflow: hidden; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); text-align: end; white-space: nowrap; }   /* whole or not at all: the bar drops it before it would be cut */
+.rd-hint { min-width: 0; margin-block: 0; margin-inline: 0 var(--s1); overflow: hidden; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); text-align: end; white-space: nowrap; }
 .rd-bar.icons .rd-act { width: var(--ctl-h); padding: 0; }
 [data-bp~="phone"] .rd-bar { gap: var(--s1); }
 .rd-bar.tight .rd-actions { gap: var(--s1); }
 
-/* the reading column */
 .rd-col { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--s5); width: 100%; max-width: calc(var(--measure-read) + var(--reader-pad) * 2); margin: 0 auto; padding: var(--s5) var(--reader-pad) var(--s6); font-family: var(--f-read); font-size: var(--t-read); }
 .rd-main, .rd-side { display: contents; }
 .rd-col[data-side="beside"] { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); max-width: calc(var(--rd-wide) + var(--reader-pad) * 2); align-items: start; column-gap: var(--s6); }
@@ -524,8 +482,6 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .rd-h { color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw); letter-spacing: var(--dls); word-spacing: var(--dws); line-height: var(--lh-title); text-wrap: balance; }
 .rd-h:focus:not(:focus-visible) { outline: none; }
 
-/* the summary: topic, tags, the 2-line summary and the key points. A box on the page; flat
-   inside the sheet, which is a box already. */
 .rd-agent { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); border: var(--hw) solid var(--line); border-radius: var(--r3); background: var(--surface); scroll-margin-top: var(--s4); }
 .reader .rd-agent { padding: var(--s4) var(--s5); }
 [data-reader="sheet"] .rd-agent { padding: 0 0 var(--s5); border: 0; border-bottom: var(--hw) solid var(--line); border-radius: 0; background: none; }
@@ -615,7 +571,6 @@ button.hl-quote:active { background: var(--press); }
 [data-theme="dark"] .rd-media { border-color: transparent; }
 .x-quote { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); border: var(--hw) solid var(--line-2); border-radius: var(--r3); background: var(--surface); }
 
-/* the GitHub repository block */
 .repo { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); border: var(--hw) solid var(--line); border-radius: var(--r3); background: var(--surface); }
 .repo-name { font-family: var(--f-mono); overflow-wrap: anywhere; }
 .repo-name span { color: var(--muted); }
@@ -635,11 +590,11 @@ button.hl-quote:active { background: var(--press); }
 .cm-author { min-width: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .op { padding: 0 var(--s2); border-radius: var(--r1); background: var(--acc-soft); color: var(--text); font-size: var(--t-label); font-weight: 700; }
 .cm-fold.folded { max-height: calc(var(--t-read) * var(--lh-read) * var(--fold-show)); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent); mask-image: linear-gradient(to bottom, #000 65%, transparent); }
-.cm-more { min-width: 0; margin-top: var(--s1); padding: 0; color: var(--acc-ink); text-decoration: underline; text-underline-offset: 2px; }   /* lined up with the text above */
+.cm-more { min-width: 0; margin-top: var(--s1); padding: 0; color: var(--acc-ink); text-decoration: underline; text-underline-offset: 2px; }
 .cm-more-top { margin: 0 0 var(--s1); }
 .cm-stub { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); min-width: 0; padding: var(--cm-stub-pad); color: var(--muted); font-family: var(--f-ui); font-size: var(--t-meta); }
 .cm-ctx { flex: none; padding: 0 var(--s2); border: var(--hw) dashed var(--ctl-line); border-radius: var(--r1); font-family: var(--f-mono); font-size: var(--t-label); cursor: help; }
-.cm-stub .cm-author { flex: none; color: var(--muted); white-space: nowrap; }   /* a name never breaks: u/James-w07 stays whole */
+.cm-stub .cm-author { flex: none; color: var(--muted); white-space: nowrap; }
 .cm-prev { flex: 1 1 0; min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
 [data-bp~="phone"] .cm.deep > .cm-row > .cm-card, [data-bp~="phone"] .cm.deep > .cm-row > .cm-stub { box-shadow: inset 1px 0 0 var(--line-2); }
 @media (forced-colors: active) { [data-bp~="phone"] .cm.deep > .cm-row > .cm-card, [data-bp~="phone"] .cm.deep > .cm-row > .cm-stub { border-inline-start: 3px solid CanvasText; } }
@@ -666,12 +621,10 @@ button.hl-quote:active { background: var(--press); }
 .md :is(.code, .tblw) { direction: ltr; }
 .md :dir(rtl) :is(.il-code, [data-address]) { direction: ltr; unicode-bidi: isolate; }
 .md blockquote { padding: 0; padding-inline-start: var(--s4); border-inline-start: var(--hw) solid var(--line-2); font-style: normal; }
-/* boxes that scroll sideways (code blocks and wide tables): a fade on the right edge while
-   more is hidden (data-more="1" on the wrapper), and a focus ring, so the arrow keys scroll them */
+
 .md .sxw { position: relative; }
 .md .sxw[data-more="1"]::after { content: ''; position: absolute; top: var(--hw); right: var(--hw); bottom: var(--hw); width: calc(var(--s6) + var(--s4)); border-radius: 0 var(--r2) var(--r2) 0; background: linear-gradient(to right, transparent, var(--fade-to)); pointer-events: none; }
-/* code blocks: one size, scroll sideways, and fold to --code-show lines behind "Show all N
-   lines" when longer than 20 lines */
+
 .md .code .sxw { --fade-to: var(--surface-2); margin: 0; }
 .md pre { margin: 0; padding: var(--code-pad-y) var(--code-pad-x); overflow-x: auto; border: var(--hw) solid var(--line); border-radius: var(--r2); background: var(--surface-2); font-family: var(--f-mono); font-size: var(--t-code); line-height: var(--lh-code); }
 .md pre code { white-space: pre; overflow-wrap: normal; }
@@ -679,7 +632,7 @@ button.hl-quote:active { background: var(--press); }
 .md .code.folded .sxw:has(.sx:focus-visible) { outline: 2px solid var(--acc-ink); outline-offset: 2px; border-radius: var(--r2); }
 .app .md .code.folded .sx:focus-visible { outline: none; }
 .md .code-more { min-height: var(--ctl-h); margin-top: var(--s1); padding: 0; border: 0; border-radius: var(--r2); background: transparent; color: var(--acc-ink); cursor: pointer; font-family: var(--f-ui); font-size: var(--t-meta); text-decoration: underline; text-underline-offset: 2px; }
-/* tables: cells wrap between words only; a table whose words can't fit scrolls sideways */
+
 .md .tblw { --fade-to: var(--reader-bg); }
 .md .tbl { overflow-x: auto; }
 .md table { min-width: min-content; border-collapse: collapse; font-family: var(--f-ui); font-size: inherit; }
@@ -691,13 +644,12 @@ button.hl-quote:active { background: var(--press); }
 @media (forced-colors: active) {
   .md mark[data-highlights] { background: Mark; color: MarkText; forced-color-adjust: none; text-decoration-color: MarkText; }
 }
-/* inline: plain, bold, italic, link and code spans */
+
 .il-a { color: var(--acc-ink); text-underline-offset: 2px; overflow-wrap: anywhere; padding-block: var(--link-pad); }
 .il-code { padding: 0 var(--s1); border-radius: var(--r1); background: var(--surface-2); font-family: var(--f-mono); font-size: inherit; }
 .pic { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
 [data-theme="dark"] .pic { filter: brightness(0.9); border: var(--hw) solid var(--line-2); }
 
-/* 10. Empty states, no results, loading ------------------------------------- */
 .empty, .noresults { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); color: var(--muted); }
 .empty { padding: var(--s5) 0; font-size: var(--t-body); }
 .noresults { padding: var(--s5) var(--s4); }
