@@ -110,7 +110,6 @@ interface Watching {
   readonly exited: Promise<void>;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- ChildProcess is a Node class with mutable members.
 function watched(child: ChildProcess): Watching {
   const end = new Ending();
   const exited = new Promise<void>((resolve) => {
