@@ -53,8 +53,8 @@ or Japanese text and no query without a word, because which spellings are one
 word, and what a query without a word returns, are not decided. Kept
 comments, Highlights and a GitHub repository's text are covered parts that
 the histories do not write. The case law's histories also hold each i letter
-with a dot above, and none of the small letters U+1C80 to U+1C88 and ŉ, whose
-upper case is another ordinary letter's upper case.
+with a dot above, and none of the nine small Cyrillic letters U+1C80 to U+1C88,
+whose capitals fold to other letters, nor U+0149 (ŉ), which uppercases to ʼN.
 */
 import { AssertionError } from "node:assert";
 
@@ -886,7 +886,7 @@ oracleProperty<History, number, Plan>({
     statement:
       "For every library and every query that holds a word, the query typed in capitals and the query typed in small letters return the same Items as the query as typed.",
     authority: `${DECISION}: search ignores case, and i, I, ı and İ are one letter.`,
-    limits: `The variants are the runtime's toUpperCase and toLowerCase. No accented letter and no ß. ${NARROWING}: none of U+1C80 to U+1C88 and ŉ, because their upper case is another ordinary letter's upper case.`,
+    limits: `The variants are the runtime's toUpperCase and toLowerCase. No accented letter and no ß. ${NARROWING}: none of the nine small Cyrillic letters U+1C80 to U+1C88, whose capitals fold to other letters, nor U+0149 (ŉ), which uppercases to ʼN.`,
   },
   histories: {
     ...HISTORIES,
