@@ -1,61 +1,4 @@
-/* oxlint-disable threadsift/no-comments, eslint/max-lines, typescript/prefer-readonly-parameter-types -- An oracle states each law as prose above its code, in one file that holds its model, driver and check, and its parameters are the test Instance and the framework's Observation. */
-/*
-This oracle owns what a search of the library returns: the Items that
-GET /api/items?q= answers, checked after Pastes and after later changes. Its
-exact-answer, case and one-character laws own searchTerms and searchText (the
-fold of search-terms.ts) and matching, fetchedPartWrites, digestPartWrites
-and notePartWrites (search.ts) with the functions they call. Its status law
-owns searchTerms and matching.
-
-    GET /api/items?q=quok          // → every Item with a word starting "quok" in a covered part, and no other Item
-    GET /api/items?q=backup sqlite // → only Items that hold both words, in any covered parts
-    GET /api/items?q=QUOKKA        // → the same Items as q=quokka
-    GET /api/items?q=q             // → only Items with the whole word "q"
-    GET /api/items?q=<200 code points> // → 200, and 400 from 201 code points on
-
-A title reads "cooperate" on screen and holds a soft hyphen after "co". Does
-q=cooperate find it? The reader typed the word they saw, so it must. The same
-question has the same answer for "KIZ" typed for "kız", and for a Georgian
-headline in capitals typed exactly as it is stored.
-
-Three parts make the answer. A word is a run of letters and digits with the
-marks attached to them, by the Unicode tables of the runtime, read after
-every invisible character (Default_Ignorable_Code_Point) is dropped. The
-fold makes two words the same when they differ only in case, and reads i, I,
-ı and İ as one letter, also when a dot above (U+0307) follows I, i or ı: lower-casing and decomposing
-İ write the dot after i or I, and upper-casing ı with the dot writes I with
-the dot. The covered parts are the page title, the post text,
-the Digest's title, the Summary, the Tags and the Note of an Item as they
-stand at the moment of the search.
-
-Exact answer: for every library reached by Pastes, refreshes, Notes and
-deletes, and for every query that holds a word, search returns exactly the
-Items in which every typed word, folded, starts a folded word of a covered
-part (route-input.ts, the q parameter: "Matches Items that hold every word it
-contains, as the start of a word (a word of one letter matches only a whole
-word)"). A caller sees a break as a missing Item,
-or as an Item that does not hold the word.
-
-Case: for every query, typing it in capitals or in small letters returns the
-same Items. One-character words: a typed word of one code point matches only
-an Item that holds that whole word (database-and-search.md, Search). No
-error: every q of at most 200 code points answers 200 and a longer one 400.
-
-The model splits each covered part and each query into words with one
-regular expression and compares folded words; it never reads production. The
-driver runs a real Instance on its own SQLite database, sends every page and
-Digest itself, so nothing is fetched and no Provider is called, and records
-the slots of the Items each search returns, once after the Pastes and once
-after the changes.
-
-Limits: the histories hold no accented letter, no ß, no ligature, no Chinese
-or Japanese text and no query without a word, because which spellings are one
-word, and what a query without a word returns, are not decided. Kept
-comments, Highlights and a GitHub repository's text are covered parts that
-the histories do not write. The case law's histories also hold each i letter
-with a dot above, and none of the nine small Cyrillic letters U+1C80 to U+1C88,
-whose capitals fold to other letters, nor U+0149 (ŉ), which uppercases to ʼN.
-*/
+/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types -- One file holds the model, the driver and the laws of the oracle, and its parameters are the test Instance and the framework's Observation. */
 import { AssertionError } from "node:assert";
 
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
@@ -64,6 +7,7 @@ import { array, constantFrom, nat, record, string } from "fast-check";
 import type { Arbitrary } from "fast-check";
 import { z } from "zod";
 
+import { MIN_ARTICLE_WORDS } from "../src/core/contract/limits.ts";
 import { Instance } from "../test/instance.ts";
 import { inOrder, until } from "../test/library-fixtures.ts";
 import {
@@ -83,24 +27,21 @@ const THAI_MARK = "ั";
 const MTAVRULI_AN = "Ა";
 const MKHEDRULI_AN = "ა";
 
-const ALPHABET = [
-  "a",
-  "b",
-  "A",
-  "B",
-  "i",
-  "I",
-  "ı",
-  "İ",
-  "1",
-  SOFT_HYPHEN,
-  ZERO_WIDTH_SPACE,
-  MKHEDRULI_AN,
-  MTAVRULI_AN,
-  "ส",
-  "ว",
-  THAI_MARK,
-] as const;
+const PLAIN_LETTERS = ["a", "b", "A", "B"];
+const I_LETTERS = ["i", "I", "ı", "İ"];
+const DIGITS = ["1"];
+const INVISIBLES = [SOFT_HYPHEN, ZERO_WIDTH_SPACE];
+const GEORGIAN_PAIR = [MKHEDRULI_AN, MTAVRULI_AN];
+const THAI_WITH_MARK = ["ส", "ว", THAI_MARK];
+
+const ALPHABET: ReadonlyArray<string> = [
+  ...PLAIN_LETTERS,
+  ...I_LETTERS,
+  ...DIGITS,
+  ...INVISIBLES,
+  ...GEORGIAN_PAIR,
+  ...THAI_WITH_MARK,
+];
 
 type Chars = ReadonlyArray<string>;
 type Words = ReadonlyArray<Chars>;
@@ -150,15 +91,8 @@ interface Plan {
   readonly queries: ReadonlyArray<string>;
 }
 
-/*
-The grammar. A word is an array of characters from a small alphabet, so two
-Items often share a start of a word and a query often matches some Items and
-not others. The alphabet holds one member of each class a law names: plain
-letters in both cases, the four i letters, a digit, two invisible characters,
-a Georgian letter in both cases, and two Thai letters with a vowel mark.
-*/
 const DOT_ABOVE = "\u0307";
-const DOTTED_I = ["i", "I", "ı", "İ"].map((letter) => `${letter}${DOT_ABOVE}`);
+const DOTTED_I = I_LETTERS.map((letter) => `${letter}${DOT_ABOVE}`);
 
 const historyOver = (letters: ReadonlyArray<string>): Arbitrary<History> => {
   const word = array(constantFrom(...letters.filter((letter) => !excludedFromCaseLaw(letter))), {
@@ -194,28 +128,22 @@ const historyOver = (letters: ReadonlyArray<string>): Arbitrary<History> => {
 const history = historyOver(ALPHABET);
 const dottedHistory = historyOver([...ALPHABET, ...DOTTED_I]);
 
-/*
-A generated word may begin with a mark or an invisible character, which no
-word of a real text does, so resolve puts a letter before it. A change that
-names a deleted Item is dropped, because no caller can change an Item that is
-gone.
-*/
-const STARTS_WORD = /^[\p{L}\p{N}]/u;
+const STARTS_WITH_LETTER = /^[\p{L}\p{N}]/u;
 
-const spell = (chars: Chars): string => {
-  const spelled = chars.join("");
+const withLeadingLetter = (chars: Chars): string => {
+  const joined = chars.join("");
 
-  return STARTS_WORD.test(spelled) ? spelled : `a${spelled}`;
+  return STARTS_WITH_LETTER.test(joined) ? joined : `a${joined}`;
 };
 
-const line = (part: Words): string => part.map((chars) => spell(chars)).join(" ");
+const line = (part: Words): string => part.map((chars) => withLeadingLetter(chars)).join(" ");
 
 const versionOf = (item: Readonly<RawItem>): Version => ({
   title: line(item.title),
   text: line(item.text),
   digestTitle: line(item.digestTitle),
   summary: line(item.summary),
-  tags: item.tags.map((chars) => spell(chars)),
+  tags: item.tags.map((chars) => withLeadingLetter(chars)),
 });
 
 const refreshed = (part: Words): Version => ({
@@ -226,6 +154,37 @@ const refreshed = (part: Words): Version => ({
   tags: [],
 });
 
+interface LiveChange {
+  readonly change: RawChange;
+  readonly at: number;
+  readonly slot: number;
+}
+
+function changesOfLiveItems(raw: Readonly<History>): ReadonlyArray<LiveChange> {
+  const deleted = new Set<number>();
+  const live: Array<LiveChange> = [];
+
+  raw.changes.forEach((change, at) => {
+    const slot = change.item % raw.items.length;
+
+    if (deleted.has(slot)) return;
+
+    if (change.kind === "delete") deleted.add(slot);
+
+    live.push({ change, at, slot });
+  });
+
+  return live;
+}
+
+function stepOf(raw: Readonly<History>, { change, at, slot }: Readonly<LiveChange>): Step {
+  if (change.kind === "delete") return { kind: "delete", slot };
+
+  if (change.kind === "note") return { kind: "note", slot, body: line(change.words) };
+
+  return { kind: "paste", slot, version: refreshed(change.words), mark: raw.items.length + at };
+}
+
 function resolve(raw: Readonly<History>): Plan {
   const saved: Array<Step> = [];
 
@@ -235,42 +194,16 @@ function resolve(raw: Readonly<History>): Plan {
     if (item.note.length > 0) saved.push({ kind: "note", slot, body: line(item.note) });
   });
 
-  const gone = new Set<number>();
-  const changed: Array<Step> = [];
-
-  raw.changes.forEach((change, at) => {
-    const slot = change.item % raw.items.length;
-
-    if (gone.has(slot)) return;
-
-    if (change.kind === "delete") {
-      gone.add(slot);
-      changed.push({ kind: "delete", slot });
-    } else if (change.kind === "note") {
-      changed.push({ kind: "note", slot, body: line(change.words) });
-    } else {
-      changed.push({
-        kind: "paste",
-        slot,
-        version: refreshed(change.words),
-        mark: raw.items.length + at,
-      });
-    }
-  });
-
-  return { saved, changed, queries: raw.queries.map((query) => line(query)) };
+  return {
+    saved,
+    changed: changesOfLiveItems(raw).map((live) => stepOf(raw, live)),
+    queries: raw.queries.map((query) => line(query)),
+  };
 }
 
-/*
-The model. It reads the plan only. The words of a text are what one regular
-expression finds after the invisible characters are dropped, and the fold is
-a lower case with the four i letters read as one. A match compares what the
-tokenizer keeps, which is the folded word without a dot above, while a typed
-word of one code point is decided before the tokenizer, on the folded word.
-*/
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
-const ONE_I = new Set(["i", "I", "ı", "İ"]);
+const ONE_I = new Set(I_LETTERS);
 const PLAIN_I = new Set(["i", "I", "ı"]);
 
 function fold(text: string): string {
@@ -322,12 +255,18 @@ const covered = ({ version, note }: Readonly<Shelf>): ReadonlyArray<string> =>
     note,
   ].flatMap((part) => wordsOf(part));
 
-const tokenOf = (word: string): string => word.replaceAll(DOT_ABOVE, "");
+const tokenizerForm = (word: string): string => word.replaceAll(DOT_ABOVE, "");
+
+const isOneCodePoint = (word: string): boolean => Array.from(word).length === 1;
+
+const holdsWholeWord = (stored: ReadonlyArray<string>, typed: string): boolean =>
+  stored.some((storedWord) => tokenizerForm(storedWord) === tokenizerForm(typed));
+
+const holdsWordStart = (stored: ReadonlyArray<string>, typed: string): boolean =>
+  stored.some((storedWord) => tokenizerForm(storedWord).startsWith(tokenizerForm(typed)));
 
 const holds = (stored: ReadonlyArray<string>, typed: string): boolean =>
-  Array.from(typed).length === 1
-    ? stored.some((storedWord) => tokenOf(storedWord) === tokenOf(typed))
-    : stored.some((storedWord) => tokenOf(storedWord).startsWith(tokenOf(typed)));
+  isOneCodePoint(typed) ? holdsWholeWord(stored, typed) : holdsWordStart(stored, typed);
 
 function answer(shelves: ReadonlyMap<number, Shelf>, query: string): ReadonlyArray<number> {
   const typed = wordsOf(query);
@@ -349,21 +288,15 @@ const expectedOf = (plan: Readonly<Plan>, queries: ReadonlyArray<string>): Expec
   changed: queries.map((query) => answer(library([...plan.saved, ...plan.changed]), query)),
 });
 
-/*
-The driver. One history is one Instance with its own database. Each Paste
-sends its page and its Digest, and the driver waits until the Reader shows
-that Digest before it goes on, because the index follows the Digest job. A
-Paste that cannot settle (its job threw and waits to retry, its fetch or
-Digest failed, or the settle deadline ran out) and a Note that is not saved
-do not stop the history. The driver still records every search, so a missing
-word is a violation that a law judges, and then throws the first failure, so
-a history whose setup failed never passes. The filler gives
-every page the 100 words an article needs, in letters the alphabet does not
-hold, so no query matches it. The address, the Topic and the Key points are not
-covered parts, and they hold letters of the alphabet, so a search that read
-them would return an Item the model does not.
-*/
-const FILLER = Array.from({ length: 110 }, (_, at) => (at % 2 === 0 ? "zqz" : "qzq")).join(" ");
+const WORDS_BEYOND_THE_MINIMUM = 10;
+
+const NON_MATCHING_ARTICLE_FILLER = Array.from(
+  { length: MIN_ARTICLE_WORDS + WORDS_BEYOND_THE_MINIMUM },
+  (_, at) => (at % 2 === 0 ? "zqz" : "qzq"),
+).join(" ");
+
+const UNSEARCHED_TOPIC = "a b i";
+const UNSEARCHED_KEY_POINT = "a b i 1";
 
 const SavedSchema = z.object({ item: z.object({ id: z.number() }) });
 const ListSchema = z.object({ items: z.array(z.object({ id: z.number() })) });
@@ -441,13 +374,16 @@ async function pasted(
   const summary = summaryOf(step.version, step.mark);
   const { item } = await instance.read("POST", "/api/items", SavedSchema, {
     url: `https://example.com/a/${String(step.slot)}`,
-    page: { markdown: `${FILLER}\n\n${step.version.text}`, title: `zqz ${step.version.title}` },
+    page: {
+      markdown: `${NON_MATCHING_ARTICLE_FILLER}\n\n${step.version.text}`,
+      title: `zqz ${step.version.title}`,
+    },
     digest: {
       title: `zqz ${step.version.digestTitle}`,
-      topic: "a b i",
+      topic: UNSEARCHED_TOPIC,
       tags: [...step.version.tags],
       summary,
-      keyPoints: ["a b i 1"],
+      keyPoints: [UNSEARCHED_KEY_POINT],
     },
   });
 
@@ -580,10 +516,6 @@ function compared(
   return pass;
 }
 
-/*
-The states a law needs. Each is read from the plan and the model's answer: a
-query that some Item answers through a stored word of the named class.
-*/
 const rawWords = (shelf: Readonly<Shelf>): ReadonlyArray<string> =>
   [
     shelf.version.title,
@@ -820,12 +752,6 @@ oracleProperty<History, Expected, Plan>({
   ],
 });
 
-/*
-The case law is a relation between three searches, so it needs no model of
-the answer: the query as typed, in capitals and in small letters must return
-the same Items. The runtime's own upper and lower case make the variants,
-which is what a keyboard with Caps Lock sends.
-*/
 const cased: Ask = async (instance, slots, query) => {
   const variants = caseVariants(query);
 
@@ -924,11 +850,6 @@ oracleProperty<History, number, Plan>({
   ],
 });
 
-/*
-A typed word of one code point is not a start of a word: it must be the whole
-word. The queries of this law are the first letters of the generated query
-words, so each holds only words of one code point.
-*/
 const firstLetters = (plan: Readonly<Plan>): ReadonlyArray<string> =>
   plan.queries.map((query) =>
     query
@@ -992,10 +913,6 @@ oracleProperty<History, Expected, Plan>({
   ],
 });
 
-/*
-No query text makes the list fail. The text is any string without a lone
-surrogate, because a URL cannot carry one, up to ten code points past the limit.
-*/
 const statusOf: Ask = async (instance, _slots, query) =>
   (await instance.send("GET", `/api/items?q=${encodeURIComponent(query)}`)).status;
 
