@@ -13,6 +13,7 @@ import {
 } from "./text.ts";
 import type { NoteKey, NoticeKey } from "./text.ts";
 import { waitText } from "./wait-text.ts";
+import { X_API_KEPT_NOTICES } from "./x-api-text.ts";
 import { X_COPY_RESULT } from "./x-text.ts";
 
 export type Shown = Readonly<{ seq: number; url: string }> &
@@ -123,10 +124,19 @@ function savedLook(note: string | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
+function reasonOf(item: Readonly<Item>, key: NoticeKey | null) {
+  if (item.status === "failed") return failureTitleOf(item);
+
+  if (key === null) return null;
+
+  return isXStoppedReadNote(item.xNote) && item.fetch === "unreadable"
+    ? X_API_KEPT_NOTICES[item.xNote]
+    : NOTICES[key];
+}
+
 function readResult(item: Readonly<Item>) {
   const key = noteOf(item);
-  const reason =
-    item.status === "failed" ? failureTitleOf(item) : key === null ? null : NOTICES[key];
+  const reason = reasonOf(item, key);
   const saved =
     item.xNote === null ||
     key === null ||

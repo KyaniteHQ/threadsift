@@ -99,10 +99,15 @@ function plainReply({
   return { id, parentId, author, text, postedAt, likes, images, displayName, profileImageUrl };
 }
 
+interface Held {
+  readonly all: number;
+  readonly others: number;
+}
+
 function keptIds(
   thread: Readonly<XReadThread>,
   parts: ReadonlyArray<string>,
-  held: number,
+  held: Readonly<Held>,
   keptComments: ReadonlyArray<string>,
 ): Set<string> {
   const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
@@ -128,20 +133,24 @@ function keptIds(
   const storedIn = (kept: Readonly<ReadonlySet<string>>) =>
     possible.filter((reply) => kept.has(reply.id) && (partIds.has(reply.id) || hasText(reply)))
       .length;
+  const fromOthersIn = (kept: Readonly<ReadonlySet<string>>) =>
+    ranked.filter(({ id }) => kept.has(id)).length;
+  const holdsHeld = (kept: Readonly<ReadonlySet<string>>) =>
+    storedIn(kept) >= held.all && fromOthersIn(kept) >= held.others;
 
   let count = Math.min(
     ranked.length,
     clamped(likesShareCount(ranked), X_REPLIES_MIN, X_REPLIES_KEPT_MAX),
   );
 
-  while (count < ranked.length && storedIn(keptFor(count)) < held) count += 1;
+  while (count < ranked.length && !holdsHeld(keptFor(count))) count += 1;
 
   return keptFor(count);
 }
 
 function rankedThread(
   thread: Readonly<XReadThread>,
-  held: number,
+  held: Readonly<Held>,
   keptComments: ReadonlyArray<string>,
 ): XThreadValue {
   const parts = authorPartsOf(thread).map(({ id }) => id);
@@ -164,7 +173,7 @@ function rankedThread(
   };
 }
 
-export async function readFetchedThread(
+export async function readApiThread(
   db: Database,
   itemId: number,
   statusId: string,
@@ -175,5 +184,22 @@ export async function readFetchedThread(
 
   if (parsed.kind === "refused") return parsed;
 
-  return storedXThread(rankedThread(thread, await storedReplyCount(db, itemId), keptComments));
+  const [all, others] = await Promise.all([
+    storedReplyCount(db, itemId),
+    storedReplyCount(db, itemId, thread.post.author),
+  ]);
+
+  return { kind: "thread", thread: rankedThread(thread, { all, others }, keptComments) };
+}
+
+export async function readFetchedThread(
+  db: Database,
+  itemId: number,
+  statusId: string,
+  thread: Readonly<XReadThread>,
+  keptComments: ReadonlyArray<string>,
+): Promise<ReturnType<typeof storedXThread>> {
+  const selected = await readApiThread(db, itemId, statusId, thread, keptComments);
+
+  return selected.kind === "refused" ? selected : storedXThread(selected.thread);
 }

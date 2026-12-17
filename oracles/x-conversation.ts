@@ -9,6 +9,7 @@ const ID_STEP = 10n;
 const POSTED_AT = Date.parse("2025-01-01T10:00:00.900Z");
 const SECOND_MS = 1000;
 const REPLY_LINK_REPLIES = 3;
+const BULK_BYTES = 24_000;
 
 export const LOOKUP_WORST_MICROS = 4 * X_API_POST_MICROS + 4 * X_API_USER_MICROS;
 
@@ -20,6 +21,7 @@ export interface Spec {
   readonly lateThread: boolean;
   readonly hidden: number;
   readonly link: "first" | "reply";
+  readonly bulk: boolean;
 }
 
 type Role = "root" | "other" | "part" | "answer";
@@ -35,16 +37,27 @@ export interface Post {
 }
 
 export interface World {
+  readonly bulk: boolean;
   readonly rootId: string;
   readonly linkId: string;
   readonly declared: number;
   readonly posts: ReadonlyArray<Post>;
 }
 
+export function pickedOf(spec: Readonly<Spec>): string | null {
+  return worldOf(spec).posts.find(({ role }) => role === "answer")?.id ?? null;
+}
+
 export const declaredOf = (spec: Readonly<Spec>): number =>
   spec.others.length + (spec.parts > 0 ? 1 : 0) + spec.hidden;
 
 const idAt = (position: number): string => String(FIRST_ID + BigInt(position) * ID_STEP);
+
+function linkOf(link: Spec["link"], posts: ReadonlyArray<Post>): string {
+  const firstOther = posts.find(({ role }) => role === "other");
+
+  return link === "reply" && firstOther !== undefined ? firstOther.id : (posts[0]?.id ?? "");
+}
 
 export function worldOf(spec: Readonly<Spec>): World {
   const rootId = idAt(0);
@@ -87,11 +100,10 @@ export function worldOf(spec: Readonly<Spec>): World {
 
   if (spec.lateThread) addThread();
 
-  const firstOther = posts.find(({ role }) => role === "other");
-
   return {
+    bulk: spec.bulk,
     rootId,
-    linkId: spec.link === "reply" && firstOther !== undefined ? firstOther.id : rootId,
+    linkId: linkOf(spec.link, posts),
     declared: declaredOf(spec),
     posts,
   };
@@ -103,16 +115,23 @@ function repliesOf(post: Post, world: World): number {
   return post.role === "root" ? world.declared : REPLY_LINK_REPLIES;
 }
 
+function bulkText(text: string): string {
+  return text + " " + "w".repeat(BULK_BYTES - text.length - 1);
+}
+
 export function jsonOf(post: Post, world: World, fields: ReadonlyArray<string>) {
   const asked = <Value>(field: string, value: Value): Value | undefined =>
     fields.includes(field) ? value : undefined;
+  const text =
+    post.role === "root"
+      ? ROOT_TEXT
+      : post.role + " " + post.id + " with words that a reader keeps";
+  const bulky = world.bulk && (post.role === "other" || post.role === "answer");
 
   return {
     id: post.id,
-    text:
-      post.role === "root"
-        ? ROOT_TEXT
-        : post.role + " " + post.id + " with words that a reader keeps",
+    text,
+    note_tweet: bulky ? asked("note_tweet", { text: bulkText(text) }) : undefined,
     edit_history_tweet_ids: [post.id],
     author_id: asked("author_id", post.userId),
     conversation_id: asked("conversation_id", world.rootId),

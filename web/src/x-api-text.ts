@@ -4,6 +4,7 @@ import type {
   XApiVerifyRefusal,
   XApiSettingsView,
 } from "../../src/core/contract/x-api-contract.ts";
+import type { XStoppedReadNote } from "../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
 
 export const X_API_TEXT = {
@@ -109,6 +110,19 @@ export const X_API_NOTICES = {
   "api-replies-unanswered":
     "The X post was saved. The paid X API gave no readable answer before all replies or quoted posts could be read.",
 } as const;
+
+export const X_API_KEPT_NOTICES = {
+  "api-replies-over-limit":
+    "The paid X API limit left no room to read this X post again, so Threadsift kept the earlier copy. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
+  "api-replies-rate-limited":
+    "X limited requests while this X post was read again, so Threadsift kept the earlier copy.",
+  "api-replies-out-of-credits":
+    "Your X account ran out of credits or hit its spending limit while this X post was read again, so Threadsift kept the earlier copy. Add credits or raise the limit on X.",
+  "api-replies-refused":
+    "The paid X API refused a request while this X post was read again, so Threadsift kept the earlier copy. Check the saved token under X posts in Settings and your X developer account.",
+  "api-replies-unanswered":
+    "The paid X API gave no readable answer while this X post was read again, so Threadsift kept the earlier copy.",
+} as const satisfies Readonly<Record<XStoppedReadNote, string>>;
 
 export const USD = new Intl.NumberFormat("en-US", {
   style: "currency",

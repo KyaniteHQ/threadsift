@@ -2,13 +2,8 @@ import { X_VERIFY_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { ClaimedJob, JobPorts, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { settledThread } from "../../item/core/fetch-content.ts";
-import {
-  fewerThanStored,
-  holdsAtLeastStored,
-  ownerOfItem,
-  repliesOf,
-} from "../../thread/core/thread-store.ts";
 import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
+import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
 import { verificationOf } from "./x-verify-read.ts";
 import type { Verification } from "./x-verify-read.ts";
 import { progressOf } from "./x-verify-state.ts";
@@ -77,7 +72,7 @@ async function published(
     return withdrawn(ports, job, row.revision, NOTE_OF_REFUSAL["answer-refused"]);
   }
 
-  if (await fewerThanStored(ports.db, ownerOfItem(job.itemId), thread)) {
+  if (await fewerXRepliesThanStored(ports.db, job.itemId, thread)) {
     report("x-fetch-refused", { category: "fewer-replies" });
 
     return withdrawn(ports, job, row.revision, NOTE_OF_REFUSAL["fewer-replies"]);
@@ -97,7 +92,7 @@ async function published(
     ports.db,
     { itemId: job.itemId, revision: row.revision },
     outcome,
-    holdsAtLeastStored(job.itemId, repliesOf(thread)),
+    holdsAtLeastStoredXReplies(job.itemId, thread),
     () => rebuilt(ports, job),
   );
 }

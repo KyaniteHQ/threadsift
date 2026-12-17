@@ -182,21 +182,50 @@ export function repliesOf({
   return nodes.filter(({ kind }) => kind === "comment").length + followUps;
 }
 
-function storedReplies(itemId: number | Readonly<SQLWrapper>) {
-  const generation = sql`max(coalesce((select max(newest.generation) from ${threadComments} as newest where newest.item_id = ${itemId} and newest.kind = 'comment'), -1), coalesce((select max(joined.generation) from ${threads} as joined where joined.item_id = ${itemId} and joined.follow_ups > 0), -1))`;
+function sameAuthor(author: string | null, handle: string): boolean {
+  return author?.toLowerCase() === handle.toLowerCase();
+}
 
-  return sql<number>`((select count(*) from ${threadComments} as kept where kept.item_id = ${itemId} and kept.kind = 'comment' and kept.generation = ${generation}) + coalesce((select stored.follow_ups from ${threads} as stored where stored.item_id = ${itemId} and stored.generation = ${generation}), 0))`;
+export function repliesFromOthers({
+  nodes,
+  author,
+}: Readonly<Pick<StoredThread, "nodes" | "author">>): number {
+  return nodes.filter(
+    (node) => node.kind === "comment" && (author === null || !sameAuthor(node.author, author)),
+  ).length;
+}
+
+function storedReplies(itemId: number | Readonly<SQLWrapper>, otherThan: string | null = null) {
+  const generation = sql`max(coalesce((select max(newest.generation) from ${threadComments} as newest where newest.item_id = ${itemId} and newest.kind = 'comment'), -1), coalesce((select max(joined.generation) from ${threads} as joined where joined.item_id = ${itemId} and joined.follow_ups > 0), -1))`;
+  const byOthers =
+    otherThan === null ? sql`` : sql` and lower(kept.author) is not ${otherThan.toLowerCase()}`;
+  const followUps =
+    otherThan === null
+      ? sql`coalesce((select stored.follow_ups from ${threads} as stored where stored.item_id = ${itemId} and stored.generation = ${generation}), 0)`
+      : sql`0`;
+
+  return sql<number>`((select count(*) from ${threadComments} as kept where kept.item_id = ${itemId} and kept.kind = 'comment' and kept.generation = ${generation}${byOthers}) + ${followUps})`;
 }
 
 export function holdsAtLeastStored(itemId: number | Readonly<SQLWrapper>, replies: number) {
   return sql`${replies} >= ${storedReplies(itemId)}`;
 }
 
+export function holdsAtLeastStoredFromOthers(
+  itemId: number | Readonly<SQLWrapper>,
+  thread: Readonly<Pick<StoredThread, "nodes" | "author">>,
+) {
+  return thread.author === null
+    ? sql`1`
+    : sql`${repliesFromOthers(thread)} >= ${storedReplies(itemId, thread.author)}`;
+}
+
 export async function storedReplyCount(
   db: Database,
   itemId: number | Readonly<SQLWrapper>,
+  otherThan: string | null = null,
 ): Promise<number> {
-  const [row] = await db.select({ stored: storedReplies(itemId) }).from(sql`(select 1)`);
+  const [row] = await db.select({ stored: storedReplies(itemId, otherThan) }).from(sql`(select 1)`);
 
   return row?.stored ?? 0;
 }
@@ -207,6 +236,17 @@ export async function fewerThanStored(
   thread: Readonly<Pick<StoredThread, "nodes" | "followUps">>,
 ): Promise<boolean> {
   return repliesOf(thread) < (await storedReplyCount(db, owner.id));
+}
+
+export async function fewerFromOthersThanStored(
+  db: Database,
+  owner: Readonly<Owner>,
+  thread: Readonly<Pick<StoredThread, "nodes" | "author">>,
+): Promise<boolean> {
+  return (
+    thread.author !== null &&
+    repliesFromOthers(thread) < (await storedReplyCount(db, owner.id, thread.author))
+  );
 }
 
 const OF_READ_THREAD = sql`${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${readGeneration(items.id)}) and ${threadComments.kind} = 'comment'`;
