@@ -31,7 +31,8 @@ read needs.
 Others' replies: for every conversation whose first post is pasted, the read
 takes the replies of other people, all that X holds up to 40, however many
 posts the author wrote, unless X fails an answer or the limits leave less than
-a full page, and the Item stores at least 20 of what the read took. Stopped
+a full page, and the Item stores at least 20 of the replies with a like that
+the read took. Stopped
 reads: a read that ends before that, or before the author's posts are in,
 shows it in the Item's X note and offers Try again, keeps everything it took,
 and a read that ends complete shows no note. Spend: no request asks for more
@@ -64,7 +65,13 @@ import { X_REPLIES_KEPT_MAX, X_REPLIES_MIN } from "../src/core/contract/limits.t
 import { X_API_POST_MICROS, X_API_USER_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { Instance, SECRET_KEY } from "../test/instance.ts";
 import { until } from "../test/library-fixtures.ts";
-import { AUTHOR_HANDLE, ROOT_TEXT, declaredOf } from "./x-conversation.ts";
+import {
+  AUTHOR_HANDLE,
+  LOOKUP_WORST_MICROS,
+  ROOT_TEXT,
+  declaredOf,
+  worldOf,
+} from "./x-conversation.ts";
 import type { Spec } from "./x-conversation.ts";
 import { FAILURES, startLoopback } from "./x-loopback.ts";
 import type { Failure, Fault, Served } from "./x-loopback.ts";
@@ -73,14 +80,37 @@ const DECISION = "Decision by Omer Faruk Oruc (GitHub OmerFarukOruc), 2026-12-16
 
 const SMALL_REPLIES = 100;
 const FULL_PAGE = 100;
-const AUTHOR_PAGE_MICROS = FULL_PAGE * X_API_POST_MICROS;
-const REPLIES_PAGE_MICROS = FULL_PAGE * (X_API_POST_MICROS + X_API_USER_MICROS);
+const SMALLEST_PAGE = 10;
+const LIKES_STEPS = [100, 10, 1] as const;
+const ROOT_MICROS = X_API_POST_MICROS + X_API_USER_MICROS;
+const AUTHOR_PAGE_MICROS = SMALLEST_PAGE * X_API_POST_MICROS;
+const REPLIES_PAGE_MICROS = FULL_PAGE * ROOT_MICROS;
+const REPLIES_SMALLEST_MICROS = SMALLEST_PAGE * ROOT_MICROS;
 const MIN_DAY_LIMIT = 300_000;
 const NO_LIMIT = 10_000_000;
 const WIDE_DAY = 100_000_000;
 const LIKES = [0, 1, 2, 9, 10, 11, 99, 100, 101, 1000] as const;
-const ITEM_LIMITS = [100_000, 150_000, 250_000, 400_000, 1_000_000, NO_LIMIT] as const;
-const DAY_ROOMS = [60_000, 90_000, 150_000, 500_000, 3_000_000, WIDE_DAY] as const;
+const ITEM_LIMITS = [
+  100_000,
+  150_000,
+  165_000,
+  250_000,
+  400_000,
+  620_000,
+  1_000_000,
+  NO_LIMIT,
+] as const;
+const DAY_ROOMS = [
+  60_000,
+  65_000,
+  90_000,
+  150_000,
+  165_000,
+  500_000,
+  620_000,
+  3_000_000,
+  WIDE_DAY,
+] as const;
 
 const STOPPED_NOTE = {
   "rate-limit": "api-replies-rate-limited",
@@ -115,13 +145,13 @@ interface Plan {
 
 /*
 The grammar. The likes of a reply sit on both sides of each step of the ladder,
-and the author's own posts run from none to 50 with the lengths around 40 over
+and the author's own posts run from none to 60 with the lengths around 40 over
 -represented. A reply count that X reports can hold replies that search never
 returns, which is how a conversation of a few visible replies reads as large.
 */
 const authorPosts = oneof(
-  constantFrom(0, 1, 2, 38, 39, 40, 41, 45, 50),
-  integer({ min: 0, max: 50 }),
+  constantFrom(0, 1, 2, 38, 39, 40, 41, 45, 50, 60),
+  integer({ min: 0, max: 60 }),
 );
 
 const fault = oneof(
@@ -172,23 +202,59 @@ interface Owed {
   readonly large: boolean;
   readonly others: number;
   readonly author: number;
+  readonly searches: number;
+  readonly authorCut: boolean;
 }
 
-function owedOf({ spec }: Readonly<Plan>): Owed {
+const roomOf = (plan: Readonly<Plan>): number => Math.min(plan.item, plan.dayLimit - plan.daySpent);
+
+const likedAtLeast = (spec: Readonly<Spec>, likes: number): number =>
+  spec.others.filter((held) => held >= likes).length;
+
+/*
+The most searches the rule sends when the limits are wide and X fails nothing.
+A small conversation is one page of its newest posts, and a second page only
+when X holds more posts than the first one and the first holds fewer than 40
+replies of other people. A large one is the author's page, then the replies
+with 100, 10 and 1 likes until 40 are held, a page of each at most.
+*/
+function searchesOf(spec: Readonly<Spec>, large: boolean): number {
+  if (large) {
+    const reaching = LIKES_STEPS.findIndex(
+      (likes) => Math.min(FULL_PAGE, likedAtLeast(spec, likes)) >= X_REPLIES_KEPT_MAX,
+    );
+
+    return 1 + (reaching === -1 ? LIKES_STEPS.length : reaching + 1);
+  }
+
+  const { posts } = worldOf(spec);
+  const newest = posts.slice(-FULL_PAGE).filter(({ role }) => role === "other").length;
+
+  return posts.length > FULL_PAGE && newest < X_REPLIES_KEPT_MAX ? 2 : 1;
+}
+
+function owedOf(plan: Readonly<Plan>): Owed {
+  const { spec } = plan;
   const declared = declaredOf(spec);
 
   if (spec.link === "reply" || declared === 0) {
-    return { reads: false, large: false, others: 0, author: 0 };
+    return { reads: false, large: false, others: 0, author: 0, searches: 0, authorCut: false };
   }
 
   const large = declared > SMALL_REPLIES;
-  const held = large ? spec.others.filter((likes) => likes >= 1).length : spec.others.length;
+  const held = large ? likedAtLeast(spec, 1) : spec.others.length;
+  const authorPage = Math.min(
+    FULL_PAGE,
+    Math.floor((roomOf(plan) - ROOT_MICROS) / X_API_POST_MICROS),
+  );
 
   return {
     reads: true,
     large,
     others: Math.min(X_REPLIES_KEPT_MAX, held),
     author: large ? spec.parts + spec.answers : 0,
+    searches: searchesOf(spec, large),
+    authorCut: large && authorPage >= SMALLEST_PAGE && spec.parts + spec.answers + 1 > authorPage,
   };
 }
 
@@ -205,7 +271,8 @@ const SeenSchema = z.object({
   note: z.string().nullable(),
   retry: z.string().nullable(),
   fetch: z.string().nullable(),
-  storedOthers: z.number(),
+  takenLiked: z.number(),
+  storedLiked: z.number(),
   rootKept: z.boolean(),
 });
 
@@ -225,7 +292,7 @@ function missingOf(owed: Readonly<Owed>, seen: Readonly<Seen>): Missing {
   return owed.large && seen.takenAuthor < owed.author ? "author" : null;
 }
 
-const PAGE_OF = { others: REPLIES_PAGE_MICROS, author: AUTHOR_PAGE_MICROS } as const;
+const PAGE_OF = { others: REPLIES_SMALLEST_MICROS, author: AUTHOR_PAGE_MICROS } as const;
 
 /*
 The driver. One history is one Instance and one loopback server. It saves the
@@ -301,8 +368,8 @@ async function configured(instance: Instance, plan: Readonly<Plan>): Promise<voi
 const SPENT_ON_DAY = "select coalesce(sum(micros), 0) as n from x_api_spend";
 const SPENT_ON_ITEM =
   "select coalesce(sum(micros), 0) as n from x_api_item_spend where item_id = ?";
-const KEPT_OTHERS =
-  "select count(*) as n from thread_comments where item_id = ? and kind = 'comment' and author is not ?";
+const KEPT_LIKED =
+  "select count(*) as n from thread_comments where item_id = ? and kind = 'comment' and author is not ? and score >= 1";
 
 async function readOf(
   instance: Instance,
@@ -329,7 +396,8 @@ async function readOf(
     note: detail.xNote,
     retry: detail.retry,
     fetch: detail.fetch,
-    storedOthers: instance.database.count(KEPT_OTHERS, item.id, AUTHOR_HANDLE),
+    takenLiked: served.liked.size,
+    storedLiked: instance.database.count(KEPT_LIKED, item.id, AUTHOR_HANDLE),
     rootKept: (detail.postText ?? "").startsWith(ROOT_TEXT),
   };
 }
@@ -359,14 +427,14 @@ async function driven(
 const failed = (law: string, message: string): Verdict => violation("read", message, law);
 
 function keptVerdict(law: string, seen: Readonly<Seen>): Verdict | undefined {
-  const owed = Math.min(seen.takenOthers, X_REPLIES_MIN);
+  const owed = Math.min(seen.takenLiked, X_REPLIES_MIN);
 
-  return seen.storedOthers < owed
+  return seen.storedLiked < owed
     ? failed(
         law,
-        String(seen.storedOthers) +
-          " replies of other people stored of the " +
-          String(seen.takenOthers) +
+        String(seen.storedLiked) +
+          " replies of other people with a like stored of the " +
+          String(seen.takenLiked) +
           " the read took",
       )
     : undefined;
@@ -387,7 +455,7 @@ function takesOthers(
 
   const left = leftOf(plan, seen);
 
-  if (seen.takenOthers < owed.others && seen.failure === null && left >= REPLIES_PAGE_MICROS) {
+  if (seen.takenOthers < owed.others && seen.failure === null && left >= REPLIES_SMALLEST_MICROS) {
     return failed(
       "others",
       "the read took " +
@@ -403,12 +471,20 @@ function takesOthers(
   return keptVerdict("others", seen) ?? pass;
 }
 
-const noteOwed = (seen: Readonly<Seen>, missing: Missing, left: number): string | null => {
+const noteOwed = (
+  seen: Readonly<Seen>,
+  owed: Readonly<Owed>,
+  missing: Missing,
+  left: number,
+): string | null => {
   if (seen.failure !== null) return STOPPED_NOTE[seen.failure];
 
-  const cutShort = seen.note === LIMIT_NOTE && left < REPLIES_PAGE_MICROS;
+  if (missing !== null || owed.authorCut) return LIMIT_NOTE;
 
-  return missing === null && !cutShort ? null : LIMIT_NOTE;
+  const cutShort =
+    seen.note === LIMIT_NOTE && left < REPLIES_PAGE_MICROS && seen.takenOthers < X_REPLIES_KEPT_MAX;
+
+  return cutShort ? LIMIT_NOTE : null;
 };
 
 function keptStop(seen: Readonly<Seen>): Verdict | undefined {
@@ -455,7 +531,7 @@ function stoppedVerdict(
 
   const missing = missingOf(owed, seen);
   const left = leftOf(plan, seen);
-  const note = noteOwed(seen, missing, left);
+  const note = noteOwed(seen, owed, missing, left);
 
   return (
     roomVerdict(seen, missing, left) ??
@@ -488,6 +564,13 @@ function spendVerdict(
     return failed("spend", String(seen.searches) + " searches for a post that owes none");
   }
 
+  if (seen.searches > owed.searches) {
+    return failed(
+      "spend",
+      String(seen.searches) + " searches where the rule sends at most " + String(owed.searches),
+    );
+  }
+
   return (
     differs(
       "read",
@@ -512,15 +595,44 @@ The states a law needs, read from the plan alone. The ladder's third step is
 owed when fewer than 40 replies hold 100 likes or more and fewer than 40 hold
 10 or more, and some hold at least 1.
 */
-const atLeast = (plan: Readonly<Plan>, likes: number): number =>
-  plan.spec.others.filter((held) => held >= likes).length;
-
 const bothSides = (plan: Readonly<Plan>): boolean =>
   [
     [99, 100],
     [9, 10],
     [0, 1],
   ].some(([low, high]) => [low, high].every((likes) => plan.spec.others.includes(likes ?? 0)));
+
+const pricePerPost = ({ large }: Readonly<Owed>): number =>
+  large ? X_API_POST_MICROS : ROOT_MICROS;
+
+/*
+A read holds exactly 40 replies of other people at a step when the first page
+of a small conversation does, when one step of the ladder has exactly 40 of them,
+or when the limit leaves room for exactly 40 after the author's page and some
+more are behind.
+*/
+function exactlyForty(plan: Readonly<Plan>, owed: Readonly<Owed>): boolean {
+  const { spec } = plan;
+
+  if (!owed.reads) return false;
+
+  if (!owed.large) {
+    const { posts } = worldOf(spec);
+    const newest = posts.slice(-FULL_PAGE).filter(({ role }) => role === "other").length;
+
+    return posts.length > FULL_PAGE && newest === X_REPLIES_KEPT_MAX;
+  }
+
+  const pageRoom = roomOf(plan) - ROOT_MICROS;
+  const authorPage = Math.min(FULL_PAGE, Math.floor(pageRoom / X_API_POST_MICROS), 1 + owed.author);
+  const repliesRoom = pageRoom - authorPage * X_API_POST_MICROS;
+
+  return (
+    LIKES_STEPS.some((likes) => likedAtLeast(spec, likes) === X_REPLIES_KEPT_MAX) ||
+    (Math.floor(repliesRoom / ROOT_MICROS) === X_REPLIES_KEPT_MAX &&
+      likedAtLeast(spec, 1) > X_REPLIES_KEPT_MAX)
+  );
+}
 
 function statesOf(plan: Readonly<Plan>): ReadonlyArray<string> {
   const owed = owedOf(plan);
@@ -539,16 +651,20 @@ function statesOf(plan: Readonly<Plan>): ReadonlyArray<string> {
   if (owed.large && spec.answers >= 1) states.push("author answered others");
   if (
     owed.large &&
-    atLeast(plan, 100) < X_REPLIES_KEPT_MAX &&
-    atLeast(plan, 10) < X_REPLIES_KEPT_MAX &&
-    atLeast(plan, 1) > 0
+    likedAtLeast(spec, 100) < X_REPLIES_KEPT_MAX &&
+    likedAtLeast(spec, 10) < X_REPLIES_KEPT_MAX &&
+    likedAtLeast(spec, 1) > 0
   ) {
     states.push("third step of the ladder");
   }
   if (bothSides(plan)) states.push("likes on both sides of a step");
-  if (Math.min(plan.item, plan.dayLimit - plan.daySpent) < REPLIES_PAGE_MICROS) {
-    states.push("limit below a full page");
+  if (roomOf(plan) < REPLIES_PAGE_MICROS) states.push("limit below a full page");
+  if (roomOf(plan) === LOOKUP_WORST_MICROS) states.push("limit leaves exactly the first lookup");
+  if (owed.reads && roomOf(plan) - ROOT_MICROS === SMALLEST_PAGE * pricePerPost(owed)) {
+    states.push("limit leaves exactly a page of 10 posts");
   }
+  if (declaredOf(spec) === SMALL_REPLIES) states.push("conversation counts exactly 100 replies");
+  if (exactlyForty(plan, owed)) states.push("exactly 40 replies of other people held");
   if (plan.fault === null) states.push("no failure planned");
   else states.push("failure planned at search " + String(plan.fault.at), "a failure planned");
 
@@ -654,6 +770,42 @@ const CASES = {
     parts: 50,
     answers: 20,
   },
+  "a small conversation of one page": { ...BASE, others: same(30, 1), parts: 5 },
+  "the day's limit leaves exactly the first lookup": {
+    ...BASE,
+    others: same(5, 1),
+    dayLeft: 60_000,
+  },
+  "the per-Item limit leaves exactly 10 replies": {
+    ...BASE,
+    others: same(30, 1),
+    item: 165_000,
+  },
+  "the day's limit leaves exactly 10 of the author's posts": {
+    ...BASE,
+    others: same(60, 1000),
+    parts: 45,
+    hidden: 400,
+    dayLeft: 65_000,
+  },
+  "the conversation counts exactly 100 replies": { ...BASE, others: same(99, 0), parts: 1 },
+  "the first page of a small conversation holds exactly 40 replies": {
+    ...BASE,
+    others: same(50, 1),
+    parts: 60,
+    lateThread: true,
+  },
+  "the first step of the ladder holds exactly 40 replies": {
+    ...BASE,
+    others: [...same(40, 100), ...same(20, 1)],
+    hidden: 400,
+  },
+  "the limit cuts the first step of the ladder at exactly 40 replies": {
+    ...BASE,
+    others: same(60, 1000),
+    hidden: 400,
+    item: 620_000,
+  },
 } as const satisfies Readonly<Record<string, History>>;
 
 type CaseName = keyof typeof CASES;
@@ -693,6 +845,9 @@ const OTHERS_STATES = [
   "author answered others",
   "third step of the ladder",
   "likes on both sides of a step",
+  "limit leaves exactly the first lookup",
+  "limit leaves exactly a page of 10 posts",
+  "conversation counts exactly 100 replies",
 ] as const;
 
 const withNote = (trace: ReadonlyArray<Observation>, change: (seen: Seen) => Seen) => {
@@ -723,12 +878,12 @@ oracleProperty<History, Owed, Plan>({
   ],
   law: {
     statement:
-      "For every conversation whose first post is pasted and every number of posts that its author wrote in it, the read takes the replies of other people that X holds, up to 40, unless X fails an answer or the limits leave less than a full page, and the Item stores at least 20 of the replies it took.",
+      "For every conversation whose first post is pasted and every number of posts that its author wrote in it, the read takes the replies of other people that X holds, up to 40, unless X fails an answer or the limits leave less than a full page, and the Item stores at least 20 of the replies with a like that it took.",
     authority:
       DECISION +
       ": only the replies of other people count toward the 40; the author's own posts never use them up. docs/architecture/fetchers.md, Replies kept: the cut keeps at least X_REPLIES_MIN and at most X_REPLIES_KEPT_MAX replies. test/x-api-plan.test.ts: a large conversation is read as the author's thread, then the replies with at least 100, 10 and 1 likes, until 40 replies are held.",
     limits:
-      "Replies with no like are not asked for in a conversation of more than 100 replies. Every reply answers the first post and holds text. No quoted post.",
+      "Replies with no like are not asked for in a conversation of more than 100 replies. A reply with no like ties in the cut with the author's own posts that are not part of an unbroken thread, as a page that the limits shortened can hold, so only a reply with a like is judged as stored. Every reply answers the first post and holds text. No quoted post.",
   },
   histories: {
     ...HISTORIES,
@@ -744,6 +899,11 @@ oracleProperty<History, Owed, Plan>({
         "the ladder reaches its third step",
         "likes on both sides of the steps",
         "a small conversation of two pages",
+        "a small conversation of one page",
+        "the day's limit leaves exactly the first lookup",
+        "the per-Item limit leaves exactly 10 replies",
+        "the day's limit leaves exactly 10 of the author's posts",
+        "the conversation counts exactly 100 replies",
       ],
       OTHERS_STATES,
     ),
@@ -758,7 +918,8 @@ oracleProperty<History, Owed, Plan>({
       name: "the read took none of the replies of other people",
       law: "others",
       history: { constructed: "a thread of 45 posts and 60 replies with 1,000 likes" },
-      corrupt: (trace) => withNote(trace, (seen) => ({ ...seen, takenOthers: 0, storedOthers: 0 })),
+      corrupt: (trace) =>
+        withNote(trace, (seen) => ({ ...seen, takenOthers: 0, takenLiked: 0, storedLiked: 0 })),
     },
   ],
 });
@@ -771,6 +932,9 @@ const STOPPED_STATES = [
   "failure planned at search 4",
   "limit below a full page",
   "no search owed",
+  "limit leaves exactly the first lookup",
+  "limit leaves exactly a page of 10 posts",
+  "exactly 40 replies of other people held",
 ] as const;
 
 oracleProperty<History, Owed, Plan>({
@@ -818,6 +982,12 @@ oracleProperty<History, Owed, Plan>({
         "the limit cuts the last page of the ladder",
         "the day's limit leaves less than a page",
         "a post with no replies",
+        "the day's limit leaves exactly the first lookup",
+        "the per-Item limit leaves exactly 10 replies",
+        "the day's limit leaves exactly 10 of the author's posts",
+        "the limit cuts the first step of the ladder at exactly 40 replies",
+        "a small conversation of one page",
+        "a small conversation of two pages",
       ],
       STOPPED_STATES,
     ),
@@ -842,6 +1012,7 @@ const SPEND_STATES = [
   "limit below a full page",
   "a failure planned",
   "no failure planned",
+  "exactly 40 replies of other people held",
 ] as const;
 
 oracleProperty<History, Owed, Plan>({
@@ -864,11 +1035,11 @@ oracleProperty<History, Owed, Plan>({
   ],
   law: {
     statement:
-      "For every read, no request asks for more than the per-Item limit and the day's limit leave, the spend that the Instance records for the Item and the day is what X's answers cost, and a post with no replies, or a link to a reply, sends no search.",
+      "For every read, no request asks for more than the per-Item limit and the day's limit leave, the spend that the Instance records for the Item and the day is what X's answers cost, no search follows once the read holds 40 replies of other people or the plan has asked for all it can, and a post with no replies, or a link to a reply, sends no search.",
     authority:
-      "docs/architecture/fetchers.md, Spend limits and the counter: X bills each post and each user an answer returns, 0.005 and 0.01 USD, and the Instance counts every request; an answer that is not a 2xx or 4xx, or cannot be read, counts at its request's worst case. docs/architecture/fetchers.md, X API: only a link to a conversation's first post reads replies.",
+      "docs/architecture/fetchers.md, Spend limits and the counter: X bills each post and each user an answer returns, 0.005 and 0.01 USD, and the Instance counts every request; an answer that is not a 2xx or 4xx, or cannot be read, counts at its request's worst case. docs/architecture/fetchers.md, X API: only a link to a conversation's first post reads replies; a small conversation is read in one page of its newest posts and a second page only when X holds more and fewer than 40 replies of other people are in; a larger one is read as the author's page, then the replies with at least 100, 10 and 1 likes, each asked once, until 40 are held.",
     limits:
-      "Prices are the contract's per-post and per-user prices. The first lookup is counted at what it returned. No quote lookup, no refresh of an Item.",
+      "Prices are the contract's per-post and per-user prices. The first lookup is counted at what it returned. No quote lookup, no refresh of an Item. The bound on searches is the plan's rule written from the documents, with wide limits and no failure, and a read that the limits or X cut short sends fewer.",
   },
   histories: {
     ...HISTORIES,
@@ -884,6 +1055,11 @@ oracleProperty<History, Owed, Plan>({
         "the per-Item limit ends the read after the author's posts",
         "the day's limit leaves less than a page",
         "a thread of 45 posts and 60 replies with 1,000 likes",
+        "the first page of a small conversation holds exactly 40 replies",
+        "the first step of the ladder holds exactly 40 replies",
+        "the limit cuts the first step of the ladder at exactly 40 replies",
+        "a small conversation of one page",
+        "a small conversation of two pages",
       ],
       SPEND_STATES,
     ),

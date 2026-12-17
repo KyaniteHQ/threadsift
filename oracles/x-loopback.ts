@@ -37,6 +37,7 @@ export interface Served {
   spent: number;
   overrun: string | null;
   readonly others: Set<string>;
+  readonly liked: Set<string>;
   readonly author: Set<string>;
 }
 
@@ -129,30 +130,34 @@ interface Answered {
   readonly delivered: ReadonlyArray<Post>;
 }
 
-function lookedUp({ world }: Readonly<Loopback>, id: string): Answered {
+const listOf = (params: URLSearchParams, name: string): ReadonlyArray<string> =>
+  (params.get(name) ?? "").split(",");
+
+function lookedUp({ world }: Readonly<Loopback>, id: string, params: URLSearchParams): Answered {
   const post = world.posts.find((candidate) => candidate.id === id);
   const found = { worst: LOOKUP_WORST_MICROS, failed: null, delivered: [] } as const;
 
   if (post === undefined) return { ...found, answer: answerOf(404, "{}"), charge: 0 };
 
-  const body = { data: jsonOf(post, world), includes: { users: [userOf(post)] } };
+  const users = listOf(params, "expansions").includes("author_id") ? [userOf(post)] : [];
+  const body = { data: jsonOf(post, world, listOf(params, "tweet.fields")), includes: { users } };
 
-  return { ...found, answer: answerOf(200, JSON.stringify(body)), charge: micros(1, 1) };
+  return { ...found, answer: answerOf(200, JSON.stringify(body)), charge: micros(1, users.length) };
 }
 
 function pageOf(world: World, search: Search, size: number, params: URLSearchParams) {
   const token = params.get("pagination_token");
   const offset = token === null ? 0 : Number(token.slice(1));
   const page = search.pool.slice(offset, offset + size);
-  const users = search.authorOnly
-    ? []
-    : [...new Map(page.map((post) => [post.userId, userOf(post)])).values()];
+  const users = listOf(params, "expansions").includes("author_id")
+    ? [...new Map(page.map((post) => [post.userId, userOf(post)])).values()]
+    : [];
   const meta = { result_count: page.length };
   const nextMeta =
     offset + size < search.pool.length
       ? { ...meta, next_token: "p" + String(offset + size) }
       : meta;
-  const data = page.map((post) => jsonOf(post, world));
+  const data = page.map((post) => jsonOf(post, world, listOf(params, "tweet.fields")));
   const bodies = [
     { meta: nextMeta },
     { data, meta: nextMeta },
@@ -207,9 +212,11 @@ function tallied(
   served.failure ??= failed;
   served.spent += charge;
 
-  for (const { id, role } of delivered) {
-    if (role === "other") served.others.add(id);
-    else if (role !== "root") served.author.add(id);
+  for (const { id, role, likes } of delivered) {
+    if (role === "other") {
+      served.others.add(id);
+      if (likes > 0) served.liked.add(id);
+    } else if (role !== "root") served.author.add(id);
   }
 }
 
@@ -226,7 +233,9 @@ function handler(loopback: Readonly<Loopback>) {
 
     const left = Math.min(room.item, room.day) - served.spent;
     const answered =
-      looked === null ? searched(loopback, url.searchParams) : lookedUp(loopback, looked[1] ?? "");
+      looked === null
+        ? searched(loopback, url.searchParams)
+        : lookedUp(loopback, looked[1] ?? "", url.searchParams);
 
     tallied(served, answered, left, url.pathname);
 
@@ -248,6 +257,7 @@ export async function startLoopback(
     spent: 0,
     overrun: null,
     others: new Set(),
+    liked: new Set(),
     author: new Set(),
   };
   const server = await listening(handler({ world, fault, room, served }));

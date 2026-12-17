@@ -101,23 +101,29 @@ function repliesOf(post: Post, world: World): number {
   return post.role === "root" ? world.declared : REPLY_LINK_REPLIES;
 }
 
-export function jsonOf(post: Post, world: World) {
-  const wire = {
+export function jsonOf(post: Post, world: World, fields: ReadonlyArray<string>) {
+  const asked = <Value>(field: string, value: Value): Value | undefined =>
+    fields.includes(field) ? value : undefined;
+
+  return {
     id: post.id,
     text:
       post.role === "root"
         ? ROOT_TEXT
         : post.role + " " + post.id + " with words that a reader keeps",
-    author_id: post.userId,
-    conversation_id: world.rootId,
-    created_at: new Date(post.postedAt).toISOString(),
     edit_history_tweet_ids: [post.id],
-    public_metrics: { reply_count: repliesOf(post, world), like_count: post.likes },
+    author_id: asked("author_id", post.userId),
+    conversation_id: asked("conversation_id", world.rootId),
+    created_at: asked("created_at", new Date(post.postedAt).toISOString()),
+    public_metrics: asked("public_metrics", {
+      reply_count: repliesOf(post, world),
+      like_count: post.likes,
+    }),
+    referenced_tweets:
+      post.parent === null
+        ? undefined
+        : asked("referenced_tweets", [{ type: "replied_to", id: post.parent }]),
   };
-
-  return post.parent === null
-    ? wire
-    : { ...wire, referenced_tweets: [{ type: "replied_to", id: post.parent }] };
 }
 
 export const userOf = (post: Post) => ({
