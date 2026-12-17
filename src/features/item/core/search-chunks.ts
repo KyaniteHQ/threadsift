@@ -6,15 +6,10 @@ import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 
 const CHUNK_UNITS = 125_000;
 export const CHUNK_TRIGGER_BYTES = 500_000;
-const WORD_RUN = /[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/gu;
-
-function lastSeparatorBefore(text: string): number {
-  for (let at = CHUNK_UNITS; at > 0; at -= 1) {
-    if (/\s/u.test(text.charAt(at))) return at;
-  }
-
-  return 0;
-}
+const WORD_RUN =
+  /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/gu;
+const WORD_REST = /^[\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/u;
+const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
 function limitCut(text: string): number {
   return startsPair(text, CHUNK_UNITS - 1) ? CHUNK_UNITS - 1 : CHUNK_UNITS;
@@ -29,7 +24,14 @@ function wordStartBefore(text: string): number {
     : last.index;
 }
 
-function chunked(text: string, cutAt: (rest: string) => number): ReadonlyArray<string> {
+function searchableWord(text: string) {
+  const word = WORD_REST.exec(text)?.[0] ?? "";
+  const kept = word.replaceAll(IGNORABLE, "");
+
+  return { kept: kept.slice(0, limitCut(kept)), length: word.length };
+}
+
+function chunked(text: string): ReadonlyArray<string> {
   if (utf8Length(text) <= CHUNK_TRIGGER_BYTES) {
     return text.trim() === "" ? [] : [text];
   }
@@ -38,22 +40,21 @@ function chunked(text: string, cutAt: (rest: string) => number): ReadonlyArray<s
   let rest = text;
 
   while (rest.length > CHUNK_UNITS) {
-    const at = cutAt(rest) || limitCut(rest);
-    chunks.push(rest.slice(0, at));
-    rest = rest.slice(at);
+    const at = wordStartBefore(rest);
+
+    if (at > 0) {
+      chunks.push(rest.slice(0, at));
+      rest = rest.slice(at);
+    } else {
+      const { kept, length } = searchableWord(rest);
+      chunks.push(kept);
+      rest = rest.slice(length);
+    }
   }
 
   chunks.push(rest);
 
   return chunks.filter((chunk) => chunk.trim() !== "");
-}
-
-function chunkPostText(text: string): ReadonlyArray<string> {
-  return chunked(text, lastSeparatorBefore);
-}
-
-function chunkWords(text: string): ReadonlyArray<string> {
-  return chunked(text, wordStartBefore);
 }
 
 export function splitsInChunks(kind: SearchPartKind): boolean {
@@ -63,7 +64,7 @@ export function splitsInChunks(kind: SearchPartKind): boolean {
 export function partChunks(kind: SearchPartKind, body: string): ReadonlyArray<string> {
   if (!splitsInChunks(kind)) return body.trim() === "" ? [] : [body];
 
-  return kind === "post-text" || kind === "comment" ? chunkPostText(body) : chunkWords(body);
+  return chunked(body);
 }
 
 export function partFolded(kind: SearchPartKind, body: string): string {

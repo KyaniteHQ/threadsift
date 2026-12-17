@@ -47,7 +47,7 @@ export const LIST_CARD_COLUMNS = {
   description: githubRepos.description,
   excerpt: sql<
     string | null
-  >`(select substr(${searchParts.body}, 1, ${COVER_SOURCE_WINDOW + 1}) ${postPart} order by ${searchParts.id} limit 1)`,
+  >`substr(coalesce(${items.postText}, (select ${searchParts.body} ${postPart} order by ${searchParts.id} limit 1)), 1, ${COVER_SOURCE_WINDOW + 1})`,
   firstKept: sql<
     string | null
   >`case when ${items.source} = 'reddit' and not exists (select 1 ${postPart}) then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(

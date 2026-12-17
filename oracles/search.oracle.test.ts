@@ -1,9 +1,11 @@
 /* oxlint-disable threadsift/no-comments, eslint/max-lines, typescript/prefer-readonly-parameter-types -- An oracle states each law as prose above its code, in one file that holds its model, driver and check, and its parameters are the test Instance and the framework's Observation. */
 /*
 This oracle owns what a search of the library returns: the Items that
-GET /api/items?q= answers, checked after Pastes and after later changes. It
-owns src/core/contract/search-terms.ts#searchTerms and
-src/features/item/core/search.ts#matching.
+GET /api/items?q= answers, checked after Pastes and after later changes. Its
+exact-answer, case and one-character laws own searchTerms and searchText (the
+fold of search-terms.ts) and matching, fetchedPartWrites, digestPartWrites
+and notePartWrites (search.ts) with the functions they call. Its status law
+owns searchTerms and matching.
 
     GET /api/items?q=quok          // → every Item with a word starting "quok" in a covered part, and no other Item
     GET /api/items?q=backup sqlite // → only Items that hold both words, in any covered parts
@@ -20,7 +22,9 @@ Three parts make the answer. A word is a run of letters and digits with the
 marks attached to them, by the Unicode tables of the runtime, read after
 every invisible character (Default_Ignorable_Code_Point) is dropped. The
 fold makes two words the same when they differ only in case, and reads i, I,
-ı and İ as one letter. The covered parts are the page title, the post text,
+ı and İ as one letter, also when a dot above (U+0307) follows I, i or ı: lower-casing and decomposing
+İ write the dot after i or I, and upper-casing ı with the dot writes I with
+the dot. The covered parts are the page title, the post text,
 the Digest's title, the Summary, the Tags and the Note of an Item as they
 stand at the moment of the search.
 
@@ -28,7 +32,8 @@ Exact answer: for every library reached by Pastes, refreshes, Notes and
 deletes, and for every query that holds a word, search returns exactly the
 Items in which every typed word, folded, starts a folded word of a covered
 part (route-input.ts, the q parameter: "Matches Items that hold every word it
-contains, as the start of a word"). A caller sees a break as a missing Item,
+contains, as the start of a word (a word of one letter matches only a whole
+word)"). A caller sees a break as a missing Item,
 or as an Item that does not hold the word.
 
 Case: for every query, typing it in capitals or in small letters returns the
@@ -47,7 +52,14 @@ Limits: the histories hold no accented letter, no ß, no ligature, no Chinese
 or Japanese text and no query without a word, because which spellings are one
 word, and what a query without a word returns, are not decided. Kept
 comments, Highlights and a GitHub repository's text are covered parts that
-the histories do not write.
+the histories do not write. The case law's histories also hold each i letter
+with a dot above.
+
+Two defects wait for the owner and are held in the known defects test beside
+this file, not in a law, and both files take the owed status and the case
+variants from search-laws.ts: a query of 201 or 202 UTF-16 units that holds 200
+or fewer code points answers 200, and the small letters U+1C80 to U+1C88 and ŉ
+find other Items than their capitals.
 */
 import { AssertionError } from "node:assert";
 
@@ -59,6 +71,7 @@ import { z } from "zod";
 
 import { Instance } from "../test/instance.ts";
 import { inOrder, until } from "../test/library-fixtures.ts";
+import { LIMIT, caseVariants, excludedFromCaseLaw, owedStatus } from "./search-laws.ts";
 
 const DECISION = "Decision by Omer Faruk Oruc (GitHub OmerFarukOruc), 2026-12-15";
 
@@ -142,30 +155,42 @@ not others. The alphabet holds one member of each class a law names: plain
 letters in both cases, the four i letters, a digit, two invisible characters,
 a Georgian letter in both cases, and two Thai letters with a vowel mark.
 */
-const char = constantFrom(...ALPHABET);
-const word = array(char, { minLength: 1, maxLength: 4 });
-const words = (max: number) => array(word, { minLength: 0, maxLength: max });
+const DOT_ABOVE = "\u0307";
+const DOTTED_I = ["i", "I", "ı", "İ"].map((letter) => `${letter}${DOT_ABOVE}`);
 
-const rawItem = record({
-  title: words(2),
-  text: words(2),
-  digestTitle: words(1),
-  summary: words(1),
-  tags: words(2),
-  note: words(1),
-});
+const historyOver = (letters: ReadonlyArray<string>): Arbitrary<History> => {
+  const word = array(constantFrom(...letters.filter((letter) => !excludedFromCaseLaw(letter))), {
+    minLength: 1,
+    maxLength: 4,
+  });
+  const words = (max: number) => array(word, { minLength: 0, maxLength: max });
 
-const rawChange = record({
-  kind: constantFrom("note" as const, "refresh" as const, "delete" as const),
-  item: nat({ max: 2 }),
-  words: words(4),
-});
+  return record({
+    items: array(
+      record({
+        title: words(2),
+        text: words(2),
+        digestTitle: words(1),
+        summary: words(1),
+        tags: words(2),
+        note: words(1),
+      }),
+      { minLength: 1, maxLength: 3 },
+    ),
+    changes: array(
+      record({
+        kind: constantFrom("note" as const, "refresh" as const, "delete" as const),
+        item: nat({ max: 2 }),
+        words: words(4),
+      }),
+      { minLength: 0, maxLength: 3 },
+    ),
+    queries: array(array(word, { minLength: 1, maxLength: 2 }), { minLength: 1, maxLength: 5 }),
+  });
+};
 
-const history: Arbitrary<History> = record({
-  items: array(rawItem, { minLength: 1, maxLength: 3 }),
-  changes: array(rawChange, { minLength: 0, maxLength: 3 }),
-  queries: array(array(word, { minLength: 1, maxLength: 2 }), { minLength: 1, maxLength: 5 }),
-});
+const history = historyOver(ALPHABET);
+const dottedHistory = historyOver([...ALPHABET, ...DOTTED_I]);
 
 /*
 A generated word may begin with a mark or an invisible character, which no
@@ -237,14 +262,30 @@ function resolve(raw: Readonly<History>): Plan {
 /*
 The model. It reads the plan only. The words of a text are what one regular
 expression finds after the invisible characters are dropped, and the fold is
-a lower case with the four i letters read as one.
+a lower case with the four i letters read as one. A match compares what the
+tokenizer keeps, which is the folded word without a dot above, while a typed
+word of one code point is decided before the tokenizer, on the folded word.
 */
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
 const ONE_I = new Set(["i", "I", "ı", "İ"]);
+const PLAIN_I = new Set(["i", "I", "ı"]);
 
-const fold = (text: string): string =>
-  Array.from(text, (letter) => (ONE_I.has(letter) ? "i" : letter.toLowerCase())).join("");
+function fold(text: string): string {
+  const letters: Array<string> = [];
+  let dotFollowsI = false;
+
+  for (const letter of text) {
+    if (letter === DOT_ABOVE && dotFollowsI) {
+      dotFollowsI = false;
+    } else {
+      dotFollowsI = PLAIN_I.has(letter);
+      letters.push(ONE_I.has(letter) ? "i" : letter.toLowerCase());
+    }
+  }
+
+  return letters.join("");
+}
 
 const wordsOf = (text: string): ReadonlyArray<string> =>
   (text.replaceAll(INVISIBLE, "").match(WORD) ?? []).map((found) => fold(found));
@@ -279,10 +320,12 @@ const covered = ({ version, note }: Readonly<Shelf>): ReadonlyArray<string> =>
     note,
   ].flatMap((part) => wordsOf(part));
 
+const tokenOf = (word: string): string => word.replaceAll(DOT_ABOVE, "");
+
 const holds = (stored: ReadonlyArray<string>, typed: string): boolean =>
   Array.from(typed).length === 1
-    ? stored.includes(typed)
-    : stored.some((storedWord) => storedWord.startsWith(typed));
+    ? stored.some((storedWord) => tokenOf(storedWord) === tokenOf(typed))
+    : stored.some((storedWord) => tokenOf(storedWord).startsWith(tokenOf(typed)));
 
 function answer(shelves: ReadonlyMap<number, Shelf>, query: string): ReadonlyArray<number> {
   const typed = wordsOf(query);
@@ -310,8 +353,9 @@ sends its page and its Digest, and the driver waits until the Reader shows
 that Digest before it goes on, because the index follows the Digest job. A
 Paste that cannot settle (its job threw and waits to retry, its fetch or
 Digest failed, or the settle deadline ran out) and a Note that is not saved
-are recorded as an unsettled observation and the history goes on, so the
-answers show the missing words and the law judges them. The filler gives
+do not stop the history. The driver still records every search, so a missing
+word is a violation that a law judges, and then throws the first failure, so
+a history whose setup failed never passes. The filler gives
 every page the 100 words an article needs, in letters the alphabet does not
 hold, so no query matches it. The address, the Topic and the Key points are not
 covered parts, and they hold letters of the alphabet, so a search that read
@@ -334,20 +378,21 @@ const CasedSchema = z.object({ typed: SlotsSchema, capitals: SlotsSchema, small:
 
 type Cased = { readonly [Part in keyof z.infer<typeof CasedSchema>]: ReadonlyArray<number> };
 type Answer = ReadonlyArray<number> | number | Cased;
-type Observe = (checkpoint: string, value: Answer | string) => void;
+type Observe = (checkpoint: string, value: Answer) => void;
 type Ask = (
   instance: Instance,
   slots: ReadonlyMap<number, number>,
   query: string,
 ) => Promise<Answer>;
 
-const JOB_THREW = "select count(*) as n from jobs where item_id = ? and attempts > 0";
+const JOB_WAITS_FOR_RETRY =
+  "select count(*) as n from jobs where item_id = ? and kind in ('fetch', 'digest') and state = 'queued' and attempts > 0";
 
 function pasteFailure(instance: Instance, item: Readonly<Detail>): string | undefined {
   const named = `Item ${String(item.id)}`;
 
-  if (instance.database.count(JOB_THREW, item.id) > 0) {
-    return `a job of ${named} threw and waits for its retry`;
+  if (instance.database.count(JOB_WAITS_FOR_RETRY, item.id) > 0) {
+    return `the fetch or Digest job of ${named} threw and waits for its retry`;
   }
 
   if (item.status === "failed") return `${named} failed to save: ${item.reason}`;
@@ -390,8 +435,7 @@ async function pasted(
   instance: Instance,
   ids: Map<number, number>,
   step: Readonly<Paste>,
-  observe: Observe,
-): Promise<void> {
+): Promise<string | undefined> {
   const summary = summaryOf(step.version, step.mark);
   const { item } = await instance.read("POST", "/api/items", SavedSchema, {
     url: `https://example.com/a/${String(step.slot)}`,
@@ -407,22 +451,15 @@ async function pasted(
 
   ids.set(step.slot, item.id);
 
-  const why = await whyUnsettled(instance, item.id, summary);
-
-  if (why !== undefined) observe("unsettled", why);
+  return whyUnsettled(instance, item.id, summary);
 }
 
 async function applied(
   instance: Instance,
   ids: Map<number, number>,
   step: Readonly<Step>,
-  observe: Observe,
-): Promise<void> {
-  if (step.kind === "paste") {
-    await pasted(instance, ids, step, observe);
-
-    return;
-  }
+): Promise<string | undefined> {
+  if (step.kind === "paste") return pasted(instance, ids, step);
 
   const id = ids.get(step.slot);
 
@@ -435,7 +472,7 @@ async function applied(
 
     ids.delete(step.slot);
 
-    return;
+    return undefined;
   }
 
   const { note } = await instance.detail(id);
@@ -445,9 +482,9 @@ async function applied(
     revision: note.revision,
   });
 
-  if (saved.status < 200 || saved.status > 299) {
-    observe("unsettled", `the Note of Item ${String(id)} answered ${String(saved.status)}`);
-  }
+  return saved.status < 200 || saved.status > 299
+    ? `the Note of Item ${String(id)} answered ${String(saved.status)}`
+    : undefined;
 }
 
 async function searched(
@@ -474,8 +511,13 @@ async function driven(
 
     const ids = new Map<number, number>();
 
+    const failures: Array<string> = [];
     const apply = (steps: ReadonlyArray<Step>) =>
-      inOrder(steps, (step) => applied(instance, ids, step, observe));
+      inOrder(steps, async (step) => {
+        const failure = await applied(instance, ids, step);
+
+        if (failure !== undefined) failures.push(failure);
+      });
     const search = (checkpoint: string) =>
       inOrder(queries, async (query) => {
         observe(checkpoint, await ask(instance, ids, query));
@@ -485,6 +527,10 @@ async function driven(
     await search("saved");
     await apply(plan.changed);
     await search("changed");
+
+    const [first] = failures;
+
+    if (first !== undefined) throw new Error(first);
   } finally {
     await instance.close();
   }
@@ -502,9 +548,6 @@ function compared(
   trace: ReadonlyArray<Observation>,
   expected: Readonly<Expected>,
 ): Verdict {
-  const unsettled = at(trace, "unsettled", z.string());
-  const because = unsettled.length === 0 ? "" : `; a Paste did not settle: ${unsettled.join("; ")}`;
-
   for (const checkpoint of ["saved", "changed"] as const) {
     const seen = at(trace, checkpoint, SlotsSchema);
     const owed = expected[checkpoint];
@@ -516,7 +559,7 @@ function compared(
           law,
           seen[index],
           slots,
-          `query ${String(index)} returned other Items than it owes${because}`,
+          `query ${String(index)} returned other Items than it owes`,
         );
 
         if (verdict !== undefined) return verdict;
@@ -554,12 +597,19 @@ function answeredThrough(
   queries: ReadonlyArray<string>,
   isClass: (raw: string) => boolean,
 ): boolean {
-  const stored = [...library(plan.saved).values()]
-    .flatMap((shelf) => rawWords(shelf))
-    .filter((raw) => isClass(raw));
+  const shelves = library(plan.saved);
 
   return queries.some((query) =>
-    wordsOf(query).some((typed) => stored.some((raw) => holds(wordsOf(raw), typed))),
+    answer(shelves, query).some((slot) => {
+      const shelf = shelves.get(slot);
+
+      return (
+        shelf !== undefined &&
+        rawWords(shelf).some(
+          (raw) => isClass(raw) && wordsOf(query).some((typed) => holds(wordsOf(raw), typed)),
+        )
+      );
+    }),
   );
 }
 
@@ -675,12 +725,51 @@ const CONSTRUCTED = [
     }),
   },
   {
+    name: "a dotted capital I typed in the cases of its decomposition",
+    enters: ["i letters", "a word found", "no Item found"],
+    build: (): History => ({
+      items: [titled(["i", "a"]), titled(["İ"])],
+      changes: [],
+      queries: [[["İ"]], [["I", "a"]], [["b"]]],
+    }),
+  },
+  {
     name: "a word that only a Tag holds",
     enters: ["a word found", "no Item found"],
     build: (): History => ({
       items: [{ ...NOTHING, tags: [["b", "a"]] }, titled(["a", "b"])],
       changes: [],
       queries: [[["b", "a"]], [["a", "b"]], [["a", "a"]]],
+    }),
+  },
+] as const;
+
+const CASE_ONLY = [
+  {
+    name: "a composed capital I followed by a second dot above",
+    enters: ["i letters", "a word found"],
+    build: (): History => ({
+      items: [titled(["i"]), titled(["i", "a"]), titled(["İ"])],
+      changes: [],
+      queries: [[[`İ${DOT_ABOVE}`]]],
+    }),
+  },
+  {
+    name: "a stored capital I with a second dot above, queried with one dot",
+    enters: ["i letters", "a word found"],
+    build: (): History => ({
+      items: [titled([`İ${DOT_ABOVE}`])],
+      changes: [],
+      queries: [[[`i${DOT_ABOVE}`]], [[`I${DOT_ABOVE}`]], [[`ı${DOT_ABOVE}`]]],
+    }),
+  },
+  {
+    name: "a dotless i followed by a dot above in the cases of its capital",
+    enters: ["i letters", "a word found", "no Item found"],
+    build: (): History => ({
+      items: [titled(["i"]), titled(["i", "a"]), titled(["İ"])],
+      changes: [],
+      queries: [[[`ı${DOT_ABOVE}`]], [[`I${DOT_ABOVE}`]], [[`i${DOT_ABOVE}`, "a"]], [["b"]]],
     }),
   },
 ] as const;
@@ -735,11 +824,15 @@ the answer: the query as typed, in capitals and in small letters must return
 the same Items. The runtime's own upper and lower case make the variants,
 which is what a keyboard with Caps Lock sends.
 */
-const cased: Ask = async (instance, slots, query) => ({
-  typed: await searched(instance, slots, query),
-  capitals: await searched(instance, slots, query.toUpperCase()),
-  small: await searched(instance, slots, query.toLowerCase()),
-});
+const cased: Ask = async (instance, slots, query) => {
+  const variants = caseVariants(query);
+
+  return {
+    typed: await searched(instance, slots, variants.typed),
+    capitals: await searched(instance, slots, variants.capitals),
+    small: await searched(instance, slots, variants.small),
+  };
+};
 
 const fewerCapitals = (all: Cased): Cased => ({ ...all, capitals: all.capitals.slice(1) });
 
@@ -794,10 +887,20 @@ oracleProperty<History, number, Plan>({
     limits:
       "The variants are the runtime's toUpperCase and toLowerCase. No accented letter and no ß.",
   },
-  histories: { ...HISTORIES, runs: 6, states: [...EXACT_STATES], constructed: [...CONSTRUCTED] },
+  histories: {
+    ...HISTORIES,
+    arbitrary: dottedHistory,
+    runs: 6,
+    states: [...EXACT_STATES],
+    constructed: [...CONSTRUCTED, ...CASE_ONLY],
+  },
   resolve,
   model: (plan) => plan.queries.length * 2,
-  reached: (plan) => reachedOf(plan, plan.queries, expectedOf(plan, plan.queries)),
+  reached: (plan, trace) =>
+    reachedOf(plan, plan.queries, {
+      saved: at(trace, "saved", CasedSchema).map(({ typed }) => typed),
+      changed: at(trace, "changed", CasedSchema).map(({ typed }) => typed),
+    }),
   driver: (plan, observe) => driven(plan, plan.queries, observe, cased),
   check: (_plan, trace, owed) => sameInEveryCase(trace, owed),
   calibrations: [
@@ -892,8 +995,6 @@ oracleProperty<History, Expected, Plan>({
 No query text makes the list fail. The text is any string without a lone
 surrogate, because a URL cannot carry one, up to ten units past the limit.
 */
-const LIMIT = 200;
-
 const statusOf: Ask = async (instance, _slots, query) =>
   (await instance.send("GET", `/api/items?q=${encodeURIComponent(query)}`)).status;
 
@@ -932,20 +1033,12 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
       },
     ],
   },
-  model: (queries) => queries.flatMap((query) => [query.length <= LIMIT ? 200 : 400]),
+  model: (queries) => queries.map((query) => owedStatus(query)),
   reached: (queries) => [
     ...(queries.some((query) => query.length === LIMIT) ? ["at the limit"] : []),
     ...(queries.some((query) => query.length > LIMIT) ? ["past the limit"] : []),
   ],
-  driver: (queries, observe) =>
-    driven(
-      { ...SEEDED, changed: [] },
-      queries,
-      (checkpoint, value) => {
-        if (checkpoint === "saved") observe(checkpoint, value);
-      },
-      statusOf,
-    ),
+  driver: (queries, observe) => driven({ ...SEEDED, changed: [] }, queries, observe, statusOf),
   check: (_queries, trace, expected) =>
     differs(
       "saved",
@@ -953,7 +1046,15 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
       at(trace, "saved", z.number()),
       expected,
       "a query text got another status",
-    ) ?? pass,
+    ) ??
+    differs(
+      "changed",
+      "no error",
+      at(trace, "changed", z.number()),
+      expected,
+      "a query text got another status after the changes",
+    ) ??
+    pass,
   calibrations: [
     {
       name: "a query text answers 500",
