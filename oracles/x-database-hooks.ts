@@ -1,4 +1,4 @@
-/* oxlint-disable quality/no-reflect-get, quality/no-reflect-apply, quality/no-unknown-returns, threadsift/no-runtime-typeof -- The guard wraps the Instance's database in a proxy that counts the calls of each method that opens a statement, whatever its arguments. */
+/* oxlint-disable quality/no-reflect-get, quality/no-reflect-apply, quality/no-unknown-returns, threadsift/no-runtime-typeof -- The hooks wrap the Instance's database in a proxy that counts the calls of each method that opens a statement, or runs an action before the first batch that writes the comments of a thread, whatever the arguments or statements hold. */
 import type { Database } from "../src/core/kernel/database.ts";
 
 const OPENING_CALLS = new Set([
@@ -53,8 +53,8 @@ export function progressGuard(limit = CALLS_PER_READ): ProgressGuard {
 
     calls += 1;
 
-    if (calls > limit && !released) {
-      message ??=
+    if (calls > limit && !released && message === null) {
+      message =
         "no progress: the Instance opened " + String(limit) + " database calls for one read";
 
       throw new Error(message);
@@ -81,4 +81,29 @@ export function progressGuard(limit = CALLS_PER_READ): ProgressGuard {
     },
     tripped: () => message,
   };
+}
+
+interface Statement {
+  readonly toSQL?: () => { readonly sql: string };
+}
+
+const WRITES_COMMENTS = 'into "thread_comments"';
+
+const writesComments = (statements: ReadonlyArray<Statement>): boolean =>
+  statements.some((statement) => statement.toSQL?.().sql.includes(WRITES_COMMENTS) === true);
+
+export function beforePublication(db: Database, action: () => Promise<void>): Database {
+  return new Proxy(db, {
+    get(target, property) {
+      const member: unknown = Reflect.get(target, property, target);
+
+      if (property !== "batch" || typeof member !== "function") return member;
+
+      return async (statements: ReadonlyArray<Statement>): Promise<unknown> => {
+        if (writesComments(statements)) await action();
+
+        return Reflect.apply(member, target, [statements]);
+      };
+    },
+  });
 }

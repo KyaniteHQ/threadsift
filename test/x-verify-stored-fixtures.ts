@@ -8,12 +8,25 @@ import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { verifyJobStates } from "./x-intake-rows.ts";
-import { authored, reply, thread } from "./x-thread-fixtures.ts";
+import { SECOND_FACT, authored, reply, thread } from "./x-thread-fixtures.ts";
 
 export const valueOf = (statusId: string): XThreadValue => XThreadSchema.parse(authored(statusId));
 
 export const withOneReply = (statusId: string): XThreadValue =>
   XThreadSchema.parse(thread([reply(1_000_000_000_000_000_031n, statusId)], { id: statusId }));
+
+export function threadBy(statusId: string, author: string) {
+  const question = 1_000_000_000_000_000_021n;
+
+  return thread(
+    [
+      reply(question, statusId, { author: "bob" }),
+      reply(1_000_000_000_000_000_022n, question, { author, text: SECOND_FACT }),
+      reply(1_000_000_000_000_000_023n, statusId, { author: "carol" }),
+    ],
+    { id: statusId, author },
+  );
+}
 
 export const allJudged = (value: XThreadValue, verdicts: Judged = {}): Judged => ({
   ...Object.fromEntries([value.post, ...value.replies].map(({ id }) => [id, "verified"] as const)),

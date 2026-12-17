@@ -195,12 +195,16 @@ export function repliesFromOthers({
   ).length;
 }
 
-function storedReplies(itemId: number | Readonly<SQLWrapper>, otherThan: string | null = null) {
+function storedReplies(
+  itemId: number | Readonly<SQLWrapper>,
+  incomingAuthor: string | null = null,
+) {
   const generation = sql`max(coalesce((select max(newest.generation) from ${threadComments} as newest where newest.item_id = ${itemId} and newest.kind = 'comment'), -1), coalesce((select max(joined.generation) from ${threads} as joined where joined.item_id = ${itemId} and joined.follow_ups > 0), -1))`;
+  const storedAuthor = sql`coalesce((select ${items.author} from ${items} where ${items.id} = ${itemId}), ${incomingAuthor})`;
   const byOthers =
-    otherThan === null ? sql`` : sql` and lower(kept.author) is not ${otherThan.toLowerCase()}`;
+    incomingAuthor === null ? sql`` : sql` and lower(kept.author) is not lower(${storedAuthor})`;
   const followUps =
-    otherThan === null
+    incomingAuthor === null
       ? sql`coalesce((select stored.follow_ups from ${threads} as stored where stored.item_id = ${itemId} and stored.generation = ${generation}), 0)`
       : sql`0`;
 
@@ -223,9 +227,11 @@ export function holdsAtLeastStoredFromOthers(
 export async function storedReplyCount(
   db: Database,
   itemId: number | Readonly<SQLWrapper>,
-  otherThan: string | null = null,
+  incomingAuthor: string | null = null,
 ): Promise<number> {
-  const [row] = await db.select({ stored: storedReplies(itemId, otherThan) }).from(sql`(select 1)`);
+  const [row] = await db
+    .select({ stored: storedReplies(itemId, incomingAuthor) })
+    .from(sql`(select 1)`);
 
   return row?.stored ?? 0;
 }

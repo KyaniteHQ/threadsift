@@ -11,10 +11,12 @@ import {
   repliesOf,
 } from "../../thread/core/thread-store.ts";
 
+type Compared = Pick<StoredThread, "nodes" | "followUps" | "author">;
+
 export async function fewerXRepliesThanStored(
   db: Database,
   itemId: number,
-  thread: Readonly<StoredThread>,
+  thread: Readonly<Compared>,
 ): Promise<boolean> {
   const owner = ownerOfItem(itemId);
 
@@ -24,6 +26,6 @@ export async function fewerXRepliesThanStored(
   );
 }
 
-export function holdsAtLeastStoredXReplies(itemId: number, thread: Readonly<StoredThread>) {
+export function holdsAtLeastStoredXReplies(itemId: number, thread: Readonly<Compared>) {
   return sql`${holdsAtLeastStored(itemId, repliesOf(thread))} and ${holdsAtLeastStoredFromOthers(itemId, thread)}`;
 }

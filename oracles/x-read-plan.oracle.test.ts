@@ -17,13 +17,17 @@ what each calls.
 A conversation that reports 461 replies holds a thread of 45 posts that its
 author wrote and 60 replies of other people with up to 1,000 likes, and X's
 search returns no more of its replies. How many of the 60 does the Item keep?
-Every post of the thread is a reply too, so a count that adds them reads 46
+Every post of the thread is a reply too, so a count that adds them reads 45
 after the author's search, and the read stops there with none. Likewise an
 author whose answers have more likes than any reply of other people outranks
 those replies in a cut that ranks them together, so the Item keeps the answers
 and none of the replies of other people. A refresh whose earliest replies gain
 likes and the author's answers must still keep the replies of other people that
-the Item holds, though the answers fill the count of comments that it holds.
+the Item holds, though the answers fill the count of comments that it holds. An author
+who changes their handle between two reads is the same author, so the refresh is
+compared with the saved thread by that identity, and a caller who replaces its
+Digest while a read runs gets the picks of the Digest that is pending when the
+read publishes.
 
 The reader works in two sizes. A conversation that its first post says holds at
 most 100 replies is read in one or two pages of its newest posts. A larger one
@@ -86,13 +90,15 @@ import {
   LOOKUP_WORST_MICROS,
   ROOT_TEXT,
   declaredOf,
+  fingerprint,
   pickedOf,
+  worldOf,
 } from "./x-conversation.ts";
 import type { Spec } from "./x-conversation.ts";
+import { beforePublication, progressGuard } from "./x-database-hooks.ts";
+import type { ProgressGuard } from "./x-database-hooks.ts";
 import { FAILURES, startLoopback } from "./x-loopback.ts";
 import type { Fault } from "./x-loopback.ts";
-import { progressGuard } from "./x-progress-guard.ts";
-import type { ProgressGuard } from "./x-progress-guard.ts";
 import { X_REPLIES_KEPT_MAX, expectedReads } from "./x-read-model.ts";
 import type { Expected, PlannedRead } from "./x-read-model.ts";
 
@@ -132,6 +138,7 @@ const DAY_ROOMS = [
 interface Refresh {
   readonly world: "same" | "fewer";
   readonly answered: boolean;
+  readonly renamed: boolean;
   readonly fault: Fault | null;
 }
 
@@ -145,6 +152,7 @@ interface History {
   readonly link: "first" | "reply";
   readonly bulk: boolean;
   readonly pick: boolean;
+  readonly swap: boolean;
   readonly item: number;
   readonly dayLeft: number;
   readonly fault: Fault | null;
@@ -154,6 +162,7 @@ interface History {
 interface Plan {
   readonly spec: Spec;
   readonly pick: boolean;
+  readonly swap: boolean;
   readonly item: number;
   readonly dayLimit: number;
   readonly daySpent: number;
@@ -187,6 +196,7 @@ const fault = oneof(
 const refresh = record({
   world: constantFrom("same" as const, "fewer" as const),
   answered: boolean(),
+  renamed: constantFrom(false, false, true),
   fault,
 });
 
@@ -205,6 +215,7 @@ const history = record({
   link: constantFrom("first" as const, "first" as const, "first" as const, "reply" as const),
   bulk: constantFrom(false, false, false, true),
   pick: boolean(),
+  swap: constantFrom(false, false, true),
   item: oneof(constantFrom(...ITEM_LIMITS), constantFrom(NO_LIMIT, NO_LIMIT)),
   dayLeft: oneof(constantFrom(...DAY_ROOMS), constantFrom(WIDE_DAY, WIDE_DAY)),
   fault,
@@ -212,7 +223,7 @@ const history = record({
 });
 
 function specOf(
-  raw: Readonly<Omit<History, "item" | "dayLeft" | "fault" | "refreshes" | "pick">>,
+  raw: Readonly<Omit<History, "item" | "dayLeft" | "fault" | "refreshes" | "pick" | "swap">>,
 ): Spec {
   return {
     others: raw.others,
@@ -223,6 +234,7 @@ function specOf(
     hidden: raw.hidden,
     link: raw.others.length === 0 ? "first" : raw.link,
     bulk: raw.bulk,
+    renamed: false,
   };
 }
 
@@ -250,14 +262,21 @@ function resolve(raw: Readonly<History>): Plan {
   return {
     spec,
     pick: raw.pick,
+    swap: raw.pick && raw.swap,
     item: raw.item,
     dayLimit,
     daySpent: dayLimit - raw.dayLeft,
     fault: raw.fault,
     refreshes: raw.refreshes.map((again) => {
       const later = again.world === "fewer" ? fewerOf(spec) : spec;
+      const refreshed = again.answered ? answeredOf(later) : later;
 
-      return { spec: again.answered ? answeredOf(later) : later, fault: again.fault, pick: false };
+      return {
+        spec: { ...refreshed, renamed: again.renamed },
+        fault: again.fault,
+        pick: false,
+        swap: false,
+      };
     }),
   };
 }
@@ -276,7 +295,7 @@ interface Owed {
 const roomOf = (plan: Readonly<Plan>): number => Math.min(plan.item, plan.dayLimit - plan.daySpent);
 
 const readsOf = (plan: Readonly<Plan>): ReadonlyArray<PlannedRead> => [
-  { spec: plan.spec, fault: plan.fault, pick: plan.pick },
+  { spec: plan.spec, fault: plan.fault, pick: plan.pick, swap: plan.swap },
   ...plan.refreshes,
 ];
 
@@ -305,6 +324,7 @@ const SeenSchema = z.object({
   fetch: z.string().nullable(),
   rootKept: z.boolean(),
   storedReplies: z.array(z.string()),
+  storedBodies: z.array(z.string()),
   storedParts: z.array(z.string()),
   keptIds: z.array(z.string()),
 });
@@ -327,6 +347,7 @@ the spend rows once the Item has settled.
 const SavedSchema = z.object({ item: z.object({ id: z.number() }) });
 
 const RepliesSchema = z.object({ id: z.string() });
+const BodiesSchema = z.object({ id: z.string(), body: z.string() });
 
 const PART_TEXT = /part (\d+) with words/gu;
 
@@ -402,7 +423,8 @@ async function configured(instance: Instance, plan: Readonly<Plan>): Promise<voi
 const SPENT_ON_DAY = "select coalesce(sum(micros), 0) as n from x_api_spend";
 const SPENT_ON_ITEM =
   "select coalesce(sum(micros), 0) as n from x_api_item_spend where item_id = ?";
-const STORED_REPLIES = "select id from thread_comments where item_id = ? and kind = 'comment'";
+const STORED_REPLIES =
+  "select id, body from thread_comments where item_id = ? and kind = 'comment' and generation = (select max(generation) from threads where item_id = ?)";
 const KEPT_REPLIES =
   "select id from thread_comments where item_id = ? and kind = 'comment' and kept = 1";
 
@@ -419,6 +441,7 @@ const UNREAD: Omit<Seen, "index" | "unsettled"> = {
   fetch: null,
   rootKept: false,
   storedReplies: [],
+  storedBodies: [],
   storedParts: [],
   keptIds: [],
 };
@@ -433,22 +456,68 @@ const CALLER_DIGEST = {
   keyPoints: ["A file copy can tear a page"],
 };
 
-function pastedBy(server: Server, read: Readonly<PlannedRead>): Json {
-  const url = "https://x.com/" + AUTHOR_HANDLE + "/status/" + server.linkId;
-  const picked = read.pick ? pickedOf(read.spec) : null;
+const linkOf = (server: Server): string =>
+  "https://x.com/" + AUTHOR_HANDLE + "/status/" + server.linkId;
 
-  return picked === null ? { url } : { url, digest: { ...CALLER_DIGEST, keptComments: [picked] } };
+const withDigest = (url: string, keptComments: ReadonlyArray<string>): Json => ({
+  url,
+  digest: { ...CALLER_DIGEST, keptComments },
+});
+
+function pastedBy(server: Server, read: Readonly<PlannedRead>): Json {
+  const url = linkOf(server);
+  const picked = read.pick ? pickedOf(read.spec) : null;
+  const decoy = worldOf(read.spec).posts.findLast(({ role }) => role === "other");
+
+  if (picked === null) return { url };
+
+  return withDigest(url, read.swap ? (decoy === undefined ? [] : [decoy.id]) : [picked]);
+}
+
+interface Replacing {
+  action: (() => Promise<void>) | null;
+}
+
+const replacedBy = (replacing: Replacing) => async (): Promise<void> => {
+  const { action } = replacing;
+
+  replacing.action = null;
+  await action?.();
+};
+
+function replacementOf(
+  instance: Instance,
+  server: Server,
+  read: Readonly<PlannedRead>,
+): (() => Promise<void>) | null {
+  const picked = pickedOf(read.spec);
+
+  if (!read.swap || picked === null) return null;
+
+  return async () => {
+    const answered = await instance.send(
+      "POST",
+      "/api/items",
+      withDigest(linkOf(server), [picked]),
+    );
+
+    if (answered.status !== 200) {
+      throw new Error("the second Paste answered " + String(answered.status));
+    }
+  };
 }
 
 async function readOf(
   instance: Instance,
   server: Server,
   read: Readonly<PlannedRead>,
-  context: Readonly<{ index: number; guard: ProgressGuard }>,
+  context: Readonly<{ index: number; guard: ProgressGuard; replacing: Replacing }>,
 ): Promise<Seen> {
-  const { index, guard } = context;
+  const { index, guard, replacing } = context;
   const { served } = server;
   const before = served.spent;
+
+  replacing.action = replacementOf(instance, server, read);
 
   try {
     const { item } = await instance.read("POST", "/api/items", SavedSchema, pastedBy(server, read));
@@ -458,6 +527,7 @@ async function readOf(
 
     const detail = await guard.uncounted(() => instance.detail(item.id));
     const postText = detail.postText ?? "";
+    const rows = instance.database.rows(BodiesSchema, STORED_REPLIES, item.id, item.id);
 
     return {
       index,
@@ -473,10 +543,8 @@ async function readOf(
       retry: detail.retry,
       fetch: detail.fetch,
       rootKept: postText.startsWith(ROOT_TEXT),
-      storedReplies: instance.database
-        .rows(RepliesSchema, STORED_REPLIES, item.id)
-        .map(({ id }) => id)
-        .toSorted(),
+      storedReplies: rows.map(({ id }) => id).toSorted(),
+      storedBodies: rows.map(({ id, body }) => id + "=" + fingerprint(body)).toSorted(),
       storedParts: [...postText.matchAll(PART_TEXT)].map(([, id]) => id ?? ""),
       keptIds: instance.database
         .rows(RepliesSchema, KEPT_REPLIES, item.id)
@@ -495,12 +563,13 @@ async function driven(
   const room = { item: plan.item, day: plan.dayLimit - plan.daySpent };
   const server = await startLoopback(plan.spec, room);
   const guard = progressGuard();
+  const replacing: Replacing = { action: null };
 
   try {
     const instance = await Instance.start({
       secretKey: SECRET_KEY,
       xApiOrigin: server.url,
-      wrapDatabase: guard.database,
+      wrapDatabase: (db) => guard.database(beforePublication(db, replacedBy(replacing))),
     });
 
     try {
@@ -514,7 +583,7 @@ async function driven(
         guard.begin();
         // oxlint-disable-next-line eslint/no-await-in-loop -- each read follows the Item that the one before it left.
         const seen = await (stuck === null
-          ? readOf(instance, server, read, { index, guard })
+          ? readOf(instance, server, read, { index, guard, replacing })
           : Promise.resolve({
               ...UNREAD,
               index,
@@ -593,7 +662,7 @@ function takes(seen: Readonly<Seen>, expected: Readonly<Expected>): Verdict | un
 
 function shownOf(
   seen: Readonly<Seen>,
-  { shown: owedShown, rootKept }: Readonly<Expected>,
+  { shown: owedShown, rootKept, digested }: Readonly<Expected>,
 ): Verdict | undefined {
   return (
     differs(
@@ -606,7 +675,7 @@ function shownOf(
     differs(
       "read",
       "stopped",
-      [seen.fetch, seen.retry],
+      [seen.fetch, seen.retry === "digest" && digested ? owedShown.retry : seen.retry],
       [owedShown.fetch, owedShown.retry],
       label(seen) + "the Item's fetch result and Try again are not what the end of the read owes",
     ) ??
@@ -633,6 +702,13 @@ function stored(seen: Readonly<Seen>, expected: Readonly<Expected>): Verdict | u
       expected.replies,
       label(seen) +
         "the Item's stored replies are not what the cut keeps of the replies that the read took",
+    ) ??
+    differs(
+      "read",
+      "stopped",
+      seen.storedBodies,
+      expected.bodies,
+      label(seen) + "the Item's stored replies hold other text than the replies that the read took",
     ) ??
     (expected.kept === null
       ? undefined
@@ -749,6 +825,15 @@ function statesOf(plan: Readonly<Plan>): ReadonlyArray<string> {
     states.push("a refresh answered the earliest replies");
   }
   if (reads && spec.bulk) states.push("replies of 24,000 bytes");
+  if (plan.refreshes.some((later) => later.spec.renamed)) {
+    states.push("the author changed the handle on a refresh");
+  }
+  if (plan.pick && plan.refreshes.length > 0 && pickedOf(spec) !== null) {
+    states.push("a refresh followed a caller's Digest");
+  }
+  if (plan.swap && pickedOf(spec) !== null && (first?.replies.length ?? 0) > 0) {
+    states.push("a caller replaced its Digest during the read");
+  }
   if (plan.pick && pickedOf(spec) !== null) states.push("a Digest names an answer");
   if (owed.large && first?.searches === 4) states.push("third step of the ladder");
   if (bothSides(plan)) states.push("likes on both sides of a step");
@@ -777,6 +862,7 @@ const BASE: History = {
   link: "first",
   bulk: false,
   pick: false,
+  swap: false,
   item: NO_LIMIT,
   dayLeft: WIDE_DAY,
   fault: null,
@@ -966,25 +1052,25 @@ const CASES = {
   "a stopped refresh finds fewer replies and a later one replaces them": {
     ...BY_ONE_HUNDRED,
     refreshes: [
-      { world: "same", answered: false, fault: { at: 2, how: "rate-limit" } },
-      { world: "same", answered: false, fault: null },
+      { world: "same", answered: false, renamed: false, fault: { at: 2, how: "rate-limit" } },
+      { world: "same", answered: false, renamed: false, fault: null },
     ],
   },
   "a completed refresh finds fewer replies": {
     ...BY_ONE_HUNDRED,
-    refreshes: [{ world: "fewer", answered: false, fault: null }],
+    refreshes: [{ world: "fewer", answered: false, renamed: false, fault: null }],
   },
   "the earliest replies gain likes and the author's answers on a refresh": {
     ...BASE,
     others: sameLikes(50, 100),
     hidden: 400,
-    refreshes: [{ world: "same", answered: true, fault: null }],
+    refreshes: [{ world: "same", answered: true, renamed: false, fault: null }],
   },
   "a refresh finds fewer replies of other people and more answers": {
     ...BASE,
     others: sameLikes(50, 100),
     hidden: 400,
-    refreshes: [{ world: "fewer", answered: true, fault: null }],
+    refreshes: [{ world: "fewer", answered: true, renamed: false, fault: null }],
   },
   "40 replies and 32 answers of 24,000 bytes each under 1 USD": {
     ...BASE,
@@ -1001,6 +1087,34 @@ const CASES = {
     answerLikes: 1000,
     hidden: 0,
     pick: true,
+  },
+  "a refresh follows a caller's Digest": {
+    ...BASE,
+    others: [0, ...sameLikes(30, 10)],
+    answers: 1,
+    answerLikes: 1000,
+    pick: true,
+    refreshes: [{ world: "same", answered: false, renamed: false, fault: null }],
+  },
+  "the author changes the handle on a refresh": {
+    ...BASE,
+    others: sameLikes(5, 100),
+    answers: 5,
+    refreshes: [{ world: "same", answered: false, renamed: true, fault: null }],
+  },
+  "the author changes the handle and the refresh finds fewer replies": {
+    ...BASE,
+    others: sameLikes(10, 100),
+    answers: 5,
+    refreshes: [{ world: "fewer", answered: false, renamed: true, fault: null }],
+  },
+  "a caller replaces its Digest during the read": {
+    ...BASE,
+    others: [0, ...sameLikes(30, 10)],
+    answers: 1,
+    answerLikes: 1000,
+    pick: true,
+    swap: true,
   },
 } as const satisfies Readonly<Record<string, History>>;
 
@@ -1152,6 +1266,9 @@ const STOPPED_STATES = [
   "a refresh answered the earliest replies",
   "replies of 24,000 bytes",
   "a Digest names an answer",
+  "the author changed the handle on a refresh",
+  "a refresh followed a caller's Digest",
+  "a caller replaced its Digest during the read",
 ] as const;
 
 oracleProperty<History, Owed, Plan>({
@@ -1182,7 +1299,10 @@ oracleProperty<History, Owed, Plan>({
     "src/features/x/core/x-replies-ranked.ts#keptIds",
     "src/features/x/core/x-replies-ranked.ts#rankedThread",
     "src/features/x/core/x-replies-ranked.ts#readApiThread",
+    "src/features/x/core/x-api-stored.ts#pendingDigestOf",
     "src/features/x/core/x-api-stored.ts#pickedComments",
+    "src/features/x/core/x-api-publish.ts#pendingDigestIs",
+    "src/features/x/core/x-api-publish.ts#reselected",
     "src/features/x/core/x-stored-replies.ts#fewerXRepliesThanStored",
     "src/features/x/core/x-stored-replies.ts#holdsAtLeastStoredXReplies",
     "src/features/thread/core/thread-store.ts#repliesOf",
@@ -1197,12 +1317,12 @@ oracleProperty<History, Owed, Plan>({
   ],
   law: {
     statement:
-      "For every read, if X fails or garbles an answer after the first post, or the limits end the read before the plan does, the Item's X note names the cause and the Item offers Try again; a read that ends complete shows no note. Every read, stopped or complete, stores the author's unbroken thread of the posts it took and the replies of other people that the cut keeps of the replies it took: at least 20 and at most 40, ranked by likes, with the author's answers to a kept reply. The cut keeps every reply the caller's Digest names, with the reply it answers. A refresh that took fewer comments than the Item stores, or fewer replies of other people than it stores, keeps the saved thread, with the note of the stop when it stopped and x-fewer-replies when it completed. A reply or an answer that holds 24,000 bytes of text is stored with the post and every other kept comment.",
+      "For every read, if X fails or garbles an answer after the first post, or the limits end the read before the plan does, the Item's X note names the cause and the Item offers Try again; a read that ends complete shows no note. Every read, stopped or complete, stores the author's unbroken thread of the posts it took and the replies of other people that the cut keeps of the replies it took: at least 20 and at most 40, ranked by likes, with the author's answers to a kept reply. The cut keeps every reply that the caller's Digest names, with the reply it answers, and that Digest is the one pending when the read publishes. A refresh that took fewer comments than the Item stores, or fewer replies of other people than it stores, keeps the saved thread, with the note of the stop when it stopped and x-fewer-replies when it completed. A reply or an answer that holds 24,000 bytes of text is stored with the post and every other kept comment, with its whole text. An author who changes their handle between two reads is the same author.",
     authority:
       DECISION +
-      ": a read that stops early is never stored or shown as a complete read, and only the replies of other people count toward the 40. docs/architecture/fetchers.md, Replies kept: the 80% likes rule, raised to X_REPLIES_MIN and cut at X_REPLIES_KEPT_MAX, ranked by likes, then by replies, then the older first, over the replies of other people only, raised again until the replies of other people that the Item stored are all held, with the author's answers kept with the reply they answer and every reply a Digest names kept with the reply it answers. X's search takes at least 10 posts a page (OpenAPI max_results, minimum 10), and X bills each post and user it returns, so the read ends when the limits leave less.",
+      ": a read that stops early is never stored or shown as a complete read, and only the replies of other people count toward the 40. docs/architecture/fetchers.md, Replies kept: the 80% likes rule, raised to X_REPLIES_MIN and cut at X_REPLIES_KEPT_MAX, ranked by likes, then by replies, then the older first, over the replies of other people only, raised again until the replies of other people that the Item stored are all held, with the author's answers kept with the reply they answer and every reply a Digest names kept with the reply it answers. The saved thread's replies are told apart from the author's by the author the Item saved, and the read's by the author of the read. X's search takes at least 10 posts a page (OpenAPI max_results, minimum 10), and X bills each post and user it returns, so the read ends when the limits leave less.",
     limits:
-      "Only a failed or unreadable answer to a search, and the limits, end a read in these histories. A failed first lookup, and a quote lookup, are not generated. A reply has the first post as its parent, and an answer of the author has the reply it answers as its parent. A refresh that finds fewer replies is a conversation with half of the replies of other people. A refresh that answers the earliest replies gives 20 of them 10,000 likes and an answer of the author each. Only the first Paste of a history carries a Digest, and it names the first answer of the author.",
+      "Only a failed or unreadable answer to a search, and the limits, end a read in these histories. A failed first lookup, and a quote lookup, are not generated. A reply has the first post as its parent, and an answer of the author has the reply it answers as its parent. A refresh that finds fewer replies is a conversation with half of the replies of other people. A refresh that answers the earliest replies gives 20 of them 10,000 likes and an answer of the author each. Only the first Paste of a history carries a Digest, and it names the first answer of the author. A history can have the first Paste carry a Digest that names another reply and a second Paste replace it with the one that names the answer while the first read publishes. A refresh can show the author under another handle.",
   },
   histories: {
     ...HISTORIES,
@@ -1240,6 +1360,10 @@ oracleProperty<History, Owed, Plan>({
         "a refresh finds fewer replies of other people and more answers",
         "40 replies and 32 answers of 24,000 bytes each under 1 USD",
         "a caller's Digest keeps the author's answer to a reply nobody liked",
+        "a refresh follows a caller's Digest",
+        "the author changes the handle on a refresh",
+        "the author changes the handle and the refresh finds fewer replies",
+        "a caller replaces its Digest during the read",
       ],
       STOPPED_STATES,
     ),
@@ -1336,6 +1460,40 @@ oracleProperty<History, Owed, Plan>({
         constructed: "a caller's Digest keeps the author's answer to a reply nobody liked",
       },
       corrupt: (trace) => withNote(trace, (seen) => ({ ...seen, keptIds: [] })),
+    },
+    {
+      name: "a refresh after a caller's Digest stores the replies of both generations",
+      law: "stopped",
+      history: { constructed: "a refresh follows a caller's Digest" },
+      corrupt: (trace) =>
+        withNote(trace, (seen) => ({ ...seen, storedReplies: [...seen.storedReplies, "1"] }), 1),
+    },
+    {
+      name: "a refresh after the author changed the handle is refused",
+      law: "stopped",
+      history: { constructed: "the author changes the handle on a refresh" },
+      corrupt: (trace) =>
+        withNote(
+          trace,
+          (seen) => ({ ...seen, fetch: "unreadable", note: "x-fewer-replies", retry: null }),
+          1,
+        ),
+    },
+    {
+      name: "the Digest that replaced the first one keeps no comment",
+      law: "stopped",
+      history: { constructed: "a caller replaces its Digest during the read" },
+      corrupt: (trace) => withNote(trace, (seen) => ({ ...seen, keptIds: [] })),
+    },
+    {
+      name: "a long reply is stored as its first 57 bytes",
+      law: "stopped",
+      history: { constructed: "40 replies and 32 answers of 24,000 bytes each under 1 USD" },
+      corrupt: (trace) =>
+        withNote(trace, (seen) => ({
+          ...seen,
+          storedBodies: seen.storedBodies.map((entry) => entry.replace(/=\d+\|.*$/u, "=57||")),
+        })),
     },
     {
       name: "the read makes no progress",

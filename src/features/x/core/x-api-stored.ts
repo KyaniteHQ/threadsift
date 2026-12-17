@@ -4,7 +4,7 @@ import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import type { Fetched } from "../../media/core/details.ts";
+import type { Concluded } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
 import { threadOf } from "./x-api-map.ts";
@@ -17,16 +17,22 @@ export interface ApiRead {
   readonly status: "x-api";
   readonly thread: StoredThread;
   readonly stopped: XStoppedReadNote | null;
+  readonly reads: Readonly<XApiReads>;
+  readonly pending: string | null;
 }
 
-export const ANSWER_REFUSED: Fetched = concludedOfRefusal("api-answer-refused");
+export const ANSWER_REFUSED: Concluded = concludedOfRefusal("api-answer-refused");
 
-async function pickedComments(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
+async function pendingDigestOf(db: Database, itemId: number): Promise<string | null> {
   const [item] = await db
     .select({ pending: items.pendingDigest })
     .from(items)
     .where(eq(items.id, itemId));
-  const pending = item?.pending ?? null;
+
+  return item?.pending ?? null;
+}
+
+function pickedComments(pending: string | null): ReadonlyArray<string> {
   const read = pending === null ? null : readStoredDigest(pending);
 
   return read?.kind === "readable" ? (read.digest.keptComments ?? []) : [];
@@ -37,18 +43,13 @@ export async function storedOf(
   itemId: number,
   reads: Readonly<XApiReads>,
   stopped: XStoppedReadNote | null,
-): Promise<ApiRead | Fetched> {
+): Promise<ApiRead | Concluded> {
   const value = threadOf(reads);
 
   if (value === null) return ANSWER_REFUSED;
 
-  const ranked = await readApiThread(
-    db,
-    itemId,
-    reads.statusId,
-    value,
-    await pickedComments(db, itemId),
-  );
+  const pending = await pendingDigestOf(db, itemId);
+  const ranked = await readApiThread(db, itemId, reads.statusId, value, pickedComments(pending));
 
   if (ranked.kind === "refused") return ANSWER_REFUSED;
 
@@ -58,6 +59,6 @@ export async function storedOf(
   });
 
   return parsed.kind === "thread"
-    ? { status: "x-api", thread: parsed.thread, stopped }
+    ? { status: "x-api", thread: parsed.thread, stopped, reads, pending }
     : ANSWER_REFUSED;
 }

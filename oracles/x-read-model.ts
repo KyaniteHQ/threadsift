@@ -2,13 +2,14 @@
 import { X_REPLIES_KEPT_MAX, X_REPLIES_MIN } from "../src/core/contract/limits.ts";
 import { X_API_POST_MICROS, X_API_USER_MICROS } from "../src/core/contract/x-api-contract.ts";
 import {
-  AUTHOR_HANDLE,
   LOOKUP_WORST_MICROS,
+  bodyOf,
   declaredOf,
+  fingerprint,
   pickedOf,
   worldOf,
 } from "./x-conversation.ts";
-import type { Post, Spec } from "./x-conversation.ts";
+import type { Post, Spec, World } from "./x-conversation.ts";
 import type { Failure, Fault, Room } from "./x-loopback.ts";
 
 export { X_REPLIES_KEPT_MAX };
@@ -39,6 +40,7 @@ export interface PlannedRead {
   readonly spec: Spec;
   readonly fault: Fault | null;
   readonly pick: boolean;
+  readonly swap: boolean;
 }
 
 export interface Shown {
@@ -55,7 +57,9 @@ export interface Expected {
   readonly others: ReadonlyArray<string>;
   readonly author: ReadonlyArray<string>;
   readonly shown: Shown;
+  readonly digested: boolean;
   readonly replies: ReadonlyArray<string>;
+  readonly bodies: ReadonlyArray<string>;
   readonly parts: ReadonlyArray<string>;
   readonly kept: ReadonlyArray<string> | null;
 }
@@ -81,6 +85,7 @@ interface Page {
 
 interface Stored {
   readonly replies: ReadonlyArray<string>;
+  readonly bodies: ReadonlyArray<string>;
   readonly parts: ReadonlyArray<string>;
   readonly others: number;
 }
@@ -88,7 +93,7 @@ interface Stored {
 const priceOf = (posts: number, users: number): number =>
   posts * X_API_POST_MICROS + users * X_API_USER_MICROS;
 
-const isAuthor = ({ handle }: Readonly<Post>): boolean => handle === AUTHOR_HANDLE;
+const isAuthor = ({ role }: Readonly<Post>): boolean => role !== "other";
 
 const newestFirst = (posts: ReadonlyArray<Post>): ReadonlyArray<Post> =>
   posts.toSorted((first, second) => (BigInt(second.id) > BigInt(first.id) ? 1 : -1));
@@ -225,16 +230,19 @@ function rankedOf(posts: ReadonlyArray<Post>, ids: ReadonlySet<string>): Readonl
     );
 }
 
-function storedOf(
-  posts: ReadonlyArray<Post>,
+function bodiesOf(world: Readonly<World>, id: string): string {
+  const post = world.posts.find((candidate) => candidate.id === id);
+
+  return id + "=" + fingerprint(post === undefined ? "" : bodyOf(post, world));
+}
+
+function keptFor(
+  { posts }: Readonly<World>,
   ids: ReadonlySet<string>,
-  held: Stored,
-  pick: string | null,
-): Stored {
-  const parts = chainOf(posts, ids);
-  const ranked = rankedOf(posts, ids);
-  const picked = posts.find(({ id }) => id === pick && ids.has(id));
-  const keptFor = (count: number) => {
+  ranked: ReadonlyArray<Post>,
+  picked: Post | undefined,
+) {
+  return (count: number) => {
     const others = new Set(ranked.slice(0, count).map(({ id }) => id));
 
     if (picked?.parent !== undefined && picked.parent !== null && ids.has(picked.parent)) {
@@ -250,6 +258,23 @@ function storedOf(
 
     return { others, answers };
   };
+}
+
+function storedOf(
+  world: Readonly<World>,
+  ids: ReadonlySet<string>,
+  held: Stored,
+  pick: string | null,
+): Stored {
+  const { posts } = world;
+  const parts = chainOf(posts, ids);
+  const ranked = rankedOf(posts, ids);
+  const kept = keptFor(
+    world,
+    ids,
+    ranked,
+    posts.find(({ id }) => id === pick && ids.has(id)),
+  );
   let count = Math.min(
     ranked.length,
     Math.max(
@@ -259,17 +284,19 @@ function storedOf(
   );
   const heldAll = held.replies.length + held.parts.length;
   const holds = (at: number): boolean => {
-    const { others, answers } = keptFor(at);
+    const { others, answers } = kept(at);
 
     return parts.length + others.size + answers.length >= heldAll && others.size >= held.others;
   };
 
   while (count < ranked.length && !holds(count)) count += 1;
 
-  const { others, answers } = keptFor(count);
+  const { others, answers } = kept(count);
+  const replies = [...others, ...answers.map(({ id }) => id)].toSorted();
 
   return {
-    replies: [...others, ...answers.map(({ id }) => id)].toSorted(),
+    replies,
+    bodies: replies.map((id) => bodiesOf(world, id)),
     parts,
     others: others.size,
   };
@@ -286,7 +313,8 @@ const noteOf = (ending: Ending): string | null => {
 
 function readOf(read: Readonly<PlannedRead>, room: number) {
   const { spec } = read;
-  const { posts } = worldOf(spec);
+  const world = worldOf(spec);
+  const { posts } = world;
   const run: Run = {
     ids: new Set(),
     searches: 0,
@@ -298,12 +326,20 @@ function readOf(read: Readonly<PlannedRead>, room: number) {
   const declared = declaredOf(spec);
   const context = { room, fault: read.fault, posts };
 
-  if (spec.link === "reply" || declared === 0) return { run, posts, ending: "complete" as const };
+  if (spec.link === "reply" || declared === 0) return { run, world, ending: "complete" as const };
 
   if (declared > SMALL_REPLIES) readLarge(run, context);
   else readSmall(run, context);
 
-  return { run, posts, ending: endingOf(run, posts) };
+  return { run, world, ending: endingOf(run, posts) };
+}
+
+function shownAfter(note: string | null, fewer: boolean): Shown {
+  const retry = note === null ? null : "paste";
+
+  return fewer
+    ? { note: note ?? FEWER_NOTE, fetch: "unreadable", retry }
+    : { note, fetch: "ok", retry };
 }
 
 export function expectedReads(
@@ -311,17 +347,19 @@ export function expectedReads(
   room: Readonly<Room>,
 ): ReadonlyArray<Expected> {
   const results: Array<Expected> = [];
-  let stored: Stored = { replies: [], parts: [], others: 0 };
+  let stored: Stored = { replies: [], bodies: [], parts: [], others: 0 };
   let spent = 0;
+  let digested = false;
 
   for (const read of reads) {
     const left = Math.min(room.item, room.day) - spent;
 
     if (left < LOOKUP_WORST_MICROS) break;
 
-    const { run, posts, ending } = readOf(read, left);
+    const { run, world, ending } = readOf(read, left);
+    const { posts } = world;
     const pick = read.pick ? pickedOf(read.spec) : null;
-    const candidate = storedOf(posts, run.ids, stored, pick);
+    const candidate = storedOf(world, run.ids, stored, pick);
     const fewer =
       candidate.replies.length + candidate.parts.length <
         stored.replies.length + stored.parts.length || candidate.others < stored.others;
@@ -338,16 +376,17 @@ export function expectedReads(
       author: posts
         .filter(({ id, role }) => role !== "other" && role !== "root" && run.ids.has(id))
         .map(({ id }) => id),
-      shown: fewer
-        ? { note: note ?? FEWER_NOTE, fetch: "unreadable", retry: note === null ? null : "paste" }
-        : { note, fetch: "ok", retry: note === null ? null : "paste" },
+      shown: shownAfter(note, fewer),
+      digested,
       replies: fewer ? stored.replies : candidate.replies,
+      bodies: fewer ? stored.bodies : candidate.bodies,
       parts: fewer ? stored.parts : candidate.parts,
       kept: results.length > 0 || pick === null ? null : keptOf(pick, fewer ? stored : candidate),
     });
 
     if (!fewer) stored = candidate;
 
+    digested ||= pick !== null;
     spent += run.spent;
   }
 
