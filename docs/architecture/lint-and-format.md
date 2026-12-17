@@ -48,7 +48,7 @@ It reports an `await` that runs before a `catch` block throws the caught error, 
 
 ## Whole-repository checks
 
-Lint sees one file at a time, so `pnpm run check:core-layout` and `pnpm run check:doc-refs` read across files. The import scan of `check:core-layout` is a regular expression, like the one of `threadsift/no-server-value-import`, so it shares that rule's blind spots.
+Lint sees one file at a time, so `pnpm run check:core-layout` and `pnpm run check:doc-refs` read across files. Oxlint reads only JavaScript and TypeScript, so `pnpm run check:comments` applies the kept kinds of `threadsift/no-comments` to the other tracked source files, outside the folders the lint ignores. It finds a comment with a regular expression for each language, so a comment marker inside a string that spans lines can hide a comment or report a false one. The import scan of `check:core-layout` is a regular expression, like the one of `threadsift/no-server-value-import`, so it shares that rule's blind spots.
 
 ## Fixes that run without review
 

@@ -1,5 +1,11 @@
 import { defineRule } from "@oxlint/plugins";
 
+import {
+  constraintWithUpstreamLink,
+  licenceLine,
+  onlyShebangBefore,
+} from "../shared/kept-comments.ts";
+
 const lineDirectives = [
   /^(?:oxlint|eslint)-disable(?:-next-line|-line)?\s+\S.*?\s--\s+\S/u,
   /^(?:oxlint|eslint)-enable(?:\s+[^\s,]+(?:\s*,\s*[^\s,]+)*)?$/u,
@@ -15,12 +21,6 @@ const blockDirectives = [
   /^@jsxImportSource\s+\S+$/u,
   /^oxfmt-ignore$/u,
 ];
-
-const licenceLine = /^SPDX-License-Identifier:\s+\S/mu;
-
-const constraintWithUpstreamLink = /^\S.*\shttps:\/\/\S+$/u;
-
-const onlyShebangBefore = /^(?:#![^\n]*\n)?\s*$/u;
 
 function blockBody(text: string): string {
   return text

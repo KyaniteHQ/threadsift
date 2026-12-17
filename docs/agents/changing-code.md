@@ -16,7 +16,7 @@ A fact the code cannot show goes into the commit message or the doc that owns it
 - A licence header that holds an `SPDX-License-Identifier:` line.
 - One line that names a constraint an outside dependency, platform or protocol forces and ends with its upstream `https://` link.
 
-The `threadsift/no-comments` lint rule holds the exact patterns. CSS has no lint, and one block stays there: the header of `design/system/tokens.css`, which defines the custom properties that scripts set and the stylesheet reads. A change that adds such a property adds one short clause to it.
+The `threadsift/no-comments` lint rule holds the exact patterns for JavaScript and TypeScript. `pnpm run check:comments` holds them for CSS, HTML, shell, the Containerfile, YAML, Nix, TOML and SQL, where it also keeps a `shellcheck` directive, a Containerfile parser directive, the version after a pinned action's commit, and Drizzle's `--> statement-breakpoint`. One more block stays in CSS: the header of `design/system/tokens.css`, which defines the custom properties that scripts set and the stylesheet reads. A change that adds such a property adds one short clause to it.
 
 ## Design
 
