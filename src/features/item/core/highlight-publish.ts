@@ -81,7 +81,10 @@ export function snapshotOf([[item], held]: Readonly<
     : { ...item, highlights: held };
 }
 
-async function anchorSnapshot(db: Database, owner: Readonly<SQLWrapper>): Promise<AnchorSnapshot> {
+export async function anchorSnapshot(
+  db: Database,
+  owner: Readonly<SQLWrapper>,
+): Promise<AnchorSnapshot> {
   return snapshotOf(await db.batch(anchorReads(db, owner)));
 }
 

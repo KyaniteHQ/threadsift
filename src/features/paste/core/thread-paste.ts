@@ -70,9 +70,7 @@ export async function saveThread(
 
   const published = await publishThread(db, place, parsed.thread, {
     pendingDigest:
-      digest === undefined
-        ? await pendingDigestOfRetry(db, place.normalizedUrl)
-        : JSON.stringify(digest),
+      digest === undefined ? pendingDigestOfRetry(db, place.normalizedUrl) : JSON.stringify(digest),
     policy,
   });
 

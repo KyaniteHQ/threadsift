@@ -1,5 +1,6 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { settledInOrder } from "../../../core/kernel/in-order.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { appliedResults } from "./x-check-apply.ts";
@@ -94,9 +95,11 @@ async function lookedThrough(
 
 export async function startedManual(ports: Readonly<CheckPorts>, now: number): Promise<void> {
   const { db } = ports;
-  const { auth } = await loadXApi(ports);
-  const previous = await checkRow(db, "manual");
-  const ids = await storedPostIds(db);
+  const [{ auth }, previous, ids] = await settledInOrder([
+    loadXApi(ports),
+    checkRow(db, "manual"),
+    storedPostIds(db),
+  ]);
   const resumed = previous?.state === "failed" && previous.reason === "over-limit";
   const claim = {
     trigger: "manual",

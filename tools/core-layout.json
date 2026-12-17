@@ -77,7 +77,6 @@
       "item-files.ts",
       "item-filters.ts",
       "item-note.ts",
-      "item-publish.ts",
       "item-rows.ts",
       "item-selection.ts",
       "item-text-replaced.ts",
@@ -86,7 +85,8 @@
       "search-part-groups.ts",
       "search-rebuild.ts",
       "search.ts",
-      "settle.ts"
+      "settle.ts",
+      "supplied-publish.ts"
     ],
     "wiki": [
       "catalog-budget.ts",
@@ -152,7 +152,7 @@
     "ai": ["ai-run.ts", "bot-step.ts"],
     "thread": [],
     "media": [],
-    "item": [],
+    "item": ["item-publish.ts"],
     "wiki": [
       "disagreement-task.ts",
       "pins.ts",

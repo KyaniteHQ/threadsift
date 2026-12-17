@@ -4,8 +4,9 @@ import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
 import {
   digestStillOwed,
+  storedDigestRead,
+  unreadableDigestAmong,
   unreadableDigestIn,
-  unreadableDigestOf,
 } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
@@ -41,8 +42,8 @@ async function answered(ports: Ports, id: number, shown: ShownLibrary): Promise<
   return item === undefined ? undefined : { kind: "answered", item };
 }
 
-async function unreadableDigest(ports: Ports, id: number) {
-  const stored = await unreadableDigestOf(ports.db, id);
+function unreadableDigest(id: number, rows: ReadonlyArray<Readonly<{ digest: string }>>) {
+  const stored = unreadableDigestAmong(rows);
 
   return stored === null
     ? sql`0`
@@ -53,8 +54,8 @@ function withoutCorrupt(stored: string | null) {
   return sql`case when ${items.pendingDigest} is ${unreadableDigestIn(stored)} then null else ${items.pendingDigest} end`;
 }
 
-async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
-  const [identity, [known]] = await ports.db.batch([
+function retryReads(ports: Ports, id: number) {
+  return ports.db.batch([
     libraryRead(ports.db),
     ports.db
       .select({
@@ -65,7 +66,12 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
       })
       .from(items)
       .where(eq(items.id, id)),
+    storedDigestRead(ports.db, id),
   ] as const);
+}
+
+async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
+  const [identity, [known], stored] = await retryReads(ports, id);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 
@@ -74,7 +80,7 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
   if (known.failed) return answered(ports, id, shown);
 
   const live =
-    and(eq(items.id, id), NOT_FAILED, or(digestStillOwed(), await unreadableDigest(ports, id))) ??
+    and(eq(items.id, id), NOT_FAILED, or(digestStillOwed(), unreadableDigest(id, stored))) ??
     sql`0`;
 
   const written = await heldBatch(

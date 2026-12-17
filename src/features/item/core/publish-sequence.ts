@@ -17,6 +17,7 @@ import { digestReusedWrites } from "../../thread/core/digest-reuse.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
+import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { PendingDigest, Settled } from "./settle.ts";
@@ -92,11 +93,17 @@ export function anchoredSequence(
   db: Database,
   at: Readonly<ItemAt>,
   sequence: Readonly<Sequence & { readonly postText: string | null }>,
+  taken?: Readonly<AnchorSnapshot>,
 ): Promise<AnchoredOutcome> {
-  return anchoredOutcome(db, sequenced(db, at, sequence), {
-    owner: at.where,
-    displayed: displayedBesideThread({ post: sequence.postText, comments: sequence.nodes }),
-  });
+  return anchoredOutcome(
+    db,
+    sequenced(db, at, sequence),
+    {
+      owner: at.where,
+      displayed: displayedBesideThread({ post: sequence.postText, comments: sequence.nodes }),
+    },
+    taken,
+  );
 }
 
 export function settledSequence(

@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
+import { startedAhead } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { signInRequired } from "../../../http/bearer.ts";
 import {
@@ -62,16 +63,18 @@ async function signedInSession(ports: Ports) {
 }
 
 function registerSetupRoutes(app: OpenAPIHono, ports: Ports, recovery: LogRecovery | null): void {
-  app.openapi(sessionRoute, async (c) =>
-    c.json(
-      ports.config.demoMode
-        ? await librarySession(ports.db, "demo")
-        : (await ownerHasSession(c, ports))
-          ? await signedInSession(ports)
-          : await anonymousState(ports, recovery),
+  app.openapi(sessionRoute, async (c) => {
+    if (ports.config.demoMode) return c.json(await librarySession(ports.db, "demo"), 200);
+
+    if (sessionIdOf(c) === undefined) return c.json(await anonymousState(ports, recovery), 200);
+
+    const signedIn = startedAhead(signedInSession(ports));
+
+    return c.json(
+      (await ownerHasSession(c, ports)) ? await signedIn : await anonymousState(ports, recovery),
       200,
-    ),
-  );
+    );
+  });
 
   app.openapi(setupCodeRoute, async (c) => {
     const block = await checkSetupCode(ports, c.req.valid("json").code);

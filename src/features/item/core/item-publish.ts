@@ -2,25 +2,16 @@ import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
-import type {
-  AnchoredOutcome,
-  JobFiles,
-  SettledOutcome,
-} from "../../../core/kernel/job-outcome.ts";
-import { items, media } from "../../../core/kernel/schema.ts";
+import type { JobFiles, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { newestCaptureHolds } from "../../thread/core/thread-read.ts";
-import { ownerOf, ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
-import { anchoredSequence, settledSequence } from "./publish-sequence.ts";
+import { ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
+import { settledSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
-import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
-import type { PendingDigest } from "./settle.ts";
+import { settle } from "./settle.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;
@@ -94,59 +85,5 @@ export function publishFetched(
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
     ],
     files,
-  });
-}
-
-async function suppliedSameAt(
-  db: Database,
-  normalizedUrl: string,
-  thread: Readonly<StoredThread>,
-): Promise<number | null> {
-  const [stored] = await db
-    .select({
-      id: items.id,
-      generation: items.generation,
-      postText: items.postText,
-      postTextKey: items.postTextKey,
-    })
-    .from(items)
-    .where(eq(items.normalizedUrl, normalizedUrl));
-
-  if (stored === undefined || stored.postTextKey !== null) return null;
-
-  const same = await newestCaptureHolds(db, stored.id, thread);
-
-  return same && stored.postText === thread.postText ? stored.generation : null;
-}
-
-export async function publishSupplied(
-  db: Database,
-  place: Readonly<{ normalizedUrl: string; address: string }>,
-  thread: Readonly<StoredThread>,
-  pendingDigest: PendingDigest,
-): Promise<AnchoredOutcome> {
-  const owner = ownerOf(place.normalizedUrl);
-
-  const at: ItemAt = {
-    where: eq(items.normalizedUrl, place.normalizedUrl),
-    owner,
-    address: place.address,
-  };
-
-  return anchoredSequence(db, at, {
-    fields: { ...settle(fetchedThread(thread), null, Date.now()), postTextKey: null },
-    postText: thread.postText,
-    pendingDigest,
-    unchangedAt: null,
-    sameTextAt: await suppliedSameAt(db, place.normalizedUrl, thread),
-    nodes: thread.nodes,
-    closing: [
-      staleDigestCleared(db, at.where, null),
-      ...closeItemJobs(db, owner.id),
-      db.delete(media).where(eq(media.itemId, owner.id)),
-    ],
-    beforeParts: threadWrites(db, owner, thread, null),
-    afterParts: [],
-    files: NO_FILES,
   });
 }

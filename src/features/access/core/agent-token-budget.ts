@@ -7,6 +7,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
+import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { unlessHeld } from "../../../core/kernel/restore-hold.ts";
@@ -154,6 +155,10 @@ export async function withinBudget<Saved>(
 ): Promise<Budgeted<Saved> | Closed> {
   if (caller.kind === "owner") return run();
 
+  const now = Date.now();
+  const counts = startedAhead(
+    Promise.all([tokenItemsToday(db, caller.id, now), possiblyNew(db, urls)]),
+  );
   const [token] = await db
     .select({ limit: agentTokens.dailyBudget })
     .from(agentTokens)
@@ -162,12 +167,7 @@ export async function withinBudget<Saved>(
   if (token === undefined) return UNKNOWN;
 
   if (token.limit !== null) {
-    const now = Date.now();
-
-    const [added, newItems] = await Promise.all([
-      tokenItemsToday(db, caller.id, now),
-      possiblyNew(db, urls),
-    ]);
+    const [added, newItems] = await counts;
 
     if (newItems > 0 && added + newItems > token.limit) {
       return unlessHeld(db, spentUntilMidnight(now));

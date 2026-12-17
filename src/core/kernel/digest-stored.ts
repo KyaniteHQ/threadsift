@@ -38,11 +38,14 @@ export function unreadableDigestIn(stored: string | null): string | null {
   return stored !== null && !isReadableDigest(readStoredDigest(stored)) ? stored : null;
 }
 
-export async function unreadableDigestOf(db: Database, itemId: number): Promise<string | null> {
-  const [stored] = await db
-    .select({ digest: digests.digest })
-    .from(digests)
-    .where(eq(digests.itemId, itemId));
+export function storedDigestRead(db: Database, itemId: number) {
+  return db.select({ digest: digests.digest }).from(digests).where(eq(digests.itemId, itemId));
+}
+
+export function unreadableDigestAmong(
+  rows: ReadonlyArray<Readonly<{ digest: string }>>,
+): string | null {
+  const [stored] = rows;
 
   return stored === undefined || isReadableDigest(readStoredDigest(stored.digest))
     ? null
