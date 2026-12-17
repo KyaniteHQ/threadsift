@@ -19,12 +19,12 @@ export async function apiPublished(
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {
   if (await fewerThanStored(ports.db, ownerOfItem(job.itemId), thread)) {
-    report("x-fetch-refused", { category: "fewer-replies" });
+    if (stopped === null) report("x-fetch-refused", { category: "fewer-replies" });
 
     return settledFetch(
       ports,
       job,
-      { status: "unreadable", note: NOTE_OF_REFUSAL["fewer-replies"] },
+      { status: "unreadable", note: stopped ?? NOTE_OF_REFUSAL["fewer-replies"] },
       deadline,
       null,
     );

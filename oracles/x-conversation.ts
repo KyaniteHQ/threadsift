@@ -16,6 +16,7 @@ export interface Spec {
   readonly others: ReadonlyArray<number>;
   readonly parts: number;
   readonly answers: number;
+  readonly answerLikes: number;
   readonly lateThread: boolean;
   readonly hidden: number;
   readonly link: "first" | "reply";
@@ -58,6 +59,7 @@ export function worldOf(spec: Readonly<Spec>): World {
   };
 
   const byAuthor = { handle: AUTHOR_HANDLE, userId: AUTHOR_ID, likes: 0 } as const;
+  const answerBy = { ...byAuthor, likes: spec.answerLikes } as const;
 
   add({ ...byAuthor, role: "root", parent: null });
 
@@ -80,7 +82,7 @@ export function worldOf(spec: Readonly<Spec>): World {
       parent: rootId,
     });
 
-    if (at < spec.answers) add({ ...byAuthor, role: "answer", parent: asked });
+    if (at < spec.answers) add({ ...answerBy, role: "answer", parent: asked });
   });
 
   if (spec.lateThread) addThread();

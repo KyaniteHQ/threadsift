@@ -36,14 +36,14 @@ export interface Served {
   failure: Failure | null;
   spent: number;
   overrun: string | null;
-  readonly others: Set<string>;
-  readonly liked: Set<string>;
-  readonly author: Set<string>;
+  others: Set<string>;
+  liked: Set<string>;
+  author: Set<string>;
 }
 
 interface Loopback {
-  readonly world: World;
-  readonly fault: Readonly<Fault> | null;
+  world: World;
+  fault: Readonly<Fault> | null;
   readonly room: Readonly<Room>;
   readonly served: Served;
 }
@@ -245,11 +245,7 @@ function handler(loopback: Readonly<Loopback>) {
   };
 }
 
-export async function startLoopback(
-  spec: Readonly<Spec>,
-  fault: Readonly<Fault> | null,
-  room: Readonly<Room>,
-) {
+export async function startLoopback(spec: Readonly<Spec>, room: Readonly<Room>) {
   const world = worldOf(spec);
   const served: Served = {
     searches: 0,
@@ -260,7 +256,22 @@ export async function startLoopback(
     liked: new Set(),
     author: new Set(),
   };
-  const server = await listening(handler({ world, fault, room, served }));
+  const loopback: Loopback = { world, fault: null, room, served };
+  const server = await listening(handler(loopback));
 
-  return { served, linkId: world.linkId, url: server.url, stop: () => server.stop() };
+  return {
+    served,
+    linkId: world.linkId,
+    url: server.url,
+    stop: () => server.stop(),
+    begin: (fault: Readonly<Fault> | null, next: Readonly<Spec>) => {
+      loopback.world = worldOf(next);
+      loopback.fault = fault;
+      served.searches = 0;
+      served.failure = null;
+      served.others = new Set();
+      served.liked = new Set();
+      served.author = new Set();
+    },
+  };
 }

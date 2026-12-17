@@ -12,7 +12,7 @@ import type {
 } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { storedReplyCount } from "../../thread/core/thread-store.ts";
-import { authorPartsOf } from "./x-author-thread.ts";
+import { authorPartsOf, sameHandle } from "./x-author-thread.ts";
 import { hasPossibleParent, order } from "./x-reply-order.ts";
 import { parseXThreadValue, storedXThread } from "./x-thread.ts";
 
@@ -72,6 +72,19 @@ function withAncestors(
   return kept;
 }
 
+function withAnswers(
+  kept: Readonly<ReadonlySet<string>>,
+  answers: ReadonlyArray<Readonly<XReadReply>>,
+): Set<string> {
+  const withAnswered = new Set(kept);
+
+  for (const { id, parentId } of answers) {
+    if (withAnswered.has(parentId)) withAnswered.add(id);
+  }
+
+  return withAnswered;
+}
+
 function plainReply({
   id,
   parentId,
@@ -86,25 +99,31 @@ function plainReply({
   return { id, parentId, author, text, postedAt, likes, images, displayName, profileImageUrl };
 }
 
-function rankedThread(
+function keptIds(
   thread: Readonly<XReadThread>,
+  parts: ReadonlyArray<string>,
   held: number,
   keptComments: ReadonlyArray<string>,
-): XThreadValue {
+): Set<string> {
   const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
-  const parts = authorPartsOf(thread).map(({ id }) => id);
   const partIds = new Set(parts);
-
   const possible = thread.replies.filter((reply) => hasPossibleParent(reply, thread.post.id));
-  const ranked = possible
-    .filter((reply) => !partIds.has(reply.id) && hasText(reply))
+  const candidates = possible.filter((reply) => !partIds.has(reply.id) && hasText(reply));
+  const ranked = candidates
+    .filter(({ author }) => !sameHandle(author, thread.post.author))
     .toSorted(moreImportant);
+  const answers = candidates
+    .filter(({ author }) => sameHandle(author, thread.post.author))
+    .toSorted((first, second) => order(BigInt(first.id), BigInt(second.id)));
 
   const rankedIds = ranked.map(({ id }) => id);
   const picked = new Set(keptComments);
-  const digestIds = rankedIds.filter((id) => picked.has(id));
+  const digestIds = candidates.map(({ id }) => id).filter((id) => picked.has(id));
   const keptFor = (count: number) =>
-    withAncestors([...parts, ...digestIds, ...rankedIds.slice(0, count)], byId);
+    withAnswers(
+      withAncestors([...parts, ...digestIds, ...rankedIds.slice(0, count)], byId),
+      answers,
+    );
 
   const storedIn = (kept: Readonly<ReadonlySet<string>>) =>
     possible.filter((reply) => kept.has(reply.id) && (partIds.has(reply.id) || hasText(reply)))
@@ -117,7 +136,17 @@ function rankedThread(
 
   while (count < ranked.length && storedIn(keptFor(count)) < held) count += 1;
 
-  const kept = keptFor(count);
+  return keptFor(count);
+}
+
+function rankedThread(
+  thread: Readonly<XReadThread>,
+  held: number,
+  keptComments: ReadonlyArray<string>,
+): XThreadValue {
+  const parts = authorPartsOf(thread).map(({ id }) => id);
+  const partIds = new Set(parts);
+  const kept = keptIds(thread, parts, held, keptComments);
   const dropped = kept.size < thread.replies.length;
   const post = withoutPlaceholder(thread.post);
 

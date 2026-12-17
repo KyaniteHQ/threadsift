@@ -99,15 +99,15 @@ export const X_API_NOTICES = {
   "api-answer-unreadable":
     "Couldn’t read this X post because the paid X API returned an unreadable response. Try again later.",
   "api-replies-over-limit":
-    "Read this X post, but some replies or quoted posts may be missing because the paid X API limit was reached. Raise the limits under X posts in Settings, or try again after 00:00 UTC.",
+    "The X post was saved. The paid X API limit left no room to read all replies or quoted posts. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
   "api-replies-rate-limited":
-    "Read this X post, but some replies or quoted posts may be missing because X limited the requests. Try again later.",
+    "The X post was saved. X limited requests before all replies or quoted posts could be read.",
   "api-replies-out-of-credits":
-    "Read this X post, but some replies or quoted posts may be missing because your X account is out of credits or hit its spending limit. Add credits or raise the limit on X, then try again.",
+    "The X post was saved. Your X account ran out of credits or hit its spending limit before all replies or quoted posts could be read. Add credits or raise the limit on X.",
   "api-replies-refused":
-    "Read this X post, but some replies or quoted posts may be missing because the paid X API refused a request. Check the saved token under X posts in Settings and your X developer account, then try again.",
+    "The X post was saved. The paid X API refused a request before all replies or quoted posts could be read. Check the saved token under X posts in Settings and your X developer account.",
   "api-replies-unanswered":
-    "Read this X post, but some replies or quoted posts may be missing because the paid X API gave no readable answer. Try again later.",
+    "The X post was saved. The paid X API gave no readable answer before all replies or quoted posts could be read.",
 } as const;
 
 export const USD = new Intl.NumberFormat("en-US", {

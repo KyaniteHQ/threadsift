@@ -34,6 +34,9 @@ function withRoot(replyCount: number, facts: Partial<PlanFacts> = {}): PlanFacts
 const held = (searches: PlanFacts["searches"], repliesByOthers: number) =>
   nextRequest(withRoot(465, { searches, repliesByOthers }), 100_000);
 
+const rung = (minLikes: number, cut: boolean) =>
+  ({ step: "replies", minLikes, nextToken: cut ? "more" : null, cut }) as const;
+
 function requestOf(facts: PlanFacts, left = ENOUGH) {
   const next = nextRequest(facts, left);
 
@@ -129,12 +132,13 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
     assert.deepEqual(nextRequest(withRoot(30), 149_999), { kind: "over-limit" });
 
     const authorCut = { step: "author", minLikes: null, nextToken: "more", cut: true } as const;
-    const authorWhole = { ...authorCut, nextToken: null, cut: false } as const;
-    const rung = { step: "replies", minLikes: 1, nextToken: "more", cut: true } as const;
-    assert.deepEqual(held([authorCut], 40), { kind: "over-limit" });
-    assert.deepEqual(held([authorWhole, rung], 39), { kind: "over-limit" });
-    assert.deepEqual(held([authorWhole, rung], 40), { kind: "done" });
-    assert.deepEqual(held([authorWhole], 40), { kind: "done" });
+    const authorWhole = { step: "author", minLikes: null, nextToken: null, cut: false } as const;
+    const everyRung = [authorWhole, rung(100, false), rung(10, false)];
+
+    assert.deepEqual(held([authorCut], 0), { kind: "over-limit" });
+    assert.deepEqual(held([...everyRung, rung(1, true)], 39), { kind: "over-limit" });
+    assert.deepEqual(held([...everyRung, rung(1, true)], 40), { kind: "done" });
+    assert.deepEqual(held([...everyRung, rung(1, false)], 39), { kind: "done" });
   });
 
   it("reads a large conversation as the author's thread, then the replies with at least 100, 10 and 1 likes, until 40 replies are held", () => {

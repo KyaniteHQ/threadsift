@@ -65,7 +65,10 @@ function noteOfResult(result: FetchResult): NoteKey | null {
 }
 
 export function offersFetchRetry(item: Readonly<Item>) {
-  return item.status === "ready" && item.retry === "paste" && item.digestOutcome === "none";
+  return (
+    item.status === "ready" &&
+    (isXStoppedReadNote(item.xNote) || (item.retry === "paste" && item.digestOutcome === "none"))
+  );
 }
 
 export function rejectsToken(item: Readonly<Item>): boolean {

@@ -6,6 +6,7 @@ import { cutByLimit } from "./x-api-plan.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";
 import type { ApiPost, Includes, Lookup, SearchPage } from "./x-api-posts.ts";
+import { sameHandle } from "./x-author-thread.ts";
 
 export interface SearchRead {
   readonly step: SearchStep;
@@ -248,6 +249,6 @@ export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
       return { step, minLikes, nextToken, cut: cutByLimit(size, nextToken) };
     }),
     repliesByOthers:
-      thread?.replies.filter(({ author }) => author !== thread.post.author).length ?? 0,
+      thread?.replies.filter(({ author }) => !sameHandle(author, thread.post.author)).length ?? 0,
   };
 }
