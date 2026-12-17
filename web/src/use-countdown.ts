@@ -1,13 +1,13 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
+import { MINUTE_MS } from "../../src/core/contract/time-units.ts";
 import { TIME_LEFT } from "./access-text.ts";
 import type { Deadline } from "./clock-deadline.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 const STEP_MS = 15_000;
-const MINUTE_MS = 60_000;
 const WARNING_MS = 2 * MINUTE_MS;
 const NOT_KNOWN = -1;
 

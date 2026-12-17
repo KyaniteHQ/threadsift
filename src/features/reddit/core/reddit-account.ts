@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { within } from "../../../core/contract/deadline.ts";
+import { parseJsonText } from "../../../core/contract/json-text.ts";
 import {
   REDDIT_SESSION_INVALID,
   redditSessionOf,
@@ -139,11 +140,11 @@ function verdictOf(answer: Readonly<Pick<RedditAnswer, "status" | "text">>): Ses
 
   if (answer.status !== OK) return "blocked";
 
-  try {
-    return MeSchema.safeParse(JSON.parse(answer.text)).success ? "ok" : "logged-out";
-  } catch {
-    return "blocked";
-  }
+  const read = parseJsonText(MeSchema, answer.text);
+
+  if (read === null) return "blocked";
+
+  return read.success ? "ok" : "logged-out";
 }
 
 export async function checkSession(

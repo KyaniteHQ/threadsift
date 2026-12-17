@@ -99,13 +99,14 @@ async function restoredPartWrites(
   const { db } = ports;
   const scope = eq(items.id, row.id);
 
-  const comments =
+  const [comments, exacts, tagNames, attribution] = await Promise.all([
     row.digestGeneration === null
       ? []
-      : await keptBodies(db, { itemId: row.id, generation: row.digestGeneration });
-
-  const exacts = await highlightTexts(db, row.id);
-  const tagNames = await tagNamesOf(db, row.id);
+      : keptBodies(db, { itemId: row.id, generation: row.digestGeneration }),
+    highlightTexts(db, row.id),
+    tagNamesOf(db, row.id),
+    restoredAttribution(ports, row.id),
+  ]);
 
   return {
     writes: [
@@ -119,7 +120,7 @@ async function restoredPartWrites(
         comments,
         highlights: exacts,
       }),
-      ...(await restoredAttribution(ports, row.id)),
+      ...attribution,
     ],
     commentBytes: [...comments, ...exacts, ...tagNames].reduce(
       (sum, body) => sum + utf8Length(body),

@@ -26,9 +26,13 @@ export function createApp(ports: Ports, logRecovery: LogRecovery | null = null):
 
   registerMcpRoute(app, ports);
 
-  app.get("/api/openapi.json", access("read", { demoRead: true }), (c) =>
-    c.body(servedDocument(app, ports.config.demoMode), 200, { "content-type": "application/json" }),
-  );
+  let document: string | undefined;
+
+  app.get("/api/openapi.json", access("read", { demoRead: true }), (c) => {
+    document ??= servedDocument(app, ports.config.demoMode);
+
+    return c.body(document, 200, { "content-type": "application/json" });
+  });
 
   const refusing = refusingMethods(app);
 

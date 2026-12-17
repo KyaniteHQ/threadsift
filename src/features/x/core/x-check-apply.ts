@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
+import { batchesOf } from "../../../core/kernel/batches.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
@@ -85,28 +86,6 @@ async function refreshedBatch(
   return "withdrawn";
 }
 
-async function refreshedGroups(
-  ports: Readonly<WithdrawPorts>,
-  itemIds: ReadonlyArray<number>,
-  now: number,
-  holding: Readonly<Holding>,
-  downloadedAt: number | null,
-): Promise<Withdrawn> {
-  if (itemIds.length === 0) return "withdrawn";
-
-  const head = await refreshedBatch(
-    ports,
-    itemIds.slice(0, REFRESH_BATCH_ITEMS),
-    now,
-    holding,
-    downloadedAt,
-  );
-
-  return head === "held"
-    ? head
-    : refreshedGroups(ports, itemIds.slice(REFRESH_BATCH_ITEMS), now, holding, downloadedAt);
-}
-
 async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
   itemIds: ReadonlyArray<number>,
@@ -116,7 +95,9 @@ async function refreshedItems(
 ): Promise<Withdrawn> {
   const pending = await unrefreshedItemsOf(ports.db, itemIds, downloadedAt);
 
-  return refreshedGroups(ports, pending, now, holding, downloadedAt);
+  return inTurn(batchesOf(pending, REFRESH_BATCH_ITEMS), (ids) =>
+    refreshedBatch(ports, ids, now, holding, downloadedAt),
+  );
 }
 
 function repliesByItem(

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { collapsed } from "../src/core/contract/format.ts";
 import type { StoreAnswer } from "./extension-store-access.ts";
 
 const FIELD_CHARACTERS = 500;
@@ -79,12 +80,7 @@ function parsedFields(text: string): Fields {
 }
 
 function shown(value: string): string {
-  const characters = Array.from(
-    value
-      .replaceAll(/[\p{Cc}|`]+/gu, " ")
-      .replaceAll(/\s+/gu, " ")
-      .trim(),
-  );
+  const characters = Array.from(collapsed(value.replaceAll(/[\p{Cc}|`]+/gu, " ")));
   return characters.length > FIELD_CHARACTERS
     ? `${characters.slice(0, FIELD_CHARACTERS).join("")} (cut at ${String(FIELD_CHARACTERS)} characters)`
     : characters.join("");
