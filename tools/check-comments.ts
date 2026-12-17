@@ -3,7 +3,6 @@ import {
   hashComments,
   htmlComments,
   nixComments,
-  shellComments,
   sqlComments,
   yamlComments,
 } from "./comment-scanners.ts";
@@ -14,6 +13,7 @@ import {
   licenceLine,
   onlyShebangBefore,
 } from "./oxlint/threadsift/shared/kept-comments.ts";
+import { shellComments } from "./shell-comments.ts";
 
 interface Language {
   readonly matches: (path: string) => boolean;

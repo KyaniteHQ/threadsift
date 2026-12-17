@@ -7,8 +7,6 @@ export interface Comment {
   readonly sourceLine: string;
 }
 
-const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z_]\w*)\1/u;
-
 function lineAt(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
 }
@@ -60,78 +58,6 @@ function hashStart(line: string, quote: string): { readonly at: number; readonly
   }
 
   return { at: -1, quote: open };
-}
-
-interface ShellLine {
-  readonly commentAt: number;
-  readonly heredoc: string;
-  readonly contexts: ReadonlyArray<string>;
-}
-
-function startsHeredoc(line: string, index: number): boolean {
-  return line.startsWith("<<", index) && line[index - 1] !== "<" && line[index + 2] !== "<";
-}
-
-function scannedShellLine(line: string, contextsBefore: ReadonlyArray<string>): ShellLine {
-  const contexts = [...contextsBefore];
-  let heredoc = "";
-
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index] ?? "";
-    const context = contexts.at(-1) ?? "";
-
-    if (context === "'") {
-      if (character === "'") contexts.pop();
-    } else if (line.startsWith("$(", index)) {
-      contexts.push("");
-      index += 1;
-    } else if (context === '"') {
-      if (character === "\\") index += 1;
-      else if (character === '"') contexts.pop();
-    } else if (character === "'" || character === '"') contexts.push(character);
-    else if (character === ")" && contexts.length > 1) contexts.pop();
-    else if (character === "#" && (index === 0 || /\s/u.test(line[index - 1] ?? ""))) {
-      return { commentAt: index, heredoc, contexts };
-    } else if (heredoc === "" && startsHeredoc(line, index)) {
-      heredoc = HEREDOC.exec(line.slice(index))?.[2] ?? "";
-    }
-  }
-
-  return { commentAt: -1, heredoc, contexts };
-}
-
-export function shellComments(source: string): Array<Comment> {
-  const lines = source.split("\n");
-  const found: Array<Comment> = [];
-  let heredoc = "";
-  let contexts: ReadonlyArray<string> = [""];
-  let offset = 0;
-
-  for (const [index, line] of lines.entries()) {
-    const lineOffset = offset;
-    offset += line.length + 1;
-
-    if (heredoc !== "") {
-      if (line.trim() === heredoc) heredoc = "";
-      continue;
-    }
-
-    if (index === 0 && line.startsWith("#!")) continue;
-
-    const scanned = scannedShellLine(line, contexts);
-    ({ contexts, heredoc } = scanned);
-
-    if (scanned.commentAt !== -1) {
-      found.push({
-        line: index + 1,
-        body: line.slice(scanned.commentAt + 1).trim(),
-        before: source.slice(0, lineOffset + scanned.commentAt),
-        sourceLine: line,
-      });
-    }
-  }
-
-  return found;
 }
 
 export function hashComments(source: string): Array<Comment> {
@@ -208,21 +134,43 @@ export function nixComments(source: string): Array<Comment> {
   return [...hashComments(outsideNixStrings(source)), ...nixBlockComments(source)];
 }
 
-const BLOCK_SCALAR = /^(\s*)(?:-\s+|[^#\s][^#]*:\s+)[|>][+-]?\d?\s*(?:#.*)?$/u;
+const BLOCK_SCALAR = /^(\s*)(-\s+)?([^#\s][^#]*:\s+)?[|>](?:[+-]?(\d)|(\d)?[+-]?)\s*(?:#.*)?$/u;
+
+interface Scalar {
+  readonly parent: number;
+  readonly content: number;
+}
+
+function scalarAfter(line: string): Scalar | null {
+  const header = BLOCK_SCALAR.exec(line);
+  if (header === null || (header[2] === undefined && header[3] === undefined)) return null;
+
+  const indent = header[1]?.length ?? 0;
+  const parent = header[3] === undefined ? indent : indent + (header[2]?.length ?? 0);
+  const explicit = header[4] ?? header[5];
+
+  return { parent, content: explicit === undefined ? -1 : parent + Number(explicit) };
+}
 
 function outsideYamlBlockScalars(source: string): string {
-  let scalarIndent = -1;
+  let scalar: Scalar | null = null;
 
   return source
     .split("\n")
     .map((line) => {
       const indent = line.length - line.trimStart().length;
 
-      if (scalarIndent !== -1 && (line.trim() === "" || indent > scalarIndent)) {
+      if (scalar !== null && line.trim() === "") return blanked(line);
+
+      if (scalar !== null && scalar.content === -1 && indent > scalar.parent) {
+        scalar = { parent: scalar.parent, content: indent };
+      }
+
+      if (scalar !== null && scalar.content !== -1 && indent >= scalar.content) {
         return blanked(line);
       }
 
-      scalarIndent = BLOCK_SCALAR.exec(line)?.[1]?.length ?? -1;
+      scalar = scalarAfter(line);
       return line;
     })
     .join("\n");
