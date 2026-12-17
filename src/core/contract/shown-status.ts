@@ -4,7 +4,7 @@ import { DigestFailureSchema } from "./digest-failure.ts";
 import type { DigestFailure } from "./digest-failure.ts";
 import { FAILURE_REASONS } from "./item-contract.ts";
 import type { DigestOutcome, FailureReason, ItemStatus } from "./item-contract.ts";
-import { XFetchRetryNoteSchema, isXFetchRetryNote } from "./x-read-note.ts";
+import { XFetchRetryNoteSchema, isXFetchRetryNote, isXStoppedReadNote } from "./x-read-note.ts";
 import type { XReadNote } from "./x-read-note.ts";
 
 const NO_DIGEST_ACTIVITY = { digestOutcome: z.literal("none"), digestFailure: z.null() };
@@ -98,7 +98,10 @@ export function shownStatus({
   if (status === "processing") return { status, reason: null, retry: null, ...digest };
 
   if (digest.digestOutcome !== "failed") {
-    if (isXFetchRetryNote(xNote) && (!digestSource || xNote === "bot-timed-out")) {
+    if (
+      isXFetchRetryNote(xNote) &&
+      (!digestSource || xNote === "bot-timed-out" || isXStoppedReadNote(xNote))
+    ) {
       return {
         status,
         reason: null,

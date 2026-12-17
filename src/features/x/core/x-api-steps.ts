@@ -1,4 +1,5 @@
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
+import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
@@ -17,6 +18,34 @@ export type Step =
   | { readonly kind: "read"; readonly reads: XApiReads }
   | { readonly kind: "ended"; readonly fetched: Fetched }
   | { readonly kind: "finished"; readonly why: Ending };
+
+export function stoppedNoteOf(why: Ending): XStoppedReadNote | null {
+  switch (why) {
+    case "done":
+      return null;
+    case "limit":
+      return "api-replies-over-limit";
+    case "api-rate-limited":
+      return "api-replies-rate-limited";
+    case "api-out-of-credits":
+      return "api-replies-out-of-credits";
+    case "secret-missing":
+    case "not-configured":
+    case "api-key-rejected":
+    case "api-not-enrolled":
+    case "api-ip-blocked":
+    case "api-refused":
+      return "api-replies-refused";
+    case "api-unreachable":
+    case "api-answer-refused":
+      return "api-replies-unanswered";
+    default: {
+      const exhaustive: never = why;
+
+      return exhaustive;
+    }
+  }
+}
 
 export function unaffordable(reads: Readonly<XApiReads>): Step {
   return reads.root === null
@@ -73,7 +102,10 @@ function laterStep(reads: Readonly<XApiReads>, request: Readonly<XApiRequest>, t
         kind: "read",
         reads: {
           ...reads,
-          searches: [...reads.searches, { step: request.step, minLikes, page }],
+          searches: [
+            ...reads.searches,
+            { step: request.step, minLikes, size: request.worst.posts, page },
+          ],
         },
       };
 }

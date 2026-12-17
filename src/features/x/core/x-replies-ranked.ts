@@ -12,7 +12,7 @@ import type {
 } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { storedReplyCount } from "../../thread/core/thread-store.ts";
-import { authorPartsOf } from "./x-author-thread.ts";
+import { authorPartsOf, sameHandle } from "./x-author-thread.ts";
 import { hasPossibleParent, order } from "./x-reply-order.ts";
 import { parseXThreadValue, storedXThread } from "./x-thread.ts";
 
@@ -72,6 +72,19 @@ function withAncestors(
   return kept;
 }
 
+function withAnswers(
+  kept: Readonly<ReadonlySet<string>>,
+  answers: ReadonlyArray<Readonly<XReadReply>>,
+): Set<string> {
+  const withAnswered = new Set(kept);
+
+  for (const { id, parentId } of answers) {
+    if (withAnswered.has(parentId)) withAnswered.add(id);
+  }
+
+  return withAnswered;
+}
+
 function plainReply({
   id,
   parentId,
@@ -86,38 +99,63 @@ function plainReply({
   return { id, parentId, author, text, postedAt, likes, images, displayName, profileImageUrl };
 }
 
-function rankedThread(
-  thread: Readonly<XReadThread>,
-  held: number,
-  keptComments: ReadonlyArray<string>,
-): XThreadValue {
-  const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
-  const parts = authorPartsOf(thread).map(({ id }) => id);
-  const partIds = new Set(parts);
+interface Held {
+  readonly all: number;
+  readonly others: number;
+}
 
+function keptIds(
+  thread: Readonly<XReadThread>,
+  parts: ReadonlyArray<string>,
+  held: Readonly<Held>,
+  keptComments: ReadonlyArray<string>,
+): Set<string> {
+  const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
+  const partIds = new Set(parts);
   const possible = thread.replies.filter((reply) => hasPossibleParent(reply, thread.post.id));
-  const ranked = possible
-    .filter((reply) => !partIds.has(reply.id) && hasText(reply))
+  const candidates = possible.filter((reply) => !partIds.has(reply.id) && hasText(reply));
+  const ranked = candidates
+    .filter(({ author }) => !sameHandle(author, thread.post.author))
     .toSorted(moreImportant);
+  const answers = candidates
+    .filter(({ author }) => sameHandle(author, thread.post.author))
+    .toSorted((first, second) => order(BigInt(first.id), BigInt(second.id)));
 
   const rankedIds = ranked.map(({ id }) => id);
   const picked = new Set(keptComments);
-  const digestIds = rankedIds.filter((id) => picked.has(id));
+  const digestIds = candidates.map(({ id }) => id).filter((id) => picked.has(id));
   const keptFor = (count: number) =>
-    withAncestors([...parts, ...digestIds, ...rankedIds.slice(0, count)], byId);
+    withAnswers(
+      withAncestors([...parts, ...digestIds, ...rankedIds.slice(0, count)], byId),
+      answers,
+    );
 
   const storedIn = (kept: Readonly<ReadonlySet<string>>) =>
     possible.filter((reply) => kept.has(reply.id) && (partIds.has(reply.id) || hasText(reply)))
       .length;
+  const fromOthersIn = (kept: Readonly<ReadonlySet<string>>) =>
+    ranked.filter(({ id }) => kept.has(id)).length;
+  const holdsHeld = (kept: Readonly<ReadonlySet<string>>) =>
+    storedIn(kept) >= held.all && fromOthersIn(kept) >= held.others;
 
   let count = Math.min(
     ranked.length,
     clamped(likesShareCount(ranked), X_REPLIES_MIN, X_REPLIES_KEPT_MAX),
   );
 
-  while (count < ranked.length && storedIn(keptFor(count)) < held) count += 1;
+  while (count < ranked.length && !holdsHeld(keptFor(count))) count += 1;
 
-  const kept = keptFor(count);
+  return keptFor(count);
+}
+
+function rankedThread(
+  thread: Readonly<XReadThread>,
+  held: Readonly<Held>,
+  keptComments: ReadonlyArray<string>,
+): XThreadValue {
+  const parts = authorPartsOf(thread).map(({ id }) => id);
+  const partIds = new Set(parts);
+  const kept = keptIds(thread, parts, held, keptComments);
   const dropped = kept.size < thread.replies.length;
   const post = withoutPlaceholder(thread.post);
 
@@ -135,7 +173,7 @@ function rankedThread(
   };
 }
 
-export async function readFetchedThread(
+export async function readApiThread(
   db: Database,
   itemId: number,
   statusId: string,
@@ -146,5 +184,22 @@ export async function readFetchedThread(
 
   if (parsed.kind === "refused") return parsed;
 
-  return storedXThread(rankedThread(thread, await storedReplyCount(db, itemId), keptComments));
+  const [all, others] = await Promise.all([
+    storedReplyCount(db, itemId),
+    storedReplyCount(db, itemId, thread.post.author),
+  ]);
+
+  return { kind: "thread", thread: rankedThread(thread, { all, others }, keptComments) };
+}
+
+export async function readFetchedThread(
+  db: Database,
+  itemId: number,
+  statusId: string,
+  thread: Readonly<XReadThread>,
+  keptComments: ReadonlyArray<string>,
+): Promise<ReturnType<typeof storedXThread>> {
+  const selected = await readApiThread(db, itemId, statusId, thread, keptComments);
+
+  return selected.kind === "refused" ? selected : storedXThread(selected.thread);
 }

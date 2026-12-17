@@ -1,6 +1,7 @@
 import type { FetchResult } from "../../src/core/contract/fetch-results.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
+import { isXStoppedReadNote } from "../../src/core/contract/x-read-note.ts";
 import type { SaveTarget } from "./api.ts";
 import {
   CARD_TITLES,
@@ -12,6 +13,7 @@ import {
 } from "./text.ts";
 import type { NoteKey, NoticeKey } from "./text.ts";
 import { waitText } from "./wait-text.ts";
+import { X_API_KEPT_NOTICES } from "./x-api-text.ts";
 import { X_COPY_RESULT } from "./x-text.ts";
 
 export type Shown = Readonly<{ seq: number; url: string }> &
@@ -64,7 +66,10 @@ function noteOfResult(result: FetchResult): NoteKey | null {
 }
 
 export function offersFetchRetry(item: Readonly<Item>) {
-  return item.status === "ready" && item.retry === "paste" && item.digestOutcome === "none";
+  return (
+    item.status === "ready" &&
+    (isXStoppedReadNote(item.xNote) || (item.retry === "paste" && item.digestOutcome === "none"))
+  );
 }
 
 export function rejectsToken(item: Readonly<Item>): boolean {
@@ -119,12 +124,24 @@ function savedLook(note: string | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
+function reasonOf(item: Readonly<Item>, key: NoticeKey | null) {
+  if (item.status === "failed") return failureTitleOf(item);
+
+  if (key === null) return null;
+
+  return isXStoppedReadNote(item.xNote) && item.fetch === "unreadable"
+    ? X_API_KEPT_NOTICES[item.xNote]
+    : NOTICES[key];
+}
+
 function readResult(item: Readonly<Item>) {
   const key = noteOf(item);
-  const reason =
-    item.status === "failed" ? failureTitleOf(item) : key === null ? null : NOTICES[key];
+  const reason = reasonOf(item, key);
   const saved =
-    item.xNote === null || key === null || key === "x-fewer-replies"
+    item.xNote === null ||
+    key === null ||
+    key === "x-fewer-replies" ||
+    isXStoppedReadNote(item.xNote)
       ? null
       : item.title === null
         ? X_COPY_RESULT.link

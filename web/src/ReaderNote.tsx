@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { SaveTarget } from "./api.ts";
 import { useDemoMode } from "./database-context.ts";
 import { fetchNote, offersFetchRetry, rejectsToken } from "./paste-card.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
@@ -24,11 +25,13 @@ export function Note({
   item,
   text,
   withRetry,
+  fetchRetry = false,
   tryAgain,
 }: Readonly<{
   item: Item;
   text: string;
   withRetry: boolean;
+  fetchRetry?: boolean;
   tryAgain: RetryOpened;
 }>) {
   const [answer, setAnswer] = useState<NoticeKey | null>(null);
@@ -37,13 +40,15 @@ export function Note({
   const retry = useCallback(() => {
     guard(async () => {
       setAnswer(null);
-      const target = retryTargetOf(item);
+      const target: SaveTarget | null = fetchRetry
+        ? { kind: "paste", url: item.originalUrl }
+        : retryTargetOf(item);
       if (target === null) return;
       const outcome = await tryAgain(target);
 
       setAnswer(outcome.kind === "notice" ? outcome.notice : null);
     });
-  }, [guard, item, tryAgain]);
+  }, [guard, item, fetchRetry, tryAgain]);
 
   const demo = useDemoMode();
   if (demo && item.source === "x") return null;
@@ -133,6 +138,7 @@ export function HeadNote({ item, tryAgain }: Readonly<{ item: Item; tryAgain: Re
           item={item}
           text={text}
           withRetry={item.status === "failed" || offersFetchRetry(item)}
+          fetchRetry
           tryAgain={tryAgain}
         />
       )}

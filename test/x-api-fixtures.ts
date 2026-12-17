@@ -131,7 +131,7 @@ export function reads(
   }: Readonly<{
     quotes?: ReadonlyArray<Json>;
     searches?: ReadonlyArray<
-      Readonly<{ step: "author" | "replies"; minLikes?: number; page: Json }>
+      Readonly<{ step: "author" | "replies"; minLikes?: number; size?: number; page: Json }>
     >;
   }> = {},
 ): XApiReads {
@@ -140,9 +140,10 @@ export function reads(
     root: parsedOrFail(lookupOf(root)),
     quotesAsked: [],
     quoteLookups: quotes.map((answer) => parsedOrFail(lookupOf(answer))),
-    searches: searches.map(({ step, minLikes = null, page }) => ({
+    searches: searches.map(({ step, minLikes = null, size = 100, page }) => ({
       step,
       minLikes,
+      size,
       page: parsedOrFail(pageOf(page)),
     })),
   };

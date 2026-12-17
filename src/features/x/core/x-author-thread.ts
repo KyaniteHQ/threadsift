@@ -15,7 +15,7 @@ export interface JoinedAuthorThread {
   readonly followUpIds: ReadonlyArray<string>;
 }
 
-function sameHandle(first: string, second: string): boolean {
+export function sameHandle(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
 }
 

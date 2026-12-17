@@ -7,6 +7,7 @@ import {
   ItemListResponseSchema,
   ItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import type { Database } from "../src/core/kernel/database.ts";
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
@@ -32,6 +33,7 @@ interface StartOptions {
   readonly resetCode?: string | undefined;
   readonly resetCodeInLog?: boolean;
   readonly xApiOrigin?: string;
+  readonly wrapDatabase?: (db: Database) => Database;
 }
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
@@ -111,6 +113,7 @@ export class Instance {
     resetCode,
     resetCodeInLog,
     xApiOrigin = UNSENT_X_API_ORIGIN,
+    wrapDatabase = (db) => db,
   }: StartOptions = {}): Promise<Instance> {
     const template = fresh ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
@@ -129,7 +132,7 @@ export class Instance {
       THREADSIFT_BOT_RELEASE_ORIGIN: UNSENT_BOT_RELEASE_ORIGIN,
     });
 
-    const node = await startNode(database.db, environment);
+    const node = await startNode(wrapDatabase(database.db), environment);
     cleanup.defer(() => node.stop());
     const app = createApp(node.ports, node.logRecovery);
     const resources = cleanup.move();

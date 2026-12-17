@@ -44,6 +44,7 @@ export interface SearchDone {
   readonly step: SearchStep;
   readonly minLikes: number | null;
   readonly nextToken: string | null;
+  readonly cut: boolean;
 }
 
 export interface PlanFacts {
@@ -57,7 +58,7 @@ export interface PlanFacts {
   readonly quoteToExpand: string | null;
   readonly quoteLookups: number;
   readonly searches: ReadonlyArray<SearchDone>;
-  readonly replies: number;
+  readonly repliesByOthers: number;
 }
 
 export interface Resources {
@@ -74,6 +75,10 @@ export type XApiRequest = {
   | { readonly step: "author" }
   | { readonly step: "replies"; readonly minLikes: number | null }
 );
+
+export function cutByLimit(size: number, nextToken: string | null): boolean {
+  return size < PAGE_MAX && nextToken !== null;
+}
 
 export function isSearch(request: Readonly<XApiRequest>): boolean {
   return request.step === "author" || request.step === "replies";
@@ -164,7 +169,7 @@ function smallConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
 
   if (last.nextToken === null || pages.length >= SMALL_PAGES_MAX) return DONE;
 
-  return facts.replies >= X_REPLIES_KEPT_MAX
+  return facts.repliesByOthers >= X_REPLIES_KEPT_MAX
     ? DONE
     : search(
         { step: "replies", query, minLikes: null, token: last.nextToken, startTime: root.postedAt },
@@ -188,7 +193,7 @@ function largeConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
     );
   }
 
-  if (facts.replies >= X_REPLIES_KEPT_MAX) return DONE;
+  if (facts.repliesByOthers >= X_REPLIES_KEPT_MAX) return DONE;
 
   const asked = new Set(facts.searches.map(({ minLikes }) => minLikes));
   const minLikes = LIKES_LADDER.find((likes) => !asked.has(likes));
@@ -207,7 +212,18 @@ function largeConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
       );
 }
 
-export function nextRequest(facts: Readonly<PlanFacts>, left: number): NextStep {
+function lastSearch(facts: Readonly<PlanFacts>, step: SearchStep): SearchDone | undefined {
+  return facts.searches.findLast((done) => done.step === step);
+}
+
+function heldBack(facts: Readonly<PlanFacts>): boolean {
+  return (
+    lastSearch(facts, "author")?.cut === true ||
+    (lastSearch(facts, "replies")?.cut === true && facts.repliesByOthers < X_REPLIES_KEPT_MAX)
+  );
+}
+
+function planned(facts: Readonly<PlanFacts>, left: number): NextStep {
   const { root } = facts;
 
   if (root === null) return lookup("root", facts.statusId, left);
@@ -225,4 +241,10 @@ export function nextRequest(facts: Readonly<PlanFacts>, left: number): NextStep 
   return root.replyCount <= SMALL_CONVERSATION
     ? smallConversation(facts, searched, left)
     : largeConversation(facts, searched, left);
+}
+
+export function nextRequest(facts: Readonly<PlanFacts>, left: number): NextStep {
+  const next = planned(facts, left);
+
+  return next.kind === "done" && heldBack(facts) ? OVER_LIMIT : next;
 }

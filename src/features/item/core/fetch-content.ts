@@ -1,3 +1,4 @@
+import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
@@ -72,6 +73,7 @@ export function settledThread(
   thread: Readonly<StoredThread>,
   deadline: AbortSignal,
   suppliedDigest: string | null,
+  note: XReadNote | null = null,
 ) {
-  return settledFetch(ports, job, fetchedThread(thread), deadline, suppliedDigest);
+  return settledFetch(ports, job, fetchedThread(thread, note), deadline, suppliedDigest);
 }

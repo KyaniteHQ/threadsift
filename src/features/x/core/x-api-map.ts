@@ -2,13 +2,16 @@ import { X_QUOTES_MAX } from "../../../core/contract/limits.ts";
 import { isXProfileImage, onlyXImages } from "../../../core/contract/x-images.ts";
 import { XHandle, xDisplayName } from "../../../core/contract/x-wire.ts";
 import type { XReadReply, XReadThread, XQuoted } from "../../../core/contract/x-wire.ts";
+import { cutByLimit } from "./x-api-plan.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";
 import type { ApiPost, Includes, Lookup, SearchPage } from "./x-api-posts.ts";
+import { sameHandle } from "./x-author-thread.ts";
 
 export interface SearchRead {
   readonly step: SearchStep;
   readonly minLikes: number | null;
+  readonly size: number;
   readonly page: SearchPage;
 }
 
@@ -240,11 +243,12 @@ export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
           },
     quoteToExpand: root === undefined ? null : quoteToExpand(reads, root, knownOf(reads)),
     quoteLookups: reads.quoteLookups.length,
-    searches: reads.searches.map(({ step, minLikes, page }) => ({
-      step,
-      minLikes,
-      nextToken: page.meta.next_token ?? null,
-    })),
-    replies: thread?.replies.length ?? 0,
+    searches: reads.searches.map(({ step, minLikes, size, page }) => {
+      const nextToken = page.meta.next_token ?? null;
+
+      return { step, minLikes, nextToken, cut: cutByLimit(size, nextToken) };
+    }),
+    repliesByOthers:
+      thread?.replies.filter(({ author }) => !sameHandle(author, thread.post.author)).length ?? 0,
   };
 }
