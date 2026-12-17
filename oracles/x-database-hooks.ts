@@ -1,20 +1,7 @@
-/* oxlint-disable quality/no-reflect-get, quality/no-reflect-apply, quality/no-unknown-returns, threadsift/no-runtime-typeof -- The hooks wrap the Instance's database in a proxy that counts the calls of each method that opens a statement, or runs an action before the first batch that writes the comments of a thread, whatever the arguments or statements hold. */
-import type { Database } from "../src/core/kernel/database.ts";
+import { is } from "drizzle-orm";
+import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
 
-const OPENING_CALLS = new Set([
-  "select",
-  "selectDistinct",
-  "insert",
-  "update",
-  "delete",
-  "batch",
-  "run",
-  "all",
-  "get",
-  "values",
-  "transaction",
-  "$count",
-]);
+import type { Database } from "../src/core/kernel/database.ts";
 
 export const CALLS_PER_READ = 5000;
 
@@ -26,20 +13,37 @@ export interface ProgressGuard {
   readonly tripped: () => string | null;
 }
 
-function counting(db: Database, count: () => void): Database {
-  return new Proxy(db, {
-    get(target, property) {
-      const member: unknown = Reflect.get(target, property, target);
+function hookBefore(
+  db: Database,
+  name: keyof Database,
+  method: (...args: never) => object,
+  hook: () => void,
+): void {
+  Object.defineProperty(db, name, {
+    configurable: true,
+    value: (...args: Parameters<typeof method>): object => {
+      hook();
 
-      if (typeof member !== "function" || !OPENING_CALLS.has(String(property))) return member;
-
-      return (...args: ReadonlyArray<unknown>): unknown => {
-        count();
-
-        return Reflect.apply(member, target, args);
-      };
+      return method(...args);
     },
   });
+}
+
+function counting(db: Database, count: () => void): Database {
+  hookBefore(db, "select", db.select.bind(db), count);
+  hookBefore(db, "selectDistinct", db.selectDistinct.bind(db), count);
+  hookBefore(db, "insert", db.insert.bind(db), count);
+  hookBefore(db, "update", db.update.bind(db), count);
+  hookBefore(db, "delete", db.delete.bind(db), count);
+  hookBefore(db, "batch", db.batch.bind(db), count);
+  hookBefore(db, "run", db.run.bind(db), count);
+  hookBefore(db, "all", db.all.bind(db), count);
+  hookBefore(db, "get", db.get.bind(db), count);
+  hookBefore(db, "values", db.values.bind(db), count);
+  hookBefore(db, "transaction", db.transaction.bind(db), count);
+  hookBefore(db, "$count", db.$count.bind(db), count);
+
+  return db;
 }
 
 export function progressGuard(limit = CALLS_PER_READ): ProgressGuard {
@@ -83,27 +87,27 @@ export function progressGuard(limit = CALLS_PER_READ): ProgressGuard {
   };
 }
 
-interface Statement {
-  readonly toSQL?: () => { readonly sql: string };
-}
+type BatchStatements = Parameters<Database["batch"]>[0];
 
 const WRITES_COMMENTS = 'into "thread_comments"';
 
-const writesComments = (statements: ReadonlyArray<Statement>): boolean =>
-  statements.some((statement) => statement.toSQL?.().sql.includes(WRITES_COMMENTS) === true);
+const writesComments = (statements: BatchStatements): boolean =>
+  statements.some(
+    (statement) =>
+      is(statement, SQLiteInsertBase) && statement.toSQL().sql.includes(WRITES_COMMENTS),
+  );
 
 export function beforePublication(db: Database, action: () => Promise<void>): Database {
-  return new Proxy(db, {
-    get(target, property) {
-      const member: unknown = Reflect.get(target, property, target);
+  const batch = db.batch.bind(db);
 
-      if (property !== "batch" || typeof member !== "function") return member;
+  Object.defineProperty(db, "batch", {
+    configurable: true,
+    value: async (statements: BatchStatements) => {
+      if (writesComments(statements)) await action();
 
-      return async (statements: ReadonlyArray<Statement>): Promise<unknown> => {
-        if (writesComments(statements)) await action();
-
-        return Reflect.apply(member, target, [statements]);
-      };
+      return batch(statements);
     },
   });
+
+  return db;
 }
