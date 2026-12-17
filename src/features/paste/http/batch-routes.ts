@@ -63,17 +63,20 @@ const batchRoute = createRoute({
   },
 });
 
-function resultOf(entry: Readonly<BatchEntry>) {
+function resultOf(entry: Readonly<BatchEntry>, demo: boolean) {
   if (entry.outcome === "refused") return entry;
 
-  return { ...savedView(entry.item), outcome: entry.outcome };
+  return { ...savedView(entry.item, demo), outcome: entry.outcome };
 }
 
-function cutShort(entries: ReadonlyArray<BatchEntry>): z.infer<typeof BatchBudgetRefusalSchema> {
+function cutShort(
+  entries: ReadonlyArray<BatchEntry>,
+  demo: boolean,
+): z.infer<typeof BatchBudgetRefusalSchema> {
   return {
     error: BATCH_CUT_SHORT,
     code: BUDGET_SPENT,
-    results: entries.map((entry) => resultOf(entry)),
+    results: entries.map((entry) => resultOf(entry, demo)),
   };
 }
 
@@ -101,12 +104,18 @@ export function registerBatchRoutes(app: OpenAPIHono, ports: Ports): void {
       if ("entries" in pasted && pasted.kind === "budget-spent") {
         c.header("Retry-After", String(retryAfterSeconds(pasted, Date.now())));
 
-        return c.json(cutShort(pasted.entries), 429);
+        return c.json(cutShort(pasted.entries, ports.config.demoMode), 429);
       }
 
       if (pasted.kind !== "done") return refusing(c, refusalOf(pasted));
 
-      return c.json({ results: pasted.entries.map(resultOf), import: pasted.import }, 200);
+      return c.json(
+        {
+          results: pasted.entries.map((entry) => resultOf(entry, ports.config.demoMode)),
+          import: pasted.import,
+        },
+        200,
+      );
     },
     (result, c) => (result.success ? undefined : c.json(invalidBatch(result.error), 400)),
   );

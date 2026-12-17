@@ -60,7 +60,7 @@ export function registerReadingProgressRoute(app: OpenAPIHono, ports: Ports): vo
       case "restoring":
         return restoring(c);
       case "saved":
-        return c.json({ item: itemView(written.item) }, 200);
+        return c.json({ item: itemView(written.item, ports.config.demoMode) }, 200);
       default: {
         const exhaustive: never = written;
 

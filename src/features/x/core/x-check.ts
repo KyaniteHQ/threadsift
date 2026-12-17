@@ -1,12 +1,13 @@
 import { startedBatch } from "./x-check-batch.ts";
 import { requireCheckLease, underCheckLease } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
-import { continuedManual, startedManual } from "./x-check-manual.ts";
+import { continuedManual } from "./x-check-manual.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { due } from "./x-check-slice.ts";
 import { checkRow } from "./x-check-state.ts";
 import { steppedBatch } from "./x-check-step.ts";
 
+export { startedManual as checkNow } from "./x-check-manual.ts";
 export { checkView } from "./x-check-state.ts";
 
 export async function checkedUnderLease(
@@ -29,8 +30,4 @@ export async function checkedUnderLease(
 
 export async function runXCheck(ports: Readonly<CheckPorts>, now: number): Promise<void> {
   await underCheckLease(ports.db, now, (lease) => checkedUnderLease(ports, now, lease));
-}
-
-export function checkNow(ports: Readonly<CheckPorts>, now: number): Promise<void> {
-  return startedManual(ports, now);
 }
