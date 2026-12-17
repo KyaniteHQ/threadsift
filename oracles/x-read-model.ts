@@ -59,7 +59,7 @@ export interface Expected {
   readonly shown: Shown;
   readonly digested: boolean;
   readonly replies: ReadonlyArray<string>;
-  readonly bodies: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<string>;
   readonly parts: ReadonlyArray<string>;
   readonly kept: ReadonlyArray<string> | null;
 }
@@ -85,7 +85,7 @@ interface Page {
 
 interface Stored {
   readonly replies: ReadonlyArray<string>;
-  readonly bodies: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<string>;
   readonly parts: ReadonlyArray<string>;
   readonly others: number;
 }
@@ -230,10 +230,21 @@ function rankedOf(posts: ReadonlyArray<Post>, ids: ReadonlySet<string>): Readonl
     );
 }
 
-function bodiesOf(world: Readonly<World>, id: string): string {
+function rowOf(world: Readonly<World>, id: string): string {
   const post = world.posts.find((candidate) => candidate.id === id);
 
-  return id + "=" + fingerprint(post === undefined ? "" : bodyOf(post, world));
+  if (post === undefined) return id + "=" + fingerprint("");
+
+  return (
+    [
+      id,
+      post.handle,
+      String(post.likes),
+      post.parent === world.rootId ? "" : (post.parent ?? ""),
+    ].join(":") +
+    "=" +
+    fingerprint(bodyOf(post, world))
+  );
 }
 
 function keptFor(
@@ -296,11 +307,21 @@ function storedOf(
 
   return {
     replies,
-    bodies: replies.map((id) => bodiesOf(world, id)),
+    rows: replies.map((id) => rowOf(world, id)),
     parts,
     others: others.size,
   };
 }
+
+const takenBy = (
+  posts: ReadonlyArray<Post>,
+  ids: ReadonlySet<string>,
+  wanted: (role: Post["role"]) => boolean,
+): Array<string> => posts.flatMap(({ id, role }) => (wanted(role) && ids.has(id) ? [id] : []));
+
+const fewerThan = (candidate: Readonly<Stored>, held: Readonly<Stored>): boolean =>
+  candidate.replies.length + candidate.parts.length < held.replies.length + held.parts.length ||
+  candidate.others < held.others;
 
 const keptOf = (pick: string, { replies }: Readonly<Stored>): ReadonlyArray<string> =>
   replies.includes(pick) ? [pick] : [];
@@ -347,9 +368,10 @@ export function expectedReads(
   room: Readonly<Room>,
 ): ReadonlyArray<Expected> {
   const results: Array<Expected> = [];
-  let stored: Stored = { replies: [], bodies: [], parts: [], others: 0 };
+  let stored: Stored = { replies: [], rows: [], parts: [], others: 0 };
   let spent = 0;
   let digested = false;
+  let picked: string | null = null;
 
   for (const read of reads) {
     const left = Math.min(room.item, room.day) - spent;
@@ -360,28 +382,24 @@ export function expectedReads(
     const { posts } = world;
     const pick = read.pick ? pickedOf(read.spec) : null;
     const candidate = storedOf(world, run.ids, stored, pick);
-    const fewer =
-      candidate.replies.length + candidate.parts.length <
-        stored.replies.length + stored.parts.length || candidate.others < stored.others;
+    const fewer = fewerThan(candidate, stored);
     const note = noteOf(ending);
+
+    picked = pick ?? picked;
 
     results.push({
       rootKept: read.spec.link !== "reply",
       searches: run.searches,
       spent: run.spent,
       ending,
-      others: posts
-        .filter(({ id, role }) => role === "other" && run.ids.has(id))
-        .map(({ id }) => id),
-      author: posts
-        .filter(({ id, role }) => role !== "other" && role !== "root" && run.ids.has(id))
-        .map(({ id }) => id),
+      others: takenBy(posts, run.ids, (role) => role === "other"),
+      author: takenBy(posts, run.ids, (role) => role !== "other" && role !== "root"),
       shown: shownAfter(note, fewer),
       digested,
       replies: fewer ? stored.replies : candidate.replies,
-      bodies: fewer ? stored.bodies : candidate.bodies,
+      rows: fewer ? stored.rows : candidate.rows,
       parts: fewer ? stored.parts : candidate.parts,
-      kept: results.length > 0 || pick === null ? null : keptOf(pick, fewer ? stored : candidate),
+      kept: picked === null ? null : keptOf(picked, fewer ? stored : candidate),
     });
 
     if (!fewer) stored = candidate;

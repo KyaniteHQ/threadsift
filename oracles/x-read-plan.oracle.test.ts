@@ -324,7 +324,7 @@ const SeenSchema = z.object({
   fetch: z.string().nullable(),
   rootKept: z.boolean(),
   storedReplies: z.array(z.string()),
-  storedBodies: z.array(z.string()),
+  storedRows: z.array(z.string()),
   storedParts: z.array(z.string()),
   keptIds: z.array(z.string()),
 });
@@ -347,7 +347,13 @@ the spend rows once the Item has settled.
 const SavedSchema = z.object({ item: z.object({ id: z.number() }) });
 
 const RepliesSchema = z.object({ id: z.string() });
-const BodiesSchema = z.object({ id: z.string(), body: z.string() });
+const RowsSchema = z.object({
+  id: z.string(),
+  author: z.string().nullable(),
+  score: z.number().nullable(),
+  parentId: z.string().nullable(),
+  body: z.string(),
+});
 
 const PART_TEXT = /part (\d+) with words/gu;
 
@@ -424,9 +430,9 @@ const SPENT_ON_DAY = "select coalesce(sum(micros), 0) as n from x_api_spend";
 const SPENT_ON_ITEM =
   "select coalesce(sum(micros), 0) as n from x_api_item_spend where item_id = ?";
 const STORED_REPLIES =
-  "select id, body from thread_comments where item_id = ? and kind = 'comment' and generation = (select max(generation) from threads where item_id = ?)";
+  "select id, author, score, parent_id as parentId, body from thread_comments where item_id = ? and kind = 'comment' and generation = (select max(generation) from threads where item_id = ?)";
 const KEPT_REPLIES =
-  "select id from thread_comments where item_id = ? and kind = 'comment' and kept = 1";
+  "select id from thread_comments where item_id = ? and kind = 'comment' and kept = 1 and generation = (select max(generation) from threads where item_id = ?)";
 
 const UNREAD: Omit<Seen, "index" | "unsettled"> = {
   searches: 0,
@@ -441,7 +447,7 @@ const UNREAD: Omit<Seen, "index" | "unsettled"> = {
   fetch: null,
   rootKept: false,
   storedReplies: [],
-  storedBodies: [],
+  storedRows: [],
   storedParts: [],
   keptIds: [],
 };
@@ -507,6 +513,24 @@ function replacementOf(
   };
 }
 
+function storedOf(instance: Instance, itemId: number) {
+  const rows = instance.database.rows(RowsSchema, STORED_REPLIES, itemId, itemId);
+  const kept = instance.database.rows(RepliesSchema, KEPT_REPLIES, itemId, itemId);
+
+  return {
+    storedReplies: rows.map(({ id }) => id).toSorted(),
+    storedRows: rows
+      .map(
+        ({ id, author, score, parentId, body }) =>
+          [id, author ?? "", String(score ?? ""), parentId ?? ""].join(":") +
+          "=" +
+          fingerprint(body),
+      )
+      .toSorted(),
+    keptIds: kept.map(({ id }) => id).toSorted(),
+  };
+}
+
 async function readOf(
   instance: Instance,
   server: Server,
@@ -527,7 +551,6 @@ async function readOf(
 
     const detail = await guard.uncounted(() => instance.detail(item.id));
     const postText = detail.postText ?? "";
-    const rows = instance.database.rows(BodiesSchema, STORED_REPLIES, item.id, item.id);
 
     return {
       index,
@@ -543,13 +566,8 @@ async function readOf(
       retry: detail.retry,
       fetch: detail.fetch,
       rootKept: postText.startsWith(ROOT_TEXT),
-      storedReplies: rows.map(({ id }) => id).toSorted(),
-      storedBodies: rows.map(({ id, body }) => id + "=" + fingerprint(body)).toSorted(),
+      ...storedOf(instance, item.id),
       storedParts: [...postText.matchAll(PART_TEXT)].map(([, id]) => id ?? ""),
-      keptIds: instance.database
-        .rows(RepliesSchema, KEPT_REPLIES, item.id)
-        .map(({ id }) => id)
-        .toSorted(),
     };
   } catch (cause) {
     return { ...UNREAD, index, unsettled: "the Item could not be read: " + messageOf(cause) };
@@ -706,9 +724,10 @@ function stored(seen: Readonly<Seen>, expected: Readonly<Expected>): Verdict | u
     differs(
       "read",
       "stopped",
-      seen.storedBodies,
-      expected.bodies,
-      label(seen) + "the Item's stored replies hold other text than the replies that the read took",
+      seen.storedRows,
+      expected.rows,
+      label(seen) +
+        "the Item's stored replies hold other text, authors, scores or parents than the replies that the read took",
     ) ??
     (expected.kept === null
       ? undefined
@@ -1480,6 +1499,28 @@ oracleProperty<History, Owed, Plan>({
         ),
     },
     {
+      name: "a refresh deletes the comments of the earlier generation and the Digest keeps none",
+      law: "stopped",
+      history: { constructed: "a refresh follows a caller's Digest" },
+      corrupt: (trace) => withNote(trace, (seen) => ({ ...seen, keptIds: [] }), 1),
+    },
+    {
+      name: "a refresh stores the replies with the author, the score and the parent of another reply",
+      law: "stopped",
+      history: { constructed: "a refresh follows a caller's Digest" },
+      corrupt: (trace) =>
+        withNote(
+          trace,
+          (seen) => ({
+            ...seen,
+            storedRows: seen.storedRows.map((row) =>
+              row.replace(/^(\d+):[^:]*:[^:]*:[^=]*/u, "$1:wrong_author:-99:"),
+            ),
+          }),
+          1,
+        ),
+    },
+    {
       name: "the Digest that replaced the first one keeps no comment",
       law: "stopped",
       history: { constructed: "a caller replaces its Digest during the read" },
@@ -1492,7 +1533,7 @@ oracleProperty<History, Owed, Plan>({
       corrupt: (trace) =>
         withNote(trace, (seen) => ({
           ...seen,
-          storedBodies: seen.storedBodies.map((entry) => entry.replace(/=\d+\|.*$/u, "=57||")),
+          storedRows: seen.storedRows.map((entry) => entry.replace(/=\d+\|.*$/u, "=57||")),
         })),
     },
     {
