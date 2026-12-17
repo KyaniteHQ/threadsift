@@ -11,7 +11,7 @@ owns searchTerms and matching.
     GET /api/items?q=backup sqlite // → only Items that hold both words, in any covered parts
     GET /api/items?q=QUOKKA        // → the same Items as q=quokka
     GET /api/items?q=q             // → only Items with the whole word "q"
-    GET /api/items?q=<200 chars>   // → 200, and 400 from 201 characters on
+    GET /api/items?q=<200 code points> // → 200, and 400 from 201 code points on
 
 A title reads "cooperate" on screen and holds a soft hyphen after "co". Does
 q=cooperate find it? The reader typed the word they saw, so it must. The same
@@ -39,7 +39,7 @@ or as an Item that does not hold the word.
 Case: for every query, typing it in capitals or in small letters returns the
 same Items. One-character words: a typed word of one code point matches only
 an Item that holds that whole word (database-and-search.md, Search). No
-error: every q of at most 200 UTF-16 units answers 200 and a longer one 400.
+error: every q of at most 200 code points answers 200 and a longer one 400.
 
 The model splits each covered part and each query into words with one
 regular expression and compares folded words; it never reads production. The
@@ -53,13 +53,8 @@ or Japanese text and no query without a word, because which spellings are one
 word, and what a query without a word returns, are not decided. Kept
 comments, Highlights and a GitHub repository's text are covered parts that
 the histories do not write. The case law's histories also hold each i letter
-with a dot above.
-
-Two defects wait for the owner and are held in the known defects test beside
-this file, not in a law, and both files take the owed status and the case
-variants from search-laws.ts: a query of 201 or 202 UTF-16 units that holds 200
-or fewer code points answers 200, and the small letters U+1C80 to U+1C88 and ŉ
-find other Items than their capitals.
+with a dot above, and none of the small letters U+1C80 to U+1C88 and ŉ, whose
+upper case is another ordinary letter's upper case.
 */
 import { AssertionError } from "node:assert";
 
@@ -71,9 +66,16 @@ import { z } from "zod";
 
 import { Instance } from "../test/instance.ts";
 import { inOrder, until } from "../test/library-fixtures.ts";
-import { LIMIT, caseVariants, excludedFromCaseLaw, owedStatus } from "./search-laws.ts";
+import {
+  LIMIT,
+  caseVariants,
+  codePointsIn,
+  excludedFromCaseLaw,
+  owedStatus,
+} from "./search-laws.ts";
 
 const DECISION = "Decision by Omer Faruk Oruc (GitHub OmerFarukOruc), 2026-12-15";
+const NARROWING = "Decision by Omer Faruk Oruc (GitHub OmerFarukOruc), 2026-12-17";
 
 const SOFT_HYPHEN = "­";
 const ZERO_WIDTH_SPACE = "​";
@@ -884,8 +886,7 @@ oracleProperty<History, number, Plan>({
     statement:
       "For every library and every query that holds a word, the query typed in capitals and the query typed in small letters return the same Items as the query as typed.",
     authority: `${DECISION}: search ignores case, and i, I, ı and İ are one letter.`,
-    limits:
-      "The variants are the runtime's toUpperCase and toLowerCase. No accented letter and no ß.",
+    limits: `The variants are the runtime's toUpperCase and toLowerCase. No accented letter and no ß. ${NARROWING}: none of U+1C80 to U+1C88 and ŉ, because their upper case is another ordinary letter's upper case.`,
   },
   histories: {
     ...HISTORIES,
@@ -993,7 +994,7 @@ oracleProperty<History, Expected, Plan>({
 
 /*
 No query text makes the list fail. The text is any string without a lone
-surrogate, because a URL cannot carry one, up to ten units past the limit.
+surrogate, because a URL cannot carry one, up to ten code points past the limit.
 */
 const statusOf: Ask = async (instance, _slots, query) =>
   (await instance.send("GET", `/api/items?q=${encodeURIComponent(query)}`)).status;
@@ -1008,8 +1009,8 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
   ],
   law: {
     statement:
-      "For every query text of at most 200 UTF-16 units the Item list answers 200, and for every longer text it answers 400.",
-    authority: "src/http/route-input.ts, the q parameter: a string of at most 200 characters.",
+      "For every query text of at most 200 code points the Item list answers 200, and for every longer text it answers 400.",
+    authority: `${NARROWING}: the length limit of q counts Unicode code points. src/http/route-input.ts, the q parameter: a string of at most 200 characters.`,
     limits: "No lone surrogate, which a URL cannot carry. The library holds one Item.",
   },
   histories: {
@@ -1022,11 +1023,13 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
     states: ["at the limit", "past the limit"],
     constructed: [
       {
-        name: "the limit and one unit past it",
+        name: "the limit and one code point past it",
         enters: ["at the limit", "past the limit"],
         build: (): ReadonlyArray<string> => [
           '"'.repeat(LIMIT),
           "a".repeat(LIMIT + 1),
+          `${"a".repeat(LIMIT - 1)}\u{1F600}`,
+          `${"a".repeat(LIMIT)}\u{1F600}`,
           '" OR *',
           "NEAR(a b)",
         ],
@@ -1035,8 +1038,8 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
   },
   model: (queries) => queries.map((query) => owedStatus(query)),
   reached: (queries) => [
-    ...(queries.some((query) => query.length === LIMIT) ? ["at the limit"] : []),
-    ...(queries.some((query) => query.length > LIMIT) ? ["past the limit"] : []),
+    ...(queries.some((query) => codePointsIn(query) === LIMIT) ? ["at the limit"] : []),
+    ...(queries.some((query) => codePointsIn(query) > LIMIT) ? ["past the limit"] : []),
   ],
   driver: (queries, observe) => driven({ ...SEEDED, changed: [] }, queries, observe, statusOf),
   check: (_queries, trace, expected) =>
@@ -1059,7 +1062,7 @@ oracleProperty<ReadonlyArray<string>, ReadonlyArray<number>>({
     {
       name: "a query text answers 500",
       law: "no error",
-      history: { constructed: "the limit and one unit past it" },
+      history: { constructed: "the limit and one code point past it" },
       corrupt: (trace) => trace.with(0, { checkpoint: "saved", value: 500 }),
     },
   ],
