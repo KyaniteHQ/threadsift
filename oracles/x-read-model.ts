@@ -18,7 +18,7 @@ const FULL_PAGE = 100;
 const SMALLEST_PAGE = 10;
 const SMALL_REPLIES = 100;
 const SMALL_PAGES = 2;
-const LIKES_STEPS = [100, 10, 1] as const;
+export const LIKES_STEPS = [100, 10, 1] as const;
 const LIKES_SHARE_PERCENT = 80;
 const PERCENT = 100;
 
