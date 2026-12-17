@@ -68,7 +68,7 @@ export function ReaderActions({
   return (
     <div className="rd-actions">
       {mode === "pane" ? (
-        <p className="rd-hint" aria-hidden="true">
+        <p className="rd-key-hint" aria-hidden="true">
           {side.contentsShown ? HINT_PANE_CONTENTS : HINT_PANE}
         </p>
       ) : null}

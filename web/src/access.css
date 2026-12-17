@@ -54,8 +54,8 @@
   margin: 0;
   font-family: var(--f-display);
   font-weight: var(--dw);
-  letter-spacing: var(--dls);
-  word-spacing: var(--dws);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
   font-size: var(--t-h2);
   line-height: var(--lh-title);
   text-wrap: balance;
@@ -122,8 +122,8 @@
   font-family: var(--f-display);
   font-size: max(var(--t-display), var(--t-h2) * var(--rd-title-min));
   font-weight: var(--dw);
-  letter-spacing: var(--dls);
-  word-spacing: var(--dws);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
   line-height: var(--lh-title);
 }
 .pg-title:focus:not(:focus-visible) {

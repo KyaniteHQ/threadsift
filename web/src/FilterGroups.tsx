@@ -180,7 +180,7 @@ function Rows({
 
   return (
     <fieldset className="fl-rows" aria-label={FILTER_GROUPS[facet]}>
-      {rows.length === 0 ? <p className="list-hint">{NO_ROWS[facet]}</p> : null}
+      {rows.length === 0 ? <p className="fl-empty">{NO_ROWS[facet]}</p> : null}
       {shown.map((row) => (
         <FilterButton
           key={row.key}

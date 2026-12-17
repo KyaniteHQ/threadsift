@@ -35,8 +35,8 @@ body {
   font-size: calc(var(--t-h2) * 2);
   font-weight: var(--dw);
   line-height: var(--lh-display);
-  letter-spacing: var(--dls);
-  word-spacing: var(--dws);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
   text-wrap: balance;
 }
 
