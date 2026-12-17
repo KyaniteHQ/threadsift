@@ -895,23 +895,6 @@ const within =
 
 const HISTORIES = { arbitrary: history, fixedSeeds: [20_261_215] } as const;
 
-const OWNS = [
-  "src/features/x/core/x-api-plan.ts#nextRequest",
-  "src/features/x/core/x-api-plan.ts#planned",
-  "src/features/x/core/x-api-plan.ts#heldBack",
-  "src/features/x/core/x-api-plan.ts#lastSearch",
-  "src/features/x/core/x-api-plan.ts#cutByLimit",
-  "src/features/x/core/x-api-plan.ts#smallConversation",
-  "src/features/x/core/x-api-plan.ts#largeConversation",
-  "src/features/x/core/x-api-plan.ts#search",
-  "src/features/x/core/x-api-plan.ts#lookup",
-  "src/features/x/core/x-api-map.ts#factsOf",
-  "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
-  "src/features/x/core/x-api-stored.ts#storedOf",
-  "src/features/x/core/x-api-read.ts#fetchedByXApi",
-  "src/features/x/core/x-api-publish.ts#apiPublished",
-] as const;
-
 const OTHERS_STATES = [
   "small conversation",
   "large conversation",
@@ -934,7 +917,22 @@ const withNote = (trace: ReadonlyArray<Observation>, change: (seen: Seen) => See
 
 oracleProperty<History, Owed, Plan>({
   id: "the read takes the replies of other people up to 40, whatever the author wrote",
-  owns: [...OWNS],
+  owns: [
+    "src/features/x/core/x-api-plan.ts#nextRequest",
+    "src/features/x/core/x-api-plan.ts#planned",
+    "src/features/x/core/x-api-plan.ts#heldBack",
+    "src/features/x/core/x-api-plan.ts#lastSearch",
+    "src/features/x/core/x-api-plan.ts#cutByLimit",
+    "src/features/x/core/x-api-plan.ts#smallConversation",
+    "src/features/x/core/x-api-plan.ts#largeConversation",
+    "src/features/x/core/x-api-plan.ts#search",
+    "src/features/x/core/x-api-plan.ts#lookup",
+    "src/features/x/core/x-api-map.ts#factsOf",
+    "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
+    "src/features/x/core/x-api-stored.ts#storedOf",
+    "src/features/x/core/x-api-read.ts#fetchedByXApi",
+    "src/features/x/core/x-api-publish.ts#apiPublished",
+  ],
   law: {
     statement:
       "For every conversation whose first post is pasted and every number of posts that its author wrote in it, the read takes the replies of other people that the pages of the documented plan hold, up to 40 of them, and the author's own posts in those pages, unless X fails an answer or the limits leave less than the least page.",
@@ -1018,7 +1016,33 @@ const STOPPED_STATES = [
 
 oracleProperty<History, Owed, Plan>({
   id: "a read that ends early is shown as stopped, and every read stores what the cut keeps of what it took",
-  owns: [...OWNS, "src/features/x/core/x-replies-ranked.ts#keptIds"],
+  owns: [
+    "src/features/x/core/x-api-plan.ts#nextRequest",
+    "src/features/x/core/x-api-plan.ts#planned",
+    "src/features/x/core/x-api-plan.ts#heldBack",
+    "src/features/x/core/x-api-plan.ts#lastSearch",
+    "src/features/x/core/x-api-plan.ts#cutByLimit",
+    "src/features/x/core/x-api-plan.ts#smallConversation",
+    "src/features/x/core/x-api-plan.ts#largeConversation",
+    "src/features/x/core/x-api-plan.ts#search",
+    "src/features/x/core/x-api-plan.ts#lookup",
+    "src/features/x/core/x-api-map.ts#factsOf",
+    "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
+    "src/features/x/core/x-api-stored.ts#storedOf",
+    "src/features/x/core/x-api-read.ts#fetchedByXApi",
+    "src/features/x/core/x-api-publish.ts#apiPublished",
+    "src/features/x/core/x-replies-ranked.ts#hasText",
+    "src/features/x/core/x-replies-ranked.ts#clamped",
+    "src/features/x/core/x-replies-ranked.ts#likesOf",
+    "src/features/x/core/x-replies-ranked.ts#moreImportant",
+    "src/features/x/core/x-replies-ranked.ts#likesShareCount",
+    "src/features/x/core/x-replies-ranked.ts#withAncestors",
+    "src/features/x/core/x-replies-ranked.ts#withAnswers",
+    "src/features/x/core/x-replies-ranked.ts#plainReply",
+    "src/features/x/core/x-replies-ranked.ts#keptIds",
+    "src/features/x/core/x-replies-ranked.ts#rankedThread",
+    "src/features/x/core/x-replies-ranked.ts#readFetchedThread",
+  ],
   law: {
     statement:
       "For every read, if X fails or garbles an answer after the first post, or the limits end the read before the plan does, the Item's X note names the cause and the Item offers Try again; a read that ends complete shows no note. Every read, stopped or complete, stores the author's unbroken thread of the posts it took and the replies of other people that the cut keeps of the replies it took: at least 20 and at most 40, ranked by likes, with the author's answers to a kept reply. A refresh that took fewer replies than the Item stores keeps the saved thread, with the note of the stop when it stopped and x-fewer-replies when it completed.",
@@ -1133,7 +1157,22 @@ const SPEND_STATES = [
 
 oracleProperty<History, Owed, Plan>({
   id: "the read sends the searches of the plan within the limits and records what X's answers cost",
-  owns: [...OWNS],
+  owns: [
+    "src/features/x/core/x-api-plan.ts#nextRequest",
+    "src/features/x/core/x-api-plan.ts#planned",
+    "src/features/x/core/x-api-plan.ts#heldBack",
+    "src/features/x/core/x-api-plan.ts#lastSearch",
+    "src/features/x/core/x-api-plan.ts#cutByLimit",
+    "src/features/x/core/x-api-plan.ts#smallConversation",
+    "src/features/x/core/x-api-plan.ts#largeConversation",
+    "src/features/x/core/x-api-plan.ts#search",
+    "src/features/x/core/x-api-plan.ts#lookup",
+    "src/features/x/core/x-api-map.ts#factsOf",
+    "src/features/x/core/x-api-steps.ts#stoppedNoteOf",
+    "src/features/x/core/x-api-stored.ts#storedOf",
+    "src/features/x/core/x-api-read.ts#fetchedByXApi",
+    "src/features/x/core/x-api-publish.ts#apiPublished",
+  ],
   law: {
     statement:
       "For every read, no request asks for more than the per-Item limit and the day's limit leave, the searches are those of the documented plan, the spend that the Instance records for the Item and the day is what X's answers cost, and a post with no replies, or a link to a reply, sends no search.",
