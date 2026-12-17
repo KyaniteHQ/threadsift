@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 
 import {
+  blockBody,
   constraintWithUpstreamLink,
   licenceLine,
   onlyShebangBefore,
@@ -21,14 +22,6 @@ const blockDirectives = [
   /^@jsxImportSource\s+\S+$/u,
   /^oxfmt-ignore$/u,
 ];
-
-function blockBody(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => line.replace(/^\s*\*?\s*/u, "").trim())
-    .filter((line) => line !== "")
-    .join("\n");
-}
 
 function isKept(kind: "Line" | "Block" | "Shebang", text: string, textBefore: string): boolean {
   if (kind === "Shebang") return true;

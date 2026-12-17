@@ -1,5 +1,6 @@
 import { readRepository, readText } from "./doc-lines.ts";
 import {
+  blockBody,
   constraintWithUpstreamLink,
   licenceLine,
   onlyShebangBefore,
@@ -22,7 +23,7 @@ const IGNORED = ["design/prototype/", ".claude/", ".agents/"];
 
 const CUSTOM_PROPERTY_CONTRACT = "design/system/tokens.css";
 
-const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1/u;
+const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z_]\w*)\1/u;
 
 const NIX_STRING_ESCAPE = /'''|''\$|''\\./gu;
 
@@ -39,22 +40,25 @@ function sourceLineAt(source: string, index: number): string {
   return source.slice(start, end === -1 ? source.length : end);
 }
 
-function bodyOf(inner: string): string {
-  return inner
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .join("\n");
-}
-
-function delimitedComments(pattern: Readonly<RegExp>): (source: string) => Array<Comment> {
+function delimitedComments(
+  pattern: Readonly<RegExp>,
+  masked: (source: string) => string = (source) => source,
+): (source: string) => Array<Comment> {
   return (source) =>
-    [...source.matchAll(new RegExp(pattern.source, "gu"))].map((match) => ({
+    [...masked(source).matchAll(new RegExp(pattern.source, "gu"))].map((match) => ({
       line: lineAt(source, match.index),
-      body: bodyOf(match[1] ?? ""),
+      body: blockBody(source.slice(match.index + 2, match.index + match[0].length - 2)),
       before: source.slice(0, match.index),
       sourceLine: sourceLineAt(source, match.index),
     }));
+}
+
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//u;
+
+const HTML_COMMENT = /<!--[\s\S]*?-->/u;
+
+function blanked(text: string): string {
+  return text.replaceAll(/[^\n]/gu, " ");
 }
 
 function hashStart(line: string, quote: string): { readonly at: number; readonly quote: string } {
@@ -75,6 +79,24 @@ function hashStart(line: string, quote: string): { readonly at: number; readonly
   return { at: -1, quote: open };
 }
 
+function heredocDelimiter(code: string, quote: string): string {
+  let open = quote;
+
+  for (let index = 0; index < code.length; index += 1) {
+    const character = code[index] ?? "";
+
+    if (open !== "") {
+      if (character === "\\" && open === '"') index += 1;
+      else if (character === open) open = "";
+    } else if (character === "'" || character === '"') open = character;
+    else if (code.startsWith("<<", index) && code[index - 1] !== "<" && code[index + 2] !== "<") {
+      return HEREDOC.exec(code.slice(index))?.[2] ?? "";
+    }
+  }
+
+  return "";
+}
+
 function shellComments(source: string): Array<Comment> {
   const lines = source.split("\n");
   const found: Array<Comment> = [];
@@ -93,10 +115,11 @@ function shellComments(source: string): Array<Comment> {
 
     if (index === 0 && line.startsWith("#!")) continue;
 
+    const quoteBefore = quote;
     const start = hashStart(line, quote);
     quote = start.quote;
     const code = start.at === -1 ? line : line.slice(0, start.at);
-    heredoc = HEREDOC.exec(code)?.[2] ?? "";
+    heredoc = heredocDelimiter(code, quoteBefore);
 
     if (start.at !== -1) {
       found.push({
@@ -111,16 +134,14 @@ function shellComments(source: string): Array<Comment> {
   return found;
 }
 
-function unquotedHashComments(source: string): Array<Comment> {
+function hashComments(source: string): Array<Comment> {
   const found: Array<Comment> = [];
   let offset = 0;
 
   for (const [index, line] of source.split("\n").entries()) {
     const lineOffset = offset;
     offset += line.length + 1;
-    const whole = /^\s*#/u.exec(line);
-    const trailing = /["']/u.test(line) ? null : /\s#(?:\s|$)/u.exec(line);
-    const at = whole === null ? (trailing === null ? -1 : trailing.index + 1) : whole[0].length - 1;
+    const { at } = hashStart(line, "");
 
     if (at !== -1) {
       found.push({
@@ -139,19 +160,31 @@ function togglesNixString(line: string): boolean {
   return (line.replaceAll(NIX_STRING_ESCAPE, "").match(/''/gu)?.length ?? 0) % 2 === 1;
 }
 
-function nixComments(source: string): Array<Comment> {
+function outsideNixStrings(source: string): string {
   let inString = false;
-  const outside = source
+
+  return source
     .split("\n")
     .map((line) => {
-      const shown = inString ? "" : line;
+      const shown = inString ? blanked(line) : line;
       inString = inString !== togglesNixString(line);
       return shown;
     })
-    .join("\n");
-
-  return unquotedHashComments(outside);
+    .join("\n")
+    .replaceAll(/"(?:[^"\\]|\\.)*"/gu, blanked);
 }
+
+const nixBlockComments = delimitedComments(BLOCK_COMMENT, outsideNixStrings);
+
+function nixComments(source: string): Array<Comment> {
+  return [...hashComments(outsideNixStrings(source)), ...nixBlockComments(source)];
+}
+
+function outsideSqlStrings(source: string): string {
+  return source.replaceAll(/'(?:[^']|'')*'|"(?:[^"]|"")*"/gu, blanked);
+}
+
+const sqlBlockComments = delimitedComments(BLOCK_COMMENT, outsideSqlStrings);
 
 function sqlComments(source: string): Array<Comment> {
   const found: Array<Comment> = [];
@@ -160,9 +193,7 @@ function sqlComments(source: string): Array<Comment> {
   for (const [index, line] of source.split("\n").entries()) {
     const lineOffset = offset;
     offset += line.length + 1;
-    const at = line
-      .replaceAll(/'(?:[^']|'')*'/gu, (quoted) => " ".repeat(quoted.length))
-      .indexOf("--");
+    const at = outsideSqlStrings(line).indexOf("--");
 
     if (at !== -1) {
       found.push({
@@ -174,18 +205,27 @@ function sqlComments(source: string): Array<Comment> {
     }
   }
 
-  return found;
+  return [...found, ...sqlBlockComments(source)];
+}
+
+function htmlComments(source: string): Array<Comment> {
+  return [...source.matchAll(new RegExp(HTML_COMMENT.source, "gu"))].map((match) => ({
+    line: lineAt(source, match.index),
+    body: blockBody(match[0].slice(4, -3)),
+    before: source.slice(0, match.index),
+    sourceLine: sourceLineAt(source, match.index),
+  }));
 }
 
 const LANGUAGES: ReadonlyArray<Language> = [
   {
     matches: (path) => path.endsWith(".css"),
-    comments: delimitedComments(/\/\*([\s\S]*?)\*\//u),
+    comments: delimitedComments(BLOCK_COMMENT),
     directives: [],
   },
   {
     matches: (path) => path.endsWith(".html"),
-    comments: delimitedComments(/<!--([\s\S]*?)-->/u),
+    comments: htmlComments,
     directives: [],
   },
   {
@@ -205,7 +245,7 @@ const LANGUAGES: ReadonlyArray<Language> = [
   },
   {
     matches: (path) => /\.(?:ya?ml|toml)$/u.test(path),
-    comments: unquotedHashComments,
+    comments: hashComments,
     directives: [],
   },
   {
