@@ -2,7 +2,8 @@ import { IMPORT, redditNoteLabel } from "./import-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { REDDIT_ACCOUNT_TEXT } from "./reddit-account-text.ts";
 import { SETTINGS_PATH } from "./routing.ts";
-import { redditLinkCount, useRedditNote } from "./use-reddit-note.ts";
+import { redditLinkCount } from "./use-reddit-note.ts";
+import type { RedditNote as Note } from "./use-reddit-note.ts";
 
 const NOT_CONNECTED = {
   none: {
@@ -24,10 +25,10 @@ function notConnectedText(state: keyof typeof NOT_CONNECTED, archiveFill: boolea
 }
 
 export function RedditNote({
+  note,
   links,
   finished,
-}: Readonly<{ links: ReadonlyArray<string>; finished: boolean }>) {
-  const note = useRedditNote();
+}: Readonly<{ note: Note; links: ReadonlyArray<string>; finished: boolean }>) {
   const count = redditLinkCount(links);
 
   if (note.state === "unknown" || note.state === "missing" || count === 0) return null;
