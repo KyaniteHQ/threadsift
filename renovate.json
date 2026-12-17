@@ -43,6 +43,11 @@
       "description": "@playwright/test must stay on the version of nixpkgs' playwright-driver, whose browsers devenv.nix puts on PLAYWRIGHT_BROWSERS_PATH; a newer npm version looks for browser builds that path does not hold, so it moves by hand with the devenv.lock update that moves playwright-driver",
       "matchPackageNames": ["@playwright/test"],
       "enabled": false
+    },
+    {
+      "description": "@tanstack/oracles declares the peer range fast-check ^4.0.0, so fast-check stays on 4.x until a release of oracles accepts 5",
+      "matchPackageNames": ["fast-check"],
+      "allowedVersions": "<5.0.0"
     }
   ]
 }
