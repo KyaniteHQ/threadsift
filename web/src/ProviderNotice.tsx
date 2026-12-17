@@ -1,10 +1,8 @@
 import { IMPORT, planNoticeLabel } from "./import-text.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
-import { useProviderNotice } from "./use-provider-notice.ts";
+import type { ProviderNotice as Notice } from "./use-provider-notice.ts";
 
-export function ProviderNotice() {
-  const notice = useProviderNotice();
-
+export function ProviderNotice({ notice }: Readonly<{ notice: Notice }>) {
   if (notice.kind === "none") return null;
 
   return (
