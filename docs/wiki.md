@@ -5,8 +5,9 @@
 ### Identity
 
 - `topicPath` writes `.` as `%2E`, because the static fallback serves `index.html` only when the last path segment has no `.`.
-- `built_from` names each Digest by the id of the AI task that wrote it. That id is a version token that is compared only with `digests.task_id`, so the task it names need not survive.
-- The Export drops the `ai_tasks` row of a Digest that a newer one replaced. `built_from` still compares right after a Restore, because Restore keeps `digests.task_id`.
+- `built_from`, a disagreement Proposal and its Pin, and a Related pick name a Digest by `digests.id`. A new Digest replaces the row of its Item and takes a new id. The id is `AUTOINCREMENT`, so SQLite never gives the id of a deleted row to a later row ([SQLite Autoincrement](https://www.sqlite.org/autoinc.html)), and a stored id matches only the Digest it was read from. A merge that rewrites the Tags or the Topic of a stored Digest keeps its id.
+- A Restore writes each Digest with its id and raises the counter to the one the Export held, so `built_from` still compares right after a Restore.
+- `digests.task_id` is empty for a Digest a caller sent, because no AI task wrote it.
 
 ### The overview run's state
 

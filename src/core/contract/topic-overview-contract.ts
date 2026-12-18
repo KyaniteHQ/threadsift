@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AiRefusalSchema } from "./ai-contract.ts";
 import { CATALOG_KEY_MAX } from "./catalog-key-limit.ts";
+import { DigestIdSchema } from "./digest-schema.ts";
 import { splitLines } from "./format.ts";
 import { SOURCES } from "./item-contract.ts";
 
@@ -24,9 +25,7 @@ const OVERVIEW_STATES = ["idle", "pending", "failed"] as const;
 export type OverviewFailure = z.infer<typeof OverviewFailureSchema>;
 
 export const BuiltFromSchema = z
-  .array(
-    z.object({ item: z.number().int().positive(), digest: z.number().int().positive() }).readonly(),
-  )
+  .array(z.object({ item: z.number().int().positive(), digest: DigestIdSchema }).readonly())
   .readonly();
 
 export type BuiltFrom = z.infer<typeof BuiltFromSchema>;

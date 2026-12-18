@@ -3,10 +3,10 @@ import { eq, sql } from "drizzle-orm";
 import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/kernel/job-retry.ts";
 import { aiTasks, items } from "../../../core/kernel/schema.ts";
-import { storedOutcome } from "../../ai/core/ai-kind-publish.ts";
 import type { Stored } from "../../ai/core/ai-kind-types.ts";
 import {
   anchorReads,
@@ -34,6 +34,7 @@ type DigestSource =
   | { readonly executor: "caller" }
   | {
       readonly executor: "model";
+      readonly taskId: number;
       readonly provider: string;
       readonly model: string | null;
       readonly catalog: CatalogRule;
@@ -54,13 +55,14 @@ type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "pendingDi
 function storedDigest(
   item: PublishedItem,
   digest: Readonly<Digest>,
-  taskId: number,
   {
+    taskId,
     provider,
     model,
     commentsRead,
     published,
   }: Readonly<{
+    taskId: number | null;
     provider: string | null;
     model: string | null;
     commentsRead: number | undefined;
@@ -97,12 +99,8 @@ export async function digestStored(
   db: Database,
   item: PublishedItem,
   digest: Readonly<Digest>,
-  {
-    taskId,
-    source,
-    anchors,
-  }: Readonly<{ taskId: number; source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
-): Promise<Stored<ModelDigest>> {
+  { source, anchors }: Readonly<{ source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
+) {
   const { pinned, entries } = await pinnedCatalog(db, digest);
   const snapshot = { itemId: item.id, generation: item.generation };
 
@@ -116,7 +114,7 @@ export async function digestStored(
   const ids = published.keptComments ?? [];
   const kept = { ids, bodies: ids.length === 0 ? [] : await selectedBodies(db, snapshot, ids) };
 
-  const stored = storedDigest(item, digest, taskId, origin, pinned);
+  const stored = storedDigest(item, digest, origin, pinned);
   const tagNames = await storedTagNames(db, entries);
 
   return {
@@ -131,32 +129,24 @@ export async function digestStored(
     result: published,
     settle: (outcome) =>
       anchoredOutcome(db, outcome, keptCommentsPublication(db, snapshot), anchors),
-  };
+  } satisfies Stored<ModelDigest>;
 }
 
 export async function publishedByCaller(
   db: Database,
   item: PublishedItem,
   digest: Readonly<Digest>,
-  {
-    taskId,
-    jobId,
-    anchors,
-  }: Readonly<{ taskId: number; jobId: number; anchors: Readonly<AnchorSnapshot> }>,
+  { jobId, anchors }: Readonly<{ jobId: number; anchors: Readonly<AnchorSnapshot> }>,
 ): Promise<JobOutcome> {
-  const stored = await digestStored(db, item, digest, {
-    taskId,
+  const { also, writes, settle } = await digestStored(db, item, digest, {
     source: { executor: "caller" },
     anchors,
   });
 
-  return storedOutcome(
-    db,
-    { current: generationCurrent(item), taskId, answer: digest },
-    {
-      ...stored,
-      writes: [...stored.writes, supersededTasks(db, eq(aiTasks.jobId, jobId))],
-    },
+  return settle(
+    guardedOutcome(db, sql`${generationCurrent(item)} and ${also}`, {
+      writes: [...writes, supersededTasks(db, eq(aiTasks.jobId, jobId))],
+    }),
   );
 }
 
@@ -189,12 +179,20 @@ function digestOrigin(
 
   switch (source.executor) {
     case "caller":
-      return { catalog: sql`1`, provider: null, model: null, commentsRead: undefined, published };
+      return {
+        published,
+        catalog: sql`1`,
+        commentsRead: undefined,
+        taskId: null,
+        provider: null,
+        model: null,
+      };
     case "model":
       return {
         published,
         catalog: catalogGuard(source.catalog, entries),
         commentsRead: source.submitted.length,
+        taskId: source.taskId,
         provider: source.provider,
         model: source.model,
       };

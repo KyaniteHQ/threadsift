@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+import type { DigestId } from "../contract/digest-schema.ts";
 import { PIN_KINDS } from "../contract/proposal-contract.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
@@ -17,8 +18,8 @@ export const pins = sqliteTable(
     intoTopicId: integer("into_topic_id").references(() => topics.id),
     fromItemId: integer("from_item_id").references(() => items.id, { onDelete: "cascade" }),
     intoItemId: integer("into_item_id").references(() => items.id, { onDelete: "cascade" }),
-    fromDigest: integer("from_digest"),
-    intoDigest: integer("into_digest"),
+    fromDigest: integer("from_digest").$type<DigestId>(),
+    intoDigest: integer("into_digest").$type<DigestId>(),
     createdAt: integer("created_at").notNull(),
   },
   (table) => {

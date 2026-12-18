@@ -83,6 +83,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   "0009_library_changes.sql": {
     rewrites: ["exports.state", "exports.failure", "exports.updated_at"],
   },
+  "0010_digest_ids.sql": {
+    rewrites: ["digests.task_id"],
+    fewer: ["ai_tasks"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

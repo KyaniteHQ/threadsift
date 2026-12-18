@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
+import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
 import { showsLibrary } from "../../../core/kernel/library-identity.ts";
@@ -15,7 +16,7 @@ type DisagreementAcceptance = "done" | "unknown" | "not-open" | "not-current" | 
 
 interface Side {
   readonly item: number;
-  readonly digest: number;
+  readonly digest: DigestId;
 }
 
 function stillCurrent(id: number) {
@@ -49,7 +50,14 @@ function keptPair(db: Database, reason: string, [low, high]: readonly [Side, Sid
     });
 }
 
-function sidesOf(row: Readonly<typeof itemsDisagreeProposals.$inferSelect>): readonly [Side, Side] {
+interface JudgedPair {
+  readonly fromItemId: number;
+  readonly intoItemId: number;
+  readonly fromDigest: DigestId;
+  readonly intoDigest: DigestId;
+}
+
+function sidesOf(row: JudgedPair): readonly [Side, Side] {
   const first = { item: row.fromItemId, digest: row.fromDigest };
   const second = { item: row.intoItemId, digest: row.intoDigest };
 

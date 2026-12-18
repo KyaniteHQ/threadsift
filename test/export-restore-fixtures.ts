@@ -290,7 +290,7 @@ export async function libraryAhead(instance: Instance) {
 
   assert.ok(id !== undefined && articleId !== undefined);
   instance.database.exec(
-    "insert into pins (kind, from_key, from_name, from_item_id, into_item_id, from_digest, into_digest, created_at) select 'items-disagree', first.item_id || ':' || second.item_id, 'The spinel reason.', first.item_id, second.item_id, first.task_id, second.task_id, 1 from digests as first, digests as second where first.item_id = ? and second.item_id = ?",
+    "insert into pins (kind, from_key, from_name, from_item_id, into_item_id, from_digest, into_digest, created_at) select 'items-disagree', first.item_id || ':' || second.item_id, 'The spinel reason.', first.item_id, second.item_id, first.id, second.id, 1 from digests as first, digests as second where first.item_id = ? and second.item_id = ?",
     id,
     articleId,
   );

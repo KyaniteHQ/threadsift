@@ -15,10 +15,8 @@ export const item = (
 ): string => `
   insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
     values (${String(id)}, 'other', 'link', 'https://example.com/${String(id)}', 'https://example.com/${String(id)}', ${String(id)}, ${topicId === null ? "null" : String(topicId)});
-  insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, item_id)
-    values (${String(id)}, 'digest', '{}', 0, 'caller', 1, 0, 'done', ${String(id)});
-  insert into digests (item_id, digest, title, topic, task_id, generation, created_at)
-    values (${String(id)}, '${JSON.stringify({ title: "T", topic, tags: digestTags, summary: "S", keyPoints: ["K"] })}', 'T', '${topic}', ${String(id)}, 0, 1);
+  insert into digests (id, item_id, digest, title, topic, generation, created_at)
+    values (${String(id)}, ${String(id)}, '${JSON.stringify({ title: "T", topic, tags: digestTags, summary: "S", keyPoints: ["K"] })}', 'T', '${topic}', 0, 1);
   ${tags.map((tag) => `insert into item_tags (item_id, tag_id) values (${String(id)}, ${String(tag)});`).join("\n")}`;
 
 export const topicPin = (id: number, into: number): string =>
@@ -48,11 +46,8 @@ export const seedTopicItems = (
     insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
     select i, 'other', 'link', 'https://example.com/' || i, 'https://example.com/' || i, i, ${String(topicId)} from n;
     ${range}
-    insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, item_id)
-    select i, 'digest', '{}', 0, 'caller', 1, 0, 'done', i from n;
-    ${range}
-    insert into digests (item_id, digest, title, topic, task_id, generation, created_at)
-    select i, '${json}', 'T', '${name}', i, 0, 1 from n;`);
+    insert into digests (id, item_id, digest, title, topic, generation, created_at)
+    select i, i, '${json}', 'T', '${name}', 0, 1 from n;`);
 };
 
 export const topicNameOf = (instance: Instance, itemId: number): string | null =>

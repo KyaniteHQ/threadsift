@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import { renamedTags } from "../../../core/contract/catalog-key.ts";
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
+import type { Digest, DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   allStoredDigests,
@@ -17,7 +18,7 @@ import { candidateIds, relatedTerms } from "./related-candidates.ts";
 
 export interface PickItem {
   readonly id: number;
-  readonly digest: number;
+  readonly digest: DigestId;
   readonly title: string;
   readonly topic: string;
   readonly summary: string;
@@ -29,7 +30,7 @@ export interface PickItem {
 export const VersionSchema = z
   .object({
     id: z.number().int().positive(),
-    digest: z.number().int().positive(),
+    digest: DigestIdSchema,
     storedTags: z.string().nullable(),
     storedTopic: z.string(),
   })
@@ -54,7 +55,7 @@ export function versionOf(item: Readonly<PickItem>): Version {
 export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
   const reads = [source, ...sent].map(({ id, digest, storedTags: tags, storedTopic: topic }) => ({
     id,
-    task: digest,
+    digest,
     tags,
     topic,
   }));
@@ -86,7 +87,7 @@ function pickItem(row: Readonly<StoredDigest>, digest: Readonly<Digest>): PickIt
 
   return {
     id: row.itemId,
-    digest: row.taskId,
+    digest: row.id,
     title,
     topic,
     summary,
@@ -140,7 +141,7 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
 
     return {
       kind: "unreadable",
-      source: { id: itemId, digest: row.taskId, storedTags: row.tags, storedTopic: row.topic },
+      source: { id: itemId, digest: row.id, storedTags: row.tags, storedTopic: row.topic },
     };
   }
 

@@ -7,7 +7,7 @@ import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/r
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
 import { exportedZip, readyExport, savedLibrary } from "./export-restore-fixtures.ts";
-import { sentVerifyTask } from "./grok-bot-provider-fixtures.ts";
+import { digestsMadeByTasks, sentVerifyTask } from "./grok-bot-provider-fixtures.ts";
 import { Instance } from "./instance.ts";
 import {
   putPart,
@@ -20,7 +20,7 @@ import {
 
 const codeOf = (body: string) => RestoreErrorSchema.parse(JSON.parse(body)).code;
 
-const DigestTask = z.object({ item_id: z.number(), task_id: z.number() });
+const DigestTask = z.object({ item_id: z.number(), task_id: z.number().nullable() });
 
 const digestTasks = (instance: Instance) =>
   instance.database.rows(DigestTask, "select item_id, task_id from digests order by item_id");
@@ -216,6 +216,7 @@ describe("a Restore start deletes the AI tasks no Digest names, so the zip's tas
     source = await Instance.start();
     await source.setUp();
     await savedLibrary(source, { inlineText: 1, fileText: 0 });
+    digestsMadeByTasks(source);
     target = await botInstance();
   });
 

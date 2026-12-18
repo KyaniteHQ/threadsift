@@ -1,25 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DigestIdSchema } from "../src/core/contract/digest-schema.ts";
 import { disagreementTask } from "../src/features/wiki/core/disagreement-task.ts";
 import type { SentTopic } from "../src/features/wiki/core/disagreement-task.ts";
 
-const topic = (id: number, items: number, summaryLength: number, first = id * 100): SentTopic => ({
+const topic = (id: number, items: number, first = id * 100): SentTopic => ({
   id,
-  name: `Topic ${String(id)}`,
   members: `m${String(id)}`,
   items: Array.from({ length: items }, (_, at) => ({
     id: first + items - at,
-    digest: first + items - at,
-    title: `Title ${String(first + items - at)}`,
-    summary: "s".repeat(summaryLength),
+    digest: DigestIdSchema.parse(first + items - at),
   })),
 });
 
 const pair = (a: number, b: number, reason = "They give opposite advice.") => ({ a, b, reason });
 
 describe("the result schema of the disagreement task", () => {
-  const sent = [topic(1, 3, 10), topic(2, 2, 10)];
+  const sent = [topic(1, 3), topic(2, 2)];
 
   const parse = (disagreements: ReadonlyArray<ReturnType<typeof pair>>) =>
     disagreementTask(sent).schema.safeParse({ disagreements });
@@ -38,7 +36,7 @@ describe("the result schema of the disagreement task", () => {
   });
 
   it("accepts 10 pairs and refuses 11", () => {
-    const wide = [topic(1, 12, 10)];
+    const wide = [topic(1, 12)];
     const pairs = Array.from({ length: 11 }, (_, at) => pair(101, 102 + at));
 
     const run = (count: number) =>

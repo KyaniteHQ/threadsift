@@ -125,7 +125,7 @@ function unchangedReads(
 
   return itemIds.map((id) => ({
     id,
-    task: read.get(id)?.taskId ?? null,
+    digest: read.get(id)?.id ?? null,
     tags: read.get(id)?.tags ?? null,
   }));
 }
@@ -176,7 +176,7 @@ function rewrittenLinksDropped(
   if (rewriting.length === 0) return [];
 
   const unchanged = unchangedDigests(
-    rewriting.map(({ row }) => ({ id: row.itemId, task: row.taskId, tags: row.tags })),
+    rewriting.map(({ row }) => ({ id: row.itemId, digest: row.id, tags: row.tags })),
   );
 
   return relatedLinksDropped(db, sql`${relatedItems.itemId} in (${unchanged})`);
@@ -192,13 +192,7 @@ function digestRewrites(db: Database, reading: Readonly<ReturnType<typeof readab
             .set({
               digest: sql`json_set(${digests.digest}, '$.tags', json(${JSON.stringify(rewritten)}))`,
             })
-            .where(
-              and(
-                eq(digests.itemId, row.itemId),
-                eq(digests.taskId, row.taskId),
-                sql`${storedTags} is ${row.tags}`,
-              ),
-            ),
+            .where(and(eq(digests.id, row.id), sql`${storedTags} is ${row.tags}`)),
         ],
   );
 }

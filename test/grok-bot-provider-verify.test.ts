@@ -15,6 +15,7 @@ import {
   VERIFY_PATH,
   occupyBot,
   VERIFY_ANSWER,
+  digestsMadeByTasks,
   sentVerifyTask,
   verifyingTask,
 } from "./grok-bot-provider-fixtures.ts";
@@ -145,6 +146,7 @@ describe("a waiting Verify reads only its own task row", () => {
     source = await Instance.start();
     await source.setUp();
     await savedLibrary(source, { inlineText: 1, fileText: 0 });
+    digestsMadeByTasks(source);
     target = await botInstance();
   });
 

@@ -125,10 +125,9 @@ describe("the result route answers each status of its contract and writes nothin
     assert.equal(taskRow(instance, task.id).answered_at, null);
   });
 
-  it("answers 400 unsupported-task for x_intake, caller and unregistered kinds and changes nothing", async () => {
+  it("answers 400 unsupported-task for x_intake, a model's task and unregistered kinds and changes nothing", async () => {
     const cases = [
       ["x_intake", "grok-bot"],
-      ["related_pick", "caller"],
       ["highlight_proposals", "grok-bot"],
       ["related_pick", "http"],
       ["toString", "grok-bot"],

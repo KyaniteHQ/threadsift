@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
+import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { BuiltFromSchema } from "../../../core/contract/topic-overview-contract.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
 
@@ -12,7 +13,7 @@ export const ContextSchema = z
     topicId: IdSchema,
     revision: z.number().int().min(0),
     builtFrom: BuiltFromSchema,
-    included: z.array(z.object({ id: IdSchema, digest: IdSchema }).readonly()).readonly(),
+    included: z.array(z.object({ id: IdSchema, digest: DigestIdSchema }).readonly()).readonly(),
     removed: z.array(IdSchema).readonly(),
     removedTotal: z.number().int().min(0),
     citable: z.array(IdSchema).readonly(),

@@ -68,9 +68,9 @@ export const digestKind = defineBasedAiKind({
       },
       answered.result,
       {
-        taskId: answered.taskId,
         source: {
           executor: "model",
+          taskId: answered.taskId,
           provider: answered.by.provider,
           model: answered.by.model,
           catalog:

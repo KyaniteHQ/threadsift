@@ -6,6 +6,7 @@ import { DAY_MS } from "../src/core/contract/time-units.ts";
 import {
   answerOf,
   picksFor,
+  reclaimedJob,
   relatedLibrary,
   retireTasks,
   saveBot,
@@ -15,7 +16,14 @@ import {
 import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { applied, sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
-import { insertedTask, jobRow, taskRow } from "./bot-task-rows.ts";
+import {
+  ANSWERED_PICK,
+  RETAGGED_PICK,
+  insertedTask,
+  jobRow,
+  picksAnsweredBeforeDigestColumns,
+  taskRow,
+} from "./bot-task-rows.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { sweptWith } from "./weekly-claim-fixtures.ts";
 
@@ -121,7 +129,7 @@ describe("the sweep fails an unclaimed task and leaves an answer and an owned ta
 
     const plain = insertedTask(instance, {
       kind: "digest",
-      executor: "caller",
+      executor: "http",
       token: "tst_plain",
     });
 
@@ -168,6 +176,39 @@ describe("the sweep fails an unclaimed task and leaves an answer and an owned ta
         ["timeout", null],
         ["timeout", null],
       ],
+    );
+  });
+});
+
+describe("the update that stores a Digest in columns keeps a Related pick that the Grok Bot answered before it", () => {
+  let instance: Instance;
+
+  before(async () => {
+    instance = await Instance.start({ snapshot: picksAnsweredBeforeDigestColumns() });
+    await instance.setUp();
+  });
+
+  after(() => instance.close());
+
+  const settled = async ({ job }: Readonly<typeof ANSWERED_PICK>) => {
+    const claimed = await reclaimedJob(instance, { id: job });
+
+    assert.ok(claimed.kind === "related_pick");
+    await applied(instance, claimed, await step(instance, claimed));
+  };
+
+  it("applies the saved answer, and not the answer to a pick whose source was sent with other Tags than it has", async () => {
+    await settled(ANSWERED_PICK);
+    await settled(RETAGGED_PICK);
+
+    assert.deepEqual(pickedFor(instance, ANSWERED_PICK.library), [
+      ANSWERED_PICK.library.candidates[0],
+    ]);
+    assert.deepEqual(pickedFor(instance, RETAGGED_PICK.library), []);
+    assert.equal(jobRow(instance, ANSWERED_PICK.job).state, "done");
+    assert.deepEqual(
+      [ANSWERED_PICK, RETAGGED_PICK].map(({ task }) => taskRow(instance, task).state),
+      ["done", "failed"],
     );
   });
 });

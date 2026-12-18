@@ -141,10 +141,7 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
       {
         name: "a new Digest of a sent Item",
         move: (instance) => {
-          instance.database.exec(
-            "insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, item_id) values (7000, 'digest', '{}', 0, 'caller', 1, 0, 'done', 102)",
-          );
-          instance.database.exec("update digests set task_id = 7000 where item_id = 102");
+          instance.database.exec("update digests set id = 7000 where item_id = 102");
         },
       },
       {

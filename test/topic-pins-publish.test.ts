@@ -68,15 +68,6 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
     );
   });
 
-  it("keeps the Topic the caller sent in the AI task result", () => {
-    const [{ topic } = { topic: "" }] = instance.database.rows(
-      z.object({ topic: z.string() }),
-      "select json_extract(result, '$.topic') as topic from ai_tasks where kind = 'digest' and json_extract(result, '$.title') = 'Caller'",
-    );
-
-    assert.equal(topic, "ML");
-  });
-
   it("links the Digest that items.pending_digest holds to the target", async () => {
     const id = await paste(instance, "pending", { title: "Pending", noDigest: true });
 

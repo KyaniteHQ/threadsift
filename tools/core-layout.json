@@ -33,7 +33,6 @@
       "tokens.ts"
     ],
     "ai": [
-      "ai-kind-publish.ts",
       "ai-kind-types.ts",
       "ai-kind.ts",
       "ai-load.ts",
