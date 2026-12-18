@@ -7,6 +7,7 @@ import {
 } from "../../../core/contract/item-wire.ts";
 import type { ListItem } from "../../../core/contract/item-wire.ts";
 import { DIGEST_SOURCE_COLUMNS } from "../../../core/kernel/digest-stored.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import {
   digests,
@@ -49,6 +50,7 @@ export const LIST_CARD_COLUMNS = {
 };
 
 export const VIEW_INPUT_COLUMNS = {
+  linkOnly: sql<boolean>`not ${HOLDS_CONTENT}`.mapWith(Boolean).as("link_only"),
   ...DIGEST_SOURCE_COLUMNS,
   ...WAIT_VIEW_COLUMNS,
   ...COMMENT_COUNT_COLUMNS,

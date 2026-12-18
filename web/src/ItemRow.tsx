@@ -17,7 +17,8 @@ import { SharedTitle } from "./SharedItem.tsx";
 function rowClasses(item: Readonly<ListItem>): string {
   return [
     "it",
-    ...(item.title === null ? ["it-link-only"] : []),
+    ...(item.linkOnly ? ["it-link-only"] : []),
+    ...(item.linkOnly && item.title === null ? ["it-bare"] : []),
     ...(item.status === "processing" ? ["it-proc"] : []),
   ].join(" ");
 }

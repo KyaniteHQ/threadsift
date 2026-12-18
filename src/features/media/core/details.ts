@@ -45,7 +45,7 @@ export type Content =
   | { readonly kind: "link" };
 
 export interface Found {
-  readonly title: string;
+  readonly title: string | null;
   readonly author: string | null;
   readonly community: string | null;
   readonly content: Content | null;

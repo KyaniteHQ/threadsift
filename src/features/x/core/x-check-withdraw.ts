@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
@@ -20,7 +20,7 @@ import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
-import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
+import { awaitsWithdrawal, batchedUnlessHeld } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
@@ -83,20 +83,7 @@ function countedWithdrawal(db: Database, itemId: number, after: After): Counted 
     return { removed: refetched, refreshed: refetched };
   }
 
-  const withdrawn = and(
-    stored,
-    or(
-      sql`${items.xNote} is not 'x-post-absent'`,
-      isNotNull(items.postText),
-      isNotNull(items.postTextKey),
-      isNotNull(items.title),
-      sql`exists (select 1 from ${threads} where ${threads.itemId} = ${items.id})`,
-      sql`exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${items.id})`,
-      sql`exists (select 1 from ${media} where ${media.itemId} = ${items.id})`,
-    ),
-  );
-
-  return { removed: db.$count(items, withdrawn), refreshed: 0 };
+  return { removed: db.$count(items, and(stored, awaitsWithdrawal())), refreshed: 0 };
 }
 
 export async function withdrawnPost(

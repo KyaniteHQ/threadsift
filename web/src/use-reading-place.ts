@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
-import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
@@ -181,14 +180,6 @@ function progressSink(
   };
 }
 
-function holdsText({
-  postText,
-  repository,
-  comments,
-}: Readonly<Pick<ItemDetail, "postText" | "repository" | "comments">>): boolean {
-  return postText !== null || repository !== null || comments.received > 0;
-}
-
 interface Measuring {
   readonly progress: ProgressSender;
   readonly database: string;
@@ -203,7 +194,7 @@ export function useReadingPlace(
   const { pending } = useArrivals();
   const database = useLoadedDatabase();
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
-  const readable = shown.status === "ready" && holdsText(shown.detail);
+  const readable = shown.status === "ready" && !shown.detail.linkOnly;
   const measured = useLatest<Measuring>({ progress, database });
   const sink = useMemo(
     () => (revision === null ? null : progressSink(itemId, revision, measured)),

@@ -31,10 +31,12 @@ function firstLineOf(text: string): string | null {
   return photos > 0 && (first === undefined || first.startsWith(QUOTE_MARK)) ? null : (first ?? "");
 }
 
-export function postTitle(text: string, author: string): string {
+export function postTitle(text: string, author: string): string | null {
   const first = firstLineOf(text);
 
   if (first === null) return `@${author}`;
+
+  if (first === "") return null;
 
   const characters = Array.from(first);
 

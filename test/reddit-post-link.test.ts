@@ -79,6 +79,15 @@ describe("the Reader links the address a Reddit link post points at", () => {
 
   for (const [id, name, post, expected] of LINKS) linkCase(id, name, post, expected);
 
+  it("does not call a link post with no text and no comments a Link-only Item", async () => {
+    const id = await paste("empty1", { content: threadOf("empty1", { num_comments: 0 }, []) });
+    const detail = await instance.detail(id);
+
+    assert.equal(detail.postText, null);
+    assert.equal(detail.comments.received, 0);
+    assert.equal(detail.linkOnly, false);
+  });
+
   it("keeps the link of a link post when a second Paste stores its Digest", async () => {
     const id = await paste("fill1", { content: threadOf("fill1") });
 

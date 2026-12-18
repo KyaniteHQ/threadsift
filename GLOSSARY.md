@@ -53,7 +53,7 @@ A short link's or Reddit share link's normalized address, kept with the Item it 
 _Avoid_: Redirect, mapping
 
 **Link-only Item**:
-An Item stored with its link and, when the source gave them, its title, author and, for a Reddit link, community, and with no fetched content, such as a Reddit link saved without the Extension. A Reddit Item stops being Link-only when Arctic Shift or the connected Reddit account fills its thread. An X Item becomes Link-only when the Daily check removes its post, and then keeps no author or posted date.
+An Item stored with its link and, when the source gave them, its title, author and, for a Reddit link, community, and with no fetched content (no post text, no saved thread and no repository), such as a Reddit link saved without the Extension. A Reddit Item stops being Link-only when Arctic Shift or the connected Reddit account fills its thread. An X Item becomes Link-only when the Daily check removes its post, and then keeps no author or posted date.
 _Avoid_: Stub, placeholder, bookmark
 
 **Daily check**:

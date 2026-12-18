@@ -147,9 +147,11 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
     assert.equal(reader.fetch, "ok");
     assert.equal(reader.postText, null);
     assert.equal(reader.title, "A short page");
+    assert.equal(reader.linkOnly, true);
 
     const article = await pasted("https://short.test/100");
     assert.equal(article.kind, "article");
+    assert.equal(article.linkOnly, false);
     assert.equal(article.postText, "word ".repeat(100).trimEnd());
   });
 

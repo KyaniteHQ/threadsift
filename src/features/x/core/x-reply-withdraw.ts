@@ -1,7 +1,9 @@
-import { and, eq, not } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { highlights, items, threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
@@ -12,6 +14,10 @@ import { countedRun } from "./x-check-state.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 
 export type Withdrawn = "withdrawn" | "held";
+
+export function awaitsWithdrawal(): SQL {
+  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_CONTENT})`;
+}
 
 export async function batchedUnlessHeld<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
   db: Database,
