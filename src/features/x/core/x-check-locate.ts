@@ -7,6 +7,7 @@ import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
 import { X_ROOT_PREFIX } from "./x-check-ids.ts";
+import { awaitsWithdrawal } from "./x-reply-withdraw.ts";
 
 export interface Reply {
   readonly itemId: number;
@@ -28,11 +29,7 @@ export async function rootItemsOf(
         .select({ itemId: items.id })
         .from(items)
         .where(
-          and(
-            eq(items.source, "x"),
-            sql`${items.xNote} is not 'x-post-absent'`,
-            amongJson(items.normalizedUrl, json),
-          ),
+          and(eq(items.source, "x"), awaitsWithdrawal(), amongJson(items.normalizedUrl, json)),
         ),
     ),
   );

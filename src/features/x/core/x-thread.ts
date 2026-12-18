@@ -158,7 +158,7 @@ function parseThread(value: XThreadValue, statusId: string): ParsedThread {
     title: postTitle(post.text, post.author),
     author: post.author,
     community: null,
-    postText: post.text,
+    postText: post.text === "" ? null : post.text,
     postedAt: post.postedAt,
     reported: post.replies,
     linkedUrl: null,

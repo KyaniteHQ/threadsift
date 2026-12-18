@@ -27,6 +27,7 @@ function imageOf({
 interface ViewInputs extends Pick<ShownStatusInput, "digestSource">, ImageColumns, CountColumns {
   readonly waitReason: WaitReason | null;
   readonly retryAt: number | null;
+  readonly linkOnly: boolean;
 }
 
 type StatusRow = Pick<ItemRow, "id" | "originalUrl" | "normalizedUrl"> &
@@ -52,6 +53,7 @@ export function itemView<Row extends StatusRow>(
     readonly wait: Wait | null;
     readonly commentCount: CommentCount | null;
     readonly image: z.infer<typeof ItemImageSchema> | null;
+    readonly linkOnly: boolean;
   } {
   const { inputs, ...view } = row;
   const read = { ...row, ...inputs };
@@ -64,6 +66,7 @@ export function itemView<Row extends StatusRow>(
     wait: waitOf(read),
     image: imageOf(inputs),
     commentCount: commentCountOf(inputs),
+    linkOnly: inputs.linkOnly,
   };
 }
 

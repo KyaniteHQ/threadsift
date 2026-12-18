@@ -6,7 +6,7 @@ import { moreNode, rowFits } from "./thread-rows.ts";
 import type { ThreadNode } from "./thread-rows.ts";
 
 export interface ParsedThread {
-  readonly title: string;
+  readonly title: string | null;
   readonly author: string | null;
   readonly community: string | null;
   readonly postText: string | null;

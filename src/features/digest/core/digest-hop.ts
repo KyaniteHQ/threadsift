@@ -28,6 +28,8 @@ function pageTextOf(fetched: Readonly<Fetched>): PageText | null {
 
   const { title, content } = fetched.found;
 
+  if (title === null) return null;
+
   switch (content?.kind) {
     case "article":
       return { title, text: content.postText };

@@ -58,6 +58,11 @@ export const ItemBaseSchema = z.object({
   wait: WaitSchema.nullable(),
   image: ItemImageSchema.nullable(),
   fillable: z.boolean(),
+  linkOnly: z
+    .boolean()
+    .describe(
+      "True when the Item holds no fetched content: no post text, no saved thread and no repository. Its link and its title, author or community can still be stored.",
+    ),
 });
 
 export const ItemSchema = withShownStatus(ItemBaseSchema);

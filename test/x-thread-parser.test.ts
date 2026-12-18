@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { parseXThread } from "../src/features/x/core/x-thread.ts";
+import { XBotThreadSchema } from "../src/core/contract/x-wire.ts";
+import { parseXThread, parseXThreadValue } from "../src/features/x/core/x-thread.ts";
 import type { Json } from "./instance.ts";
 import { POST_ID, authored, reply, thread } from "./x-thread-fixtures.ts";
 
@@ -87,10 +88,10 @@ describe("an X thread is read into the stored thread by parseXThread", () => {
   });
 });
 
-const titleOf = (text: string): string => {
+const titleOf = (text: string): string | null => {
   const result = parsed(thread([], { text }));
 
-  return result.kind === "thread" ? result.thread.title : "";
+  return result.kind === "thread" ? result.thread.title : null;
 };
 
 describe("the title of an X post is the first line of its text, cut at a word to 120 characters", () => {
@@ -101,6 +102,28 @@ describe("the title of an X post is the first line of its text, cut at a word to
     assert.equal(titleOf("First\r\nSecond"), "First");
   });
 
+  it("gives a post whose text is empty no title and no post text", () => {
+    const value = XBotThreadSchema.parse({
+      post: {
+        id: POST_ID,
+        author: "someone",
+        text: "",
+        postedAt: "2026-03-04T09:00:00Z",
+        replies: 0,
+        images: [],
+        quoted: [],
+      },
+      replies: [],
+    });
+    const result = parseXThreadValue(value, POST_ID);
+
+    assert.equal(titleOf("\n  \n"), null);
+    assert.deepEqual(
+      result.kind === "thread" ? [result.thread.title, result.thread.postText] : "refused",
+      [null, null],
+    );
+  });
+
   it("cuts a long line at the last word that fits", () => {
     const line = `${"word ".repeat(40)}end`;
 
@@ -108,6 +131,6 @@ describe("the title of an X post is the first line of its text, cut at a word to
   });
 
   it("cuts a line with no space at 120 characters and keeps a surrogate pair whole", () => {
-    assert.equal(Array.from(titleOf("😀".repeat(130))).length, 120);
+    assert.equal(Array.from(titleOf("😀".repeat(130)) ?? "").length, 120);
   });
 });

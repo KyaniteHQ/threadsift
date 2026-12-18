@@ -94,7 +94,7 @@ function noteOf(item: Readonly<Item>): NoticeKey | null {
   }
 
   if (item.source === "x" && item.fetch === "unreadable") {
-    return item.title === null ? "x-unreadable" : "x-kept";
+    return item.linkOnly ? "x-unreadable" : "x-kept";
   }
 
   if (item.title !== null) return "title-kept";
@@ -143,7 +143,7 @@ function readResult(item: Readonly<Item>) {
     key === "x-fewer-replies" ||
     isXStoppedReadNote(item.xNote)
       ? null
-      : item.title === null
+      : item.linkOnly
         ? X_COPY_RESULT.link
         : X_COPY_RESULT.kept;
   return { reason, saved };

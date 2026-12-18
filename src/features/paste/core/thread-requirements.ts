@@ -3,12 +3,12 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import { holdsCapturedPage } from "../../../core/kernel/captured-page.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import type { Invalid, NotWaiting } from "../../../core/kernel/paste-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import {
   awaitsThread,
-  hasNoThread,
   holdsAtLeastStored,
   ownerOf,
   repliesOf,
@@ -27,8 +27,7 @@ export type ThreadPolicy = ContentPolicy | "fill";
 export function withoutContent(normalizedUrl: string) {
   const { id } = ownerOf(normalizedUrl);
 
-  return sql`not exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl} and (${items.postText} is not null or ${items.postTextKey} is not null))
-    and ${hasNoThread(normalizedUrl)}
+  return sql`not exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl} and ${HOLDS_CONTENT})
     and not ${holdsCapturedPage(id)}`;
 }
 

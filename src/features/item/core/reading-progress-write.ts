@@ -3,11 +3,11 @@ import { and, eq, or, sql } from "drizzle-orm";
 import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import type { ReadingProgressRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { showsLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import { STORES_CONTENT } from "../../../core/kernel/stores-content.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
 
@@ -29,7 +29,7 @@ export async function setReadingProgress(
   const { percent } = request;
   const completes = percent === READING_PROGRESS_MAX || request.readToEnd === true;
   const itemId = eq(items.id, id);
-  const holds = and(measuredHere(request), percent === null ? sql`1` : STORES_CONTENT);
+  const holds = and(measuredHere(request), percent === null ? sql`1` : HOLDS_CONTENT);
   const written = await whileOpen(() =>
     heldBatch(db, [
       db
