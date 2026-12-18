@@ -1,4 +1,4 @@
-import { asc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { asc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { anchorIn } from "../../../core/contract/highlight-anchor.ts";
@@ -100,6 +100,7 @@ function anchorsHold(owner: Readonly<SQLWrapper>, snapshot: Readonly<AnchorSnaps
 function anchorOf(
   row: Readonly<HighlightRow>,
   after: Readonly<DisplayedAfter>,
+  bodies: Readonly<ReadonlyMap<string, string | null>> | undefined,
   project: Project,
 ): Anchor | null {
   const selector = { ...row, hint: row.start ?? row.hint };
@@ -108,9 +109,9 @@ function anchorOf(
     return after.post === undefined ? null : anchorIn(project(null, after.post ?? ""), selector);
   }
 
-  if (after.comments === undefined) return null;
+  if (bodies === undefined) return null;
 
-  const body = after.comments.find(({ id }) => id === row.commentId)?.body;
+  const body = bodies.get(row.commentId);
 
   return body === undefined || body === null
     ? { status: "gone" }
@@ -123,8 +124,12 @@ function anchorWrites(
   after: Readonly<DisplayedAfter>,
   project: Project,
 ) {
+  const bodies =
+    after.comments === undefined
+      ? undefined
+      : new Map(after.comments.toReversed().map(({ id, body }) => [id, body]));
   const places = snapshot.highlights.flatMap((row) => {
-    const anchor = anchorOf(row, after, project);
+    const anchor = anchorOf(row, after, bodies, project);
 
     return anchor === null
       ? []
@@ -137,19 +142,16 @@ function anchorWrites(
         ];
   });
 
-  return batchesOf(places, PLACES_PER_STATEMENT).map((batch) => {
-    const json = JSON.stringify(batch);
-
-    const placed = (field: "status" | "start") =>
-      sql`(select json_extract(value, ${`$.${field}`}) from json_each(${json}) where json_extract(value, '$.id') = ${highlights.id})`;
-
-    return db
+  return batchesOf(places, PLACES_PER_STATEMENT).map((batch) =>
+    db
       .update(highlights)
-      .set({ status: placed("status"), start: placed("start") })
-      .where(
-        inArray(highlights.id, sql`(select json_extract(value, '$.id') from json_each(${json}))`),
-      );
-  });
+      .set({
+        status: sql`json_extract(place.value, '$.status')`,
+        start: sql`json_extract(place.value, '$.start')`,
+      })
+      .from(sql`json_each(${JSON.stringify(batch)}) as place`)
+      .where(sql`${highlights.id} = json_extract(place.value, '$.id')`),
+  );
 }
 
 async function anchoredAttempt(

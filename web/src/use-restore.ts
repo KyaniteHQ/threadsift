@@ -64,11 +64,7 @@ function useLifetime(): Readonly<RefObject<AbortController | null>> {
 
 function useStatusReads(refresh: () => Promise<StatusRead>, polling: boolean) {
   useEffect(() => {
-    const load = async (): Promise<void> => {
-      await refresh();
-    };
-
-    void load();
+    void refresh();
   }, [refresh]);
 
   usePolling(polling, refresh);

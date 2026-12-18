@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import type { XApiRefusal } from "../../../core/contract/x-api-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
@@ -47,7 +48,9 @@ function problemOf(text: string): z.output<typeof ProblemSchema> {
 function resetOf(header: XApiWire["header"], now: number): number {
   const reset = Number(header("x-rate-limit-reset") ?? "");
 
-  return Number.isInteger(reset) && reset * 1000 > now ? reset * 1000 : now + LIMIT_WAIT_MS;
+  return Number.isInteger(reset) && millisecondsFrom(reset) > now
+    ? millisecondsFrom(reset)
+    : now + LIMIT_WAIT_MS;
 }
 
 function refused(reason: XApiRefusal, status: number): XApiAnswer {
