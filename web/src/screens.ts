@@ -1,35 +1,13 @@
 import type { ResetWay } from "../../src/core/contract/access-contract.ts";
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
-import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
-import {
-  BOT_SETUP_PATH,
-  HIGHLIGHTS_PATH,
-  IMPORT_PATH,
-  isOwnerOnlyPath,
-  INDEX_PATH,
-  LOG_PATH,
-  PROPOSALS_PATH,
-  RESET_PATH,
-  SETTINGS_PATH,
-  TODAY_PATH,
-} from "./routing.ts";
+import { PAGE, RESET_PAGE, isOwnerOnlyPath, isPageName, pageAt } from "./pages.ts";
+import type { SignedInState } from "./pages.ts";
 import type { View } from "./session-state.ts";
-import { BOT_SETUP_NAME } from "./text.ts";
 
-export const TITLES = {
+const FRAME_TITLES = {
   setup: "Set up Threadsift",
   login: "Sign in to Threadsift",
-  reset: "Reset owner key, Threadsift",
-  settings: "Settings, Threadsift",
-  highlights: "Highlights, Threadsift",
-  import: "Import, Threadsift",
-  "bot-setup": `${BOT_SETUP_NAME}, Threadsift`,
-  index: "Index, Threadsift",
-  log: "Log, Threadsift",
-  proposals: "Proposals, Threadsift",
-  today: "Today, Threadsift",
-  topic: "Topic, Threadsift",
-  library: "Threadsift",
+  reset: RESET_PAGE.title,
   loading: "Threadsift",
   unreachable: "Threadsift",
 } as const;
@@ -41,62 +19,13 @@ export type ScreenState =
   | Named<"unreachable">
   | { readonly name: "login"; readonly needsOwnerKey: boolean }
   | { readonly name: "reset"; readonly way: ResetWay }
-  | Named<"settings">
-  | Named<"highlights">
-  | Named<"import">
-  | Named<"bot-setup">
-  | Named<"index">
-  | Named<"log">
-  | Named<"proposals">
-  | Named<"today">
-  | Named<"library">
   | { readonly name: "setup"; readonly problem: SetupCodeProblem | null }
-  | { readonly name: "topic"; readonly key: string };
+  | SignedInState;
 
 export type ScreenName = ScreenState["name"];
 
-const SIGNED_IN_SCREENS = [
-  "settings",
-  "highlights",
-  "import",
-  "bot-setup",
-  "index",
-  "log",
-  "proposals",
-  "today",
-  "library",
-  "topic",
-] as const;
-
-export type SignedInState = Extract<
-  ScreenState,
-  { readonly name: (typeof SIGNED_IN_SCREENS)[number] }
->;
-
 export function isSignedInScreen(screen: Readonly<ScreenState>): screen is SignedInState {
-  return SIGNED_IN_SCREENS.some((name) => name === screen.name);
-}
-
-function signedInScreen(path: string): ScreenState {
-  if (path === SETTINGS_PATH) return { name: "settings" };
-
-  if (path === HIGHLIGHTS_PATH) return { name: "highlights" };
-
-  if (path === IMPORT_PATH) return { name: "import" };
-
-  if (path === BOT_SETUP_PATH) return { name: "bot-setup" };
-
-  if (path === INDEX_PATH) return { name: "index" };
-
-  if (path === LOG_PATH) return { name: "log" };
-
-  if (path === PROPOSALS_PATH) return { name: "proposals" };
-
-  if (path === TODAY_PATH) return { name: "today" };
-
-  const key = topicKeyOf(path);
-
-  return key === null ? { name: "library" } : { name: "topic", key };
+  return isPageName(screen.name);
 }
 
 export function screenOf(view: View, path: string): ScreenState {
@@ -104,13 +33,13 @@ export function screenOf(view: View, path: string): ScreenState {
     case "setup":
       return { name: "setup", problem: view.code === "set" ? null : view.code };
     case "signed-out":
-      return path === RESET_PATH
+      return path === RESET_PAGE.path
         ? { name: "reset", way: view.resetWay }
         : { name: "login", needsOwnerKey: view.needsOwnerKey };
     case "demo":
-      return isOwnerOnlyPath(path) ? { name: "library" } : signedInScreen(path);
+      return isOwnerOnlyPath(path) ? { name: "library" } : pageAt(path);
     case "signed-in":
-      return signedInScreen(path);
+      return pageAt(path);
     case "loading":
     case "unreachable":
       return { name: view.state };
@@ -119,6 +48,10 @@ export function screenOf(view: View, path: string): ScreenState {
   }
 }
 
+export function screenTitle(name: ScreenName): string {
+  return isPageName(name) ? PAGE[name].title : FRAME_TITLES[name];
+}
+
 export function titleOf(screen: "library" | "topic", name: string): string {
-  return name === "" ? TITLES[screen] : `${name}, ${TITLES.library}`;
+  return name === "" ? screenTitle(screen) : `${name}, ${screenTitle("library")}`;
 }

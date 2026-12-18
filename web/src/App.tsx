@@ -1,9 +1,10 @@
 import { Suspense, useLayoutEffect, useMemo } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
-import { LIBRARY_PATH, isOwnerOnlyPath, usePath } from "./routing.ts";
+import { isOwnerOnlyPath } from "./pages.ts";
+import { LIBRARY_PATH, usePath } from "./routing.ts";
 import { Screen } from "./Screen.tsx";
-import { isSignedInScreen, screenOf, TITLES } from "./screens.ts";
+import { isSignedInScreen, screenOf, screenTitle } from "./screens.ts";
 import { ShareContext, useShareHandoff } from "./share-handoff.ts";
 import { useArrival } from "./use-arrival.ts";
 import { useRoot } from "./use-root.ts";
@@ -27,7 +28,7 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
     if (view.state === "demo" && isOwnerOnlyPath(path)) replace(LIBRARY_PATH);
   }, [path, replace, view.state]);
   const screen = screenOf(view, path);
-  const title = useMemo(() => <title>{TITLES[screen.name]}</title>, [screen.name]);
+  const title = useMemo(() => <title>{screenTitle(screen.name)}</title>, [screen.name]);
   const arrived = useArrival(screen.name);
   const handoff = useShareHandoff();
 
