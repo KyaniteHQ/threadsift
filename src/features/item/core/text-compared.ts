@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { withoutImageAttempts } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
 import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
@@ -38,7 +38,7 @@ function stableText(text: string | null, itemId: number): string | null {
 }
 
 export async function compared(
-  ports: JobPorts,
+  ports: Readonly<Pick<Ports, "db" | "files">>,
   itemId: number,
   fresh: Fresh,
 ): Promise<Readonly<Pick<FetchedContent, "unchangedAt" | "sameTextAt">>> {
