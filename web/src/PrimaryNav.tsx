@@ -1,35 +1,13 @@
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { useDemoMode } from "./database-context.ts";
-import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { INDEX_PAGE } from "./index-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { LOG_PAGE } from "./log-text.ts";
-import { PROPOSALS_PAGE } from "./proposals-text.ts";
-import {
-  HIGHLIGHTS_PATH,
-  INDEX_PATH,
-  LIBRARY_PATH,
-  LOG_PATH,
-  PROPOSALS_PATH,
-  TODAY_PATH,
-  isOwnerOnlyPath,
-} from "./routing.ts";
-import type { Place } from "./shell-context.ts";
-import { LIBRARY_LINK, PAGES_NAV_LABEL } from "./text.ts";
-import { TODAY_PAGE } from "./today-text.ts";
-
-const PAGES: ReadonlyArray<Readonly<{ place: Place; path: string; label: string }>> = [
-  { place: "library", path: LIBRARY_PATH, label: LIBRARY_LINK },
-  { place: "today", path: TODAY_PATH, label: TODAY_PAGE.masthead },
-  { place: "index", path: INDEX_PATH, label: INDEX_PAGE.masthead },
-  { place: "highlights", path: HIGHLIGHTS_PATH, label: HIGHLIGHTS_PAGE.masthead },
-  { place: "proposals", path: PROPOSALS_PATH, label: PROPOSALS_PAGE.masthead },
-  { place: "log", path: LOG_PATH, label: LOG_PAGE.masthead },
-];
+import { NAV } from "./pages.ts";
+import type { NavPage } from "./pages.ts";
+import { PAGES_NAV_LABEL } from "./text.ts";
 
 function currentOf(
-  page: Readonly<{ place: Place; path: string }>,
-  place: Place | null,
+  page: Readonly<{ place: NavPage; path: string }>,
+  place: NavPage | null,
   path: string,
 ) {
   const kind = page.path === path ? "page" : "true";
@@ -42,9 +20,9 @@ export function PrimaryNav({
   path,
   className,
   onFollow = NOTHING,
-}: Readonly<{ place: Place | null; path: string; className: string; onFollow?: () => void }>) {
+}: Readonly<{ place: NavPage | null; path: string; className: string; onFollow?: () => void }>) {
   const demo = useDemoMode();
-  const shown = PAGES.filter((page) => !demo || !isOwnerOnlyPath(page.path));
+  const shown = NAV.filter((page) => !demo || !page.owner);
 
   return (
     <nav className={className} aria-label={PAGES_NAV_LABEL}>

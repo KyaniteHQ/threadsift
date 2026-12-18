@@ -6,7 +6,7 @@ import { ListColumn, LoadingList } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
-import { TITLES, titleOf } from "./screens.ts";
+import { screenTitle, titleOf } from "./screens.ts";
 import { SkipButton } from "./SkipButton.tsx";
 import { useLibraryView } from "./use-library-view.ts";
 import type { LibraryContentProps } from "./use-library-view.ts";
@@ -14,7 +14,7 @@ import type { LibraryContentProps } from "./use-library-view.ts";
 export function LoadingLibrary() {
   return (
     <>
-      <title>{TITLES.library}</title>
+      <title>{screenTitle("library")}</title>
       <Masthead inert />
       <LoadingList />
     </>

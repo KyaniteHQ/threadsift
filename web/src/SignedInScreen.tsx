@@ -15,34 +15,14 @@ import {
 import { useLibrary } from "./library.ts";
 import { LibraryContent, LoadingLibrary } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
+import { PAGE } from "./pages.ts";
+import type { SignedInState } from "./pages.ts";
 import { LIBRARY_PATH } from "./routing.ts";
 import type { Route } from "./routing.ts";
-import { TITLES } from "./screens.ts";
-import type { SignedInState } from "./screens.ts";
+import { screenTitle } from "./screens.ts";
 import { ShellContext } from "./shell-context.ts";
-import type { Place } from "./shell-context.ts";
 import type { LibraryContentProps } from "./use-library-view.ts";
 import type { Look } from "./use-root.ts";
-
-function placeOf(screen: SignedInState): Place | null {
-  switch (screen.name) {
-    case "library":
-    case "highlights":
-    case "index":
-    case "log":
-    case "proposals":
-    case "today":
-      return screen.name;
-    case "topic":
-      return "index";
-    case "settings":
-    case "import":
-    case "bot-setup":
-      return null;
-    default:
-      return screen satisfies never;
-  }
-}
 
 function Library(props: Omit<LibraryContentProps, "library">) {
   const library = useLibrary(props.look.settings.sort);
@@ -97,8 +77,8 @@ export function SignedInScreen({
     [navigate, loggedOut],
   );
 
-  const place = placeOf(screen);
   const { name } = screen;
+  const { place } = PAGE[name];
   const shell = useMemo(
     () => ({ look, screen: name, place, path, signedOut }),
     [look, name, place, path, signedOut],
@@ -108,7 +88,7 @@ export function SignedInScreen({
     <ShellContext value={shell}>
       <div className="frame">
         <ModuleBoundary>
-          {name === "library" || name === "topic" ? null : <title>{TITLES[name]}</title>}
+          {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
           <SignedInContent {...content} />
         </ModuleBoundary>
       </div>
