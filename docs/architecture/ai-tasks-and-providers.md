@@ -84,7 +84,7 @@ These vendor facts shape `listModels`. The code does not record them.
 
 ### The Provider choice
 
-- **Choosing.** No trigger fires for `grok_bot_settings`, so the batch that sets `use_as_provider` adds 1 to `ai_settings_revision` itself.
+- **Choosing.** The one row of `settings` holds the chosen Provider, `grok-bot` included, so its triggers count `ai_settings_revision` for a choice of Grok Bot like any other save. Choosing Grok Bot replaces the saved model Provider with a row that holds only the Provider, because keeping the model Provider's key would need a second saved connection beside the choice. Choosing a keyed model Provider again therefore asks for its key. `grok_bot_settings` holds the connection only, an address and a key, because the X reader and the release wake use it too. Remove is refused while Grok Bot is the Provider.
 - **Verify.** Verify holds the request while the bot answers. The Worker can hold it, because wall time has no limit for an HTTP request while the client stays connected ([Workers limits, Duration](https://developers.cloudflare.com/workers/platform/limits/)).
 
 ### The send and the states

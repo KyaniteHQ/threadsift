@@ -94,6 +94,11 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   "0012_provider_row_families.sql": {
     rewrites: ["settings.model", "settings.sealed_key", "settings.effort", "settings.cli_choice"],
   },
+  "0013_provider_choice_in_settings.sql": {
+    rewrites: ["settings.provider", "settings.base_url"],
+    drops: ["grok_bot_settings.use_as_provider"],
+    more: ["settings"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

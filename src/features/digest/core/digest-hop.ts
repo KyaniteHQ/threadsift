@@ -1,5 +1,4 @@
 import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -110,9 +109,9 @@ export async function readLinkedPage(ports: HopPorts, url: string) {
 }
 
 async function aiCanRun(ports: JobPorts): Promise<boolean> {
-  const { state } = await loadAiConfig(ports);
+  const { readiness } = await loadAiConfig(ports);
 
-  return state === "ready" || state === GROK_BOT_PROVIDER;
+  return readiness === "ready";
 }
 
 export async function hoppedPage(

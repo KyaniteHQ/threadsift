@@ -50,7 +50,7 @@ interface TaskOrigin {
   readonly model: string | null;
 }
 
-type SavedConfig = Readonly<Extract<ModelAi, { state: "ready" }>["config"]>;
+type SavedConfig = Readonly<Extract<ModelAi, { readiness: "ready" }>["config"]>;
 
 function originOf(config: Readonly<AiConnection>): TaskOrigin {
   return { executor: config.kind, provider: config.provider, model: config.model };
@@ -149,8 +149,8 @@ export async function runAiTask<Result>(
   owner: Readonly<TaskOwner> | null,
   attempt?: AbortSignal,
 ): Promise<TaskResult<Result> | NotStarted> {
-  if (ai.state !== "ready") {
-    return refusedAsLoaded(ports, { ...refusedAi(ai.state), taskId: null }, owner);
+  if (ai.readiness !== "ready") {
+    return refusedAsLoaded(ports, { ...refusedAi(ai.readiness), taskId: null }, owner);
   }
 
   const config = executionConfig(ports, ai.config);

@@ -6,6 +6,7 @@ import { isReadableText } from "./plain-text.ts";
 import {
   AI_MODEL_MAX,
   BindingProviderSchema,
+  BotProviderSchema,
   CliPreferenceSchema,
   CliProviderSchema,
   HttpProviderSchema,
@@ -52,7 +53,7 @@ const BindingSettingsViewSchema = z.object({
 
 const BotSettingsViewSchema = z.object({
   family: z.literal("bot"),
-  provider: z.enum(familiesOf("bot").map(({ id }) => id)),
+  provider: BotProviderSchema,
 });
 
 const cliView = { family: z.literal("cli"), provider: CliProviderSchema };

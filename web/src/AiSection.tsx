@@ -197,13 +197,38 @@ function AiControls({
   );
 }
 
+function replacesModelProvider(view: AiView, form: Form): boolean {
+  return (
+    form.fields.provider === GROK_BOT_PROVIDER &&
+    view.settings !== null &&
+    view.settings.family !== "bot"
+  );
+}
+
+function SaveNotes({ removesId, costId }: Readonly<{ removesId: string | null; costId: string }>) {
+  return (
+    <>
+      {removesId === null ? null : (
+        <p id={removesId} className="fld-help">
+          {AI_TEXT.grokBotReplaces}
+        </p>
+      )}
+      <p id={costId} className="fld-help">
+        {AI_TEXT.saveDigests}
+      </p>
+    </>
+  );
+}
+
 function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiView) => void }>) {
   const form = useAiForm(view, changed);
   const { phase, submit } = form;
   const saveReasonId = useId();
   const costId = useId();
   const verifyId = useId();
+  const ownRemovesId = useId();
   const verify = verifyLine(view, form, saveReasonId, verifyId);
+  const removesId = replacesModelProvider(view, form) ? ownRemovesId : null;
 
   return (
     <>
@@ -214,12 +239,16 @@ function AiForm({ view, changed }: Readonly<{ view: AiView; changed: (value: AiV
       ) : null}
       <SettingsForm action="/api/settings/ai" busy={phase !== "idle"} submit={submit}>
         <AiControls view={view} form={form} saveReasonId={saveReasonId} />
-        <p id={costId} className="fld-help">
-          {AI_TEXT.saveDigests}
-        </p>
+        <SaveNotes removesId={removesId} costId={costId} />
         <SettingsActions
           running={RUNNING[phase]}
-          buttons={aiButtons(view, form, saveReasonId, costId, verify.id)}
+          buttons={aiButtons(
+            view,
+            form,
+            saveReasonId,
+            removesId === null ? costId : `${removesId} ${costId}`,
+            verify.id,
+          )}
         />
         {verify.text === null ? null : (
           <p id={verifyId} className="fld-help">
