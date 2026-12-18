@@ -1,53 +1,60 @@
-import { DEFAULT_SORT } from "../../src/core/contract/item-contract.ts";
-import type { LookSettings } from "../../src/core/contract/look-contract.ts";
+import { LOOK_SETTINGS } from "../../src/core/contract/look-contract.ts";
+import type { LookKey, LookSettings } from "../../src/core/contract/look-contract.ts";
 
-const FONTS = [
-  { id: "library", label: "Schibsted Grotesk + Commit Mono" },
-  { id: "broadsheet", label: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
-  { id: "workbench", label: "Commit Mono + Schibsted Grotesk" },
-  { id: "atkinson", label: "Atkinson Hyperlegible Next + Atkinson Hyperlegible Mono" },
-] as const;
+interface Writes {
+  readonly font: LookSettings["font"];
+  readonly accent: LookSettings["accent"];
+}
 
-const ACCENTS = [
-  { id: "cobalt", label: "Cobalt" },
-  { id: "rust", label: "Rust" },
-  { id: "moss", label: "Moss" },
-  { id: "iris", label: "Iris" },
-  { id: "teal", label: "Teal" },
-] as const;
-
-const OFF_ON = [
-  { id: "off", label: "Off" },
-  { id: "on", label: "On" },
-] as const;
-
-export interface Option {
-  readonly id: string;
+interface Detail {
   readonly label: string;
-  readonly writes?: {
-    readonly font: (typeof FONTS)[number]["id"];
-    readonly accent: (typeof ACCENTS)[number]["id"];
-  };
+  readonly writes?: Writes;
   readonly followsDevice?: readonly [light: string, dark: string];
 }
 
-interface Setting {
-  readonly key: string;
+export interface Option<Id extends string = string> extends Detail {
+  readonly id: Id;
+}
+
+interface Row<Key extends LookKey> {
+  readonly key: Key;
   readonly label: string;
   readonly attribute: `data-${string}`;
   readonly kind: "tiles" | "segments" | "select" | "swatches";
   readonly panel?: "omit" | "sample";
   readonly onPage?: boolean;
   readonly look: boolean;
-  readonly default: string;
-  readonly options: readonly [Option, ...Array<Option>];
 }
 
-function setting<const Row extends Setting>(
-  row: Row & { readonly default: Row["options"][number]["id"] },
-): Row {
-  return row;
+export interface SettingRow<Key extends LookKey = LookKey> extends Row<Key> {
+  readonly default: LookSettings[Key];
+  readonly options: readonly [Option<LookSettings[Key]>, ...Array<Option<LookSettings[Key]>>];
 }
+
+type Choices = {
+  readonly [Key in LookKey]: {
+    readonly default: LookSettings[Key];
+    readonly options: readonly [LookSettings[Key], ...Array<LookSettings[Key]>];
+  };
+};
+
+const CHOICES: Choices = LOOK_SETTINGS;
+
+function setting<const Key extends LookKey>({
+  options: details,
+  ...row
+}: Row<Key> & { readonly options: Readonly<Record<LookSettings[Key], Detail>> }): SettingRow<Key> {
+  const { default: fallback, options: ids } = CHOICES[row.key];
+  const optionOf = (id: LookSettings[Key]) => ({ id, ...details[id] });
+  const [first, ...rest] = ids;
+  return {
+    ...row,
+    default: fallback,
+    options: [optionOf(first), ...rest.map((id) => optionOf(id))],
+  };
+}
+
+const OFF_ON = { off: { label: "Off" }, on: { label: "On" } };
 
 export const THEME = setting({
   key: "theme",
@@ -56,13 +63,12 @@ export const THEME = setting({
   attribute: "data-theme",
   kind: "segments",
   look: false,
-  default: "light",
-  options: [
-    { id: "light", label: "Light" },
-    { id: "dark", label: "Dark" },
-    { id: "sepia", label: "Sepia" },
-    { id: "system", label: "System", followsDevice: ["light", "dark"] },
-  ],
+  options: {
+    light: { label: "Light" },
+    dark: { label: "Dark" },
+    sepia: { label: "Sepia" },
+    system: { label: "System", followsDevice: ["light", "dark"] },
+  },
 });
 
 export const LAYOUT = setting({
@@ -73,11 +79,7 @@ export const LAYOUT = setting({
   attribute: "data-layout",
   kind: "segments",
   look: false,
-  default: "list",
-  options: [
-    { id: "list", label: "List" },
-    { id: "grid", label: "Grid" },
-  ],
+  options: { list: { label: "List" }, grid: { label: "Grid" } },
 });
 
 export const SORT = setting({
@@ -87,12 +89,11 @@ export const SORT = setting({
   attribute: "data-sort",
   kind: "select",
   look: false,
-  default: DEFAULT_SORT,
-  options: [
-    { id: "saved-newest", label: "Newest saved" },
-    { id: "saved-oldest", label: "Oldest saved" },
-    { id: "posted-newest", label: "Newest posted" },
-  ],
+  options: {
+    "saved-newest": { label: "Newest saved" },
+    "saved-oldest": { label: "Oldest saved" },
+    "posted-newest": { label: "Newest posted" },
+  },
 });
 
 export const STYLE = setting({
@@ -103,12 +104,11 @@ export const STYLE = setting({
   attribute: "data-style",
   kind: "tiles",
   look: true,
-  default: "library",
-  options: [
-    { id: "library", label: "Library", writes: { font: "library", accent: "moss" } },
-    { id: "broadsheet", label: "Broadsheet", writes: { font: "broadsheet", accent: "moss" } },
-    { id: "workbench", label: "Workbench", writes: { font: "workbench", accent: "moss" } },
-  ],
+  options: {
+    library: { label: "Library", writes: { font: "library", accent: "moss" } },
+    broadsheet: { label: "Broadsheet", writes: { font: "broadsheet", accent: "moss" } },
+    workbench: { label: "Workbench", writes: { font: "workbench", accent: "moss" } },
+  },
 });
 
 export const SETTINGS = [
@@ -122,8 +122,13 @@ export const SETTINGS = [
     attribute: "data-accent",
     kind: "swatches",
     look: true,
-    default: "moss",
-    options: ACCENTS,
+    options: {
+      cobalt: { label: "Cobalt" },
+      rust: { label: "Rust" },
+      moss: { label: "Moss" },
+      iris: { label: "Iris" },
+      teal: { label: "Teal" },
+    },
   }),
   setting({
     key: "font",
@@ -131,8 +136,12 @@ export const SETTINGS = [
     attribute: "data-font",
     kind: "select",
     look: true,
-    default: "library",
-    options: FONTS,
+    options: {
+      library: { label: "Schibsted Grotesk + Commit Mono" },
+      broadsheet: { label: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
+      workbench: { label: "Commit Mono + Schibsted Grotesk" },
+      atkinson: { label: "Atkinson Hyperlegible Next + Atkinson Hyperlegible Mono" },
+    },
   }),
   setting({
     key: "size",
@@ -140,12 +149,7 @@ export const SETTINGS = [
     attribute: "data-size",
     kind: "segments",
     look: true,
-    default: "medium",
-    options: [
-      { id: "small", label: "Small" },
-      { id: "medium", label: "Medium" },
-      { id: "large", label: "Large" },
-    ],
+    options: { small: { label: "Small" }, medium: { label: "Medium" }, large: { label: "Large" } },
   }),
   setting({
     key: "width",
@@ -153,12 +157,7 @@ export const SETTINGS = [
     attribute: "data-width",
     kind: "segments",
     look: true,
-    default: "medium",
-    options: [
-      { id: "narrow", label: "Narrow" },
-      { id: "medium", label: "Medium" },
-      { id: "wide", label: "Wide" },
-    ],
+    options: { narrow: { label: "Narrow" }, medium: { label: "Medium" }, wide: { label: "Wide" } },
   }),
   setting({
     key: "hyphenation",
@@ -166,7 +165,6 @@ export const SETTINGS = [
     attribute: "data-hyphenation",
     kind: "segments",
     look: true,
-    default: "off",
     options: OFF_ON,
   }),
   setting({
@@ -175,7 +173,6 @@ export const SETTINGS = [
     attribute: "data-justify",
     kind: "segments",
     look: true,
-    default: "off",
     options: OFF_ON,
   }),
   setting({
@@ -184,11 +181,7 @@ export const SETTINGS = [
     attribute: "data-density",
     kind: "segments",
     look: true,
-    default: "compact",
-    options: [
-      { id: "compact", label: "Compact" },
-      { id: "comfortable", label: "Comfortable" },
-    ],
+    options: { compact: { label: "Compact" }, comfortable: { label: "Comfortable" } },
   }),
   setting({
     key: "images",
@@ -196,21 +189,10 @@ export const SETTINGS = [
     attribute: "data-images",
     kind: "segments",
     look: true,
-    default: "on",
-    options: [OFF_ON[1], OFF_ON[0]],
+    options: OFF_ON,
   }),
 ] as const;
 
-export type SettingRow = (typeof SETTINGS)[number];
+export type SettingKey = LookKey;
 
-export type SettingKey = SettingRow["key"];
-
-type RowOf<K extends SettingKey> = Extract<SettingRow, { readonly key: K }>;
-
-type OptionId<K extends SettingKey> = RowOf<K>["options"][number]["id"];
-
-type TableSettings = { [K in SettingKey]: OptionId<K> };
-type Checked<Expected, Actual extends Expected> = Actual;
-export type Settings = Readonly<
-  Checked<LookSettings, TableSettings> & Checked<TableSettings, LookSettings>
->;
+export type Settings = LookSettings;
