@@ -1,7 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
-import { NOTHING } from "../../../core/contract/nothing.ts";
+import { startedAhead } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { signInRequired } from "../../../http/bearer.ts";
 import {
@@ -65,9 +65,7 @@ async function signedInSession(ports: Ports) {
 async function sessionState(c: Context, ports: Ports, recovery: LogRecovery | null) {
   if (sessionIdOf(c) === undefined) return anonymousState(ports, recovery);
 
-  const signedIn = signedInSession(ports);
-
-  signedIn.catch(NOTHING);
+  const signedIn = startedAhead(signedInSession(ports));
 
   return (await ownerHasSession(c, ports)) ? signedIn : anonymousState(ports, recovery);
 }
