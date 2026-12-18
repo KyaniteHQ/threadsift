@@ -1,5 +1,12 @@
 import { defineRule } from "@oxlint/plugins";
 
+import {
+  blockBody,
+  constraintWithUpstreamLink,
+  licenceLine,
+  onlyShebangBefore,
+} from "../shared/kept-comments.ts";
+
 const lineDirectives = [
   /^(?:oxlint|eslint)-disable(?:-next-line|-line)?\s+\S.*?\s--\s+\S/u,
   /^(?:oxlint|eslint)-enable(?:\s+[^\s,]+(?:\s*,\s*[^\s,]+)*)?$/u,
@@ -15,20 +22,6 @@ const blockDirectives = [
   /^@jsxImportSource\s+\S+$/u,
   /^oxfmt-ignore$/u,
 ];
-
-const licenceLine = /^SPDX-License-Identifier:\s+\S/mu;
-
-const constraintWithUpstreamLink = /^\S.*\shttps:\/\/\S+$/u;
-
-const onlyShebangBefore = /^(?:#![^\n]*\n)?\s*$/u;
-
-function blockBody(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => line.replace(/^\s*\*?\s*/u, "").trim())
-    .filter((line) => line !== "")
-    .join("\n");
-}
 
 function isKept(kind: "Line" | "Block" | "Shebang", text: string, textBefore: string): boolean {
   if (kind === "Shebang") return true;

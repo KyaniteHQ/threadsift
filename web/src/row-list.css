@@ -75,8 +75,8 @@
   color: var(--text);
   font-family: var(--f-display);
   font-weight: var(--dw-soft);
-  letter-spacing: var(--dls);
-  word-spacing: var(--dws);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
   overflow-wrap: anywhere;
   text-decoration: none;
   cursor: pointer;
@@ -96,7 +96,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: var(--z-raise);
+  z-index: var(--z-link-overlay);
 }
 .rl-row:has(.rl-open:focus-visible),
 .hp-it:has(.hp-open:focus-visible) {

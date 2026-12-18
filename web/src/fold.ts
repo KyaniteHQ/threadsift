@@ -8,7 +8,7 @@ export function exceedsFold(box: HTMLElement): boolean {
   if (scroller === null) return false;
 
   const style = getComputedStyle(scroller);
-  const lines = Number(style.getPropertyValue("--code-show"));
+  const lines = Number(style.getPropertyValue("--code-fold-lines"));
   const height = pixelsOf(style.lineHeight);
   const top = pixelsOf(style.paddingTop);
   const bottom = pixelsOf(style.paddingBottom);

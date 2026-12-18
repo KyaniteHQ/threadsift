@@ -170,7 +170,7 @@ Threadsift is a quiet library room. The saved text leads, and the interface stay
 
 This file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.
 
-The look is not one preset. Every Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme and Layout are attributes on the same root. `design/system/tokens.css` is the source every value is read from, except the literal values its header lists, and `design/system/settings-table.ts` owns the list of settings and which option is the default. The tokens in this file record the default look: the Library Style, Light theme, the Library font pair (Schibsted Grotesk and Commit Mono), Moss accent, Medium text size, Medium text width, Compact density and the List layout. The front matter gives the Title line height for rows and cards. Related Item titles in the Reader use the text line height.
+The look is not one preset. Every Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme and Layout are attributes on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. `design/system/tokens.css` is the source every value is read from, except the [literal values](DESIGN.md#literal-values), and `design/system/settings-table.ts` owns the list of settings and which option is the default. The tokens in this file record the default look: the Library Style, Light theme, the Library font pair (Schibsted Grotesk and Commit Mono), Moss accent, Medium text size, Medium text width, Compact density and the List layout. The front matter gives the Title line height for rows and cards. Related Item titles in the Reader use the text line height.
 
 Density is compact by default, because a library with hundreds of saves needs many rows on screen, but the reading column never gets denser with it. Two looks are rejected. One is a social feed: Reddit's or X's own chrome, with vote arrows, avatars ahead of the item title, and engagement counts as the loudest thing on a row. The other is a SaaS dashboard: gradient hero cards, number tiles and icons in coloured circles.
 
@@ -178,7 +178,7 @@ Density is compact by default, because a library with hundreds of saves needs ma
 - One accent hue on neutrals with almost no colour, the same in List and Grid; Sepia is the one warm Theme. The theme sets the accent's lightness and chroma.
 - One reading size and one capped line length for post, comment and summary text.
 - Flat hairline structure in List and Grid: Compact Grid cards share rules and Comfortable cards have a rule on each edge. Soft shadows sit only on floating layers.
-- Every value is a token, except the literal values the `design/system/tokens.css` header lists, and every Look option is a token swap on the app root.
+- Every value is a token, except the [literal values](DESIGN.md#literal-values), and every Look option is a token swap on the app root.
 - The app answers to its own width, through `data-bp` and a Grid container query.
 
 ## Colors
@@ -186,7 +186,7 @@ Density is compact by default, because a library with hundreds of saves needs ma
 The palette is near-white surfaces with almost no colour, ink-dark text, and a single accent that carries every selected, focused and linked state.
 
 ### Primary
-- **Moss** (`moss`): the default accent. Cobalt, Rust, Iris and Teal are the other four accents. Each changes only the hue (`--ah`).
+- **Moss** (`moss`): the default accent. Cobalt, Rust, Iris and Teal are the other four accents. Each changes only the hue (`--accent-hue`).
 - **Moss ink** (`moss-ink`): the accent as text and outline (links, the focus ring, the focused field's border), because it holds 4.5:1 as text. It is darker than the fill in Light and Sepia and lighter than it in Dark.
 - **Moss soft** (`moss-soft`): the accent's pale tint, for selected areas such as the open row and the selected filter row. In Sepia this tint is mixed into the paper colour, so it reads as a warm grey, a cream or a faint sage, never a blue block.
 - **On accent** (`on-accent`): text and icons on a full accent fill.
@@ -204,7 +204,7 @@ Dark and Sepia redefine every neutral and the accent's lightness and chroma in `
 ### Named Rules
 **The One Accent Rule.** The accent is the one colour that marks selection, action and state. The tag hues, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the accent swatches in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area, such as the open row, takes the soft tint.
 
-**The Theme Owns Lightness Rule.** An accent sets hue only. Each theme sets the accent's lightness and chroma (`--acc-l`, `--acc-c`, `--acc-ink`), so every accent meets the contrast floor in every theme without its own per-theme values.
+**The Theme Owns Lightness Rule.** An accent sets hue only. Each theme sets the accent's lightness and chroma (`--accent-lightness`, `--accent-chroma`, `--acc-ink`), so every accent meets the contrast floor in every theme without its own per-theme values.
 
 ## Typography
 
@@ -229,7 +229,7 @@ Type sizes are in rem, so the browser's own font size scales them, and the pixel
 
 **The Plain Panel Rule.** The Look panel controls keep the Library pair. Each Style tile shows its own type, and the sample follows the selected Font.
 
-**The Open Word Rule.** Display, page and section headings and item titles take the Font's display letter and word spacing (`--dls`, `--dws`). The Library pair tightens the letters by 0.015em and opens each word space by 0.05em, so a tight grotesque title still reads as separate words. The headings of the Reader's side column are the one exception: they are labels in the label style, as the Reader's summary box draws them.
+**The Open Word Rule.** Display, page and section headings and item titles take the Font's display letter and word spacing (`--display-tracking`, `--display-word-spacing`). The Library pair tightens the letters by 0.015em and opens each word space by 0.05em, so a tight grotesque title still reads as separate words. The headings of the Reader's side column are the one exception: they are labels in the label style, as the Reader's summary box draws them.
 
 ## Layout
 
@@ -330,7 +330,7 @@ The summary box is a flat surface box with a hairline edge and the large corner,
 A Reader at least as wide as the measure, `--s6`, the side column (`--side-w`, 320px) and the side padding together puts the side column beside the reading column, and the two columns are centred together. The side column holds Contents, the Highlights list and the Note box, top to bottom, and keeps its `--side-w` track while the Item loads, so the title never moves. Their headings take the label style of "Summary" and "Key points" in the summary box: muted ink, the interface font at label size, weight 600, uppercase, with the label's letter spacing and normal word spacing. Contents shows with 2 or more entries. It lists the Item's sections, and under the post text's entry the post text's own headings, each deeper level indented one step (`--s3`). The entries are muted at weight 500, and the one being read is marked as the masthead marks the current page: ink at weight 600 with a 2px accent-ink line under it, the only entry in ink. A list taller than the room scrolls in its own box, with room for at least `--contents-rows` (4) rows under its heading, and keeps the marked entry in view, so the Highlights list and the Note box stay on screen. Hovering another entry underlines it and leaves it muted, so the marked entry stays the only one in ink. A Highlights row clamps its quote to 3 lines beside a plain Remove in muted ink, and with no Highlight on an Item that has text to select, the list holds one muted line on how to keep one. An empty Note field is one line tall and takes `--note-lines` (3) lines while it has focus and while it holds unsaved text. A saved Note keeps the 3-line box. The field keeps the control line edge, which is 3:1 against the page, and grows with its text where the browser supports `field-sizing`. The side column sticks under the Reader bar, `--s5` below it, and scrolls on its own when it is taller than the visible area. The Sheet always shows one column, in which the Highlights list and the Note box follow the comments, as in a narrow Reader. The Related Items come before the comments.
 
 ### Pages
-The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column that starts on the Grid's content line (`--page-col`, `--page-settings` on Settings). On Settings a hairline rule parts each section from the next, so the page reads as one ruled ledger, and a rail (`--settings-rail`, 200px) at the start lists the sections beside it. Each section is two columns: its heading and description (`--sec-head-w`, 280px) at the start, its controls at the end, and under `--bp-medium` they stack. A term and its value in the X posts status sit in two columns, the term `--sec-name-w` (140px) wide. Topic overview and Known disagreements paragraphs and each help line wrap at `--measure-help`, `--help-chars` (75) average characters at `--cw`, which holds about 75 characters of the default Font. The rows of the Topic page, the Today page, the Index and the Highlights page are parted by hairlines; their metadata is in the strip face, and the summary of a Topic page row and the overview line of an Index row are at the list body size, under the title. The title link of a Highlights page entry is `--row-h` tall, and `--target` (44px) tall on a touch device. A notice on a page, such as the one that asks for a Provider on Import, and the list of skipped rows on Import are hairline boxes on the surface, never a bar down one side. A quoted Highlight on the Highlights and Proposals pages has a rule on its start edge: the Style's hairline. The sign-in, setup and owner key reset screens hold one box under the wordmark.
+The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column that starts on the Grid's content line (`--page-col`, `--page-settings` on Settings). On Settings a hairline rule parts each section from the next, so the page reads as one ruled ledger, and a rail (`--settings-rail`, 200px) at the start lists the sections beside it. Each section is two columns: its heading and description (`--sec-head-w`, 280px) at the start, its controls at the end, and under `--bp-medium` they stack. A term and its value in the X posts status sit in two columns, the term `--sec-name-w` (140px) wide. Topic overview and Known disagreements paragraphs and each help line wrap at `--measure-help`, `--help-chars` (75) average characters at `--char-width`, which holds about 75 characters of the default Font. The rows of the Topic page, the Today page, the Index and the Highlights page are parted by hairlines; their metadata is in the strip face, and the summary of a Topic page row and the overview line of an Index row are at the list body size, under the title. The title link of a Highlights page entry is `--row-h` tall, and `--target` (44px) tall on a touch device. A notice on a page, such as the one that asks for a Provider on Import, and the list of skipped rows on Import are hairline boxes on the surface, never a bar down one side. A quoted Highlight on the Highlights and Proposals pages has a rule on its start edge: the Style's hairline. The sign-in, setup and owner key reset screens hold one box under the wordmark.
 
 The Today page has two sections under its heading, each a list head over the rows of a Topic page: the Source, the saved time, the title and, when a Digest wrote one, the Summary. The older Item comes first, under "One older item", so a long day of saves never pushes it below the fold. The Items saved since 00:00 UTC follow under their count, with Load more past one page. A section with nothing to list is an empty state in its place, so the page can show two empty states in a row.
 
@@ -356,7 +356,7 @@ Opening an Item in a Reader that covers the library (every Reader in Grid, and e
 ## Do's and Don'ts
 
 ### Do:
-- **Do** take every value from a token in `design/system/tokens.css`. The only literals are the ones the header of that file lists.
+- **Do** take every value from a token in `design/system/tokens.css`. The only literals are the [literal values](DESIGN.md#literal-values).
 - **Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, and add the option to the settings table in `design/system/settings-table.ts`.
 - **Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every accent and Style.
 - **Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. It measures 3:1 or more against the page, the surfaces and the open row's tint, in every theme with every accent. The hairline colours (`--line`, `--line-2`) measure 1.2 to 2.1:1 against the page and both surfaces, so they only separate regions or edge a control that shows visible text. Both figures are WCAG relative-luminance ratios computed from the OKLCH values in `tokens.css`.
@@ -372,6 +372,22 @@ Opening an Item in a Reader that covers the library (every Reader in Grid, and e
 - **Don't** fill an area larger than a control with the full accent. Use the soft tint.
 - **Don't** scroll the app root, and don't use media queries for width. Read `data-bp` or query the app container.
 - **Don't** give List rows, Grid cards, panes or Reader boxes an elevation shadow.
+
+### Literal values
+
+These literal values stay in the component styles, on purpose:
+
+- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control and of an open List row and Grid card, the 1px forced-colours outline of an open List row, the 1px comment indent guides and phone reply rail, the gaps between filter segments and rows, the 3px swatch inner ring, the 3px forced-colours borders of an open Grid card and of a phone reply rail, and the 2px focus ring, its offset, the 2px and 3px offsets of the read mark's hover and focus rings, the progress line, the line under the masthead's current page link and at the start of the Instance menu's current entry, and the segmented controls' inset.
+- The 1.5 step between a row's title and its byline (one and a half `--s1`, times `--k`).
+- The swatch's 2px border and the 2px overlay that covers it, the 2px outline that marks the chosen swatch under forced colours, and the 24rem panel width under which the Look panel stacks each label above its control, plus the Grid's 1440px threshold for four columns (a container query's size cannot read a custom property).
+- Font weights (400 to 700), SVG stroke widths (1.8, and 1.4 on the large empty-state icons), opacity and brightness steps (0.45, 0.9).
+- Geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height of a phone panel sheet and the fade-out stops of folded text.
+- Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the settings label column (7.5em), the empty-state width (34em), the filter rail's column minimum (15em), the 14em flex basis of a text block that wraps under its neighbour (the settings footnote, a token row's name, the revealed token).
+- 1lh, the height of one line of text: the cover's mask and height rounding, a ghost row's line, the list header's height, the margin that centres the read mark on the kept strip and the room the strip keeps for it, the offset that centres the square before a strip or byline part on the part's first line, the padding that centres the revealed token in a field-high box, the margin that centres a tag's dot on the first line of its name.
+- 100vw in the maximum width of the Look panel, the Instance menu and a confirmation dialog.
+- The 2px underline offset of links and text buttons, and the 1px side padding of a highlighted match.
+- Percentage widths of loading placeholders: 60% for the second line of a skeleton, 40% and 70% for a ghost row's lines, and the 30% accent part of the line under a Summary that is being written.
+- The 1px box that visually hides text kept for screen readers, and the 2px side padding of the reader bar's phone position text.
 
 ## Brand Brief
 

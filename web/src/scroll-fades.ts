@@ -1,4 +1,4 @@
-const MORE_ROUNDING = 1;
+const ROUNDING = 1;
 const SCROLLER = ".sxw > .sx";
 
 function sideways(scroller: HTMLElement) {
@@ -6,14 +6,14 @@ function sideways(scroller: HTMLElement) {
 
   return {
     scroller,
-    wide: scrollWidth > clientWidth + MORE_ROUNDING,
-    more: scrollLeft + clientWidth < scrollWidth - MORE_ROUNDING,
+    wide: scrollWidth > clientWidth + ROUNDING,
+    clippedEnd: scrollLeft + clientWidth < scrollWidth - ROUNDING,
   };
 }
 
-function showMore({ scroller, more }: Readonly<ReturnType<typeof sideways>>): void {
+function showClippedEnd({ scroller, clippedEnd }: Readonly<ReturnType<typeof sideways>>): void {
   const box = scroller.parentElement;
-  if (box !== null) attribute(box, "data-more", more ? "1" : "0");
+  if (box !== null) attribute(box, "data-clipped-end", clippedEnd ? "" : null);
 }
 
 function attribute(element: HTMLElement, name: string, value: string | null): void {
@@ -28,7 +28,7 @@ function update(root: HTMLElement): void {
 
   for (const box of boxes) {
     const { scroller, wide } = box;
-    showMore(box);
+    showClippedEnd(box);
     attribute(scroller, "tabindex", wide ? "0" : null);
     attribute(scroller, "role", wide ? "region" : null);
     attribute(scroller, "aria-label", wide ? (scroller.dataset["label"] ?? "") : null);
@@ -36,7 +36,7 @@ function update(root: HTMLElement): void {
 }
 
 function scroll({ target }: Readonly<Event>): void {
-  if (target instanceof HTMLElement && target.matches(SCROLLER)) showMore(sideways(target));
+  if (target instanceof HTMLElement && target.matches(SCROLLER)) showClippedEnd(sideways(target));
 }
 
 export function watchFades(root: HTMLElement): () => void {

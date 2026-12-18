@@ -146,7 +146,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
       material === "workbench" ? /Commit Mono/u : /Schibsted Grotesk/u,
     );
     await expect(root).toHaveCSS("--f-read", new RegExp(readingFace, "u"));
-    await expect(root).toHaveCSS("--ah", "145");
+    await expect(root).toHaveCSS("--accent-hue", "145");
     await font.selectOption(override);
     await expect(root).toHaveAttribute("data-font", override);
     await expect(paragraph).toHaveCSS("font-family", new RegExp(textFace, "u"));
@@ -154,7 +154,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
     await panel.getByRole("radio", { name: "Cobalt" }).check();
     await expect(strip).not.toHaveCSS("background-image", moss);
     await expect(root).toHaveCSS("--f-read", new RegExp(textFace, "u"));
-    await expect(root).toHaveCSS("--ah", "258");
+    await expect(root).toHaveCSS("--accent-hue", "258");
     await expect(root).toHaveAttribute("data-accent", "cobalt");
     await expectMaterial();
   };
@@ -187,7 +187,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await page.reload();
   await expect(root).toHaveAttribute("data-style", "workbench");
   await expect(root).toHaveAttribute("data-font", "broadsheet");
-  await expect(root).toHaveCSS("--ah", "258");
+  await expect(root).toHaveCSS("--accent-hue", "258");
   await page.getByRole("button", { name: "Look settings", exact: true }).first().click();
   await panel.getByRole("button", { name: "Reset look" }).click();
   await expectReadingText(paragraph, "manual", "start");
@@ -200,7 +200,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
     );
     await expect(root).toHaveAttribute("data-theme", "sepia");
     await expect(root).toHaveAttribute("data-layout", "grid");
-    await expect(root).toHaveCSS("--ah", "145");
+    await expect(root).toHaveCSS("--accent-hue", "145");
   };
   await expectReset();
   await page.reload();

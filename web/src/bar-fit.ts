@@ -1,6 +1,6 @@
 import { pixelsOf } from "./css-length.ts";
 
-const PARTS = ".rd-back, .rd-hint, .rd-cm, .look-btn, .rd-act";
+const PARTS = ".rd-back, .rd-key-hint, .rd-cm, .look-btn, .rd-act";
 const TOLERANCE = 0.5;
 const ROUNDING = 1;
 
@@ -57,7 +57,7 @@ export function fitBar(bar: HTMLElement, steps: BarSteps): BarStep {
   const back = bar.querySelector(".rd-back");
   const short = bar.querySelector<HTMLElement>(".rd-back-short");
   const long = bar.querySelector<HTMLElement>(".rd-back-long");
-  const hint = bar.querySelector<HTMLElement>(".rd-hint");
+  const hint = bar.querySelector<HTMLElement>(".rd-key-hint");
   const comments = bar.querySelector(".rd-cm");
   const full = bar.querySelector<HTMLElement>(".rd-cm-full");
   const brief = bar.querySelector<HTMLElement>(".rd-cm-short");

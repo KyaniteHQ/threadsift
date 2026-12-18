@@ -46,8 +46,8 @@
   font-family: var(--f-display);
   font-size: var(--t-title);
   font-weight: var(--dw-soft);
-  letter-spacing: var(--dls);
-  word-spacing: var(--dws);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
   line-height: var(--lh-text);
   overflow-wrap: anywhere;
   text-decoration: none;
@@ -60,7 +60,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: var(--z-raise);
+  z-index: var(--z-link-overlay);
 }
 .app .rel-link:focus-visible {
   outline: none;

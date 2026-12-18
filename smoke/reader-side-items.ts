@@ -203,7 +203,7 @@ export const headingEntry = (page: Page, name: string) =>
 export const heightOf = (field: Locator) =>
   field.evaluate((element) => element.getBoundingClientRect().height);
 
-export const hint = (page: Page) => reader(page).locator(".rd-hint");
+export const hint = (page: Page) => reader(page).locator(".rd-key-hint");
 
 export function holdDetail(page: Page, id: number) {
   const held = heldGet();

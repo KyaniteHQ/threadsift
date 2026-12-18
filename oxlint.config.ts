@@ -133,7 +133,7 @@ export default defineConfig({
           { from: "package", name: ["ZodError", "ZodObject", "ZodType"], package: "zod" },
           {
             from: "package",
-            name: ["DatabaseSync", "IncomingMessage", "ErrnoException"],
+            name: ["DatabaseSync", "IncomingMessage", "ErrnoException", "ChildProcess"],
             package: "@types/node",
           },
           {

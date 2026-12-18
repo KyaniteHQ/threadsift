@@ -28,7 +28,7 @@ function useHandlers(search: (text: string) => void, leave: () => void) {
 
 function SearchHint({ hint }: Readonly<{ hint: string | null }>) {
   return hint === null ? null : (
-    <p className="list-hint" aria-hidden="true">
+    <p className="list-keys" aria-hidden="true">
       {hint}
     </p>
   );

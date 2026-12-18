@@ -96,7 +96,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
         await page.goto("/");
         await expect(root).toHaveAttribute("data-style", "library");
         await expect(root).toHaveAttribute("data-font", "library");
-        await expect(root).toHaveCSS("--ah", "42");
+        await expect(root).toHaveCSS("--accent-hue", "42");
         await expect(root).toHaveAttribute("data-density", "compact");
         await expect(root).not.toHaveAttribute("data-tags");
         await expect(root).not.toHaveAttribute("data-comments");
