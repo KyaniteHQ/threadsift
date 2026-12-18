@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
@@ -7,9 +6,7 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const TAG_PREFIX = "v";
 export const FIRST_STABLE = "1.0.0";
 
-const MAX_DIGITS = Number(
-  readFileSync(new URL("./release-number-digits", import.meta.url), "utf8"),
-);
+export const MAX_DIGITS = 9;
 const POSITIVE = `[1-9][0-9]{0,${MAX_DIGITS - 1}}`;
 const NUMBER = `0|${POSITIVE}`;
 const SEMVER = new RegExp(
@@ -37,6 +34,10 @@ export interface VersionFile {
 export function parseVersion(text: string): Version | undefined {
   const groups = SEMVER.exec(text)?.groups;
   return groups === undefined ? undefined : VersionSchema.parse(groups);
+}
+
+export function parseTag(name: string): Version | undefined {
+  return name.startsWith(TAG_PREFIX) ? parseVersion(name.slice(TAG_PREFIX.length)) : undefined;
 }
 
 export function format(version: Version): string {

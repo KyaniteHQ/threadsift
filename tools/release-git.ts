@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 
 import { z } from "zod";
 
-import { ROOT, ReleaseError, TAG_PREFIX, parseVersion, tagOf } from "./release-versions.ts";
+import { ROOT, ReleaseError, TAG_PREFIX, parseTag, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
 
 const MIGRATION_FILES = ":(glob)migrations/*.sql";
@@ -62,9 +62,15 @@ export function remoteTags(): ReadonlyArray<ReleaseTag> {
     }
   }
   return [...commits].flatMap(([name, commit]) => {
-    const version = parseVersion(name.slice(TAG_PREFIX.length));
-    return name.startsWith(TAG_PREFIX) && version !== undefined ? [{ version, commit }] : [];
+    const version = parseTag(name);
+    return version === undefined ? [] : [{ version, commit }];
   });
+}
+
+export function localTags(): ReadonlyArray<Version> {
+  return git("tag", "--list", `${TAG_PREFIX}*`)
+    .split("\n")
+    .flatMap((name) => parseTag(name) ?? []);
 }
 
 export function remoteBranch(branch: string): string | undefined {

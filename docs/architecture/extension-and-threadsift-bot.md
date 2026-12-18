@@ -74,6 +74,7 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 - A cookie in a container tab or a private window has its own store and counts as `signed-out`.
 - Both browsers return the `HttpOnly` cookie to `cookies.getAll`. Chrome throws on the `firstPartyDomain` property, and Firefox needs it only with `privacy.firstparty.isolate` on.
 - A new reply state needs both sides. An older Instance can time out on a reply it does not recognize, and an older Extension reports a generic failure.
+- The answers of the Reddit account routes carry `secretReady` (`redditAccountAnswer`) only for an Extension built before `readPath`. That Extension takes no answer without the field, and it would read a Disconnect that removed the account as failed and keep its `cookies` permission. It knows the state `no-sealing-key` as `missing`, so on an Instance with no sealing key it still reports a generic failure. Nothing else reads the field.
 - Withholding the Reddit host on the browser's extension page while the Extension is disabled sends no `permissions.onRemoved`. So the worker settles Fill at every start.
 
 #### The Instance's Settings relay
@@ -127,6 +128,7 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 - A change lands on `main` before the owner pushes its `bot-v` tag. So the gate's `check` needs no tag on `origin`, and a 404 for a release's files means the tag is not pushed yet.
 - Bots fetch a release by its tag from raw.githubusercontent.com, so no GitHub Release object is needed.
 - The bot keeps its own `bot-v<N>` numbering and its own release, apart from the app's `v` tags, because a bot installs only a release whose tag is `bot-v<N>`. A bot from bot-v14 on takes the tag the Instance names, which its script accepts only in that form, and an older bot looks for a new release only among the `bot-v` tags, so a shared tag would reach neither.
+- The Instance's `BotReleaseSchema` owns the `bot-v<N>` grammar. The bot script keeps its own copy in `TAG`, because an installed bot runs the script with nothing else of the repository, so the copy cannot change without a new bot release. `tools/bot-release.sh` reads the pattern from `TAG`, and the release test checks that the script and the schema accept the same tags.
 
 ### Self-update
 

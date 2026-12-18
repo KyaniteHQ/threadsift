@@ -17,37 +17,13 @@ import { ACCESS_NAMES, storeAccess } from "./extension-store-access.ts";
 import type { StoreAccess } from "./extension-store-access.ts";
 import { CHROME, STORES, readStores, reportStores } from "./extension-store-status.ts";
 import type { Expected, Store, StoreRead } from "./extension-store-status.ts";
-import { git, remoteTags } from "./release-git.ts";
-import { ReleaseError, TAG_PREFIX, newest, parseVersion, tagOf } from "./release-versions.ts";
+import { newestStableTag, stableVersion, supersedingTag, tagged } from "./extension-store-tags.ts";
+import { ReleaseError } from "./release-versions.ts";
 
 const USAGE =
-  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | refusal-check | status [v<X.Y.Z>]";
+  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | superseded v<X.Y.Z> | refusal-check | status [v<X.Y.Z>] | newest";
 const SIGNING_KEY_NAME = "CHROME_CRX_SIGNING_KEY";
 const OTHER_STORES = /^(?:CHROME|EDGE|OPERA)_/u;
-const DAY_MS = 86_400_000;
-
-function stableVersion(tag: string): string {
-  const version = tag.startsWith(TAG_PREFIX) ? tag.slice(TAG_PREFIX.length) : "";
-  const parsed = parseVersion(version);
-  if (parsed === undefined || parsed.rc !== undefined) {
-    throw new ReleaseError(
-      `${JSON.stringify(tag)} is not a stable release tag v<X.Y.Z>; a release candidate never reaches a store`,
-    );
-  }
-  return version;
-}
-
-function tagged(tag: string): Expected {
-  const version = stableVersion(tag);
-  const created = git("for-each-ref", "--format=%(creatordate:unix)", `refs/tags/${tag}`);
-  if (created === "") {
-    throw new ReleaseError(`the clone holds no tag ${tag}; fetch the tags first`);
-  }
-  return {
-    version,
-    tag: { name: tag, days: Math.floor((Date.now() - Number(created) * 1000) / DAY_MS) },
-  };
-}
 
 function expectedOf(release: Readonly<Release>, tag: string | undefined): Expected {
   return tag === undefined ? { version: release.version, tag: undefined } : tagged(tag);
@@ -66,14 +42,10 @@ function refuseUpload(tag: string, release: Readonly<Release>): void {
       `${EXTENSION}/package.json carries ${release.version}, but the tag is ${tag}; a store gets only the version of the tag`,
     );
   }
-  const latest = newest(
-    remoteTags()
-      .map((other) => other.version)
-      .filter((version) => version.rc === undefined),
-  );
-  if (latest !== undefined && tagOf(latest) !== tag) {
+  const latest = newestStableTag();
+  if (latest !== undefined && latest !== tag) {
     throw new ReleaseError(
-      `${tag} is not the newest stable tag on origin, ${tagOf(latest)} is, and a store refuses a version below the one it holds`,
+      `${tag} is not the newest stable tag on origin, ${latest} is, and a store refuses a version below the one it holds`,
     );
   }
 }
@@ -174,6 +146,11 @@ function checkSignedPackage(release: Readonly<Release>): void {
   verifyCrx(release);
 }
 
+function toRunFile(name: "GITHUB_STEP_SUMMARY" | "GITHUB_OUTPUT", text: string): void {
+  const file = process.env[name];
+  if (file !== undefined && file !== "") appendFileSync(file, text);
+}
+
 function refuseSigningKey(): void {
   if (process.env[SIGNING_KEY_NAME] !== undefined) {
     throw new ReleaseError(
@@ -239,9 +216,25 @@ async function refusalCheck(): Promise<boolean> {
   const result = await probeChromeRefusal(storeAccess(), crxFile(release), release.version);
   const text = `${refusalReport(result, release.version)}\n`;
   process.stdout.write(text);
-  const summary = process.env["GITHUB_STEP_SUMMARY"];
-  if (summary !== undefined && summary !== "") appendFileSync(summary, `${text}\n`);
+  toRunFile("GITHUB_STEP_SUMMARY", `${text}\n`);
   return result.outcome === "refused-for-version";
+}
+
+function reportNewest(): void {
+  const tag = newestStableTag();
+  const text = `Newest stable release tag: ${tag ?? "none, so no store holds a release of this workflow yet"}\n`;
+  process.stdout.write(text);
+  toRunFile("GITHUB_STEP_SUMMARY", text);
+  toRunFile("GITHUB_OUTPUT", `tag=${tag ?? ""}\n`);
+}
+
+function reportSuperseded(tag: string): void {
+  const newer = supersedingTag(tag);
+  toRunFile("GITHUB_OUTPUT", `superseded=${String(newer !== undefined)}\n`);
+  if (newer === undefined) return;
+  const text = `${tag} is no longer the newest stable tag on origin, ${newer} is, so this run uploaded nothing to a store\n`;
+  process.stdout.write(text);
+  toRunFile("GITHUB_STEP_SUMMARY", text);
 }
 
 async function main(): Promise<boolean> {
@@ -261,6 +254,14 @@ async function main(): Promise<boolean> {
   if (rest.length === 0 && command === "status" && !dryRun) {
     const expected = expectedOf(extensionRelease(), tag);
     return reportStores(await readStores(storeAccess(), expected), expected);
+  }
+  if (rest.length === 0 && command === "superseded" && tag !== undefined && !dryRun) {
+    reportSuperseded(tag);
+    return true;
+  }
+  if (rest.length === 0 && command === "newest" && tag === undefined && !dryRun) {
+    reportNewest();
+    return true;
   }
   throw new ReleaseError(USAGE);
 }
