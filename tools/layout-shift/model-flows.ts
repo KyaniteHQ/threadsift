@@ -15,8 +15,6 @@ const API: Saved = {
   baseUrl: "",
   model: LEVEL_MODEL.id,
   effort: "medium",
-  keySet: true,
-  keyReadable: true,
 };
 const CUSTOM: Saved = {
   family: "cli",

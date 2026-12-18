@@ -32,7 +32,7 @@ const PATH = "/api/settings/x-api";
 const usd = (micros: number) => (micros / MICROS_PER_USD).toFixed(3);
 
 const VIEW = [
-  "Whether an X API Bearer token is saved, missing or unreadable, and whether this Instance has a usable sealing key.",
+  "The state of the X API Bearer token: `no-sealing-key` when the Instance has no usable sealing key, `none`, `saved`, or `unreadable` when the sealing key does not open the saved token.",
   "The spend limit for each Item on each UTC day and the one for each UTC day, in millionths of a US dollar.",
   "What the counter holds for today (UTC): the counted micro-dollars, posts and users.",
   `Posts and users count at X's prices of ${usd(X_API_POST_MICROS)} USD a post and ${usd(X_API_USER_MICROS)} USD a user.`,

@@ -90,8 +90,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       folderAvailable: true,
       repository: "",
       branch: "main",
-      secretReady: false,
-      token: "none",
+      token: "no-sealing-key",
     });
   });
 
@@ -159,7 +158,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       folderAvailable: true,
       folder: vault,
       conflicts: [],
-      secretReady: false,
+      token: "no-sealing-key",
     });
   };
 

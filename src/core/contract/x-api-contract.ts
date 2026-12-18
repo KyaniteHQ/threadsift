@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -41,10 +42,6 @@ const X_API_DAY_LIMIT_MIN_MICROS = X_API_USAGE_READ_MICROS + X_API_ITEM_LIMIT_MI
 const X_API_ITEM_LIMIT_MAX_MICROS = 10_000_000;
 
 const X_API_DAY_LIMIT_MAX_MICROS = 100_000_000;
-
-export const X_API_TOKEN_STATES = ["none", "saved", "unreadable"] as const;
-
-export type XApiTokenState = (typeof X_API_TOKEN_STATES)[number];
 
 export const XApiTokenInputSchema = z.object({ token: HeaderSecretSchema });
 
@@ -156,8 +153,7 @@ export const XCheckViewSchema = z.object({
 export type XCheckView = z.infer<typeof XCheckViewSchema>;
 
 export const XApiSettingsViewSchema = z.object({
-  token: z.enum(X_API_TOKEN_STATES),
-  secretReady: z.boolean(),
+  token: SealedCredentialStateSchema,
   itemLimitMicros: WholeCount,
   dayLimitMicros: WholeCount,
   checkLimitMicros: WholeCount,

@@ -19,10 +19,7 @@ export function redditSessionOf(text: string): string | null {
 
 export const RedditSessionInputSchema = z.object({ session: z.string() });
 
-export const RedditAccountViewSchema = z.object({
-  state: z.enum(REDDIT_ACCOUNT_VIEW_STATES),
-  secretReady: z.boolean(),
-});
+export const RedditAccountViewSchema = z.object({ state: z.enum(REDDIT_ACCOUNT_VIEW_STATES) });
 
 export type RedditAccountView = z.infer<typeof RedditAccountViewSchema>;
 

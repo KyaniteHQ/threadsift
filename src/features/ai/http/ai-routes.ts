@@ -46,7 +46,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       AiSettingsViewSchema,
-      "Provider settings, whether a key is set, whether the Instance has a sealing key (`secretReady`) and whether that key opens the saved one (`keyReadable`).",
+      "Provider settings and `key`, the state of the saved API key: `no-sealing-key` when the Instance has none, `none`, `saved`, or `unreadable` when the sealing key does not open the saved one.",
     ),
   },
 });
@@ -65,7 +65,7 @@ const saveRoute = createRoute({
     ),
     400: jsonBody(
       z.union([ErrorResponseSchema, GrokBotUnreadySchema]),
-      "The Provider is not in `providers` of `GET /api/settings/ai`, such as `workers-ai` on the container; the CLI has no recommendation to select (`error: recommendation-unavailable`); or the Provider is `grok-bot` and the Grok Bot settings are not saved (`code: not-configured`) or their key cannot be opened (`code: secret-missing`). Nothing is saved and no Digest job is queued.",
+      "The Provider is not in `providers` of `GET /api/settings/ai`, such as `workers-ai` on the container; the CLI has no recommendation to select (`error: recommendation-unavailable`); or the Provider is `grok-bot` and the Grok Bot settings are not saved (`code: not-configured`) or the Instance has no sealing key (`code: secret-missing`) or the sealing key cannot open their key (`code: unreadable`). Nothing is saved and no Digest job is queued.",
     ),
     409: jsonBody(
       ErrorResponseSchema,

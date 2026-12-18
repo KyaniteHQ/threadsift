@@ -5,9 +5,11 @@ import { z } from "zod";
 
 import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.ts";
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
+import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
+import { verifyUnavailable } from "../web/src/use-ai-form.ts";
 import { AI_PATH, botInstance, saveBot, selectGrokBot } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider } from "./library-fixtures.ts";
+import { REFUSED_ADDRESS, saveProvider } from "./library-fixtures.ts";
 
 describe("the Proposals page reports the Provider selected in settings", () => {
   it("reports a model Provider with and without Grok Bot settings", async () => {
@@ -76,12 +78,12 @@ describe("the saved Provider keeps a missing key and a missing model as NULL and
       assert.deepEqual(storedColumns(instance), [
         { sealed_key: null, model: "offline", cli_choice: null },
       ]);
-      assert.deepEqual((await instance.read("GET", AI_PATH, AiSettingsViewSchema)).settings, {
-        family: "http",
-        ...COMPATIBLE,
-        keySet: false,
-        keyReadable: true,
-      });
+      const view = await instance.read("GET", AI_PATH, AiSettingsViewSchema);
+
+      assert.deepEqual(view.settings, { family: "http", ...COMPATIBLE });
+      assert.equal(view.key, "no-sealing-key");
+      assert.equal(view.keySaved, false);
+      assert.equal(verifyUnavailable(view), null);
     } finally {
       await instance.close();
     }
@@ -107,6 +109,77 @@ describe("the saved Provider keeps a missing key and a missing model as NULL and
         choice: "custom",
         effort: "high",
       });
+    } finally {
+      await instance.close();
+    }
+  });
+
+  it("gives Verify the reason a saved Claude Code cannot start when its program is gone", async () => {
+    const instance = await Instance.start({ variables: { PATH: "" } });
+
+    try {
+      await instance.setUp();
+      instance.database.exec(
+        "insert into settings (id, provider, cli_choice, effort) values (1, 'claude-code', 'custom', 'high')",
+      );
+
+      assert.equal(
+        verifyUnavailable(await instance.read("GET", AI_PATH, AiSettingsViewSchema)),
+        "Claude Code isn’t available: the claude program isn’t on this instance’s PATH. Install it in the container, then restart the container.",
+      );
+    } finally {
+      await instance.close();
+    }
+  });
+});
+
+const keyOf = async (instance: Instance) =>
+  (await instance.read("GET", AI_PATH, AiSettingsViewSchema)).key;
+
+describe("the Provider settings report the saved key by whether the Instance can open it", () => {
+  const FOREIGN = "ab".repeat(32);
+
+  it("reads no key, a key the sealing key opens and a key it cannot open, each as its own state", async () => {
+    const instance = await Instance.start({ secretKey: SECRET_KEY });
+    const other = await sealedSecrets(FOREIGN);
+
+    assert.ok(other !== null);
+
+    try {
+      await instance.setUp();
+      assert.equal(await keyOf(instance), "none");
+
+      await saveProvider(instance);
+      assert.equal(await keyOf(instance), "saved");
+
+      instance.database.exec(
+        "update settings set sealed_key = ?",
+        await other.seal("not-used", SEALED_AS.providerKey, REFUSED_ADDRESS),
+      );
+      assert.equal(await keyOf(instance), "unreadable");
+    } finally {
+      await instance.close();
+    }
+  });
+
+  it("reads a saved key as no-sealing-key on an Instance with no sealing key", async () => {
+    const instance = await Instance.start();
+    const other = await sealedSecrets(FOREIGN);
+
+    assert.ok(other !== null);
+
+    try {
+      await instance.setUp();
+      instance.database.exec(
+        "insert into settings (id, provider, base_url, model, sealed_key) values (1, 'openai-compatible', ?, 'offline', ?)",
+        REFUSED_ADDRESS,
+        await other.seal("not-used", SEALED_AS.providerKey, REFUSED_ADDRESS),
+      );
+      const view = await instance.read("GET", AI_PATH, AiSettingsViewSchema);
+
+      assert.equal(view.key, "no-sealing-key");
+      assert.match(verifyUnavailable(view) ?? "", /THREADSIFT_SECRET_KEY is missing/u);
+      assert.equal(view.keySaved, true);
     } finally {
       await instance.close();
     }

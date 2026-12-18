@@ -13,6 +13,7 @@ export const GITHUB_TEXT = {
   stepThree: "Paste it into the Token field.",
   classicNote: "A classic token with no scopes also works.",
   fieldLabel: "Token",
+  tokenNoSealingKey: "Tokens need a secret key on this instance",
   tokenNone: "No token saved on this instance",
   tokenSaved: "Token saved on this instance",
   tokenUnreadable: "This instance can’t read the saved token. Save a new one or remove it.",
@@ -47,6 +48,7 @@ export const GITHUB_TEXT = {
 export const TOKEN_PLACEHOLDER = "github_pat_…";
 
 export const TOKEN_STATES = {
+  "no-sealing-key": GITHUB_TEXT.tokenNoSealingKey,
   none: GITHUB_TEXT.tokenNone,
   saved: GITHUB_TEXT.tokenSaved,
   unreadable: GITHUB_TEXT.tokenUnreadable,

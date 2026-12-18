@@ -15,7 +15,7 @@ import {
 } from "./one-hop-fixtures.ts";
 import { redditAddressOf } from "./reader-thread-fixtures.ts";
 
-const SavedSettingsSchema = z.object({ settings: z.object({ keySet: z.boolean() }) });
+const SavedSettingsSchema = z.object({ key: z.string() });
 
 it("saving a Provider wakes the queued Digests for older Items with a candidate source and skips Items without one", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
@@ -56,7 +56,7 @@ it("saving a Provider wakes the queued Digests for older Items with a candidate 
   });
 
   assert.equal(saved.status, 200);
-  assert.equal(SavedSettingsSchema.parse(JSON.parse(saved.body)).settings.keySet, true);
+  assert.equal(SavedSettingsSchema.parse(JSON.parse(saved.body)).key, "saved");
   assert.deepEqual(hopResults(warnings), ["waiting", "waiting"]);
   assert.equal((await instance.settledItem(linked.item.id)).status, "ready");
   assert.deepEqual(tools.digestJobs(linked.item.id), [{ state: "done", attempts: 0 }]);

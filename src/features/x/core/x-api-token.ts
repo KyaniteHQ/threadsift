@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
 import {
   X_API_CHECK_LIMIT_MICROS,
   X_API_DAY_LIMIT_MICROS,
@@ -14,12 +15,11 @@ import type {
   XApiRefused,
   XApiSettingsView,
   XApiTokenInput,
-  XApiTokenState,
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xApiSettings } from "../../../core/kernel/schema.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
@@ -69,24 +69,18 @@ export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XA
   return { auth: token === null ? { kind: "unreadable" } : { kind: "token", token }, limits };
 }
 
-export function tokenStateOf(auth: Readonly<XApiAuth>): XApiTokenState {
-  switch (auth.kind) {
-    case "none":
-      return "none";
-    case "token":
-      return "saved";
-    case "unreadable":
-      return "unreadable";
-    default: {
-      const exhaustive: never = auth;
-
-      return exhaustive;
-    }
-  }
+function tokenStateOf(
+  auth: Readonly<XApiAuth>,
+  secrets: XApiPorts["secrets"],
+): SealedCredentialState {
+  return sealedCredentialState(
+    secrets,
+    auth.kind === "none" ? null : { opened: auth.kind === "token" },
+  );
 }
 
-export async function xApiTokenState(ports: Readonly<XApiPorts>): Promise<XApiTokenState> {
-  return tokenStateOf((await loadXApi(ports)).auth);
+export async function xApiTokenState(ports: Readonly<XApiPorts>): Promise<SealedCredentialState> {
+  return tokenStateOf((await loadXApi(ports)).auth, ports.secrets);
 }
 
 export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApiSettingsView> {
@@ -98,8 +92,7 @@ export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApi
   ]);
 
   return {
-    token: tokenStateOf(auth),
-    secretReady: ports.secrets !== null,
+    token: tokenStateOf(auth, ports.secrets),
     ...limits,
     today,
     check,

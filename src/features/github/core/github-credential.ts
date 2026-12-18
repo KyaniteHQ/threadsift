@@ -1,9 +1,10 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
 import { githubSettings } from "../../../core/kernel/github-tables.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 
 export type TokenPorts = Pick<Ports, "db" | "secrets">;
 
@@ -13,6 +14,13 @@ export type GithubAuth =
   | { readonly kind: "anonymous" }
   | { readonly kind: "token"; readonly token: string; readonly sealed: string }
   | { readonly kind: "unreadable"; readonly sealed: string };
+
+export function tokenStateOf(
+  kind: GithubAuth["kind"],
+  secrets: TokenPorts["secrets"],
+): SealedCredentialState {
+  return sealedCredentialState(secrets, kind === "anonymous" ? null : { opened: kind === "token" });
+}
 
 export class CredentialChanged extends Error {
   constructor() {

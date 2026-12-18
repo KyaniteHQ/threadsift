@@ -62,9 +62,9 @@ export const GROK_BOT_TEXT = {
 
 export const KEY_STATES = {
   none: GROK_BOT_TEXT.stateNone,
-  usable: GROK_BOT_TEXT.stateSaved,
+  saved: GROK_BOT_TEXT.stateSaved,
   unreadable: GROK_BOT_TEXT.stateUnreadable,
-  missing: AI_TEXT["secret-missing"],
+  "no-sealing-key": AI_TEXT["secret-missing"],
 } as const;
 
 export const RESULT_TEXT = {
@@ -77,4 +77,5 @@ export const RESULT_TEXT = {
   refused: GROK_BOT_TEXT.resultRefused,
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
   "secret-missing": AI_TEXT["secret-missing"],
+  unreadable: GROK_BOT_TEXT.stateUnreadable,
 } as const satisfies Record<GrokBotResult, string>;

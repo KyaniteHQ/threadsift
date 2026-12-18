@@ -10,7 +10,7 @@ import {
   keyApplies,
 } from "../../src/core/contract/provider-families.ts";
 import type { Provider } from "../../src/core/contract/provider-families.ts";
-import { saveAiSettings, verifyAi } from "./ai-api.ts";
+import { holdsSavedKey, saveAiSettings, verifyAi } from "./ai-api.ts";
 import type { AiView } from "./ai-api.ts";
 import { modelRefusal, settingsInput } from "./ai-form-input.ts";
 import { AI_TEXT, CLI_TEXT, redirectText, rejectedSentence, signedOutSentence } from "./ai-text.ts";
@@ -65,6 +65,12 @@ function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean
   return AI_TEXT[refusal.reason];
 }
 
+const GROK_BOT_UNREADY_TEXT = {
+  "secret-missing": AI_TEXT["secret-missing"],
+  unreadable: AI_TEXT.grokBotKeyUnreadable,
+  "not-configured": AI_TEXT.grokBotFirst,
+} as const;
+
 function failureText(
   response: Extract<Awaited<ReturnType<typeof saveAiSettings>>, { readonly kind: string }>,
   provider: Provider,
@@ -76,7 +82,7 @@ function failureText(
     case "restoring":
       return AI_TEXT.saveRestoring;
     case "grok-bot-unready":
-      return response.code === "secret-missing" ? AI_TEXT["secret-missing"] : AI_TEXT.grokBotFirst;
+      return GROK_BOT_UNREADY_TEXT[response.code];
     default: {
       const exhaustive: never = response;
 
@@ -105,10 +111,6 @@ function verifyOutcome(
   }
 }
 
-function holdsUnreadableKey({ secretReady, settings }: Readonly<AiView>): boolean {
-  return secretReady && settings?.family === "http" && !settings.keyReadable;
-}
-
 export function isSignedOut(view: AiView, provider: Provider): boolean {
   return isCliProvider(provider) && !view.signedIn.includes(provider);
 }
@@ -124,7 +126,9 @@ function saveUnavailable(
   provider: Provider,
   { needsSecret }: Readonly<{ needsSecret: boolean }>,
 ): string | null {
-  if (needsSecret && !isKeyless(provider) && !view.secretReady) return AI_TEXT["secret-missing"];
+  if (needsSecret && !isKeyless(provider) && view.key === "no-sealing-key") {
+    return AI_TEXT["secret-missing"];
+  }
 
   return signedOutText(view, provider);
 }
@@ -134,10 +138,11 @@ function verifyUnavailable(view: Readonly<AiView>): string | null {
 
   if (settings === null) return AI_TEXT["not-configured"];
 
-  if (holdsUnreadableKey(view)) return AI_TEXT.keyUnreadable;
+  if (view.key === "unreadable") return AI_TEXT.keyUnreadable;
 
   return saveUnavailable(view, settings.provider, {
-    needsSecret: settings.family !== "http" || !keyOptional(settings.provider) || settings.keySet,
+    needsSecret:
+      settings.family !== "http" || !keyOptional(settings.provider) || holdsSavedKey(view),
   });
 }
 
@@ -170,14 +175,14 @@ function savedKeyOf(
 ): SavedKey {
   const { settings } = view;
 
-  if (settings?.family !== "http" || !settings.keySet) return "none";
+  if (settings?.family !== "http" || !holdsSavedKey(view)) return "none";
 
   const family = PROVIDERS[form.provider];
   const baseUrl = "baseUrl" in family.fields ? form.baseUrl : family.url;
 
   if (!keyApplies(settings, { provider: form.provider, baseUrl })) return "changed";
 
-  return holdsUnreadableKey(view) ? "unreadable" : "applies";
+  return view.key === "unreadable" ? "unreadable" : "applies";
 }
 
 function useSave(

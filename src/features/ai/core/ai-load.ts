@@ -9,11 +9,12 @@ import type {
   Provider,
   ProviderOf,
 } from "../../../core/contract/provider-families.ts";
+import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
 import { readRevision } from "../../../core/kernel/ai-settings-revision.ts";
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import type { AiPorts, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { UninitializedDatabase, settings } from "../../../core/kernel/schema.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
 import { StoredSettingsSchema } from "./provider-row.ts";
@@ -59,6 +60,19 @@ export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
   }
 
   return { ...snapshot, provider: saved.provider, ...(await saved.connect(ports.secrets)) };
+}
+
+export function keySavedIn({ saved }: Readonly<Pick<LoadedAi, "saved">>): boolean {
+  return saved !== undefined && saved.sealedKey !== null;
+}
+
+export function keyStateOf(
+  loaded: Readonly<Pick<LoadedAi, "sealer" | "saved" | "readiness">>,
+): SealedCredentialState {
+  return sealedCredentialState(
+    loaded.sealer,
+    keySavedIn(loaded) ? { opened: loaded.readiness !== "secret-missing" } : null,
+  );
 }
 
 export function holdsBot(saved: Readonly<Stored> | undefined): boolean {

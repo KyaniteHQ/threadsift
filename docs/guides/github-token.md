@@ -19,4 +19,4 @@ The token only reads public repositories. Threadsift encrypts it with `THREADSIF
 
 ## When the token cannot be read
 
-When Settings says "This instance can no longer read the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). While `THREADSIFT_SECRET_KEY` is missing, **Save token** and **Verify token** are unavailable.
+When Settings says "This instance can’t read the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). When it says "Tokens need a secret key on this instance", `THREADSIFT_SECRET_KEY` is missing, and **Save token** and **Verify token** are unavailable.

@@ -115,14 +115,12 @@ const HttpRowSchema = z
                 },
               };
         },
-        view: (keyReadable: boolean): AiSettingsView["settings"] => ({
+        view: (): AiSettingsView["settings"] => ({
           family: "http",
           provider: row.provider,
           baseUrl: row.baseUrl,
           model: row.model,
           effort: row.effort ?? undefined,
-          keySet: row.sealedKey !== null,
-          keyReadable,
         }),
       }) as const,
   );

@@ -68,7 +68,7 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
   });
 
   it("starts with no token and tells Verify there is nothing to check", async () => {
-    assert.deepEqual(await settingsOf(instance), { token: "none", secretReady: true });
+    assert.deepEqual(await settingsOf(instance), { token: "none" });
     assert.deepEqual(await verify(instance), {
       kind: "refused",
       reason: "not-configured",
@@ -81,7 +81,6 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
 
     assert.deepEqual(GithubSaveResponseSchema.parse(JSON.parse(saved.body)), {
       token: "saved",
-      secretReady: true,
     });
 
     const [sealed] = sealedTokens(instance);
@@ -91,7 +90,7 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
     assert.equal(await sealer.open(sealed, SEALED_AS.githubToken), TOKEN);
     assert.ok(!saved.body.includes(TOKEN));
     assert.ok(!(await instance.send("GET", SETTINGS)).body.includes(TOKEN));
-    assert.deepEqual(await settingsOf(instance), { token: "saved", secretReady: true });
+    assert.deepEqual(await settingsOf(instance), { token: "saved" });
   });
 
   it("replaces the saved token in the same row, and removes it, and removing again still succeeds", async () => {
@@ -106,17 +105,15 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
 
     assert.deepEqual(await removed(instance), {
       token: "none",
-      secretReady: true,
     });
     assert.deepEqual(sealedTokens(instance), []);
     assert.deepEqual(await removed(instance), {
       token: "none",
-      secretReady: true,
     });
   });
 
   it("refuses to save a token on an Instance with no sealing key, and keeps nothing", async () => {
-    assert.deepEqual(await settingsOf(withoutKey), { token: "none", secretReady: false });
+    assert.deepEqual(await settingsOf(withoutKey), { token: "no-sealing-key" });
 
     const refused = await save(withoutKey, TOKEN);
 
@@ -160,7 +157,7 @@ describe("a GitHub token the Instance cannot open is reported, does not block a 
   it("reads the token as unreadable and answers Verify with secret-missing", async () => {
     seedForeign();
 
-    assert.deepEqual(await settingsOf(instance), { token: "unreadable", secretReady: true });
+    assert.deepEqual(await settingsOf(instance), { token: "unreadable" });
     assert.deepEqual(await verify(instance), {
       kind: "refused",
       reason: "secret-missing",
@@ -173,7 +170,7 @@ describe("a GitHub token the Instance cannot open is reported, does not block a 
 
     await save(instance, NEXT_TOKEN);
 
-    assert.deepEqual(await settingsOf(instance), { token: "saved", secretReady: true });
+    assert.deepEqual(await settingsOf(instance), { token: "saved" });
   });
 
   it("removes it", async () => {
@@ -181,7 +178,6 @@ describe("a GitHub token the Instance cannot open is reported, does not block a 
 
     assert.deepEqual(await removed(instance), {
       token: "none",
-      secretReady: true,
     });
   });
 });
@@ -247,7 +243,7 @@ describe("a stored GitHub cooldown answers Verify with rate-limited, and a chang
       `insert into github_cooldown (id, until) values (1, ${String(until)})`,
     ]);
 
-    assert.deepEqual(await removed(instance), { token: "none", secretReady: true });
+    assert.deepEqual(await removed(instance), { token: "none" });
     await writer.committed;
 
     assert.deepEqual(cooldownEnds(instance), [until]);
@@ -270,7 +266,7 @@ describe("a stored GitHub cooldown answers Verify with rate-limited, and a chang
       () => removed(instance),
     );
 
-    assert.deepEqual(view, { token: "none", secretReady: true });
+    assert.deepEqual(view, { token: "none" });
     assert.deepEqual(sealedTokens(instance), ["sealed-by-another-request"]);
     assert.deepEqual(cooldownEnds(instance), kept);
   });

@@ -13,6 +13,7 @@ import {
   ProviderSchema,
   familiesOf,
 } from "./provider-families.ts";
+import { SealedCredentialStateSchema } from "./sealed-credential.ts";
 
 const [recommended, defaults, custom] = CliPreferenceSchema.options;
 const cliField = z.string().refine(isReadableText).optional();
@@ -41,8 +42,6 @@ const HttpSettingsViewSchema = z.object({
   baseUrl: z.string(),
   model: z.string(),
   effort: z.string().optional(),
-  keySet: z.boolean(),
-  keyReadable: z.boolean(),
 });
 
 const BindingSettingsViewSchema = z.object({
@@ -76,7 +75,7 @@ export const AiSettingsViewSchema = z.object({
   providers: z.array(ProviderSchema).readonly(),
   signedIn: z.array(CliProviderSchema).readonly(),
   recommendations: z.partialRecord(CliProviderSchema, CliRecommendationSchema),
-  secretReady: z.boolean(),
+  key: SealedCredentialStateSchema,
   publicOnly: z.boolean(),
   revision: z.number().int().min(0),
   connect: z.boolean(),

@@ -28,6 +28,7 @@ const REFUSAL_OF_RESULT = {
   refused: "refused",
   "not-configured": "not-configured",
   "secret-missing": "secret-missing",
+  unreadable: "secret-missing",
 } as const satisfies Readonly<Record<Exclude<GrokBotResult, "ok">, AiRefusal>>;
 
 async function failedSend(

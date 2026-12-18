@@ -17,6 +17,7 @@ export const X_API_TEXT = {
   apiOnly:
     "Only the paid X API reads X links. If it can’t be used, the link stays link-only and the other readers are never tried.",
   tokenLabel: "Bearer token",
+  tokenNoSealingKey: "Tokens need a secret key on this instance",
   tokenNone: "No token saved",
   tokenSaved: "Token saved",
   tokenUnreadable: "Saved token can’t be read",

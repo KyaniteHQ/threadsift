@@ -34,6 +34,8 @@ export const AI_TEXT = {
   grokBot: "Grok Bot",
   grokBotHelp: "Grok Bot runs every AI task for the library. No other fields are needed.",
   grokBotFirst: GROK_BOT_FIRST,
+  grokBotKeyUnreadable:
+    "This instance can’t open the saved Grok Bot key. Save the address with a new key in the Grok Bot section first.",
   grokBotLink: "Go to the Grok Bot section",
   grokBotKey:
     "No API key is needed here. Threadsift uses the address and key saved in the Grok Bot section.",

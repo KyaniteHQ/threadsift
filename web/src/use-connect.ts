@@ -40,10 +40,11 @@ export function useConnect(
   const { model, key } = fields;
   const { value: modelValue, fail: failModel } = model;
   const { clear: clearKey } = key;
-  const { secretReady, revision } = view;
+  const { key: credential, revision } = view;
+  const noSealingKey = credential === "no-sealing-key";
 
   return useCallback(() => {
-    if (!secretReady) {
+    if (noSealingKey) {
       refuse(AI_TEXT["secret-missing"]);
 
       return;
@@ -68,5 +69,5 @@ export function useConnect(
 
       return LEAVING;
     });
-  }, [secretReady, modelValue, revision, failModel, clearKey, run, refuse, clear]);
+  }, [noSealingKey, modelValue, revision, failModel, clearKey, run, refuse, clear]);
 }

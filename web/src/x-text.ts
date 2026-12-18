@@ -27,6 +27,7 @@ export const BOT_STATES = {
   ready: "ready",
   "not-configured": "not set up",
   "secret-missing": "key can’t be read",
+  unreadable: "key can’t be read",
   refused: "address not allowed",
 } as const satisfies Readonly<Record<XBotState, string>>;
 

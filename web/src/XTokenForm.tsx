@@ -4,6 +4,7 @@ import {
   maxSpendBefore,
   XApiTokenInputSchema,
 } from "../../src/core/contract/x-api-contract.ts";
+import { credentialReasons } from "./credential-reasons.ts";
 import { filled } from "./filled.ts";
 import { FormField } from "./FormField.tsx";
 import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
@@ -14,6 +15,7 @@ import { X_API_TEXT as copy, USD, xAmount, VERIFY_REFUSALS } from "./x-api-text.
 import { X_API_SETTINGS, removeXToken, saveXToken, verifyXToken } from "./x-api.ts";
 
 const TOKEN_STATE = {
+  "no-sealing-key": copy.tokenNoSealingKey,
   none: copy.tokenNone,
   saved: copy.tokenSaved,
   unreadable: copy.tokenUnreadable,
@@ -32,8 +34,15 @@ const LABELS = {
   remove: { label: copy.removeToken, busyLabel: copy.removingToken },
 } as const;
 
-function verifyUnavailable(spend: XControls["view"]["spend"]) {
-  if (spend.token !== "saved") return copy.noVerify;
+const WORDS = {
+  noSealingKey: copy.missingSecret,
+  noCredential: copy.noVerify,
+  unreadable: copy.noVerify,
+  removeNothing: TOKEN_STATE.none,
+} as const;
+
+function verifyUnavailable(spend: XControls["view"]["spend"], credentialReason: string | null) {
+  if (credentialReason !== null) return credentialReason;
   return spend.today.micros > maxSpendBefore(spend.dayLimitMicros, X_API_USAGE_READ_MICROS)
     ? filled(copy.dayFull, { cost: xAmount(X_API_USAGE_READ_MICROS) })
     : null;
@@ -80,13 +89,14 @@ function useTokenForm({ view, patch, refreshReader, reload, run }: Readonly<XCon
   const token = useField();
   const { spend } = view;
   const cost = xAmount(X_API_USAGE_READ_MICROS);
-  const saveReason = spend.secretReady ? null : copy.missingSecret;
-  const verifyReason = saveReason ?? verifyUnavailable(spend);
+  const reasons = credentialReasons(spend.token, WORDS);
+  const { save: saveReason, remove: removeReason } = reasons;
+  const verifyReason = verifyUnavailable(spend, reasons.verify);
   const save = useTokenSave(token, { patch, refreshReader, reload, run }, saveReason);
   const remove = useAction({
     run,
     action: "remove",
-    unavailable: spend.token === "none" ? TOKEN_STATE.none : null,
+    unavailable: removeReason,
     task: async () => {
       const result = await removeXToken();
       token.clear();
@@ -103,7 +113,7 @@ function useTokenForm({ view, patch, refreshReader, reload, run }: Readonly<XCon
     unavailable: {
       save: saveReason,
       verify: verifyReason,
-      remove: spend.token === "none" ? TOKEN_STATE.none : null,
+      remove: removeReason,
     },
     showReason: true,
     press: { check: verify, remove },

@@ -87,7 +87,7 @@ const STATE_TEXT = {
   connected: REDDIT_ACCOUNT_TEXT.stateConnected,
   expired: REDDIT_ACCOUNT_TEXT.stateExpired,
   unreadable: REDDIT_ACCOUNT_TEXT.stateUnreadable,
-  missing: AI_TEXT["secret-missing"],
+  "no-sealing-key": AI_TEXT["secret-missing"],
 } as const satisfies Record<RedditAccountView["state"], string>;
 
 export const RESULT_TEXT = {
@@ -108,7 +108,7 @@ const RELAY_TEXT = {
   none: REDDIT_ACCOUNT_TEXT.extensionFailed,
   expired: REDDIT_ACCOUNT_TEXT.extensionFailed,
   unreadable: REDDIT_ACCOUNT_TEXT.extensionFailed,
-  missing: AI_TEXT["secret-missing"],
+  "no-sealing-key": AI_TEXT["secret-missing"],
   "no-access": REDDIT_ACCOUNT_TEXT.extensionNoAccess,
   "signed-out": REDDIT_ACCOUNT_TEXT.extensionSignedOut,
   "multiple-sessions": MULTIPLE_REDDIT_SESSIONS,
