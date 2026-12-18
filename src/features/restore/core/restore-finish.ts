@@ -1,8 +1,7 @@
-import { and, eq, not, notExists, sql } from "drizzle-orm";
+import { eq, notExists, sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import {
-  OPEN_RECORDED,
   QUEUED_DIGESTS,
   RESTORE_SEQUENCE_WRITE_LIMIT,
 } from "../../../core/contract/restore-contract.ts";
@@ -13,8 +12,6 @@ import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-o
 import {
   NEW_DATABASE_IDENTITY,
   databaseIdentity,
-  hasSubject,
-  proposals,
   restoreRuns,
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
@@ -75,31 +72,6 @@ function jobKeyWrites(db: Database) {
   ];
 }
 
-function proposalsWithoutSubject(db: Database, run: Readonly<RestoreRow>) {
-  return [
-    db.delete(proposals).where(not(hasSubject())),
-    db
-      .update(restoreRuns)
-      .set({
-        restored: tallied("restored", [["proposals", sql`-changes()`]]),
-        dropped: tallied("dropped", [["proposals", sql`changes()`]]),
-      })
-      .where(and(eq(restoreRuns.id, run.id), sql`changes() > 0`)),
-  ];
-}
-
-function openWorkTally(db: Database, run: Readonly<RestoreRow>, manifest: Readonly<Manifest>) {
-  const counted: readonly [string, number] = [
-    OPEN_RECORDED,
-    manifest.format === 2 ? 0 : manifest.openItems,
-  ];
-
-  return db
-    .update(restoreRuns)
-    .set({ restored: tallied("restored", [counted]) })
-    .where(eq(restoreRuns.id, run.id));
-}
-
 export function finishUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
@@ -112,7 +84,6 @@ export function finishUnit(
     ...sequenceWrites(db, manifest),
     ...jobKeyWrites(db),
     ...singletons,
-    ...proposalsWithoutSubject(db, run),
     supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),
     ...requeuedDigests(db),
@@ -121,7 +92,6 @@ export function finishUnit(
       .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })
       .where(eq(restoreRuns.id, run.id)),
     restoredOverviews(db),
-    openWorkTally(db, run, manifest),
   ];
 
   return endedUnit(

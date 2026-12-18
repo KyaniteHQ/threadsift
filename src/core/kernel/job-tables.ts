@@ -18,7 +18,7 @@ import { items } from "./item-tables.ts";
 import { restoreRuns } from "./restore-tables.ts";
 import { caseOf, listed, literal, subjectsForKind } from "./schema-checks.ts";
 
-const DONE = "done" satisfies JobState;
+export const JOB_DONE = "done" satisfies JobState;
 
 const RELATED_PICK = "related_pick" satisfies JobKind;
 
@@ -35,7 +35,7 @@ export function jobIs(state: JobState): SQL {
 }
 
 export function jobOpen(column: SQLWrapper = jobs.state): SQL {
-  return sql`${column} <> ${literal(DONE)}`;
+  return sql`${column} <> ${literal(JOB_DONE)}`;
 }
 
 export const jobs = sqliteTable(

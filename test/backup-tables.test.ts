@@ -51,6 +51,8 @@ const EXCLUDED_TABLES = {
   jobs: "work-in-flight",
   exports: "work-in-flight",
   restores: "work-in-flight",
+  library_changes: "work-in-flight",
+  restore_changes: "work-in-flight",
   guards: "work-in-flight",
   scheduled_runs: "work-in-flight",
   file_cleaning: "work-in-flight",

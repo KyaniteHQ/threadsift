@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import {
+  OPEN_WORK_FIELD,
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
@@ -11,7 +12,8 @@ import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import { pagesRestored } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
-import { items, topics } from "../../../core/kernel/schema.ts";
+import { isAbsent } from "../../../core/kernel/restore-rules.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Row } from "./restore-lines.ts";
 import { tableSpec } from "./restore-registry.ts";
@@ -170,38 +172,8 @@ export async function restoredPages(
   ];
 }
 
-const NULLABLE_TOPIC_ID = z.number().int().nullable();
-const MAX_TABLE_RUNS = 400;
-
-interface RowRun {
-  readonly missingTopic: boolean;
-  readonly records: ReadonlyArray<Row>;
-}
-
-export async function rowRuns(
-  db: Database,
-  { optionalTopic }: Readonly<TableSpec>,
-  records: ReadonlyArray<Row>,
-): Promise<ReadonlyArray<RowRun>> {
-  if (optionalTopic === null) return [{ missingTopic: false, records }];
-  const ids = records.map((row) => NULLABLE_TOPIC_ID.parse(row[optionalTopic]));
-  const wanted = [...new Set(ids.filter((id) => id !== null))];
-  if (wanted.length === 0) return [{ missingTopic: false, records }];
-  const found = await db.select({ id: topics.id }).from(topics).where(among(topics.id, wanted));
-  const present = new Set(found.map((row) => row.id));
-  const runs: Array<{ missingTopic: boolean; records: Array<Row> }> = [];
-  for (const [index, row] of records.entries()) {
-    const id = ids[index];
-    const missingTopic = id !== null && id !== undefined && !present.has(id);
-    let run = runs.at(-1);
-    if (run?.missingTopic !== missingTopic) {
-      if (runs.length === MAX_TABLE_RUNS) break;
-      run = { missingTopic, records: [] };
-      runs.push(run);
-    }
-    run.records.push(missingTopic ? { ...row, [optionalTopic]: null } : row);
-  }
-  return runs;
+export function openRows({ name }: Readonly<TableSpec>, records: ReadonlyArray<Row>): number {
+  return name === "items" ? records.filter((row) => !isAbsent(row[OPEN_WORK_FIELD])).length : 0;
 }
 
 export function knownTable(name: string): TableSpec {
@@ -212,12 +184,8 @@ export function knownTable(name: string): TableSpec {
   return spec;
 }
 
-export function checkedOneRow<Part extends { readonly records: ReadonlyArray<Readonly<Row>> }>(
-  runs: ReadonlyArray<Part>,
-): ReadonlyArray<Part> {
-  if (runs.some(({ records }) => records.some((record) => record["id"] !== 1))) {
+export function checkedOneRow(records: ReadonlyArray<Readonly<Row>>): void {
+  if (records.some((record) => record["id"] !== 1)) {
     throw new Error("A record of a one-row table has a key other than 1");
   }
-
-  return [];
 }

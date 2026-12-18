@@ -9,7 +9,7 @@ import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel
 import { openingRunJob } from "../../../core/kernel/job-rows.ts";
 import { mirrorAfter } from "../../../core/kernel/restore-hold.ts";
 import type { Ending } from "../../../core/kernel/restore-hold.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
+import { restoreChanges, restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { restoreById } from "./restore-state.ts";
 
@@ -141,6 +141,7 @@ export function endedUnit(
     writes: [
       db.update(restoreRuns).set(set).where(eq(restoreRuns.id, run.id)),
       ...after,
+      db.delete(restoreChanges),
       ...mirrorAfter(db, set.state),
     ],
     precondition: precondition(db, run),

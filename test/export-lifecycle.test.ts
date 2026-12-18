@@ -1,52 +1,28 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 
-import {
-  EXPORT_SLICE_BYTES,
-  ExportStatusSchema,
-  StartedExportSchema,
-} from "../src/core/contract/export-contract.ts";
+import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import {
-  assertWithinCap,
   downloadedManifest,
   downloadedZip,
   firstLongText,
   readyExport,
   savedLibrary,
-  sliceEntries,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import {
-  assertOneTryPerRead,
-  assertTaskChunkBudget,
-  loggedAttempts,
-  restartedOnFirstRun,
-  untilRetried,
-} from "./export-run-fixtures.ts";
-import {
   bytesOfKey,
-  clonedItems,
-  deletedOnSecondRead,
   exportKeys,
-  fetchedAnHourAhead,
-  grownOnFirstTaskRead,
-  grownToSplitTaskPages,
-  paddedCloneTasks,
+  imagesOf,
   postTextKey,
-  removedClones,
-  savedFileItem,
+  storeImages,
   strayExportObject,
 } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { refusal, settledRestore, startedRestore, whileHeld } from "./restore-fixtures.ts";
 import { nextSweep, sweptWith } from "./weekly-claim-fixtures.ts";
-
-const CLONES = 2047;
-
-const CLONED_EXPORT_DEADLINE_MS = 180_000;
-
-const TASK_PAGE = /\/again\/(tasks\.\d+\.json)$/u;
 
 async function restoredInto(zip: Uint8Array) {
   const into = await Instance.start({ secretKey: SECRET_KEY });
@@ -151,63 +127,45 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.deepEqual(attempts(), [1, 2, 3]);
   });
 
-  it("starts a new Export that completes after a failed one", async (t) => {
+  it("leaves out a file that no row names any more when a change pass reads it, and retries no slice", async (t) => {
+    const attempts = loggedAttempts(t, "export");
+    const late = imagesOf(firstLongText(library).id, 911, 1, 1024);
+    const files = instance.core.files;
+    const get = files.get.bind(files);
+    const asked: Array<string> = [];
+
+    t.mock.method(files, "get", async (name: string) => {
+      if (name === key() && asked.length === 0) await storeImages(instance, late);
+
+      if (late.images.some((image) => image.key === name)) {
+        instance.database.exec("delete from media where file_key = ?", name);
+        await files.delete([name]);
+      }
+
+      asked.push(name);
+
+      return get(name);
+    });
+    await instance.send("DELETE", "/api/export");
+    await readyExport(instance, 2 * MINUTE_MS);
+
+    assert.deepEqual(
+      [asked.filter((name) => name !== key()), attempts()],
+      [late.images.map((image) => image.key), []],
+    );
+  });
+
+  it("starts a new Export that completes after a failed one", async () => {
     const { id } = await failedExport();
 
     await instance.core.files.put(key(), text);
 
-    const padded = await clonedItems(instance, library.highlightedId, CLONES);
-    const extra = await savedFileItem(instance);
-    let restoreFetched = fetchedAnHourAhead(instance);
-    const reads = deletedOnSecondRead(t, instance, extra);
+    const again = await readyExport(instance);
+    const manifest = await downloadedManifest(instance, again.id);
 
-    try {
-      const again = await readyExport(instance, CLONED_EXPORT_DEADLINE_MS);
-      const manifest = await downloadedManifest(instance, again.id);
-      const slices = await sliceEntries(
-        instance,
-        again.id,
-        await downloadedZip(instance, again.id),
-      );
-
-      assert.notEqual(again.id, id);
-      assert.equal(reads(), 2);
-      assert.equal(manifest.tables["items"]?.rows, library.ids.length + CLONES + 1);
-      assert.equal(manifest.replaced?.items, library.ids.length + CLONES);
-      assert.ok((manifest.replaced?.index.at(-1)?.last ?? extra) < extra);
-      slices.forEach((slice, at) => {
-        assertWithinCap(slice, EXPORT_SLICE_BYTES, `slice ${String(at + 1)}`);
-      });
-
-      const grown = grownToSplitTaskPages(slices, padded, EXPORT_SLICE_BYTES);
-
-      t.mock.restoreAll();
-      restoreFetched();
-
-      const later = await savedFileItem(instance);
-
-      restoreFetched = fetchedAnHourAhead(instance);
-      paddedCloneTasks(instance, padded, CLONES);
-      deletedOnSecondRead(t, instance, later, grownOnFirstTaskRead(instance, padded, grown));
-      const runs = restartedOnFirstRun(t, instance);
-
-      const split = await runs.ready(CLONED_EXPORT_DEADLINE_MS);
-      const zip = await downloadedZip(instance, split.id);
-      const pages = (await sliceEntries(instance, split.id, zip)).map((slice) =>
-        slice.flatMap(({ name }) => TASK_PAGE.exec(name)?.[1] ?? []),
-      );
-
-      assert.deepEqual(pages.flat(), ["tasks.1.json", "tasks.2.json"]);
-      assert.deepEqual(pages.slice(-2), [["tasks.1.json"], ["tasks.2.json"]]);
-      await runs.assertCounted(zip);
-      assert.equal((await restoredInto(zip)).state, "done");
-      t.mock.restoreAll();
-      await assertTaskChunkBudget(t, instance, padded);
-    } finally {
-      t.mock.restoreAll();
-      restoreFetched();
-      await removedClones(instance, padded, CLONES);
-    }
+    assert.notEqual(again.id, id);
+    assert.equal(manifest.tables["items"]?.rows, library.ids.length);
+    assert.equal((await restoredInto(await downloadedZip(instance, again.id))).state, "done");
   });
 
   it("deletes the objects of a failed Export 12 minutes after its last update, and not before", async () => {
@@ -279,11 +237,5 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
     assert.deepEqual(await status(), { state: "none" });
     assert.deepEqual(await exportKeys(instance, ready.id), []);
-  });
-});
-
-describe("an Item that changes after every slice publishes it", () => {
-  it("uses one try for each read, also when it changes back, and fails with attempts before a ninth", async (t) => {
-    await assertOneTryPerRead(t);
   });
 });

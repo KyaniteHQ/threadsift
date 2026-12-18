@@ -1,5 +1,4 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
@@ -63,21 +62,10 @@ export function detailReads(db: Database, id: number) {
   ] as const);
 }
 
-function planStatements(db: Database, id: number) {
-  return [
+export function planReads(db: Database, id: number) {
+  return db.batch([
     itemRead(db, id, "stored"),
     ...readerReads(db, id, "stored"),
     storedFileRows(db, id),
-  ] as const;
-}
-
-export function planReads(db: Database, id: number) {
-  return db.batch(planStatements(db, id));
-}
-
-export function stampedPlanReads(db: Database, id: number, stamp: SQL<string | null>) {
-  return db.batch([
-    ...planStatements(db, id),
-    db.select({ stamp }).from(items).where(eq(items.id, id)),
   ] as const);
 }

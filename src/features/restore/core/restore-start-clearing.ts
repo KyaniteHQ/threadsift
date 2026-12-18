@@ -1,18 +1,22 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { deletedUndigestedTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
+import { restoreChanges, restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { endedExport } from "../../export/core/export-job.ts";
 import { removeParts } from "./restore-parts.ts";
 import { listsTooManyEntries, partSource } from "./restore-source.ts";
 
 export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
-  return [deletedUndigestedTasks(db, starting), endedExport(db, starting, "cancelled")] as const;
+  return [
+    deletedUndigestedTasks(db, starting),
+    endedExport(db, starting, "cancelled"),
+    db.delete(restoreChanges).where(sql`${starting}`),
+  ] as const;
 }
 
 export async function endedOverEntryLimit(

@@ -12,7 +12,6 @@ import {
   failureLabel,
   interruptedLabel,
   missingFilesLabel,
-  missingTopicLabel,
   openItemsLabel,
   queuedDigestsLabel,
   runningLabel,
@@ -70,7 +69,6 @@ function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }
 }
 
 function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "done" }> }>) {
-  const topicNotice = missingTopicLabel(view.topicRows);
   const openNotice = openItemsLabel(view.unfinished);
 
   return (
@@ -81,7 +79,6 @@ function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "
       {total(view.dropped) > 0 ? (
         <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
       ) : null}
-      {topicNotice === null ? null : <p className="ai-meta">{topicNotice}</p>}
       {view.missingFiles > 0 ? (
         <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
       ) : null}

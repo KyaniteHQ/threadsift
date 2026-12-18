@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file-references.ts";
 import {
   OPEN_WORK_FIELD,
   PENDING_DIGEST_FIELD,
@@ -44,34 +43,6 @@ function capturesAnItem(row: Cells): boolean {
     original.success &&
     capturesItem(address.data, key.data, original.data)
   );
-}
-
-export const ITEM_MARKS = { open: 1, digest: 2, page: 4 } as const;
-
-const MARKED_FIELDS = [
-  [OPEN_WORK_FIELD, ITEM_MARKS.open],
-  [PENDING_DIGEST_FIELD, ITEM_MARKS.digest],
-  [PENDING_PAGE_FIELD, ITEM_MARKS.page],
-] as const;
-
-export function marksOf(row: Cells): number {
-  return MARKED_FIELDS.reduce((marks, [field, mark]) => (field in row ? marks | mark : marks), 0);
-}
-
-export function storableRow(table: string, row: Cells): boolean {
-  const reference = fileReferenceOf(table);
-
-  return (
-    reference === null ||
-    holdsFileReference(reference, { key: row[reference.key], owner: row[reference.owner] }, true)
-  );
-}
-
-export function unstorableItem(table: string, rows: ReadonlyArray<Cells>): number | null {
-  const reference = fileReferenceOf(table);
-  const row = rows.find((one) => !storableRow(table, one));
-
-  return reference === null || row === undefined ? null : Number(row[reference.owner]);
 }
 
 export function recordOf(row: Cells, optional: ReadonlyArray<string>) {

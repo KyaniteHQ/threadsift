@@ -171,6 +171,8 @@ D1 refuses a statement whose trigger programs nest more than 10 levels, with `tr
 
 A change that adds a trigger or a cascade to a table that an Item, Tag, Topic or Highlight delete reaches must run on local D1 with those deletes before it lands.
 
+The triggers that log changes during an Export ([Changes while an Export runs](export-backup-and-restore.md#changes-while-an-export-runs)) sit under every exported table and only insert into `library_changes`, which has no trigger. On local D1 (wrangler 4.173.1, 2026-12-18), with an Export running, the delete of an Item whose Highlight had a Proposal ran through the cascade to `highlights`, the cascade to `highlight_lost_proposals`, the trigger `highlight_lost_proposals_gone`, the delete of the `proposals` row and its change trigger. The deletes of a Tag and a Topic with a merge Proposal each, and of a Highlight with a Proposal, ran too, and `PRAGMA foreign_key_check` stayed empty.
+
 ## Worker HTML cap
 
 The Worker caps the HTML it reads of a page (`MAX_HTML_BYTES`), because a Worker isolate has 128 MB ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). The cap lies between the largest measured page that stayed under 128 MB and the smallest that passed it:

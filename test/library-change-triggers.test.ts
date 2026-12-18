@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+
+import { z } from "zod";
+
+import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
+import { libraryChangeTriggers } from "../src/core/kernel/library-change-triggers.ts";
+import { Instance } from "./instance.ts";
+import { paste } from "./library-fixtures.ts";
+import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+
+const PASSAGE = "quartz seam";
+
+const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });
+
+const ChangeSchema = z.object({ table_name: z.string(), row_key: z.string() });
+
+describe("the library logs the key of every changed row of an exported table while an Export runs", () => {
+  let instance: Instance;
+
+  const logged = () =>
+    instance.database.rows(
+      ChangeSchema,
+      "select distinct table_name, row_key from library_changes order by table_name, row_key",
+    );
+
+  before(async () => {
+    instance = await Instance.start();
+    await instance.setUp();
+  });
+
+  after(() => instance.close());
+
+  it("has the generated triggers on every exported table, on pending_pages and on jobs, and no other trigger that logs a change", () => {
+    const generated = libraryChangeTriggers().toSorted((left, right) =>
+      left.name.localeCompare(right.name),
+    );
+    const held = instance.database.rows(
+      TriggerSchema,
+      "select name, tbl_name as \"table\", sql from sqlite_master where type = 'trigger' and sql like '%library_changes%' order by name",
+    );
+
+    assert.deepEqual(
+      [...new Set(generated.map(({ table }) => table))].toSorted(),
+      [...Object.keys(BACKUP_TABLES), "pending_pages", "jobs"].toSorted(),
+    );
+    assert.deepEqual(held, generated);
+  });
+
+  it("logs nothing while no Export runs, and logs an Item and each row deleted with it while one runs", async () => {
+    const id = await paste(instance, "logged", {
+      title: "Logged",
+      postText: textHolding(PASSAGE),
+      tags: ["garnet"],
+    });
+    const highlight = await keepPassage(instance, id, PASSAGE);
+    const { note } = await instance.detail(id);
+
+    await instance.read("PUT", `/api/items/${String(id)}/note`, NoteResponseSchema, {
+      body: "A note.",
+      revision: note.revision,
+    });
+    assert.deepEqual(logged(), []);
+
+    const [tag] = instance.database.rows(
+      z.object({ tag_id: z.number() }),
+      "select tag_id from item_tags where item_id = ?",
+      id,
+    );
+
+    instance.database.exec(
+      "insert into exports (state, created_at, updated_at) values ('running', 1, 1)",
+    );
+    assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+    instance.database.exec("update exports set state = 'failed', failure = 'cancelled'");
+
+    const keys = new Set(logged().map((change) => `${change.table_name} ${change.row_key}`));
+    const item = `[${String(id)}]`;
+
+    assert.deepEqual(
+      [
+        `items ${item}`,
+        `digests ${item}`,
+        `notes ${item}`,
+        `highlights [${String(highlight)}]`,
+        `item_tags [${String(id)},${String(tag?.tag_id)}]`,
+      ].filter((key) => !keys.has(key)),
+      [],
+    );
+  });
+});
