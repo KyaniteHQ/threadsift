@@ -69,10 +69,6 @@ function checkedManifest(manifest: Readonly<Manifest>): void {
     );
   }
 
-  if (manifest.recordsOpenWork === true && manifest.openItems === undefined) {
-    throw new RestoreRefused("format", "The manifest records open work with no count of items");
-  }
-
   if (Object.values(manifest.sequences).some((sequence) => sequence > RESTORE_ID_LIMIT)) {
     throw new RestoreRefused("format", "The manifest holds an id counter that is too large");
   }

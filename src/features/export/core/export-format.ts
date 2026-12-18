@@ -13,7 +13,7 @@ import {
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
-import { BACKUP_TABLES } from "../../../core/kernel/backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ZipDirectory } from "./zip-read.ts";
 import type { ZipFile } from "./zip.ts";
@@ -32,15 +32,20 @@ const AGAIN_FOLDER = "again/";
 
 const Id = z.number().int().positive();
 
+const TableEntrySchema = z
+  .object({
+    files: z.array(z.string()).readonly(),
+    rows: WholeCount,
+    columns: z.array(z.string()).readonly(),
+    optional: z.array(z.string()).readonly(),
+  })
+  .readonly();
+
 const BOTH_FORMATS = {
   migration: z.string().nullable(),
-  tables: z
-    .record(
-      z.string(),
-      z.object({ files: z.array(z.string()).readonly(), rows: WholeCount }).readonly(),
-    )
-    .readonly(),
+  tables: z.record(z.string(), TableEntrySchema).readonly(),
   sequences: z.record(z.string(), WholeCount).readonly(),
+  openItems: WholeCount,
 };
 
 const PAGE = { first: Id, last: Id, count: z.number().int().min(1) };
@@ -76,14 +81,10 @@ export const ManifestSchema = z
     z.object({
       format: z.literal(EXPORT_FORMAT),
       ...BOTH_FORMATS,
-      openItems: WholeCount.optional(),
-      recordsOpenWork: z.literal(true).optional(),
     }),
     z.object({
       format: z.literal(REPLACING_FORMAT),
       ...BOTH_FORMATS,
-      openItems: WholeCount,
-      recordsOpenWork: z.literal(true),
       replaced: ReplacedSchema,
     }),
   ])
@@ -104,7 +105,7 @@ export const TaskPageSchema = z
   .max(REPLACED_TASK_IDS)
   .readonly();
 
-type WrittenManifest = Readonly<{ exportedAt: string; openItems: number; recordsOpenWork: true }> &
+type WrittenManifest = Readonly<{ exportedAt: string }> &
   (
     | Extract<Manifest, { format: typeof EXPORT_FORMAT }>
     | Extract<Manifest, { format: typeof REPLACING_FORMAT }>
@@ -215,6 +216,30 @@ export function recordTableOf(directory: Readonly<ZipDirectory>, name: string): 
   return name.startsWith(prefix) ? (name.slice(prefix.length).split(".")[0] ?? "") : null;
 }
 
+type TableLayout = Pick<z.infer<typeof TableEntrySchema>, "columns" | "optional">;
+
+function layoutOf(table: string): TableLayout {
+  const { columns, optional = [] } = backupTable(table);
+
+  return { columns, optional };
+}
+
+function sameNames(held: ReadonlyArray<string>, built: ReadonlyArray<string>): boolean {
+  return held.length === built.length && built.every((name) => held.includes(name));
+}
+
+export function tableOfOtherBuild({ tables }: Readonly<Pick<Manifest, "tables">>): string | null {
+  const other = Object.entries(tables).find(([table, { columns, optional }]) => {
+    if (!Object.hasOwn(BACKUP_TABLES, table)) return false;
+
+    const built = layoutOf(table);
+
+    return !sameNames(columns, built.columns) || !sameNames(optional, built.optional);
+  });
+
+  return other?.[0] ?? null;
+}
+
 export async function appliedMigration(db: Database): Promise<string | null> {
   const [migration] = await db
     .select({ name: sql<string | null>`max(name)` })
@@ -245,6 +270,7 @@ export async function manifestFile(
       {
         files: Array.from({ length: counted.files }, (_, at) => recordPath(table, at + 1)),
         rows: counted.rows,
+        ...layoutOf(table),
       },
     ] as const;
   });
@@ -255,7 +281,6 @@ export async function manifestFile(
     tables: Object.fromEntries(tables),
     sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),
     openItems: tally.openItems,
-    recordsOpenWork: true,
   } as const;
   const manifest: WrittenManifest =
     replaced === null

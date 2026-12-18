@@ -3,7 +3,6 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import {
   OPEN_RECORDED,
-  OPEN_UNRECORDED,
   QUEUED_DIGESTS,
   RESTORE_SEQUENCE_WRITE_LIMIT,
 } from "../../../core/contract/restore-contract.ts";
@@ -90,13 +89,10 @@ function proposalsWithoutSubject(db: Database, run: Readonly<RestoreRow>) {
 }
 
 function openWorkTally(db: Database, run: Readonly<RestoreRow>, manifest: Readonly<Manifest>) {
-  const counted: readonly [string, number] =
-    manifest.format === 2
-      ? [OPEN_RECORDED, 0]
-      : [
-          manifest.recordsOpenWork === true ? OPEN_RECORDED : OPEN_UNRECORDED,
-          manifest.openItems ?? 0,
-        ];
+  const counted: readonly [string, number] = [
+    OPEN_RECORDED,
+    manifest.format === 2 ? 0 : manifest.openItems,
+  ];
 
   return db
     .update(restoreRuns)

@@ -51,10 +51,10 @@ function openOf(view: ExportStatus): string | null {
     case "failed":
       return null;
     case "running":
-      return openItemsLabel(view.openItems, true);
+      return openItemsLabel(view.openItems);
     case "ready":
       return (
-        openItemsLabel(view.openItems, view.recordsOpenWork) ??
+        openItemsLabel(view.openItems) ??
         (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
       );
     default:

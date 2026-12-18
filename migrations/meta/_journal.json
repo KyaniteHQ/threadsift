@@ -36,6 +36,13 @@
       "when": 1797368007455,
       "tag": "0004_search_folded",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797604617915,
+      "tag": "0005_digest_failed_read_state_dropped",
+      "breakpoints": true
     }
   ]
 }

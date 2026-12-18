@@ -51,7 +51,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
   }
 
   const tally = tallyOf(run);
-  const { openItems, recordsOpenWork, replaced } = tally;
+  const { openItems, replaced } = tally;
 
   return {
     state: "ready",
@@ -62,7 +62,6 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     dataBytes: run.dataBytes,
     parts: run.parts,
     openItems: openItems - replaced.supersededOpen + replaced.openItems,
-    recordsOpenWork,
     ...pendingOf(tally),
     zipBytes: zipSize(run),
     changedAfter: replaced.changedAfter,

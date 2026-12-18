@@ -4,7 +4,7 @@ import { entering } from "../../../core/contract/restore-contract.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { appliedMigration } from "../../export/core/export-format.ts";
+import { appliedMigration, tableOfOtherBuild } from "../../export/core/export-format.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
 import { replacedCheckOf, rescanned } from "./restore-check-passes.ts";
 import { advance, rowsMatch } from "./restore-check-scan.ts";
@@ -28,6 +28,15 @@ async function readRelease(
     throw new RestoreRefused(
       "other-release",
       "The export migration does not match the running migration",
+    );
+  }
+
+  const other = tableOfOtherBuild(manifest);
+
+  if (other !== null) {
+    throw new RestoreRefused(
+      "other-build",
+      `The export stores other fields of the table ${other} than this build`,
     );
   }
 
@@ -78,7 +87,7 @@ export async function verifiedRelease(
   } catch (error) {
     const refusal = restoreRefusalOf(error);
 
-    if (refusal?.code !== "other-release") throw error;
+    if (refusal?.code !== "other-release" && refusal?.code !== "other-build") throw error;
 
     return { kind: "refused", outcome: refusedUnit(ports.db, run, refusal, error) };
   }

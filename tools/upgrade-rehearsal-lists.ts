@@ -1,0 +1,70 @@
+export type Skips = ReadonlyArray<string>;
+
+export const STEP_ONE_REWRITES: Skips = [
+  "ai_tasks.inputs",
+  "ai_tasks.result",
+  "ai_tasks.context",
+  "digests.digest",
+  "highlights.comment_id",
+  "items.pending_digest",
+  "items.x_note",
+  "jobs.attempt_pending",
+  "jobs.wait_reason",
+  "reddit_comments.id",
+  "reddit_comments.parent_id",
+  "x_verifications.digest",
+];
+
+export const STEP_ONE_DROPS: Skips = [
+  "owner.password_hash",
+  "proposals.from_tag_id",
+  "proposals.into_tag_id",
+  "proposals.from_topic_id",
+  "proposals.into_topic_id",
+  "proposals.highlight_id",
+  "proposals.topic_id",
+  "proposals.from_item_id",
+  "proposals.into_item_id",
+  "proposals.from_digest",
+  "proposals.into_digest",
+  "restores.writing",
+  "x_verifications.cli_attempts",
+];
+
+export const RERUN_GENERATED: Skips = ["database_identity.value"];
+
+export const EXACT: Skips = [];
+
+export interface RowChanges {
+  readonly fewer: Skips;
+  readonly more: Skips;
+}
+
+export const SAME_ROWS: RowChanges = { fewer: EXACT, more: EXACT };
+
+interface FileChanges {
+  readonly rewrites?: Skips;
+  readonly drops?: Skips;
+  readonly fewer?: Skips;
+  readonly more?: Skips;
+  readonly restarted?: Skips;
+}
+
+const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
+  "0005_digest_failed_read_state_dropped.sql": {
+    rewrites: ["restores.restored"],
+    drops: ["items.digest_failed", "items.read_state"],
+  },
+};
+
+function ofStepTwo(change: keyof FileChanges): Skips {
+  return Object.values(STEP_TWO_FILES).flatMap((file) => file[change] ?? []);
+}
+
+export const STEP_TWO_REWRITES: Skips = ofStepTwo("rewrites");
+
+export const STEP_TWO_DROPS: Skips = ofStepTwo("drops");
+
+export const STEP_TWO_ROWS: RowChanges = { fewer: ofStepTwo("fewer"), more: ofStepTwo("more") };
+
+export const STEP_TWO_RESTARTED_COUNTERS: Skips = ofStepTwo("restarted");

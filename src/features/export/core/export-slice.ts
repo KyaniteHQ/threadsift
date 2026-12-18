@@ -193,7 +193,6 @@ function countedTally(tally: Readonly<ExportTally>, progress: Readonly<Progress>
   return {
     ...tally,
     list: STREAM_LIST,
-    recordsOpenWork: true,
     openItems: tally.openItems + progress.openItems,
     pendingCounts: [
       (tally.pendingCounts?.[0] ?? 0) + progress.pendingDigests,

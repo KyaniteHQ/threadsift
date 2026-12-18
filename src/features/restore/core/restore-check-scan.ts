@@ -7,11 +7,11 @@ import {
   RESTORE_CHECK_BYTES,
   RESTORE_LINE_BYTES,
 } from "../../../core/contract/restore-contract.ts";
+import { isAbsent } from "../../../core/kernel/restore-rules.ts";
 import { crc32 } from "../../export/core/crc32.ts";
 import type { Manifest, Replaced } from "../../export/core/export-format.ts";
 import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../export/core/zip-read.ts";
-import { isAbsent } from "./restore-cells.ts";
 import type { ReplacedCheck, Stream } from "./restore-check-replaced.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
@@ -245,7 +245,7 @@ export function rowsMatch(
     );
   }
 
-  if (open !== (manifest.recordsOpenWork === true ? manifest.openItems : 0)) {
+  if (open !== manifest.openItems) {
     throw new RestoreRefused(
       "format",
       "The items that record open work are not the number the manifest says",

@@ -275,6 +275,7 @@ export function withSplitRecords(entries: Entries, table: string, files: number)
   const lines = linesOf(entryOf(entries, name));
   const filled = chunks(lines, Math.ceil(lines.length / (files - 1)));
   const parts = [filled[0] ?? [], [], ...filled.slice(1)];
+  const names = parts.map((_, at) => recordPath(table, at + 1));
   const split = [...entries].flatMap(([held, bytes]) =>
     held === name
       ? parts.map(
@@ -291,10 +292,7 @@ export function withSplitRecords(entries: Entries, table: string, files: number)
     ...manifest,
     tables: {
       ...manifest.tables,
-      [table]: {
-        rows: manifest.tables[table]?.rows ?? 0,
-        files: parts.map((_, at) => recordPath(table, at + 1)),
-      },
+      [table]: { rows: 0, ...manifest.tables[table], files: names },
     },
   }));
 }

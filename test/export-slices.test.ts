@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { readStoredZip } from "../smoke/zip-read.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
-import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "../src/core/kernel/backup-tables.ts";
 import {
   assertKeptReplacement,
   assertRefusedReplacements,
@@ -138,7 +138,9 @@ describe("an Export of a library too big for one slice is one complete zip", () 
       Object.keys(BACKUP_TABLES).toSorted(),
     );
 
-    for (const [table, { files, rows: counted }] of Object.entries(manifest.tables)) {
+    for (const [table, { files, rows: counted, ...layout }] of Object.entries(manifest.tables)) {
+      const { columns, optional = [] } = backupTable(table);
+      assert.deepEqual(layout, { columns, optional }, `${table} names the columns of its records`);
       assert.ok(files.length > 0, `${table} has a record file, empty or not`);
       assert.equal(recordLines(entries, table).length, counted, `${table} rows`);
       assert.deepEqual(

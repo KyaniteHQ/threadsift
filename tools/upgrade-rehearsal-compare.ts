@@ -10,43 +10,8 @@ import {
   readOnly,
 } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-
-export type Skips = ReadonlyArray<string>;
-
-export const STEP_ONE_REWRITES: Skips = [
-  "ai_tasks.inputs",
-  "ai_tasks.result",
-  "ai_tasks.context",
-  "digests.digest",
-  "highlights.comment_id",
-  "items.pending_digest",
-  "items.x_note",
-  "jobs.attempt_pending",
-  "jobs.wait_reason",
-  "reddit_comments.id",
-  "reddit_comments.parent_id",
-  "x_verifications.digest",
-];
-
-export const STEP_ONE_DROPS: Skips = [
-  "owner.password_hash",
-  "proposals.from_tag_id",
-  "proposals.into_tag_id",
-  "proposals.from_topic_id",
-  "proposals.into_topic_id",
-  "proposals.highlight_id",
-  "proposals.topic_id",
-  "proposals.from_item_id",
-  "proposals.into_item_id",
-  "proposals.from_digest",
-  "proposals.into_digest",
-  "restores.writing",
-  "x_verifications.cli_attempts",
-];
-
-export const RERUN_GENERATED: Skips = ["database_identity.value"];
-
-export const EXACT: Skips = [];
+import { EXACT, RERUN_GENERATED, SAME_ROWS } from "./upgrade-rehearsal-lists.ts";
+import type { RowChanges, Skips } from "./upgrade-rehearsal-lists.ts";
 
 export function identityOf(file: string): string | null {
   return readOnly(file, (sqlite) =>
@@ -103,10 +68,37 @@ export function rowsHash(sqlite: DatabaseSync, query: string): string {
   return hash.digest("hex");
 }
 
-function summaryOf(sqlite: DatabaseSync, table: string, columns: ReadonlyArray<string>): string {
+function summaryOf(
+  sqlite: DatabaseSync,
+  table: string,
+  columns: ReadonlyArray<string>,
+  kept = "1",
+): string {
   const list = columns.map((column) => quoted(column)).join(", ");
 
-  return rowsHash(sqlite, `SELECT ${list} FROM ${quoted(table)} ORDER BY ${list}`);
+  return rowsHash(
+    sqlite,
+    `SELECT ${list} FROM ${quoted(table)} WHERE (${kept}) IS TRUE ORDER BY ${list}`,
+  );
+}
+
+function rowsOf(
+  sqlite: DatabaseSync,
+  table: string,
+  columns: ReadonlyArray<string>,
+): ReadonlyArray<string> {
+  const list = columns.map((column) => quoted(column)).join(", ");
+  const statement = sqlite.prepare(`SELECT ${list} FROM ${quoted(table)}`);
+
+  statement.setReturnArrays(true);
+
+  return statement.all().map((row) => JSON.stringify(row));
+}
+
+function holdsAll(whole: ReadonlyArray<string>, part: ReadonlyArray<string>): boolean {
+  const held = new Set(whole);
+
+  return part.every((row) => held.has(row));
 }
 
 export function rowCounts(file: string): Readonly<Record<string, number>> {
@@ -123,13 +115,18 @@ export function rowCounts(file: string): Readonly<Record<string, number>> {
 export function sameRows(
   before: Readonly<Record<string, number>>,
   after: Readonly<Record<string, number>>,
+  { fewer, more }: RowChanges = SAME_ROWS,
 ): ReadonlyArray<Finding> {
   return Object.entries(before).flatMap(([table, rows]) => {
     if (REMOVED.has(table)) return [];
 
     const now = after[table] ?? after[renamed(table)];
+    const allowed =
+      now === rows ||
+      (now !== undefined && now < rows && Object.hasOwn(fewer, table)) ||
+      (now !== undefined && now > rows && more.includes(table));
 
-    return now === rows
+    return allowed
       ? []
       : [{ code: "row-count", detail: `${table}: ${String(rows)} before, ${String(now)} after` }];
   });
@@ -140,7 +137,7 @@ function tableFindings(
   now: DatabaseSync,
   table: string,
   target: string,
-  { skips, dropped }: Readonly<{ skips: Skips; dropped: Skips }>,
+  { skips, dropped, rows }: Readonly<{ skips: Skips; dropped: Skips; rows: RowChanges }>,
 ): ReadonlyArray<Finding> {
   const kept = columnsOf(now, target);
   const original = columnsOf(was, table);
@@ -158,10 +155,18 @@ function tableFindings(
     }
   }
 
-  if (summaryOf(was, table, columns) !== summaryOf(now, target, columns)) {
+  const same = (): boolean => {
+    if (rows.more.includes(table)) {
+      return holdsAll(rowsOf(now, target, columns), rowsOf(was, table, columns));
+    }
+
+    return summaryOf(was, table, columns, rows.fewer[table]) === summaryOf(now, target, columns);
+  };
+
+  if (!same()) {
     found.push({
       code: "content",
-      detail: `${table} changed in a column the migrations leave alone`,
+      detail: `${table} holds other rows than the files keep, or changed in a column the migrations leave alone`,
     });
   }
 
@@ -173,6 +178,7 @@ export function contentFindings(
   after: string,
   skips: Skips,
   dropped: Skips = EXACT,
+  rows: RowChanges = SAME_ROWS,
 ): ReadonlyArray<Finding> {
   return readOnly(before, (was) =>
     readOnly(after, (now) => {
@@ -184,6 +190,7 @@ export function contentFindings(
           tableFindings(was, now, table, present.has(table) ? table : renamed(table), {
             skips,
             dropped,
+            rows,
           }),
         );
     }),

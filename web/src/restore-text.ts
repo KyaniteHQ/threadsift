@@ -90,15 +90,6 @@ const RECORDED_ONE =
 const RECORDED_MANY =
   "{count} items had unfinished work when the zip was made. The restore didn’t run that work again. Look for Try again on those items.";
 
-const UNRECORDED_ONE =
-  "The zip counts 1 item with unfinished work but doesn’t say which item or which work. If you know which link needs another read, paste it again.";
-
-const UNRECORDED_MANY =
-  "The zip counts {count} items with unfinished work but doesn’t say which items or which work. If you know which links need another read, paste them again.";
-
-const UNRECORDED_NONE =
-  "The zip doesn’t say whether any item had unfinished work. If you know which link needs another read, paste it again.";
-
 const REFUSAL_TEXT = {
   "incomplete-upload":
     "Not every part of the zip arrived. Nothing was restored. Choose the same zip to upload it again.",
@@ -112,6 +103,8 @@ const REFUSAL_TEXT = {
   format:
     "The zip isn’t in the export format, or a record file in it is damaged. Nothing was restored.",
   "other-release": "The zip was made by another release of Threadsift. Nothing was restored.",
+  "other-build":
+    "The zip was made by a release of Threadsift that stores other fields. Nothing was restored.",
   "unknown-table":
     "The zip holds a kind of data this instance doesn’t recognize. Nothing was restored.",
   "unknown-column": "The zip holds a field this instance doesn’t recognize. Nothing was restored.",
@@ -144,6 +137,7 @@ const OTHER_RELEASE_HELD =
 function heldRefusalLabel(failure: RestoreRefusal): string {
   switch (failure) {
     case "other-release":
+    case "other-build":
       return OTHER_RELEASE_HELD;
     case "incomplete-upload":
     case "not-a-zip":
@@ -234,13 +228,8 @@ export function queuedDigestsLabel(count: number): string {
   return plural(count, QUEUED_ONE, QUEUED_MANY);
 }
 
-export function openItemsLabel({
-  kind,
-  items,
-}: Readonly<Extract<RestoreStatus, { state: "done" }>["unfinished"]>): string | null {
-  if (kind === "recorded") return items === 0 ? null : plural(items, RECORDED_ONE, RECORDED_MANY);
-
-  return items === 0 ? UNRECORDED_NONE : plural(items, UNRECORDED_ONE, UNRECORDED_MANY);
+export function openItemsLabel(items: number): string | null {
+  return items === 0 ? null : plural(items, RECORDED_ONE, RECORDED_MANY);
 }
 
 export function droppedLabel(dropped: number): string {
