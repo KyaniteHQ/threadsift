@@ -7,7 +7,6 @@ import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { TodayItem } from "../../../core/contract/today-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { listedSummary } from "../../../core/kernel/digest-stored.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
@@ -40,7 +39,7 @@ function listed(db: Database) {
       source: items.source,
       savedAt: items.savedAt,
       title: itemTitle(),
-      summary: sql<string | null>`nullif(${listedSummary(digests.digest)}, '')`,
+      summary: sql<string | null>`${digests.summary}`,
     })
     .from(items)
     .leftJoin(digests, eq(digests.itemId, items.id));

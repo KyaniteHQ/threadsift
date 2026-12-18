@@ -9,7 +9,11 @@ import { digests, items, jobs, relatedItems } from "../../../core/kernel/schema.
 
 export function digestRows(db: Database, itemId: number, rule: DigestRule) {
   return db
-    .select({ digest: digests.digest })
+    .select({
+      summary: digests.summary,
+      keyPoints: digests.keyPoints,
+      commentsRead: digests.commentsRead,
+    })
     .from(digests)
     .innerJoin(items, digestOn(rule))
     .where(eq(digests.itemId, itemId));

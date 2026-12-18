@@ -1,6 +1,7 @@
 import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
 import type { BackupTable } from "./backup-table-types.ts";
 import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
+import { DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { ITEM_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
 import { ITEM_RULE } from "./restore-rules.ts";
@@ -118,9 +119,10 @@ export const BACKUP_TABLES = {
     columns: [
       "id",
       "item_id",
-      "digest",
       "title",
-      "topic",
+      "summary",
+      "key_points",
+      "comments_read",
       "task_id",
       "provider",
       "model",
@@ -128,6 +130,7 @@ export const BACKUP_TABLES = {
       "created_at",
     ],
     leftOut: [],
+    cells: DIGEST_CELLS,
   },
   item_tags: { scope: "per-item", columns: ["item_id", "tag_id"], leftOut: [] },
   highlights: {

@@ -11,11 +11,13 @@ import {
   rowsOf,
 } from "./export-change-run.ts";
 import { MIB, bytesOfKey, imagesOf, notesOf, storeImages } from "./file-store-fixtures.ts";
+import type { StagedImages } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
 import { assertSameBytes, entryOf, rootOf } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
 
 export { instanceWithLongText } from "./export-change-run.ts";
 
@@ -59,7 +61,7 @@ export async function assertKeptWhileExporting(t: TestContext, instance: Instanc
 }
 
 const MERGED_ROWS = [
-  "select items.id, topics.name as topic, (select json_group_array(tags.name) from item_tags join tags on tags.id = item_tags.tag_id where item_tags.item_id = items.id) as tags, digests.topic as digest_topic, json_extract(digests.digest, '$.tags') as digest_tags from items left join topics on topics.id = items.topic_id left join digests on digests.item_id = items.id order by items.id",
+  "select items.id, topics.name as topic, (select json_group_array(tags.name) from item_tags join tags on tags.id = item_tags.tag_id where item_tags.item_id = items.id) as tags from items left join topics on topics.id = items.topic_id order by items.id",
   "select id, key, name from topics order by id",
   "select id, key, name from tags order by id",
   "select kind, from_key, into_tag_id, into_topic_id from pins order by kind, from_key",
@@ -94,7 +96,7 @@ const MEDIA_ROWS = [
 
 export async function assertImagesStoredWhileExporting(t: TestContext, instance: Instance) {
   const id = await paste(instance, "pictured", { title: "Pictured" });
-  const fresh = imagesOf(id, 901, 3, MIB);
+  const fresh = imagesOf(id, 901, 9, MIB);
 
   await storeImages(instance, imagesOf(id, 900, 2, MIB));
 
@@ -119,15 +121,57 @@ export async function assertImagesStoredWhileExporting(t: TestContext, instance:
   });
 }
 
+const PICTURE = /!\[[^\]]*\]\((?<link>[^)\s]+)\)/gu;
+
+function shown(instance: Instance, { itemId, images }: Readonly<StagedImages>): void {
+  instance.database.exec(
+    "update items set post_text = ? || post_text where id = ?",
+    images.map(({ key }) => `![a picture](/api/files/${key})\n\n`).join(""),
+    itemId,
+  );
+}
+
+function picturesOf(entries: Entries, notes: ReadonlyArray<string>): ReadonlyArray<string> {
+  return notes.flatMap((note) =>
+    Array.from(new TextDecoder().decode(entryOf(entries, note)).matchAll(PICTURE), (match) =>
+      decodeURIComponent(
+        new URL(match.groups?.["link"] ?? "", `file:///${note}`).pathname.slice(1),
+      ),
+    ),
+  );
+}
+
 export async function assertNoteWrittenAgain(t: TestContext, instance: Instance) {
   const id = await paste(instance, "retitled", { title: "The first title" });
-  const exported = await exportChanging(t, instance, () => {
-    instance.database.exec(
-      "update digests set title = 'The second title', digest = json_set(digest, '$.title', 'The second title') where item_id = ?",
-      id,
-    );
-  });
+  const late = await paste(instance, "pictured-late", { title: "Pictured late" });
+  const kept = imagesOf(id, 902, 1, 1);
+  const fresh = imagesOf(late, 903, 1, 1);
+  let slices = 0;
+
+  await storeImages(instance, kept);
+  shown(instance, kept);
+
+  const exported = await exportChanging(
+    t,
+    instance,
+    async () => {
+      slices += 1;
+
+      if (slices === 1) {
+        instance.database.exec(
+          "update digests set title = 'The second title' where item_id = ?",
+          id,
+        );
+        await storeImages(instance, fresh);
+        shown(instance, fresh);
+      }
+
+      if (slices === 2) await savedNote(instance, late, "A note saved after the first pass.");
+    },
+    "every",
+  );
   const entries = await readyEntries(instance, exported);
+  const root = rootOf(entries);
   const notes = (folder: string) =>
     notesOf(entries, id, folder).map((name) => new TextDecoder().decode(entryOf(entries, name)));
   const [first, ...others] = notes("");
@@ -136,8 +180,19 @@ export async function assertNoteWrittenAgain(t: TestContext, instance: Instance)
   assert.deepEqual([others, later], [[], []]);
   assert.match(first ?? "", /The first title/u);
   assert.match(second ?? "", /The second title/u);
+  assert.deepEqual(
+    ["changes/1/", "changes/2/"].map((folder) =>
+      picturesOf(entries, [...notesOf(entries, id, folder), ...notesOf(entries, late, folder)]),
+    ),
+    [
+      [`${root}${kept.images[0]?.key ?? ""}`, `${root}changes/1/${fresh.images[0]?.key ?? ""}`],
+      [`${root}changes/1/${fresh.images[0]?.key ?? ""}`],
+    ],
+  );
   await assertRestoredAlike(instance, entries, [
-    "select item_id, title, digest from digests order by item_id",
+    "select item_id, title, summary, key_points from digests order by item_id",
+    ...KEPT_ROWS,
+    ...MEDIA_ROWS,
   ]);
 }
 

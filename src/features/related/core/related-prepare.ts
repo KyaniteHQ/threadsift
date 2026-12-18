@@ -4,7 +4,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
 import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
-import { pickPrompt, readPick } from "./related-input.ts";
+import { pickPrompt, readPick, versionOf } from "./related-input.ts";
 import type { PickItem, PickRead } from "./related-input.ts";
 import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts";
 
@@ -43,11 +43,11 @@ function preparedPick(db: Database, read: Readonly<ReadyPick>): RelatedPrepared 
 
   switch (prompt.kind) {
     case "empty":
-      return settled(emptyOutcome(db, source));
+      return settled(emptyOutcome(db, versionOf(source)));
     case "refused":
       logRefused(read, prompt.reason);
 
-      return settled(closedOutcome(db, source));
+      return settled(closedOutcome(db, versionOf(source)));
     case "ask":
       return { kind: "ask", source, input: prompt.input, sent: prompt.sent };
     default: {
@@ -68,8 +68,6 @@ export async function preparedRelated(db: Database, itemId: number): Promise<Rel
       return settled(deferred(SEARCH_INDEXING_RETRY_SECONDS));
     case "changing":
       return settled(deferred(CANDIDATES_CHANGED_RETRY_SECONDS));
-    case "unreadable":
-      return settled(closedOutcome(db, read.source));
     case "read":
       return preparedPick(db, read);
     default: {

@@ -87,6 +87,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     rewrites: ["digests.task_id"],
     fewer: ["ai_tasks"],
   },
+  "0011_digest_columns.sql": {
+    drops: ["digests.digest", "digests.topic"],
+    fewer: ["digests", "item_tags", "search_parts"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

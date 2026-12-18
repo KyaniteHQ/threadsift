@@ -5,7 +5,7 @@
 ### Identity
 
 - `topicPath` writes `.` as `%2E`, because the static fallback serves `index.html` only when the last path segment has no `.`.
-- `built_from`, a disagreement Proposal and its Pin, and a Related pick name a Digest by `digests.id`. A new Digest replaces the row of its Item and takes a new id. The id is `AUTOINCREMENT`, so SQLite never gives the id of a deleted row to a later row ([SQLite Autoincrement](https://www.sqlite.org/autoinc.html)), and a stored id matches only the Digest it was read from. A merge that rewrites the Tags or the Topic of a stored Digest keeps its id.
+- `built_from`, a disagreement Proposal and its Pin, and a Related pick name a Digest by `digests.id`. A new Digest replaces the row of its Item and takes a new id. The id is `AUTOINCREMENT`, so SQLite never gives the id of a deleted row to a later row ([SQLite Autoincrement](https://www.sqlite.org/autoinc.html)), and a stored id matches only the Digest it was read from. A merge moves the Topic or Tag links of an Item and leaves its Digest row and id as they are.
 - A Restore writes each Digest with its id and raises the counter to the one the Export held, so `built_from` still compares right after a Restore.
 - `digests.task_id` is empty for a Digest a caller sent, because no AI task wrote it.
 
@@ -29,14 +29,14 @@ Related Items have no backfill for stored Digests. A backfill costs one Provider
 
 Publishing a Digest queues a pick. The pick sees only the Items that have a Digest when it reads its candidates. In a library seeded in one burst, the first Items to publish see fewer candidates, and an Item's set is not complete until its own next pick.
 
-A reason is written from the title, Topic and Summary of both Items, and from the Tags of the source. A Digest that publishes is compared with the stored Digest in the same write, and the write removes links in two directions:
+A reason is written from the title, Topic and Summary of both Items, and from the Tags of the source. A Digest that publishes is compared, in the same write, with the stored Digest and with the Topic and the Tags the Item is linked to, and the write removes links in two directions:
 
 - **Links that other Items hold to this Item** go when there is no stored Digest to compare with, when its text is newer than the stored Digest covers, or when its title, Topic or Summary differs. Its Tags do not count here, because a pick never sends a linked Item's Tags. When a Provider is saved, the write also queues a new pick for each source that lost a link, and closes an open pick of each such source, a running one included, because that pick read candidates before the new Digest. Its answer can no longer finish, and the new pick starts from the new Digest. A queued ordinary pick with no wait reason stays open, because it has no request outstanding: it reads the new Digest when it runs and keeps the retry policy of every other pick. A pick that waits, such as one that delivered its task to the Grok Bot, already started and is closed like a running one.
-- **Links that this Item holds to others** go when there is no stored Digest to compare with, or when its title, Topic, Summary or set of Tags differs. Neither the order of the Tags nor a repeated Tag counts, and two spellings with the same catalog key, such as `AI` and `ai`, are one Tag, so a Digest made again with the same Tags in another order, or with a repeated Tag dropped, keeps the links. The pick sends each Tag of the source once, in the spelling that comes first. The Item's own new pick writes the reasons again.
+- **Links that this Item holds to others** go when there is no stored Digest to compare with, or when its title, Topic, Summary or set of Tags differs. Neither the order of the Tags nor a repeated Tag counts, and two spellings with the same catalog key, such as `AI` and `ai`, are one Tag, so a Digest made again with the same Tags in another order, or with a repeated Tag dropped, keeps the links. The pick sends each Tag the source is linked to once, in the spelling the catalog keeps. The Item's own new pick writes the reasons again.
 
 Until that Digest publishes, the old link shows beside the old title. A Digest that changes none of those fields removes nothing, unless the Item had no stored Digest.
 
-An Item has no links until it has a Digest, so a link beside a missing Digest means the reason cannot be verified. A Restore can bring that state, because an Export reads the tables one after another while the library changes, and can read `digests` before an Item's first Digest and `related_items` after a pick linked it. The first Digest then removes the links in both directions and queues the same picks as any other removal. The Tags are compared as a sorted list of the distinct Tags, or by catalog key when the stored Digest's Tags and the published ones have the same keys, and a stored Digest whose `tags` is not a list, or that holds its `tags` member twice, counts as a different set, because a JSON reader may take either member. The search for candidates reads the Tags as stored, so this change does not alter which Items a pick sees.
+An Item has no links until it has a Digest, so a link beside a missing Digest means the reason cannot be verified. A Restore can bring that state, because an Export reads the tables one after another while the library changes, and can read `digests` before an Item's first Digest and `related_items` after a pick linked it. The first Digest then removes the links in both directions and queues the same picks as any other removal. The Topic and the Tags are compared by catalog key: the Topic the Item is linked to against the Topic the Digest names, and the set of Tags it is linked to against the set the Digest names.
 
 Every Digest that publishes for an Item closes the open pick of that Item that a lost link created, whether its request has started or not, so that the new Digest gets a pick of its own with the retry policy of every other pick; the one-request cap belongs to the old Digest's pick. Any other open pick of the Item stays open, and its answer is refused while it was prepared against the old Digest, because a Digest has a new AI task id each time it publishes.
 
@@ -55,16 +55,16 @@ When the Provider is the Grok Bot, the Instance does not send a model request. I
 
 A long title must leave room for the Tags. The search takes up to 12 distinct words, Tags first and then the title, skipping common English function words. A Topic can connect Items that use different words. If the search finds fewer than 20 candidates, the newest saved Items in the same Topic with a Digest fill the remaining places. The source and Items already found are excluded.
 
-- The pick reads the candidate ids and then their Digests, in two reads. An Item that is deleted, or that loses its Digest, between them leaves a candidate with no Digest, and a pick on the shorter list could replace the source's links with a set that no database state gave: an empty list writes an empty set, which removes the link to a candidate that still matches. The read therefore selects the candidates again, up to 3 times, and the job waits 5 seconds without counting an attempt and writes nothing when each of the 3 reads lost a candidate. A candidate whose stored Digest cannot be read is left out, with no new read, because it is not a change.
+- The pick reads the candidate ids and then their Digests, in two reads. An Item that is deleted, or that loses its Digest, between them leaves a candidate with no Digest, and a pick on the shorter list could replace the source's links with a set that no database state gave: an empty list writes an empty set, which removes the link to a candidate that still matches. The read therefore selects the candidates again, up to 3 times, and the job waits 5 seconds without counting an attempt and writes nothing when each of the 3 reads lost a candidate.
 - The terms are joined with `OR`, because `AND` would match almost nothing. This reason is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
 - `bm25()` works only where the FTS5 table is the row source, so `min(bm25(...))` over a `GROUP BY` fails on both targets. The query scores the rows in a materialized CTE, and the outer query takes the minimum for each Item.
 
 ### After a merge
 
-A reason is written from the title, Topic and Summary of both Items and from the Tags of the source. An accepted merge rewrites two of these fields in stored Digests, so each unit of the merge removes the links that the rewrite made out of date, in the same guarded write:
+A reason is written from the title, Topic and Summary of both Items and from the Tags of the source. An accepted merge changes the Topic or the Tags of the Items it moves, so each unit of the merge removes the links that the move made out of date, in the same guarded write:
 
-- **A Topic merge** removes the links that a moved Item holds and the links that other Items hold to it, for each Item whose stored Digest names a Topic other than the one it moves to.
-- **A Tag merge** removes only the links that a rewritten Item holds. A pick never sends a linked Item's Tags, so the links other Items hold to it stay.
+- **A Topic merge** removes the links that a moved Item holds and the links that other Items hold to it.
+- **A Tag merge** removes only the links that a moved Item holds. A pick never sends a linked Item's Tags, so the links other Items hold to it stay.
 
 The same write queues the Vault note of each source that lost a link, including the sources outside the merge. The merge opens no pick. It closes each open pick of a source that lost a link, including a running pick. Otherwise a stale answer or an expired claim could trigger another Provider request. A link can return when the source’s next Digest queues another pick. Other open picks keep their usual retry policy. If the merge changed a Topic or Tags that a pick read, the write refuses its stale answer.
 
@@ -98,16 +98,8 @@ A merge Accept that claimed its row and then finds the row gone answers `done` o
 
 Accept leaves no Pin, because a Pin keeps a regeneration from undoing a correction, and nothing regenerates a Highlight.
 
-#### Overview update
-
-A Topic whose uncovered Items have only unparsable Digests is never covered. Its row comes back in a later weekly check after each Accept, until the owner rejects it. The design accepts that repeat.
-
 #### Merge
 
-- The Tag rewrite writes `$.tags` alone, so it does not undo a concurrent Topic rewrite of the same Digest.
-- A stored Digest whose text holds a second `tags` key keeps its text, because SQLite and `JSON.parse` read that key differently. Its link still moves.
-- An unparsable Digest never stops a merge, because one running merge blocks every other merge Accept.
-- A Topic unit also sets the `topic` of each moved Item's stored Digest to the survivor's name. A stored Digest must not name a Topic that no longer exists, because the Export and the Vault mirror carry it. The Reader shows the linked Topic's name either way.
 - A Topic unit closes only when no Item and no Log entry names the losing Topic. Digest publication keeps adding Log entries for a Topic, so a Topic with few Items can need more than one unit for its Log entries.
 - One overview run covers at most 40 Items (`ADDED_READ_LIMIT`), so the overview chain after a big merge is long. On 2026-11-12 a merge that moved 600 Items needed 16 jobs and 16 Provider requests on Claude Code.
 

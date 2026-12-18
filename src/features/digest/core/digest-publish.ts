@@ -54,27 +54,26 @@ type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "pendingDi
 
 function storedDigest(
   item: PublishedItem,
-  digest: Readonly<Digest>,
   {
+    published,
+    commentsRead,
     taskId,
     provider,
     model,
-    commentsRead,
-    published,
   }: Readonly<{
+    published: Readonly<Digest>;
+    commentsRead: number | null;
     taskId: number | null;
     provider: string | null;
     model: string | null;
-    commentsRead: number | undefined;
-    published: Readonly<Digest>;
   }>,
-  { tags, topic }: Readonly<{ tags: ReadonlyArray<string>; topic: string }>,
 ) {
   return {
     itemId: item.id,
-    digest: JSON.stringify({ ...published, tags, topic, commentsRead }),
-    title: digest.title,
-    topic,
+    title: published.title,
+    summary: published.summary,
+    keyPoints: published.keyPoints,
+    commentsRead,
     taskId,
     provider,
     model,
@@ -114,16 +113,14 @@ export async function digestStored(
   const ids = published.keptComments ?? [];
   const kept = { ids, bodies: ids.length === 0 ? [] : await selectedBodies(db, snapshot, ids) };
 
-  const stored = storedDigest(item, digest, origin, pinned);
   const tagNames = await storedTagNames(db, entries);
 
   return {
     also: sql`${origin.catalog} and ${pinned.current} and ${tagNames.current}`,
-    writes: await digestWrites(db, {
-      stored,
+    writes: digestWrites(db, {
+      stored: storedDigest(item, origin),
       entries,
       kept,
-      text: published,
       tagNames: tagNames.names,
     }),
     result: published,
@@ -182,7 +179,7 @@ function digestOrigin(
       return {
         published,
         catalog: sql`1`,
-        commentsRead: undefined,
+        commentsRead: null,
         taskId: null,
         provider: null,
         model: null,

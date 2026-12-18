@@ -1,76 +1,78 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
-import { renamedTags } from "../../../core/contract/catalog-key.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
-import type { Digest, DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import {
-  allStoredDigests,
-  readStoredDigest,
-  unchangedDigests,
-} from "../../../core/kernel/digest-stored.ts";
-import type { StoredDigest } from "../../../core/kernel/digest-stored.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { linkedTagIds, linkedTagNames } from "../../../core/kernel/digest-stored.ts";
+import { digests, items, topics } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { candidateIds, relatedTerms } from "./related-candidates.ts";
-
-export interface PickItem {
-  readonly id: number;
-  readonly digest: DigestId;
-  readonly title: string;
-  readonly topic: string;
-  readonly summary: string;
-  readonly tags: ReadonlyArray<string>;
-  readonly storedTags: string | null;
-  readonly storedTopic: string;
-}
 
 export const VersionSchema = z
   .object({
     id: z.number().int().positive(),
     digest: DigestIdSchema,
-    storedTags: z.string().nullable(),
-    storedTopic: z.string(),
+    tagIds: z.string(),
+    topicId: z.number().int().positive().nullable(),
   })
   .readonly();
 
 export type Version = z.output<typeof VersionSchema>;
+
+export interface PickItem extends Version {
+  readonly title: string;
+  readonly summary: string;
+  readonly topic: string | null;
+  readonly tags: ReadonlyArray<string>;
+}
 
 interface Versions {
   readonly source: Version;
   readonly sent: ReadonlyArray<Version>;
 }
 
-export function versionOf(item: Readonly<PickItem>): Version {
-  return {
-    id: item.id,
-    digest: item.digest,
-    storedTags: item.storedTags,
-    storedTopic: item.storedTopic,
-  };
+export function versionOf({ id, digest, tagIds, topicId }: Readonly<PickItem>): Version {
+  return { id, digest, tagIds, topicId };
+}
+
+function seen(field: keyof Version): SQL {
+  return sql`json_extract(seen.value, ${`$.${field}`})`;
+}
+
+function unchangedDigests(reads: ReadonlyArray<Version>): SQL {
+  return sql`select ${seen("id")} from json_each(${JSON.stringify(reads)}) as seen where (select ${digests.id} from ${digests} where ${digests.itemId} = ${seen("id")}) is ${seen("digest")} and (select ${items.topicId} from ${items} where ${items.id} = ${seen("id")}) is ${seen("topicId")} and ${linkedTagIds(seen("id"))} = ${seen("tagIds")}`;
 }
 
 export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
-  const reads = [source, ...sent].map(({ id, digest, storedTags: tags, storedTopic: topic }) => ({
-    id,
-    digest,
-    tags,
-    topic,
-  }));
+  const reads = [source, ...sent];
 
   return sql`(select count(*) from (${unchangedDigests(reads)})) = ${reads.length}`;
+}
+
+function allStoredDigests(db: Database, itemIds: ReadonlyArray<number>) {
+  return db
+    .select({
+      id: digests.itemId,
+      digest: digests.id,
+      title: digests.title,
+      summary: digests.summary,
+      topicId: items.topicId,
+      topic: topics.name,
+      tags: linkedTagNames(digests.itemId),
+      tagIds: linkedTagIds(digests.itemId),
+    })
+    .from(digests)
+    .innerJoin(items, eq(items.id, digests.itemId))
+    .leftJoin(topics, eq(topics.id, items.topicId))
+    .where(among(digests.itemId, itemIds));
 }
 
 export type PickRead =
   | { readonly kind: "absent" }
   | { readonly kind: "indexing" }
   | { readonly kind: "changing" }
-  | {
-      readonly kind: "unreadable";
-      readonly source: Version;
-    }
   | {
       readonly kind: "read";
       readonly source: PickItem;
@@ -82,31 +84,6 @@ type PickPrompt =
   | { readonly kind: "refused"; readonly reason: "source-over-cap" | "none-fit" }
   | { readonly kind: "ask"; readonly input: string; readonly sent: ReadonlyArray<PickItem> };
 
-function pickItem(row: Readonly<StoredDigest>, digest: Readonly<Digest>): PickItem {
-  const { title, topic, summary, tags } = digest;
-
-  return {
-    id: row.itemId,
-    digest: row.id,
-    title,
-    topic,
-    summary,
-    tags,
-    storedTags: row.tags,
-    storedTopic: row.topic,
-  };
-}
-
-function readableCandidate(row: Readonly<StoredDigest>) {
-  const read = readStoredDigest(row.digest);
-
-  if (read.kind === "readable") return [pickItem(row, read.digest)];
-
-  logFailure("related-candidate-unreadable", { itemId: row.itemId }, read.cause);
-
-  return [];
-}
-
 const CANDIDATE_READS = 3;
 
 async function candidateDigests(
@@ -114,7 +91,7 @@ async function candidateDigests(
   sourceId: number,
   terms: ReadonlyArray<string>,
   reads = CANDIDATE_READS,
-): Promise<ReadonlyArray<StoredDigest> | "indexing" | "changing"> {
+): Promise<ReadonlyArray<PickItem> | "indexing" | "changing"> {
   if (reads === 0) return "changing";
 
   const ids = await candidateIds(db, sourceId, terms);
@@ -122,7 +99,7 @@ async function candidateDigests(
   if (ids === "indexing") return ids;
 
   const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
-  const byId = new Map(rows.map((each) => [each.itemId, each]));
+  const byId = new Map(rows.map((each) => [each.id, each]));
 
   return byId.size === ids.length
     ? ids.flatMap((id) => byId.get(id) ?? [])
@@ -130,30 +107,15 @@ async function candidateDigests(
 }
 
 export async function readPick(db: Database, itemId: number): Promise<PickRead> {
-  const [row] = await allStoredDigests(db, [itemId]);
+  const [source] = await allStoredDigests(db, [itemId]);
 
-  if (row === undefined) return { kind: "absent" };
+  if (source === undefined) return { kind: "absent" };
 
-  const read = readStoredDigest(row.digest);
+  const candidates = await candidateDigests(db, itemId, relatedTerms(source));
 
-  if (read.kind === "unreadable") {
-    logFailure("related-digest-unreadable", { itemId }, read.cause);
+  if (candidates === "indexing" || candidates === "changing") return { kind: candidates };
 
-    return {
-      kind: "unreadable",
-      source: { id: itemId, digest: row.id, storedTags: row.tags, storedTopic: row.topic },
-    };
-  }
-
-  const source = pickItem(row, read.digest);
-
-  const terms = relatedTerms(source);
-
-  const rows = await candidateDigests(db, itemId, terms);
-
-  if (rows === "indexing" || rows === "changing") return { kind: rows };
-
-  return { kind: "read", source, candidates: rows.flatMap((each) => readableCandidate(each)) };
+  return { kind: "read", source, candidates };
 }
 
 function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): string {
@@ -162,7 +124,7 @@ function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): stri
       id: source.id,
       title: source.title,
       topic: source.topic,
-      tags: renamedTags(source.tags, () => {}),
+      tags: source.tags,
       summary: source.summary,
     },
     candidates: candidates.map(({ id, title, topic, summary }) => ({ id, title, topic, summary })),

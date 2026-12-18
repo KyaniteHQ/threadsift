@@ -205,11 +205,11 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     assert.deepEqual(
       instance.database.rows(
-        z.object({ rows: z.string(), digest: z.string() }),
-        "select json_group_array(id order by position) as rows, (select json_extract(digest, '$.keptComments') from digests where item_id = ?1) as digest from thread_comments where item_id = ?1 and kept = 1",
+        z.object({ rows: z.string() }),
+        "select json_group_array(id order by position) as rows from thread_comments where item_id = ? and kept = 1",
         item.id,
       ),
-      [{ rows: JSON.stringify([PARENT, CHILD]), digest: JSON.stringify([PARENT, CHILD]) }],
+      [{ rows: JSON.stringify([PARENT, CHILD]) }],
     );
   });
 

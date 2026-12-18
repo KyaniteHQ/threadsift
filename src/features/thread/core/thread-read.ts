@@ -9,7 +9,6 @@ import type {
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
-import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
@@ -209,13 +208,8 @@ export async function digestReusableAt(
 ): Promise<number | null> {
   const [covered, [stored]] = await Promise.all([
     captureAt(db, itemId, readGeneration(itemId)),
-    db
-      .select({ generation: digests.generation, digest: digests.digest })
-      .from(digests)
-      .where(eq(digests.itemId, itemId)),
+    db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
   ]);
 
-  if (stored === undefined || !isReadableDigest(readStoredDigest(stored.digest))) return null;
-
-  return holds(covered, fresh) ? stored.generation : null;
+  return stored !== undefined && holds(covered, fresh) ? stored.generation : null;
 }

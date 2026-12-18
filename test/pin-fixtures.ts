@@ -10,13 +10,12 @@ export const dump = (instance: Instance, query: string): string =>
 export const item = (
   id: number,
   tags: ReadonlyArray<number>,
-  digestTags: ReadonlyArray<string>,
-  { topic = "Reading", topicId = null }: Readonly<{ topic?: string; topicId?: number | null }> = {},
+  topicId: number | null = null,
 ): string => `
   insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
     values (${String(id)}, 'other', 'link', 'https://example.com/${String(id)}', 'https://example.com/${String(id)}', ${String(id)}, ${topicId === null ? "null" : String(topicId)});
-  insert into digests (id, item_id, digest, title, topic, generation, created_at)
-    values (${String(id)}, ${String(id)}, '${JSON.stringify({ title: "T", topic, tags: digestTags, summary: "S", keyPoints: ["K"] })}', 'T', '${topic}', 0, 1);
+  insert into digests (id, item_id, title, summary, key_points, generation, created_at)
+    values (${String(id)}, ${String(id)}, 'T', 'S', '["K"]', 0, 1);
   ${tags.map((tag) => `insert into item_tags (item_id, tag_id) values (${String(id)}, ${String(tag)});`).join("\n")}`;
 
 export const topicPin = (id: number, into: number): string =>
@@ -24,30 +23,17 @@ export const topicPin = (id: number, into: number): string =>
 
 export const seedTopicItems = (
   instance: Instance,
-  {
-    topicId,
-    name,
-    from,
-    items,
-  }: Readonly<{ topicId: number; name: string; from: number; items: number }>,
+  { topicId, from, items }: Readonly<{ topicId: number; from: number; items: number }>,
 ): void => {
   const range = `with recursive n(i) as (select ${String(from)} union all select i + 1 from n where i < ${String(from + items - 1)})`;
-
-  const json = JSON.stringify({
-    title: "T",
-    topic: name,
-    tags: [],
-    summary: "S",
-    keyPoints: ["K"],
-  });
 
   instance.database.script(`
     ${range}
     insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
     select i, 'other', 'link', 'https://example.com/' || i, 'https://example.com/' || i, i, ${String(topicId)} from n;
     ${range}
-    insert into digests (id, item_id, digest, title, topic, generation, created_at)
-    select i, i, '${json}', 'T', '${name}', 0, 1 from n;`);
+    insert into digests (id, item_id, title, summary, key_points, generation, created_at)
+    select i, i, 'T', 'S', '["K"]', 0, 1 from n;`);
 };
 
 export const topicNameOf = (instance: Instance, itemId: number): string | null =>

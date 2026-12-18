@@ -1,4 +1,4 @@
-import { parseStoredDigest } from "../../../core/contract/digest-schema.ts";
+import { parsePendingDigest } from "../../../core/contract/digest-schema.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
@@ -60,7 +60,7 @@ async function stored(
   }
 
   const digest =
-    answer.digest ?? (item.pendingDigest === null ? null : parseStoredDigest(item.pendingDigest));
+    answer.digest ?? (item.pendingDigest === null ? null : parsePendingDigest(item.pendingDigest));
   const picks = digest?.keptComments ?? [];
   const parsed = await readFetchedThread(db, task.itemId, statusId, read.value, picks);
 

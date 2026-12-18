@@ -1,13 +1,8 @@
-import { and, eq, notExists, or, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
-import {
-  digestStillOwed,
-  storedDigestRead,
-  unreadableDigestAmong,
-  unreadableDigestIn,
-} from "../../../core/kernel/digest-stored.ts";
+import { digestStillOwed, unreadablePendingIn } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import {
@@ -21,7 +16,7 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { digests, items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import { LISTED_COLUMNS, itemRead, selectItems } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 
@@ -42,16 +37,8 @@ async function answered(ports: Ports, id: number, shown: ShownLibrary): Promise<
   return item === undefined ? undefined : { kind: "answered", item };
 }
 
-function unreadableDigest(id: number, rows: ReadonlyArray<Readonly<{ digest: string }>>) {
-  const stored = unreadableDigestAmong(rows);
-
-  return stored === null
-    ? sql`0`
-    : sql`exists (select 1 from ${digests} where ${digests.itemId} = ${id} and ${digests.digest} = ${stored})`;
-}
-
-function withoutCorrupt(stored: string | null) {
-  return sql`case when ${items.pendingDigest} is ${unreadableDigestIn(stored)} then null else ${items.pendingDigest} end`;
+function withoutCorrupt(pending: string | null) {
+  return sql`case when ${items.pendingDigest} is ${unreadablePendingIn(pending)} then null else ${items.pendingDigest} end`;
 }
 
 function retryReads(ports: Ports, id: number) {
@@ -66,12 +53,11 @@ function retryReads(ports: Ports, id: number) {
       })
       .from(items)
       .where(eq(items.id, id)),
-    storedDigestRead(ports.db, id),
   ] as const);
 }
 
 async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
-  const [identity, [known], stored] = await retryReads(ports, id);
+  const [identity, [known]] = await retryReads(ports, id);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 
@@ -79,9 +65,7 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
 
   if (known.failed) return answered(ports, id, shown);
 
-  const live =
-    and(eq(items.id, id), NOT_FAILED, or(digestStillOwed(), unreadableDigest(id, stored))) ??
-    sql`0`;
+  const live = and(eq(items.id, id), NOT_FAILED, digestStillOwed()) ?? sql`0`;
 
   const written = await heldBatch(
     ports.db,

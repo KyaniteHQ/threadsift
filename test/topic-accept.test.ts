@@ -23,10 +23,6 @@ const PinSchema = z.object({
   into_topic_id: z.number(),
 });
 
-const DigestSchema = z.object({ topic: z.string(), json: z.string() });
-
-const JsonTopicSchema = z.object({ topic: z.string() });
-
 const byNumber = (first: number, second: number): number => first - second;
 
 const ItemIdsSchema = z.object({ items: z.array(z.object({ id: z.number() })) });
@@ -79,7 +75,6 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
     ];
     loser = topicId(instance, "ML");
     survivor = topicId(instance, "Machine learning");
-    instance.database.exec("update digests set digest = 'not json' where item_id = ?", ids[1]);
     proposeTopics(instance, ["ML", "Games"], "open", "Other.");
     proposeTopics(instance, ["Machine learning", "Games"], "open", "Kept.");
     instance.database.exec(
@@ -109,26 +104,6 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
       ids.slice(0, 3).toSorted(byNumber),
     );
     assert.deepEqual(await itemsWithTopic(instance, "ML"), []);
-  });
-
-  it("writes the survivor's name into digests.topic and the Digest JSON read from digests, and keeps the text of one that is not JSON", () => {
-    const [parsed, unparsed] = instance.database.rows(
-      DigestSchema,
-      "select topic, digest as json from digests where item_id in (?, ?) order by item_id",
-      ids[0],
-      ids[1],
-    );
-
-    assert.ok(parsed !== undefined && unparsed !== undefined);
-    assert.deepEqual(
-      [parsed.topic, JsonTopicSchema.parse(JSON.parse(parsed.json)).topic],
-      ["Machine learning", "Machine learning"],
-    );
-    assert.deepEqual([unparsed.topic, unparsed.json], ["Machine learning", "not json"]);
-    assert.equal(
-      instance.database.count("select count(*) as n from digests where topic = 'ML'"),
-      0,
-    );
   });
 
   it("moves the Log lines that named the merged-away Topic and removes the Topic and its page", () => {
@@ -212,12 +187,6 @@ describe("the Topic Pin an Accept records keeps a merged Topic merged and follow
     assert.equal(
       instance.database.count("select count(*) as n from topics where key = 'alpha'"),
       0,
-    );
-    assert.deepEqual(
-      instance.database
-        .rows(DigestSchema, "select topic, digest as json from digests where item_id = ?", later)
-        .map(({ topic, json }) => [topic, JsonTopicSchema.parse(JSON.parse(json)).topic]),
-      [["Beta", "Beta"]],
     );
   });
 

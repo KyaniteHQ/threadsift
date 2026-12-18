@@ -121,11 +121,7 @@ function pageQuery(db: Database, filters: Readonly<ItemScope>, sort: ItemSort, p
 type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
 
 function withExcerpt(row: PageRow) {
-  return {
-    ...row,
-    tags: row.summary === null ? [] : row.tags,
-    excerpt: coverExcerpt(row.excerpt, row.kind),
-  };
+  return { ...row, excerpt: coverExcerpt(row.excerpt, row.kind) };
 }
 
 function itemPage(rows: ReadonlyArray<PageRow>, sort: ItemSort) {

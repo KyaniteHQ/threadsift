@@ -6,11 +6,7 @@ import {
   TagNamesSchema,
 } from "../../../core/contract/item-wire.ts";
 import type { ListItem } from "../../../core/contract/item-wire.ts";
-import {
-  DIGEST_SOURCE_COLUMNS,
-  isReadableDigest,
-  readStoredDigest,
-} from "../../../core/kernel/digest-stored.ts";
+import { DIGEST_SOURCE_COLUMNS } from "../../../core/kernel/digest-stored.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import {
   digests,
@@ -35,10 +31,7 @@ export const LIST_CARD_COLUMNS = {
   >`(select substr(ltrim(${highlights.exact}, char(9,10,11,12,13,32)), 1, ${COVER_CHARACTERS}) from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.createdAt} desc, ${highlights.id} desc limit 1)`.mapWith(
     firstHighlightLine,
   ),
-  summary: sql<string | null>`${digests.digest}`.mapWith((stored: string) => {
-    const read = readStoredDigest(stored);
-    return isReadableDigest(read) ? read.digest.summary : null;
-  }),
+  summary: sql<string | null>`${digests.summary}`,
   tags: sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${digests.itemId})`.mapWith(
     (value: string) => TagNamesSchema.parse(JSON.parse(value)),
   ),

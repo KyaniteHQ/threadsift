@@ -20,14 +20,14 @@ export async function preparedOverview(
 ): Promise<OverviewPrepared> {
   const read = await readOverview(db, topicId);
 
-  if (read === null) return settled(idleOutcome(db, topicId, { unreadable: 0 }));
+  if (read === null) return settled(idleOutcome(db, topicId));
 
   const prompt = overviewPrompt(read);
 
   if (prompt.included.length === 0 && read.removed.length === 0) {
     if (read.added.length > 0) throw new Error("no added Digest fits the overview input");
 
-    return settled(idleOutcome(db, topicId, read));
+    return settled(idleOutcome(db, topicId));
   }
 
   if (prompt.included.length === 0) {

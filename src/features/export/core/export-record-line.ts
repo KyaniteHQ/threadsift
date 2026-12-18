@@ -10,7 +10,7 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { capturesItem, isStoredPage } from "../../../core/kernel/captured-page.ts";
-import { unreadableDigestIn } from "../../../core/kernel/digest-stored.ts";
+import { readPendingDigest } from "../../../core/kernel/digest-stored.ts";
 
 type Cells = Readonly<Record<string, string | number | null>>;
 
@@ -20,7 +20,7 @@ const OpenWorkCell = z.string().transform(openOperationsCell);
 
 const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
 
-const PendingDigestCell = z.string().refine((stored) => unreadableDigestIn(stored) === null);
+const PendingDigestCell = z.string().refine((pending) => readPendingDigest(pending) !== null);
 
 export class ExportRecordRefused extends Error {
   readonly itemId: number | null;

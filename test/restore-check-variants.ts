@@ -189,6 +189,16 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
       ),
   ],
   [
+    "format",
+    "a Digest whose Summary has three lines",
+    (entries) =>
+      zipOf(
+        changedFirstLine(entries, "digests", (row) =>
+          JSON.stringify({ ...RowSchema.parse(JSON.parse(row)), summary: "One.\nTwo.\nThree." }),
+        ),
+      ),
+  ],
+  [
     "other-release",
     "a manifest from another migration",
     (entries) =>

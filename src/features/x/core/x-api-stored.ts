@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { readStoredDigest } from "../../../core/kernel/digest-stored.ts";
+import { readPendingDigest } from "../../../core/kernel/digest-stored.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
@@ -33,9 +33,9 @@ async function pendingDigestOf(db: Database, itemId: number): Promise<string | n
 }
 
 function pickedComments(pending: string | null): ReadonlyArray<string> {
-  const read = pending === null ? null : readStoredDigest(pending);
+  const read = pending === null ? null : readPendingDigest(pending);
 
-  return read?.kind === "readable" ? (read.digest.keptComments ?? []) : [];
+  return read?.keptComments ?? [];
 }
 
 export async function storedOf(

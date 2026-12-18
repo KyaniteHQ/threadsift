@@ -253,4 +253,19 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     await instance.tick();
     assert.deepEqual(await itemFiles(), []);
   });
+
+  it("shows no Topic in the Reader or the list for an Item whose Topic link is empty", async () => {
+    const { item: saved } = await paste("https://example.com/guides/unlinked", {
+      page: PAGE,
+      digest: DIGEST,
+    });
+
+    await instance.settledItem(saved.id);
+    instance.database.exec("update items set topic_id = null where id = ?", saved.id);
+
+    const { items } = await instance.read("GET", "/api/items", ItemReadResponseSchema);
+
+    assert.equal((await instance.detail(saved.id)).digestTopic, null);
+    assert.equal(items.find(({ id }) => id === saved.id)?.digestTopic, null);
+  });
 });

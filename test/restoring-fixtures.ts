@@ -149,7 +149,7 @@ export function stagedMerge(instance: Instance): void {
   instance.database.exec(
     "insert into tags (id, key, name) values (91, 'big', 'big'), (92, 'bigger', 'bigger')",
   );
-  seedVolume(instance, { tags: ["big"], items: 150, from: 1 });
+  seedVolume(instance, { items: 150, from: 1 });
   linkVolume(instance, { tag: "big", items: 150, from: 1 });
   seedProposal(
     instance,
@@ -167,9 +167,6 @@ export function stagedMerge(instance: Instance): void {
   );
   instance.database.exec(
     "update item_tags set tag_id = 92 where item_id <= 100100 and tag_id = 91",
-  );
-  instance.database.exec(
-    "update digests set digest = json_set(digest, '$.tags', json_array('bigger')) where item_id <= 100100",
   );
 }
 
