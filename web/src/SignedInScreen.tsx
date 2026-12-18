@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 
+import { useEarlyDetail } from "./item-detail-early.ts";
 import {
   BotSetupPage,
   HighlightsPage,
@@ -45,6 +46,7 @@ function placeOf(screen: SignedInState): Place | null {
 
 function Library(props: Omit<LibraryContentProps, "library">) {
   const library = useLibrary(props.look.settings.sort);
+  useEarlyDetail(props.route.openId);
   return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
 }
 

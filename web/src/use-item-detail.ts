@@ -5,6 +5,7 @@ import type { HighlightsView } from "../../src/core/contract/highlight-contract.
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
+import { takeEarlyDetail } from "./item-detail-early.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
@@ -165,6 +166,16 @@ function useRelatedPick(
   });
 }
 
+async function earlyDetail(
+  request: Readonly<{ id: number; refresh: string }>,
+): Promise<ItemDetail | null> {
+  const answer = await takeEarlyDetail(request.id);
+
+  if (answer === null || answer === "gone") return null;
+
+  return refreshKey(answer) === request.refresh ? answer : null;
+}
+
 type ListControls = Pick<ReaderControls, "forget" | "reloadList" | "reloadSearch" | "listed">;
 
 function useDetailRead(
@@ -187,7 +198,9 @@ function useDetailRead(
     const edited = edits.current;
 
     const read = async (): Promise<void> => {
-      const found = await fetchItemDetail(request.id, controller.signal).catch(() => null);
+      const found =
+        (await earlyDetail(request)) ??
+        (await fetchItemDetail(request.id, controller.signal).catch(() => null));
 
       if (controller.signal.aborted) return;
 

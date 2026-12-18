@@ -13,12 +13,12 @@ import {
   readyDetailLabel,
 } from "./export-text.ts";
 import type { SectionSpec } from "./LoadedSection.tsx";
+import { useRestoreFlow } from "./restore-context.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
 import { BACKUP_ID } from "./routing.ts";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useBackup } from "./use-backup.ts";
-import { useRestore } from "./use-restore.ts";
 
 const STATUS_TEXT = {
   none: null,
@@ -120,7 +120,7 @@ function BackupForm({
   view,
   changed,
 }: Readonly<{ view: ExportStatus; changed: (view: ExportStatus) => void }>) {
-  const restore = useRestore();
+  const restore = useRestoreFlow();
   const { busy, result, start, stop, remove } = useBackup(view, changed, restore.refresh);
   const [pressed, setPressed] = useState<number | null>(null);
   const downloading = view.state === "ready" && view.id === pressed;
