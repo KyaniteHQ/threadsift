@@ -2,8 +2,9 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
+import { holdsCapturedPage } from "../../../core/kernel/captured-page.ts";
 import type { Invalid, NotWaiting } from "../../../core/kernel/paste-outcome.ts";
-import { items, jobs } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import {
   awaitsThread,
@@ -28,7 +29,7 @@ export function withoutContent(normalizedUrl: string) {
 
   return sql`not exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl} and (${items.postText} is not null or ${items.postTextKey} is not null))
     and ${hasNoThread(normalizedUrl)}
-    and not exists (select 1 from ${jobs} where ${jobs.itemId} = ${id} and ${jobs.page} is not null)`;
+    and not ${holdsCapturedPage(id)}`;
 }
 
 export type Refusal = NeedsDelete | NotWaiting | Invalid<"content">;

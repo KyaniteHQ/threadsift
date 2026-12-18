@@ -13,7 +13,13 @@ import {
 } from "../contract/file-keys.ts";
 import type { StoreRoot } from "../contract/file-keys.ts";
 import { ITEM_JOB_KINDS } from "../contract/job-contract.ts";
-import type { JobKind, JobState, UnownedJobKind, WaitReason } from "../contract/job-contract.ts";
+import type {
+  JobKind,
+  JobState,
+  SingleCall,
+  UnownedJobKind,
+  WaitReason,
+} from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { logFailure } from "./failure-log.ts";
 import { guardedWrites, unlessRefused } from "./guards.ts";
@@ -113,16 +119,14 @@ export function openingJob(
     address,
     normalizedUrl,
     now,
-    page,
   }: Readonly<{
     kind: Exclude<JobKind, OverviewKind>;
     address: string | Readonly<SQLWrapper>;
     normalizedUrl: string;
     now: number;
-    page?: string | null | Readonly<SQLWrapper> | undefined;
   }>,
 ) {
-  return opening(db, { kind, address, now, page, where: eq(items.normalizedUrl, normalizedUrl) });
+  return opening(db, { kind, address, now, where: eq(items.normalizedUrl, normalizedUrl) });
 }
 
 type OverviewKind = Extract<JobKind, "topic_overview">;
@@ -131,7 +135,7 @@ interface QueuedCommon {
   readonly address: string | Readonly<SQLWrapper>;
   readonly attempts?: number | undefined;
   readonly waitReason?: WaitReason | null | undefined;
-  readonly page?: string | null | Readonly<SQLWrapper> | undefined;
+  readonly singleCall?: SingleCall | undefined;
 }
 
 type QueuedFields = QueuedCommon &
@@ -148,7 +152,7 @@ function queuedRow<ItemId extends typeof items.id | SQL.Aliased<null>>(
     nextAttemptAt,
     attempts = 0,
     waitReason = null,
-    page = null,
+    singleCall,
     topicId,
   }: Readonly<QueuedFields & { nextAttemptAt: number }>,
 ) {
@@ -165,7 +169,7 @@ function queuedRow<ItemId extends typeof items.id | SQL.Aliased<null>>(
     nextAttemptAt: sql<number>`${nextAttemptAt}`.as("next_attempt_at"),
     claimExpires: sql<null>`null`.as("claim_expires"),
     waitReason: sql<WaitReason | null>`${waitReason}`.as("wait_reason"),
-    page: sql<string | null>`${page}`.as("page"),
+    singleCall: sql<SingleCall | null>`${singleCall ?? null}`.as("single_call"),
     topicId: sql<number | null>`${topicId ?? null}`.as("topic_id"),
   };
 }

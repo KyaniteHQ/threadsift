@@ -1,4 +1,5 @@
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { capturedPage } from "../../../core/kernel/captured-page.ts";
 import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { xIntakeKind } from "../../x/core/x-intake.ts";
@@ -9,7 +10,7 @@ import { readJob } from "./fetch-read.ts";
 import { outcomeOfFetched } from "./fetch-settle.ts";
 
 async function attemptFetch(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<JobOutcome> {
-  const read = await readJob(ports, job);
+  const read = await readJob(ports, job, await capturedPage(ports.db, job.itemId));
 
   if (read.kind === "bot") return xIntakeKind.attempt(ports, job);
 

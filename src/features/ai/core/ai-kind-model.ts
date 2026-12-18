@@ -3,11 +3,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { lostClaim, refusalOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import {
-  restoredSingleCall,
-  singleCallOf,
-  spentSingleCall,
-} from "../../../core/kernel/job-single-call.ts";
+import { restoredSingleCall, spentSingleCall } from "../../../core/kernel/job-single-call.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
 import type { AiKindDeclaration } from "./ai-kind-types.ts";
 import { runAiTask } from "./ai-tasks.ts";
@@ -35,7 +31,7 @@ async function refusedOutcome<Context, Result, Basis>(
     result,
     current: declaration.current(context),
     label: declaration.label,
-    final: singleCallOf(job) !== "ordinary" && !noRequestSent(result),
+    final: job.singleCall !== null && !noRequestSent(result),
     writes: refusal?.writes ?? [],
   });
 
@@ -52,11 +48,11 @@ async function preparedForCall<Context, Result, Basis>(
   job: Readonly<ClaimedJob>,
 ) {
   const prepared = await declaration.prepare(ports, job);
-  const single = singleCallOf(job);
+  const { singleCall } = job;
 
-  if (prepared.kind === "settled" || single === "ordinary") return prepared;
+  if (prepared.kind === "settled" || singleCall === null) return prepared;
 
-  if (single === "spent") return { kind: "settled", outcome: { writes: [] } } as const;
+  if (singleCall === "spent") return { kind: "settled", outcome: { writes: [] } } as const;
 
   return (await spentSingleCall(ports.db, job))
     ? prepared
@@ -90,7 +86,7 @@ async function attemptedTask<Context, Result, Basis>(
     { job, revision: ai.revision },
   );
 
-  if (noRequestSent(result) && singleCallOf(job) === "unspent") {
+  if (noRequestSent(result) && job.singleCall === "unspent") {
     await restoredSingleCall(ports.db, job);
   }
 

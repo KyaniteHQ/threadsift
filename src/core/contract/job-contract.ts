@@ -27,9 +27,7 @@ export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 
 export const RETRY_AFTER_MAX_MS = DAY_MS;
 
-export const SINGLE_MODEL_CALL = "single-model-call";
-
-export const SINGLE_MODEL_CALL_USED = "single-model-call-used";
+export const SINGLE_CALLS = ["unspent", "spent"] as const;
 
 export const JOB_STATES = ["queued", "running", "done"] as const;
 
@@ -60,6 +58,8 @@ export type OwnedJobKind = (typeof OWNED_JOB_KINDS)[number];
 export type UnownedJobKind = (typeof UNOWNED_JOB_KINDS)[number];
 
 export type WaitReason = (typeof WAIT_REASONS)[number];
+
+export type SingleCall = (typeof SINGLE_CALLS)[number];
 
 export function isUnownedJobKind(kind: JobKind): kind is UnownedJobKind {
   return UNOWNED_JOB_KINDS.some((unowned) => unowned === kind);

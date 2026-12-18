@@ -1,10 +1,11 @@
-import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { UnownedJobKind } from "../contract/job-contract.ts";
 import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
+import { pageDiscarded } from "./captured-page.ts";
 import type { Database } from "./database.ts";
 import type { JobCurrency } from "./job-outcome.ts";
 import { unownedAddress } from "./job-rows.ts";
@@ -19,7 +20,6 @@ const CLOSED_JOB = {
   attemptGeneration: null,
   attemptPending: null,
   staleRequeues: 0,
-  page: null,
 } as const;
 
 export function closeJob(
@@ -37,12 +37,7 @@ export function closeJob(
 }
 
 function closeJobs(db: Database, which: Readonly<SQLWrapper> | undefined) {
-  const holdsPage = and(eq(jobs.kind, "fetch"), isNotNull(jobs.page));
-
-  return db
-    .update(jobs)
-    .set(CLOSED_JOB)
-    .where(and(which, or(jobOpen(), holdsPage)));
+  return db.update(jobs).set(CLOSED_JOB).where(and(which, jobOpen()));
 }
 
 export function closeMatchingJobs(db: Database, which: Readonly<SQLWrapper>) {
@@ -69,6 +64,7 @@ export function closeItemJobs(
       sql`${inArray(aiTasks.jobId, itemJobs)} and ${aiTasks.id} is not ${answering ?? null}`,
     ),
     closeJobs(db, ofItem),
+    pageDiscarded(db, itemId),
     db.delete(xVerifications).where(eq(xVerifications.itemId, sql`${itemId}`)),
   ] as const;
 }

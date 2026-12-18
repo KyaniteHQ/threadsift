@@ -8,7 +8,7 @@ import {
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
-import { parkFetches } from "../../../core/kernel/captured-page.ts";
+import { pagesRestored } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
 import { items, topics } from "../../../core/kernel/schema.ts";
@@ -119,7 +119,7 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: Rea
 
 const ItemId = z.number().int();
 
-export async function parkPages(
+export async function restoredPages(
   db: Database,
   { name }: Readonly<TableSpec>,
   records: ReadonlyArray<Row>,
@@ -160,7 +160,7 @@ export async function parkPages(
   const { from, get } = sourceOf(winners);
 
   return [
-    parkFetches(db, {
+    pagesRestored(db, {
       from,
       id: get("id"),
       key: get("normalized_url"),
