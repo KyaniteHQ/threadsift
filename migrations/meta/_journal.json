@@ -78,6 +78,13 @@
       "when": 1797618874517,
       "tag": "0010_digest_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797621238222,
+      "tag": "0011_digest_columns",
+      "breakpoints": true
     }
   ]
 }

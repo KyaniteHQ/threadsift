@@ -6,7 +6,7 @@ import { z } from "zod";
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
-import { accept, mergeLines, propose, tagId, tagNames, tagsOfDigest } from "./accept-fixtures.ts";
+import { accept, mergeLines, propose, tagId, tagNames, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { removeProposals } from "./proposal-seed.ts";
@@ -85,7 +85,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     removeProposals(instance);
   });
 
-  it("moves every link, rewrites the stored Digests, drops the Tag, keeps a Pin and writes one merge line", async () => {
+  it("moves every link, drops the Tag, keeps a Pin and writes one merge line", async () => {
     const id = propose(instance, ["ml", "machine learning"]);
     const earlier = instance.database.catalogVersion();
 
@@ -93,8 +93,8 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
 
     assert.deepEqual([answer.status, JSON.parse(answer.body)], [200, { state: "done" }]);
     assert.deepEqual(tagNames(instance), ["machine learning", "ai"]);
-    assert.equal(tagsOfDigest(instance, one), JSON.stringify(["machine learning"]));
-    assert.equal(tagsOfDigest(instance, two), JSON.stringify(["machine learning", "ai"]));
+    assert.equal(tagsOfItem(instance, one), JSON.stringify(["machine learning"]));
+    assert.equal(tagsOfItem(instance, two), JSON.stringify(["machine learning", "ai"]));
     assert.equal(
       instance.database.count(
         "select count(*) as n from item_tags where tag_id = ?",
@@ -125,7 +125,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     const later = await paste(instance, "later", { title: "Later", tags: ["ML", "ai"] });
 
     assert.deepEqual(tagNames(instance), ["machine learning", "ai"]);
-    assert.equal(tagsOfDigest(instance, later), JSON.stringify(["machine learning", "ai"]));
+    assert.equal(tagsOfItem(instance, later), JSON.stringify(["machine learning", "ai"]));
     assert.equal(
       instance.database.count(
         "select count(*) as n from item_tags where item_id = ? and tag_id = ?",
@@ -182,6 +182,6 @@ describe("two Accepts in a row chain without a dangling Pin", () => {
 
     const later = await paste(instance, "later", { title: "Later", tags: ["ML"] });
 
-    assert.equal(tagsOfDigest(instance, later), JSON.stringify(["ai"]));
+    assert.equal(tagsOfItem(instance, later), JSON.stringify(["ai"]));
   });
 });

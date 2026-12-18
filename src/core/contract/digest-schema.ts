@@ -6,13 +6,19 @@ import { WholeCount } from "./whole-count.ts";
 
 const KEPT_COMMENTS_MAX = 2000;
 
-const StoredDigestSchema = z.object({
+export const KeyPointsSchema = z
+  .array(z.string().trim().min(1).max(1200))
+  .min(1)
+  .max(12)
+  .readonly();
+
+const PendingDigestSchema = z.object({
   ...STORED_TEXT,
-  keyPoints: z.array(z.string().trim().min(1).max(1200)).min(1).max(12).readonly(),
+  keyPoints: KeyPointsSchema,
   keptComments: z.array(CommentId).max(KEPT_COMMENTS_MAX).readonly().optional(),
 });
 
-export const DigestSchema = StoredDigestSchema.extend({
+export const DigestSchema = PendingDigestSchema.extend({
   ...READABLE_TEXT,
   keptComments: z.array(SentCommentId).max(KEPT_COMMENTS_MAX).readonly().optional(),
 });
@@ -33,17 +39,15 @@ export const DigestIdSchema: z.ZodType<DigestId, number> = z.number().refine(isD
 
 export type ModelDigest = z.infer<typeof ModelDigestSchema>;
 
-const PublishedDigestSchema = StoredDigestSchema.extend({ commentsRead: WholeCount.optional() });
-
-export function parseStoredDigest(stored: string) {
-  return PublishedDigestSchema.parse(JSON.parse(stored));
+export function parsePendingDigest(pending: string) {
+  return PendingDigestSchema.parse(JSON.parse(pending));
 }
 
-export const ReaderDigestSchema = PublishedDigestSchema.pick({
-  commentsRead: true,
-  summary: true,
-  keyPoints: true,
-  tags: true,
+export const ReaderDigestSchema = z.object({
+  commentsRead: WholeCount.optional(),
+  summary: STORED_TEXT.summary,
+  keyPoints: KeyPointsSchema,
+  tags: STORED_TEXT.tags,
 });
 
 export type ReaderDigest = z.infer<typeof ReaderDigestSchema>;

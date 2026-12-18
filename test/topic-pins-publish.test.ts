@@ -11,15 +11,6 @@ import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const TARGET = "Machine Learning";
 
-const StoredSchema = z.object({ topic: z.string(), json_topic: z.string().nullable() });
-
-const stored = (instance: Instance, itemId: number) =>
-  instance.database.rows(
-    StoredSchema,
-    "select topic, json_extract(digest, '$.topic') as json_topic from digests where item_id = ?",
-    itemId,
-  )[0];
-
 const linkedTopic = (instance: Instance, itemId: number): string | undefined =>
   instance.database.rows(
     z.object({ name: z.string() }),
@@ -50,11 +41,10 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
 
   after(() => instance.close());
 
-  it("links a caller-sent Digest that names the merged-away Topic in another spelling to the target, stores the target's name and logs it", async () => {
+  it("links a caller-sent Digest that names the merged-away Topic in another spelling to the target and logs it", async () => {
     const id = await paste(instance, "caller", { title: "Caller", topic: "ML", tags: ["ai"] });
 
     assert.equal(linkedTopic(instance, id), TARGET);
-    assert.deepEqual(stored(instance, id), { topic: TARGET, json_topic: TARGET });
     assert.equal(instance.database.count("select count(*) as n from topics where key = 'ml'"), 0);
     assert.equal(instance.database.count("select count(*) as n from topics"), 1);
     assert.ok((await lines(instance)).includes(`ingest | Caller | topic: ${TARGET} | tags: ai`));
@@ -88,13 +78,12 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
     );
     await nextSweep(instance);
     await until(
-      `Item ${String(id)} is stored`,
-      () => stored(instance, id),
-      (row) => row !== undefined,
+      `Item ${String(id)} has a Digest`,
+      () => instance.database.rowCount("digests", "item_id = ?", id),
+      (rows) => rows === 1,
     );
 
     assert.equal(linkedTopic(instance, id), TARGET);
-    assert.deepEqual(stored(instance, id), { topic: TARGET, json_topic: TARGET });
     assert.equal(instance.database.count("select count(*) as n from topics where key = 'ml'"), 0);
   });
 });

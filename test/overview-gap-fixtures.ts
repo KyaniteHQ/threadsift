@@ -69,7 +69,7 @@ export function addTopics(
 ): void {
   topics.forEach(({ id, name, items, from }) => {
     instance.database.exec("insert into topics (id, name, key) values (?, ?, ?)", id, name, name);
-    seedTopicItems(instance, { topicId: id, name, from, items });
+    seedTopicItems(instance, { topicId: id, from, items });
   });
 }
 

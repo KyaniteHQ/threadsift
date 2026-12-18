@@ -27,7 +27,7 @@ const ITEMS = 25_002;
 async function partialAccept(instance: Instance) {
   await pasteTopics(instance, { Survivor: ["survivor"], Loser: ["loser"] });
   const loser = topicId(instance, "Loser");
-  seedTopicItems(instance, { topicId: loser, name: "Loser", from: 1000, items: ITEMS - 1 });
+  seedTopicItems(instance, { topicId: loser, from: 1000, items: ITEMS - 1 });
   const proposal = proposeTopics(instance, ["Loser", "Survivor"]);
   assert.deepEqual(await answerOf(instance, proposal), [202, { state: "accepting" }]);
 
@@ -186,7 +186,7 @@ describe("Accept of a Topic row whose claimed merge the merges stage runs first"
     withInstance(async (instance) => {
       await pasteTopics(instance, { A: ["a"], B: ["b"], C: ["c"] });
       const a = topicId(instance, "A");
-      seedTopicItems(instance, { topicId: a, name: "A", from: 1000, items: 2 });
+      seedTopicItems(instance, { topicId: a, from: 1000, items: 2 });
       const first = proposeTopics(instance, ["A", "B"]);
       const second = proposeTopics(instance, ["B", "C"]);
       let secondAnswer: readonly [number, unknown] | null = null;

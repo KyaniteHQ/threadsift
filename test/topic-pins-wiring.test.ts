@@ -43,9 +43,8 @@ describe("each publication path refuses its batch when a Topic Pin appeared afte
     instance = await Instance.start();
     sqlite(`
       insert into topics (id, key, name) values (1, 'machine learning', 'Machine Learning');
-      ${item(1, [], [], { topic: "Reading" })}
-      ${item(2, [], [], { topic: "Reading" })}
-      update items set topic_id = null where id in (1, 2);`);
+      ${item(1, [])}
+      ${item(2, [])}`);
     database = openMigrated(instance.databaseFile);
   });
 

@@ -32,22 +32,20 @@ export function seedTopics(instance: Instance, names: Readonly<Record<number, st
 export function seedDigested(instance: Instance, seeds: ReadonlyArray<Readonly<Seeded>>): void {
   instance.database.script(
     seeds
-      .map(({ id, topic, token = id, savedAt = id, title = `Title ${String(id)}`, summary }) => {
-        const stored = JSON.stringify({
-          title,
-          topic: "T",
-          tags: [],
-          summary: summary ?? `Summary ${String(id)}.`,
-          keyPoints: ["K"],
-          keptComments: [],
-        });
-
-        return `
+      .map(
+        ({
+          id,
+          topic,
+          token = id,
+          savedAt = id,
+          title = `Title ${String(id)}`,
+          summary = `Summary ${String(id)}.`,
+        }) => `
           insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
             values (${String(id)}, 'other', 'link', 'https://example.com/${String(id)}', 'https://example.com/${String(id)}', ${String(savedAt)}, ${topic === null ? "null" : String(topic)});
-          insert into digests (id, item_id, digest, title, topic, generation, created_at)
-            values (${String(token)}, ${String(id)}, '${quoted(stored)}', '${quoted(title)}', 'T', 0, ${String(savedAt)});`;
-      })
+          insert into digests (id, item_id, title, summary, key_points, generation, created_at)
+            values (${String(token)}, ${String(id)}, '${quoted(title)}', '${quoted(summary)}', '["K"]', 0, ${String(savedAt)});`,
+      )
       .join("\n"),
   );
 }

@@ -10,7 +10,7 @@ import { openMigrated } from "./instance-database.ts";
 import { Instance } from "./instance.ts";
 import { dump, item } from "./pin-fixtures.ts";
 
-describe("a Tag rewrite that read a Digest before a Topic rewrite changed it", () => {
+describe("a Tag rewrite that read its Items before a Topic rewrite moved one of them", () => {
   let instance: Instance;
 
   before(async () => {
@@ -18,12 +18,12 @@ describe("a Tag rewrite that read a Digest before a Topic rewrite changed it", (
     instance.database.script(`
       insert into tags (id, key, name) values (1, 'machine learning', 'machine learning'), (2, 'ml', 'ml');
       insert into topics (id, key, name) values (1, 'reading', 'Reading'), (2, 'old', 'Old');
-      ${item(1, [2], ["ml"], { topic: "Old", topicId: 2 })}`);
+      ${item(1, [2], 2)}`);
   });
 
   after(() => instance.close());
 
-  it("keeps the Topic name the Topic rewrite wrote and still renames the Tag", async () => {
+  it("keeps the Topic the Topic rewrite linked and still moves the Tag", async () => {
     const database = openMigrated(instance.databaseFile);
 
     try {
@@ -44,11 +44,9 @@ describe("a Tag rewrite that read a Digest before a Topic rewrite changed it", (
     assert.equal(
       dump(
         instance,
-        "select topic, json_extract(digest, '$.topic') as json_topic, json_extract(digest, '$.tags') as tags from digests where item_id = 1",
+        "select items.topic_id, item_tags.tag_id from items join item_tags on item_tags.item_id = items.id where items.id = 1",
       ),
-      JSON.stringify([
-        { topic: "Reading", json_topic: "Reading", tags: JSON.stringify(["machine learning"]) },
-      ]),
+      JSON.stringify([{ topic_id: 1, tag_id: 1 }]),
     );
   });
 });
@@ -60,21 +58,19 @@ describe("a Topic rewrite that read its Items before a publication linked one of
     instance = await Instance.start();
     instance.database.script(`
       insert into topics (id, key, name) values (1, 'reading', 'Reading'), (2, 'old', 'Old'), (3, 'third', 'Third');
-      ${item(1, [], [], { topic: "Old", topicId: 2 })}
-      ${item(2, [], [], { topic: "Old", topicId: 2 })}`);
+      ${item(1, [], 2)}
+      ${item(2, [], 2)}`);
   });
 
   after(() => instance.close());
 
-  it("leaves the Digest and the link of that Item on the other Topic and moves the rest", async () => {
+  it("leaves the link of that Item on the other Topic and moves the rest", async () => {
     const database = openMigrated(instance.databaseFile);
 
     try {
       const moves = await topicLinked(database.db, 2);
 
-      instance.database.script(`
-        update items set topic_id = 3 where id = 2;
-        update digests set topic = 'Third', digest = json_set(digest, '$.topic', 'Third') where item_id = 2;`);
+      instance.database.exec("update items set topic_id = 3 where id = 2");
 
       await guardedBatch(database.db, sql`1`, topicMoves(database.db, 2, 1, moves));
     } finally {
@@ -82,13 +78,10 @@ describe("a Topic rewrite that read its Items before a publication linked one of
     }
 
     assert.equal(
-      dump(
-        instance,
-        "select digests.item_id as id, digests.topic, json_extract(digest, '$.topic') as json_topic, items.topic_id from digests join items on items.id = digests.item_id order by digests.item_id",
-      ),
+      dump(instance, "select id, topic_id from items order by id"),
       JSON.stringify([
-        { id: 1, topic: "Reading", json_topic: "Reading", topic_id: 1 },
-        { id: 2, topic: "Third", json_topic: "Third", topic_id: 3 },
+        { id: 1, topic_id: 1 },
+        { id: 2, topic_id: 3 },
       ]),
     );
   });

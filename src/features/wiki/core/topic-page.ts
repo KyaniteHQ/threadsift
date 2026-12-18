@@ -10,7 +10,6 @@ import type {
   TopicPage,
 } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { listedSummary } from "../../../core/kernel/digest-stored.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/kernel/schema.ts";
 import { readDisagreements } from "./known-disagreements.ts";
@@ -29,7 +28,7 @@ function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition
       source: items.source,
       savedAt: items.savedAt,
       title: digests.title,
-      summary: listedSummary(digests.digest),
+      summary: digests.summary,
       digest: digests.id,
     })
     .from(items)

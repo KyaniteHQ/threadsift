@@ -5,14 +5,10 @@ import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { ADDED_READ_LIMIT, citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import type { BuiltFrom } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { readStoredDigest } from "../../../core/kernel/digest-stored.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
 import { digests, items, topicPages, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { notBuiltFrom, removedItemIds } from "./topic-coverage.ts";
 import { overviewWithout } from "./topic-overview-prune.ts";
-
-const ALL_ROWS = Number.MAX_SAFE_INTEGER;
 
 const REMOVED_LIMIT = 200;
 
@@ -34,7 +30,6 @@ export interface OverviewRead {
     readonly builtFrom: BuiltFrom;
   } | null;
   readonly added: ReadonlyArray<AddedItem>;
-  readonly unreadable: number;
   readonly removed: ReadonlyArray<number>;
   readonly removedTotal: number;
 }
@@ -58,68 +53,22 @@ export interface OverviewSent {
   readonly included: ReadonlyArray<Readonly<Pick<AddedItem, "id" | "digest">>>;
 }
 
-interface AddedRow {
-  readonly id: number;
-  readonly digest: DigestId;
-  readonly stored: string;
-}
-
-function addedItem(row: Readonly<AddedRow>) {
-  const read = readStoredDigest(row.stored);
-
-  if (read.kind === "unreadable") {
-    logFailure("topic-digest-unreadable", { itemId: row.id }, read.cause);
-
-    return [];
-  }
-
-  const { title, summary, keyPoints } = read.digest;
-
-  return [
-    {
-      id: row.id,
-      digest: row.digest,
-      title,
-      summary,
-      keyPoints: keyPoints.slice(0, KEY_POINTS_SENT),
-    },
-  ];
-}
-
 function addedRows(db: Database, topicId: number) {
   return db
-    .select({ id: items.id, digest: digests.id, stored: digests.digest })
+    .select({
+      id: items.id,
+      digest: digests.id,
+      title: digests.title,
+      summary: digests.summary,
+      keyPoints: digests.keyPoints,
+    })
     .from(items)
     .innerJoin(digests, eq(digests.itemId, items.id))
     .where(
       and(eq(items.topicId, topicId), notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.id}`)),
     )
-    .orderBy(desc(digests.createdAt), desc(items.id));
-}
-
-interface AddedRead {
-  readonly readable: ReadonlyArray<AddedItem>;
-  readonly unreadable: number;
-}
-
-async function addedFrom(
-  db: Database,
-  topicId: number,
-  first: ReadonlyArray<AddedRow>,
-): Promise<AddedRead> {
-  const readable = first.flatMap((row) => addedItem(row));
-
-  if (readable.length > 0 || first.length < ADDED_READ_LIMIT) {
-    return { readable, unreadable: first.length - readable.length };
-  }
-
-  const rest = await addedRows(db, topicId).limit(ALL_ROWS).offset(first.length);
-  const later = rest.flatMap((row) => addedItem(row));
-
-  return {
-    readable: later.slice(0, ADDED_READ_LIMIT),
-    unreadable: first.length + rest.length - later.length,
-  };
+    .orderBy(desc(digests.createdAt), desc(items.id))
+    .limit(ADDED_READ_LIMIT);
 }
 
 async function withCitedRemoved(
@@ -150,7 +99,7 @@ export async function readOverview(db: Database, topicId: number): Promise<Overv
       })
       .from(topicPages)
       .where(eq(topicPages.topicId, topicId)),
-    addedRows(db, topicId).limit(ADDED_READ_LIMIT),
+    addedRows(db, topicId),
     db
       .select({ id: sql<number>`gone.id` })
       .from(sql`(${removedItemIds(topicId)}) as gone`)
@@ -160,8 +109,6 @@ export async function readOverview(db: Database, topicId: number): Promise<Overv
 
   if (topic === undefined) return null;
 
-  const { readable, unreadable } = await addedFrom(db, topicId, added);
-
   const removed = await withCitedRemoved(db, topicId, {
     read: gone.map(({ id }) => id),
     overview: page?.overview ?? null,
@@ -170,8 +117,13 @@ export async function readOverview(db: Database, topicId: number): Promise<Overv
   return {
     name: topic.name,
     page: page ?? null,
-    added: readable,
-    unreadable,
+    added: added.map(({ id, digest, title, summary, keyPoints }) => ({
+      id,
+      digest,
+      title,
+      summary,
+      keyPoints: keyPoints.slice(0, KEY_POINTS_SENT),
+    })),
     removed,
     removedTotal: counted?.total ?? 0,
   };

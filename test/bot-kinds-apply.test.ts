@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { ModelDigestSchema, parseStoredDigest } from "../src/core/contract/digest-schema.ts";
+import { ModelDigestSchema } from "../src/core/contract/digest-schema.ts";
 import { DIGEST_ANSWER, KIND_CASES, caseOf } from "./bot-kinds-cases.ts";
 import { answeredAs, botInstance, openJobOf } from "./bot-kinds-fixtures.ts";
 import { jobRow, libraryDump, taskRow, topicPage } from "./bot-task-rows.ts";
@@ -153,7 +153,7 @@ describe("a Digest that keeps a comment id the bot was not sent", () => {
 
       const result = taskRow(instance, sent.id).result;
       assert.ok(result !== null);
-      assert.deepEqual(parseStoredDigest(result).keptComments, ["c1"]);
+      assert.deepEqual(ModelDigestSchema.parse(JSON.parse(result)).keptComments, ["c1"]);
       assert.deepEqual(
         ModelDigestSchema.parse({ ...DIGEST_ANSWER, keptComments: ["\u212A1", "C2"] }).keptComments,
         ["\u212A1", "c2"],

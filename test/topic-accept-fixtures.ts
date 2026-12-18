@@ -103,7 +103,7 @@ export const withLibrary = (run: (library: Library) => Promise<void>): Promise<v
 
     const loser = topicId(instance, "Loser");
 
-    seedTopicItems(instance, { topicId: loser, name: "Loser", from: 1000, items: 2 });
+    seedTopicItems(instance, { topicId: loser, from: 1000, items: 2 });
     await run({
       instance,
       loser,
