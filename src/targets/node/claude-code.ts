@@ -90,7 +90,7 @@ function taskArguments(
     "none",
     "--no-session-persistence",
     ...(effort === undefined ? [] : ["--effort", effort]),
-    ...(model === "" ? [] : [`--model=${model}`]),
+    ...(model === null ? [] : [`--model=${model}`]),
   ];
 }
 
@@ -119,7 +119,7 @@ class ClaudeCode extends SlottedCli {
     this.unset = { id: recommendation?.model, efforts };
   }
 
-  protected modelChoice(slug: string) {
+  protected modelChoice(slug: string | null) {
     return { slug, levels: EFFORTS } as const;
   }
 

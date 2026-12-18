@@ -85,6 +85,13 @@
       "when": 1797621238222,
       "tag": "0011_digest_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797623537158,
+      "tag": "0012_provider_row_families",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { AI_DEADLINE_MS, modelOf, refusedAi } from "../../../core/contract/ai-contract.ts";
+import { AI_DEADLINE_MS, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type {
   AiConnection,
   ModelAi,
@@ -53,13 +53,11 @@ interface TaskOrigin {
 type SavedConfig = Readonly<Extract<ModelAi, { state: "ready" }>["config"]>;
 
 function originOf(config: Readonly<AiConnection>): TaskOrigin {
-  return { executor: config.kind, provider: config.provider, model: modelOf(config) };
+  return { executor: config.kind, provider: config.provider, model: config.model };
 }
 
 function unavailableOriginOf(config: SavedConfig): TaskOrigin {
-  const model = config.kind === "cli" && config.choice !== "custom" ? "" : (config.model ?? "");
-
-  return { executor: config.kind, provider: config.provider, model: modelOf({ model }) };
+  return { executor: config.kind, provider: config.provider, model: config.model ?? null };
 }
 
 function executionConfig({ ai }: AiPorts, config: SavedConfig) {
@@ -219,7 +217,7 @@ async function execute<Result>(
       return { ...result, taskId };
     }
 
-    return { ...result, taskId, provider: config.provider, model: modelOf(config) };
+    return { ...result, taskId, provider: config.provider, model: config.model };
   } catch (error) {
     logFailure("ai-task-run-failed", { taskId }, error);
 

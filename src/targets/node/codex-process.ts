@@ -39,7 +39,7 @@ function rootArguments(
     "--sandbox",
     "read-only",
     ...(effort === undefined ? [] : ["-c", `model_reasoning_effort=${effort}`]),
-    ...(model === "" ? [] : [`--model=${model}`]),
+    ...(model === null ? [] : [`--model=${model}`]),
   ];
 }
 

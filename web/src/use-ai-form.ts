@@ -106,7 +106,7 @@ function verifyOutcome(
 }
 
 function holdsUnreadableKey({ secretReady, settings }: Readonly<AiView>): boolean {
-  return secretReady && settings !== null && "keyReadable" in settings && !settings.keyReadable;
+  return secretReady && settings?.family === "http" && !settings.keyReadable;
 }
 
 export function isSignedOut(view: AiView, provider: Provider): boolean {
@@ -137,7 +137,7 @@ function verifyUnavailable(view: Readonly<AiView>): string | null {
   if (holdsUnreadableKey(view)) return AI_TEXT.keyUnreadable;
 
   return saveUnavailable(view, settings.provider, {
-    needsSecret: !("keySet" in settings) || !keyOptional(settings.provider) || settings.keySet,
+    needsSecret: settings.family !== "http" || !keyOptional(settings.provider) || settings.keySet,
   });
 }
 
@@ -170,7 +170,7 @@ function savedKeyOf(
 ): SavedKey {
   const { settings } = view;
 
-  if (settings === null || !("keySet" in settings) || !settings.keySet) return "none";
+  if (settings?.family !== "http" || !settings.keySet) return "none";
 
   const family = PROVIDERS[form.provider];
   const baseUrl = "baseUrl" in family.fields ? form.baseUrl : family.url;
@@ -235,8 +235,7 @@ export function useAiForm(view: AiView, saved: (value: AiView) => void) {
   const { verifyNow, verifyReason } = useVerify(view, flow);
   const connect = useConnect(view, fields, flow);
   const savedKey = savedKeyOf(view, { provider, baseUrl: baseUrl.value });
-  const savedAddress =
-    view.settings !== null && "baseUrl" in view.settings ? view.settings.baseUrl : "";
+  const savedAddress = view.settings?.family === "http" ? view.settings.baseUrl : "";
   const keyAtSavedAddress = savedKeyOf(view, { provider, baseUrl: savedAddress });
   const unavailable = saveUnavailable(view, provider, {
     needsSecret: !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",

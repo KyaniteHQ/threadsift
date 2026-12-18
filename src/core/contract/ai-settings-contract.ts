@@ -5,7 +5,7 @@ import { DigestSchema } from "./digest-schema.ts";
 import { isReadableText } from "./plain-text.ts";
 import {
   AI_MODEL_MAX,
-  CliChoiceSchema,
+  BindingProviderSchema,
   CliPreferenceSchema,
   CliProviderSchema,
   HttpProviderSchema,
@@ -35,30 +35,41 @@ export const AiSettingsInputSchema = z.union([
 export type AiSettingsInput = z.infer<typeof AiSettingsInputSchema>;
 
 const HttpSettingsViewSchema = z.object({
+  family: z.literal("http"),
   provider: HttpProviderSchema,
   baseUrl: z.string(),
   model: z.string(),
-  effort: z.string(),
+  effort: z.string().optional(),
   keySet: z.boolean(),
   keyReadable: z.boolean(),
 });
 
-const KeylessSettingsViewSchema = z.object({
-  provider: z.enum(familiesOf("binding", "bot").map(({ id }) => id)),
+const BindingSettingsViewSchema = z.object({
+  family: z.literal("binding"),
+  provider: BindingProviderSchema,
   model: z.string(),
 });
+
+const BotSettingsViewSchema = z.object({
+  family: z.literal("bot"),
+  provider: z.enum(familiesOf("bot").map(({ id }) => id)),
+});
+
+const cliView = { family: z.literal("cli"), provider: CliProviderSchema };
+
+const CliSettingsViewSchema = z.discriminatedUnion("choice", [
+  recommended.safeExtend(cliView),
+  defaults.safeExtend(cliView),
+  custom.safeExtend(cliView),
+]);
 
 export const AiSettingsViewSchema = z.object({
   settings: z
     .union([
       HttpSettingsViewSchema,
-      KeylessSettingsViewSchema,
-      z.object({
-        provider: CliProviderSchema,
-        choice: CliChoiceSchema,
-        model: z.string(),
-        effort: z.string(),
-      }),
+      BindingSettingsViewSchema,
+      CliSettingsViewSchema,
+      BotSettingsViewSchema,
     ])
     .nullable(),
   providers: z.array(ProviderSchema).readonly(),

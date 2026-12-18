@@ -65,14 +65,14 @@ describe("Grok Bot is selected as the Provider only when the Grok Bot settings c
     const view = AiSettingsViewSchema.parse(JSON.parse(answer.body));
 
     assert.equal(answer.status, 200);
-    assert.deepEqual(view.settings, { provider: "grok-bot", model: "" });
+    assert.deepEqual(view.settings, { family: "bot", provider: "grok-bot" });
     assert.ok(view.providers.includes("grok-bot"));
     assert.equal(usedAsProvider(instance), true);
     assert.deepEqual(storedSettings(instance), stored);
     assert.equal(revisionOf(instance), revisionBefore + 1);
     assert.deepEqual((await instance.read("GET", AI_PATH, AiSettingsViewSchema)).settings, {
+      family: "bot",
       provider: "grok-bot",
-      model: "",
     });
   });
 

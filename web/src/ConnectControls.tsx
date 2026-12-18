@@ -25,12 +25,7 @@ const FAILURE_TEXT = {
 } as const;
 
 function holdsOpenRouterKey({ settings }: Readonly<AiView>): boolean {
-  return (
-    settings !== null &&
-    settings.provider === "openrouter" &&
-    "keySet" in settings &&
-    settings.keySet
-  );
+  return settings?.family === "http" && settings.provider === "openrouter" && settings.keySet;
 }
 
 export function ConnectNotice({ view, notice }: Readonly<{ view: AiView; notice: Notice | null }>) {

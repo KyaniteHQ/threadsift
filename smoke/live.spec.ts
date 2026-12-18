@@ -113,7 +113,7 @@ async function saveAndVerifyClaudeCode(request: APIRequestContext): Promise<void
 
     expect(saved.status()).toBe(200);
     expect(AiSaveResponseSchema.parse(await saved.json())).toMatchObject({
-      settings: { provider: "claude-code", choice: "custom", model: CLAUDE_MODEL, effort: "" },
+      settings: { family: "cli", provider: "claude-code", choice: "custom", model: CLAUDE_MODEL },
     });
   });
 
