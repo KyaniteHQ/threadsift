@@ -95,9 +95,11 @@ export function commentIdsOf(snapshot: Readonly<AnchorSnapshot>): Array<string> 
 function anchorsHold(owner: Readonly<SQLWrapper>, snapshot: Readonly<AnchorSnapshot>): SQL {
   if (snapshot.itemId === null) return sql`not exists (select 1 from ${items} where ${owner})`;
 
-  const ids = JSON.stringify(snapshot.highlights.map(({ id }) => id));
+  const places = JSON.stringify(
+    snapshot.highlights.map(({ id, status, start }) => [id, status, start]),
+  );
 
-  return sql`exists (select 1 from ${items} where ${items.id} = ${snapshot.itemId} and ${digestCoversThread(items.id)} = ${snapshot.threaded ? 1 : 0} and (select json_group_array(id) from (select ${highlights.id} as id from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id})) = ${ids})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${snapshot.itemId} and ${digestCoversThread(items.id)} = ${snapshot.threaded ? 1 : 0} and (select json_group_array(json_array(id, status, start)) from (select ${highlights.id} as id, ${highlights.status} as status, ${highlights.start} as start from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id})) = ${places})`;
 }
 
 function anchorOf(
