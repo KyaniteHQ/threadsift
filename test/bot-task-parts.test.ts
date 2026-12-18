@@ -12,7 +12,6 @@ const BASE = {
   state: "running",
   sentAt: null,
   answeredAt: null,
-  refusal: null,
   deadline: NOW + 1000,
 } satisfies Timing;
 
@@ -20,6 +19,8 @@ describe("the step the job takes comes from the task row and the clock", () => {
   const table: ReadonlyArray<readonly [string, Timing | null, BotStep]> = [
     ["no task", null, "start"],
     ["done", { ...BASE, state: "done" }, "start"],
+    ["failed", { ...BASE, state: "failed" }, "start"],
+    ["a reported bot error", { ...BASE, state: "reported" }, "charge"],
     ["answered past the deadline", { ...BASE, answeredAt: 5, deadline: NOW - 1 }, "apply"],
     ["sent, deadline ahead", { ...BASE, sentAt: 3 }, "wait"],
     ["sent, deadline reached", { ...BASE, sentAt: 3, deadline: NOW }, "expire"],

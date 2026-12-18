@@ -1,60 +1,65 @@
-import { eq, exists, sql } from "drizzle-orm";
+import { exists, notExists, sql } from "drizzle-orm";
 
-import {
-  BOT_RELEASE_PREFIX,
-  releaseNumber,
-  releaseSortKey,
-  verifyContext,
-} from "../../../core/contract/bot-install-contract.ts";
+import { BOT_RELEASE_PREFIX, releaseNumber } from "../../../core/contract/bot-install-contract.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
-import { scheduledRuns, threadsiftBot } from "../../../core/kernel/schema.ts";
+import { threadsiftBot } from "../../../core/kernel/schema.ts";
+import { wakeOwner } from "../../ai/core/bot-task-start.ts";
+import type { BotTaskStart } from "../../ai/core/bot-task-start.ts";
 import { releaseDispatch } from "./bot-release-dispatch.ts";
 import { botReachesRelease } from "./bot-release-ready.ts";
-import { sendVerificationDigest, VERIFY_START } from "./bot-verify-task.ts";
+import { sendVerificationDigest } from "./bot-verify-task.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 
-const PREFIX = "bot-release:";
-const TAG = EXPECTED_BOT_RELEASE.tag;
-const OBSERVED = PREFIX + releaseSortKey(TAG);
-const CONTEXT = verifyContext(TAG);
+const RELEASE = releaseNumber(EXPECTED_BOT_RELEASE.tag);
+const NEWEST_EXPECTED = sql`coalesce(${threadsiftBot.expectedRelease}, 0)`;
+const REPORTED_RELEASE = sql`cast(substr(${threadsiftBot.version}, length(${BOT_RELEASE_PREFIX}) + 1) as integer)`;
+
+export function sendReleaseWake(
+  ports: JobPorts,
+  limits: Readonly<Pick<BotTaskStart, "holds">> = {},
+): Promise<number | null> {
+  return sendVerificationDigest(ports, wakeOwner(RELEASE), limits);
+}
 
 async function checkRelease(ports: JobPorts): Promise<void> {
   const { db } = ports;
-  const noNewerRelease = holdsNoRow(
-    db,
-    scheduledRuns,
-    sql`${scheduledRuns.task} glob ${PREFIX + "*"} and ${scheduledRuns.task} > ${OBSERVED}`,
-  );
-  const now = Date.now();
-  const dispatch = releaseDispatch(db, CONTEXT, now);
-  const behind = sql`cast(substr(${threadsiftBot.version}, length(${BOT_RELEASE_PREFIX}) + 1) as integer) < ${releaseNumber(TAG)}`;
+  const dispatch = releaseDispatch(db, RELEASE, Date.now());
   const holds = exists(
     db
       .select({ id: threadsiftBot.id })
       .from(threadsiftBot)
       .where(
-        sql`${behind} and ${noNewerRelease} and ${dispatch.available} and ${holdsNoRestore(db)}`,
+        sql`${REPORTED_RELEASE} < ${RELEASE} and ${NEWEST_EXPECTED} <= ${RELEASE} and ${dispatch.available} and ${holdsNoRestore(db)}`,
       ),
   );
-  const unseen = holdsNoRow(db, scheduledRuns, eq(scheduledRuns.task, OBSERVED));
+  const expectsThisOrNewer = db
+    .select({ id: threadsiftBot.id })
+    .from(threadsiftBot)
+    .where(sql`${NEWEST_EXPECTED} >= ${RELEASE}`);
   const [check] = await db
     .select({
-      observe: sql<number>`${noNewerRelease} and ${unseen}`,
+      observe: sql<number>`${notExists(expectsThisOrNewer)}`,
       send: sql<number>`${holds}`,
     })
     .from(sql`(select 1)`);
 
   if (check?.observe === 1) {
-    await db.insert(scheduledRuns).values({ task: OBSERVED, lastRunAt: now }).onConflictDoNothing();
+    await db
+      .insert(threadsiftBot)
+      .values({ id: 1, expectedRelease: RELEASE })
+      .onConflictDoUpdate({
+        target: threadsiftBot.id,
+        set: { expectedRelease: RELEASE },
+        setWhere: sql`${NEWEST_EXPECTED} < ${RELEASE}`,
+      });
   }
   if (check?.send !== 1) return;
   if (!(await botReachesRelease(ports))) return;
 
   await dispatch.supersede(holds);
-  await sendVerificationDigest(ports, { ...VERIFY_START, context: CONTEXT, holds });
+  await sendReleaseWake(ports, { holds });
 }
 
 export function wakeBotForRelease(ports: JobPorts): Promise<void> {

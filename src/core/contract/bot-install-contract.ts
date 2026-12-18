@@ -17,21 +17,6 @@ export function releaseNumber(tag: string): number {
   return Number(tag.slice(BOT_RELEASE_PREFIX.length));
 }
 
-export function releaseSortKey(tag: string): string {
-  return String(releaseNumber(tag)).padStart(RELEASE_DIGITS, "0");
-}
-
-export const VerifyContextSchema = z
-  .strictObject({
-    verify: z.literal(true),
-    release: BotReleaseTagSchema.optional(),
-  })
-  .readonly();
-
-export function verifyContext(release?: string): string {
-  return JSON.stringify({ verify: true, release } satisfies z.infer<typeof VerifyContextSchema>);
-}
-
 export const BotReleaseSchema = z.object({
   tag: BotReleaseTagSchema,
   manifestSha256: z.string().regex(/^[0-9a-f]{64}$/u),

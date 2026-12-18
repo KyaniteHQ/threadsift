@@ -4,7 +4,9 @@ import { setImmediate } from "node:timers/promises";
 
 import { z } from "zod";
 
-import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { sweepDigests } from "../src/core/kernel/digest-sweep.ts";
+import { sendReleaseWake } from "../src/features/bot/core/bot-release-wake.ts";
 import { asVerified, awaitVerifiedDigest } from "../src/features/bot/core/bot-verify-wait.ts";
 import { DIGEST_ANSWER } from "./bot-kinds-cases.ts";
 import { acceptedByBot, botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
@@ -84,6 +86,18 @@ export async function sentVerifyTask(instance: Instance) {
   );
 
   return acceptedByBot(instance, started.id);
+}
+
+export async function sentReleaseWake(instance: Instance) {
+  const taskId = await sendReleaseWake(instance.core);
+
+  assert.ok(taskId !== null, "the release wake started no task");
+
+  return acceptedByBot(instance, taskId);
+}
+
+export async function sweptADayPast(instance: Instance, deadline: number): Promise<void> {
+  await sweepDigests(instance.core.db, deadline + DAY_MS + 1);
 }
 
 export async function verifyingTask(

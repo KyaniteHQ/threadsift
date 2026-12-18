@@ -1,0 +1,10 @@
+ALTER TABLE `ai_tasks` ADD `purpose` text DEFAULT 'work' NOT NULL;--> statement-breakpoint
+ALTER TABLE `ai_tasks` ADD `release` integer CONSTRAINT `ai_tasks_purpose_check` CHECK (`purpose` in ('work', 'verify', 'release-wake') and (`purpose` = 'release-wake') = (`release` is not null));--> statement-breakpoint
+UPDATE `ai_tasks` SET `purpose` = 'release-wake', `release` = cast(substr(json_extract(CASE WHEN json_valid(`context`) THEN `context` END, '$.release'), 6) AS integer) WHERE `executor` = 'grok-bot' AND `job_id` IS NULL AND json_extract(CASE WHEN json_valid(`context`) THEN `context` END, '$.verify') = 1 AND json_extract(CASE WHEN json_valid(`context`) THEN `context` END, '$.release') GLOB 'bot-v[0-9]*';--> statement-breakpoint
+UPDATE `ai_tasks` SET `purpose` = 'verify' WHERE `purpose` = 'work' AND `executor` = 'grok-bot' AND `job_id` IS NULL AND json_extract(CASE WHEN json_valid(`context`) THEN `context` END, '$.verify') = 1;--> statement-breakpoint
+UPDATE `ai_tasks` SET `purpose` = 'verify' WHERE `purpose` = 'work' AND `executor` <> 'grok-bot' AND `kind` = 'digest' AND `item_id` IS NULL;--> statement-breakpoint
+UPDATE `ai_tasks` SET `state` = CASE WHEN `answered_at` IS NOT NULL AND EXISTS (SELECT 1 FROM `jobs` WHERE `jobs`.`id` = `ai_tasks`.`job_id` AND `jobs`.`state` <> 'done') THEN 'reported' ELSE 'failed' END, `refusal` = 'bot-error', `answered_at` = NULL WHERE `executor` = 'grok-bot' AND `state` = 'failed' AND `refusal` = 'provider-busy';--> statement-breakpoint
+UPDATE `ai_tasks` SET `state` = 'done' WHERE `purpose` <> 'work' AND `executor` = 'grok-bot' AND `state` = 'running' AND `answered_at` IS NOT NULL;--> statement-breakpoint
+ALTER TABLE `threadsift_bot` ADD `expected_release` integer;--> statement-breakpoint
+INSERT INTO `threadsift_bot` (`id`, `expected_release`) SELECT 1, cast(substr(`task`, 13) AS integer) FROM `scheduled_runs` WHERE `task` GLOB 'bot-release:*' ORDER BY `task` DESC LIMIT 1 ON CONFLICT (`id`) DO UPDATE SET `expected_release` = excluded.`expected_release`;--> statement-breakpoint
+DELETE FROM `scheduled_runs` WHERE `task` GLOB 'bot-release:*';

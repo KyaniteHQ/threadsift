@@ -6,8 +6,8 @@ import type { VerifyResultSchema } from "../../../core/contract/ai-settings-cont
 import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { pause } from "../../../core/contract/pause.ts";
-import { completedAiTask, failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
-import { reportedError, stateOf } from "../../../core/kernel/ai-task-state.ts";
+import { failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
+import { stateOf } from "../../../core/kernel/ai-task-state.ts";
 import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
@@ -25,16 +25,19 @@ const BotRefusalSchema = z.enum([
   "not-configured",
   "secret-missing",
   "no-json",
+  "bot-error",
 ]);
 
 type BotRefusal = z.infer<typeof BotRefusalSchema>;
 
 export type BotVerdict =
   | Extract<Verified, { readonly kind: "done" }>
-  | { readonly kind: "refused"; readonly reason: BotRefusal; readonly status: number | null }
+  | {
+      readonly kind: "refused";
+      readonly reason: BotRefusal | "bot-busy";
+      readonly status: number | null;
+    }
   | { readonly kind: "send-timeout" }
-  | { readonly kind: "queue-full" }
-  | { readonly kind: "bot-error" }
   | { readonly kind: "rejected-answer" };
 
 export function asVerified(verdict: BotVerdict): Verified {
@@ -45,9 +48,6 @@ export function asVerified(verdict: BotVerdict): Verified {
     case "send-timeout":
     case "rejected-answer":
       return refusedAi("timeout");
-    case "queue-full":
-    case "bot-error":
-      return refusedAi("provider-busy");
     default: {
       const exhaustive: never = verdict;
 
@@ -75,6 +75,7 @@ function verifyStage(
     case "answered":
     case "applied":
       return { kind: "answered" };
+    case "reported":
     case "failed":
       return { kind: "failed" };
     default: {
@@ -101,28 +102,18 @@ function timeoutOf(task: Readonly<Pick<AiTaskRow, "sentAt" | "answerRefusals">>)
 }
 
 function refusalOf(task: Readonly<AiTaskRow>): BotVerdict {
-  if (reportedError(task)) return { kind: "bot-error" };
-
   const parsed = BotRefusalSchema.safeParse(task.refusal);
   const reason = parsed.success ? parsed.data : "unreachable";
 
   return reason === "timeout" ? timeoutOf(task) : refusedAi(reason, task.status);
 }
 
-async function answeredDigest(db: Database, task: Readonly<AiTaskRow>): Promise<BotVerdict> {
+function answeredDigest(task: Readonly<Pick<AiTaskRow, "id" | "result">>): BotVerdict {
   const parsed = parsedJson(ModelDigestSchema, task.result ?? "");
 
-  if (parsed === null) {
-    await failedAiTask(db, task.id, { reason: "no-json", status: null });
-
-    return refusedAi("no-json");
-  }
-
-  const digest = { ...parsed, keptComments: [] };
-
-  await completedAiTask(db, { taskId: task.id, result: digest });
-
-  return { kind: "done", digest, taskId: task.id };
+  return parsed === null
+    ? refusedAi("no-json")
+    : { kind: "done", digest: { ...parsed, keptComments: [] }, taskId: task.id };
 }
 
 async function timedOut(db: Database, taskId: number): Promise<boolean> {
@@ -144,7 +135,7 @@ async function waitStep(
 
   switch (stage.kind) {
     case "answered":
-      return answeredDigest(db, task);
+      return answeredDigest(task);
     case "failed":
       return refusalOf(task);
     case "timed-out":

@@ -27,10 +27,30 @@ interface AnsweringParts<Context, Result> {
   readonly task: (context: Context) => AiTaskDefinition<Result>;
 }
 
+function instructionsOf<Result>({
+  instructions,
+  schema,
+}: Readonly<AiTaskDefinition<Result>>): BotInstructions {
+  return { instructions, schema: z.toJSONSchema(schema, { io: "output" }) };
+}
+
+function resultOf<Result>(
+  { schema }: Readonly<AiTaskDefinition<Result>>,
+  { result }: Readonly<BotResult>,
+):
+  | { readonly kind: "valid"; readonly normalized: string; readonly result: Result }
+  | Extract<BotAnswer, { readonly kind: "invalid" }> {
+  const parsed = schema.safeParse(result);
+
+  return parsed.success
+    ? { kind: "valid", normalized: JSON.stringify(parsed.data), result: parsed.data }
+    : { kind: "invalid", reasons: reasonsOf(parsed.error) };
+}
+
 export function answerOf<Context, Result>(
   { context, task }: Readonly<AnsweringParts<Context, Result>>,
   contextText: string,
-  { result }: Readonly<BotResult>,
+  body: Readonly<BotResult>,
 ):
   | {
       readonly kind: "valid";
@@ -43,15 +63,19 @@ export function answerOf<Context, Result>(
 
   if (parsedContext === null) return { kind: "invalid", reasons: "context: unreadable" };
 
-  const parsed = task(parsedContext).schema.safeParse(result);
+  const answer = resultOf(task(parsedContext), body);
 
-  if (!parsed.success) return { kind: "invalid", reasons: reasonsOf(parsed.error) };
+  return answer.kind === "valid" ? { ...answer, context: parsedContext } : answer;
+}
 
+function normalized(answer: ReturnType<typeof resultOf>): BotAnswer {
+  return answer.kind === "valid" ? { kind: "valid", normalized: answer.normalized } : answer;
+}
+
+export function taskAnswering<Result>(task: Readonly<AiTaskDefinition<Result>>): BotAnswering {
   return {
-    kind: "valid",
-    normalized: JSON.stringify(parsed.data),
-    context: parsedContext,
-    result: parsed.data,
+    describe: () => instructionsOf(task),
+    parse: (_context, body) => normalized(resultOf(task, body)),
   };
 }
 
@@ -64,16 +88,8 @@ export function botAnswering<Context, Result>(
     describe: (contextText) => {
       const parsed = parsedJson(context, contextText);
 
-      if (parsed === null) return null;
-
-      const { instructions, schema } = task(parsed);
-
-      return { instructions, schema: z.toJSONSchema(schema, { io: "output" }) };
+      return parsed === null ? null : instructionsOf(task(parsed));
     },
-    parse: (contextText, body) => {
-      const answer = answerOf(parts, contextText, body);
-
-      return answer.kind === "valid" ? { kind: "valid", normalized: answer.normalized } : answer;
-    },
+    parse: (contextText, body) => normalized(answerOf(parts, contextText, body)),
   };
 }

@@ -1,5 +1,5 @@
 import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
-import type { BackupTable } from "./backup-table-types.ts";
+import type { BackupTable, Singleton } from "./backup-table-types.ts";
 import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { ITEM_CELLS } from "./restore-item-cells.ts";
@@ -8,6 +8,10 @@ import { ITEM_RULE } from "./restore-rules.ts";
 
 function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
+}
+
+function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): BackupTable {
+  return { scope: "whole-table", columns, leftOut: [], singleton };
 }
 
 export const BACKUP_TABLES = {
@@ -179,7 +183,16 @@ export const BACKUP_TABLES = {
       "model",
       "item_id",
     ],
-    leftOut: ["callback_hash", "job_id", "context", "sent_at", "answered_at", "answer_refusals"],
+    leftOut: [
+      "callback_hash",
+      "job_id",
+      "context",
+      "sent_at",
+      "answered_at",
+      "answer_refusals",
+      "purpose",
+      "release",
+    ],
   },
   topics: {
     scope: "whole-table",
@@ -220,12 +233,7 @@ export const BACKUP_TABLES = {
     leftOut: [],
     mustBeEmpty: true,
   },
-  log_start: {
-    scope: "whole-table",
-    columns: ["id", "started_at"],
-    leftOut: [],
-    singleton: "keep",
-  },
+  log_start: oneRow("keep", "id", "started_at"),
   proposals: {
     scope: "whole-table",
     columns: [
@@ -277,18 +285,8 @@ export const BACKUP_TABLES = {
     leftOut: [],
     mustBeEmpty: true,
   },
-  reddit_settings: {
-    scope: "whole-table",
-    columns: ["id", "archive_fill"],
-    leftOut: [],
-    singleton: "reset",
-  },
-  catalog_version: {
-    scope: "whole-table",
-    columns: ["id", "version"],
-    leftOut: [],
-    singleton: "keep",
-  },
+  reddit_settings: oneRow("reset", "id", "archive_fill"),
+  catalog_version: oneRow("keep", "id", "version"),
 } as const satisfies Readonly<Record<string, BackupTable>>;
 
 export function backupTable(name: string): BackupTable {

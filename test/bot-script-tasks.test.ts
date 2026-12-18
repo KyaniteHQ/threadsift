@@ -232,7 +232,7 @@ describe("the script opens, answers and reports a task and prints one word for e
     assert.equal(await run(["task-error", String(result.id), "no-answer"]), "ok");
     assert.deepEqual(
       [taskRow(world.instance, result.id).state, taskRow(world.instance, result.id).refusal],
-      ["failed", "provider-busy"],
+      ["reported", "bot-error"],
     );
     assert.equal(await world.opened(intake, "x_intake"), `ok ${String(intake.id)} x_intake`);
     assert.equal(await run(["task-error", String(intake.id), "no-answer"]), "bad-input");

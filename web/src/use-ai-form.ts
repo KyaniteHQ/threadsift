@@ -13,7 +13,14 @@ import type { Provider } from "../../src/core/contract/provider-families.ts";
 import { holdsSavedKey, saveAiSettings, verifyAi } from "./ai-api.ts";
 import type { AiView } from "./ai-api.ts";
 import { modelRefusal, settingsInput } from "./ai-form-input.ts";
-import { AI_TEXT, CLI_TEXT, redirectText, rejectedSentence, signedOutSentence } from "./ai-text.ts";
+import {
+  AI_TEXT,
+  CLI_TEXT,
+  redirectText,
+  rejectedSentence,
+  signedOutSentence,
+  unavailableSentence,
+} from "./ai-text.ts";
 import { filled } from "./filled.ts";
 import { effortToSend } from "./model-levels.ts";
 import { useAiFields } from "./use-ai-fields.ts";
@@ -33,8 +40,6 @@ function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean
   if (isCliProvider(provider) && refusal.reason === "wrong-key") return rejectedSentence(provider);
 
   if (provider === GROK_BOT_PROVIDER && refusal.reason === "timeout") return AI_TEXT.botTimeout;
-
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "provider-busy") return AI_TEXT.botBusy;
 
   if (provider === GROK_BOT_PROVIDER && refusal.reason === "wrong-key") return AI_TEXT.botWrongKey;
 
@@ -133,10 +138,14 @@ function saveUnavailable(
   return signedOutText(view, provider);
 }
 
-function verifyUnavailable(view: Readonly<AiView>): string | null {
+export function verifyUnavailable(view: Readonly<AiView>): string | null {
   const { settings } = view;
 
   if (settings === null) return AI_TEXT["not-configured"];
+
+  const missing = view.unavailable.find((entry) => entry.provider === settings.provider);
+
+  if (missing !== undefined) return unavailableSentence(missing);
 
   if (view.key === "unreadable") return AI_TEXT.keyUnreadable;
 
