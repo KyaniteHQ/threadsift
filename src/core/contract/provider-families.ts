@@ -8,7 +8,12 @@ export const AI_EFFORT_MAX = 32;
 
 const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
 export const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
-const CliModel = z.string().trim().max(AI_MODEL_MAX);
+const CliModel = z
+  .string()
+  .trim()
+  .max(AI_MODEL_MAX)
+  .transform((value) => (value === "" ? undefined : value))
+  .optional();
 const Effort = z
   .string()
   .trim()
@@ -24,8 +29,8 @@ export const CliPreferenceSchema = z.discriminatedUnion("choice", [
   z.strictObject({ choice: z.literal("recommended") }),
   z.strictObject({ choice: z.literal("cli-defaults") }),
   z
-    .strictObject({ choice: z.literal("custom"), model: CliModel.default(""), effort: Effort })
-    .refine(({ model, effort }) => model !== "" || effort !== undefined, {
+    .strictObject({ choice: z.literal("custom"), model: CliModel, effort: Effort })
+    .refine(({ model, effort }) => model !== undefined || effort !== undefined, {
       message: "Custom requires a model or effort.",
     }),
 ]);
@@ -186,7 +191,7 @@ export const EFFORT_PROVIDERS = FAMILIES.filter((family) => "effort" in family.f
 
 export const KEYLESS_PROVIDERS = familiesOf("binding", "cli").map(({ id }) => id);
 
-const OPTIONAL_KEY_PROVIDERS = FAMILIES.filter((family) => "optionalKey" in family).map(
+export const OPTIONAL_KEY_PROVIDERS = FAMILIES.filter((family) => "optionalKey" in family).map(
   ({ id }) => id,
 );
 

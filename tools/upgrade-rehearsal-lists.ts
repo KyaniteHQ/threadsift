@@ -91,6 +91,9 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     drops: ["digests.digest", "digests.topic"],
     fewer: ["digests", "item_tags", "search_parts"],
   },
+  "0012_provider_row_families.sql": {
+    rewrites: ["settings.model", "settings.sealed_key", "settings.effort", "settings.cli_choice"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

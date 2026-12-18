@@ -66,7 +66,7 @@ class CodexCli extends SlottedCli {
         ? RECOMMENDED
         : undefined;
 
-    const unset = this.modelChoice(this.recommendation?.model ?? "");
+    const unset = this.modelChoice(this.recommendation?.model ?? null);
 
     this.unset = { id: unset?.slug, efforts: unset?.levels };
   }
@@ -82,8 +82,8 @@ class CodexCli extends SlottedCli {
     return signInFrom(end, loginStatusOf);
   }
 
-  protected modelChoice(model: string) {
-    return model === ""
+  protected modelChoice(model: string | null) {
+    return model === null
       ? this.catalog.models.find((choice) => choice.visible)
       : this.catalog.models.find(({ slug }) => slug === model);
   }

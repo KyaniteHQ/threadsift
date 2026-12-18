@@ -148,16 +148,12 @@ export interface ResolvedCliConnection {
   readonly kind: "cli";
   readonly provider: CliProvider;
   readonly effort: string | undefined;
-  readonly model: string;
+  readonly model: string | null;
 }
 
 export type CliSelection =
   | ResolvedCliConnection
   | (AiRefused & { readonly reason: "invalid-effort" | "model-not-found" | "not-configured" });
-
-export function modelOf({ model }: Readonly<Pick<AiConnection, "model">>): string | null {
-  return model === "" ? null : model;
-}
 
 export type AiExecution<Result> =
   | { readonly kind: "done"; readonly result: Result }

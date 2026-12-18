@@ -40,7 +40,7 @@ function viewOf(
   { saved, botSelected }: Readonly<Snapshot>,
   keyReadable: boolean,
 ): AiSettingsView["settings"] {
-  if (botSelected) return { provider: GROK_BOT_PROVIDER, model: "" };
+  if (botSelected) return { family: "bot", provider: GROK_BOT_PROVIDER };
 
   return saved?.view(keyReadable) ?? null;
 }

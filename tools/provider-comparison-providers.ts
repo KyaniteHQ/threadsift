@@ -14,6 +14,7 @@ import { unsetWhenEmpty } from "../src/targets/shared/settings.ts";
 import { bindingRunner } from "../src/targets/worker/ai-binding.ts";
 
 const Id = z.string().regex(/^[a-z0-9-]+$/u);
+const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
 
 export const ProvidersSchema = z
   .array(
@@ -21,13 +22,13 @@ export const ProvidersSchema = z
       z.strictObject({
         id: Id,
         provider: z.literal(PROVIDERS["claude-code"].id),
-        model: PROVIDERS["claude-code"].fields.model.min(1),
+        model: Model,
         effort: PROVIDERS["claude-code"].fields.effort,
       }),
       z.strictObject({
         id: Id,
         provider: z.literal(PROVIDERS.codex.id),
-        model: PROVIDERS.codex.fields.model.min(1),
+        model: Model,
         effort: PROVIDERS.codex.fields.effort,
       }),
       z.strictObject({
@@ -43,7 +44,7 @@ export const ProvidersSchema = z
       z.strictObject({
         id: Id,
         provider: z.literal(PROVIDERS["grok-bot"].id),
-        model: z.string().trim().min(1).max(AI_MODEL_MAX),
+        model: Model,
       }),
     ]),
   )

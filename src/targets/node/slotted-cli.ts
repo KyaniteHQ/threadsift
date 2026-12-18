@@ -68,12 +68,12 @@ export abstract class SlottedCli implements CliRunner {
   }
 
   protected abstract modelChoice(
-    model: string,
-  ): { readonly slug: string; readonly levels: ReadonlyArray<string> } | undefined;
+    model: string | null,
+  ): { readonly slug: string | null; readonly levels: ReadonlyArray<string> } | undefined;
 
   resolve(config: Readonly<CliAiConnection>): CliSelection {
     const base = { kind: config.kind, provider: config.provider } as const;
-    const defaults = { ...base, model: "", effort: undefined };
+    const defaults = { ...base, model: null, effort: undefined };
     const recommendation = this.recommendation;
 
     switch (config.choice) {
@@ -86,7 +86,7 @@ export abstract class SlottedCli implements CliRunner {
       case "custom":
         return this.select({
           ...base,
-          model: config.model === "" ? (recommendation?.model ?? "") : config.model,
+          model: config.model ?? recommendation?.model ?? null,
           effort: config.effort,
         });
       default: {

@@ -14,7 +14,7 @@ import type { PreparedSave } from "./ai-settings.ts";
 type PreparedRow = Readonly<PreparedSave["row"]>;
 
 function storedRow(row: PreparedRow): SQL {
-  return sql`(exists (select 1 from ${settings} where ${settings.id} = ${row.id} and ${settings.sealedKey} = ${row.sealedKey} and ${settings.provider} = ${row.provider} and ${settings.model} = ${row.model}) and not ${grokBotChosen()})`;
+  return sql`(exists (select 1 from ${settings} where ${settings.id} = ${row.id} and ${settings.sealedKey} is ${row.sealedKey} and ${settings.provider} = ${row.provider} and ${settings.model} is ${row.model}) and not ${grokBotChosen()})`;
 }
 
 export function holdsSettings(db: Database, row: PreparedRow): Promise<boolean> {

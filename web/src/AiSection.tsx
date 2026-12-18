@@ -179,7 +179,7 @@ function AiControls({
         savedTarget={
           settings === null
             ? null
-            : listIdOf(settings.provider, "baseUrl" in settings ? settings.baseUrl : "")
+            : listIdOf(settings.provider, settings.family === "http" ? settings.baseUrl : "")
         }
         disabled={phase !== "idle"}
         publicOnly={view.publicOnly}
