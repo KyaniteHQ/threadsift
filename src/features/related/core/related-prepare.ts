@@ -1,4 +1,5 @@
 import { SEARCH_INDEXING_RETRY_SECONDS } from "../../../core/contract/search-indexing.ts";
+import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
@@ -22,7 +23,7 @@ const CANDIDATES_CHANGED_RETRY_SECONDS = 5;
 
 function deferred(seconds: number) {
   return {
-    deferredUntil: Date.now() + seconds * 1000,
+    deferredUntil: Date.now() + millisecondsFrom(seconds),
     wait: null,
     countsAttempt: false,
     writes: [],

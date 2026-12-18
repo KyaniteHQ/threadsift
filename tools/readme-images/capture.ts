@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
-import { sharedLook } from "../../src/core/contract/look-contract.ts";
+import { knownLook } from "../../src/core/contract/look-contract.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
@@ -76,7 +76,7 @@ export async function onSignedInPage<Result>(
   settings: Settings,
   work: (signedIn: SignedInPage) => Promise<Result>,
 ): Promise<Result> {
-  await instance.send("PATCH", "/api/settings/look", sharedLook(settings));
+  await instance.send("PATCH", "/api/settings/look", knownLook(settings));
 
   return rig.inContext(view, async (context) => {
     await context.route("**/reading-progress", (route) => route.abort());

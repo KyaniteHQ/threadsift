@@ -186,10 +186,6 @@ export function writeEntry(prefix: StoragePrefix, database: string, id: number, 
   return store(local, database, keyOf(prefix, database, id), text);
 }
 
-export function removeEntry(prefix: StoragePrefix, database: string, id: number): boolean {
-  return unstore(local, keyOf(prefix, database, id));
-}
-
 export function readOldDraft(database: string, id: number): string | null {
   try {
     return isEntered(database) ? localStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;

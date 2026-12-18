@@ -94,7 +94,7 @@ export function registerItemRoutes(app: OpenAPIHono, ports: Ports): void {
 
     return retried.kind === "restoring"
       ? restoring(c)
-      : c.json({ item: itemView(retried.item) }, 200);
+      : c.json({ item: itemView(retried.item, ports.config.demoMode) }, 200);
   });
 
   app.openapi(getItemStatusRoute, async (c) => {

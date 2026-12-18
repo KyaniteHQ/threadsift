@@ -1,9 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, not } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { highlights, items, threadComments } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { commentPartWrites } from "../../item/core/search.ts";
 import { holdsCheckLease } from "./x-check-lease.ts";
@@ -29,16 +30,12 @@ export async function batchedUnlessHeld<Writes extends ReadonlyArray<BatchItem<"
   return written;
 }
 
-function listedIds(ids: ReadonlyArray<string>) {
-  return sql`(select value from json_each(${JSON.stringify(ids)}))`;
-}
-
 function droppedRows(itemId: number, replyIds: ReadonlyArray<string>) {
   return and(
     eq(threadComments.itemId, itemId),
     eq(threadComments.source, "x"),
     eq(threadComments.kind, "comment"),
-    sql`${threadComments.id} in ${listedIds(replyIds)}`,
+    among(threadComments.id, replyIds),
   );
 }
 
@@ -55,7 +52,7 @@ export async function droppedReplies(
       and(
         eq(threadComments.itemId, itemId),
         eq(threadComments.kept, true),
-        sql`${threadComments.id} not in ${listedIds(replyIds)}`,
+        not(among(threadComments.id, replyIds)),
       ),
     )
     .orderBy(threadComments.position);
@@ -65,12 +62,7 @@ export async function droppedReplies(
       ...STALE.itemChanged(db, eq(items.id, itemId)),
       db
         .delete(highlights)
-        .where(
-          and(
-            eq(highlights.itemId, itemId),
-            sql`${highlights.commentId} in ${listedIds(replyIds)}`,
-          ),
-        ),
+        .where(and(eq(highlights.itemId, itemId), among(highlights.commentId, replyIds))),
       db.delete(threadComments).where(droppedRows(itemId, replyIds)),
       ...commentPartWrites(
         db,

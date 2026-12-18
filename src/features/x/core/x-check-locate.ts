@@ -18,10 +18,6 @@ function chunksOf(values: ReadonlyArray<string | number>): ReadonlyArray<string>
   return jsonArrays(values.map((value) => JSON.stringify(value)));
 }
 
-function listed(json: string) {
-  return sql`(select value from json_each(${json}))`;
-}
-
 export async function rootItemsOf(
   db: Database,
   ids: ReadonlyArray<string>,
@@ -35,7 +31,7 @@ export async function rootItemsOf(
           and(
             eq(items.source, "x"),
             sql`${items.xNote} is not 'x-post-absent'`,
-            sql`${items.normalizedUrl} in ${listed(json)}`,
+            amongJson(items.normalizedUrl, json),
           ),
         ),
     ),
@@ -80,7 +76,7 @@ export async function repliesOf(
           and(
             eq(threadComments.source, "x"),
             eq(threadComments.kind, "comment"),
-            sql`${threadComments.id} in ${listed(json)}`,
+            amongJson(threadComments.id, json),
           ),
         ),
     ),
@@ -100,7 +96,7 @@ export async function quotingItemsOf(
         .from(threads)
         .innerJoin(sql`json_each(${threads.xAttribution}) as author`, sql`1`)
         .innerJoin(sql`json_each(author.value, '$.quotes') as quote`, sql`1`)
-        .where(sql`json_extract(quote.value, '$.id') in ${listed(json)}`),
+        .where(amongJson(sql`json_extract(quote.value, '$.id')`, json)),
     ),
   );
 
@@ -117,7 +113,7 @@ export async function followingItemsOf(
         .selectDistinct({ itemId: threads.itemId })
         .from(threads)
         .innerJoin(sql`json_each(${threads.followUpIds}) as follow`, sql`1`)
-        .where(sql`follow.value in ${listed(json)}`),
+        .where(amongJson(sql`follow.value`, json)),
     ),
   );
 

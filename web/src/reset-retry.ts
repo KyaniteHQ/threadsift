@@ -1,4 +1,5 @@
 import { within } from "../../src/core/contract/deadline.ts";
+import { pause } from "../../src/core/contract/pause.ts";
 import { activateOwnerKey, resetOwnerKey } from "./access-api.ts";
 import type { KeyAttempt } from "./access-api.ts";
 import { NOT_YET } from "./reset-messages.ts";
@@ -30,21 +31,6 @@ export interface ActivationAttempt extends Patience {
 interface Repeat<Result extends Answer> extends Patience {
   readonly send: (limit: AbortSignal) => Promise<Result>;
   readonly notYet: (kind: string) => boolean;
-}
-
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resume) => {
-    const timer = setTimeout(resume, ms);
-
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resume();
-      },
-      { once: true },
-    );
-  });
 }
 
 async function repeatUntil<Result extends Answer>(

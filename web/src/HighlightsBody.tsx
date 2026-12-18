@@ -57,6 +57,15 @@ function EntryList({
   );
 }
 
+interface ListedProps {
+  readonly head: string;
+  readonly filters: Filters;
+  readonly now: number;
+  readonly loadMore: () => boolean;
+  readonly clearAll: () => void;
+  readonly list: RefObject<HTMLOListElement | null>;
+}
+
 function Listed({
   state,
   head,
@@ -65,15 +74,7 @@ function Listed({
   loadMore,
   clearAll,
   list,
-}: Readonly<{
-  state: Ready;
-  head: string;
-  filters: Filters;
-  now: number;
-  loadMore: () => boolean;
-  clearAll: () => void;
-  list: RefObject<HTMLOListElement | null>;
-}>) {
+}: Readonly<ListedProps & { state: Ready }>) {
   const { length } = state.entries;
   const expectFocus = useFocusNewEntries(list, { count: length, more: state.more });
 
@@ -99,18 +100,7 @@ function Listed({
   );
 }
 
-export function HighlightsBody({
-  state,
-  ...listed
-}: Readonly<{
-  state: PageState;
-  head: string;
-  filters: Filters;
-  now: number;
-  loadMore: () => boolean;
-  clearAll: () => void;
-  list: RefObject<HTMLOListElement | null>;
-}>) {
+export function HighlightsBody({ state, ...listed }: Readonly<ListedProps & { state: PageState }>) {
   if (state.status === "failed") return null;
 
   if (state.status === "loading") return <Loading />;

@@ -49,9 +49,19 @@ const indexPage = once(() => import("./IndexPage.tsx").then((m) => m.IndexPage))
 
 const topicPage = once(() => import("./TopicPage.tsx").then((m) => m.TopicPage));
 
-const readerChunk = once(() => import("./Reader.tsx").then((m) => m.Reader));
+const loadReader = () => import("./Reader.tsx").then((m) => m.Reader);
 
-export type ReaderComponent = Awaited<ReturnType<typeof readerChunk>>;
+export type ReaderComponent = Awaited<ReturnType<typeof loadReader>>;
+
+let loadedReader: ReaderComponent | null = null;
+
+const readerChunk = once(() =>
+  loadReader().then((reader) => {
+    loadedReader = reader;
+
+    return reader;
+  }),
+);
 
 const CHUNKS: ReadonlyArray<
   Readonly<{
@@ -107,7 +117,9 @@ export function useReaderChunk(openId: number | null, beside: boolean): ReaderCo
     if (beside) preloadReader();
   }, [beside]);
 
-  return openId === null ? null : use(readerChunk());
+  if (openId === null) return null;
+
+  return loadedReader ?? use(readerChunk());
 }
 
 function page<Props extends object>(load: () => Promise<ComponentType<Props>>) {

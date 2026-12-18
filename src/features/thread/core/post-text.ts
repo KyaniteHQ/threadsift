@@ -1,4 +1,5 @@
 import { FileRefused, parseFileKey } from "../../../core/contract/file-keys.ts";
+import { readWithin } from "../../../core/kernel/capped.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 
@@ -14,19 +15,11 @@ function unavailable(itemId: number, key: string, reason: string): PostTextRead 
 }
 
 async function textOf(stream: ReadableStream<Uint8Array>, limit: number): Promise<PostTextRead> {
-  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-  let text = "";
-  let bytes = 0;
+  const bytes = await readWithin(stream, limit);
 
-  for await (const chunk of stream) {
-    bytes += chunk.length;
-
-    if (bytes > limit) return { kind: "over" };
-
-    text += decoder.decode(chunk, { stream: true });
-  }
-
-  return { kind: "text", text: text + decoder.decode() };
+  return bytes === null
+    ? { kind: "over" }
+    : { kind: "text", text: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes) };
 }
 
 export async function readPostTextWithin(

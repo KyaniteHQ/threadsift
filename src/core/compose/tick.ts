@@ -18,7 +18,7 @@ const DEMO_CHECKS: ReadonlyArray<(ports: JobPorts) => Promise<void>> = [
 
 const TICK_SPACING_MS = 30_000;
 
-export async function demoTick(ports: JobPorts): Promise<void> {
+async function demoTick(ports: JobPorts): Promise<void> {
   await Promise.all(DEMO_CHECKS.map((check) => check(ports)));
 }
 
@@ -41,4 +41,8 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
 export async function tick(ports: JobPorts): Promise<void> {
   const [swept] = await Promise.allSettled([sweepWhenDue(ports), wakeBotForRelease(ports)]);
   if (swept.status === "rejected") throw swept.reason;
+}
+
+export function scheduledTick(ports: JobPorts): Promise<void> {
+  return ports.config.demoMode ? demoTick(ports) : tick(ports);
 }

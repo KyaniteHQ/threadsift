@@ -37,10 +37,6 @@ export function knownLook(values: Readonly<z.infer<typeof LookRecord>>): LookVal
   );
 }
 
-export function sharedLook(settings: Readonly<LookSettings>): LookValues {
-  return knownLook(settings);
-}
-
 export function storedLook(rows: Readonly<Pick<Map<string, string>, "get">>): LookValues {
   return Object.fromEntries(
     sharedKeys.flatMap((key) => {
