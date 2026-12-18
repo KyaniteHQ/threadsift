@@ -2,6 +2,7 @@ import { Component, createRef } from "react";
 
 import { SETTINGS } from "./access-text.ts";
 import { PageFrame } from "./PageFrame.tsx";
+import { RestoreFlowProvider } from "./restore-context.tsx";
 import { SettingsRail } from "./SettingsRail.tsx";
 import { SETTINGS_LINKS, SettingsSections } from "./SettingsSections.tsx";
 import { useShell } from "./shell-context.ts";
@@ -64,11 +65,13 @@ export function SettingsPage() {
   useHashTarget(look.ready);
 
   return (
-    <PageFrame title={SETTINGS.title} column="settings">
-      <div className="pg-col st-page">
-        <SettingsRail />
-        <SettingsMain {...sections} />
-      </div>
-    </PageFrame>
+    <RestoreFlowProvider>
+      <PageFrame title={SETTINGS.title} column="settings">
+        <div className="pg-col st-page">
+          <SettingsRail />
+          <SettingsMain {...sections} />
+        </div>
+      </PageFrame>
+    </RestoreFlowProvider>
   );
 }

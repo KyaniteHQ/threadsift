@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
@@ -275,15 +275,18 @@ export function useRestore() {
     [database, latest, refresh, run, reconcile],
   );
 
-  return {
-    view,
-    loadFailed,
-    refresh,
-    progress,
-    acting: runningAction(flow),
-    result: outcomeOf(flow),
-    choose,
-    cancel,
-    resume,
-  };
+  return useMemo(
+    () => ({
+      view,
+      loadFailed,
+      refresh,
+      progress,
+      acting: runningAction(flow),
+      result: outcomeOf(flow),
+      choose,
+      cancel,
+      resume,
+    }),
+    [view, loadFailed, refresh, progress, flow, choose, cancel, resume],
+  );
 }
