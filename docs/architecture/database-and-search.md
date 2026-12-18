@@ -35,7 +35,7 @@ A batch that may commit only while a condition holds starts with an insert into 
 
 ## Consistency constraints
 
-- The Article word count declares its CHECK in the column type. Moving that CHECK to the table definition requires rebuilding its table.
+- Five columns declare their CHECK in the column type: `items.article_words`, `items.digest_marker`, `items.reading_progress`, `items.resurfaced_on` and `jobs.attempt_supplied`. Moving one of these CHECKs to the table definition requires rebuilding its table.
 - D1 refuses a statement whose trigger programs nest more than 10 levels. A table that reaches a trigger through a cascade therefore needs a run on local D1 (Trigger depth on D1 in [Decisions and evidence](decisions-and-evidence.md)).
 
 ## Search
@@ -176,5 +176,6 @@ D1 returns numbers as JavaScript numbers, so an integer above 2^53 loses precisi
 - After a rejected finish, a runner deletes only the unnamed files of its own attempt. The container runs 4 jobs at once, and a runner that was taken over can still be inside its attempt. A finish that throws deletes nothing, because its batch may have committed.
 - `cleanFiles` deletes only the key kinds it knows (`isSweptKey`). So after a rollback, an older release keeps the files of a kind a newer release added.
 - No table of pending files exists. Each key names its attempt, and the listing also finds files whose writer crashed before any database write.
+- The attempt in a stored picture's key is also in the picture's route inside the Markdown, so `withoutImageAttempts` strips it before two texts are compared, and a refresh of unchanged content still counts as unchanged. A key named after the picture's content would give up the guard that protects a running attempt's files from the sweep. A random token in place of the job id would leave the stored job-and-attempt keys beside a second key form.
 - A delete that keeps failing retries from the same cursor on every sweep, with no limit.
 - Deleting an Item deletes no file, and the file sweep deletes the files that no row names. Each sweep lists one page of 100 keys under `items/` from its saved cursor. A sweep runs at most every 30 seconds, from the Worker's cron every minute and the container's tick every 60 seconds. Before each delete it checks whether a Restore holds the library, and it skips the delete when one does. A Restore that takes the library between that check and the delete is the open window of a stalled sweep that [Cancel and resume](export-backup-and-restore.md#cancel-and-resume) records. So the files of a deleted Item can stay for about one minute per 100 keys under `items/`, about 45 minutes for the 4,500 files above. The core tests show it on the Node file store, and a local Worker run (`wrangler dev --local`, 2026-12-13) showed the cron sweep deleting such a file from local R2.

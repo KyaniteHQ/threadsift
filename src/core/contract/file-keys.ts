@@ -66,7 +66,7 @@ const POST_TEXT = new RegExp(
   "u",
 );
 
-const IMAGE_EXTENSION_NAMES = Object.values(IMAGE_EXTENSIONS).join("|");
+export const IMAGE_EXTENSION_NAMES = Object.values(IMAGE_EXTENSIONS).join("|");
 
 const IMAGE = new RegExp(
   `^${ITEM_FILES_ROOT}(?<itemId>${OWNER_ID})/${IMAGE_STEM}${JOB_ID}-[0-9]+-[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})$`,
@@ -78,15 +78,6 @@ const PREFIX = new RegExp(`^(?<root>${ROOT_NAMES})/(?:(?<ownerId>${OWNER_ID})/)?
 const OWNER_ID_ONLY = new RegExp(`^${OWNER_ID}$`, "u");
 
 export const FILE_ROUTE = "/api/files/";
-
-export function withoutImageAttempts(text: string, itemId: number): string {
-  const ownRoute = new RegExp(
-    `(!\\[(?:[^\\]\\\\]|\\\\.)*\\]\\(${FILE_ROUTE}${itemFilesPrefix(itemId)}${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})[ )])`,
-    "gu",
-  );
-
-  return text.replaceAll(ownRoute, "$1");
-}
 
 export function itemFilesPrefix(itemId: number | string): string {
   return `${ITEM_FILES_ROOT}${itemId}/`;
