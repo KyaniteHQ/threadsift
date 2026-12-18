@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { withoutImageAttempts } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { withoutImageAttempts } from "../../../core/kernel/markdown-images.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
 import { postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
@@ -22,7 +22,6 @@ export const NOT_STORED: Compared = { at: null };
 async function currentItem(db: Database, itemId: number) {
   const [item] = await db
     .select({
-      title: items.title,
       generation: items.generation,
       postText: items.postText,
       postTextKey: items.postTextKey,
@@ -44,15 +43,15 @@ export async function compared(
   itemId: number,
   fresh: Fresh,
 ): Promise<Compared> {
-  const [item, sameThread, digestAt] = await Promise.all([
-    currentItem(ports.db, itemId),
-    newestCaptureHolds(ports.db, itemId, fresh.thread),
-    digestReusableAt(ports.db, itemId, fresh.thread),
-  ]);
+  const item = await currentItem(ports.db, itemId);
 
   if (item === undefined) return NOT_STORED;
 
-  const storedText = await storedTextOf(ports.files, itemId, item);
+  const [storedText, sameThread, digestAt] = await Promise.all([
+    storedTextOf(ports.files, itemId, item),
+    newestCaptureHolds(ports.db, itemId, fresh.thread),
+    digestReusableAt(ports.db, itemId, fresh.thread),
+  ]);
   const sameText = stableText(storedText, itemId) === stableText(fresh.postText, itemId);
 
   return {
