@@ -4,6 +4,12 @@ import type { Version } from "./release-versions.ts";
 export const CHANGELOG = "CHANGELOG.md";
 const UNRELEASED = "## Unreleased";
 
+interface ReleaseSection {
+  readonly heading: string;
+  readonly headline: string | undefined;
+  readonly notes: string;
+}
+
 export interface ChangelogCut {
   readonly after: string;
   readonly heading: string;
@@ -18,6 +24,16 @@ function headingLines(changelog: string, pattern: Readonly<RegExp>): ReadonlyArr
   return changelog.split("\n").flatMap((line, index) => (pattern.test(line) ? [index] : []));
 }
 
+function sectionPattern(tag: string): RegExp {
+  return new RegExp(`^## ${escaped(tag)}(?:: (.+))?$`, "u");
+}
+
+function notesBelow(changelog: string, heading: number): string {
+  const lines = changelog.split("\n").slice(heading + 1);
+  const end = lines.findIndex((line) => line.startsWith("## "));
+  return (end === -1 ? lines : lines.slice(0, end)).join("\n").trim();
+}
+
 export function unreleasedNotes(changelog: string): string {
   const found = headingLines(changelog, /^## Unreleased$/u);
   const [start] = found;
@@ -26,9 +42,31 @@ export function unreleasedNotes(changelog: string): string {
       `${CHANGELOG} must hold exactly one "${UNRELEASED}" heading, and it holds ${found.length}`,
     );
   }
-  const lines = changelog.split("\n").slice(start + 1);
-  const end = lines.findIndex((line) => line.startsWith("## "));
-  return (end === -1 ? lines : lines.slice(0, end)).join("\n").trim();
+  return notesBelow(changelog, start);
+}
+
+export function releaseSection(changelog: string, version: Version): ReleaseSection {
+  if (version.rc !== undefined) {
+    return { heading: UNRELEASED, headline: undefined, notes: unreleasedNotes(changelog) };
+  }
+  const tag = tagOf(version);
+  const heading = `## ${tag}`;
+  const pattern = sectionPattern(tag);
+  const found = changelog.split("\n").flatMap((line, index) => {
+    const match = pattern.exec(line);
+    return match === null ? [] : [{ index, headline: match[1] }];
+  });
+  const [only] = found;
+  if (found.length !== 1 || only === undefined) {
+    throw new ReleaseError(
+      `${CHANGELOG} must hold exactly one section headed "${heading}", and it holds ${found.length}`,
+    );
+  }
+  const notes = notesBelow(changelog, only.index);
+  if (notes === "") {
+    throw new ReleaseError(`the section "${heading}" of ${CHANGELOG} is empty`);
+  }
+  return { heading, headline: only.headline, notes };
 }
 
 export function checkHeadline(version: Version, headline: string | undefined): void {
@@ -52,7 +90,7 @@ export function cutChangelog(
 ): ChangelogCut {
   const notes = unreleasedNotes(changelog);
   const tag = tagOf(version);
-  if (headingLines(changelog, new RegExp(`^## ${escaped(tag)}(?:: .+)?$`, "u")).length > 0) {
+  if (headingLines(changelog, sectionPattern(tag)).length > 0) {
     throw new ReleaseError(`${CHANGELOG} already has a section for ${tag}`);
   }
   if (notes === "") {

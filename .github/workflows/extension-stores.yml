@@ -16,17 +16,19 @@ jobs:
   newest:
     if: github.repository == 'KyaniteHQ/threadsift' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       tag: ${{ steps.newest.outputs.tag }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-devenv
+      - name: Install the packages the tag reader imports
+        run: devenv tasks run ci:install
       - id: newest
         name: Find the newest stable release tag
-        run: |
-          refs=$(git ls-remote --tags --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'v*')
-          tag=$(cut -f2 <<< "$refs" | sed 's|^refs/tags/||' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Newest stable release tag: ${tag:-none, so no store holds a release of this workflow yet}" >> "$GITHUB_STEP_SUMMARY"
+        run: devenv shell -- node tools/extension-stores.ts newest
 
   status:
     needs: newest

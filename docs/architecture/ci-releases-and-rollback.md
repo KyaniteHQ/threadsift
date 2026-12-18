@@ -154,10 +154,12 @@ The outside facts behind the task's spend bounds:
 
 ## Releases
 
-- A moving image tag stays when a newer stable tag in its range exists. A stable tag counts as newer from the moment it is pushed, so a stable tag whose run fails blocks the moving tags of every older tag until it is deleted. Delete it, fix the cause on `main`, and tag again; the plan reads the changelog at the tagged commit, so a fix needs a new tag anyway.
+- A moving image tag stays when a newer stable tag in its range exists. A stable tag counts as newer from the moment it is pushed, so a stable tag whose run fails blocks the moving tags of every older tag whose `plan` job runs after the push, until it is deleted. Delete it, fix the cause on `main`, and tag again; the plan reads the changelog at the tagged commit, so a fix needs a new tag anyway.
 - A stable release takes its notes from its own section of the root changelog, and a release candidate from `## Unreleased`, because the changelog keeps every change since the last stable release there until that release is cut.
 - The publish job creates the GitHub Release as a draft and publishes it only after the draft lists every file, because the repository uses immutable releases, so a published release takes no new file ([gh release create](https://cli.github.com/manual/gh_release_create), Immutable Releases).
 - Rerun only the failed jobs of a release run, never all jobs. A new build pushes new digests, and the publish job then refuses to point the version tag, which never moves, at them.
+- The `plan` job decides once what the tag moves, from the tags in its clone. The `publish` job follows that answer and the notes the `plan` job saved, so a rerun of `publish` repeats the same plan, and `publish` installs no package while it holds a write token. A stable tag pushed after the `plan` job ran is not in that plan, and no step compares the two. A rerun of `publish` for the older tag then moves the moving tags and the `release` branch to the older tag when the run of the newer tag has not published, and stops at the `release` branch check when it has. Before a rerun of `publish`, check that no newer stable tag exists.
+- A release tag is `v<X.Y.Z>` or `v<X.Y.Z>-rc.<N>`, and `parseTag` is the only reader of that form: `tools/release.ts`, the `plan` job and the `newest` job of the stores workflow all use it. The `release` workflow starts on every `v[0-9]*` tag, so a tag with any other suffix, such as an earlier proof tag, fails its `plan` job before the build and publishes nothing.
 
 Verified on 2026-11-17 with two tag runs ([first](https://github.com/KyaniteHQ/threadsift/actions/runs/44159949236), [second](https://github.com/KyaniteHQ/threadsift/actions/runs/44164286715)): `docker buildx imagetools inspect` showed both platforms and two attestation manifests, the native arm64 start checks answered 200, the fast-forward push advanced `release` to the tagged commit's direct child, and an [ordinary main run](https://github.com/KyaniteHQ/threadsift/actions/runs/44162780681) left it unchanged.
 
@@ -196,7 +198,7 @@ The store's Verified CRX uploads setting (Package tab of the Developer Dashboard
 
 ### Store status
 
-The daily status run fails when a store's public version is not the tag's version 21 days or more after the tag's date, because Chrome's line for contacting support is three weeks ([review process](https://developer.chrome.com/docs/webstore/review-process)). Both stores also mail the owner about a rejection. GitHub turns a schedule off after 60 days without activity in a public repository ([`schedule`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
+The daily status run takes the newest stable tag on `origin` with `parseTag`, so a release candidate or a proof tag is never the tag it expects. It fails when a store's public version is not the tag's version 21 days or more after the tag's date, because Chrome's line for contacting support is three weeks ([review process](https://developer.chrome.com/docs/webstore/review-process)). Both stores also mail the owner about a rejection. GitHub turns a schedule off after 60 days without activity in a public repository ([`schedule`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
 ### Versions and the release pull request
 
