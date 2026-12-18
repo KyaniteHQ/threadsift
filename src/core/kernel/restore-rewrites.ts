@@ -41,8 +41,6 @@ function failedWhen(
 export const ITEM_REWRITES = {
   reason: failedWhen("reason", INTAKE_JOB_KINDS),
   digest_failure: failedWhen("digest_failure", ["digest"], ["key-refused"]),
-  read_to_end: (get) =>
-    sql`coalesce(${get("read_to_end")}, coalesce(${get("reading_progress")} = 100, 0))`,
 } satisfies Readonly<Record<string, Rewrite>>;
 
 export const PROPOSAL_REWRITES = {

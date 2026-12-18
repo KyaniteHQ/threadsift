@@ -6,7 +6,6 @@ import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
 import { START_CHECK } from "./restore-check-contract.ts";
 import type { CheckCursor } from "./restore-check-contract.ts";
-import { OpenWorkSchema } from "./restore-open-work.ts";
 import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -73,7 +72,7 @@ export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 
 export const QUEUED_DIGESTS = "queued-digests";
 
-export { OPEN_RECORDED, OPEN_UNRECORDED } from "./restore-open-work.ts";
+export const OPEN_RECORDED = "open-recorded";
 
 export const RESTORED_FILES = "files";
 
@@ -121,6 +120,7 @@ export const RESTORE_REFUSALS = [
   "no-manifest",
   "format",
   "other-release",
+  "other-build",
   "unknown-table",
   "unknown-column",
   "missing-column",
@@ -227,7 +227,7 @@ export const RUN_COUNTS = {
   queuedDigests: WholeCount,
 };
 
-export const DONE_COUNTS = { ...RUN_COUNTS, unfinished: OpenWorkSchema };
+export const DONE_COUNTS = { ...RUN_COUNTS, unfinished: WholeCount };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none"), ...Library }),

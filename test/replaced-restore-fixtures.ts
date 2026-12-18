@@ -130,7 +130,7 @@ async function restoredLogicalRows(
     Object.values(finished.dropped).filter((count) => count > 0),
     [],
   );
-  assert.deepEqual(finished.unfinished, { kind: "recorded", items: 0 });
+  assert.equal(finished.unfinished, 0);
 
   const { highlightedId } = library;
   const [read, kept, long] = await Promise.all([

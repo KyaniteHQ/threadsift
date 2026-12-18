@@ -8,7 +8,7 @@ import {
   START_REPLACED_CHECK,
 } from "../../../core/contract/restore-check-contract.ts";
 import type { ReplacedCheckState } from "../../../core/contract/restore-check-contract.ts";
-import { isAbsent } from "./restore-cells.ts";
+import { isAbsent } from "../../../core/kernel/restore-rules.ts";
 import { bitsOf, countedBits, keptPasses } from "./restore-kept-passes.ts";
 import type { Pass } from "./restore-kept-passes.ts";
 import type { Row } from "./restore-lines.ts";

@@ -36,7 +36,7 @@ const COUNT_MEANING = {
 } satisfies Readonly<Record<keyof typeof RUN_COUNTS, string>>;
 
 const UNFINISHED_MEANING =
-  "`recorded` when the zip names each item that had an open job when the export read it, with `items` their number, each restored with Try again, or `unrecorded` when the zip does not name them: a positive `items` is the count the zip reports, and `items` of 0 means the zip does not say whether any item had unfinished work. The restore starts no fetch and no Provider call for an item the zip names. It is known only when the restore is done";
+  "the number of items that had an open job when the export read them, each restored with Try again. The restore starts no fetch and no Provider call for such an item. It is known only when the restore is done";
 
 const PHASE_NAMES = codeList(COPY_RESTORE_PHASES);
 

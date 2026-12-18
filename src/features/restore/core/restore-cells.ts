@@ -1,25 +1,6 @@
 import { z } from "zod";
 
-import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
-import {
-  ArticleWordsSchema,
-  DigestFailureSchema,
-  ReadingProgressSchema,
-} from "../../../core/contract/item-wire.ts";
-import {
-  OPEN_WORK_FIELD,
-  OpenOperationsSchema,
-  PENDING_DIGEST_FIELD,
-  PENDING_PAGE_ADDRESS_FIELD,
-  PENDING_PAGE_FIELD,
-} from "../../../core/contract/open-work.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
-import { ResurfacedOnSchema } from "../../../core/contract/today-contract.ts";
-import { capturesItem, isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
-import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
-import { highlights, items } from "../../../core/kernel/schema.ts";
-import { BOUNDED_CELLS } from "./restore-bounded-cells.ts";
-import type { Row } from "./restore-lines.ts";
 
 function isJson(text: string): boolean {
   try {
@@ -51,22 +32,7 @@ function valueOf(
   }
 }
 
-const ReadToEndSchema = z.union([z.literal(0), z.literal(1), z.null()]);
-
-const CELL_OVERRIDES: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
-  [`items.${items.articleWords.name}`, ArticleWordsSchema],
-  [`items.${items.digestFailure.name}`, DigestFailureSchema],
-  [`items.${items.readingProgress.name}`, ReadingProgressSchema],
-  [`items.${items.readToEnd.name}`, ReadToEndSchema],
-  [`items.${items.resurfacedOn.name}`, ResurfacedOnSchema],
-  ...BOUNDED_CELLS,
-  [`highlights.${highlights.exact.name}`, ExactSchema],
-  [`highlights.${highlights.prefix.name}`, HighlightContextSchema],
-  [`highlights.${highlights.suffix.name}`, HighlightContextSchema],
-]);
-
 export function cellOf(
-  table: string,
   column: Readonly<{
     name: string;
     columnType: string;
@@ -74,44 +40,9 @@ export function cellOf(
     notNull: boolean;
     enumValues: unknown;
   }>,
+  declared: z.ZodType | undefined,
 ) {
-  const cell =
-    CELL_OVERRIDES.get(`${table}.${column.name}`) ??
-    valueOf(column, Names.parse(column.enumValues) ?? []);
+  const cell = declared ?? valueOf(column, Names.parse(column.enumValues) ?? []);
 
   return column.notNull ? cell : cell.nullable();
-}
-
-const OPTIONAL_CELLS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
-  [`items.${OPEN_WORK_FIELD}`, OpenOperationsSchema],
-  [
-    `items.${PENDING_DIGEST_FIELD}`,
-    z.string().refine((stored) => isReadableDigest(readStoredDigest(stored))),
-  ],
-  [`items.${PENDING_PAGE_FIELD}`, z.string().refine((stored) => isStoredPage(stored))],
-  [`items.${PENDING_PAGE_ADDRESS_FIELD}`, z.string().refine((address) => takesPage(address))],
-]);
-
-export function optionalCellOf(table: string, name: string): z.ZodType {
-  const cell = OPTIONAL_CELLS.get(`${table}.${name}`);
-
-  if (cell === undefined) throw new Error(`${table}.${name} is no optional field of a restore`);
-
-  return cell;
-}
-
-export function isAbsent(cell: unknown): cell is null | undefined {
-  return cell === undefined || cell === null;
-}
-
-export function validPage(row: Readonly<Row>): boolean {
-  const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
-  const key = z.string().safeParse(row["normalized_url"]);
-  const original = z.string().safeParse(row["original_url"]);
-
-  if (!address.success || !key.success || !original.success) {
-    return isAbsent(row[PENDING_PAGE_FIELD]) && isAbsent(row[PENDING_PAGE_ADDRESS_FIELD]);
-  }
-
-  return !isAbsent(row[PENDING_PAGE_FIELD]) && capturesItem(address.data, key.data, original.data);
 }

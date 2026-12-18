@@ -22,7 +22,7 @@ export const TEXT = new TextEncoder();
 const ManifestSchema = z.looseObject({
   format: z.number(),
   migration: z.string().nullable(),
-  tables: z.record(z.string(), z.object({ files: z.array(z.string()), rows: z.number() })),
+  tables: z.record(z.string(), z.looseObject({ files: z.array(z.string()), rows: z.number() })),
   sequences: z.record(z.string(), z.number()),
   openItems: z.number(),
   replaced: z
@@ -200,6 +200,7 @@ export function withRecordLines(
     tables: {
       ...manifest.tables,
       [table]: {
+        ...manifest.tables[table],
         files: manifest.tables[table]?.files ?? [],
         rows: (manifest.tables[table]?.rows ?? 0) + lines.length - old.length,
       },

@@ -75,7 +75,7 @@ function withTaskLine(entries: Entries, id: number, copied: number | null): Entr
 function withOpenWork(entries: Entries, id: number): Entries {
   return withManifest(
     withLine(entries, "items", id, (row) => ({ ...row, open_work: "digest" })),
-    (manifest) => ({ ...manifest, openItems: (manifest.openItems ?? 0) + 1 }),
+    (manifest) => ({ ...manifest, openItems: manifest.openItems + 1 }),
   );
 }
 

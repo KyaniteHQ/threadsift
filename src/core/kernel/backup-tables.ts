@@ -1,6 +1,9 @@
 import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
 import type { BackupTable } from "./backup-table-types.ts";
+import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
+import { ITEM_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
+import { ITEM_RULE } from "./restore-rules.ts";
 
 function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
@@ -34,10 +37,12 @@ export const BACKUP_TABLES = {
       "article_words",
       "x_note",
     ],
-    leftOut: ["added_by_token", "digest_failed", "read_state"],
+    leftOut: ["added_by_token"],
     optional: OPEN_WORK_FIELDS,
     mustBeEmpty: true,
     rewrites: ITEM_REWRITES,
+    cells: ITEM_CELLS,
+    rule: ITEM_RULE,
     rebuiltInto: ["search_parts"],
   },
   item_aliases: {
@@ -49,6 +54,7 @@ export const BACKUP_TABLES = {
     scope: "per-item",
     columns: ["item_id", "description", "stars", "language", "license", "topics", "pushed_at"],
     leftOut: [],
+    cells: GITHUB_REPO_CELLS,
   },
   threads: {
     scope: "per-item",
@@ -138,11 +144,13 @@ export const BACKUP_TABLES = {
       "start",
     ],
     leftOut: [],
+    cells: HIGHLIGHT_CELLS,
   },
   notes: {
     scope: "per-item",
     columns: ["item_id", "body", "revision", "created_at", "updated_at"],
     leftOut: [],
+    cells: NOTE_CELLS,
   },
   related_items: {
     scope: "per-item",

@@ -10,6 +10,7 @@ import {
   withLongKeys,
   withUnreadTaskPage,
 } from "./replaced-refusal-zips.ts";
+import { MANIFEST_VARIANTS } from "./restore-manifest-variants.ts";
 import {
   centralRecordOf,
   dataStartOf,
@@ -35,7 +36,7 @@ const CENTRAL_METHOD_AT = 10;
 
 const CENTRAL_CRC_AT = 16;
 
-type Variant = (entries: Entries, zip: Uint8Array) => Uint8Array | Promise<Uint8Array>;
+export type Variant = (entries: Entries, zip: Uint8Array) => Uint8Array | Promise<Uint8Array>;
 
 const changedFirstLine = (entries: Entries, table: string, change: (row: string) => string) =>
   withRecordLines(entries, table, ([first = "", ...rest]) => [change(first), ...rest]);
@@ -153,7 +154,11 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
           ...manifest,
           tables: {
             ...manifest.tables,
-            items: { files: manifest.tables["items"]?.files ?? [], rows: 99 },
+            items: {
+              ...manifest.tables["items"],
+              files: manifest.tables["items"]?.files ?? [],
+              rows: 99,
+            },
           },
         })),
       ),
@@ -207,7 +212,7 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
       zipOf(
         withManifest(entries, (manifest) => ({
           ...manifest,
-          tables: { ...manifest.tables, ghosts: { files: [], rows: 0 } },
+          tables: { ...manifest.tables, ghosts: { files: [], rows: 0, columns: [], optional: [] } },
         })),
       ),
   ],
@@ -259,6 +264,7 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
         );
       }),
   ],
+  ...MANIFEST_VARIANTS,
 ];
 
 const firstId = (entries: Entries, table: string) =>

@@ -2,9 +2,9 @@ import { z } from "zod";
 
 import { ATTEMPT_TABLES, TASK_ROLE } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
+import { isAbsent } from "../../../core/kernel/restore-rules.ts";
 import { attemptFolder } from "../../export/core/export-format.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
-import { isAbsent } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 import { postTextRows } from "./restore-post-text.ts";
 import { PagesSpent, replacedLookup, rowIdOf } from "./restore-replaced.ts";
