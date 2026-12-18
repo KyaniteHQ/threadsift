@@ -60,15 +60,13 @@ export async function saveThread(
     return { kind: "invalid", field: "content", reason: parsed.reason };
   }
 
-  const { db } = ports;
-
   const place = {
     ...parseLink(absoluteUrl),
     address: absoluteUrl,
     addedByToken: tokenIdOf(caller),
   };
 
-  const published = await publishThread(db, place, parsed.thread, {
+  const published = await publishThread(ports, place, parsed.thread, {
     supplied: suppliedChangeOf(digest),
     policy,
   });

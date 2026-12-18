@@ -14,14 +14,12 @@ import {
   highlights,
   items,
   itemTags,
-  searchParts,
   tags,
 } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
+import { HAS_POST_TEXT, POST_TEXT_HEAD } from "../../thread/core/post-text.ts";
 import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-store.ts";
 import { COVER_SOURCE_WINDOW, coverExcerpt, firstHighlightLine } from "./cover-excerpt.ts";
-
-const postPart = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
 
 export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
@@ -38,12 +36,10 @@ export const LIST_CARD_COLUMNS = {
   articleWords: items.articleWords,
   language: githubRepos.language,
   description: githubRepos.description,
-  excerpt: sql<
-    string | null
-  >`substr(coalesce(${items.postText}, (select ${searchParts.body} ${postPart} order by ${searchParts.id} limit 1)), 1, ${COVER_SOURCE_WINDOW + 1})`,
+  excerpt: sql<string | null>`substr(${POST_TEXT_HEAD}, 1, ${COVER_SOURCE_WINDOW + 1})`,
   firstKept: sql<
     string | null
-  >`case when ${items.source} = 'reddit' and not exists (select 1 ${postPart}) then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(
+  >`case when ${items.source} = 'reddit' and not ${HAS_POST_TEXT} then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(
     (value: string): ListItem["firstKept"] => {
       const comment = FirstKeptSchema.parse(JSON.parse(value));
       const text = coverExcerpt(comment.text, "reddit-comment");
