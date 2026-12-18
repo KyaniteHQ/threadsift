@@ -68,7 +68,7 @@ describe("the Topics the weekly disagreement check reads", () => {
       Object.keys(z.record(z.string(), z.unknown()).parse(JSON.parse(task?.inputs ?? "{}"))),
       ["topics", "decided"],
     );
-    assert.equal(task?.item_id, 24);
+    assert.equal(task?.item_id, null);
     assert.ok(Buffer.byteLength(task?.inputs ?? "") <= 14_000);
     assert.deepEqual(checksOf(instance), [
       { topic_id: topicId(instance, "Checked"), members: membersText(instance, [7, 8]) },

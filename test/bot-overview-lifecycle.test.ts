@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { caseOf } from "./bot-kinds-cases.ts";
-import { answeredAs, botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
+import { botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
 import { retireTasks, selectGrokBot } from "./bot-task-fixtures.ts";
 import { insertedTask, jobRow, taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
@@ -87,22 +87,5 @@ describe("a Topic overview keeps its task and job state across retries", () => {
     await executeClaimed(instance.core, job);
 
     assert.equal(instance.database.rowCount("ai_tasks", `job_id = ${String(job.id)}`), 0);
-  });
-
-  it("fails the task stale, without an error, when the Topic was deleted while the bot worked", async () => {
-    const sent = await answeredAs(instance, { kindCase: overview, job: await newJob() });
-
-    instance.database.exec("update items set topic_id = null where topic_id = 1");
-    instance.database.exec("delete from log_entries where topic_id = 1");
-    instance.database.exec("delete from topics where id = 1");
-
-    await executeClaimed(instance.core, sent.job);
-
-    const task = taskRow(instance, sent.id);
-
-    assert.deepEqual(
-      [task.state, task.refusal, jobRow(instance, sent.job.id).attempts],
-      ["failed", "stale", 0],
-    );
   });
 });

@@ -25,16 +25,16 @@ import type {
   SettledOutcome,
 } from "../kernel/job-outcome.ts";
 import { nextStaleRequeues, staleDelayMs } from "../kernel/job-retry.ts";
-import { enqueueItemJobs, enqueueQuietly, holding } from "../kernel/job-rows.ts";
+import { enqueueQuietly, enqueueSubjectJobs, holding } from "../kernel/job-rows.ts";
 import type { JobSpec } from "../kernel/job-spec.ts";
 import { deferredDue } from "../kernel/job-waiting.ts";
 import { jobs } from "../kernel/schema.ts";
-import type { JobRow } from "../kernel/schema.ts";
+import type { JobClaim, JobRow } from "../kernel/schema.ts";
 import { deleteQuietly, unnamed } from "./file-cleanup.ts";
 
 function writeWhileHolding(
   db: Database,
-  job: Readonly<JobRow>,
+  job: JobClaim,
   writes: ReadonlyArray<BatchItem<"sqlite">>,
   precondition?: Readonly<Precondition>,
 ) {
@@ -94,7 +94,7 @@ async function afterClose(
   files: JobFiles,
   closing: JobClosing,
 ): Promise<void> {
-  if (job.itemId !== null) await enqueueItemJobs(ports, job.itemId);
+  await enqueueSubjectJobs(ports, job);
 
   await closing.afterClosed?.(ports, job, wrote);
 

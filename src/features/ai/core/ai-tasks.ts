@@ -35,7 +35,9 @@ const CLAIM_LOST: NotStarted = { kind: "claim-lost" };
 
 const RUN_AGAIN: NotStarted = { kind: "run-again" };
 
-type OwningJob = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration" | "itemId">>;
+type OwningJob = Readonly<
+  Pick<JobRow, "id" | "attempts" | "attemptGeneration"> & { readonly itemId?: number }
+>;
 
 interface TaskOwner {
   readonly job: OwningJob;
@@ -249,7 +251,7 @@ export async function startCallerTask(
   owner: OwningJob,
 ) {
   const task = await startTask(ports, kind, text, input, CALLER_ORIGIN, {
-    itemId: owner.itemId,
+    itemId: owner.itemId ?? null,
     holds: holding(owner),
   });
 

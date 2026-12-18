@@ -5,7 +5,6 @@ import type { ReplacedTally } from "../../../core/contract/export-contract.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { unownedRun } from "../../../core/kernel/job-rows.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
@@ -13,8 +12,8 @@ import { missedIds, stampsHold } from "./export-stamp.ts";
 import type { Published } from "./export-stamp.ts";
 import type { PackedSlice } from "./export-zip.ts";
 
-export function runOf(db: Database, address: string): Promise<ExportRow | null> {
-  return unownedRun("export", address, (id) => rowById(db, exportRuns, id));
+export function runOf(db: Database, exportId: number): Promise<ExportRow | null> {
+  return rowById(db, exportRuns, exportId);
 }
 
 export function atParts(run: Readonly<ExportRow>) {

@@ -8,7 +8,7 @@ import {
   NO_TALLY,
   REPLACED_ATTEMPTS,
 } from "../src/core/contract/export-contract.ts";
-import type { UnownedJobKind } from "../src/core/contract/job-contract.ts";
+import type { RunJobKind } from "../src/core/kernel/job-rows.ts";
 import { SLICE_STATEMENTS } from "../src/features/export/core/export-end-slice.ts";
 import { endOfSlice } from "../src/features/export/core/export-end.ts";
 import { atClock } from "./clock-fixtures.ts";
@@ -63,7 +63,7 @@ export const jobAfterAttempts = (instance: Instance, id: number, attempts: numbe
     (row) => row.attempts === attempts,
   );
 
-function retryNow(instance: Instance, kind: UnownedJobKind): void {
+function retryNow(instance: Instance, kind: RunJobKind): void {
   instance.database.exec(
     "update jobs set next_attempt_at = 0 where state = 'queued' and kind = ?",
     kind,
@@ -73,7 +73,7 @@ function retryNow(instance: Instance, kind: UnownedJobKind): void {
 
 export function untilRetried<Value, Done extends Value>(
   instance: Instance,
-  kind: UnownedJobKind,
+  kind: RunJobKind,
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => value is Done,
@@ -81,7 +81,7 @@ export function untilRetried<Value, Done extends Value>(
 ): Promise<Done>;
 export function untilRetried<Value>(
   instance: Instance,
-  kind: UnownedJobKind,
+  kind: RunJobKind,
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => boolean,
@@ -89,7 +89,7 @@ export function untilRetried<Value>(
 ): Promise<Value>;
 export function untilRetried<Value>(
   instance: Instance,
-  kind: UnownedJobKind,
+  kind: RunJobKind,
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => boolean,

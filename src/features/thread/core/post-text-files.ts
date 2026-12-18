@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { INLINE_TEXT_BYTES } from "../../../core/contract/limits.ts";
 import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
-import type { ClaimedJob, JobFiles, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob, JobFiles, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
 
 const ENCODER = new TextEncoder();
@@ -25,7 +25,7 @@ async function keyOf(ports: Pick<JobPorts, "db">, itemId: number): Promise<strin
 
 export async function placePostText(
   ports: Pick<JobPorts, "db" | "files">,
-  job: Readonly<Pick<ClaimedJob, "itemId" | "attemptKey">>,
+  job: Readonly<Pick<ClaimedItemJob, "itemId" | "attemptKey">>,
   text: string | null | undefined,
 ): Promise<PlacedText> {
   if (text === undefined) return UNCHANGED;

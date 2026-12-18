@@ -4,7 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestField, hasDigest, storedTags } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import { opening } from "../../../core/kernel/job-rows.ts";
+import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { jobIs } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
@@ -86,9 +86,8 @@ export function replacedTextDigested(
       and(eq(jobs.kind, "related_pick"), eq(jobs.itemId, itemId), isNotNull(jobs.singleCall)) ??
         sql`0`,
     ),
-    opening(db, {
+    openingItemJob(db, {
       kind: "related_pick",
-      address: sql`${items.originalUrl}`,
       now,
       singleCall: "unspent",
       where: and(providerSet(), linking(sql`${items.id}`)) ?? sql`0`,

@@ -1,64 +1,23 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
-import { alias } from "drizzle-orm/sqlite-core";
 import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
 import type { BuiltFrom, OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import type { ClaimedJob } from "../../../core/kernel/job-outcome.ts";
-import { jobIsOpen, opening } from "../../../core/kernel/job-rows.ts";
-import { jobIs, jobOpen } from "../../../core/kernel/job-tables.ts";
-import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { aiTasks, items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
-import { coverageGaps, overviewOwner } from "./topic-coverage.ts";
+import type { ClaimedTopicJob } from "../../../core/kernel/job-outcome.ts";
+import { jobIsOpen } from "../../../core/kernel/job-rows.ts";
+import { aiTasks, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
+import { coverageGaps } from "./topic-coverage.ts";
+import { openingOverview } from "./topic-departure.ts";
 import { overviewContextField } from "./topic-overview-context.ts";
 
 export function continuingOverview(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
-  return opening(db, {
-    kind: "topic_overview",
-    address: sql`${items.originalUrl}`,
-    now: Date.now(),
-    where:
-      and(
-        sql`${items.id} = ${overviewOwner(topicId)}`,
-        providerSet(),
-        coverageGaps(topicId),
-        when,
-      ) ?? sql`0`,
-    topicId,
-  });
+  return openingOverview(db, topicId, sql`${coverageGaps(topicId)} and ${when}`);
 }
 
-const heldOverview = alias(jobs, "held_overview");
-
-export function overviewJobsFollow(
-  db: Database,
-  { loser, survivor }: Readonly<{ loser: number; survivor: number }>,
-  when: Readonly<SQLWrapper>,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  const survivorHeld = db
-    .select({ id: heldOverview.id })
-    .from(heldOverview)
-    .where(
-      and(
-        eq(heldOverview.itemId, jobs.itemId),
-        eq(heldOverview.kind, "topic_overview"),
-        jobOpen(heldOverview.state),
-        eq(heldOverview.topicId, survivor),
-      ),
-    );
-
-  const ofLoser = and(eq(jobs.kind, "topic_overview"), eq(jobs.topicId, loser), when);
-
-  return [
-    ...closeMatchingJobs(db, and(ofLoser, jobIs("running")) ?? sql`0`),
-    db
-      .update(jobs)
-      .set({ topicId: survivor })
-      .where(and(ofLoser, jobIs("queued"), notExists(survivorHeld))),
-  ];
+export function overviewJobsClosed(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
+  return closeMatchingJobs(db, sql`${eq(jobs.topicId, topicId)} and ${when}`);
 }
 
 export function overviewOpened(db: Database, topicId: number) {
@@ -130,11 +89,9 @@ function ownedByJob(jobId: number) {
 
 export function overviewGaveUp(
   db: Database,
-  { id, topicId }: Readonly<Pick<ClaimedJob, "id" | "topicId">>,
+  { id, topicId }: Pick<ClaimedTopicJob, "id" | "topicId">,
 ) {
   const marked = markTopicOverviewFailed(db, id, "gave-up");
-
-  if (topicId === null) return [marked];
 
   const owned = db
     .select({ topicId: sql<number>`${topics.id}`.as("topic_id") })

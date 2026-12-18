@@ -2,21 +2,22 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { OwnedJobKind } from "../../../core/contract/job-contract.ts";
+import type { JobKindAbout } from "../../../core/contract/job-contract.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, opening } from "../../../core/kernel/job-rows.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { enqueueRows, openingLibraryJob } from "../../../core/kernel/job-rows.ts";
 import { insertedProposals, removedOpen, whereSubject } from "./proposal-lifecycle.ts";
 import type { Proposed } from "./proposal-lifecycle.ts";
-import { NEWEST_DIGESTED_ITEM, claimedAt, claimingWeek } from "./scheduled-claim.ts";
+import { claimedAt, claimingWeek } from "./scheduled-claim.ts";
 
 const PLAIN_CHECK = "plain-check";
 
 type ModelKind = {
-  readonly [Kind in ProposalKind]: (typeof WEEKLY_TASK)[Kind] extends OwnedJobKind ? Kind : never;
+  readonly [Kind in ProposalKind]: (typeof WEEKLY_TASK)[Kind] extends JobKindAbout<"library">
+    ? Kind
+    : never;
 }[ProposalKind];
 
 type PlainKind = Exclude<ProposalKind, ModelKind>;
@@ -70,12 +71,7 @@ export function modelCheck<Kind extends ModelKind>(
 
       const [, opened] = await db.batch([
         claimingWeek(db, now, task),
-        opening(db, {
-          kind: task,
-          address: sql`${items.originalUrl}`,
-          now,
-          where: sql`${items.id} = ${NEWEST_DIGESTED_ITEM} and changes() > 0`,
-        }),
+        openingLibraryJob(db, { kind: task, now, where: sql`changes() > 0` }),
         ...after(db, now),
       ]);
 

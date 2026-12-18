@@ -2,23 +2,18 @@ import { and, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { z } from "zod";
 
-import type { Database } from "../../../core/kernel/database.ts";
 import { lostOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import { guardHolds } from "../../../core/kernel/guards.ts";
-import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import type {
+  AiJob,
   AiKindDeclaration,
   BotOnlyDeclaration,
-  Deferral,
   KindFace,
   ResultFace,
 } from "./ai-kind-types.ts";
 import { botAnswering } from "./bot-task-answering.ts";
 import { appliedFor } from "./bot-task-apply.ts";
-
-const BUSY_RETRY_MS = 15_000;
 
 function currentOf<Context>(
   schema: z.ZodType<Context>,
@@ -31,30 +26,12 @@ function currentOf<Context>(
   };
 }
 
-async function deferredBy(
-  db: Database,
-  deferral: Readonly<Deferral> | null,
-): Promise<JobOutcome | null> {
-  if (deferral === null || (await guardHolds(db, sql`not ${deferral.busy}`))) return null;
-
-  return {
-    deferredUntil: Date.now() + BUSY_RETRY_MS,
-    wait: deferral.wait,
-    countsAttempt: false,
-    writes: [],
-  };
-}
-
-function preparedFor<Context, Result, Basis>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
-): KindFace["prepare"] {
-  const { defer, holds, prepare, kind } = declaration;
+function preparedFor<Context, Result, Basis, Job extends AiJob>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
+): KindFace<Job>["prepare"] {
+  const { holds, prepare, kind } = declaration;
 
   return async (ports, job) => {
-    const deferred = await deferredBy(ports.db, defer?.(job) ?? null);
-
-    if (deferred !== null) return { kind: "settled", outcome: deferred };
-
     const prepared = await prepare(ports, job);
 
     if (prepared.kind === "settled") return prepared;
@@ -76,9 +53,9 @@ function preparedFor<Context, Result, Basis>(
   };
 }
 
-export function botFace<Context, Result, Basis>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
-): ResultFace {
+export function botFace<Context, Result, Basis, Job extends AiJob>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
+): ResultFace<Job> {
   const { describe, parse } = botAnswering(declaration);
 
   return {
@@ -90,7 +67,9 @@ export function botFace<Context, Result, Basis>(
   };
 }
 
-export function botOnlyFace<Context>(declaration: Readonly<BotOnlyDeclaration<Context>>): KindFace {
+export function botOnlyFace<Context, Job extends AiJob>(
+  declaration: Readonly<BotOnlyDeclaration<Context, Job>>,
+): KindFace<Job> {
   const { context, current, describe, kind, prepare } = declaration;
 
   return {

@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import {
-  INTAKE_JOB_KINDS,
-  JOB_KINDS,
-  isUnownedJobKind,
-} from "../src/core/contract/job-contract.ts";
+import { INTAKE_JOB_KINDS, jobKindsAbout } from "../src/core/contract/job-contract.ts";
 import { readTask, readWorld } from "./ai-task-read-http.ts";
 import { WEBHOOK_FIELDS, schemaFields } from "./bot-skills-fields.ts";
 import { SKILL_PATH, botFile, proseOf, sectionOf, spansOf } from "./bot-skills-reader.ts";
@@ -37,10 +33,11 @@ describe("the skill names the task kinds, the task fields and the answer fields 
       .filter((line) => /^ {3}- `/u.test(line))
       .flatMap((line) => spansOf(line.split(":")[0] ?? "").filter((span) => KIND.test(span)));
 
-    const modelJobs = JOB_KINDS.filter(
-      (kind) =>
-        !isUnownedJobKind(kind) && !INTAKE_JOB_KINDS.some((intakeKind) => intakeKind === kind),
-    );
+    const modelJobs = [
+      ...jobKindsAbout("item"),
+      ...jobKindsAbout("topic"),
+      ...jobKindsAbout("library"),
+    ].filter((kind) => !INTAKE_JOB_KINDS.some((intakeKind) => intakeKind === kind));
     assert.deepEqual(kinds.toSorted(), [...modelJobs, intake.kind].toSorted());
   });
 

@@ -5,7 +5,7 @@ import { refusedAi } from "../src/core/contract/ai-contract.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { refusalOutcome } from "../src/core/kernel/guarded-outcome.ts";
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedItemJob } from "../src/core/kernel/job-outcome.ts";
 import type { Instance, Json } from "./instance.ts";
 import { redditAddressOf, listing, postListing } from "./reader-thread-fixtures.ts";
 
@@ -153,7 +153,7 @@ export function seedGithubCooldown(instance: Instance): void {
 export const hopResults = (warnings: ReadonlyArray<string>) =>
   hopLines(warnings).map((line) => z.object({ result: z.string() }).parse(JSON.parse(line)).result);
 
-export function retryAfterDeferral(instance: Instance, job: Readonly<ClaimedJob>) {
+export function retryAfterDeferral(instance: Instance, job: Readonly<ClaimedItemJob>) {
   return refusalOutcome(instance.core.db, job, {
     result: { ...refusedAi("provider-busy", 429), retryAt: Date.now() + DAY_MS, taskId: null },
     current: sql`1`,

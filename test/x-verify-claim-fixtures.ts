@@ -11,7 +11,12 @@ import type { Instance } from "./instance.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { allJudged, storedForVerification } from "./x-verify-job-fixtures.ts";
 
-function storedWaiting(instance: Instance, itemId: number, statusId: string, value: XThreadValue) {
+export function storedWaiting(
+  instance: Instance,
+  itemId: number,
+  statusId: string,
+  value: XThreadValue,
+) {
   return storedForVerification(instance, itemId, statusId, value, {
     judged: allJudged(value),
     waiting: true,
@@ -93,7 +98,6 @@ export async function dueKindsBesideVerification(
   await db.insert(jobs).values({
     kind: "digest",
     itemId,
-    address: xAddressOf(statusId),
     state: "queued",
     nextAttemptAt: 0,
   });

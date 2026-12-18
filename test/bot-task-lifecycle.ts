@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { applyOutcome } from "../src/core/compose/job-finish.ts";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
-import type { JobOutcome } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow, JobOutcome } from "../src/core/kernel/job-outcome.ts";
 import { holding } from "../src/core/kernel/job-rows.ts";
 import { botStep } from "../src/features/ai/core/bot-step.ts";
 import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
@@ -53,7 +53,7 @@ export function step(instance: Instance, job: Readonly<ClaimedJob>) {
 
 export function applied(
   instance: Instance,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedRow>,
   outcome: JobOutcome,
 ): Promise<void> {
   return applyOutcome(instance.core, job, outcome, HANDLERS[job.kind]);
@@ -62,7 +62,7 @@ export function applied(
 export async function settle(
   instance: Instance,
   job: Readonly<ClaimedJob>,
-  holder: Readonly<ClaimedJob> = job,
+  holder: Readonly<ClaimedRow> = job,
 ): Promise<void> {
   await applied(instance, holder, await step(instance, job));
 }

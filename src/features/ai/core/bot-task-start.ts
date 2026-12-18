@@ -30,10 +30,14 @@ interface BotOwner {
   readonly attempts: number;
 }
 
-export const ownerOf = (job: Readonly<JobRow>): BotOwner => ({
+type OwningJob = Readonly<
+  Pick<JobRow, "id" | "attempts" | "attemptGeneration"> & { readonly itemId?: number }
+>;
+
+export const ownerOf = (job: OwningJob): BotOwner => ({
   claim: holding(job),
   jobId: job.id,
-  itemId: job.itemId,
+  itemId: job.itemId ?? null,
   attempts: job.attempts + 1,
 });
 

@@ -2,7 +2,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
 import { readPostText } from "../../thread/core/post-text.ts";
 import { generationCurrent, staleOutcome } from "./digest-input.ts";
@@ -13,7 +13,7 @@ class PostTextUnreadable extends Error {}
 
 async function unreadableText(
   db: Database,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
 ): Promise<JobOutcome> {
   const stale = await staleOutcome(db, item);
@@ -36,7 +36,7 @@ type DigestText = { readonly text: string | null } | { readonly outcome: JobOutc
 
 export async function readDigestText(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
 ): Promise<DigestText> {
   if (item.postTextKey === null) return { text: item.postText };

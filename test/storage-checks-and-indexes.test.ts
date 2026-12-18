@@ -30,7 +30,7 @@ describe("jobs and the Log accept only known values", () => {
     }, /log_entries_action/u);
   });
 
-  it("refuses an unknown job kind on insert and update", () => {
+  it("refuses an unknown job kind on insert and update, and an Item or an address on a job of a kind that has none", () => {
     database.exec(
       "insert into items (id, source, kind, normalized_url, original_url, saved_at) values (1, 'article', 'article', 'https://example.com/job', 'https://example.com/job', 0)",
     );
@@ -44,6 +44,10 @@ describe("jobs and the Log accept only known values", () => {
     assert.throws(() => {
       database.exec("update jobs set kind = 'unknown' where item_id = 1");
     }, /jobs_values_check/u);
+
+    for (const kind of ["digest", "topic_overview", "proposals", "export"]) {
+      assert.throws(() => insert.run(kind), /jobs_(?:subject|address)_check/u);
+    }
   });
 });
 

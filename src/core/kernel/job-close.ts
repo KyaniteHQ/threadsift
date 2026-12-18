@@ -3,12 +3,12 @@ import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
-import type { UnownedJobKind } from "../contract/job-contract.ts";
 import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
 import { pageDiscarded } from "./captured-page.ts";
 import type { Database } from "./database.ts";
 import type { JobCurrency } from "./job-outcome.ts";
-import { unownedAddress } from "./job-rows.ts";
+import { jobsOfRun } from "./job-rows.ts";
+import type { RunJobKind } from "./job-rows.ts";
 import { jobOpen } from "./job-tables.ts";
 import { aiTasks, jobs, xVerifications } from "./schema.ts";
 import type { JobRow } from "./schema.ts";
@@ -46,8 +46,8 @@ export function closeMatchingJobs(db: Database, which: Readonly<SQLWrapper>) {
   return [supersededTasks(db, inArray(aiTasks.jobId, matching)), closeJobs(db, which)] as const;
 }
 
-export function closeRunJobs(db: Database, kind: UnownedJobKind, runId: number) {
-  return closeJobs(db, and(eq(jobs.kind, kind), eq(jobs.address, unownedAddress(kind, runId))));
+export function closeRunJobs(db: Database, kind: RunJobKind, runId: number) {
+  return closeJobs(db, jobsOfRun(kind, runId));
 }
 
 export function closeItemJobs(

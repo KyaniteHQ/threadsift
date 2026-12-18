@@ -5,9 +5,9 @@ import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedExport, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { openingUnowned } from "../../../core/kernel/job-rows.ts";
-import { defineUnownedJob } from "../../../core/kernel/job-spec.ts";
+import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { openingRunJob } from "../../../core/kernel/job-rows.ts";
+import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import { atParts, checkpoint, guardMissWrites, runOf, sliceHolds } from "./export-checkpoint.ts";
@@ -17,7 +17,7 @@ import type { BuiltSlice } from "./export-slice.ts";
 import { generationOf, packedSlice } from "./export-zip.ts";
 
 export function openingExportJob(db: Database, scope: Readonly<SQLWrapper>) {
-  return openingUnowned(db, "export", exportRuns, scope);
+  return openingRunJob(db, "export", scope);
 }
 
 export function endedExport(db: Database, which: Readonly<SQLWrapper>, reason: ExportFailure) {
@@ -33,7 +33,7 @@ function failure(db: Database, exportId: number, reason: ExportFailure) {
 
 async function committed(
   ports: JobPorts,
-  job: Readonly<ClaimedExport>,
+  job: ClaimOf<"export">,
   { run, slice, started }: Readonly<{ run: ExportRow; slice: BuiltSlice; started: number }>,
 ): Promise<JobOutcome> {
   const { db, files } = ports;
@@ -70,9 +70,9 @@ async function committed(
   };
 }
 
-async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Promise<JobOutcome> {
+async function attemptSlice(ports: JobPorts, job: ClaimOf<"export">): Promise<JobOutcome> {
   const { db } = ports;
-  const run = await runOf(db, job.address);
+  const run = await runOf(db, job.exportId);
 
   if (run?.state !== "running") return { writes: [] };
 
@@ -98,8 +98,8 @@ async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Prom
   return committed(ports, job, { run, slice, started });
 }
 
-export const exportHandler = defineUnownedJob("export", {
+export const exportHandler = defineJob("export", {
   deadlineMs: EXPORT_SLICE_DEADLINE_MS,
   attempt: attemptSlice,
-  exhausted: (db, exportId) => [failure(db, exportId, "gave-up")],
+  exhausted: (db, { exportId }) => [failure(db, exportId, "gave-up")],
 });

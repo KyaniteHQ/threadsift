@@ -6,7 +6,7 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { UnitContext, UnitPlan } from "./merge-unit.ts";
 import { topicLinked, topicMoves } from "./topic-moves.ts";
-import { continuingOverview, overviewJobsFollow, overviewRemoved } from "./topic-overview-run.ts";
+import { continuingOverview, overviewJobsClosed, overviewRemoved } from "./topic-overview-run.ts";
 
 export async function planTopicUnit({
   db,
@@ -21,7 +21,7 @@ export async function planTopicUnit({
     moves: [
       ...topicMoves(db, from.id, into.id, linked),
       overviewRemoved(db, from.id, gone),
-      ...overviewJobsFollow(db, { loser: from.id, survivor: into.id }, gone),
+      ...overviewJobsClosed(db, from.id, gone),
     ],
     cursor: null,
     before: [

@@ -1,7 +1,11 @@
 import { sql } from "drizzle-orm";
 
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedJob, JobPorts, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import type {
+  ClaimedIntakeJob,
+  JobPorts,
+  SettledOutcome,
+} from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
 import type { ApiRead } from "./x-api-read.ts";
@@ -15,7 +19,7 @@ function pendingDigestIs(itemId: number, pending: string | null) {
 
 async function reselected(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   { reads, stopped }: Readonly<ApiRead>,
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {
@@ -28,7 +32,7 @@ async function reselected(
 
 export async function apiPublished(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   read: Readonly<ApiRead>,
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {

@@ -1,11 +1,12 @@
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { isUnownedJobKind } from "../contract/job-contract.ts";
+import { INTAKE_JOB_KINDS, isJobAbout } from "../contract/job-contract.ts";
 import type {
+  IntakeJobKind,
+  JOB_SUBJECT,
   JobKind,
-  OwnedJobKind,
-  UnownedJobKind,
+  JobKindAbout,
   WaitReason,
 } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
@@ -29,56 +30,107 @@ export type JobPorts = Pick<
 
 export type JobWrites = ReadonlyArray<BatchItem<"sqlite">>;
 
-type Claim<Kind extends JobKind, Owner extends number | null> = Omit<JobRow, "kind" | "itemId"> & {
-  readonly kind: Kind;
-  readonly itemId: Owner;
+type SubjectColumn = "itemId" | "topicId" | "exportId" | "restoreId";
+
+interface SubjectFields {
+  readonly item: {
+    readonly itemId: number;
+    readonly attemptKey: string;
+    readonly imagePrefix: string;
+  };
+  readonly topic: { readonly topicId: number };
+  readonly library: object;
+  readonly export: { readonly exportId: number };
+  readonly restore: { readonly restoreId: number };
+}
+
+type Claims = {
+  readonly [Kind in JobKind]: Readonly<Omit<JobRow, "kind" | "address" | SubjectColumn>> & {
+    readonly kind: Kind;
+    readonly address: Kind extends IntakeJobKind ? string : null;
+  } & SubjectFields[(typeof JOB_SUBJECT)[Kind]];
 };
 
-export type ClaimedJob = Claim<OwnedJobKind, number> & {
-  readonly attemptKey: string;
-  readonly imagePrefix: string;
-};
+export type ClaimOf<Kind extends JobKind> = Claims[Kind];
 
-export type ClaimedUnowned<Kind extends UnownedJobKind> = Claim<Kind, null>;
+export type ClaimedRow = ClaimOf<JobKind>;
 
-export type ClaimedExport = ClaimedUnowned<"export">;
+export type ClaimedItemJob = ClaimOf<JobKindAbout<"item">>;
 
-export type ClaimedRestore = ClaimedUnowned<"restore">;
+export type ClaimedIntakeJob = ClaimOf<IntakeJobKind>;
 
-type ClaimedUnownedOf<Kind extends UnownedJobKind> = Kind extends UnownedJobKind
-  ? ClaimedUnowned<Kind>
-  : never;
-
-export type ClaimedRow = ClaimedJob | ClaimedUnownedOf<UnownedJobKind>;
+export type ClaimedTopicJob = ClaimOf<JobKindAbout<"topic">>;
 
 interface ClaimedColumns extends JobRow {
   readonly attemptKey: string | null;
   readonly imagePrefix: string | null;
 }
 
-function ownedClaim(row: Readonly<ClaimedColumns>): ClaimedJob {
-  const { attemptKey, imagePrefix, ...columns } = row;
+function isIntake(kind: JobKind): kind is IntakeJobKind {
+  return INTAKE_JOB_KINDS.some((intake) => intake === kind);
+}
 
-  if (
-    isUnownedJobKind(columns.kind) ||
-    columns.itemId === null ||
-    attemptKey === null ||
-    imagePrefix === null
-  ) {
-    throw new Error(`Job ${String(row.id)} of kind ${row.kind} is not owned by an Item`);
-  }
+function misfit({ id, kind }: Readonly<Pick<JobRow, "id" | "kind">>): Error {
+  return new Error(`Job ${String(id)} of kind ${kind} does not hold the subject of its kind`);
+}
 
-  return { ...columns, kind: columns.kind, itemId: columns.itemId, attemptKey, imagePrefix };
+function itemClaim(row: Readonly<ClaimedColumns>, kind: JobKindAbout<"item">): ClaimedItemJob {
+  const {
+    kind: _kind,
+    topicId: _topicId,
+    exportId: _exportId,
+    restoreId: _restoreId,
+    attemptKey,
+    imagePrefix,
+    address,
+    itemId,
+    ...columns
+  } = row;
+
+  if (itemId === null || attemptKey === null || imagePrefix === null) throw misfit(row);
+
+  const claim = { ...columns, itemId, attemptKey, imagePrefix };
+
+  if (!isIntake(kind)) return { ...claim, kind, address: null };
+
+  if (address === null) throw misfit(row);
+
+  return { ...claim, kind, address };
 }
 
 export function claimedRow(row: Readonly<ClaimedColumns>): ClaimedRow {
-  const { attemptKey: _key, imagePrefix: _prefix, kind, itemId, ...columns } = row;
+  if (isJobAbout("item", row.kind)) return itemClaim(row, row.kind);
 
-  if (!isUnownedJobKind(kind)) return ownedClaim(row);
+  const {
+    kind,
+    attemptKey: _key,
+    imagePrefix: _prefix,
+    address: _address,
+    itemId: _itemId,
+    topicId,
+    exportId,
+    restoreId,
+    ...columns
+  } = row;
+  const claim = { ...columns, address: null };
 
-  if (itemId !== null) throw new Error(`Job ${String(row.id)} is a ${kind} with an Item`);
+  if (isJobAbout("library", kind)) return { ...claim, kind };
 
-  return { ...columns, kind, itemId };
+  if (isJobAbout("topic", kind)) {
+    if (topicId === null) throw misfit(row);
+
+    return { ...claim, kind, topicId };
+  }
+
+  if (isJobAbout("export", kind)) {
+    if (exportId === null) throw misfit(row);
+
+    return { ...claim, kind, exportId };
+  }
+
+  if (restoreId === null) throw misfit(row);
+
+  return { ...claim, kind, restoreId };
 }
 
 export interface JobCurrency {

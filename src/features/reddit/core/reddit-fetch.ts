@@ -1,6 +1,6 @@
 import { REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
 import type { LinkRoute } from "../../../core/contract/links.ts";
-import type { ClaimedJob } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob } from "../../../core/kernel/job-outcome.ts";
 import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Concluded, Fetched } from "../../media/core/details.ts";
@@ -33,7 +33,7 @@ function threadFilled(
 
 export async function fetchedWithThread(
   ports: RedditPorts,
-  source: Readonly<ClaimedJob>,
+  source: Readonly<ClaimedIntakeJob>,
   { link, ref }: Readonly<RedditRoute>,
   deadline: AbortSignal,
 ): Promise<Fetched> {

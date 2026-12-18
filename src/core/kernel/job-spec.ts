@@ -2,19 +2,18 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import type { JobKind, OwnedJobKind, UnownedJobKind } from "../contract/job-contract.ts";
+import type { JobKind, JobKindAbout } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import type {
-  Closing,
-  ClaimedJob,
+  ClaimOf,
+  ClaimedItemJob,
   ClaimedRow,
-  ClaimedUnowned,
+  Closing,
   JobClosing,
   JobOutcome,
   JobPorts,
   JobWrites,
 } from "./job-outcome.ts";
-import { enqueueRunJobs, unownedOwnerId } from "./job-rows.ts";
 
 export interface InputFact {
   readonly key: SQLiteColumn;
@@ -22,24 +21,17 @@ export interface InputFact {
   readonly pending?: SQLiteColumn;
 }
 
-interface ItemDeclaration {
+interface Declaration<Kind extends JobKind> {
   readonly deadlineMs: number;
-  readonly attempt: (ports: JobPorts, job: Readonly<ClaimedJob>) => Promise<JobOutcome>;
-  readonly blockedBy?: ReadonlyArray<JobKind>;
-  readonly input?: InputFact;
-  readonly exhausted?: (db: Database, job: Readonly<ClaimedJob>) => JobWrites;
-  readonly closing?: (db: Database, job: Readonly<ClaimedJob>, how: Closing) => JobWrites;
-  readonly afterClosed?: (
-    ports: JobPorts,
-    job: Readonly<ClaimedJob>,
-    closed: boolean,
-  ) => Promise<void>;
+  readonly attempt: (ports: JobPorts, job: ClaimOf<Kind>) => Promise<JobOutcome>;
+  readonly exhausted?: (db: Database, job: ClaimOf<Kind>) => JobWrites;
+  readonly closing?: (db: Database, job: ClaimOf<Kind>, how: Closing) => JobWrites;
+  readonly afterClosed?: (ports: JobPorts, job: ClaimOf<Kind>, closed: boolean) => Promise<void>;
 }
 
-interface UnownedDeclaration<Kind extends UnownedJobKind> {
-  readonly deadlineMs: number;
-  readonly attempt: (ports: JobPorts, job: Readonly<ClaimedUnowned<Kind>>) => Promise<JobOutcome>;
-  readonly exhausted?: (db: Database, runId: number) => JobWrites;
+interface ItemGates {
+  readonly blockedBy?: ReadonlyArray<JobKindAbout<"item">>;
+  readonly input?: InputFact;
 }
 
 export interface JobSpec<Kind extends JobKind = JobKind> extends JobClosing {
@@ -47,79 +39,56 @@ export interface JobSpec<Kind extends JobKind = JobKind> extends JobClosing {
   readonly deadlineMs: number;
   readonly blockedBy: ReadonlyArray<JobKind>;
   readonly input?: InputFact | undefined;
-  readonly attempt: (ports: JobPorts, job: Readonly<ClaimedRow>) => Promise<JobOutcome>;
-  readonly exhausted?: ((db: Database, job: Readonly<ClaimedRow>) => JobWrites) | undefined;
-  readonly inputCurrent?: ((job: Readonly<ClaimedRow>) => SQLWrapper) | undefined;
+  readonly attempt: (ports: JobPorts, job: ClaimedRow) => Promise<JobOutcome>;
+  readonly exhausted?: ((db: Database, job: ClaimedRow) => JobWrites) | undefined;
+  readonly inputCurrent?: ((job: ClaimedRow) => SQLWrapper) | undefined;
 }
 
 export type Specs = { readonly [Kind in JobKind]: JobSpec<Kind> };
 
-function itemClaim(job: Readonly<ClaimedRow>): Readonly<ClaimedJob> {
-  if (job.itemId === null) {
-    throw new Error(`Job ${String(job.id)} of kind ${job.kind} is not owned by an Item`);
-  }
-
-  return job;
-}
-
-function isUnownedClaim<Kind extends UnownedJobKind>(
-  kind: Kind,
-  job: Readonly<ClaimedRow>,
-): job is Readonly<ClaimedRow> & ClaimedUnowned<Kind> {
+function isOfKind<Kind extends JobKind>(kind: Kind, job: ClaimedRow): job is ClaimOf<Kind> {
   return job.kind === kind;
 }
 
-function unownedClaim<Kind extends UnownedJobKind>(
-  kind: Kind,
-  job: Readonly<ClaimedRow>,
-): Readonly<ClaimedUnowned<Kind>> {
-  if (!isUnownedClaim(kind, job)) {
+function claimOf<Kind extends JobKind>(kind: Kind, job: ClaimedRow): ClaimOf<Kind> {
+  if (!isOfKind(kind, job)) {
     throw new Error(`Job ${String(job.id)} of kind ${job.kind} is not a ${kind} job`);
   }
 
   return job;
 }
 
-function inputHolds(input: Readonly<InputFact>, job: Readonly<ClaimedJob>) {
+function inputHolds(input: Readonly<InputFact>, job: ClaimedItemJob) {
   return sql`exists (select 1 from ${input.key.table} where ${input.key} = ${job.itemId} and ${input.version} is ${job.attemptGeneration})`;
 }
 
-export function defineJob<Kind extends OwnedJobKind>(
+export function defineJob<Kind extends JobKind>(
   kind: Kind,
-  { deadlineMs, attempt, blockedBy = [], input, exhausted, closing, afterClosed }: ItemDeclaration,
-): JobSpec<Kind> {
-  return {
-    kind,
-    deadlineMs,
-    blockedBy,
-    input,
-    attempt: (ports, job) => attempt(ports, itemClaim(job)),
-    exhausted: exhausted === undefined ? undefined : (db, job) => exhausted(db, itemClaim(job)),
-    closing: closing === undefined ? undefined : (db, job, how) => closing(db, itemClaim(job), how),
-    afterClosed:
-      afterClosed === undefined
-        ? undefined
-        : (ports, job, closed) => afterClosed(ports, itemClaim(job), closed),
-    inputCurrent: input === undefined ? undefined : (job) => inputHolds(input, itemClaim(job)),
-  };
-}
-
-export function defineUnownedJob<Kind extends UnownedJobKind>(
-  kind: Kind,
-  { deadlineMs, attempt, exhausted }: UnownedDeclaration<Kind>,
+  { deadlineMs, attempt, exhausted, closing, afterClosed }: Declaration<Kind>,
 ): JobSpec<Kind> {
   return {
     kind,
     deadlineMs,
     blockedBy: [],
-    attempt: (ports, job) => attempt(ports, unownedClaim(kind, job)),
-    exhausted: (db, job) => {
-      const runId = unownedOwnerId(kind, job.address);
+    attempt: (ports, job) => attempt(ports, claimOf(kind, job)),
+    exhausted: exhausted === undefined ? undefined : (db, job) => exhausted(db, claimOf(kind, job)),
+    closing:
+      closing === undefined ? undefined : (db, job, how) => closing(db, claimOf(kind, job), how),
+    afterClosed:
+      afterClosed === undefined
+        ? undefined
+        : (ports, job, closed) => afterClosed(ports, claimOf(kind, job), closed),
+  };
+}
 
-      return exhausted === undefined || runId === null ? [] : exhausted(db, runId);
-    },
-    afterClosed: async (ports, job, closed) => {
-      if (closed) await enqueueRunJobs(ports, job);
-    },
+export function defineItemJob<Kind extends JobKindAbout<"item">>(
+  kind: Kind,
+  { blockedBy = [], input, ...declaration }: Declaration<Kind> & ItemGates,
+): JobSpec<Kind> {
+  return {
+    ...defineJob(kind, declaration),
+    blockedBy,
+    input,
+    inputCurrent: input === undefined ? undefined : (job) => inputHolds(input, claimOf(kind, job)),
   };
 }

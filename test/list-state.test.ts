@@ -107,7 +107,7 @@ describe("a changed Item keeps the rows and the counts true", () => {
     assert.deepEqual(progressed.items[1], FOUR);
     const processing = { ...FIVE, status: "processing", reason: null, retry: null } as const;
     const pending = ready([processing, FOUR], null, SEARCH_A);
-    const waiting = { ...processing, wait: { reason: "topic-busy", retryAt: 900 } } as const;
+    const waiting = { ...processing, wait: { reason: "reddit-limit", retryAt: 900 } } as const;
     const advanced = withReadingProgress(pending, 5, 75);
     const polled = readyOf(withRead(advanced, { ...waiting, readingProgress: 10 }));
     assert.equal(polled.items[0]?.readingProgress, 75);

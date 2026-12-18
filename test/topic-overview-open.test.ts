@@ -193,7 +193,7 @@ describe("deleting an Item with a Provider saved", () => {
   });
 });
 
-describe("Try again while a run is open for another Item of the Topic", () => {
+describe("Try again while a run of the Topic is open", () => {
   let instance: Instance;
 
   before(async () => {
@@ -221,7 +221,7 @@ describe("Try again while a run is open for another Item of the Topic", () => {
 });
 
 describe("two Items of one Topic that publish together with an HTTP Provider saved", () => {
-  it("sends the Provider one Topic overview request at a time, waits as its Retry-After asks without spending an attempt, also when the Item's input changed or the refresh of a caller-sent Digest failed during the request, and wakes the Digest job of an Item that gets a caller-sent Digest", async () => {
+  it("opens one overview job for the Topic, sends the Provider one Topic overview request at a time, waits as its Retry-After asks without spending an attempt, also when the Item's input changed or the refresh of a caller-sent Digest failed during the request, and wakes the Digest job of an Item that gets a caller-sent Digest", async () => {
     const instance = await Instance.start({ secretKey: SECRET_KEY, fetchers: HELD_FETCHER });
     const provider = await retryAfterProvider(instance);
     const { answers } = provider;
@@ -238,17 +238,21 @@ describe("two Items of one Topic that publish together with an HTTP Provider sav
 
       await Promise.all([saveAndPublish(instance, "one"), saveAndPublish(instance, "two")]);
       const waiting = await until(
-        "both overview jobs wait after the Provider answered them",
+        "the overview job waits after the Provider answered it",
         () => waitingOverviews(instance),
         (rows) =>
-          rows.length === 2 &&
+          rows.length === 1 &&
           rows.every(({ id, next_attempt_at }) => next_attempt_at >= (answers.get(id) ?? Infinity)),
       );
 
       assert.equal(provider.peak(), 1);
+      assert.equal(
+        instance.database.rowCount("jobs", "kind = 'topic_overview' and state <> 'done'"),
+        1,
+      );
       assert.deepEqual(
         waiting.map(({ attempts }) => attempts),
-        [0, 0],
+        [0],
       );
       assert.ok(
         waiting.every(

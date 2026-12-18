@@ -8,7 +8,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import { pageCaptured } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
@@ -126,7 +126,12 @@ export async function queuedRows(
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
     rest: [
       reopenedFetch(db, eq(items.normalizedUrl, normalizedUrl), pendingDigest),
-      openingJob(db, { kind: "fetch", address, normalizedUrl, now }),
+      openingItemJob(db, {
+        kind: "fetch",
+        address,
+        now,
+        where: eq(items.normalizedUrl, normalizedUrl),
+      }),
       itemRead(db, eq(items.normalizedUrl, normalizedUrl)),
       ...STALE.itemChanged(db, eq(items.normalizedUrl, normalizedUrl)),
       ...(page === undefined ? [] : [pageCaptured(db, { normalizedUrl, address, page })]),

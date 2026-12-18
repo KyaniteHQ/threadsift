@@ -125,7 +125,7 @@ Not verified:
 - The time from Paste to a ready Item at volume and the bot's X read limits. The 30 calls a minute and 1,000 a day were checked for the archive search only.
 - Whether the credential stays at the saved address on a redirect. No real Instance has answered the callback script with a redirect.
 - A successful Worker claim at the deadline. Only the failure path ran under `wrangler dev --local`.
-- The waiting texts for `grok-bot` and `topic-busy` were not reviewed in Impeccable.
+- The waiting text for `grok-bot` was not reviewed in Impeccable.
 
 ### X API reader
 
