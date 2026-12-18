@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { GithubTokenStateSchema } from "./github-contract.ts";
+import { SealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 
 export const VAULT_NAME_MAX = 240;
@@ -67,15 +67,14 @@ const GithubViewSchema = z.object({
   folderAvailable: z.boolean(),
   repository: z.string(),
   branch: z.string(),
-  secretReady: z.boolean(),
-  token: GithubTokenStateSchema,
+  token: SealedCredentialStateSchema,
 });
 const FolderViewSchema = z.object({
   mode: z.literal("folder"),
   folderAvailable: z.literal(true),
   folder: z.string(),
   conflicts: z.array(z.string()).readonly(),
-  secretReady: z.boolean(),
+  token: SealedCredentialStateSchema.extract(["no-sealing-key", "none"]),
 });
 export const VaultViewSchema = z.discriminatedUnion("mode", [GithubViewSchema, FolderViewSchema]);
 

@@ -145,7 +145,8 @@ function useActions(
   changed: (view: VaultView) => void,
 ) {
   const { flow, run } = useActionFlow<Action>(FAILED);
-  const secretMissing = mode === "github" && !view.secretReady ? AI_TEXT["secret-missing"] : null;
+  const secretMissing =
+    mode === "github" && view.token === "no-sealing-key" ? AI_TEXT["secret-missing"] : null;
   const unavailable = {
     save: secretMissing,
     verify: secretMissing,

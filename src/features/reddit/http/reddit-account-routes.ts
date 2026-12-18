@@ -41,7 +41,7 @@ interface Account {
 }
 
 const READ_TEXT =
-  "Whether a Reddit account is connected (`connected`), no longer accepted by Reddit (`expired`), saved but sealed under another key (`unreadable`), not set (`none`), or whether this Instance has no sealing key (`missing`), and `secretReady`, whether it has one. The session is never returned.";
+  "Whether a Reddit account is connected (`connected`), no longer accepted by Reddit (`expired`), saved but sealed under another key (`unreadable`), not set (`none`), or whether this Instance has no sealing key (`no-sealing-key`). The session is never returned.";
 
 const REMOVE_TEXT =
   "The state after the account is removed. Every fetch that waits for the account runs at once, through the archive. Removing when none is set also succeeds.";

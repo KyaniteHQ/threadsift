@@ -10,7 +10,7 @@ import type {
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import {
@@ -46,7 +46,6 @@ export async function readVaultSettings({
   vaultFolder,
 }: VaultPorts): Promise<VaultView> {
   const target = await readTarget(db);
-  const secretReady = secrets !== null;
   const folderAvailable = vaultFolder !== null;
   if (target?.mode === "folder" && folderAvailable) {
     return {
@@ -54,21 +53,21 @@ export async function readVaultSettings({
       folderAvailable: true,
       folder: target.folder,
       conflicts: await folderConflicts(db),
-      secretReady,
+      token: secrets === null ? "no-sealing-key" : "none",
     };
   }
 
   const github = target?.mode === "github" ? target : null;
   const opened =
-    github === null ? null : await secrets?.open(github.sealedToken, SEALED_AS.vaultToken);
+    github === null || secrets === null
+      ? null
+      : await secrets.open(github.sealedToken, SEALED_AS.vaultToken);
   return {
     mode: "github",
     folderAvailable,
     repository: github?.repository ?? "",
     branch: github?.branch ?? "main",
-    secretReady,
-    token:
-      github === null ? "none" : opened === null || opened === undefined ? "unreadable" : "saved",
+    token: sealedCredentialState(secrets, github === null ? null : { opened: opened !== null }),
   };
 }
 

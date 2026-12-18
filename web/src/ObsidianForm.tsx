@@ -127,7 +127,7 @@ function FolderStatus({ view }: Readonly<{ view: FolderView }>) {
 
 function VaultStatus({ view }: Readonly<{ view: VaultView }>) {
   if (view.mode === "folder") return <FolderStatus key={view.folder} view={view} />;
-  if (view.token === "none") return null;
+  if (view.token === "none" || view.token === "no-sealing-key") return null;
 
   return <p>{view.token === "saved" ? TEXT.configured : TEXT.unreadable}</p>;
 }

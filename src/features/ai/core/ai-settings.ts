@@ -15,7 +15,7 @@ import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { settings } from "../../../core/kernel/schema.ts";
-import { holdsBot, loadAiConfig } from "./ai-load.ts";
+import { holdsBot, keyStateOf, loadAiConfig } from "./ai-load.ts";
 import type { LoadedAi } from "./ai-load.ts";
 import { nextSettings } from "./ai-next-settings.ts";
 import type { ModelSettingsInput } from "./ai-next-settings.ts";
@@ -25,11 +25,11 @@ import type { BotFirst } from "./bot-provider.ts";
 
 async function aiView(loaded: LoadedAi, ports: SettingsPorts): Promise<AiSettingsView> {
   return {
-    settings: loaded.saved?.view(loaded.readiness !== "secret-missing") ?? null,
+    settings: loaded.saved?.view() ?? null,
     providers: providersOf(ports.ai),
     signedIn: await signedIn(ports.ai),
     recommendations: recommendationsOf(ports.ai),
-    secretReady: ports.secrets !== null,
+    key: keyStateOf(loaded),
     publicOnly: ports.ai.publicOnly,
     revision: loaded.revision,
     connect: ports.config.publicOrigin !== null,

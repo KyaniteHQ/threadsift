@@ -1,4 +1,5 @@
 import { base64url, fromBase64url } from "../contract/encoding.ts";
+import type { SealedCredentialState } from "../contract/sealed-credential.ts";
 
 export const SECRET_KEY_PATTERN = /^[\da-f]{64}$/iu;
 const IV_BYTES = 12;
@@ -105,3 +106,14 @@ export async function sealedSecrets(configured: string | undefined) {
 }
 
 export type Sealer = NonNullable<Awaited<ReturnType<typeof sealedSecrets>>>;
+
+export function sealedCredentialState(
+  sealer: Readonly<Sealer> | null,
+  saved: Readonly<{ opened: boolean }> | null,
+): SealedCredentialState {
+  if (sealer === null) return "no-sealing-key";
+
+  if (saved === null) return "none";
+
+  return saved.opened ? "saved" : "unreadable";
+}

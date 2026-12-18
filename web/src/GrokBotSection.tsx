@@ -43,7 +43,7 @@ export function GrokBotFields({
 }>) {
   const keyKind = keyRequired ? KEY_REQUIRED_KIND : KEY_SAVED_KIND;
   const marked = isMixed([ADDRESS_KIND, keyKind]);
-  const addressChanged = view.key === "usable" && keyRequired;
+  const addressChanged = view.key === "saved" && keyRequired;
 
   return (
     <>

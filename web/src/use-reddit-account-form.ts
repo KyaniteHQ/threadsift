@@ -3,6 +3,8 @@ import { useCallback, useMemo } from "react";
 import { redditSessionOf } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
+import type { SealedCredentialState } from "../../src/core/contract/sealed-credential.ts";
+import { credentialReasons } from "./credential-reasons.ts";
 import {
   fetchRedditAccount,
   removeRedditAccount,
@@ -14,7 +16,7 @@ import { askExtension } from "./reddit-relay.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
 import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
-import type { ActionButton, Outcome, RunAction, Task, Unavailable } from "./use-settings-action.ts";
+import type { ActionButton, Outcome, RunAction, Task } from "./use-settings-action.ts";
 
 export const REDDIT_ACCOUNT_STATE_ID = "reddit-account-state";
 
@@ -129,34 +131,23 @@ function useDisconnect(session: FieldState, changed: Changed): Task {
   }, [fail, clear, changed]);
 }
 
-function verifyUnavailable({ state }: Readonly<RedditAccountView>): Unavailable {
-  switch (state) {
-    case "none":
-      return RESULT_TEXT["not-configured"];
-    case "missing":
-      return RESULT_TEXT["secret-missing"];
-    case "connected":
-    case "expired":
-    case "unreadable":
-      return null;
-    default: {
-      const exhaustive: never = state;
+const CREDENTIAL_OF = {
+  "no-sealing-key": "no-sealing-key",
+  none: "none",
+  connected: "saved",
+  expired: "saved",
+  unreadable: "unreadable",
+} as const satisfies Record<RedditAccountView["state"], SealedCredentialState>;
 
-      return exhaustive;
-    }
-  }
-}
+const WORDS = {
+  noSealingKey: RESULT_TEXT["secret-missing"],
+  noCredential: RESULT_TEXT["not-configured"],
+  unreadable: null,
+  removeNothing: REDDIT_ACCOUNT_TEXT.removeNothing,
+} as const;
 
-function removeUnavailable({ state }: Readonly<RedditAccountView>): Unavailable {
-  return state === "none" ? REDDIT_ACCOUNT_TEXT.removeNothing : null;
-}
-
-function unavailableOf(view: Readonly<RedditAccountView>) {
-  return {
-    save: view.state === "missing" ? RESULT_TEXT["secret-missing"] : null,
-    verify: verifyUnavailable(view),
-    remove: removeUnavailable(view),
-  } as const;
+function unavailableOf({ state }: Readonly<RedditAccountView>) {
+  return credentialReasons(CREDENTIAL_OF[state], WORDS);
 }
 
 function useExtensionButton(
@@ -195,7 +186,7 @@ function useExtensionButton(
 export function useRedditAccountForm(view: RedditAccountView, changed: Changed) {
   const session = useField();
   const { flow, run } = useActionFlow<Action>(FAILED);
-  const saved = view.state !== "none" && view.state !== "missing";
+  const saved = view.state !== "none" && view.state !== "no-sealing-key";
 
   const unavailable = unavailableOf(view);
 

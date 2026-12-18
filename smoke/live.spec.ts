@@ -78,7 +78,7 @@ async function setUpOwner(request: APIRequestContext): Promise<void> {
 
     const saved = await request.put("/api/settings/github", { data: { token: GITHUB_TOKEN } });
 
-    expect(await saved.json()).toEqual({ token: "saved", secretReady: true });
+    expect(await saved.json()).toEqual({ token: "saved" });
   });
 }
 

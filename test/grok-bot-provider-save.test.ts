@@ -9,6 +9,7 @@ import {
 } from "../src/core/contract/ai-settings-contract.ts";
 import { saveBot, AI_PATH, chooseGrokBot } from "./bot-task-fixtures.ts";
 import { taskRows } from "./bot-task-rows.ts";
+import { ADDRESS } from "./grok-bot-fixtures.ts";
 import {
   revisionOf,
   storedSettings,
@@ -43,7 +44,7 @@ describe("Grok Bot is selected as the Provider only when the Grok Bot settings c
     assert.equal(revisionOf(instance), revisionBefore);
   });
 
-  it("answers 400 secret-missing when the saved Grok Bot key cannot be opened, and changes nothing", async () => {
+  it("answers 400 unreadable when the saved Grok Bot key cannot be opened, and changes nothing", async () => {
     unreadableBotKey(instance);
 
     const stored = storedSettings(instance);
@@ -51,9 +52,29 @@ describe("Grok Bot is selected as the Provider only when the Grok Bot settings c
     const answer = await chooseGrokBot(instance);
 
     assert.equal(answer.status, 400);
-    assert.equal(REFUSAL.parse(JSON.parse(answer.body)).code, "secret-missing");
+    assert.equal(REFUSAL.parse(JSON.parse(answer.body)).code, "unreadable");
     assert.deepEqual(storedSettings(instance), stored);
     assert.equal(revisionOf(instance), revisionBefore);
+  });
+
+  it("answers 400 secret-missing when the Instance has no sealing key, and changes nothing", async () => {
+    const bare = await Instance.start();
+
+    try {
+      await bare.setUp();
+      bare.database.exec(
+        "insert into grok_bot_settings (id, webhook_url, sealed_key, updated_at) values (1, ?, 'sealed', 1)",
+        ADDRESS,
+      );
+
+      const answer = await chooseGrokBot(bare);
+
+      assert.equal(answer.status, 400);
+      assert.equal(REFUSAL.parse(JSON.parse(answer.body)).code, "secret-missing");
+      assert.deepEqual(storedSettings(bare), []);
+    } finally {
+      await bare.close();
+    }
   });
 
   it("stores Grok Bot as the one Provider row and counts a revision once the settings are usable, and lists the Provider", async () => {

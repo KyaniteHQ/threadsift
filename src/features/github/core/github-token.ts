@@ -16,7 +16,12 @@ import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
 import { writeEndingCooldown } from "./github-cooldown.ts";
-import { loadGithubAuth, sealedGithubToken, withCurrentCredential } from "./github-credential.ts";
+import {
+  loadGithubAuth,
+  sealedGithubToken,
+  tokenStateOf,
+  withCurrentCredential,
+} from "./github-credential.ts";
 import type { GithubAuth, TokenPorts } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
 
@@ -32,21 +37,7 @@ const RateLimitSchema = z.object({
 });
 
 function viewOf(kind: GithubAuth["kind"], ports: Readonly<TokenPorts>): GithubSettingsView {
-  const secretReady = ports.secrets !== null;
-
-  switch (kind) {
-    case "anonymous":
-      return { token: "none", secretReady };
-    case "token":
-      return { token: "saved", secretReady };
-    case "unreadable":
-      return { token: "unreadable", secretReady };
-    default: {
-      const exhaustive: never = kind;
-
-      return exhaustive;
-    }
-  }
+  return { token: tokenStateOf(kind, ports.secrets) };
 }
 
 export async function readGithubSettings(ports: Readonly<TokenPorts>): Promise<GithubSettingsView> {

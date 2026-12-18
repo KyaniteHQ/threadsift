@@ -17,6 +17,7 @@ import {
   ConnectStartResponseSchema,
 } from "../../src/core/contract/openrouter-contract.ts";
 import type { ConnectStartInput } from "../../src/core/contract/openrouter-contract.ts";
+import { holdsCredential } from "../../src/core/contract/sealed-credential.ts";
 import { call, parsedBody, parsedFrom, post, put } from "./calls.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
 import type { Restoring } from "./unavailable.ts";
@@ -28,6 +29,10 @@ import {
 } from "./write-deadlines.ts";
 
 export type AiView = z.infer<typeof AiSettingsViewSchema>;
+
+export function holdsSavedKey({ key }: Readonly<AiView>): boolean {
+  return holdsCredential(key);
+}
 
 type VerifyResult = z.infer<typeof VerifyResultSchema>;
 

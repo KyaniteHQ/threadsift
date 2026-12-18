@@ -56,13 +56,11 @@ function viewOf(
   row: Readonly<AccountRow> | null,
   session: string | null,
 ): RedditAccountView {
-  const secretReady = secrets !== null;
+  if (secrets === null) return { state: "no-sealing-key" };
 
-  if (!secretReady) return { state: "missing", secretReady };
+  if (row === null) return { state: "none" };
 
-  if (row === null) return { state: "none", secretReady };
-
-  return { state: session === null ? "unreadable" : row.state, secretReady };
+  return { state: session === null ? "unreadable" : row.state };
 }
 
 export function openedSession(

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
+import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
 import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
 import type { XReaderChoice } from "../src/core/contract/x-settings-contract.ts";
+import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { saveBot } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
@@ -81,5 +83,44 @@ describe("the X settings report the reader of X links and let the owner choose i
     assert.equal((await instance.sendWithToken(token, "GET", PATH)).status, 403);
     assert.equal((await instance.sendWithToken(token, "PUT", PATH, { reader })).status, 403);
     assert.equal((await instance.read("GET", PATH, XSettingsViewSchema)).reader, savedReader);
+  });
+});
+
+const seal = async (secretKey: string) => {
+  const sealer = await sealedSecrets(secretKey);
+
+  assert.ok(sealer !== null);
+
+  return sealer.seal("synthetic-bearer-token", SEALED_AS.xApiToken);
+};
+
+const states = async (instance: Instance) => ({
+  token: (await instance.read("GET", "/api/settings/x-api", XApiSettingsViewSchema)).token,
+  api: (await instance.read("GET", PATH, XSettingsViewSchema)).api,
+});
+
+describe("the X API token is reported by whether the Instance can open it", () => {
+  it("reads no-sealing-key without a sealing key, unreadable under another key and saved under its own", async () => {
+    const bare = await Instance.start();
+    const keyed = await Instance.start({ secretKey: SECRET_KEY });
+    const insert = "insert into x_api_settings (id, sealed_token) values (1, ?)";
+
+    try {
+      await bare.setUp();
+      await keyed.setUp();
+      assert.deepEqual(await states(bare), { token: "no-sealing-key", api: "no-sealing-key" });
+
+      bare.database.exec(insert, await seal("ab".repeat(32)));
+      assert.deepEqual(await states(bare), { token: "no-sealing-key", api: "no-sealing-key" });
+
+      assert.deepEqual(await states(keyed), { token: "none", api: "none" });
+      keyed.database.exec(insert, await seal("ab".repeat(32)));
+      assert.deepEqual(await states(keyed), { token: "unreadable", api: "unreadable" });
+      keyed.database.exec("update x_api_settings set sealed_token = ?", await seal(SECRET_KEY));
+      assert.deepEqual(await states(keyed), { token: "saved", api: "saved" });
+    } finally {
+      await bare.close();
+      await keyed.close();
+    }
   });
 });

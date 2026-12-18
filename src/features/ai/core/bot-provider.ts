@@ -12,11 +12,11 @@ import { grokBotChosenWrite, grokBotSaved } from "../../../core/kernel/provider-
 import { jobs } from "../../../core/kernel/schema.ts";
 import { holdsBot, loadAiConfig } from "./ai-load.ts";
 import { abandonedTasks } from "./bot-task-rows.ts";
-import { grokBotConnection, unreadyAsProvider } from "./grok-bot-ready.ts";
+import { grokBotConnection, unreadyAsSave } from "./grok-bot-ready.ts";
 
 export interface BotFirst {
   readonly kind: "bot-first";
-  readonly code: ReturnType<typeof unreadyAsProvider>;
+  readonly code: ReturnType<typeof unreadyAsSave>;
 }
 
 export function leaveGrokBotWrites(db: Database, now: number): JobWrites {
@@ -32,7 +32,7 @@ export async function preparedBot(ports: SettingsPorts): Promise<PreparedBot> {
   const connection = await grokBotConnection(ports);
 
   if (connection.kind === "unready") {
-    return { kind: "bot-first", code: unreadyAsProvider(connection.reason) };
+    return { kind: "bot-first", code: unreadyAsSave(connection.reason) };
   }
 
   const loaded = await loadAiConfig(ports);

@@ -31,7 +31,7 @@ export function RedditNote({
 }: Readonly<{ note: Note; links: ReadonlyArray<string>; finished: boolean }>) {
   const count = redditLinkCount(links);
 
-  if (note.state === "unknown" || note.state === "missing" || count === 0) return null;
+  if (note.state === "unknown" || note.state === "no-sealing-key" || count === 0) return null;
 
   return (
     <div className="sec imp-notice">
