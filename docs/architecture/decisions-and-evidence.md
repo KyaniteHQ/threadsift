@@ -418,7 +418,7 @@ A handler starts reads that do not depend on each other together only where a ti
 The session route, Check now, the Digest retry, a Paste of supplied content and the daily budget check passed the rule. Two kinds of change failed it, on both targets:
 
 - A read started ahead for a branch that may not need it. Starting `survivorOf` beside the Topic read made a Topic page that exists slower, and starting the signed-in reads before the session check made the anonymous session answer slower. A read starts ahead only on a path that almost always uses it: the session reads start ahead only when the request carries a session cookie, and the budget counts only start ahead because tokens get `DEFAULT_TOKEN_BUDGET` unless the owner clears it. A revoked token or one with no daily budget reads the counts and discards them.
-- A read that was already near 0 ms, such as `seal` in `PUT /api/settings/grok-bot` or the form read of `POST /share`.
+- A read that was already near 0 ms, such as `seal` in `PUT /api/settings/grok-bot` or the form read of `POST /share`. The form read must also stay before the session check: a session revoked while the upload arrives must not save the Item.
 
 On the Node target `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)), so starting two reads together saves nothing there. The gain is on the Worker, where each D1 call is a round trip.
 
@@ -441,7 +441,7 @@ The last row shows the noise between two Workers that run the same code. On the 
 
 Local D1 has no network wait, so these runs understate what a deployed Worker saves for each D1 round trip that no longer waits. No deployed Worker was measured.
 
-Page loads in Chromium 158 at 1440 × 900 px, on the same seed and servers, with 2 warm-up and 10 measured loads of each page per side, 3 runs per target, at a load average of 0.18 to 0.93: no page load changed by more than its run-to-run spread on Node, and on the Worker only `/proposals` read faster beyond it, by 2.10 ms against a 2.00 ms spread. A page load waits about 100 to 200 ms, so the gains of the API table fall inside its noise. On Settings, `GET /api/restore` started 30 to 50 ms after the export and Look answers, after the other Settings reads; no change here moved it.
+Page loads in Chromium 158 at 1440 × 900 px, on the same seed and servers, with 2 warm-up and 10 measured loads of each page per side, 3 runs per target, at a load average of 0.18 to 0.93: no page load changed by more than its run-to-run spread on Node, and on the Worker only `/proposals` read faster beyond it, by 2.10 ms against a 2.00 ms spread. A page load waits about 100 to 200 ms, so the gains of the API table fall inside its noise. On Settings, `GET /api/restore` starts beside the Look read, yet the page's reads end no sooner, because `POST /api/settings/ai/models` needs the AI settings answer and stays the last read. On 2026-12-18, on the seeded README library on Node in Chromium, the median of 9 loads until the last data request was 196 ms before that change and 199 ms after, and 496 and 487 ms with 100 ms added to each request.
 
 ## Export entry count on Node 26.13.1
 
