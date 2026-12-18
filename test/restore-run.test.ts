@@ -23,7 +23,7 @@ import {
   highlightOf,
   identityChangesBySeededRestore,
   proposedMerges,
-  resumedReplaced,
+  resumedAfterGiveUps,
   rowsWritesTouch,
   sentFromLibrary,
 } from "./session-fixtures.ts";
@@ -185,7 +185,7 @@ describe("a Restore of an Export that took several slices brings the library bac
 
     it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew before the end only where a Restore inserts a record, not for the seeded ones or the Reddit setting that the end writes", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
-      await resumedReplaced(t, zip);
+      await resumedAfterGiveUps(t, zip);
 
       const otherId = library.textedIds.find((id) => id !== library.highlightedId);
 

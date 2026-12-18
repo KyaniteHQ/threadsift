@@ -133,11 +133,15 @@ const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(M
 const OTHER_RELEASE_HELD =
   "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
 
+const OTHER_BUILD_HELD =
+  "The restore stopped because the zip was made by a release of Threadsift that stores other fields than this instance does. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
+
 function heldRefusalLabel(failure: RestoreRefusal): string {
   switch (failure) {
     case "other-release":
-    case "other-build":
       return OTHER_RELEASE_HELD;
+    case "other-build":
+      return OTHER_BUILD_HELD;
     case "incomplete-upload":
     case "not-a-zip":
     case "too-many-entries":
@@ -241,42 +245,4 @@ export function droppedLabel(dropped: number): string {
 
 export function missingFilesLabel(missing: number): string {
   return plural(missing, MISSING_FILES_ONE, MISSING_FILES_MANY);
-}
-
-const TOPIC_NOTICE = {
-  itemOne: "The zip omitted topics. {items} item came back without its topic. Read it in Library.",
-  itemMany:
-    "The zip omitted topics. {items} items came back without their topics. Read them in Library.",
-  logOne: "The zip omitted topics. {logs} log entry came back without its topic. Read it in Log.",
-  logMany:
-    "The zip omitted topics. {logs} log entries came back without their topics. Read them in Log.",
-  bothOneOne:
-    "The zip omitted topics. {items} item and {logs} log entry came back without their topics. Read the item in Library and the log entry in Log.",
-  bothOneMany:
-    "The zip omitted topics. {items} item and {logs} log entries came back without their topics. Read the item in Library and the log entries in Log.",
-  bothManyOne:
-    "The zip omitted topics. {items} items and {logs} log entry came back without their topics. Read the items in Library and the log entry in Log.",
-  bothManyMany:
-    "The zip omitted topics. {items} items and {logs} log entries came back without their topics. Read the items in Library and the log entries in Log.",
-  totalOne: "The zip held {count} reference to a topic it omitted.",
-  totalMany: "The zip held {count} references to topics it omitted.",
-};
-
-export function missingTopicLabel(
-  topicRows: Readonly<Extract<RestoreStatus, { state: "done" }>["topicRows"]>,
-): string | null {
-  if (topicRows.kind === "combined") {
-    return plural(topicRows.count, TOPIC_NOTICE.totalOne, TOPIC_NOTICE.totalMany);
-  }
-  const { items, logEntries } = topicRows;
-  if (items === 0 && logEntries === 0) return null;
-  const itemForm = items === 1 ? "One" : "Many";
-  const logForm = logEntries === 1 ? "One" : "Many";
-  const template =
-    items === 0
-      ? TOPIC_NOTICE[`log${logForm}`]
-      : logEntries === 0
-        ? TOPIC_NOTICE[`item${itemForm}`]
-        : TOPIC_NOTICE[`both${itemForm}${logForm}`];
-  return filled(template, { items: groupedNumber(items), logs: groupedNumber(logEntries) });
 }

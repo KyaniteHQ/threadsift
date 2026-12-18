@@ -40,7 +40,6 @@ export interface TableSpec {
       parentColumns: ReadonlyArray<string>;
     }>
   >;
-  readonly optionalTopic: string | null;
   readonly autoIncrement: boolean;
   readonly singleton: Singleton | null;
   readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
@@ -167,15 +166,6 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
         parentColumns: reference.foreignColumns.map((column) => column.name),
       };
     }),
-    optionalTopic:
-      foreignKeys
-        .map((key) => key.reference())
-        .find(
-          ({ foreignTable, columns: [column] }) =>
-            foreignTable === schema.topics &&
-            column?.name === schema.items.topicId.name &&
-            !column.notNull,
-        )?.columns[0]?.name ?? null,
     autoIncrement: columns.some(
       (column) => column.primary && is(column, SQLiteBaseInteger) && column.autoIncrement,
     ),
@@ -242,7 +232,7 @@ function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerd
   return spec.columns.every(({ name }) => Object.hasOwn(row, name)) ? "valid" : "missing-column";
 }
 
-function validFileReference(table: string, row: Readonly<Row>, storable: boolean): boolean {
+function validFileReference(table: string, row: Readonly<Row>): boolean {
   const attribution = row["x_attribution"];
   if (table === "threads" && attribution !== undefined && attribution !== null) {
     const raw = z.string().safeParse(attribution);
@@ -259,14 +249,10 @@ function validFileReference(table: string, row: Readonly<Row>, storable: boolean
   const reference = fileReferenceOf(table);
   if (reference === null) return true;
   const cells = { key: row[reference.key], owner: row[reference.owner] };
-  return holdsFileReference(reference, cells, storable);
+  return holdsFileReference(reference, cells);
 }
 
-export function lineVerdict(
-  spec: Readonly<TableSpec>,
-  row: Readonly<Row>,
-  storable: boolean,
-): LineVerdict {
+export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
   const verdict = columnsVerdict(spec, row);
 
   if (verdict !== "valid") return verdict;
@@ -276,7 +262,7 @@ export function lineVerdict(
       ({ name, cell }) => isAbsent(row[name]) || cell.safeParse(row[name]).success,
     ) &&
     (spec.rule?.(row) ?? true) &&
-    validFileReference(spec.name, row, storable)
+    validFileReference(spec.name, row)
     ? "valid"
     : "format";
 }

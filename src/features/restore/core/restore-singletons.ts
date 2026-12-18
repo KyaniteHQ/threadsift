@@ -7,6 +7,7 @@ import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
+import { changeLine } from "./restore-changes.ts";
 import { completeLines, rowsOf } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
@@ -27,14 +28,30 @@ const FINISHED: ReadonlyArray<TableSpec> = RESTORE_TABLES.flatMap((name) => {
   return spec?.singleton === "reset" ? [spec] : [];
 });
 
+interface Stream {
+  readonly pass: number | null;
+  readonly rows: number;
+}
+
+function lastStream({ manifest }: Readonly<Release>, name: string): Stream {
+  const [last] = manifest.changes
+    .filter((records) => records.table === name)
+    .toSorted((left, right) => right.pass - left.pass);
+
+  return last === undefined
+    ? { pass: null, rows: manifest.tables[name]?.rows ?? 0 }
+    : { pass: last.pass, rows: last.rows };
+}
+
 async function firstRecord(
   source: Readonly<ZipSource>,
   release: Readonly<Release>,
   name: string,
+  pass: number | null,
 ): Promise<Row | null> {
   const entry = firstRecordFile(
     release,
-    ({ table, entry: { size } }) => table === name && size > 0,
+    (file) => file.table === name && file.pass === pass && file.entry.size > 0,
   )?.entry;
 
   if (entry === undefined) return null;
@@ -43,7 +60,14 @@ async function firstRecord(
   const window = await bytesAt(source, start, Math.min(entry.size, RESTORE_LINE_BYTES + 1));
   const [line] = completeLines(window, { final: true, limit: 1, bytes: window.length }).lines;
 
-  return line === undefined ? null : (rowsOf([line])[0] ?? null);
+  if (line === undefined) return null;
+  if (pass === null) return rowsOf([line])[0] ?? null;
+
+  const changed = changeLine(name, line);
+
+  if (changed === null) throw new Error("A record line is no longer a record");
+
+  return changed.row;
 }
 
 async function singletonWrites(
@@ -53,11 +77,10 @@ async function singletonWrites(
   release: Readonly<Release>,
   spec: Readonly<TableSpec>,
 ) {
-  const record = await firstRecord(source, release, spec.name);
+  const { pass, rows } = lastStream(release, spec.name);
+  const record = await firstRecord(source, release, spec.name, pass);
 
   if (record === null) return [db.delete(spec.table)];
-
-  const rows = release.manifest.tables[spec.name]?.rows ?? 1;
 
   return [
     insertRows(db, spec, [record]),

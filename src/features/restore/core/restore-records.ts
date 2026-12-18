@@ -10,7 +10,6 @@ import {
   RESTORE_UNIT_LINES,
   OPEN_RECORDED,
   entering,
-  missingTopicTally,
 } from "../../../core/contract/restore-contract.ts";
 import type { Cursor } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -24,13 +23,13 @@ import {
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
-import { rowsOf, completeLines, consumedBytes } from "./restore-lines.ts";
-import type { Lines } from "./restore-lines.ts";
-import { logicalWindow, openRecorded } from "./restore-logical.ts";
+import { survivingRows } from "./restore-changes.ts";
+import { rowsOf, completeLines } from "./restore-lines.ts";
+import type { Lines, Row } from "./restore-lines.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
 import type { RecordFile } from "./restore-record-entries.ts";
 import type { TableSpec } from "./restore-registry.ts";
-import { checkedOneRow, insertRows, knownTable, restoredPages, rowRuns } from "./restore-rows.ts";
+import { checkedOneRow, insertRows, knownTable, openRows, restoredPages } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
@@ -141,32 +140,36 @@ function namedWrites(
   ];
 }
 
-function runWrites(
-  { db }: JobPorts,
+function recordWrites(
+  db: Database,
   run: Readonly<RestoreRow>,
-  release: Readonly<Release>,
   spec: Readonly<TableSpec>,
-  runs: Awaited<ReturnType<typeof rowRuns>>,
-) {
-  const written = spec.singleton === "reset" ? checkedOneRow(runs) : runs;
+  records: ReadonlyArray<Row>,
+): JobWrites {
+  if (spec.singleton === "reset") {
+    checkedOneRow(records);
 
-  return written.flatMap((part) => {
-    const inserted = sql`changes()`;
-    const open = openRecorded(release, spec.name, part.records);
-    const counts: Array<[string, SQL | number]> = [[spec.name, inserted]];
-    if (part.missingTopic) counts.push([missingTopicTally(spec.name), inserted]);
-    if (open > 0) counts.push([OPEN_RECORDED, open]);
-    return [
-      insertRows(db, spec, part.records),
-      db
-        .update(restoreRuns)
-        .set({
-          restored: tallied("restored", counts),
-          dropped: tallied("dropped", [[spec.name, sql`${part.records.length} - changes()`]]),
-        })
-        .where(eq(restoreRuns.id, run.id)),
-    ];
-  });
+    return [];
+  }
+
+  if (records.length === 0) return [];
+
+  const open = openRows(spec, records);
+  const counts: ReadonlyArray<readonly [string, SQL | number]> = [
+    [spec.name, sql`changes()`],
+    ...(open > 0 ? [[OPEN_RECORDED, open] as const] : []),
+  ];
+
+  return [
+    insertRows(db, spec, records),
+    db
+      .update(restoreRuns)
+      .set({
+        restored: tallied("restored", counts),
+        dropped: tallied("dropped", [[spec.name, sql`${records.length} - changes()`]]),
+      })
+      .where(eq(restoreRuns.id, run.id)),
+  ];
 }
 
 export async function tablesUnit(
@@ -181,23 +184,19 @@ export async function tablesUnit(
   if (at === null) return steppedUnit(db, run, entering("files"));
 
   const spec = knownTable(at.entry.table);
-
   const window = await windowLines(source, at);
-  const logical = await logicalWindow(source, release, at.file, rowsOf(window.lines));
-  const runs = logical.rows.length === 0 ? [] : await rowRuns(db, spec, logical.rows);
-  const size = runs.reduce((count, part) => count + part.records.length, 0);
-  const physical = logical.lines[size] ?? logical.classified;
+  const records = release.manifest.changes.some(({ table }) => table === spec.name)
+    ? await survivingRows(db, at.file, window.lines)
+    : rowsOf(window.lines);
   const next: Cursor = {
     file: at.file.position,
     entry: at.entry,
-    offset: at.offset + consumedBytes(window, physical),
-    line: at.line + physical,
+    offset: at.offset + window.consumed,
+    line: at.line + window.lines.length,
   };
-  const writes = runWrites(ports, run, release, spec, runs);
-  const taken = runs.flatMap((part) => part.records);
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
-    ...namedWrites(db, run, spec, writes),
-    ...(await restoredPages(db, spec, taken)),
+    ...namedWrites(db, run, spec, recordWrites(db, run, spec, records)),
+    ...(await restoredPages(db, spec, records)),
   ]);
 }

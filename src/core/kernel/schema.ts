@@ -27,6 +27,8 @@ export { type ExportRow, exportRuns } from "./export-tables.ts";
 
 export { imports } from "./import-tables.ts";
 
+export { libraryChanges, restoreChanges } from "./library-change-tables.ts";
+
 export { logEntries, logStart } from "./log-tables.ts";
 
 export { type MediaRow, media } from "./media-tables.ts";

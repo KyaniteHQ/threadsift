@@ -85,7 +85,7 @@ export async function filesUnit(
     await removeUnder(files, ITEM_FILES_ROOT, () => fence("the cleanup"));
   }
 
-  const window = await fileWindow(source, release, await namedAfter(db, after));
+  const window = fileWindow(release.directory, await namedAfter(db, after));
 
   if (window === null) {
     return steppedUnit(db, run, entering("search"));

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { isItemFile, itemFileOf, keyOfFileRoute, parseFileKey } from "./file-keys.ts";
+import { isItemFile, itemFileOf, keyOfFileRoute } from "./file-keys.ts";
+import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "./limits.ts";
 import { RESTORE_ID_LIMIT } from "./restore-contract.ts";
 
 type ItemFileKind = Parameters<typeof isItemFile>[1];
@@ -10,16 +11,17 @@ const FILE_REFERENCES = {
   media: { key: "file_key", owner: "item_id", kind: "image" },
 } as const;
 
+export const ITEM_FILE_BYTES = {
+  image: IMAGE_MAX_BYTES,
+  "post-text": ITEM_REQUEST_BYTES,
+} as const satisfies Readonly<Record<ItemFileKind, number>>;
+
 export function restorableFileOf(key: string) {
   return itemFileOf(key, RESTORE_ID_LIMIT);
 }
 
 export function isRestorableFile(key: string, kind: ItemFileKind, itemId: string): boolean {
   return isItemFile(key, kind, itemId, RESTORE_ID_LIMIT);
-}
-
-export function isStorableFile(key: string, kind: ItemFileKind, itemId: string): boolean {
-  return isRestorableFile(key, kind, itemId) && parseFileKey(key) !== null;
 }
 
 export function isRestorableImageRoute(path: string, itemId: number): boolean {
@@ -35,14 +37,9 @@ export function fileReferenceOf(table: string) {
 export function holdsFileReference(
   { kind }: Readonly<{ kind: ItemFileKind }>,
   { key, owner }: Readonly<{ key: unknown; owner: unknown }>,
-  storable: boolean,
 ): boolean {
   const parsed = z.string().nullable().safeParse(key);
 
   if (!parsed.success) return false;
-  if (parsed.data === null) return true;
-
-  const valid = storable ? isStorableFile : isRestorableFile;
-
-  return valid(parsed.data, kind, String(owner));
+  return parsed.data === null || isRestorableFile(parsed.data, kind, String(owner));
 }

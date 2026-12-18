@@ -5,8 +5,6 @@ import {
   CountsSchema,
   KEPT_HIGHLIGHTS,
   MISSING_FILES,
-  MISSING_TOPIC_LINKS,
-  missingTopicTally,
   OPEN_RECORDED,
   QUEUED_DIGESTS,
   RESTORED_FILES,
@@ -101,14 +99,11 @@ function countsOf(run: Readonly<RestoreRow>) {
     [QUEUED_DIGESTS]: queuedDigests = 0,
     [OPEN_RECORDED]: unfinished = 0,
     [RESTORED_FILES]: files = 0,
-    [missingTopicTally("items")]: items = 0,
-    [missingTopicTally("log_entries")]: logEntries = 0,
     [RENAMED_TALLY]: _renamed,
     ...restored
   } = CountsSchema.parse(JSON.parse(run.restored));
 
   const {
-    [MISSING_TOPIC_LINKS]: unclassified = 0,
     [MISSING_FILES]: missingFiles = 0,
     [KEPT_HIGHLIGHTS]: keptHighlights = 0,
     ...dropped
@@ -122,10 +117,6 @@ function countsOf(run: Readonly<RestoreRow>) {
       missingFiles,
       keptHighlights,
       queuedDigests,
-      topicRows:
-        unclassified === 0
-          ? ({ kind: "counted", items, logEntries } as const)
-          : ({ kind: "combined", count: unclassified + items + logEntries } as const),
     },
     unfinished,
   };

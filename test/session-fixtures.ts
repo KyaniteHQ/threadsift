@@ -11,7 +11,10 @@ import { propose } from "./accept-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { ORIGIN } from "./instance.ts";
 import type { Json, Instance } from "./instance.ts";
-export { identityChangesBySeededRestore, resumedReplaced } from "./restore-identity-fixtures.ts";
+export {
+  identityChangesBySeededRestore,
+  resumedAfterGiveUps,
+} from "./restore-identity-fixtures.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
 
 export const WRONG_KEY = "tso_" + "x".repeat(43);
