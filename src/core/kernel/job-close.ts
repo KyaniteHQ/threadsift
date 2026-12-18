@@ -7,10 +7,10 @@ import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
 import { pageDiscarded } from "./captured-page.ts";
 import type { Database } from "./database.ts";
 import type { JobCurrency } from "./job-outcome.ts";
-import { jobsOfRun } from "./job-rows.ts";
+import { jobsOfRun, openedRows, openingItemJob } from "./job-rows.ts";
 import type { RunJobKind } from "./job-rows.ts";
 import { jobOpen } from "./job-tables.ts";
-import { aiTasks, jobs, xVerifications } from "./schema.ts";
+import { aiTasks, items, jobs, xVerifications } from "./schema.ts";
 import type { JobRow } from "./schema.ts";
 
 const CLOSED_JOB = {
@@ -18,7 +18,7 @@ const CLOSED_JOB = {
   claimExpires: null,
   waitReason: null,
   attemptGeneration: null,
-  attemptPending: null,
+  attemptSupplied: null,
   staleRequeues: 0,
 } as const;
 
@@ -67,6 +67,27 @@ export function closeItemJobs(
     pageDiscarded(db, itemId),
     db.delete(xVerifications).where(eq(xVerifications.itemId, sql`${itemId}`)),
   ] as const;
+}
+
+const REOPENED_FETCH = 2;
+
+export function restartedItemRead(db: Database, itemId: number, now: number) {
+  const [superseded, closed, ...discarded] = closeItemJobs(db, sql`${itemId}`);
+
+  return {
+    writes: [
+      superseded,
+      closed,
+      openingItemJob(db, {
+        kind: "fetch",
+        address: items.originalUrl,
+        now,
+        where: sql`${items.id} = ${itemId} and changes() > 0`,
+      }),
+      ...discarded,
+    ] as const,
+    opened: (results: ReadonlyArray<unknown>) => openedRows(results, REOPENED_FETCH, 1),
+  };
 }
 
 export function closeVerifyJob(db: Database, itemId: number) {

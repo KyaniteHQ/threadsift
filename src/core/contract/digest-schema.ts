@@ -12,13 +12,15 @@ export const KeyPointsSchema = z
   .max(12)
   .readonly();
 
-const PendingDigestSchema = z.object({
+export const SuppliedCommentIdsSchema = z.array(CommentId).max(KEPT_COMMENTS_MAX).readonly();
+
+export const SuppliedDigestSchema = z.object({
   ...STORED_TEXT,
   keyPoints: KeyPointsSchema,
-  keptComments: z.array(CommentId).max(KEPT_COMMENTS_MAX).readonly().optional(),
+  keptComments: SuppliedCommentIdsSchema.optional(),
 });
 
-export const DigestSchema = PendingDigestSchema.extend({
+export const DigestSchema = SuppliedDigestSchema.extend({
   ...READABLE_TEXT,
   keptComments: z.array(SentCommentId).max(KEPT_COMMENTS_MAX).readonly().optional(),
 });
@@ -39,9 +41,7 @@ export const DigestIdSchema: z.ZodType<DigestId, number> = z.number().refine(isD
 
 export type ModelDigest = z.infer<typeof ModelDigestSchema>;
 
-export function parsePendingDigest(pending: string) {
-  return PendingDigestSchema.parse(JSON.parse(pending));
-}
+export type SuppliedDigest = z.infer<typeof SuppliedDigestSchema>;
 
 export const ReaderDigestSchema = z.object({
   commentsRead: WholeCount.optional(),

@@ -96,7 +96,7 @@ it("opens a Digest job for the current text when a repeat Paste finds a Digest o
   );
   await save("second");
   await instance.settledItem(id);
-  instance.database.exec("update items set digest_failure = null where id = ?", id);
+  instance.database.exec("update items set digest_marker = null where id = ?", id);
   await selectGrokBot(instance);
   await save("second");
 

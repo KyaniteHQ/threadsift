@@ -1,4 +1,4 @@
-import { parsePendingDigest } from "../../../core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
 import type { DigestInput } from "./digest-input.ts";
@@ -10,13 +10,13 @@ export function attemptCaller(
   job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
   {
-    pendingDigest,
+    digest,
     anchors,
-  }: Readonly<{ pendingDigest: string; anchors: Readonly<AnchorSnapshot> }>,
+  }: Readonly<{ digest: Readonly<SuppliedDigest>; anchors: Readonly<AnchorSnapshot> }>,
 ): JobOutcome | Promise<JobOutcome> {
   if (!item.hasContent) return emptyInput(ports.db, item, "text-empty");
 
-  return publishedByCaller(ports.db, item, parsePendingDigest(pendingDigest), {
+  return publishedByCaller(ports.db, item, digest, {
     jobId: job.id,
     anchors,
   });

@@ -8,12 +8,7 @@ import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/kernel/job-retry.ts";
 import { aiTasks, items } from "../../../core/kernel/schema.ts";
 import type { Stored } from "../../ai/core/ai-kind-types.ts";
-import {
-  anchorReads,
-  anchoredOutcome,
-  commentIdsOf,
-  snapshotOf,
-} from "../../item/core/highlight-publish.ts";
+import { anchoredOutcome, commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publish.ts";
 import {
   eligibleAmong,
@@ -22,7 +17,7 @@ import {
   submittedAmong,
 } from "../../thread/core/thread-selection.ts";
 import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
-import { digestInput, generationCurrent } from "./digest-input.ts";
+import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestWrites } from "./digest-writes.ts";
 
@@ -41,16 +36,7 @@ type DigestSource =
       readonly submitted: ReadonlyArray<string>;
     };
 
-export async function readForPublishing(db: Database, itemId: number) {
-  const [[item], ...reads] = await db.batch([
-    digestInput(db, itemId),
-    ...anchorReads(db, eq(items.id, itemId)),
-  ]);
-
-  return { item, anchors: snapshotOf(reads) };
-}
-
-type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "pendingDigest">>;
+type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "supplied">>;
 
 function storedDigest(
   item: PublishedItem,

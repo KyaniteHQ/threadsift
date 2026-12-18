@@ -12,6 +12,8 @@ import type {
 } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
+import { suppliedChanged } from "../../../core/kernel/supplied-digest.ts";
+import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { digestReusedWrites } from "../../thread/core/digest-reuse.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
@@ -20,7 +22,7 @@ import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
-import type { PendingDigest, Settled } from "./settle.ts";
+import type { Settled } from "./settle.ts";
 
 export interface ItemAt {
   readonly where: SQL;
@@ -30,7 +32,7 @@ export interface ItemAt {
 interface Sequence {
   readonly fields: Readonly<Settled> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
   readonly postText: string | null | undefined;
-  readonly pendingDigest: typeof items.pendingDigest | PendingDigest;
+  readonly supplied: SuppliedChange;
   readonly unchangedAt: number | null;
   readonly sameTextAt: number | null;
   readonly nodes: StoredThread["nodes"] | undefined;
@@ -46,7 +48,7 @@ function sequenced(
   {
     fields,
     postText,
-    pendingDigest,
+    supplied,
     unchangedAt,
     sameTextAt,
     closing,
@@ -70,10 +72,10 @@ function sequenced(
         .update(items)
         .set({
           ...fields,
-          pendingDigest,
           generation: replaces ? sql`${items.generation} + 1` : items.generation,
         })
         .where(where),
+      ...suppliedChanged(db, where, supplied),
       ...beforeParts,
       ...(title === undefined ? [] : fetchedPartWrites(db, where, { title, postText })),
       ...afterParts,

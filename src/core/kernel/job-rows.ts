@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { IMAGE_STEM, ITEM_FILES_ROOT, POST_TEXT_STEM } from "../contract/file-keys.ts";
@@ -21,7 +22,7 @@ import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { literal } from "./schema-checks.ts";
 import { exportRuns, items, jobs, restoreRuns, topics } from "./schema.ts";
-import type { JobRow } from "./schema.ts";
+import type { JobClaim } from "./schema.ts";
 
 interface AttemptColumns {
   readonly itemId: SQLWrapper;
@@ -70,8 +71,8 @@ export function openItemJobKinds(itemId: Readonly<SQLWrapper>) {
   return openJobsFrom(sql`group_concat(distinct ${openJobs.kind})`, ITEM_JOB_KINDS, itemId);
 }
 
-export function holding(job: Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>) {
-  return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration})`;
+export function holding(job: JobClaim) {
+  return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration} and ${jobs.attemptSupplied} is ${job.attemptSupplied})`;
 }
 
 export type OpeningWrite = BatchItem<"sqlite"> & {
@@ -138,7 +139,7 @@ function queuedRow(
     attempts: sql<number>`0`.as("attempts"),
     staleRequeues: sql<number>`0`.as("stale_requeues"),
     attemptGeneration: sql<null>`null`.as("attempt_generation"),
-    attemptPending: sql<null>`null`.as("attempt_pending"),
+    attemptSupplied: sql<null>`null`.as("attempt_supplied"),
     nextAttemptAt: sql<number>`${nextAttemptAt}`.as("next_attempt_at"),
     claimExpires: sql<null>`null`.as("claim_expires"),
     waitReason: sql<WaitReason | null>`null`.as("wait_reason"),
@@ -154,20 +155,36 @@ type ItemOpening =
       readonly singleCall?: SingleCall | undefined;
     };
 
-export function openingItemJob(
-  db: Database,
-  { now, where, ...fields }: Readonly<ItemOpening & { now: number; where: Readonly<SQLWrapper> }>,
-) {
+interface Opening {
+  readonly from: SQLiteTable | SQL;
+  readonly subject: Subject;
+  readonly queued: Queued;
+  readonly where: Readonly<SQLWrapper>;
+}
+
+function insertedJobs(db: Database, { from, subject, queued, where }: Readonly<Opening>) {
   return db
     .insert(jobs)
     .select(
       db
-        .select(queuedRow({ itemId: items.id }, { ...fields, nextAttemptAt: now }))
-        .from(items)
+        .select(queuedRow(subject, queued))
+        .from(from)
         .where(sql`${where}`),
     )
     .onConflictDoNothing()
     .returning({ id: jobs.id });
+}
+
+export function openingItemJob(
+  db: Database,
+  { now, where, ...fields }: Readonly<ItemOpening & { now: number; where: Readonly<SQLWrapper> }>,
+) {
+  return insertedJobs(db, {
+    from: items,
+    subject: { itemId: items.id },
+    queued: { ...fields, nextAttemptAt: now },
+    where,
+  });
 }
 
 export function openingTopicJob(
@@ -178,16 +195,12 @@ export function openingTopicJob(
     where,
   }: Readonly<{ kind: JobKindAbout<"topic">; now: number; where: Readonly<SQLWrapper> }>,
 ) {
-  return db
-    .insert(jobs)
-    .select(
-      db
-        .select(queuedRow({ topicId: topics.id }, { kind, nextAttemptAt: now }))
-        .from(topics)
-        .where(sql`${where}`),
-    )
-    .onConflictDoNothing()
-    .returning({ id: jobs.id });
+  return insertedJobs(db, {
+    from: topics,
+    subject: { topicId: topics.id },
+    queued: { kind, nextAttemptAt: now },
+    where,
+  });
 }
 
 export function openingLibraryJob(
@@ -198,16 +211,12 @@ export function openingLibraryJob(
     where,
   }: Readonly<{ kind: JobKindAbout<"library">; now: number; where: Readonly<SQLWrapper> }>,
 ) {
-  return db
-    .insert(jobs)
-    .select(
-      db
-        .select(queuedRow({}, { kind, nextAttemptAt: now }))
-        .from(sql`(select 1)`)
-        .where(sql`${where}`),
-    )
-    .onConflictDoNothing()
-    .returning({ id: jobs.id });
+  return insertedJobs(db, {
+    from: sql`(select 1)`,
+    subject: {},
+    queued: { kind, nextAttemptAt: now },
+    where,
+  });
 }
 
 const RUN_JOBS = {
@@ -222,15 +231,12 @@ export function jobsOfRun(kind: RunJobKind, runId: number): SQL {
 export function openingRunJob(db: Database, kind: RunJobKind, where: Readonly<SQLWrapper>) {
   const { run, subject } = RUN_JOBS[kind];
 
-  return db
-    .insert(jobs)
-    .select(
-      db
-        .select(queuedRow(subject, { kind, nextAttemptAt: Date.now() }))
-        .from(run)
-        .where(sql`${where}`),
-    )
-    .returning({ id: jobs.id });
+  return insertedJobs(db, {
+    from: run,
+    subject,
+    queued: { kind, nextAttemptAt: Date.now() },
+    where,
+  });
 }
 
 export async function enqueueQuietly(

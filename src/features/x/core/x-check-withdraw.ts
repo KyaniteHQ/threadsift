@@ -59,8 +59,6 @@ function clearedItem(db: Database, itemId: number, after: After) {
       author: null,
       postedAt: null,
       topicId: null,
-      pendingDigest: null,
-      digestFailure: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
       xNote: after === "refresh" ? null : "x-post-absent",
@@ -71,7 +69,7 @@ function clearedItem(db: Database, itemId: number, after: After) {
 
 function refetchWrites(db: Database, itemId: number, address: string, now: number) {
   return [
-    reopenedFetch(db, eq(items.id, itemId), null),
+    reopenedFetch(db, eq(items.id, itemId)),
     openingItemJob(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
   ] as const;
 }

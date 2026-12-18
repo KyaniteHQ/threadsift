@@ -104,6 +104,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     fewer: ["scheduled_runs"],
     more: ["threadsift_bot"],
   },
+  "0015_supplied_digests_and_digest_marker.sql": {
+    rewrites: ["exports.tally"],
+    drops: ["items.pending_digest", "items.digest_failure", "jobs.attempt_pending"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

@@ -16,8 +16,8 @@ import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
-import type { JobRow } from "../../../core/kernel/schema.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
+import type { OwningJob } from "./bot-task-start.ts";
 
 interface DoneTask<Result> {
   readonly kind: "done";
@@ -35,13 +35,10 @@ const CLAIM_LOST: NotStarted = { kind: "claim-lost" };
 
 const RUN_AGAIN: NotStarted = { kind: "run-again" };
 
-type OwningJob = Readonly<
-  Pick<JobRow, "id" | "attempts" | "attemptGeneration"> & { readonly itemId?: number }
->;
-
 interface TaskOwner {
   readonly job: OwningJob;
   readonly revision: number;
+  readonly holds?: Readonly<SQLWrapper> | undefined;
 }
 
 interface TaskOrigin {
@@ -74,10 +71,12 @@ function startTask(
   origin: Readonly<TaskOrigin>,
   {
     itemId,
+    jobId,
     holds,
     purpose,
   }: Readonly<{
     itemId: number | null;
+    jobId: number | null;
     holds: Readonly<SQLWrapper>;
     purpose: typeof WORK | typeof VERIFICATION;
   }>,
@@ -92,7 +91,7 @@ function startTask(
       deadline: Date.now() + AI_DEADLINE_MS,
       ...origin,
       itemId,
-      jobId: null,
+      jobId,
       callbackHash: null,
       context: null,
       ...purpose,
@@ -108,7 +107,7 @@ function settingsAsLoaded(revision: number): SQLWrapper {
 function modelTaskHolds(owner: Readonly<TaskOwner> | null): SQLWrapper {
   return owner === null
     ? sql`1`
-    : sql`${holding(owner.job)} and ${settingsAsLoaded(owner.revision)}`;
+    : sql`${holding(owner.job)} and ${settingsAsLoaded(owner.revision)} and ${owner.holds ?? sql`1`}`;
 }
 
 async function notStarted(ports: AiPorts, owner: Readonly<TaskOwner> | null): Promise<NotStarted> {
@@ -173,6 +172,7 @@ export async function runAiTask<Result>(
   const origin = config === null ? unavailableOriginOf(ai.config) : originOf(config);
   const task = await startTask(ports, definition.kind, text, input, origin, {
     itemId: owner?.job.itemId ?? null,
+    jobId: owner?.job.id ?? null,
     holds: modelTaskHolds(owner),
     purpose: owner === null ? VERIFICATION : WORK,
   });

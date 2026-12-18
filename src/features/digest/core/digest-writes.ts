@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { digests, items } from "../../../core/kernel/schema.ts";
+import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { replacedTextDigested } from "../../item/core/item-text-replaced.ts";
 import { commentPartWrites, digestPartWrites } from "../../item/core/search.ts";
@@ -46,7 +47,7 @@ export function digestWrites(
     ...selectionWrites(db, { itemId, generation }, kept.ids),
     ...digestPartWrites(db, eq(items.id, itemId), { title, summary }, tagNames),
     ...commentPartWrites(db, eq(items.id, itemId), kept.bodies),
-    db.update(items).set({ pendingDigest: null }).where(eq(items.id, itemId)),
+    suppliedDropped(db, eq(items.id, itemId)),
     markDigest(db, itemId, null),
     ...STALE.itemChanged(db, eq(items.id, itemId)),
   ];

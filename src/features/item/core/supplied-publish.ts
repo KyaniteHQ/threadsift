@@ -6,6 +6,7 @@ import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
 import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
+import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { newestCaptureHolds } from "../../thread/core/thread-read.ts";
 import { ownerOf, threadWrites } from "../../thread/core/thread-store.ts";
@@ -13,7 +14,6 @@ import { anchorSnapshot } from "./highlight-publish.ts";
 import { anchoredSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
-import type { PendingDigest } from "./settle.ts";
 
 async function suppliedSameAt(
   db: Database,
@@ -41,7 +41,7 @@ export async function publishSupplied(
   db: Database,
   place: Readonly<{ normalizedUrl: string }>,
   thread: Readonly<StoredThread>,
-  pendingDigest: PendingDigest | Readonly<PromiseLike<PendingDigest>>,
+  supplied: Readonly<SuppliedChange>,
 ): Promise<AnchoredOutcome> {
   const owner = ownerOf(place.normalizedUrl);
 
@@ -50,8 +50,7 @@ export async function publishSupplied(
     owner,
   };
 
-  const [pending, sameTextAt, snapshot] = await settledInOrder([
-    pendingDigest,
+  const [sameTextAt, snapshot] = await settledInOrder([
     suppliedSameAt(db, place.normalizedUrl, thread),
     anchorSnapshot(db, at.where),
   ]);
@@ -62,7 +61,7 @@ export async function publishSupplied(
     {
       fields: { ...settle(fetchedThread(thread), null, Date.now()), postTextKey: null },
       postText: thread.postText,
-      pendingDigest: pending,
+      supplied,
       unchangedAt: null,
       sameTextAt,
       nodes: thread.nodes,

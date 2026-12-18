@@ -8,7 +8,7 @@ import { apiPublished } from "../../x/core/x-api-publish.ts";
 import type { XRead } from "../../x/core/x-reader.ts";
 
 function rateLimitGaveUp(db: Database, job: Readonly<ClaimedIntakeJob>): JobOutcome {
-  return { writes: [failedFetch(db, job.itemId, "rate-limited", null)], failedAttempt: true };
+  return { writes: failedFetch(db, job.itemId, "rate-limited", null), failedAttempt: true };
 }
 
 function waitingOutcome(

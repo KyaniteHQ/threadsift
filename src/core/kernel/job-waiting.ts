@@ -12,6 +12,7 @@ import { enqueueRows, hasOpenJob } from "./job-rows.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { listed } from "./schema-checks.ts";
 import { aiTasks, items, jobs } from "./schema.ts";
+import { holdsSupplied } from "./supplied-digest.ts";
 
 export function waitingFor(reason?: WaitReason): SQL {
   return reason === undefined
@@ -57,7 +58,7 @@ export function deferredDue(
   return readyWhen === undefined ? due : sql`case when ${readyWhen} then ${now} else ${due} end`;
 }
 
-const CALLER_DIGEST_PENDING = sql`${jobs.kind} = 'digest' and ${jobs.waitReason} is null and exists (select 1 from ${items} where ${items.id} = ${jobs.itemId} and ${items.pendingDigest} is not null)`;
+const CALLER_DIGEST_PENDING = sql`${jobs.kind} = 'digest' and ${jobs.waitReason} is null and ${holdsSupplied(jobs.itemId)}`;
 
 export const CALLER_DIGEST_READY = sql`${CALLER_DIGEST_PENDING} and not exists ${hasOpenJob("fetch", jobs.itemId)}`;
 

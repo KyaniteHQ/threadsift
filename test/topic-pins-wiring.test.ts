@@ -4,10 +4,8 @@ import { after, before, describe, it } from "node:test";
 import { sql } from "drizzle-orm";
 
 import { guardedBatch, refusedByGuard } from "../src/core/kernel/guards.ts";
-import {
-  publishedByCaller,
-  readForPublishing,
-} from "../src/features/digest/core/digest-publish.ts";
+import { readForPublishing } from "../src/features/digest/core/digest-input.ts";
+import { publishedByCaller } from "../src/features/digest/core/digest-publish.ts";
 import { openMigrated } from "./instance-database.ts";
 import { Instance } from "./instance.ts";
 import { item, topicNameOf, topicPin } from "./pin-fixtures.ts";

@@ -64,7 +64,7 @@ export const digestKind = defineBasedAiKind({
       {
         id: answered.context.itemId,
         generation: answered.context.generation,
-        pendingDigest: null,
+        supplied: null,
       },
       answered.result,
       {

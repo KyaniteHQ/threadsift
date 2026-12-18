@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
 import { lines } from "./log-fixtures.ts";
+import { supplyDigest } from "./supplied-digest-fixtures.ts";
 import { topicId } from "./topic-accept-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
@@ -58,20 +59,16 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
     );
   });
 
-  it("links the Digest that items.pending_digest holds to the target", async () => {
+  it("links the Digest a caller supplied for the Item to the target", async () => {
     const id = await paste(instance, "pending", { title: "Pending", noDigest: true });
 
-    instance.database.exec(
-      "update items set pending_digest = ? where id = ?",
-      JSON.stringify({
-        title: "Pending",
-        topic: "ml",
-        tags: [],
-        summary: "S",
-        keyPoints: ["K"],
-      }),
-      id,
-    );
+    await supplyDigest(instance, id, {
+      title: "Pending",
+      topic: "ml",
+      tags: [],
+      summary: "S",
+      keyPoints: ["K"],
+    });
     instance.database.exec(
       "insert into jobs (kind, item_id, state, attempts, stale_requeues, next_attempt_at) select 'digest', id, 'queued', 0, 0, 0 from items where id = ?",
       id,

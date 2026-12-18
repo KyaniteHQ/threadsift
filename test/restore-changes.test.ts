@@ -6,7 +6,8 @@ import { z } from "zod";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { openDigestJobs, paste, saveProvider, until } from "./library-fixtures.ts";
+import { restoreLibrary, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import { entriesOf, recordLines, withChangeLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -65,5 +66,33 @@ describe("a Restore brings back each record as the last pass of the Export wrote
       ["highlights", "restore_changes"].map((table) => target.database.rowCount(table)),
       [0, 0],
     );
+  });
+});
+
+describe("a Restore does not run again the work an Export cut short", () => {
+  it("shows an Item whose Digest job was open when the Export read it as interrupted, and opens no Digest job for it", async (t) => {
+    const from = await Instance.start({ secretKey: SECRET_KEY });
+    const into = await Instance.start({ secretKey: SECRET_KEY });
+
+    t.after(async () => {
+      await from.close();
+      await into.close();
+    });
+    await from.setUp();
+    await into.setUp();
+    await saveProvider(from);
+    await saveProvider(into);
+
+    const id = await paste(from, "open-digest", { title: "Open", noDigest: true, unsettled: true });
+
+    await until(
+      "the first attempt fails",
+      () => from.database.rowCount("jobs", "kind = 'digest' and state = 'queued' and attempts = 1"),
+      (failed) => failed === 1,
+    );
+    await restoreLibrary({ from, into });
+
+    assert.equal((await into.detail(id)).digestFailure, "interrupted");
+    assert.equal(openDigestJobs(into, id), 0);
   });
 });

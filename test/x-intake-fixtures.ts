@@ -11,6 +11,8 @@ import { acceptedByBot, claimedNew } from "./bot-task-fixtures.ts";
 import type { Credential } from "./bot-task-http.ts";
 import type { Instance, Json } from "./instance.ts";
 
+export { supplyDigest } from "./supplied-digest-fixtures.ts";
+
 export interface IntakeTask {
   readonly itemId: number;
   readonly job: ClaimOf<"fetch">;

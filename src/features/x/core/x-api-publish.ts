@@ -6,15 +6,15 @@ import type {
   JobPorts,
   SettledOutcome,
 } from "../../../core/kernel/job-outcome.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { suppliedIdOf } from "../../../core/kernel/supplied-digest.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
 import type { ApiRead } from "./x-api-read.ts";
 import { storedOf } from "./x-api-stored.ts";
 import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
 
-function pendingDigestIs(itemId: number, pending: string | null) {
-  return sql`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${items.pendingDigest} is ${pending})`;
+function suppliedIs(itemId: number, supplied: number | null) {
+  return sql`${suppliedIdOf(sql`${itemId}`)} is ${supplied}`;
 }
 
 async function reselected(
@@ -36,8 +36,8 @@ export async function apiPublished(
   read: Readonly<ApiRead>,
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {
-  const { thread, stopped, pending } = read;
-  const unchanged = pendingDigestIs(job.itemId, pending);
+  const { thread, stopped, supplied } = read;
+  const unchanged = suppliedIs(job.itemId, supplied);
   const rebuild = () => reselected(ports, job, read, deadline);
 
   if (await fewerXRepliesThanStored(ports.db, job.itemId, thread)) {
