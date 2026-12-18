@@ -6,7 +6,9 @@ import { candidateLink, hasDigestContent } from "../../../core/kernel/digest-sou
 import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items, suppliedDigests } from "../../../core/kernel/schema.ts";
+import { suppliedIdOf, suppliedOf, suppliedRead } from "../../../core/kernel/supplied-digest.ts";
+import { anchorReads, snapshotOf } from "../../item/core/highlight-publish.ts";
 import { commentsStored } from "../../thread/core/thread-selection.ts";
 
 export function digestInput(db: Database, id: number) {
@@ -16,7 +18,7 @@ export function digestInput(db: Database, id: number) {
       title: items.title,
       source: items.source,
       generation: items.generation,
-      pendingDigest: items.pendingDigest,
+      supplied: suppliedIdOf(),
       linkedUrl: candidateLink(),
       postTextKey: items.postTextKey,
       postText: sql<string | null>`substr(${items.postText}, 1, ${AI_INPUT_BYTES})`,
@@ -28,16 +30,26 @@ export function digestInput(db: Database, id: number) {
 
 export type DigestInput = Awaited<ReturnType<typeof digestInput>>[number];
 
+export async function readForPublishing(db: Database, itemId: number) {
+  const [[item], supplied, ...reads] = await db.batch([
+    digestInput(db, itemId),
+    suppliedRead(db, itemId),
+    ...anchorReads(db, eq(items.id, itemId)),
+  ]);
+
+  return { item, supplied: suppliedOf(supplied), anchors: snapshotOf(reads) };
+}
+
 export const DIGEST_INPUT = {
   key: items.id,
   version: items.generation,
-  pending: items.pendingDigest,
+  supplied: { key: suppliedDigests.itemId, value: suppliedDigests.id },
 };
 
 export function generationCurrent(
-  item: Readonly<Pick<DigestInput, "id" | "generation" | "pendingDigest">>,
+  item: Readonly<Pick<DigestInput, "id" | "generation" | "supplied">>,
 ) {
-  return sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and ${items.generation} = ${item.generation} and ${items.pendingDigest} is ${item.pendingDigest} and not exists ${hasOpenJob("fetch")})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and ${items.generation} = ${item.generation} and ${suppliedIdOf()} is ${item.supplied} and not exists ${hasOpenJob("fetch")})`;
 }
 
 export function promptCurrent({
@@ -45,7 +57,7 @@ export function promptCurrent({
   generation,
   submitted,
 }: Readonly<{ itemId: number; generation: number; submitted: ReadonlyArray<string> }>) {
-  return sql`${generationCurrent({ id: itemId, generation, pendingDigest: null })} and ${commentsStored({ itemId, generation }, submitted)}`;
+  return sql`${generationCurrent({ id: itemId, generation, supplied: null })} and ${commentsStored({ itemId, generation }, submitted)}`;
 }
 
 export async function staleOutcome(

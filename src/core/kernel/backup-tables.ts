@@ -1,10 +1,14 @@
 import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
 import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
-import { DIGEST_CELLS } from "./restore-digest-cells.ts";
+import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { ITEM_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
 import { ITEM_RULE } from "./restore-rules.ts";
+
+function ofItem(...columns: ReadonlyArray<string>): BackupTable {
+  return { scope: "per-item", columns, leftOut: [] };
+}
 
 function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
@@ -33,7 +37,7 @@ export const BACKUP_TABLES = {
       "post_text",
       "posted_at",
       "generation",
-      "digest_failure",
+      "digest_marker",
       "topic_id",
       "reading_progress",
       "read_to_end",
@@ -50,11 +54,7 @@ export const BACKUP_TABLES = {
     rule: ITEM_RULE,
     rebuiltInto: ["search_parts"],
   },
-  item_aliases: {
-    scope: "per-item",
-    columns: ["normalized_url", "address", "item_id"],
-    leftOut: [],
-  },
+  item_aliases: ofItem("normalized_url", "address", "item_id"),
   github_repos: {
     scope: "per-item",
     columns: ["item_id", "description", "stars", "language", "license", "topics", "pushed_at"],
@@ -136,7 +136,13 @@ export const BACKUP_TABLES = {
     leftOut: [],
     cells: DIGEST_CELLS,
   },
-  item_tags: { scope: "per-item", columns: ["item_id", "tag_id"], leftOut: [] },
+  supplied_digests: {
+    scope: "per-item",
+    columns: ["id", "item_id", "title", "topic", "tags", "summary", "key_points", "kept_comments"],
+    leftOut: [],
+    cells: SUPPLIED_DIGEST_CELLS,
+  },
+  item_tags: ofItem("item_id", "tag_id"),
   highlights: {
     scope: "per-item",
     columns: [
@@ -160,11 +166,7 @@ export const BACKUP_TABLES = {
     leftOut: [],
     cells: NOTE_CELLS,
   },
-  related_items: {
-    scope: "per-item",
-    columns: ["item_id", "related_id", "position", "reason"],
-    leftOut: [],
-  },
+  related_items: ofItem("item_id", "related_id", "position", "reason"),
   ai_tasks: {
     scope: { carriedBy: "digests", column: "task_id" },
     columns: [

@@ -14,6 +14,7 @@ export const DIGEST_FAILURES = [
   "text-too-long",
   "text-empty",
   "gave-up",
+  "interrupted",
 ] as const;
 
 export type DigestFailure = (typeof DIGEST_FAILURES)[number];

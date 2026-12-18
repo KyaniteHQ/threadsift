@@ -56,6 +56,8 @@ A job that runs out of attempts while the Item still holds the caller-sent Diges
 
 A Grok Bot error report (`bot-error`) names no cause, because the Instance keeps none of the bot's error text. A Digest that ends on it is stored as `provider-down`: the bot took the task and returned no Digest, and `gave-up` would say only that the tries ran out.
 
+A Digest job can run out of tries outside an attempt, when the claim of its last try expires. No attempt is there to name the cause, so the marker takes the refusal of the last AI task the job finished (`markAttemptsSpent`), whatever the Provider, and `gave-up` only when the job finished no task. Every AI task of a job records the job's id for this.
+
 ### Digest state and retry
 
 A Provider save, and an active OpenRouter Connect, open Digest jobs for every eligible older Item (`saveWithDigests`). Saving a Provider can therefore start model calls at once.

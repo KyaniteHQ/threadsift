@@ -86,6 +86,7 @@ const ChangesTallySchema = z
     stage: z.enum(CHANGE_STAGES),
     table: WholeCount,
     after: WholeCount,
+    ends: z.array(WholeCount).readonly(),
     records: z.array(ChangeRecordsSchema).readonly(),
   })
   .readonly();
@@ -93,7 +94,7 @@ const ChangesTallySchema = z
 export type ChangesTally = z.infer<typeof ChangesTallySchema>;
 
 const UnfinishedSchema = z
-  .object({ openItems: WholeCount, pendingDigests: WholeCount, pendingPages: WholeCount })
+  .object({ openItems: WholeCount, suppliedDigests: WholeCount, pendingPages: WholeCount })
   .readonly();
 
 export type Unfinished = z.infer<typeof UnfinishedSchema>;
@@ -130,7 +131,16 @@ export const NO_TALLY: ExportTally = {
   generations: [],
   list: "",
   partial: null,
-  changes: { pass: 0, from: 0, upto: null, stage: "records", table: 0, after: 0, records: [] },
+  changes: {
+    pass: 0,
+    from: 0,
+    upto: null,
+    stage: "records",
+    table: 0,
+    after: 0,
+    ends: [],
+    records: [],
+  },
   unfinished: null,
 };
 
@@ -153,7 +163,7 @@ const ReadyExportSchema = z.object({
   dataBytes: WholeCount,
   parts: WholeCount,
   openItems: WholeCount,
-  pendingDigests: z.boolean(),
+  suppliedDigests: z.boolean(),
   pendingPages: z.boolean(),
   zipBytes: WholeCount,
 });

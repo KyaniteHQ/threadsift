@@ -29,18 +29,19 @@ function interrupted(get: Extract, kinds: ReadonlyArray<JobKind>): SQL {
 function failedWhen(
   column: string,
   kinds: ReadonlyArray<JobKind>,
+  written: DigestFailure,
   replaced: ReadonlyArray<DigestFailure> = [],
 ): Rewrite {
   return (get) =>
     sql`case when (${get(column)} is null or ${get(column)} in (${sql.join(
       replaced.map((failure) => sql`${failure}`),
       sql`, `,
-    )})) and (${interrupted(get, kinds)}) then 'gave-up' else ${get(column)} end`;
+    )})) and (${interrupted(get, kinds)}) then ${written} else ${get(column)} end`;
 }
 
 export const ITEM_REWRITES = {
-  reason: failedWhen("reason", INTAKE_JOB_KINDS),
-  digest_failure: failedWhen("digest_failure", ["digest"], ["key-refused"]),
+  reason: failedWhen("reason", INTAKE_JOB_KINDS, "gave-up"),
+  digest_marker: failedWhen("digest_marker", ["digest"], "interrupted", ["key-refused"]),
 } satisfies Readonly<Record<string, Rewrite>>;
 
 export const PROPOSAL_REWRITES = {

@@ -11,7 +11,7 @@
 
 ### The overview run's state
 
-When an overview job gives up and no AI task has its id, the failure marker goes to the Topic the job names. A job can give up at its claim, before any attempt.
+When an overview job gives up and no Grok Bot task has its id, the failure marker goes to the Topic the job names. A job can give up at its claim, before any attempt.
 
 A job that gives up writes no marker when the stored page covers the current Digest of every Item in the Topic and names no Item that left it. The Topic can come to match its page while the job retries, as when the Item that the page left out is deleted, and the marker would then report a failure the page does not show.
 

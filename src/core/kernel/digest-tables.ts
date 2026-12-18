@@ -1,9 +1,9 @@
-import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import type { DigestId } from "../contract/digest-schema.ts";
 import { aiTasks } from "./ai-task-tables.ts";
 import { items } from "./item-tables.ts";
+import { jsonArray } from "./schema-checks.ts";
 
 export const digests = sqliteTable(
   "digests",
@@ -24,9 +24,6 @@ export const digests = sqliteTable(
   },
   (table) => [
     uniqueIndex("digests_item").on(table.itemId),
-    check(
-      "digests_key_points_check",
-      sql`case when json_valid(${table.keyPoints}) then json_type(${table.keyPoints}) = 'array' else 0 end`,
-    ),
+    check("digests_key_points_check", jsonArray(table.keyPoints)),
   ],
 );

@@ -46,7 +46,7 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     dataBytes: run.dataBytes,
     parts: run.parts,
     openItems: unfinished.openItems,
-    pendingDigests: unfinished.pendingDigests > 0,
+    suppliedDigests: unfinished.suppliedDigests > 0,
     pendingPages: unfinished.pendingPages > 0,
     zipBytes: zipSize(run),
   };

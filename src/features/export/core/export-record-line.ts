@@ -3,14 +3,12 @@ import { z } from "zod";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import {
   OPEN_WORK_FIELD,
-  PENDING_DIGEST_FIELD,
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { capturesItem, isStoredPage } from "../../../core/kernel/captured-page.ts";
-import { readPendingDigest } from "../../../core/kernel/digest-stored.ts";
 
 type Cells = Readonly<Record<string, string | number | null>>;
 
@@ -19,8 +17,6 @@ const NEWLINE_BYTES = 1;
 const OpenWorkCell = z.string().transform(openOperationsCell);
 
 const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
-
-const PendingDigestCell = z.string().refine((pending) => readPendingDigest(pending) !== null);
 
 export class ExportRecordRefused extends Error {
   readonly itemId: number | null;
@@ -51,9 +47,6 @@ export function recordOf(row: Cells, optional: ReadonlyArray<string>) {
       if (!optional.includes(name)) return [[name, cell]];
       if (cell === null) return [];
       if (name === OPEN_WORK_FIELD) return [[name, OpenWorkCell.parse(cell)]];
-      if (name === PENDING_DIGEST_FIELD) {
-        return PendingDigestCell.safeParse(cell).success ? [[name, cell]] : [];
-      }
 
       if (name === PENDING_PAGE_FIELD && !PendingPageCell.safeParse(cell).success) {
         throw new ExportRecordRefused(row, "the captured page is not a page Restore reads");

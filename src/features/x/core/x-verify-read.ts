@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { StoredJudgedSchema } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import { StoredXThreadSchema } from "../../../core/contract/x-wire.ts";
@@ -7,11 +8,12 @@ import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { xVerifications } from "../../../core/kernel/schema.ts";
+import { readSuppliedDigest } from "../../../core/kernel/supplied-digest.ts";
 
 export interface Verification {
   readonly revision: number;
   readonly thread: XThreadValue;
-  readonly digest: string | null;
+  readonly digest: SuppliedDigest | null;
   readonly judged: Judged;
 }
 
@@ -33,7 +35,7 @@ export async function verificationOf(db: Database, itemId: number): Promise<Stor
         kind: "readable",
         verification: {
           revision: row.revision,
-          digest: row.digest,
+          digest: row.digest === null ? null : readSuppliedDigest(row.digest),
           thread,
           judged: judged.data,
         },

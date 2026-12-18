@@ -17,7 +17,7 @@ The manifest is a separate entry from the records, because a CRC-32 needs a whol
 - The last slice of a Restore ends every restored AI task that still runs as `failed` with the refusal `stale`, because the zip holds neither the callback credential nor the job that would take its answer, and a running Grok Bot task with a later deadline counts against `GROK_BOT_IN_FLIGHT` until that deadline.
 - A Restore brings no X API token and no spend counter, so a Restore on the same UTC day starts the X API day limit again.
 - A restored `items.x_note` can hold `api-replies-over-limit`, `api-replies-rate-limited`, `api-replies-out-of-credits`, `api-replies-refused` or `api-replies-unanswered`, which a read of an X post that stopped early stores. Restore checks the cell against the notes the receiving release lists, so an Instance at an earlier release refuses such an Export; upgrade the receiving Instance first. A rollback to an earlier release leaves these values in the database, and its web app, whose Item schema lists only the earlier notes, cannot read an Item that holds one.
-- A restored `items.digest_failure` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. An interrupted Digest replaces only a missing failure or `key-refused` with `gave-up` so a Provider change cannot restart it.
+- A restored `items.digest_marker` can name a cause the destination does not have, such as `key-refused` or `provider-unset`, because the zip holds no Provider key. A Digest that the Export caught unfinished replaces only a missing failure or `key-refused` with `interrupted`, so a Provider change cannot restart it.
 
 ## Export
 
@@ -65,13 +65,13 @@ An Export reads the live database in many slices, so a row can change after its 
 - **`REPLACE` is not logged as a delete.** SQLite fires the delete triggers of a row that `INSERT OR REPLACE` removes only when recursive triggers are on ([ON CONFLICT clause](https://www.sqlite.org/lang_conflict.html)), and neither install target turns them on. A write to an exported table uses an upsert (`ON CONFLICT DO UPDATE`), never `REPLACE`.
 - **Earlier entries stay in the zip.** A slice cannot take back what an earlier slice wrote. The ordinary record, note and files of a changed Item stay beside the newer ones under `changes/`, and the note and files of an Item deleted during the Export stay with no record. A Restore reads the newest pass and puts back only the files a restored row names. A person who reads the Markdown notes of the zip by hand sees both versions.
 - **A missing file.** The single re-read after a missing file is the only protection against a file deleted during an Export. No deletion hold exists.
-- **The ready status.** `openItems`, `pendingDigests` and `pendingPages` come from one count over `items` that the last slice reads beside the manifest (`unfinishedItems`), so they describe the library the zip ends on. The manifest's own `openItems` counts the lines of the ordinary pass, because the Restore check compares it with those lines.
+- **The ready status.** `openItems`, `suppliedDigests` and `pendingPages` come from one statement that the last slice reads beside the manifest (`unfinishedItems`), so they describe the library the zip ends on. The manifest's own `openItems` counts the lines of the ordinary pass, because the Restore check compares it with those lines.
 
 ### Unfinished work in an Export
 
 Keeping `open_work` on the Item avoids a growing list of ids in the manifest. Reading both together also keeps the count consistent if a job finishes during the Export.
 
-An unpublished caller-supplied Digest travels in `pending_digest`. It can remain on an Item after Restore and before Try again, even with no open job. Export omits an unreadable pending Digest so the rest of the library stays recoverable. Restore refuses a zip that supplies an unreadable value.
+A caller-supplied Digest that has not published yet travels as a record of its own, from `supplied_digests`. It can remain beside an Item after Restore and before Try again, even with no open job. Restore refuses a zip whose record holds a field that a Paste could not have sent.
 
 A page that the Extension sent and no fetch has published yet travels in `pending_page`, with the address it was captured at in `pending_page_address`. Both are read from the Item's `pending_pages` row and written back to it, so a retry fetches the page with the address that gives it its metadata and relative image links, also for an Item saved through a short link or under an older spelling of its key. A page also marks its Item as an interrupted fetch (`gave-up`), so no Digest job starts on the Item's older text.
 
@@ -89,7 +89,7 @@ The next Paste of the link without a page (Try again) opens a fetch job, and the
 
 A Paste with a different page, or a supplied thread, drops a supplied Digest that waited for the earlier capture, in the batch that closes it; the same page again and a Try again keep it. A Paste with a page replaces the row. A close of the Item's intake jobs (a supplied thread, an X withdrawal) and the publish of a fetch delete it. A fetch that gives up keeps it. No other job data leaves the Instance.
 
-Upgrade the receiving Instance first. A reader whose backup list names other fields than the manifest refuses the zip with `other-build` before it writes records. The Export screen warns about compatibility when a record of the zip holds a `pending_digest` or a `pending_page`.
+Upgrade the receiving Instance first. A reader whose backup list names other fields than the manifest refuses the zip with `other-build` before it writes records. The Export screen warns about compatibility when the zip holds a supplied Digest or a record with a `pending_page`.
 
 ### One at a time, kept 24 hours
 
@@ -183,11 +183,11 @@ A Restore marks the run done in the same batch that queues work, before the Dige
 Recorded work waits for Try again. Replaying it could contact a site, spend X API credit or bill a Provider. The Item keeps its saved text, fetch result and any published Digest.
 
 - A fetch or X verification interruption leaves the Item with a fetch failure. Try again repeats the Paste, with the captured page when the interrupted fetch held one. The zip excludes `x_verifications`, so a retry cannot recover the verification submission itself.
-- An interrupted Digest gets a failure that prevents automatic retry, even when the previous failure was `key-refused`. An ordinary key refusal without an interrupted job remains eligible when the owner saves a Provider.
+- An interrupted Digest gets the failure `interrupted`, which prevents automatic retry, even when the previous failure was `key-refused`. An ordinary key refusal without an interrupted job remains eligible when the owner saves a Provider.
 - Try again reuses a readable supplied Digest. Repeating the request while its fetch is open keeps that Digest. A newly supplied Digest replaces it.
 - Try again after an interrupted fetch of an Extension capture fetches the captured page, not the link, because the signed-in text exists only in that page. It runs only when the owner starts it.
 
-The existing `gave-up` failure makes Try again available without a migration. A new migration would make earlier zips fail the release check with `other-release`.
+An interrupted fetch reuses the reason `gave-up`. An interrupted Digest has a failure of its own, because `gave-up` on a Digest says that the tries with a Provider ran out, and the destination's Provider was never asked.
 
 ### Job ids in keys
 

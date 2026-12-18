@@ -9,6 +9,8 @@ import type { ClaimedItemJob } from "../src/core/kernel/job-outcome.ts";
 import type { Instance, Json } from "./instance.ts";
 import { redditAddressOf, listing, postListing } from "./reader-thread-fixtures.ts";
 
+export { supplyDigest } from "./supplied-digest-fixtures.ts";
+
 export const DIGEST = {
   title: "A linked page",
   topic: "Links",
@@ -98,12 +100,8 @@ export function toolsOf(instance: Instance) {
       itemId,
     );
 
-  const pendingDigests = (itemId: number) =>
-    instance.database.rows(
-      z.object({ pending: z.number() }),
-      "select pending_digest is not null as pending from items where id = ?",
-      itemId,
-    );
+  const suppliedDigests = (itemId: number) =>
+    instance.database.rowCount("supplied_digests", "item_id = ?", itemId);
 
   const askForDigest = async (itemId: number) => {
     await instance.send("POST", `/api/items/${String(itemId)}/digest`);
@@ -118,7 +116,7 @@ export function toolsOf(instance: Instance) {
     digestJobs,
     aiTasks,
     digestTasks,
-    pendingDigests,
+    suppliedDigests,
     askForDigest,
   };
 }

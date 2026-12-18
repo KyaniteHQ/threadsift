@@ -48,6 +48,8 @@ const DIGEST_FAILURE_CAUSES = {
   "text-too-long": "This item’s title and details alone are too long for the provider.",
   "text-empty": "This item has no readable text or comments for a digest.",
   "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
+  interrupted:
+    "The digest was unfinished when the library was exported. A restore doesn’t run that work again.",
 } as const satisfies Readonly<Record<DigestFailure, string>>;
 
 export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): string {

@@ -3,15 +3,11 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Unfinished } from "../../../core/contract/export-contract.ts";
-import {
-  OPEN_WORK_FIELD,
-  PENDING_DIGEST_FIELD,
-  PENDING_PAGE_FIELD,
-} from "../../../core/contract/open-work.ts";
+import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
 import { capturedAddressOf, capturedPageOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { rowKeyColumns } from "../../../core/kernel/library-changes.ts";
-import { items, libraryChanges } from "../../../core/kernel/schema.ts";
+import { items, libraryChanges, suppliedDigests } from "../../../core/kernel/schema.ts";
 import { recordOf } from "./export-record-line.ts";
 import {
   CARRIED_TABLES,
@@ -149,7 +145,7 @@ function inExport(table: string): SQL {
 
   return carrier === undefined
     ? sql``
-    : sql` and exists (select 1 from ${sql.identifier(carrier.parent)} where ${sql.identifier(carrier.parent)}.${sql.identifier(carrier.column)} = ${sql.identifier(table)}.id)`;
+    : sql` and ${sql.identifier(table)}.id in (select ${sql.identifier(carrier.column)} from ${sql.identifier(carrier.parent)})`;
 }
 
 function changedRows(
@@ -280,10 +276,10 @@ export async function unfinishedItems(db: Database): Promise<Unfinished> {
   const [counted] = await db
     .select({
       openItems: countOf(OPEN_WORK_FIELD),
-      pendingDigests: countOf(PENDING_DIGEST_FIELD),
+      suppliedDigests: sql<number>`(select count(*) from ${suppliedDigests})`,
       pendingPages: countOf(PENDING_PAGE_FIELD),
     })
     .from(sql`(select 1${optionalSelect(ITEMS)} from ${items})`);
 
-  return counted ?? { openItems: 0, pendingDigests: 0, pendingPages: 0 };
+  return counted ?? { openItems: 0, suppliedDigests: 0, pendingPages: 0 };
 }

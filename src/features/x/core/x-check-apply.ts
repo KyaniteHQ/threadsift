@@ -6,7 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import { reopenedFetch } from "../../item/core/settle.ts";
+import { clearedForRefetch } from "../../item/core/settle.ts";
 import {
   followingItemsOf,
   quotingItemsOf,
@@ -64,7 +64,7 @@ async function refreshedBatch(
   const results = await batchedUnlessHeld(
     db,
     rows.flatMap((row) => [
-      reopenedFetch(db, stillUnrefreshed(row.itemId), null),
+      ...clearedForRefetch(db, stillUnrefreshed(row.itemId)),
       openingItemJob(db, {
         kind: "fetch",
         address: row.originalUrl,
@@ -80,7 +80,7 @@ async function refreshedBatch(
 
   await enqueueRows(
     ports,
-    rows.flatMap((_row, index) => openedRows(results, index * 2 + 1, 1)),
+    rows.flatMap((_row, index) => openedRows(results, index * 3 + 2, 1)),
   );
 
   return "withdrawn";

@@ -1,6 +1,14 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  customType,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import {
   INTAKE_JOB_KINDS,
@@ -21,6 +29,13 @@ import { caseOf, listed, literal, subjectsForKind } from "./schema-checks.ts";
 export const JOB_DONE = "done" satisfies JobState;
 
 const RELATED_PICK = "related_pick" satisfies JobKind;
+
+const DIGEST = "digest" satisfies JobKind;
+
+const attemptSuppliedColumn = customType<{ data: number; driverData: number }>({
+  dataType: () =>
+    `integer constraint jobs_attempt_supplied_check check (attempt_supplied is null or kind = '${DIGEST}')`,
+});
 
 const SUBJECT_COLUMNS = {
   item: ["itemId"],
@@ -52,7 +67,7 @@ export const jobs = sqliteTable(
     attempts: integer("attempts").notNull().default(0),
     staleRequeues: integer("stale_requeues").notNull().default(0),
     attemptGeneration: integer("attempt_generation"),
-    attemptPending: text("attempt_pending"),
+    attemptSupplied: attemptSuppliedColumn("attempt_supplied"),
     nextAttemptAt: integer("next_attempt_at").notNull(),
     claimExpires: integer("claim_expires"),
     waitReason: text("wait_reason", { enum: WAIT_REASONS }),
@@ -115,3 +130,7 @@ export const fileCleaning = sqliteTable(
 );
 
 export type JobRow = typeof jobs.$inferSelect;
+
+export type JobClaim = Readonly<
+  Pick<JobRow, "id" | "attempts" | "attemptGeneration" | "attemptSupplied">
+>;

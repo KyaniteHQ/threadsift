@@ -49,7 +49,7 @@ const REPLY_BATCH = startsWith('delete from "highlights"');
 const ROOT_BATCH = startsWith('delete from "x_verifications"');
 
 const REFRESH_BATCH = (statements: ReadonlyArray<string>) =>
-  statements.filter((text) => text.startsWith('update "items" set "pending_digest"')).length === 2;
+  statements.filter((text) => text.startsWith('delete from "supplied_digests"')).length === 2;
 
 function repliesStored(
   instance: Instance,
@@ -74,7 +74,7 @@ const ABSENT_READ = {
   columns: null,
   images: [],
   files: { written: [], superseded: [] },
-  suppliedDigest: null,
+  supplied: null,
   unchangedAt: null,
   sameTextAt: null,
 };

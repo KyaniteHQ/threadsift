@@ -3,8 +3,8 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
+import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
 import { guardedItemWrite, itemInsert } from "../../item/core/item-rows.ts";
-import type { PendingDigest } from "../../item/core/settle.ts";
 import { publishSupplied } from "../../item/core/supplied-publish.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { requirementOf } from "./thread-requirements.ts";
@@ -49,14 +49,14 @@ export async function publishThread(
   place: Readonly<ThreadPlace>,
   thread: Readonly<StoredThread>,
   {
-    pendingDigest,
+    supplied,
     policy,
   }: Readonly<{
-    pendingDigest: PendingDigest | Readonly<PromiseLike<PendingDigest>>;
+    supplied: SuppliedChange;
     policy: ThreadPolicy;
   }>,
 ): Promise<Published> {
-  const publication = await publishSupplied(db, place, thread, pendingDigest);
+  const publication = await publishSupplied(db, place, thread, supplied);
 
   return commit(db, place, requirementOf(place, thread, policy), publication);
 }

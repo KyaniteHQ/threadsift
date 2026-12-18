@@ -20,9 +20,9 @@ import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
 import { waitingFor, wokenJob, wokenJobs } from "../../../core/kernel/job-waiting.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
-import type { JobRow } from "../../../core/kernel/schema.ts";
+import type { JobClaim } from "../../../core/kernel/schema.ts";
 
-type Held = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>;
+type Held = JobClaim;
 
 const ABANDONED_REFUSAL = "abandoned";
 
@@ -32,7 +32,7 @@ export async function latestTask(db: Database, jobId: number): Promise<AiTaskRow
   const [task] = await db
     .select()
     .from(aiTasks)
-    .where(eq(aiTasks.jobId, jobId))
+    .where(and(eq(aiTasks.jobId, jobId), eq(aiTasks.executor, GROK_BOT_EXECUTOR)))
     .orderBy(desc(aiTasks.id))
     .limit(1);
 

@@ -4,9 +4,9 @@ import { fitsContentLimit } from "../../../core/contract/thread-answers.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import type { Invalid, NotWaiting, TooLarge } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { suppliedChangeOf } from "../../../core/kernel/supplied-digest.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
-import { pendingDigestOfRetry } from "../../item/core/settle.ts";
 import { savedItem } from "./item-save.ts";
 import type { Saved } from "./item-save.ts";
 import { parsedThread } from "./thread-input.ts";
@@ -69,8 +69,7 @@ export async function saveThread(
   };
 
   const published = await publishThread(db, place, parsed.thread, {
-    pendingDigest:
-      digest === undefined ? pendingDigestOfRetry(db, place.normalizedUrl) : JSON.stringify(digest),
+    supplied: suppliedChangeOf(digest),
     policy,
   });
 

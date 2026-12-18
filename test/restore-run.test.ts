@@ -199,7 +199,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       const unprovided = await sentFromLibrary(target, databaseBefore, overview);
 
       await saveProvider(target);
-      target.database.exec("update items set digest_failure = 'gave-up' where id = ?", otherId);
+      target.database.exec("update items set digest_marker = 'gave-up' where id = ?", otherId);
 
       const kept = await target.detail(library.highlightedId);
       const other = await target.detail(otherId);

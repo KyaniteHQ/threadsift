@@ -1,10 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { pageDiscarded } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobFiles, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
+import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/kernel/supplied-digest.ts";
 import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
@@ -20,7 +22,7 @@ export interface FetchedContent {
   readonly columns: Readonly<{ postText: string | null; postTextKey: string | null }> | null;
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
-  readonly suppliedDigest: string | null;
+  readonly supplied: SuppliedDigest | null;
   readonly unchangedAt: number | null;
   readonly sameTextAt: number | null;
 }
@@ -57,7 +59,7 @@ export function publishFetched(
     columns,
     images,
     files,
-    suppliedDigest,
+    supplied,
     unchangedAt,
     sameTextAt,
   }: Readonly<FetchedContent>,
@@ -74,7 +76,7 @@ export function publishFetched(
   return settledSequence(db, at, {
     fields: { ...settled, ...columns },
     postText,
-    pendingDigest: storesText ? (suppliedDigest ?? items.pendingDigest) : null,
+    supplied: storesText ? suppliedChangeOf(supplied) : DROP_SUPPLIED,
     unchangedAt,
     sameTextAt,
     nodes: archived?.thread.nodes,

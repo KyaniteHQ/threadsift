@@ -19,18 +19,21 @@ function caseOnKind(whens: ReadonlyArray<SQL>): SQL {
   return sql`case ${jobs.kind} ${sql.join([...whens], sql` `)} end`;
 }
 
-function inputValue(input: Readonly<InputFact>, column: SQLiteColumn): SQL {
-  return sql`(select ${column} from ${column.table} where ${input.key} = ${jobs.itemId})`;
+interface InputColumn {
+  readonly key: SQLiteColumn;
+  readonly value: SQLiteColumn;
 }
 
-function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => SQLiteColumn | undefined) {
+function inputValue({ key, value }: Readonly<InputColumn>): SQL {
+  return sql`(select ${value} from ${value.table} where ${key} = ${jobs.itemId})`;
+}
+
+function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => InputColumn | undefined) {
   const whens = JOB_KINDS.flatMap((kind) => {
     const { input } = specs[kind];
     const column = input === undefined ? undefined : pick(input);
 
-    return input === undefined || column === undefined
-      ? []
-      : [sql`when ${kind} then ${inputValue(input, column)}`];
+    return column === undefined ? [] : [sql`when ${kind} then ${inputValue(column)}`];
   });
 
   return whens.length === 0 ? sql`null` : caseOnKind(whens);
@@ -39,7 +42,7 @@ function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => SQLiteCol
 interface Fragments {
   readonly leaseMs: SQL;
   readonly inputVersion: SQL;
-  readonly pendingInput: SQL;
+  readonly suppliedInput: SQL;
 }
 
 function fragmentsOf(specs: Specs): Fragments {
@@ -47,8 +50,8 @@ function fragmentsOf(specs: Specs): Fragments {
     leaseMs: caseOnKind(
       JOB_KINDS.map((kind) => sql`when ${kind} then ${specs[kind].deadlineMs + CLAIM_MARGIN_MS}`),
     ),
-    inputVersion: inputCase(specs, ({ version }) => version),
-    pendingInput: inputCase(specs, ({ pending }) => pending),
+    inputVersion: inputCase(specs, ({ key, version }) => ({ key, value: version })),
+    suppliedInput: inputCase(specs, ({ supplied }) => supplied),
   };
 }
 
@@ -85,7 +88,7 @@ function dueIds(specs: Specs, db: Database, now: number, limit: number) {
 
 async function claim(
   specs: Specs,
-  { leaseMs, inputVersion, pendingInput }: Readonly<Fragments>,
+  { leaseMs, inputVersion, suppliedInput }: Readonly<Fragments>,
   db: Database,
   which: (now: number) => SQL,
 ): Promise<ClaimedRow | null> {
@@ -96,9 +99,9 @@ async function claim(
     .set({
       state: "running",
       claimExpires: sql`${now} + ${leaseMs}`,
-      attempts: sql`case when ${jobs.attemptGeneration} <> ${inputVersion} then 0 else ${jobs.attempts} + (${jobIs("running")}) end`,
+      attempts: sql`case when ${jobs.attemptGeneration} <> ${inputVersion} or ${jobs.attemptSupplied} is not ${suppliedInput} then 0 else ${jobs.attempts} + (${jobIs("running")}) end`,
       attemptGeneration: inputVersion,
-      attemptPending: pendingInput,
+      attemptSupplied: suppliedInput,
       waitReason: null,
     })
     .where(and(which(now), isDue(specs, db, now)))

@@ -61,7 +61,7 @@ it("saving a Provider wakes the queued Digests for older Items with a candidate 
   assert.equal((await instance.settledItem(linked.item.id)).status, "ready");
   assert.deepEqual(tools.digestJobs(linked.item.id), [{ state: "done", attempts: 0 }]);
   assert.deepEqual(tools.digestJobs(withCaller.item.id), [{ state: "done", attempts: 0 }]);
-  assert.deepEqual(tools.pendingDigests(withCaller.item.id), [{ pending: 0 }]);
+  assert.equal(tools.suppliedDigests(withCaller.item.id), 0);
   assert.deepEqual(tools.digestJobs(bare.item.id), []);
   assert.deepEqual(tools.aiTasks(linked.item.id), []);
 });

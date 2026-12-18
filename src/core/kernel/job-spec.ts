@@ -18,7 +18,7 @@ import type {
 export interface InputFact {
   readonly key: SQLiteColumn;
   readonly version: SQLiteColumn;
-  readonly pending?: SQLiteColumn;
+  readonly supplied?: Readonly<{ key: SQLiteColumn; value: SQLiteColumn }>;
 }
 
 interface Declaration<Kind extends JobKind> {

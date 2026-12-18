@@ -1,10 +1,10 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { openingDigest } from "../../../core/kernel/digest-opening.ts";
-import { digestStillOwed, unreadablePendingIn } from "../../../core/kernel/digest-stored.ts";
+import { digestStillOwed } from "../../../core/kernel/digest-stored.ts";
 import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
-import { enqueueRows, hasOpenJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import {
   LIBRARY_CHANGED,
   libraryRead,
@@ -37,10 +37,6 @@ async function answered(ports: Ports, id: number, shown: ShownLibrary): Promise<
   return item === undefined ? undefined : { kind: "answered", item };
 }
 
-function withoutCorrupt(pending: string | null) {
-  return sql`case when ${items.pendingDigest} is ${unreadablePendingIn(pending)} then null else ${items.pendingDigest} end`;
-}
-
 function retryReads(ports: Ports, id: number) {
   return ports.db.batch([
     libraryRead(ports.db),
@@ -48,7 +44,6 @@ function retryReads(ports: Ports, id: number) {
       .select({
         originalUrl: items.originalUrl,
         normalizedUrl: items.normalizedUrl,
-        pendingDigest: items.pendingDigest,
         failed: sql<boolean>`${IS_FAILED}`.mapWith(Boolean),
       })
       .from(items)
@@ -70,10 +65,6 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
   const written = await heldBatch(
     ports.db,
     [
-      ports.db
-        .update(items)
-        .set({ pendingDigest: withoutCorrupt(known.pendingDigest) })
-        .where(and(live, notExists(hasOpenJob("digest")))),
       openingDigest(ports.db, {
         scope: live,
         now: Date.now(),
@@ -86,7 +77,7 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
 
   if (written === null) return answered(ports, id, shown);
 
-  const [, queued, , [item]] = written;
+  const [queued, , [item]] = written;
 
   await enqueueRows(ports, queued);
 

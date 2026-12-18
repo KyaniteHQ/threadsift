@@ -2,7 +2,6 @@ import { and, eq, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import { parsePendingDigest } from "../contract/digest-schema.ts";
 import type { DigestId } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { TagNamesSchema } from "../contract/item-wire.ts";
@@ -12,18 +11,6 @@ import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
 import { digests, items, itemTags, tags, topics } from "./schema.ts";
 import { among } from "./sql-expressions.ts";
-
-export function readPendingDigest(pending: string): ReturnType<typeof parsePendingDigest> | null {
-  try {
-    return parsePendingDigest(pending);
-  } catch {
-    return null;
-  }
-}
-
-export function unreadablePendingIn(pending: string | null): string | null {
-  return pending !== null && readPendingDigest(pending) === null ? pending : null;
-}
 
 export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
@@ -87,7 +74,7 @@ export function aheadDigestDeletes(
 }
 
 export function digestStillOwed(): SQL {
-  return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
+  return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestMarker)) ?? sql`0`;
 }
 
 export function storedDigestIs(itemId: Readonly<SQLWrapper>, digestId: Readonly<SQLWrapper>): SQL {
@@ -140,7 +127,7 @@ export interface StoredDigest extends DigestLinks {
   readonly tags: ReadonlyArray<string>;
 }
 
-const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestFailure}, 'none') end)`;
+const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestMarker}, 'none') end)`;
 
 export const DIGEST_VIEW_COLUMNS = {
   digestTitle: sql<string | null>`${digests.title}`.as("digest_title"),

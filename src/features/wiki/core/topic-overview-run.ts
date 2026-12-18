@@ -3,6 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
 import type { BuiltFrom, OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
+import { GROK_BOT_EXECUTOR } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import type { ClaimedTopicJob } from "../../../core/kernel/job-outcome.ts";
@@ -84,7 +85,7 @@ export function overviewRefused(db: Database, topicId: number, failure: Overview
 }
 
 function ownedByJob(jobId: number) {
-  return sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobId})`;
+  return sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobId} and ${aiTasks.executor} = ${GROK_BOT_EXECUTOR})`;
 }
 
 export function overviewGaveUp(
@@ -108,7 +109,7 @@ function markTopicOverviewFailed(db: Database, jobId: number, failure: OverviewF
     .from(aiTasks)
     .innerJoin(topics, sql`${topics.id} = ${overviewContextField("topicId")}`)
     .where(
-      sql`${aiTasks.id} = (select max(latest.id) from ${aiTasks} as latest where latest.job_id = ${jobId} and latest.kind = 'topic_overview') and not exists (select 1 from ${topicPages} where ${topicPages.topicId} = ${topics.id} and ${topicPages.revision} > ${overviewContextField("revision")}) and ${coverageGaps(topics.id)}`,
+      sql`${aiTasks.id} = (select max(latest.id) from ${aiTasks} as latest where latest.job_id = ${jobId} and latest.executor = ${GROK_BOT_EXECUTOR} and latest.kind = 'topic_overview') and not exists (select 1 from ${topicPages} where ${topicPages.topicId} = ${topics.id} and ${topicPages.revision} > ${overviewContextField("revision")}) and ${coverageGaps(topics.id)}`,
     )
     .as("failing");
 

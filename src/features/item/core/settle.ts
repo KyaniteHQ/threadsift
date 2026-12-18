@@ -1,15 +1,21 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { FetchResult } from "../../../core/contract/fetch-results.ts";
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import { capturedPageOf } from "../../../core/kernel/captured-page.ts";
+import { capturedPageOf, pageCaptured } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { unreadablePendingIn } from "../../../core/kernel/digest-stored.ts";
+import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
+import {
+  suppliedChangeOf,
+  suppliedChanged,
+  suppliedDropped,
+} from "../../../core/kernel/supplied-digest.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 
@@ -28,8 +34,6 @@ export type Settled = Pick<ItemRow, "fetch" | "xNote" | "reason"> &
       | "articleWords"
     >
   >;
-
-export type PendingDigest = string | SQL<string | null> | null;
 
 const NO_TEXT = { postText: null, postedAt: null } as const;
 
@@ -135,25 +139,42 @@ export function withdrawnFetch(
   fetch: "status" | "unreadable",
   xNote: XReadNote | null,
 ) {
-  return db
-    .update(items)
-    .set({ fetch, xNote, reason: null, pendingDigest: null })
-    .where(eq(items.id, itemId));
+  return [
+    db.update(items).set({ fetch, xNote, reason: null }).where(eq(items.id, itemId)),
+    suppliedDropped(db, eq(items.id, itemId)),
+  ] as const;
 }
 
-export async function pendingDigestOfRetry(db: Database, normalizedUrl: string) {
-  const [known] = await db
-    .select({ stored: items.pendingDigest })
-    .from(items)
-    .where(eq(items.normalizedUrl, normalizedUrl));
-
-  return sql<
-    string | null
-  >`case when ${items.pendingDigest} is not ${unreadablePendingIn(known?.stored ?? null)} then ${items.pendingDigest} end`;
+export function reopenedFetch(db: Database, where: SQL) {
+  return db.update(items).set({ reason: null }).where(where);
 }
 
-export function reopenedFetch(db: Database, where: SQL, pendingDigest: PendingDigest) {
-  return db.update(items).set({ reason: null, pendingDigest }).where(where);
+export function clearedForRefetch(db: Database, where: SQL) {
+  return [suppliedDropped(db, where), reopenedFetch(db, where)] as const;
+}
+
+export function heldInput(
+  db: Database,
+  { normalizedUrl, address }: Readonly<{ normalizedUrl: string; address: string }>,
+  {
+    page,
+    digest,
+  }: Readonly<{ page: string | undefined; digest: Readonly<SuppliedDigest> | undefined }>,
+) {
+  return [
+    ...(page === undefined ? [] : [pageCaptured(db, { normalizedUrl, address, page })]),
+    ...suppliedChanged(db, eq(items.normalizedUrl, normalizedUrl), suppliedChangeOf(digest)),
+  ];
+}
+
+export function settledWhileIdle(db: Database, itemId: number, settled: Readonly<Settled>) {
+  return [
+    suppliedDropped(db, and(eq(items.id, itemId), notExists(hasOpenJob("digest"))) ?? sql`0`),
+    db
+      .update(items)
+      .set(settled)
+      .where(and(eq(items.id, itemId), notExists(hasOpenJob()))),
+  ] as const;
 }
 
 export function failedFetch(
@@ -161,9 +182,12 @@ export function failedFetch(
   itemId: number,
   reason: "gave-up" | "rate-limited",
   xNote: XReadNote | SQL<XReadNote | null> | null,
-  pendingDigest: PendingDigest | typeof items.pendingDigest = null,
+  keepsSupplied: Readonly<SQLWrapper> = sql`0`,
 ) {
-  return db.update(items).set({ reason, xNote, pendingDigest }).where(eq(items.id, itemId));
+  return [
+    db.update(items).set({ reason, xNote }).where(eq(items.id, itemId)),
+    suppliedDropped(db, sql`${items.id} = ${itemId} and not (${keepsSupplied})`),
+  ] as const;
 }
 
 export function staleDigestCleared(
@@ -173,10 +197,8 @@ export function staleDigestCleared(
 ) {
   const held = capturedPageOf(items.id);
 
-  return db
-    .update(items)
-    .set({ pendingDigest: null })
-    .where(
-      sql`${where} and ${sql`${items.pendingDigest} is not null`} and ${held} is not null and ${held} is not ${replacement}`,
-    );
+  return suppliedDropped(
+    db,
+    sql`${where} and ${held} is not null and ${held} is not ${replacement}`,
+  );
 }

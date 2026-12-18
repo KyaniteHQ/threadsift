@@ -27,7 +27,7 @@ const FAILURE_SHOWN = {
     Promise.resolve(
       instance.database.rowCount(
         "items",
-        `id = ${String(owner)} and digest_failure = 'provider-down'`,
+        `id = ${String(owner)} and digest_marker = 'provider-down'`,
       ) === 1,
     ),
   topic_overview: (instance: Instance) =>
@@ -176,7 +176,7 @@ describe("with Grok Bot saved as the Provider the production runner counts a kin
       assert.equal(
         instance.database.rowCount(
           "items",
-          `id = ${String(owner)} and digest_failure = 'provider-unset'`,
+          `id = ${String(owner)} and digest_marker = 'provider-unset'`,
         ),
         1,
       );

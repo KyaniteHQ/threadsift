@@ -1,3 +1,4 @@
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
@@ -17,7 +18,7 @@ async function settledContent(
   fetched: Readonly<Concluded>,
   title: string | null,
   deadline: AbortSignal,
-  suppliedDigest: string | null,
+  supplied: Readonly<SuppliedDigest> | null,
 ): Promise<FetchedContent> {
   const stored = await storeMedia(ports, job, fetched, deadline);
   const postText = postTextOf(stored.fetched);
@@ -44,7 +45,7 @@ async function settledContent(
       written: [...placed.files.written, ...stored.written],
       superseded: [...placed.files.superseded, ...replacedMedia],
     },
-    suppliedDigest,
+    supplied,
     ...same,
   };
 }
@@ -54,7 +55,7 @@ export async function settledFetch(
   job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Concluded>,
   deadline: AbortSignal,
-  suppliedDigest: string | null,
+  supplied: Readonly<SuppliedDigest> | null,
 ) {
   const title = isRetryable(fetched.status)
     ? ((await currentItem(ports.db, job.itemId))?.title ?? null)
@@ -63,7 +64,7 @@ export async function settledFetch(
   return publishFetched(
     ports.db,
     job,
-    await settledContent(ports, job, fetched, title, deadline, suppliedDigest),
+    await settledContent(ports, job, fetched, title, deadline, supplied),
   );
 }
 
@@ -72,8 +73,8 @@ export function settledThread(
   job: Readonly<ClaimedIntakeJob>,
   thread: Readonly<StoredThread>,
   deadline: AbortSignal,
-  suppliedDigest: string | null,
+  supplied: Readonly<SuppliedDigest> | null,
   note: XReadNote | null = null,
 ) {
-  return settledFetch(ports, job, fetchedThread(thread, note), deadline, suppliedDigest);
+  return settledFetch(ports, job, fetchedThread(thread, note), deadline, supplied);
 }

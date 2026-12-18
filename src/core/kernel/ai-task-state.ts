@@ -112,7 +112,11 @@ export function mayComplete(): SQL | undefined {
 
 export function mayExpire(now: number): SQL | undefined {
   return or(
-    and(lt(aiTasks.deadline, now), isNull(aiTasks.answeredAt), isNull(aiTasks.jobId)),
+    and(
+      lt(aiTasks.deadline, now),
+      isNull(aiTasks.answeredAt),
+      or(isNull(aiTasks.jobId), ne(aiTasks.executor, GROK_BOT_EXECUTOR)),
+    ),
     lt(aiTasks.deadline, now - ABANDONED_AFTER_MS),
   );
 }

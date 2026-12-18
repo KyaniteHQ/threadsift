@@ -83,7 +83,7 @@ export function unreadableWrites(
   revision: number | null,
   xNote: WithdrawnNote,
 ): JobWrites {
-  return [withdrawnFetch(db, itemId, "unreadable", xNote), forgotten(db, itemId, revision)];
+  return [...withdrawnFetch(db, itemId, "unreadable", xNote), forgotten(db, itemId, revision)];
 }
 
 export function guarded(
