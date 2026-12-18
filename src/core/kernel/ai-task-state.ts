@@ -86,10 +86,6 @@ export function refusedAs(refusal: string): SQL {
 
 export const TIMED_OUT = refusedAs("timeout");
 
-export function answeredOrBefore(now: number): SQL {
-  return sql`(${aiTasks.answeredAt} is not null or ${aiTasks.deadline} > ${now})`;
-}
-
 export function openTask(taskId: number) {
   return and(eq(aiTasks.id, taskId), UNANSWERED);
 }

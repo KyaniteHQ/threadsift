@@ -6,7 +6,7 @@ import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { openingUnowned } from "../../../core/kernel/job-rows.ts";
+import { openingRunJob } from "../../../core/kernel/job-rows.ts";
 import { mirrorAfter } from "../../../core/kernel/restore-hold.ts";
 import type { Ending } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
@@ -78,7 +78,7 @@ function partKeysOf(run: Readonly<Pick<RestoreRow, "id" | "parts">>): ReadonlyAr
 }
 
 export function openingRestoreJob(db: Database, scope: Readonly<SQLWrapper>) {
-  return openingUnowned(db, "restore", restoreRuns, scope);
+  return openingRunJob(db, "restore", scope);
 }
 
 function stillAt(db: Database, run: Readonly<RestoreRow>) {

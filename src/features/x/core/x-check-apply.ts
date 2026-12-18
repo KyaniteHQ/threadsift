@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
@@ -65,7 +65,7 @@ async function refreshedBatch(
     db,
     rows.flatMap((row) => [
       reopenedFetch(db, stillUnrefreshed(row.itemId), null),
-      opening(db, {
+      openingItemJob(db, {
         kind: "fetch",
         address: row.originalUrl,
         now,

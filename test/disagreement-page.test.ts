@@ -176,17 +176,17 @@ describe("deleting an Item that a disagreement row names", () => {
     assert.deepEqual(disagreementRows(instance), []);
   });
 
-  it("removes the open job and the AI task of the weekly run when the Item that owns them is deleted", async () => {
+  it("keeps the job and the AI task of the weekly run, which name no Item, when the newest Item is deleted", async () => {
     await runWeek(instance);
     assert.deepEqual(
       [jobsOf(instance, "disagreement_proposals").length, tasksOf(instance).length],
       [1, 1],
     );
-    assert.equal(tasksOf(instance)[0]?.item_id, 5);
+    assert.equal(tasksOf(instance)[0]?.item_id, null);
     assert.equal((await instance.send("DELETE", "/api/items/5")).status, 204);
     assert.deepEqual(
       [jobsOf(instance, "disagreement_proposals").length, tasksOf(instance).length],
-      [0, 0],
+      [1, 1],
     );
     assert.equal(
       instance.database.count("select count(*) as n from proposals where kind = 'items-disagree'"),

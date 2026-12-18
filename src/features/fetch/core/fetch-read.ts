@@ -4,7 +4,7 @@ import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { CapturedPage } from "../../../core/kernel/captured-page.ts";
-import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { fetchedWithThread } from "../../reddit/core/reddit-fetch.ts";
 import { holdsNoThread } from "../../thread/core/thread-store.ts";
@@ -24,13 +24,13 @@ type JobRead =
 
 const BOT_READ: JobRead = { kind: "bot" };
 
-export function isRedditJob({ address }: Readonly<ClaimedJob>): boolean {
+export function isRedditJob({ address }: Readonly<ClaimedIntakeJob>): boolean {
   return linkRouteOf(address).kind === "reddit";
 }
 
 async function fetchedByPlugin(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   route: Readonly<LinkRoute>,
   deadline: AbortSignal,
 ): Promise<Concluded | null> {
@@ -51,7 +51,7 @@ async function fetchedByPlugin(
 
 async function fetchedByRoute(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   route: Readonly<LinkRoute>,
   reader: Readonly<XRoute>,
   deadline: AbortSignal,
@@ -69,7 +69,7 @@ async function fetchedByRoute(
 
 async function fetchedByLink(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   reader: Readonly<XRoute>,
   deadline: AbortSignal,
 ): Promise<XRead> {
@@ -83,7 +83,7 @@ async function fetchedByLink(
 
 export async function readJob(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   captured: Readonly<CapturedPage> | null,
 ): Promise<JobRead> {
   const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);

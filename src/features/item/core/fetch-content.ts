@@ -1,5 +1,5 @@
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
 import { storeMedia } from "../../media/core/store-media.ts";
@@ -13,7 +13,7 @@ import { NOT_COMPARED, compared, currentItem } from "./text-compared.ts";
 
 async function settledContent(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Concluded>,
   title: string | null,
   deadline: AbortSignal,
@@ -51,7 +51,7 @@ async function settledContent(
 
 export async function settledFetch(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Concluded>,
   deadline: AbortSignal,
   suppliedDigest: string | null,
@@ -69,7 +69,7 @@ export async function settledFetch(
 
 export function settledThread(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   thread: Readonly<StoredThread>,
   deadline: AbortSignal,
   suppliedDigest: string | null,

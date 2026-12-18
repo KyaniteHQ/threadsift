@@ -8,15 +8,11 @@
 - `built_from` names each Digest by the id of the AI task that wrote it. That id is a version token that is compared only with `digests.task_id`, so the task it names need not survive.
 - The Export drops the `ai_tasks` row of a Digest that a newer one replaced. `built_from` still compares right after a Restore, because Restore keeps `digests.task_id`.
 
-### Try again
-
-`startOverview` picks the owner Item of the new job inside the SQL subquery that both the guard and the job insert use. An owner picked before the batch could leave the Topic in between.
-
 ### The overview run's state
 
 When an overview job gives up and no AI task has its id, the failure marker goes to the Topic the job names. A job can give up at its claim, before any attempt.
 
-A job that gives up writes no marker when the stored page covers the current Digest of every Item in the Topic and names no Item that left it. Another job of the Topic can store such a page while this one retries, and the marker would then report a failure the page does not show.
+A job that gives up writes no marker when the stored page covers the current Digest of every Item in the Topic and names no Item that left it. The Topic can come to match its page while the job retries, as when the Item that the page left out is deleted, and the marker would then report a failure the page does not show.
 
 ### Item departure
 
@@ -177,4 +173,3 @@ Nothing deletes an `open` row whose two Items sit in two Topics. A Topic merge o
 ### Identity
 
 - Deleting an Item deletes the `highlight-lost` rows of its Highlights in any state, because the quote a row showed is the owner's own text, kept nowhere else.
-- The weekly model checks open their jobs on the same owner Item. Deleting that Item while the jobs are open loses that week's check for all of them.

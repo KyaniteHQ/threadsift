@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
+import type { ClaimedItemJob } from "../../../core/kernel/job-outcome.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { VersionSchema, versionOf, versionsHold } from "./related-input.ts";
 import { preparedRelated } from "./related-prepare.ts";
@@ -17,7 +18,8 @@ export const relatedKind = defineAiKind({
   label: "Related pick",
   task: ({ sent }) => relatedPickTask(sent.map(({ id }) => id)),
   current: versionsHold,
-  prepare: async ({ db }, job) => {
+  holds: versionsHold,
+  prepare: async ({ db }, job: ClaimedItemJob) => {
     const prepared = await preparedRelated(db, job.itemId);
 
     if (prepared.kind === "settled") return prepared;

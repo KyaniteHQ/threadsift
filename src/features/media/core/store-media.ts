@@ -1,6 +1,6 @@
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
 import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
-import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";
@@ -41,7 +41,7 @@ function withContent(
 
 async function storeThreadMedia(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Found>,
   content: Readonly<Extract<Content, { kind: "thread" }>>,
   deadline: AbortSignal,
@@ -82,7 +82,7 @@ async function storeThreadMedia(
 
 export async function storeMedia(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Concluded>,
   deadline: AbortSignal,
 ): Promise<StoredMedia> {

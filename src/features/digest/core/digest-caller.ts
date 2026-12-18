@@ -1,6 +1,6 @@
 import { parseStoredDigest } from "../../../core/contract/digest-schema.ts";
 import { lostClaim } from "../../../core/kernel/guarded-outcome.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { startCallerTask } from "../../ai/core/ai-tasks.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
 import type { DigestInput } from "./digest-input.ts";
@@ -10,7 +10,7 @@ import { DIGEST_TASK } from "./digest-task.ts";
 
 export async function attemptCaller(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
   {
     pendingDigest,

@@ -6,18 +6,50 @@ const [FETCH_JOB_KIND, X_VERIFY_JOB_KIND] = INTAKE_JOB_KINDS;
 
 export const ITEM_JOB_KINDS = [FETCH_JOB_KIND, "digest", X_VERIFY_JOB_KIND] as const;
 
-const OWNED_JOB_KINDS = [
+export const JOB_KINDS = [
   ...ITEM_JOB_KINDS,
   "topic_overview",
   "related_pick",
   "proposals",
   "topic_proposals",
   "disagreement_proposals",
+  "export",
+  "restore",
 ] as const;
 
-export const UNOWNED_JOB_KINDS = ["export", "restore"] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
 
-export const JOB_KINDS = [...OWNED_JOB_KINDS, ...UNOWNED_JOB_KINDS] as const;
+export type JobSubject = "item" | "topic" | "library" | "export" | "restore";
+
+export const JOB_SUBJECT = {
+  fetch: "item",
+  digest: "item",
+  x_verify: "item",
+  related_pick: "item",
+  topic_overview: "topic",
+  proposals: "library",
+  topic_proposals: "library",
+  disagreement_proposals: "library",
+  export: "export",
+  restore: "restore",
+} as const satisfies Readonly<Record<JobKind, JobSubject>>;
+
+export type JobKindAbout<Subject extends JobSubject> = {
+  readonly [Kind in JobKind]: (typeof JOB_SUBJECT)[Kind] extends Subject ? Kind : never;
+}[JobKind];
+
+export function isJobAbout<Subject extends JobSubject>(
+  subject: Subject,
+  kind: JobKind,
+): kind is JobKindAbout<Subject> {
+  return JOB_SUBJECT[kind] === subject;
+}
+
+export function jobKindsAbout<Subject extends JobSubject>(
+  subject: Subject,
+): ReadonlyArray<JobKindAbout<Subject>> {
+  return JOB_KINDS.filter((kind) => isJobAbout(subject, kind));
+}
 
 export const CLAIM_MARGIN_MS = 120_000;
 
@@ -39,7 +71,6 @@ export const REDDIT_WAIT = "reddit-limit";
 
 export const WAIT_REASONS = [
   GITHUB_WAIT,
-  "topic-busy",
   GROK_BOT_WAIT,
   REDDIT_WAIT,
   "x-verify",
@@ -47,20 +78,10 @@ export const WAIT_REASONS = [
   "x-api-rate",
 ] as const;
 
-export type JobKind = (typeof JOB_KINDS)[number];
-
 export type JobState = (typeof JOB_STATES)[number];
 
 export type IntakeJobKind = (typeof INTAKE_JOB_KINDS)[number];
 
-export type OwnedJobKind = (typeof OWNED_JOB_KINDS)[number];
-
-export type UnownedJobKind = (typeof UNOWNED_JOB_KINDS)[number];
-
 export type WaitReason = (typeof WAIT_REASONS)[number];
 
 export type SingleCall = (typeof SINGLE_CALLS)[number];
-
-export function isUnownedJobKind(kind: JobKind): kind is UnownedJobKind {
-  return UNOWNED_JOB_KINDS.some((unowned) => unowned === kind);
-}

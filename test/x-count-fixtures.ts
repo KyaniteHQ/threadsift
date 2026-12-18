@@ -79,13 +79,9 @@ const ABSENT_READ = {
   sameTextAt: null,
 };
 
-async function publishedAbsent(instance: Instance, itemId: number, statusId: string) {
+async function publishedAbsent(instance: Instance, itemId: number) {
   const { db } = instance.core;
-  const { writes } = await publishFetched(
-    db,
-    { itemId, address: xAddressOf(statusId) },
-    ABSENT_READ,
-  );
+  const { writes } = await publishFetched(db, { itemId }, ABSENT_READ);
   const [first, ...rest] = writes;
 
   if (first !== undefined) await db.batch([first, ...rest]);
@@ -163,7 +159,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
 
   const afterPublish = await appliedAfterRace(t, instance, results("delete", [PUBLISHED]), {
     before: ROOT_BATCH,
-    race: () => publishedAbsent(instance, published, PUBLISHED),
+    race: () => publishedAbsent(instance, published),
   });
 
   const filed = insertedXItem(instance, FILED);
@@ -174,7 +170,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
 
   const afterFile = await appliedAfterRace(t, instance, results("delete", [FILED]), {
     before: ROOT_BATCH,
-    race: () => publishedAbsent(instance, filed, FILED),
+    race: () => publishedAbsent(instance, filed),
   });
 
   insertedXItem(instance, EDITED);

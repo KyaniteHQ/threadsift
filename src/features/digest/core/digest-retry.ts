@@ -92,7 +92,6 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
         .where(and(live, notExists(hasOpenJob("digest")))),
       openingDigest(ports.db, {
         scope: live,
-        address: known.originalUrl,
         now: Date.now(),
       }),
       markDigest(ports.db, id, null),

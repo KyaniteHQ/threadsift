@@ -39,7 +39,7 @@ async function suppliedSameAt(
 
 export async function publishSupplied(
   db: Database,
-  place: Readonly<{ normalizedUrl: string; address: string }>,
+  place: Readonly<{ normalizedUrl: string }>,
   thread: Readonly<StoredThread>,
   pendingDigest: PendingDigest | Readonly<PromiseLike<PendingDigest>>,
 ): Promise<AnchoredOutcome> {
@@ -48,7 +48,6 @@ export async function publishSupplied(
   const at: ItemAt = {
     where: eq(items.normalizedUrl, place.normalizedUrl),
     owner,
-    address: place.address,
   };
 
   const [pending, sameTextAt, snapshot] = await settledInOrder([

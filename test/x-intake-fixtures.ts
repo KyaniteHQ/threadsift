@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimOf } from "../src/core/kernel/job-outcome.ts";
 import { botStep } from "../src/features/ai/core/bot-step.ts";
 import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
@@ -13,7 +13,7 @@ import type { Instance, Json } from "./instance.ts";
 
 export interface IntakeTask {
   readonly itemId: number;
-  readonly job: ClaimedJob;
+  readonly job: ClaimOf<"fetch">;
   readonly id: number;
   readonly token: string;
   readonly statusId: string;
@@ -27,7 +27,7 @@ export function claimedFetchJob(
   instance: Instance,
   itemId: number,
   address: string,
-): Promise<ClaimedJob> {
+): Promise<ClaimOf<"fetch">> {
   return claimedNew(instance, { kind: "fetch", itemId, address });
 }
 
@@ -113,7 +113,7 @@ export function openJobIds(instance: Instance, itemId: number): ReadonlyArray<nu
     .map(({ id }) => id);
 }
 
-export function stepOf(instance: Instance, job: Readonly<ClaimedJob>) {
+export function stepOf(instance: Instance, job: Readonly<ClaimOf<"fetch">>) {
   return botStep(instance.core, job, xIntakeKind);
 }
 

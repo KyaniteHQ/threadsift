@@ -4,7 +4,7 @@ import type { Page, Request } from "@playwright/test";
 import { POLL_MS } from "../web/src/poll-interval.ts";
 import { RELATED, REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { LOAD_FAILED, RETRY_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
-import { heldGet, listReads } from "./held-reads.ts";
+import { heldGet, listReads, savedThenListed } from "./held-reads.ts";
 import { libraryHeader } from "./library-header.ts";
 import { keptElsewhere } from "./note-editors-flow.ts";
 import { FIRST_COPY, FIRST_TEXT } from "./reader-items.ts";
@@ -85,16 +85,21 @@ async function pickEndsDuringSlowRead(
 
     await settledRequests(page);
     expect(asks.slice(atRead), "no request while the read the pick asked for is held").toEqual([]);
-    const removed = page.waitForResponse(
+    const removed = savedThenListed(
+      page,
       (answer) => answer.request().method() === "DELETE" && answer.url().includes(`${detail}/`),
     );
 
     await mark.click();
     await page.getByRole("button", { name: REMOVE_GROUP, exact: true }).click();
-    expect((await removed).status(), "the Highlight removed during the read").toBe(204);
+    expect((await removed.answer).status(), "the Highlight removed during the read").toBe(200);
     await expect(mark).toHaveCount(0);
+    await removed.listed(source);
     await settledRequests(page);
-    expect(asks.slice(atRead), "no request after a Highlight edit either").toEqual([]);
+    expect(
+      asks.slice(atRead),
+      "no request after a Highlight edit and the list read that follows it",
+    ).toEqual([]);
     held.release();
     await expect(page.getByRole("heading", { name: RELATED.title, exact: true })).toBeVisible();
     await expect(mark).toHaveCount(0);
@@ -115,7 +120,7 @@ async function pickShowsWhileOpen(page: Page, source: number, other: number): Pr
     .getByRole("heading", { name: RELATED.title, exact: true });
 
   await runOnDatabase(
-    `insert into jobs (kind, item_id, address, state, next_attempt_at) values ('related_pick', ${String(source)}, '${FRESH_SOURCE.url}', 'queued', ${String(Number.MAX_SAFE_INTEGER)})`,
+    `insert into jobs (kind, item_id, state, next_attempt_at) values ('related_pick', ${String(source)}, 'queued', ${String(Number.MAX_SAFE_INTEGER)})`,
   );
   const highlight = await keptElsewhere(page, source, FIRST_COPY);
 

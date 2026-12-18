@@ -3,7 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   highlights,
@@ -72,7 +72,7 @@ function clearedItem(db: Database, itemId: number, after: After) {
 function refetchWrites(db: Database, itemId: number, address: string, now: number) {
   return [
     reopenedFetch(db, eq(items.id, itemId), null),
-    opening(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
+    openingItemJob(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
   ] as const;
 }
 

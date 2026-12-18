@@ -92,7 +92,7 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
       id,
     );
     instance.database.exec(
-      "insert into jobs (kind, item_id, address, state, attempts, stale_requeues, next_attempt_at) select 'digest', id, original_url, 'queued', 0, 0, 0 from items where id = ?",
+      "insert into jobs (kind, item_id, state, attempts, stale_requeues, next_attempt_at) select 'digest', id, 'queued', 0, 0, 0 from items where id = ?",
       id,
     );
     await nextSweep(instance);

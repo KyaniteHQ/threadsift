@@ -25,7 +25,6 @@ import type { PendingDigest, Settled } from "./settle.ts";
 export interface ItemAt {
   readonly where: SQL;
   readonly owner: Owner;
-  readonly address: string;
 }
 
 interface Sequence {
@@ -43,7 +42,7 @@ interface Sequence {
 
 function sequenced(
   db: Database,
-  { where, owner, address }: Readonly<ItemAt>,
+  { where, owner }: Readonly<ItemAt>,
   {
     fields,
     postText,
@@ -80,7 +79,7 @@ function sequenced(
       ...afterParts,
       ...(comparedAt === null ? [] : digestReusedWrites(db, owner, comparedAt)),
       ...(replaces
-        ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
+        ? digestAfterFetch(db, { itemId: owner.id, unchanged: unchangedAt !== null })
         : []),
       ...(replaces ? itemTextReplaced(db, where, sameTextAt) : []),
       ...(fields.fetch === "ok" && !replaces ? STALE.itemChanged(db, where) : []),

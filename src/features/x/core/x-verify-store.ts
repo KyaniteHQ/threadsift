@@ -9,13 +9,18 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { closeVerifyJob } from "../../../core/kernel/job-close.ts";
 import type { JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { opening } from "../../../core/kernel/job-rows.ts";
+import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { items, xVerifications } from "../../../core/kernel/schema.ts";
 import { withdrawnFetch } from "../../item/core/settle.ts";
 import { startingJudged } from "./x-verify-state.ts";
 
 export function reopened(db: Database, itemId: number, address: string) {
-  return opening(db, { kind: "x_verify", address, now: Date.now(), where: eq(items.id, itemId) });
+  return openingItemJob(db, {
+    kind: "x_verify",
+    address,
+    now: Date.now(),
+    where: eq(items.id, itemId),
+  });
 }
 
 export function queuedVerification(

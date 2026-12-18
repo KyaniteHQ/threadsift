@@ -61,6 +61,25 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   "0007_pending_pages_and_single_call.sql": {
     drops: ["jobs.page"],
   },
+  "0008_job_subjects.sql": {
+    rewrites: [
+      "ai_tasks.state",
+      "ai_tasks.result",
+      "ai_tasks.refusal",
+      "ai_tasks.status",
+      "ai_tasks.item_id",
+      "jobs.item_id",
+      "jobs.topic_id",
+      "jobs.address",
+      "jobs.state",
+      "jobs.stale_requeues",
+      "jobs.attempt_generation",
+      "jobs.attempt_pending",
+      "jobs.claim_expires",
+      "jobs.wait_reason",
+    ],
+    fewer: ["jobs"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

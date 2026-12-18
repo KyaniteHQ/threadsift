@@ -10,7 +10,7 @@ import { closing, heldThenReleased, ownerLibrary, stagedMerge } from "./restorin
 import { weeklyStageClaims } from "./weekly-claim-fixtures.ts";
 
 const QUEUED_DIGEST =
-  "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at) select 'digest', id, original_url, 'queued', ?, 0 from items where id = ?";
+  "insert into jobs (kind, item_id, state, attempts, next_attempt_at) select 'digest', id, 'queued', ?, 0 from items where id = ?";
 
 async function setUpInstance(): Promise<Instance> {
   const instance = await Instance.start();

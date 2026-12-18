@@ -1,13 +1,14 @@
 import { z } from "zod";
 
-import type { IntakeJobKind, OwnedJobKind } from "../src/core/contract/job-contract.ts";
+import type { IntakeJobKind } from "../src/core/contract/job-contract.ts";
 import { SentTopicsSchema } from "../src/features/wiki/core/disagreement-task.ts";
 import { SentPairsSchema } from "../src/features/wiki/core/proposal-sent.ts";
+import type { BotJobKind } from "./bot-task-fixtures.ts";
 import { seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 
-export type BotKindName = Exclude<OwnedJobKind, IntakeJobKind | "related_pick">;
+export type BotKindName = Exclude<BotJobKind, IntakeJobKind | "related_pick">;
 
 export interface KindCase {
   readonly kind: BotKindName;

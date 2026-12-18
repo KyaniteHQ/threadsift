@@ -50,7 +50,7 @@ function fetchedRows(
 
 export function publishFetched(
   db: Database,
-  job: Readonly<{ itemId: number; address: string }>,
+  job: Readonly<{ itemId: number }>,
   {
     concluded,
     title,
@@ -69,7 +69,6 @@ export function publishFetched(
   const at: ItemAt = {
     where: eq(items.id, job.itemId),
     owner: ownerOfItem(job.itemId),
-    address: job.address,
   };
 
   return settledSequence(db, at, {

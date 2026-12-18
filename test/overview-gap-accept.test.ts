@@ -11,7 +11,7 @@ import {
   body,
   failureOf,
   gapRows,
-  jobOwners,
+  jobTopics,
   overviewJobs,
   pasteTopics,
   proposeGap,
@@ -43,10 +43,10 @@ describe("Accept of an overview-gap row", () => {
 
   after(() => instance.close());
 
-  it("starts one run owned by the Topic's newest Item with a Digest, deletes the row, and the run reaches no model and its task fails as unreachable", async () => {
-    const [first, newest] = made["Started"] ?? [];
+  it("starts one run for the Topic, deletes the row, and the run reaches no model and its task fails as unreachable", async () => {
+    const [first] = made["Started"] ?? [];
 
-    assert.ok(first !== undefined && newest !== undefined);
+    assert.ok(first !== undefined);
     storePage(instance, "Started", { builtFrom: [first], failure: "gave-up" });
 
     const id = proposeGap(instance, "Started");
@@ -56,7 +56,7 @@ describe("Accept of an overview-gap row", () => {
     const answer = await accept(instance, id);
 
     assert.deepEqual([answer.status, answer.body], [200, JSON.stringify({ state: "done" })]);
-    assert.deepEqual(jobOwners(instance), [newest]);
+    assert.deepEqual(jobTopics(instance), ["Started"]);
     assert.deepEqual(gapRows(instance), []);
     assert.equal((await accept(instance, id)).status, 404);
 
@@ -89,7 +89,7 @@ describe("Accept of an overview-gap row", () => {
     removeProposals(instance);
   });
 
-  it("answers 409 not-current when a queued run is open on another Item of the Topic, with no second job", async () => {
+  it("answers 409 not-current when a queued run of the Topic is open, with no second job", async () => {
     await saveProvider(instance);
 
     const [oldest] = made["Busy"] ?? [];

@@ -115,7 +115,7 @@ const InputSchema = z.object({
 
 export const tasksOf = (instance: Instance) =>
   instance.database.rows(
-    z.object({ id: z.number(), inputs: z.string(), item_id: z.number() }),
+    z.object({ id: z.number(), inputs: z.string(), item_id: z.number().nullable() }),
     "select id, inputs, item_id from ai_tasks where kind = 'disagreement_proposals' order by id",
   );
 

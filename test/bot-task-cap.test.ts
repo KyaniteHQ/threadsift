@@ -3,8 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 
 import { applyOutcome } from "../src/core/compose/job-finish.ts";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
-import type { JobKind } from "../src/core/contract/job-contract.ts";
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import {
   GROK_BOT_IN_FLIGHT,
@@ -15,7 +14,7 @@ import {
   saveBot,
   selectGrokBot,
 } from "./bot-task-fixtures.ts";
-import type { BotLibrary } from "./bot-task-fixtures.ts";
+import type { BotJobKind, BotLibrary } from "./bot-task-fixtures.ts";
 import { step } from "./bot-task-lifecycle.ts";
 import { jobRow, taskRows } from "./bot-task-rows.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -26,10 +25,10 @@ describe("one cap bounds outstanding Grok Bot tasks, however the starts overlap"
   let instance: Instance;
   let library: BotLibrary;
 
-  const startAll = (jobs: ReadonlyArray<ClaimedJob>, kind: JobKind = "related_pick") =>
+  const startAll = (jobs: ReadonlyArray<ClaimedRow>, kind: BotJobKind = "related_pick") =>
     Promise.all(jobs.map((job) => startBotTask(instance.core, ownerOf(job), { ...START, kind })));
 
-  const kindsOf = async (count: number, kind: JobKind) =>
+  const kindsOf = async (count: number, kind: BotJobKind) =>
     (await startAll(await bulkJobs(instance, count, kind), kind)).map(
       ({ kind: outcome }) => outcome,
     );
@@ -60,9 +59,9 @@ describe("one cap bounds outstanding Grok Bot tasks, however the starts overlap"
     assert.deepEqual(await kindsOf(3, "digest"), ["started", "started", "started"]);
     assert.deepEqual(await kindsOf(3, "topic_overview"), ["started", "started", "started"]);
 
-    assert.deepEqual((await kindsOf(5, "proposals")).toSorted(), [
+    assert.deepEqual(await kindsOf(1, "proposals"), ["started"]);
+    assert.deepEqual((await kindsOf(4, "related_pick")).toSorted(), [
       "full",
-      "started",
       "started",
       "started",
       "started",
@@ -72,7 +71,7 @@ describe("one cap bounds outstanding Grok Bot tasks, however the starts overlap"
     assert.equal(tasks.length, GROK_BOT_IN_FLIGHT);
     assert.deepEqual(
       new Set(tasks.map(({ kind }) => kind)),
-      new Set(["digest", "proposals", "topic_overview"]),
+      new Set(["digest", "proposals", "related_pick", "topic_overview"]),
     );
   });
 

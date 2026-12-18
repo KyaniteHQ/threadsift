@@ -1,8 +1,7 @@
-import { sql } from "drizzle-orm";
-
+import type { ClaimedTopicJob } from "../../../core/kernel/job-outcome.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { inputsHold } from "./topic-coverage.ts";
-import { ContextSchema, overviewAtBot } from "./topic-overview-context.ts";
+import { ContextSchema } from "./topic-overview-context.ts";
 import type { OverviewContext } from "./topic-overview-context.ts";
 import { preparedOverview } from "./topic-overview-prepare.ts";
 import { overviewRefused } from "./topic-overview-run.ts";
@@ -23,10 +22,8 @@ export const topicOverviewKind = defineAiKind({
   label: "Overview",
   task: topicOverviewTask,
   current: overviewCurrent,
-  holds: (context) => sql`not ${overviewAtBot(context.topicId)} and ${overviewCurrent(context)}`,
-  defer: ({ topicId }) =>
-    topicId === null ? null : { busy: overviewAtBot(topicId), wait: "topic-busy" },
-  prepare: async (ports, job) => {
+  holds: overviewCurrent,
+  prepare: async (ports, job: ClaimedTopicJob) => {
     const prepared = await preparedOverview(ports.db, job);
 
     if (prepared.kind === "settled") return prepared;

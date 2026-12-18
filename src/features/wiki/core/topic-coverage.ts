@@ -6,10 +6,6 @@ import { digests, items, jobs, topicPages, topics } from "../../../core/kernel/s
 
 type TopicRef = number | Readonly<SQLWrapper>;
 
-export function overviewOwner(topicId: TopicRef, eligible: SQL = sql`1`): SQL {
-  return sql`(select min(member.id) from ${items} as member where member.topic_id = ${topicId} and ${eligible})`;
-}
-
 function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
 }
@@ -78,8 +74,8 @@ export function digestedCount(topicId: TopicRef): SQL {
   return sql`(select count(*) from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId})`;
 }
 
-export function openOverviewJob(topicId: TopicRef, excludingOwner?: number): SQL {
-  return sql`(select open_overview.id from ${jobs} as open_overview where open_overview.kind = 'topic_overview' and ${jobOpen(sql`open_overview.state`)} and open_overview.topic_id = ${topicId} ${excludingOwner === undefined ? sql`` : sql`and open_overview.item_id <> ${excludingOwner}`} order by open_overview.id limit 1)`;
+export function openOverviewJob(topicId: TopicRef): SQL {
+  return sql`(select open_overview.id from ${jobs} as open_overview where ${jobOpen(sql`open_overview.state`)} and open_overview.topic_id = ${topicId})`;
 }
 
 export function hasOpenOverview(topicId: TopicRef): SQL {

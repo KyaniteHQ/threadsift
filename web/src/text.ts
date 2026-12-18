@@ -137,11 +137,6 @@ export const WAITING = {
     until: "X is limiting requests. Threadsift will try again {when}.",
     due: "X is limiting requests. Threadsift will try again.",
   },
-  "topic-busy": {
-    title: "Waiting for the topic…",
-    until: "This item’s topic is updating. Threadsift will try again {when}.",
-    due: "This item’s topic is updating. Threadsift will try again.",
-  },
 } as const satisfies Record<WaitReason, Readonly<{ title: string; until: string; due: string }>>;
 
 export function processingTitle({

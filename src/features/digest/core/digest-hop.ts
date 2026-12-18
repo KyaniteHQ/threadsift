@@ -2,7 +2,7 @@ import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { loadAiConfig } from "../../ai/core/ai-load.ts";
 import { fetchLink } from "../../fetch/core/fetch-link.ts";
@@ -67,7 +67,7 @@ function resultOf(fetched: Readonly<Fetched> | null, found: PageText | null): Ho
 }
 
 function logHop(
-  job: Readonly<Pick<ClaimedJob, "id">>,
+  job: Readonly<Pick<ClaimedItemJob, "id">>,
   item: Readonly<HopItem>,
   result: HopResult,
   startedAt: number,
@@ -83,7 +83,7 @@ function logHop(
 
 async function linkedPageOf(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<HopItem>,
 ): Promise<LinkedPage | null> {
   const { linkedUrl } = item;
@@ -117,7 +117,7 @@ async function aiCanRun(ports: JobPorts): Promise<boolean> {
 
 export async function hoppedPage(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
 ): Promise<
   { readonly page: HopPage; readonly providerUnusable: boolean } | { readonly outcome: JobOutcome }

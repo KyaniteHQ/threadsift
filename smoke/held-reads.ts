@@ -1,4 +1,8 @@
-import type { Route } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page, Response, Route } from "@playwright/test";
+
+import { ItemPageResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { RevisedItemSchema } from "../src/core/contract/revised-item.ts";
 
 const REFUSED_READ_MS = 1000;
 
@@ -43,6 +47,36 @@ export function heldGet() {
       }
 
       await route.fallback();
+    },
+  };
+}
+
+export function savedThenListed(page: Page, saves: (answer: Response) => boolean) {
+  let saved = false;
+  const answer = page.waitForResponse((received) => {
+    saved ||= saves(received);
+
+    return saved;
+  });
+  const reload = page.waitForRequest(
+    (request) => saved && request.method() === "GET" && listReads(new URL(request.url())),
+  );
+
+  return {
+    answer,
+    listed: async (id: number): Promise<void> => {
+      const { itemRevision } = RevisedItemSchema.parse(await (await answer).json());
+      const response = await (await reload).response();
+
+      expect(response?.ok(), "the list read that follows the save").toBe(true);
+      const listed = ItemPageResponseSchema.parse(await response?.json()).items.find(
+        (item) => item.id === id,
+      );
+
+      expect(
+        listed?.revision,
+        "the revision the list read holds for the Item",
+      ).toBeGreaterThanOrEqual(itemRevision);
     },
   };
 }

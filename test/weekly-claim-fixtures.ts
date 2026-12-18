@@ -51,8 +51,8 @@ export function moveClaimBack(instance: Instance, task: string): void {
 
 export const jobsOf = (instance: Instance, kind: string) =>
   instance.database.rows(
-    z.object({ id: z.number(), item_id: z.number(), state: z.string() }),
-    "select id, item_id, state from jobs where kind = ? order by id",
+    z.object({ id: z.number(), state: z.string() }),
+    "select id, state from jobs where kind = ? order by id",
     kind,
   );
 

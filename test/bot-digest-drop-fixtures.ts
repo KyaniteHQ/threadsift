@@ -55,6 +55,8 @@ export async function replyDroppedAfterAnswer(instance: Instance): Promise<void>
 
   assert.equal(task?.id, sent.id);
 
+  assert.ok(sent.job.kind === "digest");
+
   const outcome = await digestKind.apply(instance.core, sent.job, task);
 
   assert.ok("currency" in outcome);

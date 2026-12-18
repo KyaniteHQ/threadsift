@@ -7,7 +7,7 @@ import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { digestGeneration, digestStillOwed, hasCurrentDigest } from "./digest-stored.ts";
 import { NOT_FAILED } from "./item-status.ts";
-import { hasOpenJob, opening } from "./job-rows.ts";
+import { hasOpenJob, openingItemJob } from "./job-rows.ts";
 import { wokenBotWaits, wokenCallerDigests } from "./job-waiting.ts";
 import { providerSet } from "./provider-saved.ts";
 import { holdsNoRestore } from "./restore-hold.ts";
@@ -20,13 +20,9 @@ export function eligibleDigest(scope: Readonly<SQLWrapper>) {
 
 export function openingDigest(
   db: Database,
-  {
-    scope,
-    address,
-    now,
-  }: Readonly<{ scope: Readonly<SQLWrapper>; address: string | Readonly<SQLWrapper>; now: number }>,
+  { scope, now }: Readonly<{ scope: Readonly<SQLWrapper>; now: number }>,
 ) {
-  return opening(db, { kind: "digest", address, now, where: eligibleDigest(scope) });
+  return openingItemJob(db, { kind: "digest", now, where: eligibleDigest(scope) });
 }
 
 export function owedDigest(db: Database, job: Readonly<Pick<JobRow, "itemId" | "attemptPending">>) {
@@ -37,7 +33,6 @@ export function owedDigest(db: Database, job: Readonly<Pick<JobRow, "itemId" | "
         isNotNull(items.pendingDigest),
         sql`${items.pendingDigest} is not ${job.attemptPending}`,
       ) ?? sql`0`,
-    address: items.originalUrl,
     now: Date.now(),
   });
 }
@@ -48,11 +43,7 @@ export function digestCurrent(): SQL {
 
 export function digestAfterFetch(
   db: Database,
-  job: Readonly<{
-    itemId: number | Readonly<SQLWrapper>;
-    address: string;
-    unchanged: boolean;
-  }>,
+  job: Readonly<{ itemId: number | Readonly<SQLWrapper>; unchanged: boolean }>,
 ) {
   const configured = or(isNotNull(items.pendingDigest), providerSet()) ?? sql`0`;
   const now = Date.now();
@@ -67,7 +58,6 @@ export function digestAfterFetch(
       .where(and(eq(items.id, job.itemId), not(hasDigestSource()))),
     openingDigest(db, {
       scope: and(eq(items.id, job.itemId), configured, worthDigesting) ?? sql`0`,
-      address: job.address,
       now,
     }),
     wokenBotWaits(db, { moved: { kind: "item-content", itemId: job.itemId }, now }),
@@ -116,7 +106,6 @@ export function owedDigests(
                 .orderBy(asc(items.id))
                 .limit(limit),
             ),
-      address: sql`${items.originalUrl}`,
       now: Date.now(),
     }),
   ] as const;

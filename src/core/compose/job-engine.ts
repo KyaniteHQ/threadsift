@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, inArray, lt, lte, notExists, or, sql } f
 import type { SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import { CLAIM_MARGIN_MS, JOB_KINDS, UNOWNED_JOB_KINDS } from "../contract/job-contract.ts";
+import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { logFailure } from "../kernel/failure-log.ts";
 import { claimedRow } from "../kernel/job-outcome.ts";
@@ -52,18 +52,15 @@ function fragmentsOf(specs: Specs): Fragments {
   };
 }
 
-function topicFree(now: number): SQL {
-  return sql`not exists (select 1 from ${jobs} as topic_holder where topic_holder.topic_id = ${jobs.topicId} and topic_holder.state = 'running' and topic_holder.claim_expires >= ${now})`;
-}
+const RUN_JOB_KINDS = [...jobKindsAbout("export"), ...jobKindsAbout("restore")];
 
 function isDue(specs: Specs, db: Database, now: number) {
   return and(
-    or(inArray(jobs.kind, UNOWNED_JOB_KINDS), holdsNoRestore(db)),
+    or(inArray(jobs.kind, RUN_JOB_KINDS), holdsNoRestore(db)),
     or(
       and(jobIs("queued"), lte(jobs.nextAttemptAt, now)),
       and(jobIs("running"), lt(jobs.claimExpires, now)),
     ),
-    topicFree(now),
     or(
       ...JOB_KINDS.map((kind) =>
         and(

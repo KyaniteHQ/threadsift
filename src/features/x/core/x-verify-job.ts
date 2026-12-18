@@ -1,8 +1,8 @@
 import { X_VERIFY_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { isLastAttempt, retryDelayMs } from "../../../core/kernel/job-retry.ts";
-import { defineJob } from "../../../core/kernel/job-spec.ts";
+import { defineItemJob } from "../../../core/kernel/job-spec.ts";
 import { xVerifications } from "../../../core/kernel/schema.ts";
 import { ended, withdrawn } from "./x-verify-publish.ts";
 import { verificationOf } from "./x-verify-read.ts";
@@ -12,7 +12,7 @@ import { savedProgress, unreadableWrites } from "./x-verify-store.ts";
 
 async function slice(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   row: Readonly<Verification>,
 ): Promise<JobOutcome> {
   const { askedSlice } = await import("./x-verify.ts");
@@ -48,7 +48,7 @@ async function slice(
 
 async function attemptVerification(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
 ): Promise<JobOutcome> {
   const stored = await verificationOf(ports.db, job.itemId);
 
@@ -68,7 +68,7 @@ async function attemptVerification(
     : ended(ports, job, verification, progress);
 }
 
-export const xVerifyHandler = defineJob("x_verify", {
+export const xVerifyHandler = defineItemJob("x_verify", {
   deadlineMs: X_VERIFY_DEADLINE_MS,
   input: { key: xVerifications.itemId, version: xVerifications.revision },
   attempt: attemptVerification,
