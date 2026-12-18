@@ -411,6 +411,38 @@ The owner keeps this reload because it picks up changes to the deeper loaded row
 - A bounded refresh reads the first page again and keeps the deeper rows as they are. A build of it left rows that changed elsewhere stale, out of order or missing. A row that another browser deleted, edited out of the search or moved out of the filters stayed below the first page. A status answer that changed a kept row's posted date put the rows out of order. More than one page of new Items between two reloads left a range of rows that scrolling could not reach. It was rejected.
 - A list API that answers the first N rows in one read would make a reload one request. The list contract would need a new parameter and a cap on the database work of one read. It was not taken.
 
+## Concurrent reads in API handlers
+
+A handler starts reads that do not depend on each other together only where a timing run shows a gain on one install target and no slowdown beyond the run-to-run spread on the other. The spread is the range from the lowest to the highest run median. `settledInOrder` waits for every call, so no rejection goes unhandled, and then rethrows the first failure in the order the calls were written, so a caller sees the error the one-after-another code threw. `startedAhead` marks a read that may go unused as handled.
+
+The session route, Check now, the Digest retry, a Paste of supplied content and the daily budget check passed the rule. Two kinds of change failed it, on both targets:
+
+- A read started ahead for a branch that may not need it. Starting `survivorOf` beside the Topic read made a Topic page that exists slower, and starting the signed-in reads before the session check made the anonymous session answer slower. A read starts ahead only on a path that almost always uses it: the session reads start ahead only when the request carries a session cookie, and the budget counts only start ahead because tokens get `DEFAULT_TOKEN_BUDGET` unless the owner clears it. A revoked token or one with no daily budget reads the counts and discards them.
+- A read that was already near 0 ms, such as `seal` in `PUT /api/settings/grok-bot` or the form read of `POST /share`.
+
+On the Node target `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)), so starting two reads together saves nothing there. The gain is on the Worker, where each D1 call is a round trip.
+
+### Measurement
+
+Measured on 2026-12-17 against `62a820a5`, with scripts that the repository does not keep, in the devenv shell. Each run started the baseline and the candidate side by side on one machine, each on its own copy of one database, and alternated one request to each. The Node target ran with `NODE_ENV=production`; the Worker ran with `worker-local`, so workerd and a local D1 ran on the same machine. The library was the seed of `tools/upgrade-rehearsal-seed.ts` with 400 Items, its search parts folded, an owner session and an agent token. No request reached a Provider, Reddit or X. The host was a 4-vCPU Intel Xeon cloud container with Node 26.15.0. The 1-minute load average at the start and end of each run was 0.63 to 1.27.
+
+Each request: 10 warm-up and 100 measured pairs, 3 runs. Each cell is the median of the 3 run medians, with the lowest and highest run in brackets. The difference is the median of the per-pair differences, candidate minus baseline.
+
+| Request | Node, baseline ms | Node, difference ms | Worker, baseline ms | Worker, difference ms |
+|---|---|---|---|---|
+| `GET /api/session`, signed in | 1.48 (1.47 to 1.48) | -0.00 (-0.01 to 0.01) | 5.87 (5.67 to 6.00) | -0.28 (-0.41 to -0.26) |
+| `POST /api/settings/x-api/check`, no X token | 6.59 (6.36 to 6.62) | -0.05 (-0.07 to 0.02) | 11.23 (11.06 to 11.83) | -0.51 (-0.52 to -0.48) |
+| `POST /api/items/:id/digest` | 4.12 (4.08 to 4.19) | -0.03 (-0.05 to 0.03) | 10.27 (10.20 to 11.31) | -0.60 (-0.64 to -0.51) |
+| `POST /api/items`, a Reddit thread with its content | 11.16 (11.10 to 11.63) | 0.06 (-0.08 to 0.19) | 15.83 (14.45 to 16.29) | -0.79 (-0.80 to -0.68) |
+| `POST /api/items`, agent token with a daily budget | 16.62 (16.57 to 17.01) | 0.01 (-0.70 to 0.47) | 10.58 (10.36 to 11.32) | -0.31 (-0.40 to -0.27) |
+| `GET /api/topics/no-such-topic`, code unchanged | 1.15 (1.14 to 1.18) | -0.02 (-0.04 to 0.04) | 5.72 (5.70 to 5.75) | -0.08 (-0.10 to -0.01) |
+
+The last row shows the noise between two Workers that run the same code. On the Worker each changed request was faster in all 3 runs, by less than its run-to-run spread. On Node no difference held across the runs. `performance.now()` inside workerd advances in whole milliseconds, so a timing taken inside the Worker cannot resolve these differences; the client timed each request.
+
+Local D1 has no network wait, so these runs understate what a deployed Worker saves for each D1 round trip that no longer waits. No deployed Worker was measured.
+
+Page loads in Chromium 158 at 1440 × 900 px, on the same seed and servers, with 2 warm-up and 10 measured loads of each page per side, 3 runs per target, at a load average of 0.18 to 0.93: no page load changed by more than its run-to-run spread on Node, and on the Worker only `/proposals` read faster beyond it, by 2.10 ms against a 2.00 ms spread. A page load waits about 100 to 200 ms, so the gains of the API table fall inside its noise. On Settings, `GET /api/restore` started 30 to 50 ms after the export and Look answers, after the other Settings reads; no change here moved it.
+
 ## Export entry count on Node 26.13.1
 
 On Node 26.13.1 a `while` loop that counts the entries of an Item that fit in an Export slice returned a wrong `next` after the process had run it for many Items, so the Export ended `ready` without the post text file ([Export, backup and restore](export-backup-and-restore.md), Item notes, images and post text). The core tests of two files in one process (`node --test --test-isolation=none test/export-lifecycle.test.ts test/export-slices.test.ts`) showed it on every run. It did not appear with `--no-maglev` or `--no-maglev-loop-peeling`, and it still appeared with `--no-turbofan`, `--no-opt`, `--no-maglev-inlining`, `--no-maglev-truncation` and `--no-maglev-cons-string-elision`. Logging inside the loop hid it.
