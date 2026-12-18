@@ -5,7 +5,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
-import { resumable } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { fenceVault, vaultIdleAt } from "../../vault/core/vault-state.ts";
 import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";
@@ -114,7 +113,7 @@ async function resumeRefusal(ports: JobPorts, id: number): Promise<ResumedRestor
 
   if (!(await isNewestRestore(ports.db, id))) return { kind: "superseded" };
 
-  if (!resumable(run)) return { kind: "not-resumable" };
+  if (run.state !== "paused") return { kind: "not-resumable" };
 
   if (!(await keepsEveryPart(ports, run))) return { kind: "incomplete-upload" };
 
@@ -133,12 +132,7 @@ export async function resumeRestore(ports: JobPorts, id: number): Promise<Resume
     db,
     sql`exists (select 1 from ${restoreRuns} where ${waiting})`,
     openingRestoreJob(db, waiting),
-    [
-      db
-        .update(restoreRuns)
-        .set({ state: "running", failure: null, updatedAt: Date.now() })
-        .where(waiting),
-    ],
+    [db.update(restoreRuns).set({ state: "running", updatedAt: Date.now() }).where(waiting)],
   );
 
   if (written === null) return (await resumeRefusal(ports, id)) ?? { kind: "not-resumable" };

@@ -11,7 +11,7 @@ This page holds the reasons behind product decisions and the measured or sourced
 - **A public address.** Grok Bot's MCP connections run on Cursor's servers, so the app needs a public HTTPS address. Only Grok Bot stated this. No xAI doc and no run confirms it.
 - **Obsidian.** The Vault mirror is one-way, as Readwise's Obsidian sync is: the owner reads in Obsidian and edits Highlights and Notes in Threadsift.
 - **One codebase.** EdgeEver and Open Managed Agents already ship one app on both targets.
-- **Export start during a Restore.** The start is refused, not queued until the Restore ends. A Restore that gave up holds the library until the owner cancels it, and Cancel empties the restored tables, so a queued Export would zip an empty library. The owner already holds the zip being restored.
+- **Export start during a Restore.** The start is refused, not queued until the Restore ends. A paused Restore holds the library until the owner resumes or cancels it, and Cancel empties the restored tables, so a queued Export would zip an empty library. The owner already holds the zip being restored.
 - **Token budget default.** The Daily budget of a new agent token (`DEFAULT_TOKEN_BUDGET`) is the maintainer's choice, not a measured value.
 
 ## Design review

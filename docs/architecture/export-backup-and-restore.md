@@ -117,6 +117,14 @@ An Export ends `ready` at any size, and Backup keeps its Download. By owner poli
 
 ## Restore
 
+### States
+
+`restores.state` stores the stage the owner sees: `uploading`, `running`, `paused`, `cancelling`, `cancel-failed`, `failed`, `done` and `cancelled`. A unit that fails `MAX_ATTEMPTS` times pauses a running Restore and ends a cancelling one as `cancel-failed`. `failed` is a refusal of the zip and the only state that holds a `failure`.
+
+- `wrote` is set in the batch that records `library-renamed`, the batch that inserts the first records. The `restored` tallies cannot say whether a Restore wrote, because the later phases and the finishing batch add to them too.
+- A failed Restore holds the library only when `wrote` is set. A running, paused, cancelling or cancel-failed one always holds it, so `restores_one_open` and `HOLDS_LIBRARY` come from the state lists in `restore-tables.ts`.
+- CHECKs tie `failure` to `failed`, `finished_at` to `done` and `cancelled`, and the phase `undoing` to `cancelling` and `cancel-failed`. A `cancelled` Restore keeps the phase it ended in, because `olderFilesAt` reads it to find the older Restores that reached `files`.
+
 ### Upload
 
 A retry of a stalled part can land after Start. So `storePart` keeps a part while the Restore still holds its parts, and deletes it otherwise.
@@ -207,7 +215,7 @@ In a Node run, `projectText` held about 500 MB of heap per MiB of text and abort
 
 ### Cancel and resume
 
-- The undo settles a Restore that wrote nothing without deleting (`wroteNothing`), so a queued undo cannot empty a library that holds Items saved since.
+- The undo settles a Restore that wrote nothing (`wrote` is unset) without deleting, so a queued undo cannot empty a library that holds Items saved since.
 - The undo deletes by table, not by Restore. That is safe only because the hold keeps owner writes out of those tables.
 - The undo reads one table per query, because D1 refuses a compound `SELECT` of more than a few terms.
 - A `files` unit of a cancelled Restore can still put an object after the Cancel. So the `files` phase of a newer Restore waits `RESTORE_SETTLE_MS` (12 minutes) after the last update of every older Restore that reached `files`, then deletes everything under `items/` before its first put.
@@ -222,7 +230,7 @@ In a Node run, `projectText` held about 500 MB of heap per MiB of text and abort
 - Deleting an Item deletes none of its files. The file sweep collects them ([Database and search, Files](database-and-search.md#files)). A delete that listed the Item's folder could otherwise reach the files of a restored Item with the same id.
 - When the Daily check withdraws an X post, its guarded batch reads the Item's post text and media keys before it clears them, so it deletes exactly the keys that batch withdrew. After the batch it deletes them at once. It skips a key that a row names again. It reads whether a Restore holds the library in the same batch as the rows that name those keys, and skips the delete when one does. After the last withdrawal of a check, the cleanup of the Exports the withdrawals retired reads the hold before it starts and again before it deletes each page of their objects. Each hold check guards only the delete that follows it: a check that finds a Restore skips that delete, and a later check that finds the library open lets its delete go ahead. The file sweep's Export cleanup removes the objects left behind, and the file sweep collects any other file left in the Item's folder. A Restore can still take the library between the last hold check and the delete of a page. The window between the hold check and the delete of the withdrawn Item's files is one of the accepted races of the next point.
 - Four races stay accepted, and each can still replace or delete the new Restore's object: a put that is still running when the wait ends, a file sweep that stalls between its check and its delete, a delete of an older Restore's cleanup or undo that is still running in the container's file store, and the X withdrawal's delete of the withdrawn keys when a Restore starts between its hold check and that delete. A staged run of the production Restore functions over an in-memory file store showed the first two (2026-12-13). The put in flight replaced "new" with "old", and the stalled sweep delete removed the new file. No run staged the other two ([Open items and unverified claims](open-items-and-unverified-claims.md#restore)). Writing each Restore's files under keys of its own would close all four ([Later ideas](../../roadmap.md#later-ideas)).
-- The 24 hours that a `gave-up` Restore keeps its parts count against the newest `sweep` claim, not a process clock (`KEPT_FOR_RESUME`). `claimingRun` takes over a claim more than 30 seconds ahead, so a clock step back of more than 30 seconds, or two tick hosts that far apart, can let a Resume pass while a sweep deletes the parts.
+- The 24 hours that a `paused` Restore keeps its parts count against the newest `sweep` claim, not a process clock (`KEPT_FOR_RESUME`). `claimingRun` takes over a claim more than 30 seconds ahead, so a clock step back of more than 30 seconds, or two tick hosts that far apart, can let a Resume pass while a sweep deletes the parts.
 
 ## Measured runs
 

@@ -54,7 +54,7 @@ describe("a Restore that gave up keeps its parts for Resume for 24 hours, measur
     const agedTo = async (updatedAt: number) => {
       target.database.exec("update restores set updated_at = ? where id = ?", updatedAt, id);
 
-      return (await settledRestore(target, ["failed"])).resumable;
+      return (await settledRestore(target, ["paused"])).resumable;
     };
 
     holdClaim(target, "sweep", now);
@@ -87,7 +87,7 @@ describe("a Restore that gave up keeps its parts for Resume for 24 hours, measur
 
     assert.equal(listing.mock.callCount(), 1);
     assert.deepEqual([resume.status, codeOf(resume.body)], [400, "incomplete-upload"]);
-    assert.equal((await restoreStatus(target)).state, "failed");
+    assert.equal((await restoreStatus(target)).state, "paused");
     assert.equal(restoreJobs(), jobs);
     await cancelled(id);
   });
@@ -119,7 +119,7 @@ describe("a Restore that gave up keeps its parts for Resume for 24 hours, measur
     const resume = await resumed.promise;
 
     assert.deepEqual([resume.status, codeOf(resume.body)], [400, "incomplete-upload"]);
-    assert.equal((await settledRestore(target, ["failed"])).resumable, false);
+    assert.equal((await settledRestore(target, ["paused"])).resumable, false);
     await cancelled(id);
   });
 });

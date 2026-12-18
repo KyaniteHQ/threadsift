@@ -93,7 +93,7 @@ async function checkedThenCancelled(into: Instance, zip: Entries): Promise<numbe
 
   assert.ok(past.state === "running", JSON.stringify(past));
   assert.ok([202, 204].includes((await into.send("DELETE", `/api/restore/${String(id)}`)).status));
-  assert.equal((await settledRestore(into, ["cancelled", "failed"])).state, "cancelled");
+  assert.equal((await settledRestore(into, ["cancelled", "cancel-failed"])).state, "cancelled");
 
   return id;
 }

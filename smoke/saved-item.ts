@@ -178,7 +178,7 @@ export async function whileRestoreHolds(act: () => Promise<void>): Promise<void>
   const id = String(randomInt(1_000_000_000, 2_000_000_000));
 
   await runOnDatabase(
-    `insert into restores (id, state, phase, failure, restored, bytes, parts, part_bytes, created_at, updated_at) values (${id}, 'failed', 'files', 'gave-up', '{}', 1, 1, 1, ${now}, ${now})`,
+    `insert into restores (id, state, phase, bytes, parts, part_bytes, created_at, updated_at) values (${id}, 'paused', 'files', 1, 1, 1, ${now}, ${now})`,
   );
 
   try {

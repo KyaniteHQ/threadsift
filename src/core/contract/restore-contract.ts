@@ -9,8 +9,6 @@ import type { CheckCursor } from "./restore-check-contract.ts";
 import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
-export const RESTORE_STATES = ["uploading", "running", "done", "failed", "cancelled"] as const;
-
 export const COPY_RESTORE_PHASES = [
   "check",
   "tables",
@@ -129,6 +127,8 @@ export const RESTORE_REFUSALS = [
 
 export type RestoreRefusal = (typeof RESTORE_REFUSALS)[number];
 
+export const RestoreRefusalSchema = z.enum(RESTORE_REFUSALS);
+
 const RESTORE_ERROR_CODES = [
   ...RESTORE_REFUSALS,
   "library-not-empty",
@@ -151,10 +151,6 @@ export function restoreAnswerSchema<
 >(...codes: Codes) {
   return z.object({ error: z.string(), code: z.enum(codes) });
 }
-
-export const RESTORE_FAILURES = [...RESTORE_REFUSALS, "gave-up"] as const;
-
-export type RestoreFailure = (typeof RESTORE_FAILURES)[number];
 
 export const CountsSchema = z.record(z.string(), WholeCount).readonly();
 
@@ -212,6 +208,8 @@ export function entering(phase: keyof typeof PHASE_STARTS) {
 
 const Id = z.number().int().positive();
 
+export const FinishedAtSchema = z.number().int();
+
 const Library = { libraryEmpty: z.boolean(), database: z.string().min(1) };
 
 export const RUN_COUNTS = {
@@ -257,22 +255,22 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
       .nullable(),
     ...RUN_COUNTS,
   }),
+  z.object({ state: z.literal("paused"), ...Library, id: Id, resumable: z.boolean() }),
   z.object({ state: z.literal("cancelling"), ...Library, id: Id }),
+  z.object({ state: z.literal("cancel-failed"), ...Library, id: Id }),
   z.object({
     state: z.literal("done"),
     ...Library,
     id: Id,
-    finishedAt: z.number().int(),
+    finishedAt: FinishedAtSchema,
     ...DONE_COUNTS,
   }),
   z.object({
     state: z.literal("failed"),
     ...Library,
     id: Id,
-    failure: z.enum(RESTORE_FAILURES),
+    failure: RestoreRefusalSchema,
     holdsLibrary: z.boolean(),
-    resumable: z.boolean(),
-    cancelFailed: z.boolean(),
   }),
   z.object({ state: z.literal("cancelled"), ...Library, id: Id }),
 ]);

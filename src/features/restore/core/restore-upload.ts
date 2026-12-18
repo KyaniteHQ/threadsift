@@ -6,7 +6,7 @@ import { partLength, partsOf } from "../../../core/contract/restore-contract.ts"
 import type { Database } from "../../../core/kernel/database.ts";
 import { guards, refusedBy } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { needsParts, restoreGuard, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { restoreGuard, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { libraryIsEmpty, restoreById } from "./restore-state.ts";
 
@@ -93,7 +93,7 @@ export async function storePart(
 
   const after = await restoreById(db, id);
 
-  if (after !== null && needsParts(after)) return { kind: "stored" };
+  if (after?.state === "running" || after?.state === "paused") return { kind: "stored" };
 
   await files.delete([key]);
 

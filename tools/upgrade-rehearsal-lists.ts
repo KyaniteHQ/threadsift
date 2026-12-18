@@ -55,6 +55,9 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     rewrites: ["restores.restored"],
     drops: ["items.digest_failed", "items.read_state"],
   },
+  "0006_restore_states.sql": {
+    rewrites: ["restores.state", "restores.failure", "restores.finished_at"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

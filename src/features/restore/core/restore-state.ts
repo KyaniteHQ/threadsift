@@ -11,8 +11,10 @@ import {
   QUEUED_DIGESTS,
   RESTORED_FILES,
   CopyPhaseSchema,
+  FinishedAtSchema,
   RESTORE_PARTS_KEEP_MS,
   RESTORE_SETTLE_MS,
+  RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../../core/contract/restore-contract.ts";
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
@@ -22,13 +24,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import {
-  NEWEST_RESTORE,
-  RESUMABLE_RESTORE,
-  cancelling,
-  holding,
-  undoFailed,
-} from "../../../core/kernel/restore-hold.ts";
+import { NEWEST_RESTORE, RESUMABLE_RESTORE } from "../../../core/kernel/restore-hold.ts";
 import {
   RENAMED_TALLY,
   UninitializedDatabase,
@@ -173,26 +169,6 @@ async function uploadingStatus(
   };
 }
 
-async function failedStatus(
-  ports: Pick<StatusPorts, "db" | "files">,
-  run: Readonly<RestoreRow>,
-  library: LibraryState,
-): Promise<RestoreStatus> {
-  const { id } = run;
-
-  if (run.failure === null) throw new Error(`Restore ${String(id)} failed with no reason`);
-
-  return {
-    state: "failed",
-    ...library,
-    id,
-    failure: run.failure,
-    holdsLibrary: holding(run),
-    resumable: await keepsEveryPart(ports, run),
-    cancelFailed: undoFailed(run),
-  };
-}
-
 export async function olderFilesAt(db: Database, id: number): Promise<number | null> {
   const [older] = await db
     .select({ at: sql<number | null>`max(${restoreRuns.updatedAt})` })
@@ -216,6 +192,37 @@ export async function fileWait(db: Database, id: number) {
   return waitAfter(await olderFilesAt(db, id));
 }
 
+async function runningStatus(
+  db: Database,
+  run: Readonly<RestoreRow>,
+  library: LibraryState,
+): Promise<RestoreStatus> {
+  const phase = CopyPhaseSchema.parse(run.phase);
+  const fileWaiting = phase === "files" ? await fileWait(db, run.id) : null;
+
+  return {
+    state: "running",
+    ...library,
+    id: run.id,
+    phase,
+    fileWait: fileWaiting,
+    ...countsOf(run).counts,
+  };
+}
+
+function doneStatus(run: Readonly<RestoreRow>, library: LibraryState): RestoreStatus {
+  const { counts, unfinished } = countsOf(run);
+
+  return {
+    state: "done",
+    ...library,
+    id: run.id,
+    finishedAt: FinishedAtSchema.parse(run.finishedAt),
+    ...counts,
+    unfinished,
+  };
+}
+
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
   const [run, library] = await newestWithLibrary(ports.db);
 
@@ -226,41 +233,26 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
   switch (run.state) {
     case "uploading":
       return uploadingStatus(ports, run, library);
-    case "running": {
-      if (cancelling(run)) return { state: "cancelling", ...library, id };
-
-      const phase = CopyPhaseSchema.parse(run.phase);
-
-      const wait = phase === "files" ? await fileWait(ports.db, id) : null;
-
-      const { counts } = countsOf(run);
-
-      return { state: "running", ...library, id, phase, fileWait: wait, ...counts };
-    }
-
-    case "done": {
-      if (run.finishedAt === null) {
-        throw new Error(`Restore ${String(id)} is done with no end time`);
-      }
-
-      const { counts, unfinished } = countsOf(run);
-
+    case "running":
+      return runningStatus(ports.db, run, library);
+    case "paused":
+      return { state: "paused", ...library, id, resumable: await keepsEveryPart(ports, run) };
+    case "cancelling":
+      return { state: "cancelling", ...library, id };
+    case "cancel-failed":
+      return { state: "cancel-failed", ...library, id };
+    case "failed":
       return {
-        state: "done",
+        state: "failed",
         ...library,
         id,
-        finishedAt: run.finishedAt,
-        ...counts,
-        unfinished,
+        failure: RestoreRefusalSchema.parse(run.failure),
+        holdsLibrary: run.wrote,
       };
-    }
-
-    case "failed":
-      return failedStatus(ports, run, library);
-
+    case "done":
+      return doneStatus(run, library);
     case "cancelled":
       return { state: "cancelled", ...library, id };
-
     default:
       return run.state satisfies never;
   }
