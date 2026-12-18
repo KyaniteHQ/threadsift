@@ -253,6 +253,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
   return {
     provider,
     providers,
+    unavailable: view.unavailable,
     ...cli,
     baseUrl,
     model,

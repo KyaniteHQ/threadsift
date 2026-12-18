@@ -2,10 +2,12 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
+import type { CliUnavailableReason } from "../../../core/contract/ai-settings-contract.ts";
 import {
   AiSettingsInputSchema,
   AiSettingsViewSchema,
   AiSaveResponseSchema,
+  CliUnavailableResponseSchema,
   MODEL_LIST_PAGES,
   ModelListRequestSchema,
   ModelListSchema,
@@ -32,6 +34,12 @@ import { restoring } from "../../../http/refusals.ts";
 import { verifyProvider } from "../../bot/core/bot-verify.ts";
 import { readAiSettings, saveAiSettings } from "../core/ai-settings.ts";
 import { listModels } from "../core/provider-models.ts";
+
+const CLI_UNAVAILABLE_ERROR = {
+  "binary-missing": "The program of that Provider is not on this Instance's PATH",
+  "home-refused": "The Instance cannot use the home folder of that Provider",
+  "catalog-refused": "The Instance cannot read the model catalog of that Provider",
+} as const satisfies Record<CliUnavailableReason, string>;
 
 const OWNER = access("owner");
 
@@ -103,8 +111,8 @@ const modelsRoute = createRoute({
       "The models (`listed`, with `source` `provider`, `cli` or `fixed`; `fixed` is a list kept from a documentation page, and a CLI list has `unset`, the model that runs when Model is empty) or why none are listed (`unlisted`). A Provider's own 401 or 403 answers `unlisted` with `wrong-key`, or `key-needed` when no key was sent.",
     ),
     400: jsonBody(
-      ErrorResponseSchema,
-      "The Provider is not in `providers` of `GET /api/settings/ai`.",
+      z.union([ErrorResponseSchema, CliUnavailableResponseSchema]),
+      "The Provider is not in `providers` of `GET /api/settings/ai`. A Claude Code or Codex that the container could not start is in `unavailable` of that answer, and this answer carries the same reason as `code`.",
     ),
   },
 });
@@ -139,9 +147,15 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(modelsRoute, async (c) => {
     const listed = await listModels(ports, c.req.valid("json"), c.req.raw.signal);
 
-    return listed.kind === "not-offered"
-      ? c.json({ error: "This Instance does not offer that Provider" }, 400)
-      : c.json(listed, 200);
+    if (listed.kind === "not-offered") {
+      return c.json({ error: "This Instance does not offer that Provider" }, 400);
+    }
+
+    if (listed.kind === "cli-unavailable") {
+      return c.json({ error: CLI_UNAVAILABLE_ERROR[listed.reason], code: listed.reason }, 400);
+    }
+
+    return c.json(listed, 200);
   });
   app.openapi(verifyRoute, async (c) => {
     const verified = await verifyProvider(ports, c.req.raw.signal);

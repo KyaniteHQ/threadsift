@@ -15,7 +15,7 @@ import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { settings } from "../../../core/kernel/schema.ts";
-import { holdsBot, keyStateOf, loadAiConfig } from "./ai-load.ts";
+import { holdsBot, keySavedIn, keyStateOf, loadAiConfig } from "./ai-load.ts";
 import type { LoadedAi } from "./ai-load.ts";
 import { nextSettings } from "./ai-next-settings.ts";
 import type { ModelSettingsInput } from "./ai-next-settings.ts";
@@ -27,9 +27,11 @@ async function aiView(loaded: LoadedAi, ports: SettingsPorts): Promise<AiSetting
   return {
     settings: loaded.saved?.view() ?? null,
     providers: providersOf(ports.ai),
+    unavailable: ports.ai.unavailable,
     signedIn: await signedIn(ports.ai),
     recommendations: recommendationsOf(ports.ai),
     key: keyStateOf(loaded),
+    keySaved: keySavedIn(loaded),
     publicOnly: ports.ai.publicOnly,
     revision: loaded.revision,
     connect: ports.config.publicOrigin !== null,
