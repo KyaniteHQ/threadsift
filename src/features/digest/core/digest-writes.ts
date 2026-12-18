@@ -18,7 +18,7 @@ interface KeptSelection {
 }
 
 interface DigestWriteInput {
-  readonly stored: Readonly<typeof digests.$inferSelect>;
+  readonly stored: Readonly<Omit<typeof digests.$inferInsert, "id">>;
   readonly entries: CatalogEntries;
   readonly kept: Readonly<KeptSelection>;
   readonly text: Readonly<{ title: string; summary: string }>;
@@ -40,7 +40,8 @@ export async function digestWrites(
   return [
     ...publishedLinks(db, itemId, entries, title),
     ...replacedTextDigested(db, stored, Date.now(), keyedAlike),
-    db.insert(digests).values(stored).onConflictDoUpdate({ target: digests.itemId, set: stored }),
+    db.delete(digests).where(eq(digests.itemId, itemId)),
+    db.insert(digests).values(stored),
     ...wikiAfterDigest(db, itemId),
     ...selectionWrites(db, { itemId, generation }, kept.ids),
     ...digestPartWrites(db, eq(items.id, itemId), text, tagNames),

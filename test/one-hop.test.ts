@@ -248,7 +248,7 @@ describe("a Reddit post that links to a page stores one candidate link for the D
     });
 
     assert.equal(caller.settled.digestTitle, DIGEST.title);
-    assert.deepEqual(tools.aiTasks(caller.id), [{ executor: "caller" }]);
+    assert.deepEqual(tools.aiTasks(caller.id), []);
     assert.deepEqual(hopLines(warnings), []);
   });
 });

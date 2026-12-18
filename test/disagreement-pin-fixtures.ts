@@ -39,8 +39,7 @@ export const acceptStatus = async (instance: Instance, id: number) => {
 };
 
 export const digestTokenStatements = (itemId: number, token: number): ReadonlyArray<string> => [
-  `insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state) values (${String(token)}, 'digest', '{}', 0, 'caller', 1, 0, 'done')`,
-  `update digests set task_id = ${String(token)} where item_id = ${String(itemId)}`,
+  `update digests set id = ${String(token)} where item_id = ${String(itemId)}`,
 ];
 
 export function replaceDigestToken(instance: Instance, itemId: number, token: number): void {

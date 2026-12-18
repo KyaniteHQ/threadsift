@@ -65,7 +65,7 @@ describe("a Topic overview that gave up after the third unanswered send marks th
 
     instance.database.exec("delete from topic_pages");
     instance.database.exec(
-      "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) select 1, 'Covers every Item', 3, json_group_array(json_object('item', member.id, 'digest', kept.task_id)), 1 from items as member join digests as kept on kept.item_id = member.id where member.topic_id = 1",
+      "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) select 1, 'Covers every Item', 3, json_group_array(json_object('item', member.id, 'digest', kept.id)), 1 from items as member join digests as kept on kept.item_id = member.id where member.topic_id = 1",
     );
 
     const covered = await openJobOf(instance, {

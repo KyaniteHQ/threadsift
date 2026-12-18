@@ -23,6 +23,14 @@ export const ModelDigestSchema = DigestSchema.extend({
 
 export type Digest = z.infer<typeof DigestSchema>;
 
+export type DigestId = number & { readonly __brand: "DigestId" };
+
+function isDigestId(id: number): id is DigestId {
+  return Number.isSafeInteger(id) && id > 0;
+}
+
+export const DigestIdSchema: z.ZodType<DigestId, number> = z.number().refine(isDigestId);
+
 export type ModelDigest = z.infer<typeof ModelDigestSchema>;
 
 const PublishedDigestSchema = StoredDigestSchema.extend({ commentsRead: WholeCount.optional() });

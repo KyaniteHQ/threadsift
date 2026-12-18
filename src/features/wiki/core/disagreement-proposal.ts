@@ -54,14 +54,14 @@ function disagreePage(db: Database, cursor: number | null) {
       firstDigest,
       and(
         eq(firstDigest.itemId, firstItem.id),
-        eq(firstDigest.taskId, itemsDisagreeProposals.fromDigest),
+        eq(firstDigest.id, itemsDisagreeProposals.fromDigest),
       ),
     )
     .innerJoin(
       secondDigest,
       and(
         eq(secondDigest.itemId, secondItem.id),
-        eq(secondDigest.taskId, itemsDisagreeProposals.intoDigest),
+        eq(secondDigest.id, itemsDisagreeProposals.intoDigest),
       ),
     )
     .where(listedAfter("items-disagree", cursor, DISAGREEMENT.listed))

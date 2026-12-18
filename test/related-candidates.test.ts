@@ -15,9 +15,9 @@ const TWELVE = "quasar lattice decoder notes alpha beta gamma delta epsilon zeta
 
 const SOURCE_TITLE = `${TWELVE} iota kappa`;
 
-const TaskIdSchema = z.object({ task_id: z.number() });
+const DigestIdSchema = z.object({ id: z.number() });
 
-const FIRST_TASK_ID_FLOOR = 1_000_000;
+const FIRST_DIGEST_ID_FLOOR = 1_000_000;
 
 describe("the related pick sends the best-ranked candidates", () => {
   let instance: Instance;
@@ -32,10 +32,10 @@ describe("the related pick sends the best-ranked candidates", () => {
     const from = await Instance.start();
     try {
       await from.setUp();
-      from.database.exec("delete from sqlite_sequence where name = 'ai_tasks'");
+      from.database.exec("delete from sqlite_sequence where name = 'digests'");
       from.database.exec(
-        "insert into sqlite_sequence (name, seq) values ('ai_tasks', ?)",
-        FIRST_TASK_ID_FLOOR,
+        "insert into sqlite_sequence (name, seq) values ('digests', ?)",
+        FIRST_DIGEST_ID_FLOOR,
       );
 
       const undigested = await paste(from, "undigested", { title: "-", noDigest: true });
@@ -81,14 +81,14 @@ describe("the related pick sends the best-ranked candidates", () => {
     });
 
     const [digest] = instance.database.rows(
-      TaskIdSchema,
-      "select task_id from digests where item_id = ?",
+      DigestIdSchema,
+      "select id from digests where item_id = ?",
       source,
     );
 
     assert.ok(
-      digest !== undefined && digest.task_id > FIRST_TASK_ID_FLOOR,
-      "the ai_tasks id sequence was not seeded above every Item id",
+      digest !== undefined && digest.id > FIRST_DIGEST_ID_FLOOR,
+      "the digests id sequence was not seeded above every Item id",
     );
   });
 
@@ -111,7 +111,7 @@ describe("the related pick sends the best-ranked candidates", () => {
     );
   });
 
-  it("records the source's Digest task id as the input revision", async () => {
+  it("records the source's Digest id as the input revision", async () => {
     const [task] = await until(
       `Item ${String(source)} has a Related pick task`,
       () => pickTasks(instance, source),
@@ -119,14 +119,14 @@ describe("the related pick sends the best-ranked candidates", () => {
     );
 
     const [digest] = instance.database.rows(
-      TaskIdSchema,
-      "select task_id from digests where item_id = ?",
+      DigestIdSchema,
+      "select id from digests where item_id = ?",
       source,
     );
 
     assert.ok(task !== undefined);
     assert.ok(digest !== undefined);
-    assert.equal(task.input_revision, digest.task_id);
+    assert.equal(task.input_revision, digest.id);
     assert.equal(pairsOf(instance, source).length, 0);
   });
 });

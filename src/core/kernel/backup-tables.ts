@@ -116,6 +116,7 @@ export const BACKUP_TABLES = {
   digests: {
     scope: "per-item",
     columns: [
+      "id",
       "item_id",
       "digest",
       "title",

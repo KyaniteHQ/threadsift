@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import type { DigestId } from "../contract/digest-schema.ts";
 import { MERGE_KINDS, PROPOSAL_KINDS, PROPOSAL_STATES } from "../contract/proposal-contract.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { highlights } from "./highlight-tables.ts";
@@ -139,8 +140,8 @@ export const itemsDisagreeProposals = sqliteTable(
     intoItemId: integer("into_item_id")
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
-    fromDigest: integer("from_digest").notNull(),
-    intoDigest: integer("into_digest").notNull(),
+    fromDigest: integer("from_digest").$type<DigestId>().notNull(),
+    intoDigest: integer("into_digest").$type<DigestId>().notNull(),
   },
   (table) => [
     check("items_disagree_proposals_kind", sql`${table.kind} = ${literal("items-disagree")}`),

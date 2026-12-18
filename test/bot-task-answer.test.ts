@@ -121,7 +121,7 @@ describe("the sweep fails an unclaimed task and leaves an answer and an owned ta
 
     const plain = insertedTask(instance, {
       kind: "digest",
-      executor: "caller",
+      executor: "http",
       token: "tst_plain",
     });
 

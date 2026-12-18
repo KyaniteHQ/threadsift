@@ -66,13 +66,13 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
 
   it("hides the entry after either Item gets a new Digest or leaves the Topic, keeps the Pin, and shows it again when the Items are back with the same Digests", async () => {
     const original = instance.database.rows(
-      z.object({ task_id: z.number() }),
-      "select task_id from digests where item_id = 2",
-    )[0]?.task_id;
+      z.object({ id: z.number() }),
+      "select id from digests where item_id = 2",
+    )[0]?.id;
 
     replaceDigestToken(instance, 2, 900);
     assert.deepEqual(await topicDisagreements(instance, "reading"), []);
-    instance.database.exec("update digests set task_id = ? where item_id = 2", original ?? 0);
+    instance.database.exec("update digests set id = ? where item_id = 2", original ?? 0);
     assert.equal((await topicDisagreements(instance, "reading")).length, 1);
 
     instance.database.exec("update items set topic_id = 2 where id = 2");

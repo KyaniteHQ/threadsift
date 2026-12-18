@@ -55,6 +55,15 @@ export function generationOf(instance: Instance, itemId: number): number {
 
 const VerifyTask = z.object({ id: z.number() });
 
+export function digestsMadeByTasks(instance: Instance): void {
+  instance.database.exec(
+    "insert into ai_tasks (kind, inputs, input_revision, executor, attempts, deadline, state, result, item_id) select 'digest', '{}', generation, 'http', 1, 0, 'done', digest, item_id from digests",
+  );
+  instance.database.exec(
+    "update digests set task_id = (select id from ai_tasks where ai_tasks.item_id = digests.item_id)",
+  );
+}
+
 export async function sentVerifyTask(instance: Instance) {
   await selectGrokBot(instance);
 

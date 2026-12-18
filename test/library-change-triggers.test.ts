@@ -68,6 +68,11 @@ describe("the library logs the key of every changed row of an exported table whi
       "select tag_id from item_tags where item_id = ?",
       id,
     );
+    const [digest] = instance.database.rows(
+      z.object({ id: z.number() }),
+      "select id from digests where item_id = ?",
+      id,
+    );
 
     instance.database.exec(
       "insert into exports (state, created_at, updated_at) values ('running', 1, 1)",
@@ -81,7 +86,7 @@ describe("the library logs the key of every changed row of an exported table whi
     assert.deepEqual(
       [
         `items ${item}`,
-        `digests ${item}`,
+        `digests [${String(digest?.id)}]`,
         `notes ${item}`,
         `highlights [${String(highlight)}]`,
         `item_tags [${String(id)},${String(tag?.tag_id)}]`,

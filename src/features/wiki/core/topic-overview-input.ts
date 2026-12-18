@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
+import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { ADDED_READ_LIMIT, citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import type { BuiltFrom } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -19,7 +20,7 @@ const KEY_POINTS_SENT = 3;
 
 interface AddedItem {
   readonly id: number;
-  readonly digest: number;
+  readonly digest: DigestId;
   readonly title: string;
   readonly summary: string;
   readonly keyPoints: ReadonlyArray<string>;
@@ -59,7 +60,7 @@ export interface OverviewSent {
 
 interface AddedRow {
   readonly id: number;
-  readonly digest: number;
+  readonly digest: DigestId;
   readonly stored: string;
 }
 
@@ -87,14 +88,11 @@ function addedItem(row: Readonly<AddedRow>) {
 
 function addedRows(db: Database, topicId: number) {
   return db
-    .select({ id: items.id, digest: digests.taskId, stored: digests.digest })
+    .select({ id: items.id, digest: digests.id, stored: digests.digest })
     .from(items)
     .innerJoin(digests, eq(digests.itemId, items.id))
     .where(
-      and(
-        eq(items.topicId, topicId),
-        notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.taskId}`),
-      ),
+      and(eq(items.topicId, topicId), notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.id}`)),
     )
     .orderBy(desc(digests.createdAt), desc(items.id));
 }

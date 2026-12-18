@@ -240,20 +240,3 @@ export async function failTask(
 
   return failure;
 }
-
-const CALLER_ORIGIN: TaskOrigin = { executor: "caller", provider: null, model: null };
-
-export async function startCallerTask(
-  ports: AiPorts,
-  kind: string,
-  text: string,
-  input: Readonly<{ inputRevision: number; attempts: number }>,
-  owner: OwningJob,
-) {
-  const task = await startTask(ports, kind, text, input, CALLER_ORIGIN, {
-    itemId: owner.itemId ?? null,
-    holds: holding(owner),
-  });
-
-  return task?.id ?? null;
-}

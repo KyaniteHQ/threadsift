@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
+import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestField } from "../../../core/kernel/digest-stored.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
@@ -22,7 +23,7 @@ import { digestedCount } from "./topic-coverage.ts";
 const TOPICS_PAGE = 20;
 
 export function membersOf(topicId: Readonly<SQLWrapper>): SQL<string | null> {
-  return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.task_id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
+  return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
 }
 
 function newestDigestAt(topicId: Readonly<SQLWrapper>): SQL<number> {
@@ -61,7 +62,7 @@ function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
     .select({
       topicId: sql<number>`${items.topicId}`.as("topic_id"),
       itemId: sql<number>`${items.id}`.as("item_id"),
-      digest: sql<number>`${digests.taskId}`.as("digest"),
+      digest: sql<DigestId>`${digests.id}`.as("digest"),
       title: digestField("title", digests.digest).as("title"),
       summary: digestField("summary", digests.digest).as("summary"),
       place:

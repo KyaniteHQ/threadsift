@@ -40,7 +40,7 @@ describe("a Digest job claimed before a caller sent a Digest publishes it withou
 
       await executeClaimed(instance.core, claimed);
 
-      assert.deepEqual(tools.aiTasks(item.id), [...earlier, { executor: "caller" }]);
+      assert.deepEqual(tools.aiTasks(item.id), earlier);
       assert.equal((await instance.settledItem(item.id)).digestTitle, DIGEST.title);
 
       const { item: refusedItem } = await tools.paste(
@@ -64,10 +64,7 @@ describe("a Digest job claimed before a caller sent a Digest publishes it withou
         async () => (await instance.detail(refusedItem.id)).digestTitle,
         (title) => title === DIGEST.title,
       );
-      assert.deepEqual(tools.digestTasks(refusedItem.id), [
-        ...beforeRefusal,
-        { executor: "caller" },
-      ]);
+      assert.deepEqual(tools.digestTasks(refusedItem.id), beforeRefusal);
     } finally {
       await instance.close();
     }

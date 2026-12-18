@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AI_REASON_MAX } from "../../../core/contract/ai-contract.ts";
 import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
+import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { plainText } from "../../../core/contract/plain-text.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import { pairKey } from "./proposal-candidates.ts";
@@ -15,7 +16,7 @@ const INSTRUCTIONS = `Find pairs of Items in a reading library whose Summaries d
 const SentItemSchema = z
   .object({
     id: z.number().int().positive(),
-    digest: z.number().int().positive(),
+    digest: DigestIdSchema,
     title: z.string(),
     summary: z.string(),
   })

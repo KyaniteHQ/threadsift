@@ -30,7 +30,7 @@ function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition
       savedAt: items.savedAt,
       title: digests.title,
       summary: listedSummary(digests.digest),
-      digest: digests.taskId,
+      digest: digests.id,
     })
     .from(items)
     .innerJoin(digests, eq(digests.itemId, items.id))
@@ -52,7 +52,7 @@ function overviewReads(db: Database, topicId: number) {
     db
       .select({
         total: count(),
-        built: sql<number>`coalesce(sum(case when not (${notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.taskId}`)}) then 1 else 0 end), 0)`,
+        built: sql<number>`coalesce(sum(case when not (${notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.id}`)}) then 1 else 0 end), 0)`,
       })
       .from(items)
       .innerJoin(digests, eq(digests.itemId, items.id))

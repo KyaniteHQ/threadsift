@@ -90,7 +90,7 @@ export function storePage(
 
   instance.database.exec(
     `insert or replace into topic_pages (topic_id, overview, revision, built_from, failure, updated_at)
-     select topics.id, ?, 1, coalesce((select json_group_array(json_object('item', digests.item_id, 'digest', digests.task_id)) from digests join items on items.id = digests.item_id where items.topic_id = topics.id ${only}), '[]'), ?, 1
+     select topics.id, ?, 1, coalesce((select json_group_array(json_object('item', digests.item_id, 'digest', digests.id)) from digests join items on items.id = digests.item_id where items.topic_id = topics.id ${only}), '[]'), ?, 1
      from topics where topics.name = ?`,
     overview,
     failure,
