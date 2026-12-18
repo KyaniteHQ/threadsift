@@ -1,7 +1,6 @@
-import { and, eq, inArray, lt, not, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lt, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED } from "../../../core/contract/job-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestField, hasDigest, storedTags } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
@@ -78,23 +77,20 @@ export function replacedTextDigested(
       db,
       and(
         eq(jobs.kind, "related_pick"),
-        sql`not (${jobIs("queued")} and ${jobs.page} is null and ${jobs.waitReason} is null)`,
+        sql`not (${jobIs("queued")} and ${jobs.singleCall} is null and ${jobs.waitReason} is null)`,
         linking(sql`${jobs.itemId}`),
       ) ?? sql`0`,
     ),
     ...closeMatchingJobs(
       db,
-      and(
-        eq(jobs.kind, "related_pick"),
-        eq(jobs.itemId, itemId),
-        inArray(jobs.page, [SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED]),
-      ) ?? sql`0`,
+      and(eq(jobs.kind, "related_pick"), eq(jobs.itemId, itemId), isNotNull(jobs.singleCall)) ??
+        sql`0`,
     ),
     opening(db, {
       kind: "related_pick",
       address: sql`${items.originalUrl}`,
       now,
-      page: SINGLE_MODEL_CALL,
+      singleCall: "unspent",
       where: and(providerSet(), linking(sql`${items.id}`)) ?? sql`0`,
     }),
     ...STALE.itemChanged(db, linking(sql`${items.id}`)),

@@ -30,7 +30,7 @@ import { logicalWindow, openRecorded } from "./restore-logical.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
 import type { RecordFile } from "./restore-record-entries.ts";
 import type { TableSpec } from "./restore-registry.ts";
-import { checkedOneRow, insertRows, knownTable, parkPages, rowRuns } from "./restore-rows.ts";
+import { checkedOneRow, insertRows, knownTable, restoredPages, rowRuns } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit, tallied } from "./restore-unit.ts";
 
@@ -198,6 +198,6 @@ export async function tablesUnit(
 
   return steppedUnit(db, run, { cursor: JSON.stringify(next) }, [
     ...namedWrites(db, run, spec, writes),
-    ...(await parkPages(db, spec, taken)),
+    ...(await restoredPages(db, spec, taken)),
   ]);
 }

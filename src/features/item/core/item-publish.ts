@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { pageDiscarded } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobFiles, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
@@ -78,7 +79,7 @@ export function publishFetched(
     unchangedAt,
     sameTextAt,
     nodes: archived?.thread.nodes,
-    closing: [],
+    closing: [pageDiscarded(db, sql`${job.itemId}`)],
     beforeParts: [],
     afterParts: [
       ...fetchedRows(db, job.itemId, concluded, archived, images),

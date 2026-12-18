@@ -35,7 +35,7 @@ A batch that may commit only while a condition holds starts with an insert into 
 
 ## Consistency constraints
 
-- The Article word count declares its CHECK in the column type. Moving the CHECK to the table definition requires rebuilding the Items table.
+- The Article word count and `jobs.single_call` declare their CHECK in the column type. Moving the CHECK of either to the table definition requires rebuilding its table.
 - D1 refuses a statement whose trigger programs nest more than 10 levels. A table that reaches a trigger through a cascade therefore needs a run on local D1 (Trigger depth on D1 in [Decisions and evidence](decisions-and-evidence.md)).
 
 ## Search

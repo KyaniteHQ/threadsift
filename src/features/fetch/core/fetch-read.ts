@@ -1,9 +1,9 @@
 import type { LinkRoute } from "../../../core/contract/links.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
-import { SuppliedPageSchema } from "../../../core/contract/supplied-page.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
+import type { CapturedPage } from "../../../core/kernel/captured-page.ts";
 import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { fetchedWithThread } from "../../reddit/core/reddit-fetch.ts";
@@ -81,12 +81,15 @@ async function fetchedByLink(
   );
 }
 
-export async function readJob(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<JobRead> {
+export async function readJob(
+  ports: JobPorts,
+  job: Readonly<ClaimedJob>,
+  captured: Readonly<CapturedPage> | null,
+): Promise<JobRead> {
   const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
 
-  if (job.page !== null) {
-    const page = SuppliedPageSchema.parse(JSON.parse(job.page));
-    const fetched = await suppliedDetails(ports.pages, page, job.address, deadline);
+  if (captured !== null) {
+    const fetched = await suppliedDetails(ports.pages, captured.page, captured.address, deadline);
 
     if (fetched.status === "timeout") throw new Error("The reader timed out on a supplied page");
 

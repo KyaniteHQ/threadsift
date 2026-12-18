@@ -46,7 +46,7 @@ export interface ShortLinkPaste {
   readonly addedByToken: Paste["addedByToken"];
 }
 
-const PROMOTED_ITEM = 6;
+const PROMOTED_ITEM = 7;
 
 const KEPT_ITEM = 0;
 

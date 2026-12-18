@@ -26,6 +26,7 @@ type ExclusionReason =
   | "derived"
   | "bot-state"
   | "carried-in-manifest"
+  | "carried-in-item-record"
   | "names-the-database";
 
 const EXCLUDED_TABLES = {
@@ -72,6 +73,7 @@ const EXCLUDED_TABLES = {
   d1_migrations: "carried-in-manifest",
   sqlite_sequence: "carried-in-manifest",
   database_identity: "names-the-database",
+  pending_pages: "carried-in-item-record",
 } as const satisfies Readonly<Record<string, ExclusionReason>>;
 
 const NamesSchema = z.array(z.object({ name: z.string() }));

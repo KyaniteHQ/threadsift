@@ -1,14 +1,23 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  customType,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import {
   JOB_KINDS,
   JOB_STATES,
+  SINGLE_CALLS,
   UNOWNED_JOB_KINDS,
   WAIT_REASONS,
 } from "../contract/job-contract.ts";
-import type { JobKind, JobState } from "../contract/job-contract.ts";
+import type { JobKind, JobState, SingleCall } from "../contract/job-contract.ts";
 import { topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
 import { listed, literal } from "./schema-checks.ts";
@@ -16,6 +25,13 @@ import { listed, literal } from "./schema-checks.ts";
 const DONE = "done" satisfies JobState;
 
 const TOPIC_OVERVIEW = "topic_overview" satisfies JobKind;
+
+const RELATED_PICK = "related_pick" satisfies JobKind;
+
+const singleCallColumn = customType<{ data: SingleCall; driverData: SingleCall }>({
+  dataType: () =>
+    `text constraint jobs_single_call_check check (single_call is null or (single_call in (${SINGLE_CALLS.map((call) => `'${call}'`).join(", ")}) and kind = '${RELATED_PICK}'))`,
+});
 
 export function jobIs(state: JobState): SQL {
   return sql`${jobs.state} = ${literal(state)}`;
@@ -40,7 +56,7 @@ export const jobs = sqliteTable(
     nextAttemptAt: integer("next_attempt_at").notNull(),
     claimExpires: integer("claim_expires"),
     waitReason: text("wait_reason", { enum: WAIT_REASONS }),
-    page: text("page"),
+    singleCall: singleCallColumn("single_call"),
     topicId: integer("topic_id").references(() => topics.id, { onDelete: "set null" }),
   },
   (table) => [

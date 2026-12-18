@@ -1,13 +1,15 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { deletedUndigestedTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { retiredExports } from "../../../core/kernel/export-retire.ts";
+import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import {
   aiTasks,
   digests,
   itemTags,
+  jobs,
   logEntries,
   relatedItems,
   searchParts,
@@ -35,6 +37,7 @@ export function derivedWrites(
     db.delete(itemTags).where(eq(itemTags.itemId, itemId)),
     db.delete(digests).where(eq(digests.itemId, itemId)),
     deletedUndigestedTasks(db, eq(aiTasks.itemId, itemId)),
+    ...closeMatchingJobs(db, and(eq(jobs.itemId, itemId), eq(jobs.kind, "related_pick")) ?? sql`0`),
     ...retiredAbout(db, itemId),
     ...retiredExports(db, now),
   ];
