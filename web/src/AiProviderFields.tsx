@@ -2,8 +2,9 @@ import { useCallback, useId } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 
 import { PROVIDERS, CliChoiceSchema } from "../../src/core/contract/provider-families.ts";
-import { AI_TEXT } from "./ai-text.ts";
+import { AI_TEXT, unavailableSentence } from "./ai-text.ts";
 import { FieldHelp } from "./FieldHelp.tsx";
+import { joined } from "./FormField.tsx";
 import type { useAiForm } from "./use-ai-form.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
@@ -95,6 +96,7 @@ export function AiProviderPicker({
       name="provider"
       label={AI_TEXT.provider}
       value={fields.provider}
+      help={joined(...fields.unavailable.map(unavailableSentence))}
       disabled={disabled}
       change={fields.changeProvider}
     >
@@ -103,6 +105,15 @@ export function AiProviderPicker({
           {AI_TEXT[PROVIDERS[provider].label]}
         </option>
       ))}
+      {fields.unavailable.length === 0 ? null : (
+        <optgroup label={AI_TEXT.unavailableProviders}>
+          {fields.unavailable.map(({ provider }) => (
+            <option key={provider} value={provider} disabled>
+              {AI_TEXT[PROVIDERS[provider].label]}
+            </option>
+          ))}
+        </optgroup>
+      )}
     </AiSelect>
   );
 }

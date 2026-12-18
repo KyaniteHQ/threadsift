@@ -6,6 +6,7 @@ import type {
   CliRecommendation,
   CliSelection,
 } from "../../../core/contract/ai-contract.ts";
+import type { CliUnavailable } from "../../../core/contract/ai-settings-contract.ts";
 import { allowedAiUrl } from "../../../core/contract/ai-url.ts";
 import { familiesOf } from "../../../core/contract/provider-families.ts";
 import type { CliProvider, Provider } from "../../../core/contract/provider-families.ts";
@@ -16,6 +17,13 @@ export function runnerFor(
   provider: CliProvider,
 ): CliRunner | undefined {
   return cli.find((runner) => runner.provider === provider);
+}
+
+export function unavailableFor(
+  { unavailable }: Readonly<AiRuntime>,
+  provider: Provider,
+): CliUnavailable | undefined {
+  return unavailable.find((entry) => entry.provider === provider);
 }
 
 export function providersOf({ binding, cli }: Readonly<AiRuntime>): ReadonlyArray<Provider> {

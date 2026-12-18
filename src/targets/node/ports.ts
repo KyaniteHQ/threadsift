@@ -28,7 +28,6 @@ export async function startNode(
   const operator = settings.demoMode ? null : await startOperatorCode(operatorOptions);
   const loop = new JobLoop(() => ports);
   const pages = threadPageReader();
-  const files = dataFileStore(dataDir);
 
   const ports = await portsOf(
     {
@@ -38,14 +37,20 @@ export async function startNode(
     {
       installTarget: "container",
       db,
-      files,
+      files: dataFileStore(dataDir),
       sizedBody: (body) => body,
       network: nodeNetwork,
       vaultFolder,
       pages,
       jobs: loop.queue,
       fetchers: operator?.fetchers ?? [],
-      ai: { publicOnly: false, request: fetch, binding: null, cli: operator?.cli ?? [] },
+      ai: {
+        publicOnly: false,
+        request: fetch,
+        binding: null,
+        cli: operator?.cli ?? [],
+        unavailable: operator?.unavailable ?? [],
+      },
     },
   );
 

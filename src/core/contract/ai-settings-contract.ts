@@ -10,6 +10,7 @@ import {
   CliPreferenceSchema,
   CliProviderSchema,
   HttpProviderSchema,
+  PROVIDERS,
   ProviderSchema,
   familiesOf,
 } from "./provider-families.ts";
@@ -63,6 +64,28 @@ const CliSettingsViewSchema = z.discriminatedUnion("choice", [
   custom.safeExtend(cliView),
 ]);
 
+const CLI_UNAVAILABLE_REASONS = ["binary-missing", "home-refused", "catalog-refused"] as const;
+
+const CliUnavailableSchema = z.discriminatedUnion("provider", [
+  z.object({
+    provider: z.literal(PROVIDERS["claude-code"].id),
+    reason: z.literal("binary-missing"),
+  }),
+  z.object({
+    provider: z.literal(PROVIDERS.codex.id),
+    reason: z.enum(CLI_UNAVAILABLE_REASONS),
+  }),
+]);
+
+export type CliUnavailable = z.infer<typeof CliUnavailableSchema>;
+
+export type CliUnavailableReason = CliUnavailable["reason"];
+
+export const CliUnavailableResponseSchema = z.object({
+  error: z.string(),
+  code: z.enum(CLI_UNAVAILABLE_REASONS),
+});
+
 export const AiSettingsViewSchema = z.object({
   settings: z
     .union([
@@ -73,6 +96,7 @@ export const AiSettingsViewSchema = z.object({
     ])
     .nullable(),
   providers: z.array(ProviderSchema).readonly(),
+  unavailable: z.array(CliUnavailableSchema).readonly(),
   signedIn: z.array(CliProviderSchema).readonly(),
   recommendations: z.partialRecord(CliProviderSchema, CliRecommendationSchema),
   key: SealedCredentialStateSchema,

@@ -27,6 +27,7 @@ async function aiView(loaded: LoadedAi, ports: SettingsPorts): Promise<AiSetting
   return {
     settings: loaded.saved?.view() ?? null,
     providers: providersOf(ports.ai),
+    unavailable: ports.ai.unavailable,
     signedIn: await signedIn(ports.ai),
     recommendations: recommendationsOf(ports.ai),
     key: keyStateOf(loaded),

@@ -33,6 +33,7 @@ interface StartOptions {
   readonly resetCode?: string | undefined;
   readonly resetCodeInLog?: boolean;
   readonly xApiOrigin?: string;
+  readonly variables?: Readonly<Record<string, string>>;
   readonly wrapDatabase?: (db: Database) => Database;
 }
 
@@ -113,6 +114,7 @@ export class Instance {
     resetCode,
     resetCodeInLog,
     xApiOrigin = UNSENT_X_API_ORIGIN,
+    variables = {},
     wrapDatabase = (db) => db,
   }: StartOptions = {}): Promise<Instance> {
     const template = fresh ? undefined : await templateDatabase();
@@ -130,6 +132,7 @@ export class Instance {
       THREADSIFT_FETCHERS: fetchers,
       THREADSIFT_X_API_ORIGIN: xApiOrigin,
       THREADSIFT_BOT_RELEASE_ORIGIN: UNSENT_BOT_RELEASE_ORIGIN,
+      ...variables,
     });
 
     const node = await startNode(wrapDatabase(database.db), environment);

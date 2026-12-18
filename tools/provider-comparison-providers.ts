@@ -1,13 +1,14 @@
 import { z } from "zod";
 
 import type { AiConnection } from "../src/core/contract/ai-contract.ts";
-import { AI_MODEL_MAX, PROVIDERS, isCliProvider } from "../src/core/contract/provider-families.ts";
+import type { CliUnavailable } from "../src/core/contract/ai-settings-contract.ts";
+import { AI_MODEL_MAX, PROVIDERS } from "../src/core/contract/provider-families.ts";
+import { isUnavailable } from "../src/core/kernel/ai-runtime.ts";
 import type { AiRuntime, CliRunner } from "../src/core/kernel/ai-runtime.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import { runAi } from "../src/features/ai/core/ai-run.ts";
 import type { AiRunner } from "../src/features/ai/core/ai-run.ts";
 import { claudeCode } from "../src/targets/node/claude-code.ts";
-import { findBinary } from "../src/targets/node/cli-process.ts";
 import { codexCli } from "../src/targets/node/codex-cli.ts";
 import { Slots } from "../src/targets/node/slots.ts";
 import { unsetWhenEmpty } from "../src/targets/shared/settings.ts";
@@ -73,6 +74,7 @@ function ready(
     request: fetch,
     binding,
     cli,
+    unavailable: [],
   };
 
   return {
@@ -86,10 +88,10 @@ function ready(
 }
 
 async function preparedCli(
-  runner: CliRunner | null,
+  runner: CliRunner | CliUnavailable,
   spec: Readonly<ProviderSpec>,
 ): Promise<PreparedProvider> {
-  if (runner === null) return { kind: "unavailable", reason: "cli-setup-refused" };
+  if (isUnavailable(runner)) return { kind: "unavailable", reason: `cli-${runner.reason}` };
 
   try {
     const config = runner.resolve({
@@ -185,13 +187,6 @@ export async function prepareProvider(
 ): Promise<PreparedProvider> {
   const slots = new Slots(1);
   const path = process.env["PATH"] ?? "";
-
-  if (
-    isCliProvider(spec.provider) &&
-    (await findBinary(path, spec.provider === "codex" ? "codex" : "claude")) === null
-  ) {
-    return { kind: "unavailable", reason: "cli-missing" };
-  }
 
   switch (spec.provider) {
     case "claude-code":
