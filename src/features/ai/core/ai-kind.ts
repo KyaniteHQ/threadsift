@@ -1,4 +1,4 @@
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
+import { hasKind } from "../../../core/contract/provider-families.ts";
 import { modelAttempt } from "./ai-kind-model.ts";
 import type {
   AiJob,
@@ -23,7 +23,9 @@ export function defineBasedAiKind<Context, Result, Basis, Job extends AiJob>(
     attempt: async (ports, job) => {
       const ai = await loadAiConfig(ports);
 
-      return ai.state === GROK_BOT_PROVIDER ? botStep(ports, job, face) : onModel(ports, job, ai);
+      if (ai.readiness === "ready" && hasKind("bot", ai)) return botStep(ports, job, face);
+
+      return onModel(ports, job, ai);
     },
   };
 }

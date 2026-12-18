@@ -1,5 +1,5 @@
 import { VERIFY_DEADLINE_MS } from "../../../core/contract/grok-bot-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
+import { hasKind } from "../../../core/contract/provider-families.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
@@ -36,7 +36,7 @@ export function verifyProvider(
   return whileOpen(async () => {
     const ai = await loadAiConfig(ports);
 
-    return ai.state === GROK_BOT_PROVIDER
+    return ai.readiness === "ready" && hasKind("bot", ai)
       ? asVerified(await verifiedByBot(ports, signal))
       : verifyAi(ports, ai, signal);
   });

@@ -117,7 +117,7 @@ const insertion = (values: string) =>
   `insert into settings (id, provider, base_url, model, sealed_key, effort, cli_choice) values ${values}`;
 
 describe("the Provider settings row holds the columns of its family and no empty text", () => {
-  it("refuses an empty text, a missing key of a Provider that needs one, a CLI choice on a keyed Provider and a CLI row that contradicts its choice", async () => {
+  it("refuses an empty text, a missing key of a Provider that needs one, a CLI choice on a keyed Provider, a CLI row that contradicts its choice and a Grok Bot row that holds a column", async () => {
     const instance = await Instance.start();
     const refused = (values: string, check: RegExp) => {
       assert.throws(() => {
@@ -143,6 +143,7 @@ describe("the Provider settings row holds the columns of its family and no empty
       refused("(1, 'codex', null, 'a-model', null, null, 'cli-defaults')", /settings_cli_columns/u);
       refused("(1, 'codex', null, null, null, null, 'custom')", /settings_cli_columns/u);
       refused("(1, 'claude-code', null, null, null, null, null)", /settings_cli_columns/u);
+      refused("(1, 'grok-bot', null, 'a-model', null, null, null)", /settings_bot_columns/u);
       assert.equal(instance.database.rowCount("settings"), 0);
     } finally {
       await instance.close();

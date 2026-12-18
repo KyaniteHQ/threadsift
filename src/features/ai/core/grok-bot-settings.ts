@@ -5,6 +5,7 @@ import type { GrokBotInput, GrokBotView } from "../../../core/contract/grok-bot-
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { replacedBotWrites } from "./bot-task-rows.ts";
 
@@ -125,7 +126,7 @@ export async function saveGrokBot(
 export async function removeGrokBot(
   ports: Readonly<GrokBotPorts>,
 ): Promise<{ readonly kind: "removed"; readonly view: GrokBotView } | { readonly kind: "in-use" }> {
-  const idle = and(eq(grokBotSettings.id, 1), eq(grokBotSettings.useAsProvider, false));
+  const idle = and(eq(grokBotSettings.id, 1), sql`not ${grokBotChosen()}`);
 
   await guardedBatch(
     ports.db,

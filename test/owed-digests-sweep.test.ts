@@ -45,7 +45,7 @@ describe("the sweep opens Digest jobs for Items that have a Digest source and no
 
       assert.deepEqual(digestJobItems(instance), []);
 
-      instance.database.exec("update grok_bot_settings set use_as_provider = 1 where id = 1");
+      instance.database.exec("insert into settings (id, provider) values (1, 'grok-bot')");
 
       await nextSweep(instance);
       assert.deepEqual(digestJobItems(instance), ids.slice(0, 20));

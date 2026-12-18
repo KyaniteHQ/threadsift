@@ -4,6 +4,7 @@ import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { AiSettingsView } from "../../../core/contract/ai-settings-contract.ts";
 import {
   BindingProviderSchema,
+  BotProviderSchema,
   CliChoiceSchema,
   CliPreferenceSchema,
   CliProviderSchema,
@@ -11,6 +12,25 @@ import {
 } from "../../../core/contract/provider-families.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+
+const BotRowSchema = z
+  .object({
+    provider: BotProviderSchema,
+    model: z.null(),
+    baseUrl: z.null(),
+    sealedKey: z.null(),
+    effort: z.null(),
+    cliChoice: z.null(),
+  })
+  .transform(
+    ({ provider, baseUrl, sealedKey }) =>
+      ({
+        provider,
+        baseUrl,
+        sealedKey,
+        view: (): AiSettingsView["settings"] => ({ family: "bot", provider }),
+      }) as const,
+  );
 
 const BindingRowSchema = z
   .object({
@@ -25,7 +45,7 @@ const BindingRowSchema = z
         ...row,
         connect: (): Promise<ModelAi> =>
           Promise.resolve({
-            state: "ready",
+            readiness: "ready",
             config: { kind: "binding", provider: row.provider, model: row.model },
           }),
         view: (): AiSettingsView["settings"] => ({
@@ -58,7 +78,7 @@ const CliRowSchema = z
       sealedKey,
       preference,
       connect: (): Promise<ModelAi> =>
-        Promise.resolve({ state: "ready", config: { kind: "cli", provider, ...preference } }),
+        Promise.resolve({ readiness: "ready", config: { kind: "cli", provider, ...preference } }),
       view: (): AiSettingsView["settings"] => ({ family: "cli", provider, ...preference }),
     } as const;
   });
@@ -82,9 +102,9 @@ const HttpRowSchema = z
               : ((await sealer?.open(row.sealedKey, SEALED_AS.providerKey, row.baseUrl)) ?? null);
 
           return key === null
-            ? { state: "secret-missing" }
+            ? { readiness: "secret-missing" }
             : {
-                state: "ready",
+                readiness: "ready",
                 config: {
                   kind: "http",
                   provider: row.provider,
@@ -107,6 +127,11 @@ const HttpRowSchema = z
       }) as const,
   );
 
-export const StoredSettingsSchema = z.union([BindingRowSchema, CliRowSchema, HttpRowSchema]);
+export const StoredSettingsSchema = z.union([
+  BotRowSchema,
+  BindingRowSchema,
+  CliRowSchema,
+  HttpRowSchema,
+]);
 
 export type Stored = z.infer<typeof StoredSettingsSchema>;

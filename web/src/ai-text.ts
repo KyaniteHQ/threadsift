@@ -37,6 +37,7 @@ export const AI_TEXT = {
   grokBotLink: "Go to the Grok Bot section",
   grokBotKey:
     "No API key is needed here. Threadsift uses the address and key saved in the Grok Bot section.",
+  grokBotReplaces: "Saving Grok Bot removes the saved provider and any API key saved for it.",
   verifyingBot: "Waiting for Grok Bot…",
   botTimeout: `The Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
   botBusy: "The Grok Bot is busy or returned an error. Try Verify later.",

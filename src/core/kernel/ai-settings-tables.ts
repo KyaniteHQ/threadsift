@@ -3,18 +3,20 @@ import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import {
   BindingProviderSchema,
+  BotProviderSchema,
   CLI_CHOICES,
   CliProviderSchema,
   EFFORT_PROVIDERS,
   HttpProviderSchema,
   OPTIONAL_KEY_PROVIDERS,
-  STORED_PROVIDERS,
+  PROVIDER_IDS,
 } from "../contract/provider-families.ts";
 import { listed } from "./schema-checks.ts";
 
 const HTTP = sql`(${listed(HttpProviderSchema.options)})`;
 const BINDING = sql`(${listed(BindingProviderSchema.options)})`;
 const CLI = sql`(${listed(CliProviderSchema.options)})`;
+const BOT = sql`(${listed(BotProviderSchema.options)})`;
 const CHOICES = sql`(${listed(CLI_CHOICES)})`;
 const OPTIONAL_KEY = sql`(${listed(OPTIONAL_KEY_PROVIDERS)})`;
 const WITH_EFFORT = sql`(${listed(EFFORT_PROVIDERS)})`;
@@ -23,7 +25,7 @@ export const settings = sqliteTable(
   "settings",
   {
     id: integer("id").primaryKey(),
-    provider: text("provider", { enum: STORED_PROVIDERS }).notNull(),
+    provider: text("provider", { enum: PROVIDER_IDS }).notNull(),
     baseUrl: text("base_url"),
     model: text("model"),
     sealedKey: text("sealed_key"),
@@ -43,6 +45,10 @@ export const settings = sqliteTable(
     check(
       "settings_cli_columns",
       sql`${table.provider} not in ${CLI} or (${table.baseUrl} is null and ${table.sealedKey} is null and ${table.cliChoice} is not null and ${table.cliChoice} in ${CHOICES} and ((${table.cliChoice} = 'custom' and (${table.model} is not null or ${table.effort} is not null)) or (${table.cliChoice} <> 'custom' and ${table.model} is null and ${table.effort} is null)))`,
+    ),
+    check(
+      "settings_bot_columns",
+      sql`${table.provider} not in ${BOT} or (${table.baseUrl} is null and ${table.model} is null and ${table.sealedKey} is null and ${table.effort} is null and ${table.cliChoice} is null)`,
     ),
     check(
       "settings_no_empty_text",

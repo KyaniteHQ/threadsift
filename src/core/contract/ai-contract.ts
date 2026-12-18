@@ -121,9 +121,9 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
 export type AiConnection = HttpAiConnection | BindingAiConnection | ResolvedCliConnection;
 
 export type ModelAi =
-  | { readonly state: "not-configured" | "secret-missing" }
+  | { readonly readiness: "not-configured" | "secret-missing" }
   | {
-      readonly state: "ready";
+      readonly readiness: "ready";
       readonly config: HttpAiConnection | BindingAiConnection | CliAiConnection;
     };
 

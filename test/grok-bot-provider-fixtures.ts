@@ -29,7 +29,7 @@ export async function botProviderInstance(): Promise<Instance> {
 const StoredSettings = z.object({
   provider: z.string(),
   base_url: z.string().nullable(),
-  model: z.string(),
+  model: z.string().nullable(),
   sealed_key: z.string().nullable(),
 });
 
@@ -119,12 +119,10 @@ export function occupyBot(instance: Instance, places: number): void {
   }
 }
 
-const Flag = z.object({ use_as_provider: z.number() });
-
-export function usedAsProvider(instance: Instance): boolean {
-  const [row] = instance.database.rows(Flag, "select use_as_provider from grok_bot_settings");
-
-  return row?.use_as_provider === 1;
+export function botIsProvider(instance: Instance): boolean {
+  return (
+    instance.database.count("select count(*) as n from settings where provider = 'grok-bot'") === 1
+  );
 }
 
 export function unreadableBotKey(instance: Instance): void {

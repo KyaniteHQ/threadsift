@@ -17,7 +17,7 @@ const POLL_MS = 25;
 
 const EXPIRED = Symbol("expired");
 
-const REFUSED_ADDRESS = "http://127.0.0.1:9/v1";
+export const REFUSED_ADDRESS = "http://127.0.0.1:9/v1";
 
 const SENTENCE =
   "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
