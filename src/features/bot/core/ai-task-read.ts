@@ -21,7 +21,7 @@ type TaskReading =
   | { readonly kind: "unsupported" }
   | { readonly kind: "closed" };
 
-function describedTask(task: Readonly<Pick<AiTaskRow, "kind" | "context">>) {
+function describedTask(task: Readonly<Pick<AiTaskRow, "kind" | "purpose" | "context">>) {
   return describerOf(task)?.describe(task.context ?? "") ?? null;
 }
 

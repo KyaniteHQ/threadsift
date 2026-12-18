@@ -2,14 +2,15 @@ import { and, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { GROK_BOT_IN_FLIGHT } from "../../../core/contract/grok-bot-contract.ts";
-import { insertTask } from "../../../core/kernel/ai-task-rows.ts";
+import { VERIFICATION, WORK, insertTask } from "../../../core/kernel/ai-task-rows.ts";
+import type { TaskPurpose } from "../../../core/kernel/ai-task-rows.ts";
 import { GROK_BOT_EXECUTOR, awaitsAnswerBy } from "../../../core/kernel/ai-task-state.ts";
 import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
-import type { JobRow } from "../../../core/kernel/schema.ts";
+import type { JobClaim } from "../../../core/kernel/schema.ts";
 import { newCallbackCredential } from "./callback-credential.ts";
 
 export const BOT_TASK_DEADLINE_MS = 60 * 60 * 1000;
@@ -18,35 +19,37 @@ export interface BotTaskStart {
   readonly kind: string;
   readonly inputs: string;
   readonly inputRevision: number;
-  readonly context: string;
+  readonly context: string | null;
   readonly deadlineMs?: number;
   readonly holds?: Readonly<SQLWrapper>;
 }
 
-interface BotOwner {
+export interface BotOwner {
   readonly claim: SQL | undefined;
   readonly jobId: number | null;
   readonly itemId: number | null;
   readonly attempts: number;
+  readonly purpose: TaskPurpose;
 }
 
-type OwningJob = Readonly<
-  Pick<JobRow, "id" | "attempts" | "attemptGeneration"> & { readonly itemId?: number }
->;
+export type OwningJob = JobClaim & { readonly itemId?: number };
 
 export const ownerOf = (job: OwningJob): BotOwner => ({
   claim: holding(job),
   jobId: job.id,
   itemId: job.itemId ?? null,
   attempts: job.attempts + 1,
+  purpose: WORK,
 });
 
-export const VERIFY_OWNER: BotOwner = {
-  claim: undefined,
-  jobId: null,
-  itemId: null,
-  attempts: 1,
-};
+const NO_JOB = { claim: undefined, jobId: null, itemId: null, attempts: 1 } as const;
+
+export const VERIFY_OWNER: BotOwner = { ...NO_JOB, purpose: VERIFICATION };
+
+export const wakeOwner = (release: number): BotOwner => ({
+  ...NO_JOB,
+  purpose: { purpose: "release-wake", release },
+});
 
 type BotStarted =
   | {
@@ -88,6 +91,7 @@ export async function startBotTask(
       jobId: owner.jobId,
       callbackHash: credential.hash,
       context: start.context,
+      ...owner.purpose,
     },
     and(claim, start.holds, cap) ?? cap,
   );

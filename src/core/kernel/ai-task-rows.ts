@@ -1,15 +1,31 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
 import type { Provider } from "../contract/provider-families.ts";
-import { ANSWERED, RUNNING, mayComplete, mayExpire, mayFail } from "./ai-task-state.ts";
+import {
+  ANSWERED,
+  OPEN,
+  REPORTED,
+  RUNNING,
+  mayComplete,
+  mayExpire,
+  mayFail,
+} from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { holdsNoRow } from "./guards.ts";
 import { heldBatch } from "./restore-hold.ts";
 import { aiTasks, digests } from "./schema.ts";
 
-interface NewTask {
+export type TaskPurpose =
+  | { readonly purpose: "work" | "verify"; readonly release: null }
+  | { readonly purpose: "release-wake"; readonly release: number };
+
+export const WORK = { purpose: "work", release: null } as const satisfies TaskPurpose;
+
+export const VERIFICATION = { purpose: "verify", release: null } as const satisfies TaskPurpose;
+
+type NewTask = TaskPurpose & {
   readonly kind: string;
   readonly inputs: string;
   readonly inputRevision: number;
@@ -22,7 +38,7 @@ interface NewTask {
   readonly jobId: number | null;
   readonly callbackHash: string | null;
   readonly context: string | null;
-}
+};
 
 export async function insertTask(
   db: Database,
@@ -54,9 +70,12 @@ export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTa
 type Failure = Readonly<{ reason: AiRefusal | "stale" | "lease-lost"; status: number | null }>;
 
 function failingAiTask(db: Database, failure: Failure) {
-  return db
-    .update(aiTasks)
-    .set({ state: "failed", result: null, refusal: failure.reason, status: failure.status });
+  return db.update(aiTasks).set({
+    state: "failed",
+    result: null,
+    refusal: sql`case when ${REPORTED} then ${aiTasks.refusal} else ${failure.reason} end`,
+    status: failure.status,
+  });
 }
 
 export function failedAiTask(
@@ -71,26 +90,56 @@ export function failedAiTask(
 }
 
 export function givenUpTasks(db: Database, tasks: Readonly<SQLWrapper>) {
-  const running = and(sql`${tasks}`, RUNNING);
+  const withoutAnswer = or(and(RUNNING, mayFail("timeout")), REPORTED);
 
   return [
-    failingAiTask(db, { reason: "timeout", status: null }).where(and(running, mayFail("timeout"))),
-    failingAiTask(db, { reason: "stale", status: null }).where(and(running, ANSWERED)),
+    failingAiTask(db, { reason: "timeout", status: null }).where(and(sql`${tasks}`, withoutAnswer)),
+    failingAiTask(db, { reason: "stale", status: null }).where(
+      and(sql`${tasks}`, RUNNING, ANSWERED),
+    ),
   ] as const;
 }
 
 export function supersededTasks(db: Database, tasks: Readonly<SQLWrapper>) {
-  return failingAiTask(db, { reason: "stale", status: null }).where(
-    and(sql`${tasks}`, RUNNING, mayFail("stale")),
-  );
+  return failingAiTask(db, { reason: "stale", status: null }).where(and(sql`${tasks}`, OPEN));
 }
 
 export function expireAiTasks(db: Database, now: number) {
-  return failingAiTask(db, { reason: "timeout", status: null }).where(and(RUNNING, mayExpire(now)));
+  return failingAiTask(db, { reason: "timeout", status: null }).where(and(OPEN, mayExpire(now)));
 }
 
 export function deletedUndigestedTasks(db: Database, scope: Readonly<SQLWrapper>) {
   return db
     .delete(aiTasks)
     .where(and(sql`${scope}`, holdsNoRow(db, digests, eq(digests.taskId, aiTasks.id))));
+}
+
+type TextColumn = typeof aiTasks.inputs | typeof aiTasks.context;
+
+function sentEntries(column: TextColumn, itemId: number): SQL {
+  return sql`json_tree(${column}) as sent where sent.key = 'id' and sent.atom = ${itemId} and json_type(${column}, sent.path || '.summary') is not null`;
+}
+
+function holdsEntry(column: TextColumn, entries: SQL): SQL {
+  return sql`case when json_valid(${column}) then exists (select 1 from ${entries}) else 0 end`;
+}
+
+export function sentTextCleared(db: Database, itemId: number) {
+  const sent = sentEntries(aiTasks.inputs, itemId);
+  const kept = sentEntries(aiTasks.context, itemId);
+
+  return [
+    db
+      .update(aiTasks)
+      .set({
+        inputs: sql`(select json_replace(${aiTasks.inputs}, sent.path, json_object('id', sent.atom)) from ${sent})`,
+      })
+      .where(holdsEntry(aiTasks.inputs, sent)),
+    db
+      .update(aiTasks)
+      .set({
+        context: sql`(select json_remove(${aiTasks.context}, sent.path || '.title', sent.path || '.summary') from ${kept})`,
+      })
+      .where(holdsEntry(aiTasks.context, kept)),
+  ] as const;
 }

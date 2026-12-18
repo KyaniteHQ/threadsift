@@ -11,7 +11,7 @@ import type {
 import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
-import { failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
+import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
@@ -72,7 +72,15 @@ function startTask(
   text: string,
   input: Readonly<{ inputRevision: number; attempts: number }>,
   origin: Readonly<TaskOrigin>,
-  { itemId, holds }: Readonly<{ itemId: number | null; holds: Readonly<SQLWrapper> }>,
+  {
+    itemId,
+    holds,
+    purpose,
+  }: Readonly<{
+    itemId: number | null;
+    holds: Readonly<SQLWrapper>;
+    purpose: typeof WORK | typeof VERIFICATION;
+  }>,
 ) {
   return insertTask(
     ports.db,
@@ -87,6 +95,7 @@ function startTask(
       jobId: null,
       callbackHash: null,
       context: null,
+      ...purpose,
     },
     holds,
   );
@@ -165,6 +174,7 @@ export async function runAiTask<Result>(
   const task = await startTask(ports, definition.kind, text, input, origin, {
     itemId: owner?.job.itemId ?? null,
     holds: modelTaskHolds(owner),
+    purpose: owner === null ? VERIFICATION : WORK,
   });
 
   if (task === null) return notStarted(ports, owner);

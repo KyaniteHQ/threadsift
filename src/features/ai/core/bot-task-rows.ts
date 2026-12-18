@@ -2,13 +2,12 @@ import { and, desc, eq, lte, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { BOT_RELEASE_PREFIX, verifyContext } from "../../../core/contract/bot-install-contract.ts";
+import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import {
-  BOT_ERROR_REFUSAL,
   GROK_BOT_EXECUTOR,
   NOT_SENT,
-  REPORTED_ERROR,
+  REPORTED,
   RUNNING,
   UNSENT,
   openTask,
@@ -26,6 +25,8 @@ import type { JobRow } from "../../../core/kernel/schema.ts";
 type Held = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>;
 
 const ABANDONED_REFUSAL = "abandoned";
+
+const BOT_ERROR: AiRefusal = "bot-error";
 
 export async function latestTask(db: Database, jobId: number): Promise<AiTaskRow | null> {
   const [task] = await db
@@ -79,7 +80,10 @@ export function answeredWrites(
   { resultText, now }: Readonly<{ resultText: string; now: number }>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    db.update(aiTasks).set({ result: resultText, answeredAt: now }).where(openTask(task.id)),
+    db
+      .update(aiTasks)
+      .set({ state: task.jobId === null ? "done" : "running", result: resultText, answeredAt: now })
+      .where(openTask(task.id)),
     ...jobDue(db, task, now),
   ];
 }
@@ -92,7 +96,7 @@ export function reportedWrites(
   return [
     db
       .update(aiTasks)
-      .set({ state: "failed", result: null, refusal: BOT_ERROR_REFUSAL, answeredAt: now })
+      .set({ state: task.jobId === null ? "failed" : "reported", result: null, refusal: BOT_ERROR })
       .where(openTask(task.id)),
     ...jobDue(db, task, now),
   ];
@@ -106,8 +110,8 @@ export async function chargedReport(
   await guardedBatch(db, holding(job), [
     db
       .update(aiTasks)
-      .set({ answeredAt: null })
-      .where(and(eq(aiTasks.id, taskId), REPORTED_ERROR)),
+      .set({ state: "failed" })
+      .where(and(eq(aiTasks.id, taskId), REPORTED)),
   ]);
 }
 
@@ -144,11 +148,7 @@ function abandoned(db: Database, ...unless: ReadonlyArray<SQL>) {
 }
 
 export function abandonedTasks(db: Database, keeping: string) {
-  return abandoned(
-    db,
-    ne(aiTasks.kind, keeping),
-    sql`coalesce(${aiTasks.context}, '') not glob ${verifyContext(BOT_RELEASE_PREFIX + "*")}`,
-  );
+  return abandoned(db, ne(aiTasks.kind, keeping), ne(aiTasks.purpose, "release-wake"));
 }
 
 export function replacedBotWrites(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {

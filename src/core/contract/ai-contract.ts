@@ -41,6 +41,8 @@ export const AiRefusalSchema = z.enum([
   ...AiExecutionRefusalSchema.options,
   "key-needed",
   "secret-missing",
+  "bot-error",
+  "bot-busy",
 ]);
 
 export type AiRefusal = z.infer<typeof AiRefusalSchema>;
@@ -94,6 +96,8 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
     case "unreachable":
     case "timeout":
     case "provider-busy":
+    case "bot-error":
+    case "bot-busy":
       return true;
     case "no-json":
       return status === null || (status >= 200 && status < 300);

@@ -17,6 +17,7 @@ export const threadsiftBot = sqliteTable(
     refused: text("refused"),
     reportedAt: integer("reported_at"),
     tokenId: integer("token_id").references(() => agentTokens.id, { onDelete: "set null" }),
+    expectedRelease: integer("expected_release"),
   },
   (table) => [
     check("threadsift_bot_is_one_row", sql`${table.id} = 1`),

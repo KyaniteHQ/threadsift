@@ -99,6 +99,11 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     drops: ["grok_bot_settings.use_as_provider"],
     more: ["settings"],
   },
+  "0014_task_purpose_and_reported_state.sql": {
+    rewrites: ["ai_tasks.answered_at"],
+    fewer: ["scheduled_runs"],
+    more: ["threadsift_bot"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

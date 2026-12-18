@@ -54,7 +54,7 @@ A job that runs out of attempts while the Item still holds the caller-sent Diges
 
 ### The reason of a failed Digest
 
-A Grok Bot error report is stored as `provider-busy` (`BOT_ERROR_REFUSAL`) and names no cause. A Digest that ends on it is therefore stored as `gave-up`, not `provider-down`.
+A Grok Bot error report (`bot-error`) names no cause, because the Instance keeps none of the bot's error text. A Digest that ends on it is stored as `provider-down`: the bot took the task and returned no Digest, and `gave-up` would say only that the tries ran out.
 
 ### Digest state and retry
 

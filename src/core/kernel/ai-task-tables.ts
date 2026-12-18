@@ -1,6 +1,10 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import { items } from "./item-tables.ts";
+import { listed } from "./schema-checks.ts";
+
+const AI_TASK_PURPOSES = ["work", "verify", "release-wake"] as const;
 
 export const aiTasks = sqliteTable(
   "ai_tasks",
@@ -14,7 +18,7 @@ export const aiTasks = sqliteTable(
     model: text("model"),
     attempts: integer("attempts").notNull(),
     deadline: integer("deadline").notNull(),
-    state: text("state", { enum: ["running", "done", "failed"] }).notNull(),
+    state: text("state", { enum: ["running", "reported", "done", "failed"] }).notNull(),
     result: text("result"),
     refusal: text("refusal"),
     status: integer("status"),
@@ -25,10 +29,16 @@ export const aiTasks = sqliteTable(
     sentAt: integer("sent_at"),
     answeredAt: integer("answered_at"),
     answerRefusals: integer("answer_refusals").notNull().default(0),
+    purpose: text("purpose", { enum: AI_TASK_PURPOSES }).notNull().default("work"),
+    release: integer("release"),
   },
   (table) => [
     index("ai_tasks_item").on(table.itemId),
     index("ai_tasks_job").on(table.jobId),
     index("ai_tasks_executor_state").on(table.executor, table.state),
+    check(
+      "ai_tasks_purpose_check",
+      sql`${table.purpose} in (${listed(AI_TASK_PURPOSES)}) and (${table.purpose} = 'release-wake') = (${table.release} is not null)`,
+    ),
   ],
 );

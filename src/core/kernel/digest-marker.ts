@@ -3,7 +3,6 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { DIGEST_FAILURE_OF_REFUSAL } from "../contract/digest-failure.ts";
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import { BOT_ERROR_REFUSAL } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasDigest } from "./digest-stored.ts";
@@ -39,9 +38,9 @@ export function markDigest(
 }
 
 function failureOfLastTask(jobId: number): SQL<DigestFailure> {
-  const refusals = DIGEST_FAILURE_OF_REFUSAL.filter(
-    ([refusal]) => refusal !== BOT_ERROR_REFUSAL,
-  ).map(([refusal, failure]) => sql`when ${refusal} then ${failure}`);
+  const refusals = DIGEST_FAILURE_OF_REFUSAL.map(
+    ([refusal, failure]) => sql`when ${refusal} then ${failure}`,
+  );
 
   return sql<DigestFailure>`case (select ${aiTasks.refusal} from ${aiTasks} where ${aiTasks.jobId} = ${jobId} order by ${aiTasks.id} desc limit 1) ${sql.join(refusals, sql` `)} else 'gave-up' end`;
 }

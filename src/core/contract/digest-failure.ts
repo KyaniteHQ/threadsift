@@ -27,6 +27,8 @@ export function digestFailureOf(refusal: AiRefusal): DigestFailure {
     case "unreachable":
     case "timeout":
     case "provider-busy":
+    case "bot-error":
+    case "bot-busy":
       return "provider-down";
     case "declined":
       return "text-refused";

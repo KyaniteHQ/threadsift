@@ -17,6 +17,7 @@ import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   VERIFY_WAIT_MS,
   GROK_BOT_FIRST,
+  GROK_BOT_IN_FLIGHT,
   GrokBotUnreadySchema,
 } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
@@ -54,7 +55,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       AiSettingsViewSchema,
-      "Provider settings and `key`, the state of the saved API key: `no-sealing-key` when the Instance has none, `none`, `saved`, or `unreadable` when the sealing key does not open the saved one.",
+      "Provider settings and `key`, the state of the saved API key: `no-sealing-key` when the Instance has none, `none`, `saved`, or `unreadable` when the sealing key does not open the saved one. `keySaved` is true when a key is stored, whatever `key` says.",
     ),
   },
 });
@@ -92,7 +93,7 @@ const verifyRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       VerifyResultSchema,
-      `The verified Digest or a safe refusal category. With \`grok-bot\` as the Provider the request waits for the bot's answer for up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds, then answers \`timeout\` and closes the task.`,
+      `The verified Digest or a safe refusal category. With \`grok-bot\` as the Provider the request waits for the bot's answer for up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds, then answers \`timeout\` and closes the task. It answers \`bot-error\` when the bot took the task and reported an error, and \`bot-busy\` when the bot already holds ${String(GROK_BOT_IN_FLIGHT)} unanswered tasks, so none was sent.`,
     ),
     503: restoringResponse("no verification runs."),
   },

@@ -1,5 +1,9 @@
 import type { CliUnavailable } from "../../src/core/contract/ai-settings-contract.ts";
-import { GROK_BOT_FIRST, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot-contract.ts";
+import {
+  GROK_BOT_FIRST,
+  GROK_BOT_IN_FLIGHT,
+  VERIFY_WAIT_MS,
+} from "../../src/core/contract/grok-bot-contract.ts";
 import { PROVIDERS } from "../../src/core/contract/provider-families.ts";
 import type { Provider, CliProvider } from "../../src/core/contract/provider-families.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
@@ -43,7 +47,6 @@ export const AI_TEXT = {
   grokBotReplaces: "Saving Grok Bot removes the saved provider and any API key saved for it.",
   verifyingBot: "Waiting for Grok Bot…",
   botTimeout: `The Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
-  botBusy: "The Grok Bot is busy or returned an error. Try Verify later.",
   botWrongKey:
     "The Grok Bot rejected the saved key or address. Check them with Test in the Grok Bot section, then press Verify again.",
   botUnreachable:
@@ -195,6 +198,9 @@ export const AI_TEXT = {
   refused: "Enter an HTTP or HTTPS address with no username, password, query or fragment.",
   refusedPublic: "Enter a public HTTPS address with no username, password, query or fragment.",
   "not-configured": "Save a provider first.",
+  "bot-error":
+    "The Grok Bot took the task and reported an error instead of an answer. Check the bot in Grok, then press Verify again.",
+  "bot-busy": `The Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Try Verify later.`,
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",
 } as const;

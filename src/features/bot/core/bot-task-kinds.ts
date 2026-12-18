@@ -8,7 +8,7 @@ import { disagreementKind } from "../../wiki/core/disagreement-job.ts";
 import { proposalsKind, topicProposalsKind } from "../../wiki/core/proposal-job.ts";
 import { topicOverviewKind } from "../../wiki/core/topic-overview-kind.ts";
 import { xIntakeKind } from "../../x/core/x-intake.ts";
-import { isVerifyContext, verifyAnswering } from "./bot-verify-task.ts";
+import { verifyAnswering } from "./bot-verify-task.ts";
 
 const BOT_TASK_KINDS = {
   digest: digestKind,
@@ -27,15 +27,15 @@ function isBotTaskKind(kind: string): kind is keyof typeof BOT_TASK_KINDS {
 
 export function botKindOf({
   kind,
-  context,
-}: Readonly<Pick<AiTaskRow, "kind" | "context">>): BotAnswering | null {
-  if (isVerifyContext(context)) return verifyAnswering;
+  purpose,
+}: Readonly<Pick<AiTaskRow, "kind" | "purpose">>): BotAnswering | null {
+  if (purpose !== "work") return verifyAnswering;
 
   return isBotTaskKind(kind) ? BOT_TASK_KINDS[kind] : null;
 }
 
 export function describerOf(
-  task: Readonly<Pick<AiTaskRow, "kind" | "context">>,
+  task: Readonly<Pick<AiTaskRow, "kind" | "purpose">>,
 ): Pick<BotAnswering, "describe"> | null {
   return task.kind === X_INTAKE_TASK ? xIntakeKind : botKindOf(task);
 }

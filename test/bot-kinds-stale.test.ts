@@ -141,7 +141,7 @@ describe("a reported bot error is charged as an attempt even when the input move
 
         assert.deepEqual(
           [task.state, task.refusal, task.answered_at],
-          ["failed", "provider-busy", null],
+          ["failed", "bot-error", null],
         );
         assert.equal(jobRow(instance, job.id).attempts, 1);
         assert.equal(kindCase.wrote(instance, owner), false);

@@ -16,7 +16,11 @@ import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { startedTask } from "./bot-task-lifecycle.ts";
 import { insertedTask, jobRow, taskRow, taskRows } from "./bot-task-rows.ts";
-import { assertDueBeyondHalfHour, sentVerifyTask } from "./grok-bot-provider-fixtures.ts";
+import {
+  assertDueBeyondHalfHour,
+  sentReleaseWake,
+  sentVerifyTask,
+} from "./grok-bot-provider-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
 import { waitingIntake } from "./x-intake-fixtures.ts";
@@ -52,12 +56,13 @@ describe("a Related pick on Grok Bot follows the lifecycle through the productio
     assert.deepEqual(pickedFor(instance, library), [library.candidates[0]]);
   });
 
-  it("fails every open Provider task as abandoned and makes its job due at once, leaves the X link task alone, and runs the other Provider at the next claim", async () => {
+  it("fails every open Provider task as abandoned and makes its job due at once, leaves the X link task and the release wake alone, and runs the other Provider at the next claim", async () => {
     instance.database.exec("delete from related_items");
 
     const job = await openJob(instance, library.source, 0);
     const task = await startedTask(instance, job);
     const verifying = await sentVerifyTask(instance);
+    const wake = await sentReleaseWake(instance);
     const intake = await waitingIntake(instance);
 
     instance.database.exec("update ai_tasks set sent_at = ? where id = ?", Date.now(), task.id);
@@ -78,6 +83,7 @@ describe("a Related pick on Grok Bot follows the lifecycle through the productio
     }
 
     assert.equal(taskRow(instance, intake.id).state, "running");
+    assert.equal(taskRow(instance, wake.id).state, "running");
     assert.equal(jobRow(instance, intake.job.id).next_attempt_at, intakeDue);
     assert.equal(
       jobRow(instance, intake.job.id).next_attempt_at,
@@ -123,7 +129,7 @@ describe("a Related pick on Grok Bot follows the lifecycle through the productio
 
     const busy = await instance.send("POST", "/api/settings/ai/verify");
 
-    assert.match(busy.body, /provider-busy/u);
+    assert.match(busy.body, /bot-busy/u);
 
     await saveProvider(instance);
     await selectGrokBot(instance);
