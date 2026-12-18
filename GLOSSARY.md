@@ -45,7 +45,7 @@ Adding many Items at once: the owner's X bookmarks, or a pasted or uploaded list
 _Avoid_: Bulk paste, sync, backfill
 
 **Daily budget**:
-The number of new Items one agent token may add in a UTC day; a link the library already holds does not count.
+The number of new Items one agent token may add in a UTC day. It counts the Items that token added that day and the library still holds, so deleting an Item frees its place. A link the library already holds does not count.
 _Avoid_: Quota, rate limit, allowance
 
 **Extension**:
@@ -53,7 +53,7 @@ The browser extension that saves the page in the owner's own tab, including a Re
 _Avoid_: Clipper, add-on, plugin
 
 **Short-link alias**:
-A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address. An Item keyed by a short link or a share link has no resolved address yet, because its resolution failed; the Paste that resolves the link gives it the address it reached.
+A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address. An Item keyed by a short link or a share link was saved as pasted, because the resolution failed or the short-link host answered with a page of its own; a Paste that resolves the link later gives an Item without fetched content the address the link reached.
 _Avoid_: Redirect, mapping
 
 **Link-only Item**:
@@ -61,7 +61,7 @@ An Item stored with its link and, when the source gave them, its title, author a
 _Avoid_: Stub, placeholder, bookmark
 
 **Daily check**:
-The job that, once a UTC day, asks X about every X post an Item stores (its post, its stored replies, the posts it quotes and the follow-ups of its Author thread), removes the X content of an Item whose post X reports deleted, protected, suspended or deactivated, and reads an edited post again. **Check now** (a Settings button) asks X about the same posts with a plain lookup, which costs X credit, removes the X content of Items whose posts X no longer shows, and finds no edit. If it has to wait, it stays a run that has checked nothing, and a later scheduled run continues it. Only one application of the Daily check holds the stored lease at a time. A holder whose lease ended writes no withdrawal, no update of its run and no reservation of the Daily check limit, but a request it had already sent stays paid. Settings shows the last result of each apart from the other. Both spend the Daily check limit, apart from the limits of the X API reader.
+The job that, once a UTC day, asks X about every X post an Item stores (its post, its stored replies, the posts it quotes and the follow-ups of its Author thread) and about each post that the Item's Digest was made from and a later read left out, removes the X content of an Item whose post X reports deleted, protected, suspended or deactivated, and reads an edited post again. When X reports gone a post that a later read left out, it removes the Item's Digest and queues a new one made from the stored text, with no read of X. **Check now** (a Settings button) asks X about the same posts with a plain lookup, which costs X credit, removes the X content of Items whose posts X no longer shows, and finds no edit. If it has to wait, it stays a run that has checked nothing, and a later scheduled run continues it. Only one application of the Daily check holds the stored lease at a time. A holder whose lease ended writes no withdrawal, no update of its run and no reservation of the Daily check limit, but a request it had already sent stays paid. Settings shows the last result of each apart from the other. Both spend the Daily check limit, apart from the limits of the X API reader.
 _Avoid_: Sweep, compliance job, sync
 
 **Threadsift bot**:
@@ -185,7 +185,7 @@ _Avoid_: Done, Finished, Read state
 ### Keeping
 
 **Highlight**:
-A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, with Accept or with Remove in the Reader. When X reports an X post, a quoted post, an Author thread follow-up or a stored reply of an Item gone, the check removes the Highlights that sit in the X content it withdraws, and nothing else removes a Highlight the owner did not.
+A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, with Accept or with Remove in the Reader. When X reports an X post, a quoted post, an Author thread follow-up or a stored reply of an Item gone, the check removes the Highlights that sit in the X content it withdraws. When the gone post is the Item's post, a quoted post or a follow-up, the check also removes each Highlight on the post text that was already no longer found, because it can hold words of the gone post. Nothing else removes a Highlight the owner did not.
 _Avoid_: Clip, quote, annotation, bookmark
 
 **Note**:
