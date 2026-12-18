@@ -115,8 +115,6 @@ describe("an upload that is not whole or not allowed is refused before the check
       database,
       failure: "too-many-entries",
       holdsLibrary: false,
-      resumable: false,
-      cancelFailed: false,
     });
     assert.equal(target.database.rowCount("jobs", "kind = 'restore'"), 0);
     assert.deepEqual(await listedKeys(target.core.files, `restores/${String(large.id)}/`), []);
@@ -179,7 +177,10 @@ describe("a part that arrives after its Restore left the upload is not kept", ()
       "put",
       async (...args: Parameters<typeof stored>) => {
         await stored(...args);
-        target.database.exec("update restores set state = 'cancelled' where id = ?", id);
+        target.database.exec(
+          "update restores set state = 'cancelled', finished_at = 1 where id = ?",
+          id,
+        );
       },
     );
 

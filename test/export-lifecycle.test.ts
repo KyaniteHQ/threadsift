@@ -275,7 +275,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
   it("removes a ready Export at the first sweep past its 24 hours while a Restore that gave up holds the library", async () => {
     const ready = await readyExport(instance);
 
-    await whileHeld(instance, () => sweptAfter("finished_at", ready.id, DAY_MS + 1), "gave-up");
+    await whileHeld(instance, () => sweptAfter("finished_at", ready.id, DAY_MS + 1), "paused");
 
     assert.deepEqual(await status(), { state: "none" });
     assert.deepEqual(await exportKeys(instance, ready.id), []);

@@ -22,8 +22,8 @@ describe("a Restore that failed and still holds the library refuses a second upl
 
   after(() => instance.close());
 
-  it("answers 409 restore-open for a gave-up run and accepts an upload after a refusal", async () => {
-    holdLibrary(instance, "failed", "gave-up", "check");
+  it("answers 409 restore-open for a paused run and accepts an upload after a refusal", async () => {
+    holdLibrary(instance, "paused", null, "check");
 
     const refused = await instance.send("POST", "/api/restore", { bytes: 1, parts: 1 });
 
@@ -55,7 +55,7 @@ describe("a Restore that failed with other-release holds the library once it tal
   afterEach(() => instance.close());
 
   it("refuses a Paste and a second upload into a library that looks empty, and takes the Paste after Cancel", async () => {
-    holdLibrary(instance, "failed", "other-release", "tables", '{"log_start":1}');
+    holdLibrary(instance, "failed", "other-release", "tables", true);
 
     const held = await instance.read("GET", "/api/restore", RestoreStatusSchema);
 

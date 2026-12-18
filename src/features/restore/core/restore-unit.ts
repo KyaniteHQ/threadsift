@@ -1,4 +1,4 @@
-import { and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
@@ -16,6 +16,10 @@ import { restoreById } from "./restore-state.ts";
 const FENCE_MS = 2000;
 
 export type UnitFence = (step: string) => Promise<void>;
+
+export function working(run: Readonly<Pick<RestoreRow, "state">> | null): boolean {
+  return run?.state === "running" || run?.state === "cancelling";
+}
 
 function refused(reason: string, step: string): Error {
   return new Error(`${reason} before ${step}`);
@@ -43,11 +47,7 @@ export function unitFence(
 
     if (took < 0 || took >= FENCE_MS) throw refused("The read of the Restore came too late", step);
 
-    if (
-      current?.state !== "running" ||
-      current.phase !== run.phase ||
-      current.cursor !== run.cursor
-    ) {
+    if (!working(current) || current?.phase !== run.phase || current.cursor !== run.cursor) {
       throw refused("The Restore moved on", step);
     }
 
@@ -89,7 +89,7 @@ function stillAt(db: Database, run: Readonly<RestoreRow>) {
       .where(
         and(
           eq(restoreRuns.id, run.id),
-          eq(restoreRuns.state, "running"),
+          inArray(restoreRuns.state, ["running", "cancelling"]),
           eq(restoreRuns.phase, run.phase),
           eq(restoreRuns.cursor, run.cursor),
         ),
@@ -164,9 +164,7 @@ export function snapshotted(
       rebuild: async () => {
         const current = await restoreById(db, run.id);
 
-        return current?.state === "running" &&
-          current.phase === run.phase &&
-          current.cursor === run.cursor
+        return working(current) && current?.phase === run.phase && current.cursor === run.cursor
           ? redo(current)
           : { writes: [] };
       },

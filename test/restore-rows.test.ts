@@ -18,7 +18,7 @@ import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
 import { missingTextRestored, replacedRestored } from "./replaced-restore-fixtures.ts";
 import {
   archiveSetting,
-  failedAfterRetries,
+  settledAfterRetries,
   folderMirror,
   restoreLibrary,
   restoreProgress,
@@ -93,9 +93,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     await target.close();
     const id = await started(withCopiedLines(entries, "reddit_settings", '"id":1', '"id":2'));
-    const failed = await failedAfterRetries(target);
-
-    assert.equal(failed.state === "failed" && failed.failure, "gave-up");
+    await settledAfterRetries(target, "paused");
     assert.equal(restoreProgress(target, id).phase, "tables");
 
     await target.close();

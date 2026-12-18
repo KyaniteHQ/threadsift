@@ -2,7 +2,6 @@ import { groupedNumber } from "../../src/core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../src/core/contract/job-contract.ts";
 import type {
   RestoreErrorCode,
-  RestoreFailure,
   RestoreRefusal,
   RestoreStatus,
   RunningPhase,
@@ -163,29 +162,33 @@ export function refusalLabel(code: RestoreErrorCode): string {
   return REFUSAL_TEXT[code];
 }
 
-export function failureLabel(
-  failure: RestoreFailure,
-  {
-    resumable,
-    cancelFailed,
-    libraryEmpty,
-    holdsLibrary,
-  }: Readonly<{
-    resumable: boolean;
-    cancelFailed: boolean;
-    libraryEmpty: boolean;
-    holdsLibrary: boolean;
-  }>,
-): string {
-  if (failure !== "gave-up") {
-    return holdsLibrary ? heldRefusalLabel(failure) : REFUSAL_TEXT[failure];
-  }
-
-  if (cancelFailed) return CANCEL_STOPPED;
-
+function pausedLabel({
+  resumable,
+  libraryEmpty,
+}: Readonly<{ resumable: boolean; libraryEmpty: boolean }>): string {
   if (libraryEmpty) return resumable ? GAVE_UP_EMPTY : GAVE_UP_EMPTY_NO_ZIP;
 
   return resumable ? GAVE_UP : GAVE_UP_NO_ZIP;
+}
+
+export function failureLabel(view: Readonly<RestoreStatus>): string | null {
+  switch (view.state) {
+    case "paused":
+      return pausedLabel(view);
+    case "cancel-failed":
+      return CANCEL_STOPPED;
+    case "failed":
+      return view.holdsLibrary ? heldRefusalLabel(view.failure) : REFUSAL_TEXT[view.failure];
+    case "none":
+    case "uploading":
+    case "running":
+    case "cancelling":
+    case "done":
+    case "cancelled":
+      return null;
+    default:
+      return view satisfies never;
+  }
 }
 
 export function uploadingLabel(sent: number, parts: number): string {

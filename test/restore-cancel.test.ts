@@ -13,7 +13,7 @@ import {
   gaveUpInFiles,
   restoreStatus,
   restoredDone,
-  failedAfterRetries,
+  settledAfterRetries,
   settledRestore,
   startedRestore,
   talliedByEarlierTables,
@@ -83,6 +83,18 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal(await databaseNameOf(target), database);
   });
 
+  it("cancels a Restore whose cancel stopped before it wrote a row with 204", async () => {
+    const stopped = await startedRestore(target, NOT_A_ZIP);
+
+    await settledRestore(target, ["failed"]);
+    target.database.exec(
+      "update restores set state = 'cancel-failed', phase = 'undoing', failure = null where id = ?",
+      stopped,
+    );
+    assert.equal((await send("DELETE", stopped)).status, 204);
+    assert.equal((await restoreStatus(target)).state, "cancelled");
+  });
+
   it("leaves an Item saved after the check refused the Restore when the owner cancels it", async () => {
     const refused = await startedRestore(target, NOT_A_ZIP);
 
@@ -122,7 +134,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     target.database.exec("update database_identity set no_older_on = 1");
     await gaveUpInFiles(t, target, zip);
 
-    const held = await settledRestore(target, ["failed"]);
+    const held = await settledRestore(target, ["paused"]);
     const written = await databaseNameOf(target);
 
     assert.equal(held.libraryEmpty, false);
@@ -222,7 +234,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
 
     assert.equal((await send("DELETE", id)).status, 202);
 
-    const cancelled = await settledRestore(target, ["cancelled", "failed"]);
+    const cancelled = await settledRestore(target, ["cancelled", "cancel-failed"]);
 
     assert.equal(cancelled.state, "cancelled", JSON.stringify(cancelled));
     assert.equal(cancelled.libraryEmpty, true);
@@ -262,18 +274,13 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal((await target.send("POST", "/api/restore", { bytes: 1, parts: 1 })).status, 201);
   });
 
-  it("shows cancelFailed when an undo gives up, refuses to resume it, and finishes at the next Cancel", async (t) => {
+  it("shows cancel-failed when an undo gives up, refuses to resume it, and finishes at the next Cancel", async (t) => {
     const id = await gaveUpInFiles(t, target, zip);
     const cancel = await send("DELETE", id);
 
     assert.equal(cancel.status, 202);
 
-    const failed = await failedAfterRetries(target);
-
-    assert.deepEqual(
-      [failed.failure, failed.cancelFailed, failed.resumable],
-      ["gave-up", true, false],
-    );
+    assert.equal((await settledAfterRetries(target, "cancel-failed")).state, "cancel-failed");
 
     const resume = await send("POST", id, "/resume");
 
@@ -282,7 +289,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
 
     unblockItemFiles(target);
     assert.equal((await send("DELETE", id)).status, 202);
-    assert.equal((await settledRestore(target, ["cancelled", "failed"])).state, "cancelled");
+    assert.equal((await settledRestore(target, ["cancelled", "cancel-failed"])).state, "cancelled");
     assert.equal(target.database.rowCount("items"), 0);
   });
 });

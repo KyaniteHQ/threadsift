@@ -114,7 +114,7 @@ function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
       .where(inserts),
     db
       .update(restoreRuns)
-      .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]) })
+      .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]), wrote: true })
       .where(eq(restoreRuns.id, run.id)),
   ];
 }

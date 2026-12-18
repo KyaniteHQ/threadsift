@@ -7,7 +7,7 @@ import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { RowSchema, taskOf, withKeptItems, withReplaced } from "./replaced-zip-fixtures.ts";
 import {
-  failedAfterRetries,
+  settledAfterRetries,
   restoreProgress,
   restoreStatus,
   restoredDone,
@@ -115,9 +115,7 @@ async function gaveUpHeld(instance: Instance, run: () => Promise<number>, held: 
 
   try {
     const id = await run();
-    const failed = await failedAfterRetries(instance);
-
-    assert.equal(failed.state === "failed" && failed.failure, "gave-up");
+    await settledAfterRetries(instance, "paused");
 
     return id;
   } finally {

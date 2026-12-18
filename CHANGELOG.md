@@ -40,6 +40,7 @@
 - Try again, and a token with the `digest` scope, runs a Digest only when the Item has none, its Digest failed or its stored Digest does not read. Otherwise the route answers with the Item as it is.
 - A refresh that fetches the same text, comments and linked address as the Item holds keeps a Digest that reads and has not failed, and runs no Provider for it. An Item whose Digest failed or does not read still queues a Digest. The Reader still shows the refreshed comment scores and dates.
 - Sign in with an owner key. Setup, reset and **Change owner key** show a pending key for you to save and activate. If the reveal fails to load, you can request another key with the same code or current key. Activating a change or reset ends your other sessions.
+- `GET /api/restore` names a Restore that stopped after a unit failed 3 times `paused`, and a cancel that stopped the same way `cancel-failed`. `failed` now means a refusal of the zip and carries `failure` and `holdsLibrary`. The failure `gave-up` and the `failed` fields `cancelFailed` and `resumable` are gone, and `paused` carries `resumable`. Update a script that polls the status. The update gives a Restore that is open when it runs its new state.
 
 ### Fixed
 
