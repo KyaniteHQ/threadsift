@@ -45,7 +45,7 @@ Adding many Items at once: the owner's X bookmarks, or a pasted or uploaded list
 _Avoid_: Bulk paste, sync, backfill
 
 **Daily budget**:
-The number of new Items one agent token may add in a UTC day; a link the library already holds does not count.
+The number of new Items one agent token may add in a UTC day. It counts the Items that token added that day and the library still holds, so deleting an Item frees its place. A link the library already holds does not count.
 _Avoid_: Quota, rate limit, allowance
 
 **Extension**:
@@ -53,7 +53,7 @@ The browser extension that saves the page in the owner's own tab, including a Re
 _Avoid_: Clipper, add-on, plugin
 
 **Short-link alias**:
-A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address. An Item keyed by a short link or a share link has no resolved address yet, because its resolution failed; the Paste that resolves the link gives it the address it reached.
+A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address. An Item keyed by a short link or a share link was saved as pasted, because the resolution failed or the short-link host answered with a page of its own; a Paste that resolves the link later gives an Item without fetched content the address the link reached.
 _Avoid_: Redirect, mapping
 
 **Link-only Item**:
