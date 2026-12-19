@@ -61,6 +61,7 @@ const EXCLUDED_TABLES = {
   x_checks: "work-in-flight",
   x_api_spend: "spend-counter",
   x_api_item_spend: "spend-counter",
+  item_revisions: "derived",
   search_parts: "derived",
   search_index: "derived",
   search_index_config: "derived",

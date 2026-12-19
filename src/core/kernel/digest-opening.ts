@@ -9,7 +9,7 @@ import { digestGeneration, digestStillOwed } from "./digest-stored.ts";
 import { hasOpenJob, openingItemJob } from "./job-rows.ts";
 import { wokenBotWaits, wokenCallerDigests } from "./job-waiting.ts";
 import { providerSet } from "./provider-saved.ts";
-import { items } from "./schema.ts";
+import { digests, items } from "./schema.ts";
 import type { JobRow } from "./schema.ts";
 import { holdsSupplied, suppliedDropped, suppliedIdOf } from "./supplied-digest.ts";
 
@@ -41,6 +41,19 @@ export function owedDigest(
 
 export function digestCurrent(): SQL {
   return and(not(digestStillOwed()), not(holdsSupplied())) ?? sql`0`;
+}
+
+export function digestCarried(
+  db: Database,
+  item: Readonly<{ id: Readonly<SQLWrapper>; generation: Readonly<SQLWrapper> }>,
+  from: number,
+) {
+  const reusable = sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and not ${digestStillOwed()} and not exists ${hasOpenJob("digest")})`;
+
+  return db
+    .update(digests)
+    .set({ generation: sql<number>`(${item.generation})` })
+    .where(and(eq(digests.itemId, item.id), eq(digests.generation, from), reusable));
 }
 
 export function digestAfterFetch(

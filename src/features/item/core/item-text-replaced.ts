@@ -18,14 +18,9 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 
-export function itemTextReplaced(db: Database, where: SQL, sameTextAt: number | null) {
-  const unchanged = sameTextAt === null ? sql`0` : sql`${items.generation} = ${sameTextAt + 1}`;
-
+export function itemTextReplaced(db: Database, where: SQL) {
   return [
-    db
-      .update(items)
-      .set({ readingProgress: null, readToEnd: false })
-      .where(and(where, not(unchanged))),
+    db.update(items).set({ readingProgress: null, readToEnd: false }).where(where),
     ...STALE.itemChanged(db, where),
   ] as const;
 }

@@ -10,7 +10,7 @@ import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
 import { useSideColumn } from "./side-column.ts";
 import type { SideColumn } from "./side-column.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
-import { refreshKey, useItemDetail } from "./use-item-detail.ts";
+import { useItemDetail } from "./use-item-detail.ts";
 import type { DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 import type { PanelState } from "./use-panel.ts";
@@ -107,7 +107,7 @@ export function Reader({
   panel: PanelState;
   tryAgain: RetryOpened;
 }>) {
-  const { state, actions } = useItemDetail(item.id, refreshKey(item), controls);
+  const { state, actions } = useItemDetail(item, controls);
   const column = useSideColumn(look.reader, item, state);
 
   return (

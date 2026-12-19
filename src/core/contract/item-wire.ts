@@ -50,6 +50,13 @@ export const ItemBaseSchema = z.object({
   author: z.string().nullable(),
   community: z.string().nullable(),
   fetchedAt: z.number().int().nullable(),
+  revision: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. Reading progress does not raise it.",
+    ),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
   readingProgress: ReadingProgressSchema.nullable(),

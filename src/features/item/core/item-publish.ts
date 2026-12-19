@@ -4,17 +4,23 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { pageDiscarded } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobFiles, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import type {
+  AnchoredOutcome,
+  JobFiles,
+  SettledOutcome,
+} from "../../../core/kernel/job-outcome.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/kernel/supplied-digest.ts";
 import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
 import { ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
-import { settledSequence } from "./publish-sequence.ts";
+import { settledSequence, storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { settle } from "./settle.ts";
+import { compared } from "./text-compared.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;
@@ -23,8 +29,6 @@ export interface FetchedContent {
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
   readonly supplied: SuppliedDigest | null;
-  readonly unchangedAt: number | null;
-  readonly sameTextAt: number | null;
 }
 
 function archivedOf(concluded: Readonly<Concluded>) {
@@ -51,19 +55,12 @@ function fetchedRows(
 }
 
 export function publishFetched(
-  db: Database,
+  ports: Readonly<Pick<Ports, "db" | "files">>,
   job: Readonly<{ itemId: number }>,
-  {
-    concluded,
-    title,
-    columns,
-    images,
-    files,
-    supplied,
-    unchangedAt,
-    sameTextAt,
-  }: Readonly<FetchedContent>,
+  content: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
+  const { db } = ports;
+  const { concluded, title, columns, images, files, supplied } = content;
   const { postText, ...settled } = settle(concluded, title, Date.now());
   const archived = archivedOf(concluded);
   const storesText = (postText !== undefined && postText !== null) || archived !== null;
@@ -72,14 +69,9 @@ export function publishFetched(
     where: eq(items.id, job.itemId),
     owner: ownerOfItem(job.itemId),
   };
-
-  return settledSequence(db, at, {
+  const sequence = {
     fields: { ...settled, ...columns },
-    postText,
     supplied: storesText ? suppliedChangeOf(supplied) : DROP_SUPPLIED,
-    unchangedAt,
-    sameTextAt,
-    nodes: archived?.thread.nodes,
     closing: [pageDiscarded(db, sql`${job.itemId}`)],
     beforeParts: [],
     afterParts: [
@@ -87,5 +79,27 @@ export function publishFetched(
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
     ],
     files,
-  });
+  };
+
+  if (postText === undefined) return settledSequence(db, at, sequence);
+
+  const stored = async (): Promise<AnchoredOutcome> =>
+    storedSequence(
+      db,
+      at,
+      {
+        ...sequence,
+        postText,
+        nodes: archived?.thread.nodes,
+        compared: await compared(ports, job.itemId, {
+          postText,
+          thread: archived?.thread ?? null,
+          description: fetchedRepository(concluded)?.description ?? null,
+        }),
+        digestsAgain: false,
+      },
+      stored,
+    );
+
+  return stored();
 }

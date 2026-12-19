@@ -10,30 +10,25 @@ import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { ownerOf, threadWrites } from "../../thread/core/thread-store.ts";
 import { anchorSnapshot } from "./highlight-publish.ts";
-import { anchoredSequence } from "./publish-sequence.ts";
+import { storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
-import { compared } from "./text-compared.ts";
+import { NOT_STORED, compared } from "./text-compared.ts";
+import type { Compared } from "./text-compared.ts";
 
-async function storedSameAs(
+async function storedCompared(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   normalizedUrl: string,
   thread: Readonly<StoredThread>,
-): Promise<number | null> {
+): Promise<Compared> {
   const [stored] = await ports.db
     .select({ id: items.id })
     .from(items)
     .where(eq(items.normalizedUrl, normalizedUrl));
 
-  if (stored === undefined) return null;
-
-  const { sameTextAt } = await compared(ports, stored.id, {
-    postText: thread.postText,
-    thread,
-    description: null,
-  });
-
-  return sameTextAt;
+  return stored === undefined
+    ? NOT_STORED
+    : compared(ports, stored.id, { postText: thread.postText, thread, description: null });
 }
 
 export async function publishSupplied(
@@ -50,20 +45,20 @@ export async function publishSupplied(
     owner,
   };
 
-  const [sameTextAt, snapshot] = await settledInOrder([
-    storedSameAs(ports, place.normalizedUrl, thread),
+  const [read, snapshot] = await settledInOrder([
+    storedCompared(ports, place.normalizedUrl, thread),
     anchorSnapshot(db, at.where),
   ]);
 
-  return anchoredSequence(
+  return storedSequence(
     db,
     at,
     {
       fields: { ...settle(fetchedThread(thread), null, Date.now()), postTextKey: null },
       postText: thread.postText,
       supplied,
-      unchangedAt: null,
-      sameTextAt,
+      compared: read,
+      digestsAgain: true,
       nodes: thread.nodes,
       closing: [
         staleDigestCleared(db, at.where, null),
@@ -74,6 +69,7 @@ export async function publishSupplied(
       afterParts: [],
       files: NO_FILES,
     },
+    () => publishSupplied(ports, place, thread, supplied),
     snapshot,
   );
 }

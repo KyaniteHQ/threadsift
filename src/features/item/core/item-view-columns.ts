@@ -19,7 +19,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { HAS_POST_TEXT, POST_TEXT_HEAD } from "../../thread/core/post-text.ts";
-import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-store.ts";
+import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-view-columns.ts";
 import { COVER_SOURCE_WINDOW, coverExcerpt, firstHighlightLine } from "./cover-excerpt.ts";
 
 export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;

@@ -54,14 +54,14 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
 
   if (row === undefined) return row;
 
-  const { revision, postTextKey, topicId: _topicId, ...columns } = row;
+  const { postRevision, postTextKey, topicId: _topicId, ...columns } = row;
   const postText = await postTextOf(files, id, { postText: columns.postText, postTextKey });
   const digest = { outcome: columns.digestOutcome, stored: stored !== undefined };
 
   return {
     row,
     extra,
-    keptNodes: () => keptNodesOf(threadRows, threadReport, revision, digest),
+    keptNodes: () => keptNodesOf(threadRows, threadReport, postRevision, digest),
     textLost: postText === null && postTextKey !== null,
     item: {
       ...columns,
@@ -69,10 +69,10 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
       digest: readerDigest(stored, tagRows),
       repository: repository ?? null,
       images: sizedImagesOf(sizes),
-      comments: commentsOf(threadRows, threadReport, revision, digest),
+      comments: commentsOf(threadRows, threadReport, postRevision, digest),
       link: threadReport[0]?.link ?? null,
       highlights: highlightsViewOf(held, {
-        post: revision,
+        post: postRevision,
         comments: threadReport[0]?.generation ?? null,
       }),
       note: noteViewOf(note),
