@@ -214,6 +214,7 @@ export function joinedPost(
   judged: Judged,
 ): JoinedPost {
   const thread: XThreadValue = {
+    ...shown,
     post: {
       ...withoutUnshownPhotos(shown.post, judged),
       quoted: shown.post.quoted.map((quote) => withoutUnshownPhotos(quote, judged)),

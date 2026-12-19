@@ -46,6 +46,7 @@ export function itemRow(instance: Instance, id: number) {
 }
 
 const ThreadRepliesSchema = z.object({
+  leftOut: z.number().optional(),
   post: z.object({ replies: z.number().nullable() }),
   replies: z.array(z.object({ id: z.string() })),
 });

@@ -78,6 +78,7 @@ const StoredReply = z.strictObject({
 });
 
 export const StoredXThreadSchema = z.strictObject({
+  leftOut: WholeCount.optional(),
   post: z.strictObject({
     id: StatusIdSchema,
     author: XHandle,
@@ -103,6 +104,7 @@ const WireReply = StoredReply.extend({
 });
 
 export const XBotThreadSchema = StoredXThreadSchema.extend({
+  leftOut: z.never().optional(),
   post: StoredXThreadSchema.shape.post.extend({
     ...NO_IDENTITY,
     postedAt: WirePostedAt,
@@ -129,6 +131,7 @@ export type XPost = Readonly<Omit<z.output<typeof StoredXThreadSchema>["post"], 
 };
 
 export interface XThreadValue {
+  readonly leftOut?: number | undefined;
   readonly post: XPost;
   readonly replies: ReadonlyArray<XReply>;
 }

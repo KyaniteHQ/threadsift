@@ -156,15 +156,12 @@ function rankedThread(
   const parts = authorPartsOf(thread).map(({ id }) => id);
   const partIds = new Set(parts);
   const kept = keptIds(thread, parts, held, keptComments);
-  const dropped = kept.size < thread.replies.length;
+  const leftOut = thread.replies.length - kept.size;
   const post = withoutPlaceholder(thread.post);
 
   return {
-    post: {
-      ...post,
-      quoted: post.quoted.map((quoted) => withoutPlaceholder(quoted)),
-      replies: dropped ? Math.max(post.replies ?? 0, thread.replies.length) : post.replies,
-    },
+    ...(leftOut > 0 ? { leftOut } : null),
+    post: { ...post, quoted: post.quoted.map((quoted) => withoutPlaceholder(quoted)) },
     replies: thread.replies
       .filter(({ id }) => kept.has(id))
       .map((reply) =>

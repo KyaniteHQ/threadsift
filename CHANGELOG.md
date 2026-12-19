@@ -74,6 +74,7 @@
 - Deleting an Item no longer cancels the weekly Tag, Topic and disagreement checks that are open. Before, the checks belonged to the newest Item with a Digest, and deleting that Item lost that week's checks.
 - An Export holds every change made to the library while it runs. A Highlight, a Note, a refreshed Item, a merged Tag or Topic and its Pin that are saved after the Export has read their table are in the zip, under `changes/`, and a Restore brings them back. The zip keeps the earlier record, note and files of a changed Item beside the newer ones, and a Restore reads the newest.
 - An unsaved Note draft, the check that a resumed Restore upload uses the same file, and a tab's reading places no longer carry over to another database at the same address, where Item and Restore ids start at 1 again. Each database has its own random name, and a Restore gives the database a new one when it finishes. A Restore therefore also drops the unsaved Note drafts that browser kept for the library before it.
+- The Kept strip of an X Item shows the reply count X reports. Before, a post that X reports with 10 replies, 3 of them follow-ups by its author that the Instance moved into the post text, showed 7, and `comments.reported` of the Item answer was 7. A read that cut replies also raised the count to the number it had read. The Instance now stores X's count as X gave it, and the Context stub that ends the replies appears under the same conditions as before. No update step is needed: an Item keeps its old count until its next refresh.
 
 ### Security
 

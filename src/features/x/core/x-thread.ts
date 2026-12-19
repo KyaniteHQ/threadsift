@@ -134,15 +134,25 @@ function entryOf({ reply, parentId, depth }: Readonly<Placed>): NodeEntry {
 
 function entriesOf(
   walked: ReadonlyArray<Placed>,
-  reported: number | null,
+  {
+    reported,
+    authorParts,
+    leftOut,
+  }: Readonly<{
+    reported: number | null;
+    authorParts: number;
+    leftOut: number;
+  }>,
 ): ReadonlyArray<NodeEntry> {
   const entries = walked.map((step) => entryOf(step));
-  const missing = reported === null ? entries.length > 0 : reported > entries.length;
+  const missing =
+    leftOut > 0 ||
+    (reported === null ? entries.length > 0 : reported > entries.length + authorParts);
 
   return missing ? [...entries, { kind: "more", parentId: null, depth: 0 }] : entries;
 }
 
-function parseThread(value: XThreadValue, statusId: string): ParsedThread {
+function parseThread(value: XThreadValue, statusId: string, authorParts: number): ParsedThread {
   const { post, replies } = value;
 
   if (post.id !== statusId) refuse(`the post id ${post.id} is not the status id in the link`);
@@ -152,7 +162,14 @@ function parseThread(value: XThreadValue, statusId: string): ParsedThread {
   checkedReplies(post.id, replies);
   checkedQuoted(post, replies);
 
-  const nodes = threadNodesOf(entriesOf(walk(post.id, replies), post.replies), replyNamed);
+  const nodes = threadNodesOf(
+    entriesOf(walk(post.id, replies), {
+      reported: post.replies,
+      authorParts,
+      leftOut: value.leftOut ?? 0,
+    }),
+    replyNamed,
+  );
 
   return {
     title: postTitle(post.text, post.author),
@@ -179,16 +196,16 @@ export function storedXThread(
 }
 
 export function parseXThreadValue(thread: XThreadValue, statusId: string): ThreadParse {
-  return parsing(() => parseThread(thread, statusId));
+  return parsing(() => parseThread(thread, statusId, 0));
 }
 
 export function parseJoinedXThread(
-  { thread, followUps, followUpIds, quotes }: Readonly<JoinedPost>,
+  { thread, followUps, followUpIds, authorParts, quotes }: Readonly<JoinedPost>,
   statusId: string,
   { xApiRead }: Readonly<{ xApiRead: boolean }>,
 ): StoredParse {
   return parsing(() => {
-    const parsed = parseThread(thread, statusId);
+    const parsed = parseThread(thread, statusId, authorParts);
     const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
     const ordered = parsed.nodes.flatMap((node) => {
       const reply = byId.get(node.id);
