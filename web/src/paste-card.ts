@@ -1,6 +1,7 @@
-import type { FetchResult } from "../../src/core/contract/fetch-results.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
+import { isRetryable, readOutcomeOf } from "../../src/core/contract/read-outcome.ts";
+import type { ReadCause } from "../../src/core/contract/read-outcome.ts";
 import { isXStoppedReadNote } from "../../src/core/contract/x-read-note.ts";
 import type { SaveTarget } from "./api.ts";
 import {
@@ -11,7 +12,7 @@ import {
   noticeDetail,
   processingTitle,
 } from "./text.ts";
-import type { NoteKey, NoticeKey } from "./text.ts";
+import type { NoticeKey } from "./text.ts";
 import { waitText } from "./wait-text.ts";
 import { X_API_KEPT_NOTICES } from "./x-api-text.ts";
 import { X_COPY_RESULT } from "./x-text.ts";
@@ -40,13 +41,15 @@ export interface Face {
   readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "none";
 }
 
-function noteOfResult(result: FetchResult): NoteKey | null {
-  switch (result) {
-    case "ok":
+function noteOfCause(cause: ReadCause): NoticeKey | null {
+  switch (cause) {
+    case "gave-up":
+    case "rate-limited":
     case "not-requested":
+      return null;
     case "timeout":
     case "network":
-      return null;
+      return "title-kept";
     case "refused":
     case "unsupported":
     case "redirect-limit":
@@ -56,9 +59,9 @@ function noteOfResult(result: FetchResult): NoteKey | null {
     case "no-title":
     case "unreadable":
     case "github-token":
-      return result;
+      return cause;
     default: {
-      const exhaustive: never = result;
+      const exhaustive: never = cause;
 
       return exhaustive;
     }
@@ -66,9 +69,13 @@ function noteOfResult(result: FetchResult): NoteKey | null {
 }
 
 export function offersFetchRetry(item: Readonly<Item>) {
+  if (item.status !== "ready") return false;
+
+  const read = readOutcomeOf(item);
+
   return (
-    item.status === "ready" &&
-    (isXStoppedReadNote(item.xNote) || (item.retry === "paste" && item.digestOutcome === "none"))
+    (read.kind === "partial" && isXStoppedReadNote(read.note)) ||
+    (item.retry === "paste" && item.digestOutcome === "none")
   );
 }
 
@@ -85,21 +92,17 @@ function noteOf(item: Readonly<Item>): NoticeKey | null {
     return item.xNote;
   }
 
-  if (item.fetch === null || item.fetch === "ok") {
-    return null;
+  const read = readOutcomeOf(item);
+
+  if (read.kind !== "failed") return null;
+
+  if (read.cause === "github-token") return "github-token";
+
+  if (item.source === "x" && read.cause === "unreadable") {
+    return read.kept ? "x-kept" : "x-unreadable";
   }
 
-  if (item.fetch === "github-token") {
-    return "github-token";
-  }
-
-  if (item.source === "x" && item.fetch === "unreadable") {
-    return item.linkOnly ? "x-unreadable" : "x-kept";
-  }
-
-  if (item.title !== null) return "title-kept";
-
-  return noteOfResult(item.fetch);
+  return item.title === null ? noteOfCause(read.cause) : "title-kept";
 }
 
 type SavedOutcome = "added" | "digested" | "refreshed" | "unchanged";
@@ -166,6 +169,15 @@ export function itemNotice(item: Readonly<Item>): string | null {
   return notes(fetchNote(item), digestNotice(item));
 }
 
+function retriesFromCard(item: Readonly<Item>): boolean {
+  const read = readOutcomeOf(item);
+
+  return (
+    item.retry === "paste" &&
+    (item.xNote === "bot-timed-out" || (read.kind === "failed" && isRetryable(read.cause)))
+  );
+}
+
 function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
   const note = itemNotice(item);
   const outcome = savedOutcomeOf(item, saved);
@@ -181,7 +193,7 @@ function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
     itemTitle: title,
     alert: false,
     closes: true,
-    actions: item.xNote === "bot-timed-out" && item.retry === "paste" ? "open-retry" : "open",
+    actions: retriesFromCard(item) ? "open-retry" : "open",
   };
 }
 

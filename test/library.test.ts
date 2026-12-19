@@ -149,6 +149,32 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal((await listed("?source=article")).filter((id) => id === first.id).length, 1);
   });
 
+  it("answers a read that cannot reach the site by what the Item holds: ready with Try again, or failed", async () => {
+    const reached = "https://refresh-unreachable.invalid/guide";
+    const titled = "https://titled-unreachable.invalid/guide";
+    const { item: first } = await paste(reached, { page: PAGE });
+    const { item: linked } = await paste(titled, {});
+
+    await Promise.all([instance.settledItem(first.id), instance.settledItem(linked.id)]);
+    instance.database.exec(
+      "update items set title = 'Saved title', reason = null where id = ?",
+      linked.id,
+    );
+
+    const refreshed = await instance.settledItem((await paste(reached, {})).item.id);
+    const failed = await instance.settledItem((await paste(titled, {})).item.id);
+
+    assert.deepEqual(
+      [refreshed.id, refreshed.status, refreshed.fetch, refreshed.retry],
+      [first.id, "ready", "network", "paste"],
+    );
+    assert.equal((await instance.detail(first.id)).postText?.includes(SECRET_WORD), true);
+    assert.deepEqual(
+      [failed.status, failed.reason, failed.retry, failed.title],
+      ["failed", "network", "paste", "Saved title"],
+    );
+  });
+
   it("refuses a link to a host on the Instance's own network and accepts one on a public address", async () => {
     const refusedHosts = [
       "localhost",

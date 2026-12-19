@@ -2,12 +2,13 @@ import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
-import type { FetchResult } from "../../../core/contract/fetch-results.ts";
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import { isRetryable } from "../../../core/contract/read-outcome.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { capturedPageOf, pageCaptured } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
@@ -19,7 +20,8 @@ import {
 import type { Concluded, Content } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 
-export type Settled = Pick<ItemRow, "fetch" | "xNote" | "reason"> &
+export type Settled = Pick<ItemRow, "fetch" | "xNote"> &
+  Readonly<{ reason: ItemRow["reason"] | SQL<ItemRow["reason"]> }> &
   Partial<
     Pick<
       ItemRow,
@@ -81,11 +83,11 @@ export function postTextOf(fetched: Readonly<Concluded>): string | null | undefi
   return content === null ? undefined : textFields(content).postText;
 }
 
-export function isRetryable(result: FetchResult): result is "timeout" | "network" {
-  return result === "timeout" || result === "network";
-}
-
-export function settle(fetched: Readonly<Concluded>, current: string | null, now: number): Settled {
+export function settle(
+  fetched: Readonly<Concluded>,
+  now: number,
+  row: "new" | "stored" = "stored",
+): Settled {
   const xNote = fetched.note ?? null;
 
   if (fetched.status === "ok") {
@@ -111,11 +113,16 @@ export function settle(fetched: Readonly<Concluded>, current: string | null, now
 
   const result = fetched.status;
 
-  if (isRetryable(result) && current === null) {
-    return { reason: result, fetch: result, xNote };
-  }
+  if (!isRetryable(result)) return { reason: null, fetch: result, xNote };
 
-  return { reason: null, fetch: result, xNote };
+  return {
+    reason:
+      row === "new"
+        ? result
+        : sql<typeof result | null>`case when ${HOLDS_CONTENT} then null else ${result} end`,
+    fetch: result,
+    xNote,
+  };
 }
 
 export function fetchedThread(

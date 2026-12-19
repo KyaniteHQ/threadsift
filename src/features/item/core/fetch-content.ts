@@ -8,14 +8,12 @@ import { placePostText } from "../../thread/core/post-text-files.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { publishFetched } from "./item-publish.ts";
 import type { FetchedContent } from "./item-publish.ts";
-import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
-import { currentItem } from "./text-compared.ts";
+import { fetchedThread, postTextOf } from "./settle.ts";
 
 async function settledContent(
   ports: JobPorts,
   job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Concluded>,
-  title: string | null,
   deadline: AbortSignal,
   supplied: Readonly<SuppliedDigest> | null,
 ): Promise<FetchedContent> {
@@ -29,7 +27,6 @@ async function settledContent(
 
   return {
     concluded: stored.fetched,
-    title,
     columns: placed.columns,
     images: stored.rows,
     files: {
@@ -47,15 +44,7 @@ export async function settledFetch(
   deadline: AbortSignal,
   supplied: Readonly<SuppliedDigest> | null,
 ) {
-  const title = isRetryable(fetched.status)
-    ? ((await currentItem(ports.db, job.itemId))?.title ?? null)
-    : null;
-
-  return publishFetched(
-    ports,
-    job,
-    await settledContent(ports, job, fetched, title, deadline, supplied),
-  );
+  return publishFetched(ports, job, await settledContent(ports, job, fetched, deadline, supplied));
 }
 
 export function settledThread(

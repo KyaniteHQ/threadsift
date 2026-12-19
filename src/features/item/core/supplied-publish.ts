@@ -54,7 +54,7 @@ export async function publishSupplied(
     db,
     at,
     {
-      fields: { ...settle(fetchedThread(thread), null, Date.now()), postTextKey: null },
+      fields: { ...settle(fetchedThread(thread), Date.now()), postTextKey: null },
       postText: thread.postText,
       supplied,
       compared: read,

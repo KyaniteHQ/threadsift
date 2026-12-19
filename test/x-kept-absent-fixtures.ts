@@ -14,7 +14,6 @@ export const KEPT_ABSENT_SEEN = {
 
 const ABSENT_READ = {
   concluded: X_POST_ABSENT,
-  title: null,
   columns: null,
   images: [],
   files: { written: [], superseded: [] },

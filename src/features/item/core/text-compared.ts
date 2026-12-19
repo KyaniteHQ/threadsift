@@ -19,7 +19,7 @@ export type Compared = Readonly<{ at: null } | { at: number; same: boolean; dige
 
 export const NOT_STORED: Compared = { at: null };
 
-export async function currentItem(db: Database, itemId: number) {
+async function currentItem(db: Database, itemId: number) {
   const [item] = await db
     .select({
       title: items.title,

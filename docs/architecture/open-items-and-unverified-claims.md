@@ -183,7 +183,7 @@ Not verified:
 - That Cloudflare enforces `limits.cpu_ms` at 300,000. A passing run does not show it. Memory safety was not measured.
 - The 2-minute fetch deadline for the built-in redirect chain. No public chain stays under 8 s per hop and runs past 2 minutes, so only the 8 s hop deadline ran.
 - A duplicate message for a `done` job on the Worker, and the second retry delay of 2 minutes by waiting (only the stored next attempt time proves it).
-- That a titled Item whose refresh times out keeps its title in `settle`. No real request makes a titled Item time out.
+- That an Item that holds content stays ready, with Try again, when its refresh times out. No real request makes a refresh time out; the Paste test covers the `network` result with an unreachable `.invalid` host.
 - Two saves of one link at the same moment. Neither local runtime interleaves two requests between the lookup and the insert, so 20 simultaneous saves pass even without the conflict clause that deployed D1 needs.
 - The tie-break of `GET /api/items` on `id` when two Items share a saved date, the focus that Try again leaves on the list, and the loading skeleton's height.
 
