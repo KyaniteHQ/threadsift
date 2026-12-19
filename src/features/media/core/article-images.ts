@@ -35,6 +35,7 @@ const NO_DETAILS = {
 
 interface MediaPlan {
   readonly postText: string;
+  readonly edits: ReadonlyArray<Edit>;
   readonly rows: ReadonlyArray<MediaRowValue>;
   readonly written: ReadonlyArray<string>;
 }
@@ -286,6 +287,7 @@ export async function prepareMedia(
 
   return {
     postText: rewriteImages(article.postText, edits),
+    edits,
     rows: [...results, ...videoRows([...article.videos, ...embedded])],
     written: results.flatMap(({ fileKey }) => (fileKey === null ? [] : [fileKey])),
   };

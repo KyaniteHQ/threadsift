@@ -216,8 +216,6 @@ export function withThreadLine(
       archived_at: null,
       linked_url: null,
       post_link: null,
-      follow_ups: 0,
-      follow_up_ids: null,
       x_api_read: 0,
       x_attribution: null,
       ...change,

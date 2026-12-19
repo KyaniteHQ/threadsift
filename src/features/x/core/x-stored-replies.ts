@@ -11,7 +11,7 @@ import {
   repliesOf,
 } from "../../thread/core/thread-store.ts";
 
-type Compared = Pick<XThread, "nodes" | "followUps">;
+type Compared = Pick<XThread, "nodes" | "posts">;
 
 export async function fewerXRepliesThanStored(
   db: Database,

@@ -1,40 +1,18 @@
-import { sql } from "drizzle-orm";
-
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
-import { batchesOf } from "../../../core/kernel/batches.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
-import { clearedForRefetch } from "../../item/core/settle.ts";
-import {
-  followingItemsOf,
-  quotingItemsOf,
-  repliesOf,
-  rootItemsOf,
-  unrefreshed,
-  unrefreshedItemsOf,
-} from "./x-check-locate.ts";
+import { passagesOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
+import type { Stored } from "./x-check-locate.ts";
+import { refreshedItems } from "./x-check-refresh.ts";
 import type { Holding } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
-import { batchedUnlessHeld, droppedReplies } from "./x-reply-withdraw.ts";
-import type { Withdrawn } from "./x-reply-withdraw.ts";
+import { withdrawnPassages } from "./x-passage-withdraw.ts";
+import { droppedReplies } from "./x-reply-drop.ts";
+import { inTurn } from "./x-reply-withdraw.ts";
 import { removedRetiredQuietly } from "./x-withdraw-files.ts";
 
 export type Applied = { readonly kind: "applied" } | { readonly kind: "held" };
-
-const REFRESH_BATCH_ITEMS = 20;
-
-type Turn<Value> = (value: Value) => Promise<Withdrawn>;
-
-async function inTurn<Value>(values: ReadonlyArray<Value>, each: Turn<Value>): Promise<Withdrawn> {
-  const [first, ...rest] = values;
-
-  if (first === undefined) return "withdrawn";
-
-  return (await each(first)) === "held" ? "held" : inTurn(rest, each);
-}
 
 function idsOf(
   results: ReadonlyArray<Readonly<ComplianceResult>>,
@@ -43,75 +21,21 @@ function idsOf(
   return [...new Set(results.flatMap((result) => (result.action === action ? [result.id] : [])))];
 }
 
-async function refreshedBatch(
-  ports: Readonly<WithdrawPorts>,
-  itemIds: ReadonlyArray<number>,
-  now: number,
-  holding: Readonly<Holding>,
-  downloadedAt: number | null,
-): Promise<Withdrawn> {
-  const { db } = ports;
-  const listed = sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`;
-  const stillUnrefreshed = (itemId: number) =>
-    sql`${items.id} = ${itemId} and ${unrefreshed(downloadedAt)}`;
-  const rows = await db
-    .select({
-      itemId: items.id,
-      originalUrl: items.originalUrl,
-    })
-    .from(items)
-    .where(listed);
-  const results = await batchedUnlessHeld(
-    db,
-    rows.flatMap((row) => [
-      ...clearedForRefetch(db, stillUnrefreshed(row.itemId)),
-      openingItemJob(db, {
-        kind: "fetch",
-        address: row.originalUrl,
-        now,
-        where: stillUnrefreshed(row.itemId),
-      }),
-    ]),
-    holding,
-    { removed: 0, refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`) },
+type ByItem = ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
+
+function byItem(stored: ReadonlyArray<Stored>, absent: Readonly<ReadonlySet<number>>): ByItem {
+  const grouped = Map.groupBy(
+    stored.filter(({ itemId }) => !absent.has(itemId)),
+    ({ itemId }) => itemId,
   );
-
-  if (results === "held") return "held";
-
-  await enqueueRows(
-    ports,
-    rows.flatMap((_row, index) => openedRows(results, index * 3 + 2, 1)),
-  );
-
-  return "withdrawn";
-}
-
-async function refreshedItems(
-  ports: Readonly<WithdrawPorts>,
-  itemIds: ReadonlyArray<number>,
-  now: number,
-  holding: Readonly<Holding>,
-  downloadedAt: number | null,
-): Promise<Withdrawn> {
-  const pending = await unrefreshedItemsOf(ports.db, itemIds, downloadedAt);
-
-  return inTurn(batchesOf(pending, REFRESH_BATCH_ITEMS), (ids) =>
-    refreshedBatch(ports, ids, now, holding, downloadedAt),
-  );
-}
-
-function repliesByItem(
-  replies: ReadonlyArray<{ readonly itemId: number; readonly id: string }>,
-): ReadonlyArray<readonly [number, ReadonlyArray<string>]> {
-  const grouped = Map.groupBy(replies, ({ itemId }) => itemId);
 
   return [...grouped].map(([itemId, rows]) => [itemId, rows.map(({ id }) => id)] as const);
 }
 
 interface Plan {
   readonly absent: ReadonlyArray<number>;
-  readonly refetched: ReadonlyArray<number>;
-  readonly dropped: ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
+  readonly passages: ByItem;
+  readonly dropped: ByItem;
   readonly edited: ReadonlyArray<number>;
 }
 
@@ -121,27 +45,26 @@ async function planned(
 ): Promise<Plan> {
   const deleted = idsOf(results, "delete");
   const edited = idsOf(results, "rehydrate");
-  const absent = new Set(await rootItemsOf(db, deleted));
-  const replies = (await repliesOf(db, deleted)).filter(({ itemId }) => !absent.has(itemId));
-  const passages = new Set([
-    ...(await quotingItemsOf(db, deleted)),
-    ...(await followingItemsOf(db, deleted)),
-    ...replies.filter(({ kept }) => kept).map(({ itemId }) => itemId),
-  ]);
-  const handled = new Set([...absent, ...passages]);
-  const dropped = repliesByItem(replies.filter(({ itemId }) => !handled.has(itemId)));
+  const [goneRoots, editedRoots, editedReplies, editedPassages, gonePassages, goneReplies] =
+    await Promise.all([
+      rootItemsOf(db, deleted),
+      rootItemsOf(db, edited),
+      repliesOf(db, edited),
+      passagesOf(db, edited),
+      passagesOf(db, deleted),
+      repliesOf(db, deleted),
+    ]);
+  const absent = new Set(goneRoots);
   const changed = new Set([
-    ...(await rootItemsOf(db, edited)),
-    ...(await repliesOf(db, edited)).map(({ itemId }) => itemId),
-    ...(await quotingItemsOf(db, edited)),
-    ...(await followingItemsOf(db, edited)),
+    ...editedRoots,
+    ...[...editedReplies, ...editedPassages].map(({ itemId }) => itemId),
   ]);
 
   return {
     absent: [...absent],
-    refetched: [...passages].filter((itemId) => !absent.has(itemId)),
-    dropped,
-    edited: [...changed].filter((itemId) => !handled.has(itemId)),
+    passages: byItem(gonePassages, absent),
+    dropped: byItem(goneReplies, absent),
+    edited: [...changed].filter((itemId) => !absent.has(itemId)),
   };
 }
 
@@ -159,14 +82,17 @@ export async function appliedResults(
   const plan = await planned(db, results);
   const phases = [
     () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
-    () => inTurn(plan.refetched, (itemId) => withdrawnPost(ports, itemId, "refresh", now, holding)),
-    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(db, itemId, ids, holding)),
+    () =>
+      inTurn(plan.passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
+    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(ports, itemId, ids, now, holding)),
     () => refreshedItems(ports, plan.edited, now, holding, downloadedAt),
   ];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };
 
-  if (plan.absent.length + plan.refetched.length > 0) await removedRetiredQuietly(ports);
+  if (plan.absent.length + plan.passages.length + plan.dropped.length > 0) {
+    await removedRetiredQuietly(ports);
+  }
 
   return { kind: "applied" };
 }

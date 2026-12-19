@@ -4,7 +4,7 @@ import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-s
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { ITEM_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
-import { ITEM_RULE, THREAD_RULE } from "./restore-rules.ts";
+import { ITEM_RULE, THREAD_RULE, X_POST_RULE } from "./restore-rules.ts";
 
 function ofItem(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "per-item", columns, leftOut: [] };
@@ -70,8 +70,6 @@ export const BACKUP_TABLES = {
       "archived_at",
       "linked_url",
       "post_link",
-      "follow_ups",
-      "follow_up_ids",
       "x_api_read",
       "x_attribution",
     ),
@@ -98,26 +96,26 @@ export const BACKUP_TABLES = {
     ],
     leftOut: [],
   },
-  media: {
-    scope: "per-item",
-    columns: [
-      "id",
-      "item_id",
-      "kind",
-      "source_url",
-      "final_url",
-      "position",
-      "outcome",
-      "reason",
-      "file_key",
-      "content_type",
-      "size",
-      "alt",
-      "width",
-      "height",
-    ],
-    leftOut: [],
+  x_posts: {
+    ...ofItem("item_id", "id", "role", "position", "author", "posted_at", "start", "length"),
+    rule: X_POST_RULE,
   },
+  media: ofItem(
+    "id",
+    "item_id",
+    "kind",
+    "source_url",
+    "final_url",
+    "position",
+    "outcome",
+    "reason",
+    "file_key",
+    "content_type",
+    "size",
+    "alt",
+    "width",
+    "height",
+  ),
   digests: {
     scope: "per-item",
     columns: [

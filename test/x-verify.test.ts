@@ -136,7 +136,7 @@ describe("a thread is shown only as far as every post of it was judged", () => {
 
   it("cuts a post of 999,999 bytes whose follow-up hangs under a rejected follow-up with a moved parent, and ends its text with the line that says so", () => {
     const author = "fieldnotes_ana";
-    const first = { ...reply(FIRST, ROOT), author, repairedParent: true };
+    const first = { ...reply(FIRST, ROOT), author };
     const second = { ...reply(SECOND, FIRST), author };
     const long = { ...thread([first, second]).post, text: "a".repeat(999_999) };
 
@@ -148,7 +148,10 @@ describe("a thread is shown only as far as every post of it was judged", () => {
     assert.ok(progress.kind === "ready");
     assert.ok(utf8Length(progress.thread.post.text) <= INLINE_TEXT_BYTES);
     assert.ok(progress.thread.post.text.endsWith("were not saved."));
-    assert.equal(progress.followUps, 0);
+    assert.deepEqual(
+      progress.posts.filter(({ role }) => role === "follow-up"),
+      [],
+    );
   });
 
   it("refuses the thread once the post is rejected, without waiting for the replies", () => {
@@ -211,7 +214,10 @@ describe("a verification job plans as many posts as 40 requests allow", () => {
       [THIRD]: "verified",
     });
     assert.ok(progress.kind === "ready");
-    assert.equal(progress.followUps, 0);
+    assert.deepEqual(
+      progress.posts.filter(({ role }) => role === "follow-up"),
+      [],
+    );
     assert.deepEqual(idsOf(progress.thread), [SECOND, THIRD]);
   });
 

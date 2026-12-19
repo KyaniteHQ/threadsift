@@ -1,40 +1,41 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
+import { xNormalizedUrl } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { openJobsOfKinds } from "../../../core/kernel/job-rows.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { items, threadComments, xPosts } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
-import { X_ROOT_PREFIX } from "./x-check-ids.ts";
 import { awaitsWithdrawal } from "./x-reply-withdraw.ts";
 
-export interface Reply {
-  readonly itemId: number;
-  readonly id: string;
-  readonly kept: boolean;
-}
+async function inChunks<Row>(
+  values: ReadonlyArray<string | number>,
+  select: (json: string) => PromiseLike<ReadonlyArray<Row>>,
+): Promise<ReadonlyArray<Row>> {
+  const found = await Promise.all(
+    jsonArrays(values.map((value) => JSON.stringify(value))).map((json) => select(json)),
+  );
 
-function chunksOf(values: ReadonlyArray<string | number>): ReadonlyArray<string> {
-  return jsonArrays(values.map((value) => JSON.stringify(value)));
+  return found.flat();
 }
 
 export async function rootItemsOf(
   db: Database,
   ids: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<number>> {
-  const found = await Promise.all(
-    chunksOf(ids.map((id) => `${X_ROOT_PREFIX}${id}`)).map((json) =>
+  const found = await inChunks(
+    ids.map((id) => xNormalizedUrl(id)),
+    (json) =>
       db
         .select({ itemId: items.id })
         .from(items)
         .where(
           and(eq(items.source, "x"), awaitsWithdrawal(), amongJson(items.normalizedUrl, json)),
         ),
-    ),
   );
 
-  return found.flat().map(({ itemId }) => itemId);
+  return found.map(({ itemId }) => itemId);
 }
 
 export function unrefreshed(downloadedAt: number | null) {
@@ -48,71 +49,47 @@ export async function unrefreshedItemsOf(
   itemIds: ReadonlyArray<number>,
   downloadedAt: number | null,
 ): Promise<ReadonlyArray<number>> {
-  const found = await Promise.all(
-    chunksOf(itemIds).map((json) =>
-      db
-        .select({ itemId: items.id })
-        .from(items)
-        .where(and(amongJson(items.id, json), unrefreshed(downloadedAt))),
-    ),
+  const found = await inChunks(itemIds, (json) =>
+    db
+      .select({ itemId: items.id })
+      .from(items)
+      .where(and(amongJson(items.id, json), unrefreshed(downloadedAt))),
   );
 
-  return found.flat().map(({ itemId }) => itemId);
+  return found.map(({ itemId }) => itemId);
 }
 
-export async function repliesOf(
+export interface Stored {
+  readonly itemId: number;
+  readonly id: string;
+}
+
+export function repliesOf(
   db: Database,
   ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<Reply>> {
-  const found = await Promise.all(
-    chunksOf(ids).map((json) =>
-      db
-        .select({ itemId: threadComments.itemId, id: threadComments.id, kept: threadComments.kept })
-        .from(threadComments)
-        .where(
-          and(
-            eq(threadComments.source, "x"),
-            eq(threadComments.kind, "comment"),
-            amongJson(threadComments.id, json),
-          ),
+): Promise<ReadonlyArray<Stored>> {
+  return inChunks(ids, (json) =>
+    db
+      .select({ itemId: threadComments.itemId, id: threadComments.id })
+      .from(threadComments)
+      .where(
+        and(
+          eq(threadComments.source, "x"),
+          eq(threadComments.kind, "comment"),
+          amongJson(threadComments.id, json),
         ),
-    ),
+      ),
   );
-
-  return found.flat();
 }
 
-export async function quotingItemsOf(
+export function passagesOf(
   db: Database,
   ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<number>> {
-  const found = await Promise.all(
-    chunksOf(ids).map((json) =>
-      db
-        .selectDistinct({ itemId: threads.itemId })
-        .from(threads)
-        .innerJoin(sql`json_each(${threads.xAttribution}) as author`, sql`1`)
-        .innerJoin(sql`json_each(author.value, '$.quotes') as quote`, sql`1`)
-        .where(amongJson(sql`json_extract(quote.value, '$.id')`, json)),
-    ),
+): Promise<ReadonlyArray<Stored>> {
+  return inChunks(ids, (json) =>
+    db
+      .select({ itemId: xPosts.itemId, id: xPosts.id })
+      .from(xPosts)
+      .where(and(ne(xPosts.role, "post"), amongJson(xPosts.id, json))),
   );
-
-  return found.flat().map(({ itemId }) => itemId);
-}
-
-export async function followingItemsOf(
-  db: Database,
-  ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<number>> {
-  const found = await Promise.all(
-    chunksOf(ids).map((json) =>
-      db
-        .selectDistinct({ itemId: threads.itemId })
-        .from(threads)
-        .innerJoin(sql`json_each(${threads.followUpIds}) as follow`, sql`1`)
-        .where(amongJson(sql`follow.value`, json)),
-    ),
-  );
-
-  return found.flat().map(({ itemId }) => itemId);
 }

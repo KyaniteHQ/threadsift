@@ -2,7 +2,7 @@ import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { suppliedOf, suppliedRead } from "../../../core/kernel/supplied-digest.ts";
 import type { Concluded } from "../../media/core/details.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import type { XThread } from "../../thread/core/stored-thread.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
 import { threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
@@ -12,7 +12,7 @@ import { parseJoinedXThread } from "./x-thread.ts";
 
 export interface ApiRead {
   readonly status: "x-api";
-  readonly thread: StoredThread;
+  readonly thread: XThread;
   readonly stopped: XStoppedReadNote | null;
   readonly reads: Readonly<XApiReads>;
   readonly supplied: number | null;

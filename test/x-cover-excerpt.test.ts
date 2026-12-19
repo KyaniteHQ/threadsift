@@ -4,8 +4,9 @@ import { after, before, describe, it } from "node:test";
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
+import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { thread, withQuote } from "./x-thread-fixtures.ts";
+import { QUOTE_ID, reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
 describe("the cover of an X Item shows the post's own words and leaves out the Quote chain", () => {
   let instance: Instance;
@@ -17,6 +18,11 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
 
   after(() => instance.close());
 
+  const listed = async (itemId: number): Promise<string | null | undefined> =>
+    (await instance.read("GET", "/api/items?source=x", ItemReadResponseSchema)).items.find(
+      (entry) => entry.id === itemId,
+    )?.excerpt;
+
   const excerptOf = async (id: string, content: Json): Promise<string | null | undefined> => {
     const item = await xClient(instance).saved({
       url: `https://x.com/someone/status/${id}`,
@@ -26,9 +32,7 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
 
     await instance.settledItem(item.id);
 
-    return (await instance.read("GET", "/api/items?source=x", ItemReadResponseSchema)).items.find(
-      (entry) => entry.id === item.id,
-    )?.excerpt;
+    return listed(item.id);
   };
 
   it("stops the excerpt where the quoted posts start", async () => {
@@ -75,6 +79,27 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
       await excerptOf(id, thread([], { id, text })),
       "Before the line.\nQuoted posts were not saved.\nAfter the line.",
     );
+  });
+
+  it("keeps the text of a post whose author typed a line shaped like the header of a quoted post", async () => {
+    const id = "1000000000000000119";
+    const text =
+      "Before the typed line.\n\n> [@carol](https://x.com/carol/status/1000000000000000777)\n\nAfter the typed line.";
+    const kept = "Before the typed line.\n@carol\nAfter the typed line.";
+
+    assert.equal(await excerptOf(id, thread([], { id, text })), kept);
+    assert.equal(await excerptOf(`${id}1`, withQuote(thread([], { id: `${id}1`, text }))), kept);
+  });
+
+  it("stops at the line that says quoted posts were not saved, which takes the place of a quoted post that X reports gone", async () => {
+    const id = "1000000000000000120";
+    const own = "The post's own words, before the quote.";
+    const followUp = reply(BigInt(id) + 1n, id, { author: "someone", text: "A second part." });
+
+    assert.equal(await excerptOf(id, withQuote(thread([followUp], { id, text: own }))), own);
+    await appliedUnderLease(instance, [{ id: QUOTE_ID, action: "delete" }], Date.now());
+
+    assert.equal(await listed(xClient(instance).itemIdOf(id)), own);
   });
 
   it("stops at the Quote chain whose header the source window cuts", async () => {

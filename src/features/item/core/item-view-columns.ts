@@ -16,6 +16,7 @@ import {
   items,
   itemTags,
   tags,
+  xPosts,
 } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { HAS_POST_TEXT, POST_TEXT_HEAD } from "../../thread/core/post-text.ts";
@@ -37,7 +38,9 @@ export const LIST_CARD_COLUMNS = {
   articleWords: items.articleWords,
   language: githubRepos.language,
   description: githubRepos.description,
-  excerpt: sql<string | null>`substr(${POST_TEXT_HEAD}, 1, ${COVER_SOURCE_WINDOW + 1})`,
+  excerpt: sql<
+    string | null
+  >`substr(${POST_TEXT_HEAD}, 1, min(${COVER_SOURCE_WINDOW + 1}, coalesce((select min(${xPosts.start}) from ${xPosts} where ${xPosts.itemId} = ${items.id} and ${xPosts.role} = 'quoted'), ${COVER_SOURCE_WINDOW + 1})))`,
   firstKept: sql<
     string | null
   >`case when ${items.source} = 'reddit' and not ${HAS_POST_TEXT} then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(
