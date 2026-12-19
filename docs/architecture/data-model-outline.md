@@ -62,6 +62,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 
 - A refresh through an alias fetches the alias's stored `address`, never the short link. A short link that now points elsewhere then cannot bring other content into the Item, and a dead short link still reaches its Item. The fetch does not use the Item's `normalized_url` either, because it drops the `www.` and tracking parameters that the site may need.
 - An alias never moves one Item's content to another Item.
+- An Item whose key is a short link or a Reddit share link has no resolved address. The Paste that resolves the link gives that Item the address, kind and Source it reached, closes the Item's open fetch jobs and records the alias, unless another Item already holds the address. The rule tests `fetched_at` as well as the key, so an Item under such a key that holds fetched content stays as it is and the resolved address becomes a new Item.
 - An Import that promotes or finds an Item through an alias queues no fetch, because a fetch costs a Digest call.
 - An `old.reddit.com` share link answers a redirect to Reddit's login page, and `reddit.com/s/<code>` without a community answers 200 with no redirect. So only `/r/<community>/s/<code>` on `reddit.com` counts as a share link.
 
