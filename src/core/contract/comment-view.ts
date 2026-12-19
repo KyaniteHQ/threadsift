@@ -67,6 +67,7 @@ export interface CommentRow {
   readonly kept: boolean;
   readonly readable: boolean;
   readonly author: string | null;
+  readonly byAuthor: boolean;
   readonly body: string | null;
   readonly score: number | null;
   readonly postedAt: number | null;
@@ -146,6 +147,7 @@ function nodeOf(row: Readonly<CommentRow>): CommentNode {
     parentId,
     depth,
     author: row.author,
+    byAuthor: row.byAuthor,
     body: row.body ?? "",
     postedAt: row.postedAt,
   } as const;

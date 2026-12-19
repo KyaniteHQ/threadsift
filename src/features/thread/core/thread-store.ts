@@ -122,6 +122,7 @@ function commentInsert(db: Database, owner: Readonly<Owner>, json: string) {
         score: sql<number | null>`json_extract(value, '$.score')`.as("score"),
         postedAt: sql<number | null>`json_extract(value, '$.postedAt')`.as("posted_at"),
         eligible: sql<boolean>`json_extract(value, '$.eligible')`.as("eligible"),
+        byAuthor: sql<boolean>`json_extract(value, '$.byAuthor')`.as("by_author"),
         kept: sql<boolean>`0`.as("kept"),
       })
       .from(sql`json_each(${json})`)
@@ -155,6 +156,7 @@ const REFRESHED_COMMENT = {
     score: sql`excluded.score`,
     postedAt: sql`excluded.posted_at`,
     eligible: sql`excluded.eligible`,
+    byAuthor: sql`excluded.by_author`,
   },
 };
 
@@ -196,29 +198,17 @@ export function repliesOf({
   return nodes.filter(({ kind }) => kind === "comment").length + followUps;
 }
 
-function sameAuthor(author: string | null, handle: string): boolean {
-  return author?.toLowerCase() === handle.toLowerCase();
+type Replies = "all" | "others";
+
+export function repliesFromOthers({ nodes }: Readonly<Pick<StoredThread, "nodes">>): number {
+  return nodes.filter((node) => node.kind === "comment" && !node.byAuthor).length;
 }
 
-export function repliesFromOthers({
-  nodes,
-  author,
-}: Readonly<Pick<StoredThread, "nodes" | "author">>): number {
-  return nodes.filter(
-    (node) => node.kind === "comment" && (author === null || !sameAuthor(node.author, author)),
-  ).length;
-}
-
-function storedReplies(
-  itemId: number | Readonly<SQLWrapper>,
-  incomingAuthor: string | null = null,
-) {
+function storedReplies(itemId: number | Readonly<SQLWrapper>, replies: Replies) {
   const generation = sql`max(coalesce((select max(newest.generation) from ${threadComments} as newest where newest.item_id = ${itemId} and newest.kind = 'comment'), -1), coalesce((select max(joined.generation) from ${threads} as joined where joined.item_id = ${itemId} and joined.follow_ups > 0), -1))`;
-  const storedAuthor = sql`coalesce((select ${items.author} from ${items} where ${items.id} = ${itemId}), ${incomingAuthor})`;
-  const byOthers =
-    incomingAuthor === null ? sql`` : sql` and lower(kept.author) is not lower(${storedAuthor})`;
+  const byOthers = replies === "others" ? sql` and kept.by_author = 0` : sql``;
   const followUps =
-    incomingAuthor === null
+    replies === "all"
       ? sql`coalesce((select stored.follow_ups from ${threads} as stored where stored.item_id = ${itemId} and stored.generation = ${generation}), 0)`
       : sql`0`;
 
@@ -226,26 +216,22 @@ function storedReplies(
 }
 
 export function holdsAtLeastStored(itemId: number | Readonly<SQLWrapper>, replies: number) {
-  return sql`${replies} >= ${storedReplies(itemId)}`;
+  return sql`${replies} >= ${storedReplies(itemId, "all")}`;
 }
 
 export function holdsAtLeastStoredFromOthers(
   itemId: number | Readonly<SQLWrapper>,
-  thread: Readonly<Pick<StoredThread, "nodes" | "author">>,
+  thread: Readonly<Pick<StoredThread, "nodes">>,
 ) {
-  return thread.author === null
-    ? sql`1`
-    : sql`${repliesFromOthers(thread)} >= ${storedReplies(itemId, thread.author)}`;
+  return sql`${repliesFromOthers(thread)} >= ${storedReplies(itemId, "others")}`;
 }
 
 export async function storedReplyCount(
   db: Database,
   itemId: number | Readonly<SQLWrapper>,
-  incomingAuthor: string | null = null,
+  replies: Replies,
 ): Promise<number> {
-  const [row] = await db
-    .select({ stored: storedReplies(itemId, incomingAuthor) })
-    .from(sql`(select 1)`);
+  const [row] = await db.select({ stored: storedReplies(itemId, replies) }).from(sql`(select 1)`);
 
   return row?.stored ?? 0;
 }
@@ -255,16 +241,13 @@ export async function fewerThanStored(
   owner: Readonly<Owner>,
   thread: Readonly<Pick<XThread, "nodes" | "followUps">>,
 ): Promise<boolean> {
-  return repliesOf(thread) < (await storedReplyCount(db, owner.id));
+  return repliesOf(thread) < (await storedReplyCount(db, owner.id, "all"));
 }
 
 export async function fewerFromOthersThanStored(
   db: Database,
   owner: Readonly<Owner>,
-  thread: Readonly<Pick<StoredThread, "nodes" | "author">>,
+  thread: Readonly<Pick<StoredThread, "nodes">>,
 ): Promise<boolean> {
-  return (
-    thread.author !== null &&
-    repliesFromOthers(thread) < (await storedReplyCount(db, owner.id, thread.author))
-  );
+  return repliesFromOthers(thread) < (await storedReplyCount(db, owner.id, "others"));
 }

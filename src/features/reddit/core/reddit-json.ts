@@ -45,9 +45,11 @@ function nodesOf(
   entries: ReadonlyArray<Walked>,
   base: number,
   rootId: string | null,
+  author: string,
 ): ReadonlyArray<ThreadNode> {
   return threadNodesOf(
     entries.map((entry) => entryOf(entry, { base, rootId })),
+    { author },
     (id) => id,
   );
 }
@@ -74,7 +76,7 @@ function ofPost(post: Readonly<WirePost>, walked: ReadonlyArray<Walked>): Reddit
     linkedUrl: chooseCandidateLink({ url: post.url ?? null, text: postText }),
     postLink: postLinkOf(post),
     archivedAt: null,
-    nodes: nodesOf(walked, 0, null),
+    nodes: nodesOf(walked, 0, null, post.author),
   };
 }
 
@@ -114,7 +116,7 @@ function ofComment(
     linkedUrl: null,
     postLink: null,
     archivedAt: null,
-    nodes: nodesOf(end === -1 ? rest : rest.slice(0, end), childDepth, comment.id),
+    nodes: nodesOf(end === -1 ? rest : rest.slice(0, end), childDepth, comment.id, comment.author),
   };
 }
 

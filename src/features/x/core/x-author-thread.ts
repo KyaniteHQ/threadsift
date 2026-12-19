@@ -1,5 +1,6 @@
 import { withImages } from "../../../core/contract/x-images.ts";
 import type { XPost, XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
+import { isByAuthor } from "../../thread/core/thread-parse.ts";
 import { closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter } from "./x-inline-room.ts";
 
@@ -14,10 +15,6 @@ export interface JoinedAuthorThread {
   readonly followUps: number;
   readonly followUpIds: ReadonlyArray<string>;
   readonly authorParts: number;
-}
-
-export function sameHandle(first: string, second: string): boolean {
-  return first.toLowerCase() === second.toLowerCase();
 }
 
 function survivingParent(
@@ -58,7 +55,7 @@ function partParent(
 
     const parent = byId.get(id);
 
-    if (parent === undefined || !sameHandle(parent.author, post.author) || seen.has(id)) {
+    if (parent === undefined || !isByAuthor(post, parent) || seen.has(id)) {
       return null;
     }
 
@@ -81,7 +78,7 @@ function followUpTo(
         kept.has(reply.id) &&
         reply.repairedParent !== true &&
         BigInt(reply.id) > BigInt(tipId) &&
-        sameHandle(reply.author, post.author) &&
+        isByAuthor(post, reply) &&
         partParent(reply, byId, kept, post) === tipId,
     )
     .toSorted((first, second) => (BigInt(first.id) < BigInt(second.id) ? -1 : 1))

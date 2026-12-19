@@ -126,6 +126,7 @@ function entryOf({ reply, parentId, depth }: Readonly<Placed>): NodeEntry {
     parentId,
     depth,
     author: reply.author,
+    authorId: reply.authorId,
     body: reply.text,
     score: reply.likes,
     postedAt: reply.postedAt,
@@ -168,6 +169,7 @@ function parseThread(value: XThreadValue, statusId: string, authorParts: number)
       authorParts,
       leftOut: value.leftOut ?? 0,
     }),
+    post,
     replyNamed,
   );
 
