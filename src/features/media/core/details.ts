@@ -36,7 +36,7 @@ export type Content =
   | ({ readonly kind: "article" } & PageText)
   | ({ readonly kind: "page" } & PageText)
   | { readonly kind: "empty-page" }
-  | { readonly kind: "thread"; readonly thread: StoredThread; readonly archivedAt: number | null }
+  | { readonly kind: "thread"; readonly thread: StoredThread }
   | {
       readonly kind: "github-repo";
       readonly repository: Repository;

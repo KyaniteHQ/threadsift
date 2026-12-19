@@ -178,8 +178,6 @@ function parseThread(value: XThreadValue, statusId: string, authorParts: number)
     postText: post.text === "" ? null : post.text,
     postedAt: post.postedAt,
     reported: post.replies,
-    linkedUrl: null,
-    postLink: null,
     nodes,
   };
 }
@@ -213,6 +211,7 @@ export function parseJoinedXThread(
     });
     return {
       ...parsed,
+      source: "x",
       followUps,
       followUpIds,
       xApiRead,

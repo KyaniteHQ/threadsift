@@ -4,7 +4,7 @@ import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-s
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { ITEM_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
-import { ITEM_RULE } from "./restore-rules.ts";
+import { ITEM_RULE, THREAD_RULE } from "./restore-rules.ts";
 
 function ofItem(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "per-item", columns, leftOut: [] };
@@ -62,8 +62,7 @@ export const BACKUP_TABLES = {
     cells: GITHUB_REPO_CELLS,
   },
   threads: {
-    scope: "per-item",
-    columns: [
+    ...ofItem(
       "item_id",
       "source",
       "generation",
@@ -75,8 +74,8 @@ export const BACKUP_TABLES = {
       "follow_up_ids",
       "x_api_read",
       "x_attribution",
-    ],
-    leftOut: [],
+    ),
+    rule: THREAD_RULE,
   },
   thread_comments: {
     scope: "per-item",

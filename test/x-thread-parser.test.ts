@@ -57,24 +57,23 @@ describe("an X thread is read into the stored thread by parseXThread", () => {
     );
   });
 
-  it("keeps the post fields: the handle, the time, the reported count, no community and no linked page", () => {
+  it("keeps the post fields: the handle, the time, the reported count and no community", () => {
     const result = parsed(authored());
 
     assert.equal(result.kind, "thread");
 
     if (result.kind !== "thread") return;
 
-    const { title, author, community, postedAt, reported, linkedUrl, nodes } = result.thread;
+    const { title, author, community, postedAt, reported, nodes } = result.thread;
 
     assert.deepEqual(
-      { title, author, community, postedAt, reported, linkedUrl },
+      { title, author, community, postedAt, reported },
       {
         title: "How do you back up a SQLite file while the app is writing to it?",
         author: "someone",
         community: null,
         postedAt: Date.parse("2026-03-04T09:00:00Z"),
         reported: 6,
-        linkedUrl: null,
       },
     );
     assert.equal(nodes.find(({ id }) => id === "1000000000000000011")?.score, 12);

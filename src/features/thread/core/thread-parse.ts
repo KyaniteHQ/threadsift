@@ -12,13 +12,11 @@ export interface ParsedThread {
   readonly postText: string | null;
   readonly postedAt: number | null;
   readonly reported: number | null;
-  readonly linkedUrl: string | null;
-  readonly postLink: string | null;
   readonly nodes: ReadonlyArray<ThreadNode>;
 }
 
-export type ThreadParse =
-  | { readonly kind: "thread"; readonly thread: ParsedThread }
+export type ThreadParse<Thread extends ParsedThread = ParsedThread> =
+  | { readonly kind: "thread"; readonly thread: Thread }
   | ThreadRefusal;
 
 interface CommentEntry {

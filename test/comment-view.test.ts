@@ -203,6 +203,35 @@ describe("the Reader shows the comments that pass the script's first step until 
     });
   });
 
+  it("counts a Reddit comment in points and an X reply in likes", async () => {
+    const reddit = await paste("count1", { content: threadOf("count1") });
+    const { saved, itemIdOf } = xClient(instance);
+
+    await saved({
+      url: "https://x.com/someone/status/1000000000000000001",
+      content: JSON.stringify(authored()),
+    });
+
+    const x = itemIdOf("1000000000000000001");
+    const counts = async (id: number) =>
+      (await instance.detail(id)).comments.nodes.flatMap((node) => {
+        if (node.kind !== "comment") return [];
+
+        return "likes" in node ? [["likes", node.likes]] : [["points", node.points]];
+      });
+
+    assert.deepEqual(await counts(reddit), [
+      ["points", 3],
+      ["points", 3],
+      ["points", 3],
+    ]);
+    assert.deepEqual(await counts(x), [
+      ["likes", 12],
+      ["likes", null],
+      ["likes", 0],
+    ]);
+  });
+
   it("follows the same rule for an X thread", async () => {
     const { saved, itemIdOf } = xClient(instance);
 

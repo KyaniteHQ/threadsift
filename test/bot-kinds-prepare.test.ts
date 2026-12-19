@@ -102,7 +102,7 @@ async function xItems(instance: Instance, pasted: ReadonlyArray<Pasted>): Promis
 }
 
 function markedXApi(instance: Instance): void {
-  instance.database.exec("update threads set x_api_read = 1");
+  instance.database.exec("update threads set x_api_read = 1 where source = 'x'");
 }
 
 async function ranJob(instance: Instance, kind: BotJobKind, itemId: number) {

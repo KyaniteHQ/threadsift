@@ -13,8 +13,9 @@ import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import { checkedMetadata, checkedText, refuse } from "../../../core/contract/thread-refusal.ts";
 import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { isRemovedBody } from "../../thread/core/comment-filter.ts";
+import type { RedditThread } from "../../thread/core/stored-thread.ts";
 import { parsing, threadNodesOf } from "../../thread/core/thread-parse.ts";
-import type { NodeEntry, ParsedThread, ThreadParse } from "../../thread/core/thread-parse.ts";
+import type { NodeEntry, ThreadParse } from "../../thread/core/thread-parse.ts";
 import type { ThreadNode } from "../../thread/core/thread-rows.ts";
 import { chooseCandidateLink, shownLinkOf } from "./candidate-link.ts";
 
@@ -59,10 +60,11 @@ function postLinkOf(post: Readonly<WirePost>): string | null {
   return link === null || redditRefOf(link)?.postId === post.id.toLowerCase() ? null : link;
 }
 
-function ofPost(post: Readonly<WirePost>, walked: ReadonlyArray<Walked>): ParsedThread {
+function ofPost(post: Readonly<WirePost>, walked: ReadonlyArray<Walked>): RedditThread {
   const postText = isRemovedBody(post.selftext) ? null : post.selftext;
 
   return {
+    source: "reddit",
     title: post.title,
     author: post.author,
     community: post.subreddit,
@@ -71,6 +73,7 @@ function ofPost(post: Readonly<WirePost>, walked: ReadonlyArray<Walked>): Parsed
     reported: post.num_comments ?? null,
     linkedUrl: chooseCandidateLink({ url: post.url ?? null, text: postText }),
     postLink: postLinkOf(post),
+    archivedAt: null,
     nodes: nodesOf(walked, 0, null),
   };
 }
@@ -79,7 +82,7 @@ function ofComment(
   post: Readonly<WirePost>,
   walked: ReadonlyArray<Walked>,
   requested: string,
-): ParsedThread {
+): RedditThread {
   const at = walked.findIndex((entry) => entry.comment?.id === requested);
   const root = walked[at];
 
@@ -101,6 +104,7 @@ function ofComment(
   );
 
   return {
+    source: "reddit",
     title: post.title,
     author: comment.author,
     community: post.subreddit,
@@ -109,6 +113,7 @@ function ofComment(
     reported: null,
     linkedUrl: null,
     postLink: null,
+    archivedAt: null,
     nodes: nodesOf(end === -1 ? rest : rest.slice(0, end), childDepth, comment.id),
   };
 }
@@ -126,13 +131,16 @@ export function threadOf(
   post: Readonly<WirePost>,
   walked: ReadonlyArray<Walked>,
   ref: Readonly<RedditRef>,
-): ParsedThread {
+): RedditThread {
   return ref.commentId === undefined
     ? ofPost(post, walked)
     : ofComment(post, walked, ref.commentId.toLowerCase());
 }
 
-export function parseRedditThread(answers: ThreadAnswers, ref: Readonly<RedditRef>): ThreadParse {
+export function parseRedditThread(
+  answers: ThreadAnswers,
+  ref: Readonly<RedditRef>,
+): ThreadParse<RedditThread> {
   return parsing(() => {
     const [content, ...later] = answers;
     const { post, children } = readAnswer(content, ref.postId);

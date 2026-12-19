@@ -47,9 +47,7 @@ function fetchedRows(
 
   return [
     ...(repository === null ? [] : repositoryWrites(db, itemId, repository)),
-    ...(archived === null
-      ? []
-      : threadWrites(db, ownerOfItem(itemId), archived.thread, archived.archivedAt, images)),
+    ...(archived === null ? [] : threadWrites(db, ownerOfItem(itemId), archived.thread, images)),
   ];
 }
 

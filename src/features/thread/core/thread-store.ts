@@ -8,8 +8,8 @@ import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { highlights, items, threadComments, threads } from "../../../core/kernel/schema.ts";
-import { attributionOf } from "./stored-thread.ts";
-import type { StoredThread } from "./stored-thread.ts";
+import { headerColumnsOf } from "./stored-thread.ts";
+import type { StoredImages, StoredThread, XThread } from "./stored-thread.ts";
 import { publishedGeneration, readGeneration } from "./thread-generation.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
 
@@ -74,24 +74,11 @@ function supersededDeletes(db: Database, owner: Readonly<Owner>) {
 function headerInsert(
   db: Database,
   owner: Readonly<Owner>,
-  {
-    reported,
-    linkedUrl,
-    postLink,
-    followUps,
-    followUpIds,
-    xApiRead,
-    authors,
-  }: Readonly<
-    Pick<
-      StoredThread,
-      "reported" | "linkedUrl" | "postLink" | "followUps" | "followUpIds" | "xApiRead" | "authors"
-    >
-  >,
-  archivedAt: number | null,
-  images: ReadonlyArray<{ readonly sourceUrl: string; readonly fileKey: string | null }>,
+  thread: Readonly<StoredThread>,
+  images: StoredImages,
 ) {
-  const attribution = attributionOf(authors, images);
+  const { linkedUrl, postLink, archivedAt, followUps, followUpIds, attribution, xApiRead } =
+    headerColumnsOf(thread, images);
 
   return db.insert(threads).select(
     db
@@ -99,13 +86,13 @@ function headerInsert(
         itemId: sql<number>`${owner.id}`.as("item_id"),
         source: sql<ThreadSource>`${owner.source}`.as("source"),
         generation: sql<number>`${owner.generation}`.as("generation"),
-        reported: sql<number | null>`${reported}`.as("reported"),
+        reported: sql<number | null>`${thread.reported}`.as("reported"),
         archivedAt: sql<number | null>`${archivedAt}`.as("archived_at"),
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
-        followUps: sql<number>`${followUps ?? 0}`.as("follow_ups"),
+        followUps: sql<number>`${followUps}`.as("follow_ups"),
         followUpIds:
-          sql<ReadonlyArray<string> | null>`${sql.param(followUpIds === undefined || followUpIds.length === 0 ? null : followUpIds, threads.followUpIds)}`.as(
+          sql<ReadonlyArray<string> | null>`${sql.param(followUpIds, threads.followUpIds)}`.as(
             "follow_up_ids",
           ),
         xAttribution: sql<typeof attribution>`${sql.param(attribution, threads.xAttribution)}`.as(
@@ -175,12 +162,11 @@ export function threadWrites(
   db: Database,
   owner: Readonly<Owner>,
   thread: Readonly<StoredThread>,
-  archivedAt: number | null,
-  images: ReadonlyArray<{ readonly sourceUrl: string; readonly fileKey: string | null }> = [],
+  images: StoredImages = [],
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...supersededDeletes(db, owner),
-    headerInsert(db, owner, thread, archivedAt, images).onConflictDoUpdate(REFRESHED_HEADER),
+    headerInsert(db, owner, thread, images).onConflictDoUpdate(REFRESHED_HEADER),
     ...jsonArrays(thread.nodes.map((node) => rowJson(node))).map((json) =>
       commentInsert(db, owner, json).onConflictDoUpdate(REFRESHED_COMMENT),
     ),
@@ -206,7 +192,7 @@ export function awaitsThread(normalizedUrl: string): SQL {
 export function repliesOf({
   nodes,
   followUps = 0,
-}: Readonly<Pick<StoredThread, "nodes" | "followUps">>): number {
+}: Readonly<Pick<XThread, "nodes" | "followUps">>): number {
   return nodes.filter(({ kind }) => kind === "comment").length + followUps;
 }
 
@@ -267,7 +253,7 @@ export async function storedReplyCount(
 export async function fewerThanStored(
   db: Database,
   owner: Readonly<Owner>,
-  thread: Readonly<Pick<StoredThread, "nodes" | "followUps">>,
+  thread: Readonly<Pick<XThread, "nodes" | "followUps">>,
 ): Promise<boolean> {
   return repliesOf(thread) < (await storedReplyCount(db, owner.id));
 }

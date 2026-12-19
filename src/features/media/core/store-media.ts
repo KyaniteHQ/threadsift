@@ -46,15 +46,18 @@ async function storeThreadMedia(
   content: Readonly<Extract<Content, { kind: "thread" }>>,
   deadline: AbortSignal,
 ): Promise<StoredMedia> {
-  const { postText } = content.thread;
+  const { thread } = content;
+  const { postText } = thread;
 
-  if (postText === null || statusIdOf(job.address) === null) return nothing(fetched);
+  if (thread.source !== "x" || postText === null || statusIdOf(job.address) === null) {
+    return nothing(fetched);
+  }
 
   const images = scanMarkdown(postText, false).images.filter(({ destination }) =>
     isXImageUrl(destination),
   );
 
-  const profileImages = (content.thread.authors ?? []).flatMap((author) =>
+  const profileImages = (thread.authors ?? []).flatMap((author) =>
     author.pictureSource === null ? [] : [author.pictureSource],
   );
   if (images.length === 0 && profileImages.length === 0) return nothing(fetched);
@@ -73,11 +76,7 @@ async function storeThreadMedia(
     deadline,
   );
 
-  return withContent(
-    fetched,
-    { ...content, thread: { ...content.thread, postText: plan.postText } },
-    plan,
-  );
+  return withContent(fetched, { ...content, thread: { ...thread, postText: plan.postText } }, plan);
 }
 
 export async function storeMedia(

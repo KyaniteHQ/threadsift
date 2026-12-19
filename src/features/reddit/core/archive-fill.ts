@@ -7,15 +7,10 @@ import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { ParsedThread } from "../../thread/core/thread-parse.ts";
+import type { RedditThread } from "../../thread/core/stored-thread.ts";
 import { holdsNoThread } from "../../thread/core/thread-store.ts";
 import { parseArchiveThread } from "./archive-thread.ts";
 import { archiveFillIsOn } from "./reddit-settings.ts";
-
-export interface ArchivedThread {
-  readonly thread: ParsedThread;
-  readonly archivedAt: number | null;
-}
 
 const ARCHIVE_ORIGIN = "https://arctic-shift.photon-reddit.com";
 
@@ -63,7 +58,7 @@ async function fetchedThread(
   network: Network,
   ref: Readonly<RedditRef>,
   deadline: AbortSignal,
-): Promise<ParsedThread | null> {
+): Promise<RedditThread | null> {
   const post = await requested(network, `/api/posts/ids?ids=${ref.postId}`, deadline);
 
   if (post === null) return null;
@@ -82,12 +77,12 @@ export async function archivedThread(
   itemId: number,
   ref: Readonly<RedditRef>,
   deadline: AbortSignal,
-): Promise<ArchivedThread | null> {
+): Promise<RedditThread | null> {
   if (!(await archiveFillIsOn(ports)) || !(await holdsNoThread(ports.db, itemId))) {
     return null;
   }
 
   const thread = await fetchedThread(ports.network, ref, deadline);
 
-  return thread === null ? null : { thread, archivedAt: Date.now() };
+  return thread === null ? null : { ...thread, archivedAt: Date.now() };
 }

@@ -111,11 +111,10 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     const kept = detail.comments.nodes.find((node) => node.kind === "comment");
 
-    assert.deepEqual(kept?.kind === "comment" ? [kept.author, kept.body, kept.score] : [], [
-      "Someone",
-      SECOND_FACT,
-      null,
-    ]);
+    assert.deepEqual(
+      kept?.kind === "comment" && "likes" in kept ? [kept.author, kept.body, kept.likes] : [],
+      ["Someone", SECOND_FACT, null],
+    );
   });
 
   it("replaces the thread and advances the generation on a Paste with new content, and keeps it on a Paste of the link alone", async () => {

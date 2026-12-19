@@ -12,6 +12,8 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 
 - The unique index `items_id_source` on `(id, source)` looks redundant next to the primary key. Keep it. SQLite accepts a composite foreign key only onto a unique index on exactly its parent columns, and `threads` and `thread_comments` reference `(id, source)`. Without the index, every thread insert fails with `foreign key mismatch`.
 - `threads.x_api_read` marks a thread the X API reader stored, and no Provider check reads it. The Export keeps it as the origin of the thread, so a hold that returns can name these Items without a backfill.
+- `linked_url`, `post_link` and `archived_at` describe a Reddit link post and its archive fill, and `x_api_read` an X API read. The CHECKs `threads_reddit_columns` and `threads_x_columns` refuse each in the other Source, and a Restore applies the same rule (`THREAD_RULE`) before it writes.
+- `thread_comments.score` holds a Reddit comment's points or an X reply's likes, and the row's `source` says which. The comment node of the Item answer names the count `points` or `likes`, so a reader of the answer never has to ask the Item's Source.
 
 ### Settings and integrations
 

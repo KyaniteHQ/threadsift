@@ -15,6 +15,7 @@ import {
   withEntry,
   withManifest,
   withMovedLine,
+  withThreadLine,
   recordLines,
   withRecordLines,
   withoutEntry,
@@ -187,6 +188,17 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
           }),
         ),
       ),
+  ],
+  [
+    "format",
+    "a Reddit thread that names an X read",
+    (entries) => zipOf(withThreadLine(entries, { source: "reddit", x_api_read: 1 })),
+  ],
+  [
+    "format",
+    "an X thread that holds a linked page",
+    (entries) =>
+      zipOf(withThreadLine(entries, { source: "x", linked_url: "https://example.test/" })),
   ],
   [
     "format",
