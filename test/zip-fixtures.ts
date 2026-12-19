@@ -203,6 +203,28 @@ export function withRecordLines(
   }));
 }
 
+export function withThreadLine(
+  entries: Entries,
+  change: Readonly<{ source: string; x_api_read?: number; linked_url?: string }>,
+): Entries {
+  return withRecordLines(entries, "threads", (lines) => [
+    ...lines,
+    JSON.stringify({
+      item_id: 1,
+      generation: 1,
+      reported: null,
+      archived_at: null,
+      linked_url: null,
+      post_link: null,
+      follow_ups: 0,
+      follow_up_ids: null,
+      x_api_read: 0,
+      x_attribution: null,
+      ...change,
+    }),
+  ]);
+}
+
 export function withMovedLine(entries: Entries, table: string, id: number): Entries {
   const name = nameEndingWith(entries, `/records/${table}.1.jsonl`);
   const lines = linesOf(entryOf(entries, name));

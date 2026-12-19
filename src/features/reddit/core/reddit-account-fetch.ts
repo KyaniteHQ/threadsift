@@ -20,7 +20,7 @@ import {
 } from "../../../core/contract/thread-fill.ts";
 import { report, reportFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { ParsedThread } from "../../thread/core/thread-parse.ts";
+import type { RedditThread } from "../../thread/core/stored-thread.ts";
 import { WAIT_CHECK_MS, holdsTurn } from "./reddit-account-queue.ts";
 import type { TurnRun } from "./reddit-account-queue.ts";
 import {
@@ -38,7 +38,7 @@ import { parseRedditThread } from "./reddit-json.ts";
 import { answerOf, redditSessionGet } from "./reddit-session.ts";
 
 type AccountThread =
-  | { readonly kind: "thread"; readonly thread: ParsedThread }
+  | { readonly kind: "thread"; readonly thread: RedditThread }
   | { readonly kind: "waiting"; readonly until: number; readonly limited: boolean }
   | { readonly kind: "fallback" };
 

@@ -13,7 +13,7 @@ import { THREAD_SOURCES } from "../contract/item-contract.ts";
 import { COMMENT_KINDS } from "../contract/reddit-contract.ts";
 import type { XAttribution } from "../contract/x-attribution.ts";
 import { items } from "./item-tables.ts";
-import { listed } from "./schema-checks.ts";
+import { listed, literal } from "./schema-checks.ts";
 
 export const threads = sqliteTable(
   "threads",
@@ -37,6 +37,11 @@ export const threads = sqliteTable(
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
     check("threads_source_check", sql`${table.source} in (${listed(THREAD_SOURCES)})`),
+    check(
+      "threads_reddit_columns",
+      sql`${table.source} = ${literal("reddit")} or (${table.linkedUrl} is null and ${table.postLink} is null and ${table.archivedAt} is null)`,
+    ),
+    check("threads_x_columns", sql`${table.source} = ${literal("x")} or ${table.xApiRead} = 0`),
   ],
 );
 

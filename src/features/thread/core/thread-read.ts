@@ -43,6 +43,7 @@ function threadRows(db: Database, itemId: number, rule: DigestRule) {
 
   return db
     .select({
+      source: threadComments.source,
       id: threadComments.id,
       parentId: threadComments.parentId,
       depth: threadComments.depth,
@@ -133,7 +134,7 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
   ).nodes;
 }
 
-type FreshThread = Readonly<Pick<StoredThread, "nodes" | "linkedUrl">>;
+type FreshThread = Readonly<StoredThread>;
 
 type StoredNode = Readonly<
   Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
@@ -176,7 +177,7 @@ function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): 
   const nodes = fresh?.nodes ?? [];
 
   return (
-    stored.linkedUrl === (fresh?.linkedUrl ?? null) &&
+    stored.linkedUrl === (fresh?.source === "reddit" ? fresh.linkedUrl : null) &&
     stored.nodes.length === nodes.length &&
     stored.nodes.every((node, at) => {
       const next = nodes[at];

@@ -111,6 +111,14 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   "0017_x_checks_downloaded_at.sql": {
     rewrites: ["x_checks.cursor"],
   },
+  "0018_thread_source_columns.sql": {
+    rewrites: [
+      "threads.archived_at",
+      "threads.linked_url",
+      "threads.post_link",
+      "threads.x_api_read",
+    ],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

@@ -65,7 +65,7 @@ export async function publishSupplied(
         ...closeItemJobs(db, owner.id),
         db.delete(media).where(eq(media.itemId, owner.id)),
       ],
-      beforeParts: threadWrites(db, owner, thread, null),
+      beforeParts: threadWrites(db, owner, thread),
       afterParts: [],
       files: NO_FILES,
     },

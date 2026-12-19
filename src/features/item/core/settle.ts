@@ -134,7 +134,7 @@ export function fetchedThread(
     title,
     author,
     community,
-    content: { kind: "thread", thread, archivedAt: null },
+    content: { kind: "thread", thread },
   } as const;
 
   return note === null ? { status: "ok", found } : { status: "ok", found, note };

@@ -57,24 +57,23 @@ describe("an X thread is read into the stored thread by parseXThread", () => {
     );
   });
 
-  it("keeps the post fields: the handle, the time, the reported count, no community and no linked page", () => {
+  it("keeps the post fields: the handle, the time, the reported count and no community", () => {
     const result = parsed(authored());
 
     assert.equal(result.kind, "thread");
 
     if (result.kind !== "thread") return;
 
-    const { title, author, community, postedAt, reported, linkedUrl, nodes } = result.thread;
+    const { title, author, community, postedAt, reported, nodes } = result.thread;
 
     assert.deepEqual(
-      { title, author, community, postedAt, reported, linkedUrl },
+      { title, author, community, postedAt, reported },
       {
         title: "How do you back up a SQLite file while the app is writing to it?",
         author: "someone",
         community: null,
         postedAt: Date.parse("2026-03-04T09:00:00Z"),
         reported: 6,
-        linkedUrl: null,
       },
     );
     assert.equal(nodes.find(({ id }) => id === "1000000000000000011")?.score, 12);
@@ -91,7 +90,31 @@ describe("an X thread is read into the stored thread by parseXThread", () => {
 const titleOf = (text: string): string | null => {
   const result = parsed(thread([], { text }));
 
-  return result.kind === "thread" ? result.thread.title : null;
+  assert.equal(result.kind, "thread");
+
+  return result.thread.title;
+};
+
+const readFromBot = (text: string) => {
+  const result = parseXThreadValue(
+    XBotThreadSchema.parse({
+      post: {
+        id: POST_ID,
+        author: "someone",
+        text,
+        postedAt: "2026-03-04T09:00:00Z",
+        replies: 0,
+        images: [],
+        quoted: [],
+      },
+      replies: [],
+    }),
+    POST_ID,
+  );
+
+  assert.equal(result.kind, "thread");
+
+  return result.thread;
 };
 
 describe("the title of an X post is the first line of its text, cut at a word to 120 characters", () => {
@@ -102,26 +125,11 @@ describe("the title of an X post is the first line of its text, cut at a word to
     assert.equal(titleOf("First\r\nSecond"), "First");
   });
 
-  it("gives a post whose text is empty no title and no post text", () => {
-    const value = XBotThreadSchema.parse({
-      post: {
-        id: POST_ID,
-        author: "someone",
-        text: "",
-        postedAt: "2026-03-04T09:00:00Z",
-        replies: 0,
-        images: [],
-        quoted: [],
-      },
-      replies: [],
-    });
-    const result = parseXThreadValue(value, POST_ID);
+  it("gives a post whose text is empty no title and no post text, and one whose text is only blank lines no title", () => {
+    const { title, postText } = readFromBot("");
 
-    assert.equal(titleOf("\n  \n"), null);
-    assert.deepEqual(
-      result.kind === "thread" ? [result.thread.title, result.thread.postText] : "refused",
-      [null, null],
-    );
+    assert.deepEqual([title, postText], [null, null]);
+    assert.equal(readFromBot("\n  \n").title, null);
   });
 
   it("cuts a long line at the last word that fits", () => {

@@ -10,7 +10,7 @@ import {
 } from "../../../core/contract/reddit-wire.ts";
 import { refusing } from "../../../core/contract/thread-refusal.ts";
 import { DELETED_BODY } from "../../thread/core/comment-filter.ts";
-import type { ParsedThread } from "../../thread/core/thread-parse.ts";
+import type { RedditThread } from "../../thread/core/stored-thread.ts";
 import { checkedPost, threadOf } from "./reddit-json.ts";
 
 const ArchiveComment = CommentData.extend({
@@ -40,7 +40,7 @@ export function parseArchiveThread(
   postText: string,
   treeText: string,
   ref: Readonly<RedditRef>,
-): ParsedThread | null {
+): RedditThread | null {
   const posts = parseJsonText(ArchivePosts, postText)?.data;
   const tree = parseJsonText(ArchiveTree, treeText)?.data;
 

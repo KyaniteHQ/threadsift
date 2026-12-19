@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import type { XThread } from "../../thread/core/stored-thread.ts";
 import {
   fewerFromOthersThanStored,
   fewerThanStored,
@@ -11,7 +11,7 @@ import {
   repliesOf,
 } from "../../thread/core/thread-store.ts";
 
-type Compared = Pick<StoredThread, "nodes" | "followUps" | "author">;
+type Compared = Pick<XThread, "nodes" | "followUps" | "author">;
 
 export async function fewerXRepliesThanStored(
   db: Database,

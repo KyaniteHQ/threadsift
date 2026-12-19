@@ -1,4 +1,8 @@
-import type { CommentCount, UnfilteredCause } from "../../src/core/contract/comment-view.ts";
+import type {
+  CommentCount,
+  CommentNode,
+  UnfilteredCause,
+} from "../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../src/core/contract/highlight-anchor.ts";
@@ -272,10 +276,12 @@ export function commentsButtonLabels(counts: Readonly<Pick<CommentCount, "shown"
   };
 }
 
-export function scoreLabel(score: number, source: Source): string {
-  return source === "x"
-    ? filled(LIKES, { count: groupedNumber(score) })
-    : plural(score, SCORE_ONE, SCORE_MANY);
+export function measureLabel(comment: Readonly<Extract<CommentNode, { kind: "comment" }>>) {
+  if ("likes" in comment) {
+    return comment.likes === null ? null : filled(LIKES, { count: groupedNumber(comment.likes) });
+  }
+
+  return comment.points === null ? null : plural(comment.points, SCORE_ONE, SCORE_MANY);
 }
 
 export function isSameHandle(first: string | null, second: string | null): boolean {

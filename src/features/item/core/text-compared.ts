@@ -11,7 +11,7 @@ import { digestReusableAt, newestCaptureHolds } from "../../thread/core/thread-r
 
 export type Fresh = Readonly<{
   postText: string | null;
-  thread: Readonly<Pick<StoredThread, "nodes" | "linkedUrl">> | null;
+  thread: Readonly<StoredThread> | null;
   description: string | null;
 }>;
 
