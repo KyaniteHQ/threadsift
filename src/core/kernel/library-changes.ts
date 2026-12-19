@@ -40,6 +40,7 @@ import {
   topicMergeProposals,
   topicPages,
   topics,
+  xPosts,
 } from "./schema.ts";
 
 export const FILE_CHANGES = "files";
@@ -54,6 +55,7 @@ const EXPORTED_TABLES = {
   github_repos: githubRepos,
   threads,
   thread_comments: threadComments,
+  x_posts: xPosts,
   media,
   digests,
   supplied_digests: suppliedDigests,

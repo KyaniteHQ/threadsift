@@ -57,7 +57,7 @@ export function requirementOf(
     return { holds: withoutContent(place.normalizedUrl), refusal: { kind: "needs-delete" } };
   }
 
-  if (place.kind !== "x-post") return undefined;
+  if (place.kind !== "x-post" || thread.source !== "x") return undefined;
 
   return {
     holds: holdsAtLeastStored(ownerOf(place.normalizedUrl).id, repliesOf(thread)),

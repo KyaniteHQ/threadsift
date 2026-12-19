@@ -12,6 +12,7 @@ import {
   searchParts,
   threadComments,
   threads,
+  xPosts,
   xVerifications,
 } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
@@ -44,6 +45,7 @@ function contentWrites(db: Database, itemId: number): ReadonlyArray<BatchItem<"s
     db.delete(highlights).where(eq(highlights.itemId, itemId)),
     db.delete(threadComments).where(eq(threadComments.itemId, itemId)),
     db.delete(threads).where(eq(threads.itemId, itemId)),
+    db.delete(xPosts).where(eq(xPosts.itemId, itemId)),
     db.delete(media).where(eq(media.itemId, itemId)),
     db.delete(xVerifications).where(eq(xVerifications.itemId, itemId)),
   ];

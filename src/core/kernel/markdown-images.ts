@@ -139,6 +139,14 @@ export interface Edit {
   readonly text: string;
 }
 
+export function offsetAfter(edits: ReadonlyArray<Edit>, offset: number): number {
+  return edits.reduce(
+    (moved, { image, text }) =>
+      image.end <= offset ? moved + text.length - (image.end - image.start) : moved,
+    offset,
+  );
+}
+
 export function rewriteImages(markdown: string, edits: ReadonlyArray<Edit>): string {
   let rewritten = markdown;
 

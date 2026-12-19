@@ -35,7 +35,7 @@ export const COUNTED_SEEN = {
   filed: { answer: { kind: "applied", removed: 1, refreshed: 0 }, key: 0, generation: 1, files: 0 },
   keptAbsent: KEPT_ABSENT_SEEN,
   edited: { answer: { kind: "applied", removed: 0, refreshed: 1 } },
-  passage: { answer: { kind: "applied", removed: 1, refreshed: 1 }, fetches: 1, replies: 0 },
+  passage: { answer: { kind: "applied", removed: 1, refreshed: 0 }, fetches: 0, replies: 0 },
   replaced: { answer: { kind: "applied", removed: 0, refreshed: 0 }, fetches: 0 },
   ended: { answer: { kind: "applied", removed: 0, refreshed: 0 }, absent: 1 },
   stale: { answer: { kind: "applied", removed: 0, refreshed: 0 }, absent: 1 },
@@ -176,7 +176,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
   let replacement = 0;
 
   const afterReplace = await appliedAfterRace(t, instance, results("delete", [REPLACED_REPLY]), {
-    before: ROOT_BATCH,
+    before: REPLY_BATCH,
     race: async () => {
       assert.equal((await instance.send("DELETE", `/api/items/${String(replaced)}`)).status, 204);
       replacement = (

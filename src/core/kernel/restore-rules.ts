@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../contract/item-contract.ts";
 import { PENDING_PAGE_ADDRESS_FIELD, PENDING_PAGE_FIELD } from "../contract/open-work.ts";
+import { WholeCount } from "../contract/whole-count.ts";
+import { X_POST_ROLES } from "../contract/x-post-contract.ts";
 import { capturesItem } from "./captured-page.ts";
 
 const RuleRowSchema = z.record(z.string(), z.unknown()).readonly();
@@ -32,6 +34,18 @@ export const THREAD_RULE: RowRule = (row) =>
   (row["source"] === "reddit" ||
     (isAbsent(row["linked_url"]) && isAbsent(row["post_link"]) && isAbsent(row["archived_at"]))) &&
   (row["source"] === "x" || row["x_api_read"] === 0);
+
+const XPostSpan = z.object({
+  role: z.enum(X_POST_ROLES),
+  start: WholeCount.nullable(),
+  length: WholeCount.nullable(),
+});
+
+export const X_POST_RULE: RowRule = (row) => {
+  const span = XPostSpan.safeParse(row);
+
+  return span.success && (span.data.length === null || span.data.start !== null);
+};
 
 export const ITEM_RULE: RowRule = (row) => {
   const kind = ItemKind.safeParse(row["kind"]);

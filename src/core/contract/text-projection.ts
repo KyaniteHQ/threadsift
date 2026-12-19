@@ -16,7 +16,9 @@ interface HastProperties extends GeneratedProperties {
 }
 
 export interface HastNode {
-  readonly position?: { readonly start: { readonly line: number } } | undefined;
+  readonly position?:
+    | { readonly start: { readonly column: number; readonly offset?: number | undefined } }
+    | undefined;
   readonly type: string;
   readonly value?: string;
   readonly tagName?: string;
@@ -85,7 +87,9 @@ export const TEXT = z
 
 const COLLAPSIBLE = new Set([" ", "\t", "\n", "\f", "\r"]);
 
-const BREAK: Cell = { char: "\n", node: null, index: 0 };
+export const BLOCK_BREAK = "\n";
+
+const BREAK: Cell = { char: BLOCK_BREAK, node: null, index: 0 };
 
 const TAB: Cell = { char: "\t", node: null, index: 0 };
 

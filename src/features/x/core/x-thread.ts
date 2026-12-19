@@ -6,7 +6,7 @@ import type { ThreadRefusal } from "../../../core/contract/thread-refusal.ts";
 import { XBotThreadSchema, XThreadSchema } from "../../../core/contract/x-wire.ts";
 import type { XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
 import { fieldNamesOf, issueCodesOf } from "../../../core/contract/zod-reasons.ts";
-import type { StoredParse } from "../../thread/core/stored-thread.ts";
+import type { StoredParse, XThread } from "../../thread/core/stored-thread.ts";
 import { parsing, threadNodesOf } from "../../thread/core/thread-parse.ts";
 import type { NodeEntry, ParsedThread, ThreadParse } from "../../thread/core/thread-parse.ts";
 import { authorSources } from "./x-author-sources.ts";
@@ -200,10 +200,10 @@ export function parseXThreadValue(thread: XThreadValue, statusId: string): Threa
 }
 
 export function parseJoinedXThread(
-  { thread, followUps, followUpIds, authorParts, quotes }: Readonly<JoinedPost>,
+  { thread, posts, authorParts, quotes }: Readonly<JoinedPost>,
   statusId: string,
   { xApiRead }: Readonly<{ xApiRead: boolean }>,
-): StoredParse {
+): ThreadParse<XThread> {
   return parsing(() => {
     const parsed = parseThread(thread, statusId, authorParts);
     const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
@@ -214,8 +214,7 @@ export function parseJoinedXThread(
     return {
       ...parsed,
       source: "x",
-      followUps,
-      followUpIds,
+      posts,
       xApiRead,
       authors: authorSources(thread.post, quotes, ordered),
     };

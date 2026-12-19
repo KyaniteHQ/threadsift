@@ -1,7 +1,7 @@
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
 import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { scanMarkdown } from "../../../core/kernel/markdown-images.ts";
+import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";
 import type { Concluded, Content } from "./details.ts";
@@ -76,7 +76,17 @@ async function storeThreadMedia(
     deadline,
   );
 
-  return withContent(fetched, { ...content, thread: { ...thread, postText: plan.postText } }, plan);
+  const posts = thread.posts.map((post) => ({
+    ...post,
+    start: offsetAfter(plan.edits, post.start),
+    end: offsetAfter(plan.edits, post.end),
+  }));
+
+  return withContent(
+    fetched,
+    { ...content, thread: { ...thread, postText: plan.postText, posts } },
+    plan,
+  );
 }
 
 export async function storeMedia(

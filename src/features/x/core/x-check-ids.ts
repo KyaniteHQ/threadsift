@@ -3,15 +3,11 @@ import type { SQL } from "drizzle-orm";
 
 import type { XCheckSlice } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { digestXPosts, threadComments, xPosts } from "../../../core/kernel/schema.ts";
 
-export const X_ROOT_PREFIX = "https://x.com/i/status/";
-
-const STORED_IDS = sql`select substr(${items.normalizedUrl}, ${X_ROOT_PREFIX.length + 1}) as id from ${items} where ${items.source} = 'x' and ${HOLDS_CONTENT}
-  union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
-  union select json_extract(quote.value, '$.id') as id from ${threads}, json_each(${threads.xAttribution}) as author, json_each(author.value, '$.quotes') as quote where ${threads.xAttribution} is not null
-  union select follow.value as id from ${threads}, json_each(${threads.followUpIds}) as follow where ${threads.followUpIds} is not null`;
+const STORED_IDS = sql`select ${xPosts.id} as id from ${xPosts}
+  union select ${digestXPosts.id} as id from ${digestXPosts}
+  union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'`;
 
 const X_EPOCH_MS = 1_288_834_974_657n;
 

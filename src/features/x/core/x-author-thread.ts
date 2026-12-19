@@ -1,10 +1,11 @@
 import { withImages } from "../../../core/contract/x-images.ts";
 import type { XPost, XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
+import type { PlacedXPost } from "../../thread/core/stored-thread.ts";
 import { isByAuthor } from "../../thread/core/thread-parse.ts";
 import { closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter } from "./x-inline-room.ts";
 
-const NOT_SAVED_NOTE = "Author follow-up posts that X did not confirm were not saved.";
+export const NOT_SAVED_NOTE = "Author follow-up posts that X did not confirm were not saved.";
 
 type RepliesById = Readonly<ReadonlyMap<string, Readonly<XReply>>>;
 
@@ -12,8 +13,7 @@ type Ids = Readonly<ReadonlySet<string>>;
 
 export interface JoinedAuthorThread {
   readonly thread: XThreadValue;
-  readonly followUps: number;
-  readonly followUpIds: ReadonlyArray<string>;
+  readonly followUps: ReadonlyArray<PlacedXPost>;
   readonly authorParts: number;
 }
 
@@ -76,7 +76,6 @@ function followUpTo(
     .filter(
       (reply) =>
         kept.has(reply.id) &&
-        reply.repairedParent !== true &&
         BigInt(reply.id) > BigInt(tipId) &&
         isByAuthor(post, reply) &&
         partParent(reply, byId, kept, post) === tipId,
@@ -124,6 +123,31 @@ function fittingText(lead: string, followUps: ReadonlyArray<Readonly<XReply>>): 
   return fitting;
 }
 
+function joinedParts(
+  lead: string,
+  followUps: ReadonlyArray<Readonly<XReply>>,
+): { readonly joined: string; readonly placed: ReadonlyArray<PlacedXPost> } {
+  const placed: Array<PlacedXPost> = [];
+  let joined = lead;
+
+  for (const { id, author, postedAt, ...followUp } of followUps) {
+    const part = partText(followUp);
+
+    if (part !== "") joined = `${joined}${PART_SEPARATOR}${part}`;
+
+    placed.push({
+      id,
+      role: "follow-up",
+      author,
+      postedAt,
+      start: joined.length - part.length,
+      end: joined.length,
+    });
+  }
+
+  return { joined, placed };
+}
+
 export function authorPartsOf(thread: Readonly<XThreadValue>): ReadonlyArray<Readonly<XReply>> {
   const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
 
@@ -153,15 +177,9 @@ export function joinedAuthorThread(
   const keptOthers = new Set(others.filter(({ id }) => kept.has(id)).map(({ id }) => id));
   const leftOut = (thread.leftOut ?? 0) + others.length - keptOthers.size;
 
-  const text = [
-    post.text,
-    ...fitting.flatMap((followUp) => {
-      const part = partText(followUp);
-
-      return part === "" ? [] : [part];
-    }),
-    ...(notSaved > 0 && followUps === "join" ? [NOT_SAVED_NOTE] : []),
-  ].join(PART_SEPARATOR);
+  const { joined, placed } = joinedParts(post.text, fitting);
+  const text =
+    notSaved > 0 && followUps === "join" ? `${joined}${PART_SEPARATOR}${NOT_SAVED_NOTE}` : joined;
 
   return {
     thread: {
@@ -171,8 +189,7 @@ export function joinedAuthorThread(
         .filter(({ id }) => keptOthers.has(id))
         .map((reply) => withParent(reply, survivingParent(reply, byId, keptOthers, post.id))),
     },
-    followUps: fitting.length,
-    followUpIds: fitting.map(({ id }) => id),
+    followUps: placed,
     authorParts: parts.size,
   };
 }

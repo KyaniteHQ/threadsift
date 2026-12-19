@@ -47,7 +47,7 @@ async function rebuilt(ports: JobPorts, job: Readonly<ClaimedIntakeJob>): Promis
 function reportVerified({
   thread,
   dropped,
-  followUps,
+  posts,
   quotes,
   unverifiedTails,
   photoless,
@@ -55,7 +55,7 @@ function reportVerified({
   report("x-verify", {
     replies: thread.replies.length,
     dropped,
-    followUps,
+    followUps: posts.filter(({ role }) => role === "follow-up").length,
     quoted: quotes.length,
     unverifiedTails,
     photoless,
