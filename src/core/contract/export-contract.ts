@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
+import { parseJsonText } from "./json-text.ts";
 import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -120,9 +121,9 @@ export function tallyOf({ tally }: Readonly<{ tally: string }>): ExportTally {
 }
 
 export function resumableTally({ tally }: Readonly<{ tally: string }>): ExportTally | null {
-  const parsed = ExportTallySchema.safeParse(JSON.parse(tally));
+  const parsed = parseJsonText(ExportTallySchema, tally);
 
-  return parsed.success ? parsed.data : null;
+  return parsed?.success === true ? parsed.data : null;
 }
 
 export const NO_TALLY: ExportTally = {

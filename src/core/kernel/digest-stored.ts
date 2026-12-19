@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
-import { TagNamesSchema } from "../contract/item-wire.ts";
+import { NameListSchema } from "../contract/item-wire.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
@@ -87,7 +87,7 @@ export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
 export function linkedTagNames(itemId: Readonly<SQLWrapper>) {
   return sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${itemId})`.mapWith(
-    (names: string) => TagNamesSchema.parse(JSON.parse(names)),
+    (names: string) => NameListSchema.parse(JSON.parse(names)),
   );
 }
 

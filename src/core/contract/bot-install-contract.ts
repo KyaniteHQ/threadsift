@@ -49,7 +49,7 @@ export const BotUpdateInputSchema = z.object({ autoInstall: z.boolean() });
 
 const Reported = { version: BotReleaseTagSchema, reportedAt: z.number().int() };
 
-export const BotStateSchema = z.discriminatedUnion("state", [
+const BotStateSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("unreported") }),
   z.object({ state: z.literal("current"), ...Reported }),
   z.object({ state: z.literal("waits"), ...Reported }),

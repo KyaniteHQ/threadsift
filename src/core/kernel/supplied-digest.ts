@@ -3,8 +3,8 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { SuppliedDigestSchema } from "../contract/digest-schema.ts";
 import type { SuppliedDigest } from "../contract/digest-schema.ts";
-import { parseJsonText } from "../contract/json-text.ts";
 import type { Database } from "./database.ts";
+import { parsedJson } from "./parsed-json.ts";
 import { items, suppliedDigests } from "./schema.ts";
 
 export type SuppliedChange =
@@ -23,9 +23,7 @@ export function suppliedChangeOf(
 }
 
 export function readSuppliedDigest(stored: string): SuppliedDigest | null {
-  const parsed = parseJsonText(SuppliedDigestSchema, stored);
-
-  return parsed?.success === true ? parsed.data : null;
+  return parsedJson(SuppliedDigestSchema, stored);
 }
 
 function suppliedOfItem(itemId: Readonly<SQLWrapper>): SQL {
@@ -57,7 +55,7 @@ export function suppliedRead(db: Database, itemId: number) {
     .where(eq(suppliedDigests.itemId, itemId));
 }
 
-export interface Supplied {
+interface Supplied {
   readonly id: number;
   readonly digest: SuppliedDigest;
 }

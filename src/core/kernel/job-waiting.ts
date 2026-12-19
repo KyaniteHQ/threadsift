@@ -80,7 +80,7 @@ export function wokenJob(db: Database, jobId: number, now: number, when?: Readon
   return wokenJobs(db, now, eq(jobs.id, jobId), jobOpen(), when && sql`${when}`);
 }
 
-export type MovedInput =
+type MovedInput =
   | { readonly kind: "item-content"; readonly itemId: number | Readonly<SQLWrapper> }
   | { readonly kind: "library" };
 

@@ -16,7 +16,7 @@ const NO_HEADERS: RequestHeaders = {};
 
 type UnansweredFailure = Exclude<GuardFailure, "status">;
 
-export type Failed<Answer = never> =
+type Failed<Answer = never> =
   | { readonly kind: "failed"; readonly reason: UnansweredFailure }
   | {
       readonly kind: "failed";

@@ -22,8 +22,6 @@ export const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first lin
 
 export const NameListSchema = z.array(z.string()).readonly();
 
-export const TagNamesSchema = NameListSchema;
-
 export const FirstKeptSchema = z
   .object({ author: z.string().nullable(), text: z.string() })
   .readonly();
@@ -93,7 +91,7 @@ export const ItemSchema = withShownStatus(
       .string()
       .nullable()
       .describe("The stored Digest's Summary, or null when the Item has no Digest."),
-    tags: TagNamesSchema.describe(
+    tags: NameListSchema.describe(
       "Catalog Tag names in Reader order, or an empty array when the Item has no Digest.",
     ),
     articleWords: ArticleWordsSchema.nullable().describe(

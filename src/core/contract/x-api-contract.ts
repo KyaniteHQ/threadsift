@@ -33,9 +33,9 @@ export const X_API_CHECK_LIMIT_MICROS = 5_000_000;
 
 export const X_API_BATCH_ID_MICROS = 1000;
 
-export const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
+const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
 
-export const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
+const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
 
 const X_API_DAY_LIMIT_MIN_MICROS = X_API_USAGE_READ_MICROS + X_API_ITEM_LIMIT_MIN_MICROS;
 
@@ -78,7 +78,7 @@ export function maxSpendBefore(limitMicros: number, worstMicros: number): number
   return limitMicros - worstMicros;
 }
 
-export const XApiSpendSchema = z.object({
+const XApiSpendSchema = z.object({
   day: z.iso.date(),
   micros: WholeCount,
   posts: WholeCount,
@@ -87,7 +87,7 @@ export const XApiSpendSchema = z.object({
 
 export type XApiSpend = z.infer<typeof XApiSpendSchema>;
 
-export const X_API_REFUSALS = [
+const X_API_REFUSALS = [
   "secret-missing",
   "not-configured",
   "api-key-rejected",
@@ -102,7 +102,7 @@ export const X_API_REFUSALS = [
 
 export type XApiRefusal = (typeof X_API_REFUSALS)[number];
 
-export const X_CHECK_STATES = ["never", "running", "done", "failed"] as const;
+const X_CHECK_STATES = ["never", "running", "done", "failed"] as const;
 
 export const X_CHECK_ROW_STATES = ["claimed", "running", "done", "failed"] as const;
 
@@ -127,7 +127,7 @@ export const X_CHECK_FAILURES = [
 
 export type XCheckFailure = (typeof X_CHECK_FAILURES)[number];
 
-export const XCheckRunViewSchema = z.object({
+const XCheckRunViewSchema = z.object({
   state: z.enum(X_CHECK_STATES),
   startedAt: WholeCount.nullable(),
   endedAt: WholeCount.nullable(),
@@ -141,7 +141,7 @@ export const XCheckRunViewSchema = z.object({
 
 export type XCheckRunView = z.infer<typeof XCheckRunViewSchema>;
 
-export const XCheckViewSchema = z.object({
+const XCheckViewSchema = z.object({
   scheduled: XCheckRunViewSchema,
   manual: XCheckRunViewSchema,
   storedPosts: WholeCount,

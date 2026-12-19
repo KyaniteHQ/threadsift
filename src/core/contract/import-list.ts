@@ -46,7 +46,7 @@ export type ImportRequest = Readonly<{
   >;
 }>;
 
-export type SavedCursor = Readonly<Pick<ImportState, "cursor" | "updatedAt">>;
+type SavedCursor = Readonly<Pick<ImportState, "cursor" | "updatedAt">>;
 
 export type Resume =
   | { readonly kind: "fresh" }
@@ -58,7 +58,7 @@ export interface LineRange {
   readonly last: number;
 }
 
-export interface SkippedEntry {
+interface SkippedEntry {
   readonly lines: LineRange;
   readonly text: string;
 }

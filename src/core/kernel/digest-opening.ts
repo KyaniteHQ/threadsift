@@ -39,7 +39,7 @@ export function owedDigest(
   });
 }
 
-export function digestCurrent(): SQL {
+function digestCurrent(): SQL {
   return and(not(digestStillOwed()), not(holdsSupplied())) ?? sql`0`;
 }
 

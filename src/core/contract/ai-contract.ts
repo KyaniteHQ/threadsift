@@ -16,7 +16,7 @@ export type CliRecommendation = z.infer<typeof CliRecommendationSchema>;
 
 type ParsedCliPreference = Readonly<z.infer<typeof CliPreferenceSchema>>;
 type CustomPreference = Extract<ParsedCliPreference, { choice: "custom" }>;
-export type CliPreference =
+type CliPreference =
   | CustomPreference
   | (Exclude<ParsedCliPreference, CustomPreference> & Readonly<{ model?: never; effort?: never }>);
 

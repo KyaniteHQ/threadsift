@@ -5,7 +5,7 @@ import { DAY_MS } from "./time-units.ts";
 
 export const ResurfacedOnSchema = z.number().int().multipleOf(DAY_MS);
 
-export const DAY_CHANGED = "day-changed";
+const DAY_CHANGED = "day-changed";
 
 export const DAY_CHANGED_REFUSAL = {
   error: "The page was opened on an earlier UTC day. Read the first page again.",
@@ -14,7 +14,7 @@ export const DAY_CHANGED_REFUSAL = {
 
 export const DayChangedSchema = z.object({ error: z.string(), code: z.literal(DAY_CHANGED) });
 
-export const TodayItemSchema = z
+const TodayItemSchema = z
   .object({
     id: z.number().int(),
     source: z.enum(SOURCES),
