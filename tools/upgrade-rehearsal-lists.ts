@@ -108,6 +108,9 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     rewrites: ["exports.tally"],
     drops: ["items.pending_digest", "items.digest_failure", "jobs.attempt_pending"],
   },
+  "0017_x_checks_downloaded_at.sql": {
+    rewrites: ["x_checks.cursor"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {
