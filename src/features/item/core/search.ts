@@ -263,7 +263,7 @@ export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>, body: 
   ] as const;
 }
 
-export function repositoryBody({
+function repositoryBody({
   description,
   topics,
 }: Readonly<Pick<Repository, "description" | "topics">>): string {

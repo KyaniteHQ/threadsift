@@ -7,6 +7,7 @@ import { SECRET_INPUT_MAX } from "../../../core/contract/secret-input.ts";
 import type { AiRuntime } from "../../../core/kernel/ai-runtime.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTransport } from "./ai-transport.ts";
 
 const EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/keys";
@@ -50,11 +51,13 @@ async function activated(send: typeof fetch, key: string, deadline: number): Pro
 }
 
 async function keyOf(body: AsyncIterable<Uint8Array> | null): Promise<OpenRouterExchange> {
-  const answer = KeyAnswerSchema.safeParse(
-    body === null ? null : JSON.parse(await cappedText(body)),
-  );
+  if (body === null) return { kind: "uncertain" };
 
-  return answer.success ? { kind: "key", key: answer.data.key } : { kind: "uncertain" };
+  const answer = parsedJson(KeyAnswerSchema, await cappedText(body));
+
+  if (answer === null) throw new SyntaxError("The answer holds no key");
+
+  return { kind: "key", key: answer.key };
 }
 
 export function awaitOpenRouterActivation(

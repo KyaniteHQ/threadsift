@@ -50,7 +50,7 @@ A Digest job's attempt count starts again at 0 when the Item's content generatio
 
 ### A caller-sent Digest that arrives mid-attempt
 
-A job that runs out of attempts while the Item still holds the caller-sent Digest the job claimed opens no new Digest job and stores the marker. The job failed 3 times on that Digest, so a repeat would fail the same way. On 2026-12-19 a `supplied_digests` row whose `tags` held a number, written by SQL because no Paste and no Restore stores one, made `attemptCaller` throw on each of the 3 attempts. The job closed, and 5 runs of `sweepDigests` and one of `requeuedDigests` opened no other Digest job for the Item.
+A job that runs out of attempts while the Item still holds the caller-sent Digest the job claimed opens no new Digest job and stores the marker. The job failed 3 times on that Digest, so a repeat would fail the same way. On 2026-12-19 a `supplied_digests` row whose `tags` held a number, written by SQL because no Paste and no Restore stores one, made each of the 3 attempts of the Digest job throw. The job closed, and 5 runs of `sweepDigests` and one of `requeuedDigests` opened no other Digest job for the Item.
 
 ### The reason of a failed Digest
 

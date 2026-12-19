@@ -7,10 +7,11 @@ import { ITEM_FILE_BYTES } from "../../../core/contract/file-references.ts";
 import { readCapped, readExactly } from "../../../core/kernel/capped.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item/core/item-note.ts";
-import { readAgainOnce, readPlannedItem } from "../../item/core/plan-source.ts";
+import { readPlannedItem } from "../../item/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
@@ -179,7 +180,7 @@ export async function currentNote(
   return noteFile(note, new Map(note.storedImages.map((key) => [key, linkOf(key)])));
 }
 
-export type StoredRead =
+type StoredRead =
   | { readonly kind: "read"; readonly bytes: Uint8Array }
   | { readonly kind: "left-out" }
   | { readonly kind: "missing"; readonly itemId: string };
