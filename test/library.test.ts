@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { SaveRefusalSchema } from "../src/core/contract/save-wire.ts";
 import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
@@ -119,7 +119,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     const answer = await instance.send("POST", "/api/items", { url: redditAddressOf(id), content });
 
     assert.equal(answer.status, 400);
-    assert.match(ErrorResponseSchema.parse(JSON.parse(answer.body)).error, /parent_id/u);
+    assert.match(SaveRefusalSchema.parse(JSON.parse(answer.body)).error, /parent_id/u);
   });
 
   it("keeps one Link-only Item when an X link is pasted again as x.com, twitter.com, with a trailing slash or with tracking", async () => {
@@ -194,11 +194,8 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     );
 
     assert.deepEqual(
-      answers.map(({ status, body }) => [
-        status,
-        ErrorResponseSchema.parse(JSON.parse(body)).fetch,
-      ]),
-      refusedHosts.map(() => [400, "refused"]),
+      answers.map(({ status, body }) => [status, SaveRefusalSchema.parse(JSON.parse(body)).code]),
+      refusedHosts.map(() => [400, "refused-host"]),
     );
 
     const publicHosts = ["8.8.8.8", "[2606:4700:4700::1111]"];

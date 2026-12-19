@@ -1,14 +1,9 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 
-import {
-  SCOPES,
-  lacksScope,
-  missingScope,
-  pasteScopes,
-} from "../core/contract/agent-token-contract.ts";
+import { SCOPES, missingScope, pasteScopes } from "../core/contract/agent-token-contract.ts";
 import type { Scope, NeededScopes } from "../core/contract/agent-token-contract.ts";
-import { DEMO_REFUSAL } from "../core/contract/error-wire.ts";
+import { DEMO_REFUSAL, scopeRefusal } from "../core/contract/error-wire.ts";
 import type { Caller } from "../features/access/core/caller.ts";
 
 type Principal =
@@ -38,7 +33,9 @@ export function requireScopes(c: Context, needed: NeededScopes): void {
       const missing = missingScope(principal.scopes, needed);
 
       if (missing !== undefined) {
-        throw new HTTPException(403, { message: lacksScope(missing) });
+        throw new HTTPException(403, {
+          res: Response.json(scopeRefusal(missing), { status: 403 }),
+        });
       }
 
       return;
