@@ -27,14 +27,48 @@ async function pickArchiveFill(page: Page, option: string, note: string): Promis
   await expect(page.getByText(note, { exact: true })).toBeVisible();
 }
 
+const accountRead = (url: URL) => url.pathname === "/api/settings/reddit-account";
+
+async function pickBeforeAccountRead(
+  page: Page,
+  pick: Readonly<{ option: string; note: string; state: string }>,
+): Promise<void> {
+  const answered = Promise.withResolvers<void>();
+
+  await page.route(accountRead, async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.fallback();
+
+      return;
+    }
+
+    const read = await route.fetch();
+
+    await answered.promise;
+    await route.fulfill({ response: read });
+  });
+  try {
+    await page.reload();
+    await pickArchiveFill(page, pick.option, pick.note);
+    answered.resolve();
+    await expect(section(page).getByText(pick.state)).toBeVisible();
+  } finally {
+    answered.resolve();
+    await page.unroute(accountRead);
+  }
+}
+
 export async function redditAccountFlow(page: Page): Promise<void> {
   await openInstanceSettings(page);
   await expect(
     page.getByRole("heading", { name: REDDIT_ACCOUNT_TEXT.sectionTitle, exact: true }),
   ).toBeVisible();
   await expect(page.getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled, { exact: true })).toBeVisible();
-  await pickArchiveFill(page, REDDIT_TEXT.optionOff, REDDIT_TEXT.stateOff);
-  await expect(section(page).getByText(REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly)).toBeVisible();
+  await pickBeforeAccountRead(page, {
+    option: REDDIT_TEXT.optionOff,
+    note: REDDIT_TEXT.stateOff,
+    state: REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly,
+  });
   await pickArchiveFill(page, REDDIT_TEXT.optionOn, REDDIT_TEXT.stateOn);
   await expect(section(page).getByText(REDDIT_ACCOUNT_TEXT.stateNoneFilled)).toBeVisible();
   await expect(button(page, REDDIT_ACCOUNT_TEXT.verify)).toHaveAttribute("aria-disabled", "true");

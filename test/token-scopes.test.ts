@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
+import { UNREADABLE_SCOPES } from "../src/core/contract/agent-token-contract.ts";
 import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
@@ -219,7 +220,7 @@ describe("a token whose stored scopes are unreadable", () => {
 
   after(() => instance.close());
 
-  it("lists with no scopes, and each call answers the 403 of a token that lacks the scope", async () => {
+  it("lists its scopes as unreadable, and each call answers the 403 of a token that lacks the scope", async () => {
     const lacking = await createAgentToken(instance, "lacks read", ["add"]);
     const expected = await instance.sendWithToken(lacking.value, "GET", "/api/items");
 
@@ -247,7 +248,7 @@ describe("a token whose stored scopes are unreadable", () => {
 
     assert.deepEqual(
       unreadable.map(({ id }) => tokens.find((each) => each.id === id)?.scopes),
-      [[], [], []],
+      [UNREADABLE_SCOPES, UNREADABLE_SCOPES, UNREADABLE_SCOPES],
     );
   });
 });

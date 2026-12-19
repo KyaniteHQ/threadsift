@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import type { Token } from "../../src/core/contract/access-wire.ts";
+import type { CreatedToken, Token } from "../../src/core/contract/access-wire.ts";
 import { fetchTokens, revokeAllTokens } from "./access-api.ts";
 import type { Loaded } from "./settings-load-types.ts";
 import { useField } from "./use-form.ts";
@@ -69,7 +69,7 @@ function useBulkRevocation(
 interface Revealed {
   readonly name: string;
   readonly value: string;
-  readonly scopes: Token["scopes"];
+  readonly scopes: CreatedToken["scopes"];
 }
 
 export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
@@ -82,7 +82,7 @@ export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   const bulk = useBulkRevocation(tokens, setTokens);
 
   const created = useCallback(
-    (token: Token, value: string) => {
+    (token: CreatedToken, value: string) => {
       bulk.created();
       add(token);
       setRevealed({ name: token.name, value, scopes: token.scopes });

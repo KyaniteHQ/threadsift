@@ -8,6 +8,15 @@ export type Scope = (typeof SCOPES)[number];
 
 export const ScopeListSchema = z.array(z.enum(SCOPES));
 
+export const TokenScopesSchema = z.union([
+  ScopeListSchema.readonly(),
+  z.object({ kind: z.literal("unreadable") }),
+]);
+
+export type TokenScopes = z.infer<typeof TokenScopesSchema>;
+
+export const UNREADABLE_SCOPES = { kind: "unreadable" } as const satisfies TokenScopes;
+
 export const DEFAULT_SCOPES = ["read", "add"] as const satisfies ReadonlyArray<Scope>;
 
 export const DEFAULT_TOKEN_BUDGET = 200;

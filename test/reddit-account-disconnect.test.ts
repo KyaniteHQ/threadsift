@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
+import { createAgentToken } from "./mcp-client.ts";
 import {
   LATER,
   PATH,
@@ -15,6 +16,11 @@ import {
   fetchJob,
   jobs,
 } from "./reddit-account-fixtures.ts";
+
+const OlderExtensionAnswerSchema = z.object({
+  state: z.enum(["none", "connected", "expired", "unreadable", "missing"]),
+  secretReady: z.boolean(),
+});
 
 describe("Disconnect removes the Reddit account and makes due at once only the jobs that wait for Reddit", () => {
   let instance: Instance;
@@ -56,5 +62,19 @@ describe("Disconnect removes the Reddit account and makes due at once only the j
         [903, "github-rate-limit", LATER],
       ],
     );
+  });
+
+  it("answers a token's Disconnect in the form that an Extension built before readPath reads", async () => {
+    const { value } = await createAgentToken(instance, "older extension", ["read", "reddit"]);
+
+    await connect(instance, SESSION);
+
+    const removed = await instance.sendWithToken(value, "DELETE", "/api/reddit-account");
+
+    assert.deepEqual(OlderExtensionAnswerSchema.safeParse(JSON.parse(removed.body)).data, {
+      state: "none",
+      secretReady: true,
+    });
+    assert.deepEqual(account(instance), []);
   });
 });
