@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
-import type { Item, ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { isEmptyResult, isFiltered, queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
@@ -11,16 +11,16 @@ import type { More } from "./list-paging.ts";
 import type { Ticket } from "./use-ticket.ts";
 
 export type ListState =
-  | { readonly status: "loading"; readonly known: ReadonlyArray<ListItem> }
+  | { readonly status: "loading"; readonly known: ReadonlyArray<Item> }
   | {
       readonly status: "failed";
-      readonly known: ReadonlyArray<ListItem>;
+      readonly known: ReadonlyArray<Item>;
       readonly counts: FilterCounts | null;
     }
   | {
       readonly status: "ready";
-      readonly known: ReadonlyArray<ListItem>;
-      readonly items: ReadonlyArray<ListItem>;
+      readonly known: ReadonlyArray<Item>;
+      readonly items: ReadonlyArray<Item>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly filters: ListQuery;
@@ -49,15 +49,12 @@ export function hasRows(list: Readonly<ListState>): boolean {
   return list.status !== "ready" || !isEmptyResult(list.items.length, list.next);
 }
 
-function replaced(
-  items: ReadonlyArray<ListItem>,
-  item: Readonly<ListItem>,
-): ReadonlyArray<ListItem> {
+function replaced(items: ReadonlyArray<Item>, item: Readonly<Item>): ReadonlyArray<Item> {
   const at = items.findIndex((row) => row.id === item.id);
   return at < 0 ? items : items.with(at, item);
 }
 
-function placed(list: Readonly<Ready>, item: Readonly<ListItem>): ReadonlyArray<ListItem> {
+function placed(list: Readonly<Ready>, item: Readonly<Item>): ReadonlyArray<Item> {
   const { items } = list;
 
   const changed = replaced(items, item);
@@ -76,7 +73,7 @@ function placed(list: Readonly<Ready>, item: Readonly<ListItem>): ReadonlyArray<
 function withItem(
   list: Readonly<ListState>,
   before: Readonly<Item> | undefined,
-  item: Readonly<ListItem>,
+  item: Readonly<Item>,
   place: boolean,
 ): ListState {
   const known = before === undefined ? [item, ...list.known] : replaced(list.known, item);
@@ -104,23 +101,10 @@ export function withKnown(
   item: Readonly<Item>,
   saved: "new" | "known" = "known",
 ): ListState {
-  const current = list.known.find((known) => known.id === item.id);
-  const known = {
-    language: null,
-    description: null,
-    excerpt: null,
-    articleWords: null,
-    firstKept: null,
-    highlightLine: null,
-    summary: null,
-    tags: [],
-    ...current,
-    ...item,
-  };
   return withItem(
     list,
-    current,
-    known,
+    list.known.find((known) => known.id === item.id),
+    item,
     saved === "new" && list.status === "ready" && list.filters.sort === "saved-newest",
   );
 }
@@ -152,10 +136,8 @@ export function withRead(list: Readonly<ListState>, read: Readonly<Item>): ListS
   const current = list.known.find((item) => item.id === read.id);
 
   if (current === undefined) return list;
-  const status = { ...read, readingProgress: current.readingProgress };
-  return sameItem(current, status)
-    ? list
-    : withItem(list, current, { ...current, ...status }, true);
+  const row = { ...read, readingProgress: current.readingProgress };
+  return sameItem(current, row) ? list : withItem(list, current, row, true);
 }
 
 export function withReadingProgress(
@@ -174,12 +156,41 @@ function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
   return JSON.stringify(left) === JSON.stringify({ ...left, ...right });
 }
 
-export function needsReload(list: Readonly<ListState>, read: Readonly<Item>): boolean {
+export type Stale = "pages" | "counts";
+
+export type Change = Stale | "row";
+
+export function staleAfter(list: Readonly<ListState>, read: Readonly<Item>): Change | null {
   const was = list.known.find((item) => item.id === read.id);
-  return (
-    was === undefined ||
-    !sameItem(was, { ...read, wait: was.wait, readingProgress: was.readingProgress })
-  );
+
+  if (was === undefined) return "pages";
+
+  if (sameItem(was, { ...read, wait: was.wait, readingProgress: was.readingProgress })) return null;
+
+  if (list.status !== "ready" || isFiltered(list.filters)) return "pages";
+
+  const { sort } = list.filters;
+
+  if (precedes(sort, was, read) || precedes(sort, read, was)) return "pages";
+
+  return was.digestTopicKey === read.digestTopicKey &&
+    JSON.stringify(was.tags) === JSON.stringify(read.tags)
+    ? "row"
+    : "counts";
+}
+
+export function staleDuring(reading: Stale, again: Stale | null, change: Change): Stale | null {
+  if (reading === "pages" || again === "pages" || change === "pages") return "pages";
+
+  return change === "row" ? again : "counts";
+}
+
+export function withCounts(
+  list: Readonly<ListState>,
+  query: string,
+  counts: Readonly<FilterCounts>,
+): ListState {
+  return readFor(list, query) ? { ...list, counts } : list;
 }
 
 export function continues(list: Readonly<ListState>, query: string, cursor: string): list is Ready {

@@ -9,9 +9,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
+import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { digests, githubRepos, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-view-columns.ts";
-import { coverExcerpt } from "./cover-excerpt.ts";
 import {
   countQueries,
   filterCounts,
@@ -47,7 +47,9 @@ const ITEM_FETCHED = {
   xNote: items.xNote,
 };
 
-export const LISTED_COLUMNS = { ...ITEM_IDENTITY, ...ITEM_FETCHED };
+const ITEM_COLUMNS = { ...ITEM_IDENTITY, ...ITEM_FETCHED };
+
+export const LISTED_COLUMNS = { ...ITEM_COLUMNS, ...LIST_CARD_COLUMNS };
 
 export const DETAIL_COLUMNS = {
   ...ITEM_IDENTITY,
@@ -56,7 +58,7 @@ export const DETAIL_COLUMNS = {
   ...ITEM_FETCHED,
 };
 
-export function selectItems<Fields extends typeof LISTED_COLUMNS>(
+export function selectItems<Fields extends typeof ITEM_COLUMNS>(
   db: Database,
   fields: Fields,
   rule: DigestRule = "current",
@@ -64,6 +66,7 @@ export function selectItems<Fields extends typeof LISTED_COLUMNS>(
   return db
     .select({
       ...fields,
+      shownTitle: itemTitle(),
       ...STATUS_VIEW_COLUMNS,
       ...DIGEST_VIEW_COLUMNS,
       inputs: VIEW_INPUT_COLUMNS,
@@ -116,21 +119,14 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
 }
 
 function pageQuery(db: Database, filters: Readonly<ItemScope>, sort: ItemSort, position?: SQL) {
-  return selectItems(db, { ...LISTED_COLUMNS, ...LIST_CARD_COLUMNS })
+  return listedItems(db)
     .where(and(itemConditions(filters), position))
     .orderBy(...ORDER[sort])
     .limit(PAGE_SIZE + 1);
 }
 
-type PageRow = Readonly<Awaited<ReturnType<typeof pageQuery>>[number]>;
-
-function withExcerpt(row: PageRow) {
-  return { ...row, excerpt: coverExcerpt(row.excerpt, row.kind) };
-}
-
-function itemPage(rows: ReadonlyArray<PageRow>, sort: ItemSort) {
-  const page = pageTail(rows, PAGE_SIZE, (last) => formatCursor(cursorAfter(sort, last)));
-  return { items: page.items.map(withExcerpt), next: page.next };
+function itemPage(rows: ReadonlyArray<ListedItemRow>, sort: ItemSort) {
+  return pageTail(rows, PAGE_SIZE, (last) => formatCursor(cursorAfter(sort, last)));
 }
 
 function pagesAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {

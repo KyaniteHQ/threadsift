@@ -72,12 +72,12 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(saved.status, "processing");
 
     const settled = await instance.settledItem(saved.id);
-
-    assert.equal(settled.status, "ready");
-    assert.equal(settled.digestTitle, DIGEST.title);
-    assert.equal(settled.digestTopic, DIGEST.topic);
+    const page = await instance.read("GET", "/api/items", ItemReadResponseSchema);
+    const { title: shownTitle, topic: digestTopic, summary, tags } = DIGEST;
+    const digest = { shownTitle, digestTitle: shownTitle, digestTopic, summary, tags };
+    assert.partialDeepStrictEqual(settled, { ...digest, status: "ready" });
     assert.equal(settled.digestTopicKey, "databases");
-    assert.ok((await listed("")).includes(saved.id));
+    assert.deepEqual(page.items, [settled]);
     assert.deepEqual(await listed(`?q=${SECRET_WORD}`), [saved.id]);
     assert.deepEqual(await listed("?q=a%20quok"), [saved.id]);
     assert.deepEqual(await listed("?q=q"), []);

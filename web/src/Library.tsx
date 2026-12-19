@@ -41,7 +41,7 @@ export function LibraryContent(props: LibraryContentProps) {
 
   return (
     <>
-      <title>{titleOf("library", openItem?.digestTitle ?? openItem?.title ?? "")}</title>
+      <title>{titleOf("library", openItem?.shownTitle ?? "")}</title>
       <SkipButton pane={view.listPane} inert={covered} />
       <Masthead inert={covered} hidden={paged} />
       <div ref={root} className={classes.join(" ")}>

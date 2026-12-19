@@ -53,7 +53,7 @@ export function ReaderHead({
   tryAgain: RetryOpened;
 }>) {
   const title = useRef<HTMLHeadingElement>(null);
-  const name = item.digestTitle ?? item.title;
+  const name = item.shownTitle;
   const link = detail?.link ?? null;
 
   useEffect(() => {

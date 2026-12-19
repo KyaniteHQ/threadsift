@@ -1,15 +1,13 @@
 import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
+import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { continues } from "./list-state.ts";
-import type { ListState } from "./list-state.ts";
+import { continues, failedList, withCounts } from "./list-state.ts";
+import type { ListState, Stale } from "./list-state.ts";
 
 export type Answer = ItemList & { readonly filters: ListQuery };
 
-function merged(
-  known: ReadonlyArray<ListItem>,
-  incoming: ReadonlyArray<ListItem>,
-): ReadonlyArray<ListItem> {
+function merged(known: ReadonlyArray<Item>, incoming: ReadonlyArray<Item>): ReadonlyArray<Item> {
   if (known.length === 0) return incoming;
   if (incoming.length === 0) return known;
 
@@ -28,10 +26,10 @@ function merged(
 }
 
 function updatedDuringRead(
-  items: ReadonlyArray<ListItem>,
-  before: ReadonlyArray<ListItem>,
-  now: ReadonlyArray<ListItem>,
-): ReadonlyArray<ListItem> {
+  items: ReadonlyArray<Item>,
+  before: ReadonlyArray<Item>,
+  now: ReadonlyArray<Item>,
+): ReadonlyArray<Item> {
   if (before === now) return items;
 
   const prior = new Map(before.map((item) => [item.id, item]));
@@ -70,11 +68,33 @@ export function loaded(
   };
 }
 
+interface Taken {
+  readonly stale: Stale;
+  readonly answer: ItemList | null;
+  readonly filters: ListQuery;
+  readonly before: ReadonlyArray<Item>;
+}
+
+export function taken(
+  current: Readonly<ListState>,
+  { stale, answer, filters, before }: Readonly<Taken>,
+): ListState {
+  const asked = queryOf(filters);
+
+  if (stale === "counts") {
+    return answer === null ? current : withCounts(current, asked, answer.counts);
+  }
+
+  return answer === null
+    ? failedList(current, asked)
+    : loaded(current, { ...answer, filters }, before);
+}
+
 export function appended(
   list: Readonly<ListState>,
   page: Readonly<ItemPage>,
   position: Readonly<{ query: string; cursor: string }>,
-  before: ReadonlyArray<ListItem>,
+  before: ReadonlyArray<Item>,
 ): ListState {
   if (!continues(list, position.query, position.cursor)) return list;
 

@@ -4,7 +4,7 @@ import type { RefObject, SyntheticEvent } from "react";
 import type { Settings } from "../../design/system/settings-table.ts";
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemCover } from "./ItemCover.tsx";
 import { KeptStrip, RowBars, RowDigest } from "./ItemRowLines.tsx";
@@ -14,7 +14,7 @@ import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
 import { SharedTitle } from "./SharedItem.tsx";
 
-function rowClasses(item: Readonly<ListItem>): string {
+function rowClasses(item: Readonly<Item>): string {
   return [
     "it",
     ...(item.linkOnly ? ["it-link-only"] : []),
@@ -23,11 +23,7 @@ function rowClasses(item: Readonly<ListItem>): string {
   ].join(" ");
 }
 
-function shownImage(
-  item: Readonly<ListItem>,
-  wanted: boolean,
-  broken: string | null,
-): ListItem["image"] {
+function shownImage(item: Readonly<Item>, wanted: boolean, broken: string | null): Item["image"] {
   const { image } = item;
 
   return wanted && image !== null && image.url !== broken ? image : null;
@@ -40,7 +36,7 @@ function CardImage({
   eager,
   broke,
 }: Readonly<{
-  image: NonNullable<ListItem["image"]>;
+  image: NonNullable<Item["image"]>;
   eager: boolean;
   broke: (url: string) => void;
 }>) {
@@ -118,7 +114,7 @@ function RowTitle({
   isOpen,
   open,
 }: Readonly<{
-  item: ListItem;
+  item: Item;
   ids: RowIds;
   link: RefObject<HTMLAnchorElement | null>;
   isOpen: boolean;
@@ -130,7 +126,7 @@ function RowTitle({
     }, [item.id, open]),
   );
 
-  const title = item.digestTitle ?? item.title;
+  const title = item.shownTitle;
 
   return (
     <div className="it-heading">
@@ -171,7 +167,7 @@ export const ItemRow = memo(function ItemRow({
   tryAgain,
   open,
 }: Readonly<{
-  item: ListItem;
+  item: Item;
   sort: ItemSort;
   now: number;
   layout: Settings["layout"];
@@ -180,7 +176,7 @@ export const ItemRow = memo(function ItemRow({
   isOpen: boolean;
   attention: Attention;
   attended: () => void;
-  tryAgain: (item: ListItem) => void;
+  tryAgain: (item: Item) => void;
   open: (id: number) => void;
 }>) {
   const row = useRef<HTMLElement>(null);
