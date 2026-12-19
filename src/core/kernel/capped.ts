@@ -76,15 +76,7 @@ export async function readWithin(
   body: AsyncIterable<Uint8Array>,
   maxBytes: number,
 ): Promise<Uint8Array | null> {
-  const chunks: Array<Uint8Array> = [];
-  let held = 0;
+  const { bytes, cut } = await readCapped(body, maxBytes);
 
-  const fits = await intake(body, (chunk) => {
-    held += chunk.length;
-    chunks.push(chunk);
-
-    return held <= maxBytes;
-  });
-
-  return fits ? joinedBytes(chunks) : null;
+  return cut ? null : bytes;
 }

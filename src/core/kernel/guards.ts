@@ -8,7 +8,7 @@ import type { Database } from "./database.ts";
 
 const REFUSED_AS = { write: 0, restore: 2, outcome: 3, budget: 4 } as const;
 
-export type Refusal = keyof typeof REFUSED_AS;
+type Refusal = keyof typeof REFUSED_AS;
 
 const refusedAs = (refusal: Refusal) => sql.raw(String(REFUSED_AS[refusal]));
 
@@ -32,12 +32,9 @@ function failedCheck(refusal: Refusal): RegExp {
   );
 }
 
-const REFUSALS = {
-  write: failedCheck("write"),
-  restore: failedCheck("restore"),
-  outcome: failedCheck("outcome"),
-  budget: failedCheck("budget"),
-};
+const REFUSALS = (["write", "restore", "budget", "outcome"] as const).map(
+  (refusal) => [refusal, failedCheck(refusal)] as const,
+);
 
 export function holdsNoRow(db: Database, table: SQLiteTable, matching: Readonly<SQLWrapper>) {
   return notExists(
@@ -91,13 +88,7 @@ export function refusedBy(cause: unknown, refusal: Readonly<RegExp>): boolean {
 }
 
 function refusalOf(cause: unknown): Refusal | null {
-  if (refusedBy(cause, REFUSALS.write)) return "write";
-
-  if (refusedBy(cause, REFUSALS.restore)) return "restore";
-
-  if (refusedBy(cause, REFUSALS.budget)) return "budget";
-
-  return refusedBy(cause, REFUSALS.outcome) ? "outcome" : null;
+  return REFUSALS.find(([, failed]) => refusedBy(cause, failed))?.[0] ?? null;
 }
 
 export function refusedWith(cause: unknown, refusal: Refusal): boolean {

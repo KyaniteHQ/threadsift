@@ -3,7 +3,7 @@ import { and, eq, exists, or, sql } from "drizzle-orm";
 import { NAMED_FILES } from "../../features/restore/core/named-files.ts";
 import { ITEM_FILES_ROOT, finalKeyOf, isSweptKey } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
-import { logFailure } from "../kernel/failure-log.ts";
+import { bestEffort } from "../kernel/failure-log.ts";
 import type { FileStore } from "../kernel/file-store.ts";
 import type { JobPorts } from "../kernel/job-outcome.ts";
 import { ATTEMPT_FILES } from "../kernel/job-rows.ts";
@@ -94,11 +94,9 @@ export async function deleteQuietly(
 ): Promise<void> {
   if (keys.length === 0) return;
 
-  try {
+  await bestEffort({ event: "file-not-deleted", fields: { keys: keys.length } }, async () => {
     await ports.files.delete(await doomed(keys));
-  } catch (error) {
-    logFailure("file-not-deleted", { keys: keys.length }, error);
-  }
+  });
 }
 
 export async function unnamed(
