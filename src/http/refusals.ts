@@ -99,17 +99,9 @@ export function refusing(c: Context, refusal: Readonly<Refusal>) {
       return c.json(refusal.body, 429);
     }
 
-    case 503: {
-      return c.json(refusal.body, 503);
-    }
-
-    case 400: {
-      return c.json(refusal.body, 400);
-    }
-
+    case 503:
+    case 400:
     case 403:
-      return c.json(refusal.body, 403);
-
     case 409:
     case 413: {
       return c.json(refusal.body, refusal.status);

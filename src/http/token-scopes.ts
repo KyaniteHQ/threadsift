@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 
-import { SCOPES, missingScope, pasteScopes } from "../core/contract/agent-token-contract.ts";
+import { SCOPES, missingScope } from "../core/contract/agent-token-contract.ts";
 import type { Scope, NeededScopes } from "../core/contract/agent-token-contract.ts";
 import { DEMO_REFUSAL, scopeRefusal } from "../core/contract/error-wire.ts";
 import type { Caller } from "../features/access/core/caller.ts";
@@ -59,10 +59,6 @@ export function heldScopes(c: Context): ReadonlyArray<Scope> {
     default:
       return principal satisfies never;
   }
-}
-
-export function requirePasteScopes(c: Context, sendsDigest: boolean): void {
-  requireScopes(c, pasteScopes(sendsDigest));
 }
 
 export function callerOf(c: Context): Caller {
