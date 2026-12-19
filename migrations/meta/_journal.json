@@ -155,6 +155,13 @@
       "when": 1797653703052,
       "tag": "0021_x_authors_and_media_role",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797654870165,
+      "tag": "0022_disagreement_pins",
+      "breakpoints": true
     }
   ]
 }

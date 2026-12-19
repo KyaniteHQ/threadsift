@@ -127,6 +127,11 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     drops: ["threads.x_attribution"],
     restarted: ["media"],
   },
+  "0022_disagreement_pins.sql": {
+    drops: ["pins.from_item_id", "pins.into_item_id", "pins.from_digest", "pins.into_digest"],
+    fewer: ["pins"],
+    restarted: ["pins"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

@@ -132,7 +132,7 @@ describe("the proposal constraints keep a state with the kinds that hold it and 
   }
 });
 
-describe("the Pin constraints hold which columns each Pin kind uses", () => {
+describe("the Pin constraints hold which target each merge Pin kind uses", () => {
   let storage: Storage;
   let database: DatabaseSync;
 
@@ -142,42 +142,22 @@ describe("the Pin constraints hold which columns each Pin kind uses", () => {
     database.exec(`
       insert into tags (id, key, name) values (1, 'a', 'A');
       insert into topics (id, key, name) values (1, 'x', 'X');
-      insert into items (id, source, kind, normalized_url, original_url, saved_at) values
-        (1, 'article', 'article', 'u1', 'u1', 1), (2, 'article', 'article', 'u2', 'u2', 2);
     `);
   });
 
   after(() => storage?.close());
 
-  const ITEM_COLUMNS = ["from_item_id", "into_item_id", "from_digest", "into_digest"] as const;
   const INVALID_PINS = [
+    ["a Tag Pin without a Tag", "tag-merge", [], []],
+    ["a Tag Pin that names a Topic", "tag-merge", ["into_topic_id"], [1]],
     [
-      "a disagreement Pin without a token",
-      "items-disagree",
-      ["from_item_id", "into_item_id"],
-      [1, 2],
+      "a Tag Pin that names a Tag and a Topic",
+      "tag-merge",
+      ["into_tag_id", "into_topic_id"],
+      [1, 1],
     ],
-    [
-      "a disagreement Pin without an Item",
-      "items-disagree",
-      ["from_digest", "into_digest"],
-      [1, 2],
-    ],
-    ["a disagreement Pin that names one Item twice", "items-disagree", ITEM_COLUMNS, [1, 1, 1, 2]],
-    [
-      "a disagreement Pin that names a Tag",
-      "items-disagree",
-      [...ITEM_COLUMNS, "into_tag_id"],
-      [1, 2, 1, 2, 1],
-    ],
-    [
-      "a disagreement Pin that names a Topic",
-      "items-disagree",
-      [...ITEM_COLUMNS, "into_topic_id"],
-      [1, 2, 1, 2, 1],
-    ],
-    ["a Tag Pin that names an Item", "tag-merge", ["into_tag_id", "from_item_id"], [1, 1]],
-    ["a Topic Pin that holds a token", "topic-merge", ["into_topic_id", "into_digest"], [1, 3]],
+    ["a Topic Pin without a Topic", "topic-merge", [], []],
+    ["a Topic Pin that names a Tag", "topic-merge", ["into_tag_id"], [1]],
   ] as const;
 
   INVALID_PINS.forEach(([name, kind, columns, values]) => {
@@ -187,15 +167,13 @@ describe("the Pin constraints hold which columns each Pin kind uses", () => {
   });
 
   it("refuses an update that breaks a Pin of each kind", () => {
-    storage.insertPin("items-disagree", "refused", ITEM_COLUMNS, [1, 2, 1, 2]);
-    database.exec(
-      "insert into pins (kind, from_key, from_name, into_tag_id, created_at) values ('tag-merge', 'tag', 'a name', 1, 0)",
-    );
+    storage.insertPin("tag-merge", "tag", ["into_tag_id"], [1]);
+    storage.insertPin("topic-merge", "topic", ["into_topic_id"], [1]);
 
     [
-      "update pins set into_item_id = from_item_id where kind = 'items-disagree'",
-      "update pins set into_tag_id = 1 where kind = 'items-disagree'",
-      "update pins set from_digest = 3 where kind = 'tag-merge'",
+      "update pins set into_topic_id = 1 where kind = 'tag-merge'",
+      "update pins set into_tag_id = null where kind = 'tag-merge'",
+      "update pins set into_tag_id = 1 where kind = 'topic-merge'",
     ].forEach((statement) => {
       assert.throws(() => {
         database.exec(statement);
@@ -238,6 +216,7 @@ describe("Proposals and Pins refuse unknown values and mismatched subjects", () 
     );
 
     assert.throws(() => insert.run("unknown", into), /pins_values/u);
+    assert.throws(() => insert.run("items-disagree", into), /pins_values/u);
 
     insert.run("tag-merge", into);
 

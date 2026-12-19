@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
-import type { PinKind, ProposalKind } from "../src/core/contract/proposal-contract.ts";
+import type { MergeKind, ProposalKind } from "../src/core/contract/proposal-contract.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -37,7 +37,7 @@ export async function openStorage() {
   }
 
   const insertPin = (
-    kind: PinKind,
+    kind: MergeKind,
     key: string,
     columns: ReadonlyArray<string>,
     values: ReadonlyArray<number>,

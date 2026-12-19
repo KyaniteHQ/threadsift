@@ -5,8 +5,6 @@ import type { RESTORING_CODE } from "./restore-contract.ts";
 
 export const MERGE_KINDS = ["tag-merge", "topic-merge"] as const;
 
-export const PIN_KINDS = [...MERGE_KINDS, "items-disagree"] as const;
-
 export const PROPOSAL_KINDS = [
   ...MERGE_KINDS,
   "highlight-lost",
@@ -17,8 +15,6 @@ export const PROPOSAL_KINDS = [
 export const PROPOSAL_STATES = ["open", "accepting", "rejected", "declined"] as const;
 
 export type MergeKind = (typeof MERGE_KINDS)[number];
-
-export type PinKind = (typeof PIN_KINDS)[number];
 
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
 

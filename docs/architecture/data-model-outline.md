@@ -27,7 +27,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 [Proposals](../wiki.md#proposals) in the library wiki owns their behaviour. These storage rules have reasons the schema does not show:
 
 - `unit_revision` is the guard token of the merge units, because the cursor can go back to 0.
-- `from_digest` and `into_digest` of `items_disagree_proposals` have no foreign key, because a new Digest replaces the Digest row of its Item.
+- `from_digest` and `into_digest` of `items_disagree_proposals`, and `low_digest` and `high_digest` of `disagreement_pins`, have no foreign key, because a new Digest replaces the Digest row of its Item.
 - A subject row references `proposals` with no `ON DELETE cascade`, so deleting a `proposals` row that still has a subject row fails. A cascade in that direction would close a loop through the five `<table>_gone` triggers, and D1 refuses a statement whose trigger programs nest more than 10 levels (Trigger depth on D1 in [Decisions and evidence](decisions-and-evidence.md)). Code that removes a Proposal deletes its subject row.
 
 ## Highlights
