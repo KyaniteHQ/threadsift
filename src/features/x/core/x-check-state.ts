@@ -98,6 +98,7 @@ export async function claimedRun(
     removed: 0,
     refreshed: 0,
     cursor: claim.cursor,
+    downloadedAt: null,
     attempts: 0,
     reservedMicros: claim.reservedMicros,
     reservedDay: claim.reservedDay,
@@ -158,13 +159,11 @@ export async function stampedDownload(
 ): Promise<number | null> {
   const [written] = await db
     .update(xChecks)
-    .set({ cursor: sql`coalesce(${xChecks.cursor}, ${String(now)})` })
+    .set({ downloadedAt: sql`coalesce(${xChecks.downloadedAt}, ${now})` })
     .where(and(fenced(fence), eq(xChecks.state, "running"), holdsCheckLease(lease)))
-    .returning({ cursor: xChecks.cursor });
+    .returning({ downloadedAt: xChecks.downloadedAt });
 
-  const stamp = written?.cursor ?? null;
-
-  return stamp === null ? null : Number(stamp);
+  return written?.downloadedAt ?? null;
 }
 
 interface Progress {
@@ -229,6 +228,7 @@ export async function endedRun(
       reason: outcome.kind === "failed" ? outcome.reason : null,
       looked: outcome.counts?.looked ?? sql`${xChecks.looked}`,
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
+      downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,
     })
     .where(and(fenced(fence), inArray(xChecks.state, LIVE), ownedBy(lease)))
     .returning();
