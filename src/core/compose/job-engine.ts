@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, inArray, lt, lte, notExists, or, sql } f
 import type { SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import { CLAIM_MARGIN_MS, JOB_KINDS, UNOWNED_JOB_KINDS } from "../contract/job-contract.ts";
+import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { logFailure } from "../kernel/failure-log.ts";
 import { claimedRow } from "../kernel/job-outcome.ts";
@@ -19,18 +19,21 @@ function caseOnKind(whens: ReadonlyArray<SQL>): SQL {
   return sql`case ${jobs.kind} ${sql.join([...whens], sql` `)} end`;
 }
 
-function inputValue(input: Readonly<InputFact>, column: SQLiteColumn): SQL {
-  return sql`(select ${column} from ${column.table} where ${input.key} = ${jobs.itemId})`;
+interface InputColumn {
+  readonly key: SQLiteColumn;
+  readonly value: SQLiteColumn;
 }
 
-function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => SQLiteColumn | undefined) {
+function inputValue({ key, value }: Readonly<InputColumn>): SQL {
+  return sql`(select ${value} from ${value.table} where ${key} = ${jobs.itemId})`;
+}
+
+function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => InputColumn | undefined) {
   const whens = JOB_KINDS.flatMap((kind) => {
     const { input } = specs[kind];
     const column = input === undefined ? undefined : pick(input);
 
-    return input === undefined || column === undefined
-      ? []
-      : [sql`when ${kind} then ${inputValue(input, column)}`];
+    return column === undefined ? [] : [sql`when ${kind} then ${inputValue(column)}`];
   });
 
   return whens.length === 0 ? sql`null` : caseOnKind(whens);
@@ -39,7 +42,7 @@ function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => SQLiteCol
 interface Fragments {
   readonly leaseMs: SQL;
   readonly inputVersion: SQL;
-  readonly pendingInput: SQL;
+  readonly suppliedInput: SQL;
 }
 
 function fragmentsOf(specs: Specs): Fragments {
@@ -47,23 +50,20 @@ function fragmentsOf(specs: Specs): Fragments {
     leaseMs: caseOnKind(
       JOB_KINDS.map((kind) => sql`when ${kind} then ${specs[kind].deadlineMs + CLAIM_MARGIN_MS}`),
     ),
-    inputVersion: inputCase(specs, ({ version }) => version),
-    pendingInput: inputCase(specs, ({ pending }) => pending),
+    inputVersion: inputCase(specs, ({ key, version }) => ({ key, value: version })),
+    suppliedInput: inputCase(specs, ({ supplied }) => supplied),
   };
 }
 
-function topicFree(now: number): SQL {
-  return sql`not exists (select 1 from ${jobs} as topic_holder where topic_holder.topic_id = ${jobs.topicId} and topic_holder.state = 'running' and topic_holder.claim_expires >= ${now})`;
-}
+const RUN_JOB_KINDS = [...jobKindsAbout("export"), ...jobKindsAbout("restore")];
 
 function isDue(specs: Specs, db: Database, now: number) {
   return and(
-    or(inArray(jobs.kind, UNOWNED_JOB_KINDS), holdsNoRestore(db)),
+    or(inArray(jobs.kind, RUN_JOB_KINDS), holdsNoRestore(db)),
     or(
       and(jobIs("queued"), lte(jobs.nextAttemptAt, now)),
       and(jobIs("running"), lt(jobs.claimExpires, now)),
     ),
-    topicFree(now),
     or(
       ...JOB_KINDS.map((kind) =>
         and(
@@ -88,7 +88,7 @@ function dueIds(specs: Specs, db: Database, now: number, limit: number) {
 
 async function claim(
   specs: Specs,
-  { leaseMs, inputVersion, pendingInput }: Readonly<Fragments>,
+  { leaseMs, inputVersion, suppliedInput }: Readonly<Fragments>,
   db: Database,
   which: (now: number) => SQL,
 ): Promise<ClaimedRow | null> {
@@ -99,9 +99,9 @@ async function claim(
     .set({
       state: "running",
       claimExpires: sql`${now} + ${leaseMs}`,
-      attempts: sql`case when ${jobs.attemptGeneration} <> ${inputVersion} then 0 else ${jobs.attempts} + (${jobIs("running")}) end`,
+      attempts: sql`case when ${jobs.attemptGeneration} <> ${inputVersion} or ${jobs.attemptSupplied} is not ${suppliedInput} then 0 else ${jobs.attempts} + (${jobIs("running")}) end`,
       attemptGeneration: inputVersion,
-      attemptPending: pendingInput,
+      attemptSupplied: suppliedInput,
       waitReason: null,
     })
     .where(and(which(now), isDue(specs, db, now)))

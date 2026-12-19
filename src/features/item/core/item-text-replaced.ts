@@ -1,72 +1,65 @@
-import { and, eq, inArray, lt, not, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lt, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED } from "../../../core/contract/job-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestField, hasDigest, storedTags } from "../../../core/kernel/digest-stored.ts";
+import { hasDigest } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import { opening } from "../../../core/kernel/job-rows.ts";
+import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { jobIs } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { digests, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
+import {
+  digests,
+  items,
+  itemTags,
+  jobs,
+  relatedItems,
+  tags,
+  topics,
+} from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 
-export function itemTextReplaced(db: Database, where: SQL, sameTextAt: number | null) {
-  const unchanged = sameTextAt === null ? sql`0` : sql`${items.generation} = ${sameTextAt + 1}`;
-
+export function itemTextReplaced(db: Database, where: SQL) {
   return [
-    db
-      .update(items)
-      .set({ readingProgress: null, readToEnd: false })
-      .where(and(where, not(unchanged))),
+    db.update(items).set({ readingProgress: null, readToEnd: false }).where(where),
     ...STALE.itemChanged(db, where),
   ] as const;
 }
 
 type PublishedDigest = Readonly<
-  Pick<typeof digests.$inferSelect, "itemId" | "generation" | "digest" | "topic">
+  Pick<typeof digests.$inferSelect, "itemId" | "generation" | "title" | "summary"> & {
+    topicKey: string;
+    tagKeys: string;
+  }
 >;
 
-function tagSet(stored: SQL): SQL {
-  return sql`(select json_group_array(value order by value) from (select distinct value from json_each(${stored}, '$.tags')))`;
+function topicDiffers({ itemId, topicKey }: PublishedDigest): SQL {
+  return sql`(select ${topics.key} from ${topics} where ${topics.id} = (select ${items.topicId} from ${items} where ${items.id} = ${itemId})) is not ${topicKey}`;
 }
 
-function tagsDiffer(digest: string, keyedAlike: string | null): SQL {
-  const sets = sql`(case when json_valid(${digests.digest}) then case when json_type(${digests.digest}, '$.tags') = 'array' then ${tagSet(sql`${digests.digest}`)} end end) is not ${tagSet(sql`${digest}`)}`;
-  const repeated = sql`(case when json_valid(${digests.digest}) then (select count(*) from json_each(${digests.digest}) where key = 'tags') > 1 end) is 1`;
-  const changed =
-    keyedAlike === null ? sets : sql`(${sets} and ${storedTags} is not ${keyedAlike})`;
+function tagsDiffer({ itemId, tagKeys }: PublishedDigest): SQL {
+  const linked = sql`select ${tags.key} from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${itemId}`;
 
-  return sql`(${repeated} or ${changed})`;
+  return sql`(exists (${linked} and ${tags.key} not in (select value from json_each(${tagKeys}))) or exists (select 1 from json_each(${tagKeys}) as wanted where wanted.value not in (${linked})))`;
 }
 
-function explanationChanged(
-  { itemId, digest, topic }: PublishedDigest,
-  role: "candidate" | "source",
-  keyedAlike: string | null,
-): SQL {
+function explanationChanged(published: PublishedDigest, role: "candidate" | "source"): SQL {
+  const { itemId, title, summary } = published;
   const differs = [
-    sql`${digestField("title", digests.digest)} is not json_extract(${digest}, '$.title')`,
-    sql`${digests.topic} is not ${topic}`,
-    sql`${digestField("summary", digests.digest)} is not json_extract(${digest}, '$.summary')`,
-    ...(role === "source" ? [tagsDiffer(digest, keyedAlike)] : []),
+    sql`${digests.title} is not ${title}`,
+    topicDiffers(published),
+    sql`${digests.summary} is not ${summary}`,
+    ...(role === "source" ? [tagsDiffer(published)] : []),
   ];
 
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and (${sql.join(differs, sql` or `)}))`;
 }
 
-export function replacedTextDigested(
-  db: Database,
-  stored: PublishedDigest,
-  now: number,
-  keyedAlike: string | null,
-) {
-  const { itemId, generation } = stored;
+export function replacedTextDigested(db: Database, published: PublishedDigest, now: number) {
+  const { itemId, generation } = published;
   const unverified = not(hasDigest(itemId));
   const replaced = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${lt(digests.generation, generation)})`;
-  const outdated =
-    or(unverified, replaced, explanationChanged(stored, "candidate", keyedAlike)) ?? sql`0`;
-  const revised = or(unverified, explanationChanged(stored, "source", keyedAlike)) ?? sql`0`;
+  const outdated = or(unverified, replaced, explanationChanged(published, "candidate")) ?? sql`0`;
+  const revised = or(unverified, explanationChanged(published, "source")) ?? sql`0`;
   const linking = (source: SQL) =>
     and(
       sql`${source} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,
@@ -78,23 +71,19 @@ export function replacedTextDigested(
       db,
       and(
         eq(jobs.kind, "related_pick"),
-        sql`not (${jobIs("queued")} and ${jobs.page} is null and ${jobs.waitReason} is null)`,
+        sql`not (${jobIs("queued")} and ${jobs.singleCall} is null and ${jobs.waitReason} is null)`,
         linking(sql`${jobs.itemId}`),
       ) ?? sql`0`,
     ),
     ...closeMatchingJobs(
       db,
-      and(
-        eq(jobs.kind, "related_pick"),
-        eq(jobs.itemId, itemId),
-        inArray(jobs.page, [SINGLE_MODEL_CALL, SINGLE_MODEL_CALL_USED]),
-      ) ?? sql`0`,
+      and(eq(jobs.kind, "related_pick"), eq(jobs.itemId, itemId), isNotNull(jobs.singleCall)) ??
+        sql`0`,
     ),
-    opening(db, {
+    openingItemJob(db, {
       kind: "related_pick",
-      address: sql`${items.originalUrl}`,
       now,
-      page: SINGLE_MODEL_CALL,
+      singleCall: "unspent",
       where: and(providerSet(), linking(sql`${items.id}`)) ?? sql`0`,
     }),
     ...STALE.itemChanged(db, linking(sql`${items.id}`)),

@@ -154,7 +154,6 @@
   "test/topic-index.test.ts": 2,
   "test/topic-overview-concurrency.test.ts": 0.4,
   "test/topic-overview-open.test.ts": 7.2,
-  "test/topic-overview-start.test.ts": 0.4,
   "test/topic-pages.test.ts": 0.4,
   "test/topic-pins-guard.test.ts": 0.1,
   "test/topic-pins-publish.test.ts": 0.4,

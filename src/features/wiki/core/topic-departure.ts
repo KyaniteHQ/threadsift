@@ -1,20 +1,14 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, openingTopicJob } from "../../../core/kernel/job-rows.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { items, jobs, topicPages } from "../../../core/kernel/schema.ts";
-import {
-  hasBuiltItem,
-  coverageGaps,
-  openOverviewJob,
-  overviewOwner,
-  removedItemIds,
-} from "./topic-coverage.ts";
+import { items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
+import { hasBuiltItem, coverageGaps, removedItemIds } from "./topic-coverage.ts";
 
 function topicOf(itemId: number) {
   return sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
@@ -22,38 +16,36 @@ function topicOf(itemId: number) {
 
 export function openingOverview(
   db: Database,
-  itemId: number | Readonly<SQLWrapper>,
-  when: SQL = sql`1`,
+  topicId: number | Readonly<SQLWrapper>,
+  when: Readonly<SQLWrapper> = sql`1`,
 ) {
-  return opening(db, {
+  return openingTopicJob(db, {
     kind: "topic_overview",
-    address: sql`${items.originalUrl}`,
     now: Date.now(),
-    where: and(eq(items.id, itemId), isNotNull(items.topicId), providerSet(), when) ?? sql`0`,
-    topicId: sql`${items.topicId}`,
+    where: sql`${topics.id} = ${topicId} and ${providerSet()} and ${when}`,
   });
 }
 
 export function restoredOverviews(db: Database) {
-  return openingOverview(db, overviewOwner(items.topicId), coverageGaps(items.topicId));
+  return openingOverview(db, topics.id, coverageGaps(topics.id));
 }
 
 export function departingOverview(db: Database, itemId: number, nextTopic: SQL) {
   const topic = topicOf(itemId);
   const leaving = sql`${topic} is not ${nextTopic}`;
-  const remaining = overviewOwner(topic, sql`member.id <> ${itemId}`);
+  const emptied = sql`not exists (select 1 from ${items} as member where member.topic_id = ${topic} and member.id <> ${itemId})`;
   const pageLeft = and(eq(topicPages.topicId, topic), leaving);
 
   return [
-    db.delete(topicPages).where(and(pageLeft, sql`${remaining} is null`)),
+    db.delete(topicPages).where(and(pageLeft, emptied)),
     db
       .update(topicPages)
       .set({ overview: null, revision: sql`${topicPages.revision} + 1` })
       .where(and(pageLeft, isNotNull(topicPages.overview))),
     openingOverview(
       db,
-      remaining,
-      sql`${leaving} and (${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)})) and ${openOverviewJob(topic, itemId)} is null`,
+      topic,
+      sql`${leaving} and (${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)}))`,
     ),
   ] as const;
 }
@@ -65,7 +57,7 @@ export function departedJobRows(
   return openedRows(results, departure.length - 1, 1);
 }
 
-export async function enqueueDepartedOverviews(ports: JobPorts, itemId: number): Promise<void> {
+export async function enqueueOverviewsOf(ports: JobPorts, itemId: number): Promise<void> {
   try {
     const rows = await ports.db
       .select({ id: jobs.id })
@@ -74,8 +66,7 @@ export async function enqueueDepartedOverviews(ports: JobPorts, itemId: number):
         and(
           eq(jobs.kind, "topic_overview"),
           jobOpen(),
-          sql`${jobs.topicId} is not ${topicOf(itemId)}`,
-          hasBuiltItem(jobs.topicId, itemId),
+          or(eq(jobs.topicId, topicOf(itemId)), hasBuiltItem(jobs.topicId, itemId)),
         ),
       );
     await enqueueRows(ports, rows);

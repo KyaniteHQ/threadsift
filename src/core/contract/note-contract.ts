@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { codePointCount } from "./code-points.ts";
+import { RevisedItemSchema } from "./revised-item.ts";
 import { WholeCount } from "./whole-count.ts";
 
 export const NOTE_MAX_CODE_POINTS = 10_000;
@@ -21,7 +22,7 @@ export const NoteViewSchema = z.object({ body: z.string().nullable(), revision: 
 
 export const SaveNoteRequestSchema = z.object({ body: BodySchema, revision: WholeCount });
 
-export const NoteResponseSchema = z.object({ note: NoteViewSchema });
+export const NoteResponseSchema = RevisedItemSchema.extend({ note: NoteViewSchema });
 
 export const NoteConflictSchema = z.object({ error: z.string(), note: NoteViewSchema });
 

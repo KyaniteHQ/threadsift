@@ -19,10 +19,13 @@ export function redditSessionOf(text: string): string | null {
 
 export const RedditSessionInputSchema = z.object({ session: z.string() });
 
-export const RedditAccountViewSchema = z.object({
-  state: z.enum(REDDIT_ACCOUNT_VIEW_STATES),
-  secretReady: z.boolean(),
-});
+export const RedditAccountViewSchema = z.union([
+  z.object({ state: z.literal("connected"), readPath: z.literal("account") }),
+  z.object({
+    state: z.enum(REDDIT_ACCOUNT_VIEW_STATES).exclude(["connected"]),
+    readPath: z.enum(["archive", "link-only"]),
+  }),
+]);
 
 export type RedditAccountView = z.infer<typeof RedditAccountViewSchema>;
 
@@ -33,6 +36,22 @@ const RedditAccountRefusedSchema = z.object({
 
 export const RedditAccountSaveResponseSchema = z.union([
   RedditAccountViewSchema,
+  RedditAccountRefusedSchema,
+]);
+
+export const RedditAccountAnswerSchema = z.intersection(
+  RedditAccountViewSchema,
+  z.object({ secretReady: z.boolean() }),
+);
+
+export type RedditAccountAnswer = z.infer<typeof RedditAccountAnswerSchema>;
+
+export function redditAccountAnswer(view: RedditAccountView): RedditAccountAnswer {
+  return { ...view, secretReady: view.state !== "no-sealing-key" };
+}
+
+export const RedditAccountSaveAnswerSchema = z.union([
+  RedditAccountAnswerSchema,
   RedditAccountRefusedSchema,
 ]);
 

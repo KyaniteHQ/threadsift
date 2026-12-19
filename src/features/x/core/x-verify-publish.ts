@@ -1,6 +1,10 @@
 import { X_VERIFY_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedJob, JobPorts, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import type {
+  ClaimedIntakeJob,
+  JobPorts,
+  SettledOutcome,
+} from "../../../core/kernel/job-outcome.ts";
 import { settledThread } from "../../item/core/fetch-content.ts";
 import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
@@ -18,14 +22,14 @@ type Ready = Extract<Progress, { kind: "ready" }>;
 
 export function withdrawn(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   revision: number,
   note: WithdrawnNote = null,
 ): SettledOutcome {
   return { writes: unreadableWrites(ports.db, job.itemId, revision, note) };
 }
 
-async function rebuilt(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<SettledOutcome> {
+async function rebuilt(ports: JobPorts, job: Readonly<ClaimedIntakeJob>): Promise<SettledOutcome> {
   const stored = await verificationOf(ports.db, job.itemId);
 
   if (stored.kind === "missing") return { writes: [] };
@@ -43,7 +47,7 @@ async function rebuilt(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<Sett
 function reportVerified({
   thread,
   dropped,
-  followUps,
+  posts,
   quotes,
   unverifiedTails,
   photoless,
@@ -51,7 +55,7 @@ function reportVerified({
   report("x-verify", {
     replies: thread.replies.length,
     dropped,
-    followUps,
+    followUps: posts.filter(({ role }) => role === "follow-up").length,
     quoted: quotes.length,
     unverifiedTails,
     photoless,
@@ -60,7 +64,7 @@ function reportVerified({
 
 async function published(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   row: Readonly<Verification>,
   ready: Readonly<Ready>,
 ): Promise<SettledOutcome> {
@@ -99,7 +103,7 @@ async function published(
 
 export function ended(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   row: Readonly<Verification>,
   ending: Readonly<Ending>,
 ): Promise<SettledOutcome> {

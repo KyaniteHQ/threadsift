@@ -1,4 +1,8 @@
-import type { CommentCount, UnfilteredCause } from "../../src/core/contract/comment-view.ts";
+import type {
+  CommentCount,
+  CommentNode,
+  UnfilteredCause,
+} from "../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../src/core/contract/highlight-anchor.ts";
@@ -48,6 +52,8 @@ const DIGEST_FAILURE_CAUSES = {
   "text-too-long": "This item’s title and details alone are too long for the provider.",
   "text-empty": "This item has no readable text or comments for a digest.",
   "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
+  interrupted:
+    "The digest was unfinished when the library was exported. A restore doesn’t run that work again.",
 } as const satisfies Readonly<Record<DigestFailure, string>>;
 
 export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): string {
@@ -270,14 +276,12 @@ export function commentsButtonLabels(counts: Readonly<Pick<CommentCount, "shown"
   };
 }
 
-export function scoreLabel(score: number, source: Source): string {
-  return source === "x"
-    ? filled(LIKES, { count: groupedNumber(score) })
-    : plural(score, SCORE_ONE, SCORE_MANY);
-}
+export function measureLabel(comment: Readonly<Extract<CommentNode, { kind: "comment" }>>) {
+  if ("likes" in comment) {
+    return comment.likes === null ? null : filled(LIKES, { count: groupedNumber(comment.likes) });
+  }
 
-export function isSameHandle(first: string | null, second: string | null): boolean {
-  return first !== null && second !== null && first.toLowerCase() === second.toLowerCase();
+  return comment.points === null ? null : plural(comment.points, SCORE_ONE, SCORE_MANY);
 }
 
 export const EXPAND_READER = "Open in full-page reader";

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 
 import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
-import { ListItemSchema } from "../src/core/contract/item-wire.ts";
-import type { ListItem } from "../src/core/contract/item-wire.ts";
+import { ItemSchema } from "../src/core/contract/item-wire.ts";
+import type { Item } from "../src/core/contract/item-wire.ts";
 import type { ListQuery } from "../web/src/filters.ts";
 import type { ListState, Ready } from "../web/src/list-state.ts";
 
-export const itemOf = (id: number, savedAt: number): ListItem =>
-  ListItemSchema.parse({
+export const itemOf = (id: number, savedAt: number): Item =>
+  ItemSchema.parse({
     id,
     source: "reddit",
     kind: "reddit-post",
@@ -15,14 +15,17 @@ export const itemOf = (id: number, savedAt: number): ListItem =>
     originalUrl: `https://example.com/${String(id)}`,
     savedAt,
     title: `Item ${String(id)}`,
+    shownTitle: `Item ${String(id)}`,
     digestTitle: null,
     digestTopic: null,
+    digestTopicKey: null,
     digestOutcome: "none",
     digestFailure: null,
     readingProgress: null,
     author: null,
     community: null,
     fetchedAt: null,
+    revision: 0,
     fetch: null,
     xNote: null,
     postedAt: null,
@@ -39,6 +42,7 @@ export const itemOf = (id: number, savedAt: number): ListItem =>
     wait: null,
     image: null,
     fillable: false,
+    linkOnly: false,
     status: "ready",
     reason: null,
     retry: null,
@@ -66,7 +70,7 @@ export const NO_SEARCH: ListQuery = {
 export const OLDEST: ListQuery = { ...NO_SEARCH, sort: "saved-oldest" };
 
 export const ready = (
-  items: ReadonlyArray<ListItem>,
+  items: ReadonlyArray<Item>,
   next: string | null,
   filters = NO_SEARCH,
 ): Ready => ({

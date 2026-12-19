@@ -155,18 +155,19 @@ function commentSection(
 interface ItemNoteOptions {
   readonly links: ReadonlyArray<string>;
   readonly omittedImages: ReadonlyArray<string>;
+  readonly imageLinks?: Readonly<ReadonlyMap<string, string>>;
 }
 
 export function itemNote(
   input: Readonly<ItemNoteInput>,
-  { links, omittedImages }: ItemNoteOptions,
+  { links, omittedImages, imageLinks }: ItemNoteOptions,
 ): string {
   const postText = input.postText === null || input.postText.trim() === "" ? null : input.postText;
 
   const images = new Map(
     input.storedImages.map((key) => [
       key,
-      omittedImages.includes(key) ? null : key.split("/").at(-1),
+      omittedImages.includes(key) ? null : (imageLinks?.get(key) ?? key.split("/").at(-1)),
     ]),
   );
   const render = (text: string) =>

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { DigestIdSchema } from "../src/core/contract/digest-schema.ts";
+import type { DigestId } from "../src/core/contract/digest-schema.ts";
+import type { ProposalState } from "../src/core/contract/proposal-contract.ts";
 import type { Instance } from "./instance.ts";
 import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
@@ -30,44 +33,40 @@ export function seedTopics(instance: Instance, names: Readonly<Record<number, st
 export function seedDigested(instance: Instance, seeds: ReadonlyArray<Readonly<Seeded>>): void {
   instance.database.script(
     seeds
-      .map(({ id, topic, token = id, savedAt = id, title = `Title ${String(id)}`, summary }) => {
-        const stored = JSON.stringify({
-          title,
-          topic: "T",
-          tags: [],
-          summary: summary ?? `Summary ${String(id)}.`,
-          keyPoints: ["K"],
-          keptComments: [],
-        });
-
-        return `
+      .map(
+        ({
+          id,
+          topic,
+          token = id,
+          savedAt = id,
+          title = `Title ${String(id)}`,
+          summary = `Summary ${String(id)}.`,
+        }) => `
           insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
             values (${String(id)}, 'other', 'link', 'https://example.com/${String(id)}', 'https://example.com/${String(id)}', ${String(savedAt)}, ${topic === null ? "null" : String(topic)});
-          insert or ignore into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, item_id)
-            values (${String(token)}, 'digest', '{}', 0, 'caller', 1, 0, 'done', ${String(id)});
-          insert into digests (item_id, digest, title, topic, task_id, generation, created_at)
-            values (${String(id)}, '${quoted(stored)}', '${quoted(title)}', 'T', ${String(token)}, 0, ${String(savedAt)});`;
-      })
+          insert into digests (id, item_id, title, summary, key_points, generation, created_at)
+            values (${String(token)}, ${String(id)}, '${quoted(title)}', '${quoted(summary)}', '["K"]', 0, ${String(savedAt)});`,
+      )
       .join("\n"),
   );
 }
 
-export const tokenOf = (instance: Instance, itemId: number): number => {
+export const tokenOf = (instance: Instance, itemId: number): DigestId => {
   const [row] = instance.database.rows(
-    z.object({ task_id: z.number() }),
-    "select task_id from digests where item_id = ?",
+    z.object({ id: DigestIdSchema }),
+    "select id from digests where item_id = ?",
     itemId,
   );
 
   if (row === undefined) throw new Error(`Item ${String(itemId)} has no Digest`);
 
-  return row.task_id;
+  return row.id;
 };
 
 export function proposeDisagreement(
   instance: Instance,
   [first, second]: readonly [number, number],
-  state = "open",
+  state: ProposalState = "open",
 ): number {
   return seedProposal(
     instance,
@@ -115,7 +114,7 @@ const InputSchema = z.object({
 
 export const tasksOf = (instance: Instance) =>
   instance.database.rows(
-    z.object({ id: z.number(), inputs: z.string(), item_id: z.number() }),
+    z.object({ id: z.number(), inputs: z.string(), item_id: z.number().nullable() }),
     "select id, inputs, item_id from ai_tasks where kind = 'disagreement_proposals' order by id",
   );
 

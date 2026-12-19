@@ -14,11 +14,11 @@ import {
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemsListed, openDigestJobs, saveProvider, until } from "./library-fixtures.ts";
+import { missingTextRestored, unstorableTextRestored } from "./missing-text-fixtures.ts";
 import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
-import { missingTextRestored, replacedRestored } from "./replaced-restore-fixtures.ts";
 import {
   archiveSetting,
-  failedAfterRetries,
+  settledAfterRetries,
   folderMirror,
   restoreLibrary,
   restoreProgress,
@@ -93,16 +93,11 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
     await target.close();
     const id = await started(withCopiedLines(entries, "reddit_settings", '"id":1', '"id":2'));
-    const failed = await failedAfterRetries(target);
-
-    assert.equal(failed.state === "failed" && failed.failure, "gave-up");
+    await settledAfterRetries(target, "paused");
     assert.equal(restoreProgress(target, id).phase, "tables");
-
-    await target.close();
-    target = await replacedRestored(source, entries, library);
   });
 
-  it("counts kept Items and Log entries without their Topic and drops a duplicate Log entry and an orphan Note", async () => {
+  it("leaves out an Item and a Log entry whose Topic the zip lacks, the Log entry of that Item, a duplicate Log entry and an orphan Note, and counts them in dropped", async () => {
     const orphan = withLines("notes", (lines) =>
       lines.map((line) =>
         line.replace(`"item_id":${String(library.highlightedId)}`, '"item_id":9999'),
@@ -125,19 +120,26 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     });
     const done = await restored(withLog);
 
-    assert.deepEqual(done.topicRows, { kind: "counted", items: 1, logEntries: 1 });
     const { tables } = manifestOf(entries);
-    assert.equal(done.restored["items"], tables["items"]?.rows);
-    assert.equal(done.restored["log_entries"], tables["log_entries"]?.rows);
-    assert.equal(done.dropped["log_entries"], 1);
 
-    assert.equal(done.dropped["notes"], 1);
-    assert.equal(done.restored["notes"], 0);
-    assert.equal((await target.detail(library.highlightedId)).note.body, null);
+    assert.deepEqual(
+      [done.restored["items"], done.dropped["items"]],
+      [(tables["items"]?.rows ?? 0) - 1, 1],
+    );
+    assert.deepEqual(
+      [done.restored["log_entries"], done.dropped["log_entries"]],
+      [(tables["log_entries"]?.rows ?? 0) - 2, 3],
+    );
+    assert.deepEqual([done.restored["notes"], done.dropped["notes"]], [0, 1]);
+    assert.equal(target.database.rowCount("items", "id = ?", library.highlightedId), 0);
   });
 
   it("counts a stored file the zip lacks as missing, keeps the Item and shows it with no text", async () => {
     await missingTextRestored(entries, firstLongText(library).id, restored);
+  });
+
+  it("counts a file whose key the file store does not take as missing, keeps the Item and shows it with no text", async () => {
+    await unstorableTextRestored(entries, firstLongText(library).id, restored);
   });
 
   it("takes the status of a Highlight from the restored text and not from the exported columns", async () => {

@@ -50,7 +50,6 @@ function storedPairs(db: Database, sent: Sent, result: Readonly<DisagreementsRes
   const into = storedField("into");
 
   return insertedProposals(db, "items-disagree", Date.now(), {
-    state: sql`'open'`,
     reason: storedField("reason"),
     subjects: {
       fromItemId: from,
@@ -94,6 +93,7 @@ const disagreementRun: WeeklyRun<Sent, DisagreementsResult> = {
   read: readDisagreementInput,
   task: disagreementTask,
   current: membersStill,
+  holds: membersStill,
   stored: (db, { sent, result }) => [
     clearedStaleDisagreements(db),
     ...storedPairs(db, sent, result),

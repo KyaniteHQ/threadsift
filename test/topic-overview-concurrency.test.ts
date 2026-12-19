@@ -11,7 +11,7 @@ import { paste, until } from "./library-fixtures.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
 
 describe("Accept while the merged-away Topic has an overview answer in flight", () => {
-  it("closes the job whose answer is in flight, refuses its store and publishes one overview for the merged Topic", async () => {
+  it("removes the job whose answer is in flight, refuses its store and publishes one overview for the merged Topic", async () => {
     const instance = await botInstance();
 
     try {
@@ -35,7 +35,7 @@ describe("Accept while the merged-away Topic has an overview answer in flight", 
       await executeClaimed(instance.core, sent.job);
 
       assert.equal(taskRow(instance, sent.id).refusal, "stale");
-      assert.equal(jobRow(instance, job.id).state, "done");
+      assert.equal(instance.database.rowCount("jobs", `id = ${String(job.id)}`), 0);
       assert.equal(instance.database.count("select count(*) as n from topic_pages"), 0);
       const opened = instance.database.count(
         "select coalesce(max(id), 0) as n from jobs where kind = 'topic_overview' and state <> 'done'",

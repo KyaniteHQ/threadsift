@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { GrokBotInUseSchema, GrokBotViewSchema } from "../src/core/contract/grok-bot-contract.ts";
 import { botInstance, chooseGrokBot } from "./bot-task-fixtures.ts";
 import { PATH } from "./grok-bot-fixtures.ts";
-import { usedAsProvider } from "./grok-bot-provider-fixtures.ts";
+import { botIsProvider } from "./grok-bot-provider-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
 
@@ -23,7 +23,7 @@ describe("removing the Grok Bot settings is refused while Grok Bot is the Provid
 
     assert.equal(answer.status, 409);
     assert.equal(GrokBotInUseSchema.parse(JSON.parse(answer.body)).code, "in-use");
-    assert.equal(usedAsProvider(instance), true);
+    assert.equal(botIsProvider(instance), true);
     assert.equal((await instance.read("GET", PATH, GrokBotViewSchema)).configured, true);
   });
 

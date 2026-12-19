@@ -2,7 +2,11 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { H } from "hono/types";
 import { z } from "zod";
 
-import { ErrorResponseSchema } from "../core/contract/error-wire.ts";
+import {
+  ErrorResponseSchema,
+  TooLargeResponseSchema,
+  codedRefusal,
+} from "../core/contract/error-wire.ts";
 import { CSRF_FORM_TYPES, CSRF_SAFE_METHODS } from "./access-steps.ts";
 import type { OriginCheck } from "./access-steps.ts";
 import { originCheckOf, tooLargeOf, whoOf } from "./access.ts";
@@ -112,6 +116,19 @@ function derivedTexts({ method, handlers, bodyTypes, query, params }: Readonly<R
   ];
 }
 
+function answerSchema(route: string, status: string, text: string, listed: z.ZodType | null) {
+  const [schema, body] =
+    status === "413"
+      ? ([TooLargeResponseSchema, codedRefusal("too-large", text)] as const)
+      : ([ErrorResponseSchema, { error: text }] as const);
+
+  if (listed !== null && !listed.safeParse(body).success) {
+    throw new Error(`${route} lists a ${status} whose schema rejects the derived ${status} answer`);
+  }
+
+  return schema;
+}
+
 export function describeDerivedRefusals(app: OpenAPIHono): void {
   const handlers = handlersByRoute(app);
   const failing = failingParams(app);
@@ -143,19 +160,16 @@ export function describeDerivedRefusals(app: OpenAPIHono): void {
           const own =
             existing !== undefined && "content" in existing ? existing.content : undefined;
           const media = own?.["application/json"];
-          const schema = media !== undefined && "schema" in media ? media.schema : undefined;
-
-          if (schema instanceof z.ZodType && !schema.safeParse({ error: text }).success) {
-            throw new Error(
-              `${route.method.toUpperCase()} ${route.path} lists a ${status} whose schema rejects the derived ${status} answer`,
-            );
-          }
+          const held = media !== undefined && "schema" in media ? media.schema : null;
+          const listed = held instanceof z.ZodType ? held : null;
+          const name = `${route.method.toUpperCase()} ${route.path}`;
+          const schema = answerSchema(name, status, text, listed);
 
           return [
             status,
             existing !== undefined && "description" in existing
               ? { ...existing, description: `${existing.description} ${text}` }
-              : jsonBody(ErrorResponseSchema, text),
+              : jsonBody(schema, text),
           ];
         }),
       ),

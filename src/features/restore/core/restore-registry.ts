@@ -1,20 +1,17 @@
 import { getTableName, is } from "drizzle-orm";
-import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { SQLiteBaseInteger, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import {
-  fileReferenceOf,
-  holdsFileReference,
-  isRestorableImageRoute,
-} from "../../../core/contract/file-references.ts";
-import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
-import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
-import type { Singleton } from "../../../core/kernel/backup-table-types.ts";
+import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file-references.ts";
+import type { BackupTable, Singleton } from "../../../core/kernel/backup-table-types.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { parsedJson } from "../../../core/kernel/parsed-json.ts";
+import { rowKeyColumns } from "../../../core/kernel/library-changes.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
-import * as schema from "../../../core/kernel/schema.ts";
-import { cellOf, isAbsent, optionalCellOf, validPage } from "./restore-cells.ts";
+import { isAbsent } from "../../../core/kernel/restore-rules.ts";
+import type { RowRule } from "../../../core/kernel/restore-rules.ts";
+import { SCHEMA_TABLES } from "../../../core/kernel/schema-tables.ts";
+import { cellOf } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 
 type LeftOutColumnDefault = string | number | null;
@@ -31,6 +28,8 @@ export interface TableSpec {
   readonly optional: ReadonlyArray<ColumnSpec>;
   readonly defaults: Readonly<Record<string, LeftOutColumnDefault>>;
   readonly rewrites: Readonly<Record<string, Rewrite>>;
+  readonly rule: RowRule | null;
+  readonly perItemMax: number | null;
   readonly parents: ReadonlyArray<
     Readonly<{
       table: string;
@@ -38,7 +37,6 @@ export interface TableSpec {
       parentColumns: ReadonlyArray<string>;
     }>
   >;
-  readonly optionalTopic: string | null;
   readonly autoIncrement: boolean;
   readonly singleton: Singleton | null;
   readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
@@ -47,16 +45,6 @@ export interface TableSpec {
 type TablesByName = Readonly<ReadonlyMap<string, SQLiteTable>>;
 
 const Literal = z.union([z.number(), z.string(), z.boolean().transform((flag) => (flag ? 1 : 0))]);
-
-function tablesByName(): TablesByName {
-  const found = new Map<string, SQLiteTable>();
-
-  for (const value of Object.values(schema)) {
-    if (is(value, SQLiteTable)) found.set(getTableName(value), value);
-  }
-
-  return found;
-}
 
 function defaultValueOf(
   column: Readonly<{ notNull: boolean; default: unknown }>,
@@ -98,31 +86,71 @@ function rebuiltIntoOf(schemaTables: TablesByName, name: string, names: Readonly
   });
 }
 
-function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): TableSpec {
-  const { columns, foreignKeys } = getTableConfig(table);
-  const exported = backupTable(name);
+function declaredCells(
+  name: string,
+  exported: Readonly<BackupTable>,
+): Readonly<Record<string, z.ZodType>> {
+  const declared = exported.cells ?? {};
+  const listed = new Set([...exported.columns, ...(exported.optional ?? [])]);
 
-  const listed = exported.columns.map((column) => {
+  for (const column of Object.keys(declared)) {
+    if (!listed.has(column)) {
+      throw new Error(`${name} declares a cell for ${column}, which the backup does not list`);
+    }
+  }
+
+  return declared;
+}
+
+function columnSpecs(
+  name: string,
+  columns: ReadonlyArray<Parameters<typeof cellOf>[0]>,
+  exported: Readonly<BackupTable>,
+  declared: Readonly<Record<string, z.ZodType>>,
+): ReadonlyArray<ColumnSpec> {
+  return exported.columns.map((column) => {
     const found = columns.find((held) => held.name === column);
 
     if (found === undefined) throw new Error(`${name} has no column ${column}`);
 
-    return {
-      name: column,
-      cell: cellOf(name, found),
-    };
+    return { name: column, cell: cellOf(found, declared[column]) };
   });
+}
+
+function optionalSpecs(
+  name: string,
+  exported: Readonly<BackupTable>,
+  declared: Readonly<Record<string, z.ZodType>>,
+): ReadonlyArray<ColumnSpec> {
+  return (exported.optional ?? []).map((column) => {
+    const cell = declared[column];
+
+    if (cell === undefined) throw new Error(`${name}.${column} has no cell for a restore`);
+
+    return { name: column, cell };
+  });
+}
+
+function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): TableSpec {
+  const { columns, foreignKeys } = getTableConfig(table);
+  const exported = backupTable(name);
+  const declared = declaredCells(name, exported);
+
+  if (exported.perItemMax !== undefined && rowKeyColumns(name)[0] !== "item_id") {
+    throw new Error(
+      `${name} limits its rows for each Item but its key does not start with item_id`,
+    );
+  }
 
   return {
     name,
     table,
-    columns: listed,
-    optional: (exported.optional ?? []).map((column) => ({
-      name: column,
-      cell: optionalCellOf(name, column),
-    })),
+    columns: columnSpecs(name, columns, exported, declared),
+    optional: optionalSpecs(name, exported, declared),
     defaults: defaultsOf(name, columns, exported.columns),
     rewrites: exported.rewrites ?? {},
+    rule: exported.rule ?? null,
+    perItemMax: exported.perItemMax ?? null,
     parents: foreignKeys.map((key) => {
       const reference = key.reference();
 
@@ -132,15 +160,6 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
         parentColumns: reference.foreignColumns.map((column) => column.name),
       };
     }),
-    optionalTopic:
-      foreignKeys
-        .map((key) => key.reference())
-        .find(
-          ({ foreignTable, columns: [column] }) =>
-            foreignTable === schema.topics &&
-            column?.name === schema.items.topicId.name &&
-            !column.notNull,
-        )?.columns[0]?.name ?? null,
     autoIncrement: columns.some(
       (column) => column.primary && is(column, SQLiteBaseInteger) && column.autoIncrement,
     ),
@@ -168,7 +187,7 @@ function ordered(parents: Readonly<Record<string, ReadonlyArray<string>>>): Read
 }
 
 function buildRegistry() {
-  const held = tablesByName();
+  const held = SCHEMA_TABLES;
 
   const specs = new Map(
     Object.keys(BACKUP_TABLES).map((name) => {
@@ -199,78 +218,22 @@ export function tableSpec(name: string): TableSpec | undefined {
 
 type LineVerdict = "valid" | "unknown-column" | "missing-column" | "format";
 
-const COLUMNS_OF_ANOTHER_BUILD = {
-  missing: new Set([
-    `items.${schema.items.resurfacedOn.name}`,
-    `items.${schema.items.readToEnd.name}`,
-  ]),
-  extra: new Set(["items.read_state"]),
-};
-
-function isOfAnotherBuild(
-  kind: keyof typeof COLUMNS_OF_ANOTHER_BUILD,
-  table: string,
-  column: string,
-): boolean {
-  return COLUMNS_OF_ANOTHER_BUILD[kind].has(`${table}.${column}`);
-}
-
 function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
   const held = new Set([...spec.columns, ...spec.optional].map(({ name }) => name));
 
-  if (
-    Object.keys(row).some(
-      (column) => !held.has(column) && !isOfAnotherBuild("extra", spec.name, column),
-    )
-  ) {
-    return "unknown-column";
-  }
+  if (Object.keys(row).some((column) => !held.has(column))) return "unknown-column";
 
-  const missing = spec.columns.filter(({ name }) => !Object.hasOwn(row, name));
-
-  return missing.every(({ name }) => isOfAnotherBuild("missing", spec.name, name))
-    ? "valid"
-    : "missing-column";
+  return spec.columns.every(({ name }) => Object.hasOwn(row, name)) ? "valid" : "missing-column";
 }
 
-function validFileReference(table: string, row: Readonly<Row>, storable: boolean): boolean {
-  const attribution = row["x_attribution"];
-  if (table === "threads" && attribution !== undefined && attribution !== null) {
-    const raw = z.string().safeParse(attribution);
-    const profiles = raw.success ? parsedJson(XAttributionSchema, raw.data) : null;
-    return (
-      row["source"] === "x" &&
-      profiles !== null &&
-      Object.values(profiles).every(
-        ({ picture }) =>
-          picture === null || isRestorableImageRoute(picture, Number(row["item_id"])),
-      )
-    );
-  }
+function validFileReference(table: string, row: Readonly<Row>): boolean {
   const reference = fileReferenceOf(table);
   if (reference === null) return true;
   const cells = { key: row[reference.key], owner: row[reference.owner] };
-  return holdsFileReference(reference, cells, storable);
+  return holdsFileReference(reference, cells);
 }
 
-const ItemKind = z.enum(KINDS);
-
-function validItem(row: Readonly<Row>): boolean {
-  const kind = ItemKind.safeParse(row["kind"]);
-  return (
-    validPage(row) &&
-    kind.success &&
-    SOURCE_OF_KIND[kind.data] === row["source"] &&
-    (row["article_words"] === null || kind.data === ARTICLE_KIND) &&
-    (row["post_text"] === null || row["post_text_key"] === null)
-  );
-}
-
-export function lineVerdict(
-  spec: Readonly<TableSpec>,
-  row: Readonly<Row>,
-  storable: boolean,
-): LineVerdict {
+export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
   const verdict = columnsVerdict(spec, row);
 
   if (verdict !== "valid") return verdict;
@@ -279,8 +242,8 @@ export function lineVerdict(
     spec.optional.every(
       ({ name, cell }) => isAbsent(row[name]) || cell.safeParse(row[name]).success,
     ) &&
-    (spec.name !== "items" || validItem(row)) &&
-    validFileReference(spec.name, row, storable)
+    (spec.rule?.(row) ?? true) &&
+    validFileReference(spec.name, row)
     ? "valid"
     : "format";
 }

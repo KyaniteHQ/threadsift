@@ -8,6 +8,7 @@ import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
 import { takeEarlyDetail } from "./item-detail-early.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
+import { useReadRevision } from "./use-read-revision.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 
 export type Copy = "current" | "earlier" | "rereading";
@@ -27,26 +28,19 @@ type Answer = Readonly<{ id: number; state: Exclude<DetailState, { status: "load
 export interface DetailActions {
   readonly retry: () => void;
   readonly reload: () => void;
-  readonly editHighlights: (edit: (view: HighlightsView) => HighlightsView) => void;
-  readonly noteSaved: () => void;
+  readonly editHighlights: (
+    edit: (view: HighlightsView) => HighlightsView,
+    itemRevision: number | null,
+  ) => void;
+  readonly noteSaved: (itemRevision: number) => void;
 }
 
 const LOADING: DetailState = { status: "loading" };
 
-export function refreshKey(item: Readonly<Item>): string {
-  const counts = item.commentCount;
+type Row = Readonly<Pick<Item, "id" | "revision" | "status" | "digestOutcome">>;
 
-  return [
-    item.status,
-    item.fetchedAt,
-    item.title,
-    item.digestTitle,
-    item.digestOutcome,
-    item.digestFailure,
-    counts?.filter,
-    counts?.shown,
-    counts?.total,
-  ].join("|");
+function refreshKey(item: Omit<Row, "id">): string {
+  return [item.revision, item.status, item.digestOutcome].join("|");
 }
 
 const FAILED: Answer["state"] = { status: "failed" };
@@ -75,7 +69,9 @@ function useActions(
   {
     refreshAfterEdit,
     noteSaved,
-  }: Readonly<Pick<DetailActions, "noteSaved"> & { refreshAfterEdit: () => void }>,
+  }: Readonly<
+    Pick<DetailActions, "noteSaved"> & { refreshAfterEdit: (itemRevision: number | null) => void }
+  >,
   shown: DetailState,
 ): DetailActions {
   const busy = shown.status === "ready" && shown.copy === "rereading";
@@ -92,8 +88,8 @@ function useActions(
   }, [setAttempt]);
 
   const editHighlights = useCallback(
-    (edit: (view: HighlightsView) => HighlightsView) => {
-      refreshAfterEdit();
+    (edit: (view: HighlightsView) => HighlightsView, itemRevision: number | null) => {
+      refreshAfterEdit(itemRevision);
       setAnswer((was) => {
         if (was === null || was.state.status !== "ready") return was;
 
@@ -224,30 +220,38 @@ function useDetailRead(
 }
 
 export function useItemDetail(
-  id: number,
-  refresh: string,
+  { id, revision, status, digestOutcome }: Row,
   { forget, reloadList, reloadSearch, listed }: Readonly<ListControls>,
 ) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useRef(0);
+  const { read, adopt } = useReadRevision(id, revision);
+  const refresh = refreshKey({ revision: read, status, digestOutcome });
 
-  const refreshAfterEdit = useCallback(() => {
-    edits.current += 1;
-    reloadList();
-  }, [reloadList]);
+  const refreshAfterEdit = useCallback(
+    (itemRevision: number | null) => {
+      edits.current += 1;
+      if (itemRevision !== null) adopt(itemRevision);
+      reloadList();
+    },
+    [reloadList, adopt],
+  );
+
+  const noteSaved = useCallback(
+    (itemRevision: number) => {
+      adopt(itemRevision);
+      reloadSearch();
+    },
+    [adopt, reloadSearch],
+  );
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
 
   useDetailRead(request, edits, { setAnswer, setAttempt, forget });
 
   const state: DetailState = answer?.id === id ? answer.state : LOADING;
-  const actions = useActions(
-    setAnswer,
-    setAttempt,
-    { refreshAfterEdit, noteSaved: reloadSearch },
-    state,
-  );
+  const actions = useActions(setAnswer, setAttempt, { refreshAfterEdit, noteSaved }, state);
   const { reload } = actions;
 
   useListDrop(id, listed, reload);

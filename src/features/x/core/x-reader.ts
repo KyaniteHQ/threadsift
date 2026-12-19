@@ -1,17 +1,15 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
-import type { XApiTokenState } from "../../../core/contract/x-api-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { XReaderChoice, XBotState } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import type { ApiRead } from "./x-api-read.ts";
-import { loadXApi, tokenStateOf } from "./x-api-token.ts";
-import type { XApiSaved } from "./x-api-token.ts";
+import { loadXApi } from "./x-api-token.ts";
+import type { XApiAuth, XApiSaved } from "./x-api-token.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
 import { autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
-import type { XReaders } from "./x-settings.ts";
 
 type ReaderPorts = Pick<Ports, "db" | "secrets">;
 
@@ -34,13 +32,14 @@ const BOT: OtherRoute = { kind: X_READER_BOT };
 const NOTE_OF_API_STATE = {
   none: "api-not-set-up",
   unreadable: "api-key-unopened",
-} as const satisfies Readonly<Record<Exclude<XApiTokenState, "saved">, XReadNote>>;
+} as const satisfies Readonly<Record<Exclude<XApiAuth["kind"], "token">, XReadNote>>;
 
 const NO_READER: OtherRoute = { kind: "none", note: null };
 
 const NOTE_OF_BOT_STATE = {
   "not-configured": "bot-not-set-up",
   "secret-missing": "bot-key-unopened",
+  unreadable: "bot-key-unopened",
   refused: "bot-address-refused",
 } as const satisfies Readonly<Record<Exclude<XBotState, "ready">, XReadNote>>;
 
@@ -56,9 +55,7 @@ function apiRoute({ auth, limits }: Readonly<XApiSaved>): XRoute {
 }
 
 function autoRoute(readers: Readonly<Readers>): XRoute {
-  const states: XReaders = { ...readers, api: tokenStateOf(readers.api.auth) };
-
-  switch (autoReaderOf(states).reader) {
+  switch (autoReaderOf({ bot: readers.bot, apiSaved: readers.api.auth.kind === "token" }).reader) {
     case X_READER_BOT:
       return BOT;
     case X_READER_API:

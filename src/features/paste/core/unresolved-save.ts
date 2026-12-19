@@ -1,11 +1,10 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_LINK_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
-import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { itemAliases, items } from "../../../core/kernel/schema.ts";
@@ -13,7 +12,7 @@ import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { foundItem, insertResults, itemInsert, knownItem } from "../../item/core/item-rows.ts";
 import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead, itemWhere } from "../../item/core/item-selection.ts";
-import { settle } from "../../item/core/settle.ts";
+import { settle, settledWhileIdle } from "../../item/core/settle.ts";
 import type { Concluded } from "../../media/core/details.ts";
 
 type FailedFetch = Exclude<Concluded, { status: "ok" }>;
@@ -49,7 +48,7 @@ async function insertedFailure(
     originalUrl: address,
     savedAt: now,
     addedByToken,
-    fetched: settle(fetched, null, now),
+    fetched: settle(fetched, now, "new"),
   });
 
   const inserted = await heldBatch(
@@ -79,14 +78,7 @@ async function refreshedFailure(
   const refreshed = await heldBatch(
     db,
     [
-      db
-        .update(items)
-        .set({ pendingDigest: null })
-        .where(and(eq(items.id, known.id), notExists(hasOpenJob("digest")))),
-      db
-        .update(items)
-        .set(settle(fetched, known.title, now))
-        .where(and(eq(items.id, known.id), notExists(hasOpenJob()))),
+      ...settledWhileIdle(db, known.id, settle(fetched, now)),
       itemRead(db, eq(items.id, known.id)),
     ] as const,
     noAlias,

@@ -1,4 +1,3 @@
-import { parseStoredDigest } from "../../../core/contract/digest-schema.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
@@ -8,6 +7,7 @@ import { logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueItemJobs, enqueueQuietly } from "../../../core/kernel/job-rows.ts";
+import { suppliedOf, suppliedRead } from "../../../core/kernel/supplied-digest.ts";
 import {
   intakeItem,
   intakeLive,
@@ -59,8 +59,7 @@ async function stored(
     return { kind: "invalid", reasons: read.reason, logged: read.logged };
   }
 
-  const digest =
-    answer.digest ?? (item.pendingDigest === null ? null : parseStoredDigest(item.pendingDigest));
+  const digest = answer.digest ?? suppliedOf(await suppliedRead(db, task.itemId))?.digest ?? null;
   const picks = digest?.keptComments ?? [];
   const parsed = await readFetchedThread(db, task.itemId, statusId, read.value, picks);
 

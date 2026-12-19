@@ -7,11 +7,9 @@ import { DATABASE_NOW } from "./sql-expressions.ts";
 
 export const GROK_BOT_EXECUTOR = "grok-bot";
 
-export const BOT_ERROR_REFUSAL = "provider-busy";
-
 export type AiTaskRow = typeof aiTasks.$inferSelect;
 
-type BotTaskState = "unsent" | "sent" | "answered" | "applied" | "failed";
+type BotTaskState = "unsent" | "sent" | "answered" | "reported" | "applied" | "failed";
 
 export type BotStep = "start" | "charge" | "apply" | "expire" | "resend" | "wait";
 
@@ -29,6 +27,8 @@ export function stateOf(
       return "applied";
     case "failed":
       return "failed";
+    case "reported":
+      return "reported";
     case "running":
       if (task.answeredAt !== null) return "answered";
 
@@ -41,19 +41,11 @@ export function stateOf(
   }
 }
 
-export function reportedError(
-  task: Readonly<Pick<AiTaskRow, "state" | "refusal" | "answeredAt">>,
-): boolean {
-  return task.state === "failed" && task.refusal === BOT_ERROR_REFUSAL && task.answeredAt !== null;
-}
-
-export const REPORTED_ERROR = and(
-  eq(aiTasks.state, "failed"),
-  eq(aiTasks.refusal, BOT_ERROR_REFUSAL),
-  isNotNull(aiTasks.answeredAt),
-);
-
 export const RUNNING = sql`${aiTasks.state} = 'running'`;
+
+export const REPORTED = sql`${aiTasks.state} = 'reported'`;
+
+export const OPEN = sql`${aiTasks.state} in ('running', 'reported')`;
 
 export function isRunning(task: Readonly<Pick<AiTaskRow, "state">>): boolean {
   return task.state === "running";
@@ -85,10 +77,6 @@ export function refusedAs(refusal: string): SQL {
 }
 
 export const TIMED_OUT = refusedAs("timeout");
-
-export function answeredOrBefore(now: number): SQL {
-  return sql`(${aiTasks.answeredAt} is not null or ${aiTasks.deadline} > ${now})`;
-}
 
 export function openTask(taskId: number) {
   return and(eq(aiTasks.id, taskId), UNANSWERED);
@@ -124,15 +112,17 @@ export function mayComplete(): SQL | undefined {
 
 export function mayExpire(now: number): SQL | undefined {
   return or(
-    and(lt(aiTasks.deadline, now), isNull(aiTasks.answeredAt), isNull(aiTasks.jobId)),
+    and(
+      lt(aiTasks.deadline, now),
+      isNull(aiTasks.answeredAt),
+      or(isNull(aiTasks.jobId), ne(aiTasks.executor, GROK_BOT_EXECUTOR)),
+    ),
     lt(aiTasks.deadline, now - ABANDONED_AFTER_MS),
   );
 }
 
 export function stepOf(
-  task: Readonly<
-    Pick<AiTaskRow, "state" | "sentAt" | "answeredAt" | "refusal" | "deadline">
-  > | null,
+  task: Readonly<Pick<AiTaskRow, "state" | "sentAt" | "answeredAt" | "deadline">> | null,
   now: number,
 ): BotStep {
   if (task === null) return "start";
@@ -141,9 +131,10 @@ export function stepOf(
 
   switch (state) {
     case "applied":
-      return "start";
     case "failed":
-      return reportedError(task) ? "charge" : "start";
+      return "start";
+    case "reported":
+      return "charge";
     case "answered":
       return "apply";
     case "unsent":

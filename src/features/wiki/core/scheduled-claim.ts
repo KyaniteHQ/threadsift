@@ -8,8 +8,6 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
 import { digests, scheduledRuns } from "../../../core/kernel/schema.ts";
 
-export const NEWEST_DIGESTED_ITEM = sql`(select max(${digests.itemId}) from ${digests})`;
-
 export function claimingRun(
   db: Database,
   task: string,
@@ -42,7 +40,7 @@ export function claimingWeek(db: Database, now: number, task: WeeklyTask) {
     task,
     now,
     WEEK_MS,
-    sql`${providerSet()} and ${NEWEST_DIGESTED_ITEM} is not null and ${holdsNoRestore(db)}`,
+    sql`${providerSet()} and exists (select 1 from ${digests}) and ${holdsNoRestore(db)}`,
   );
 }
 

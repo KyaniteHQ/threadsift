@@ -97,7 +97,7 @@ export async function cancelledWhileHeld(
   assert.equal((await instance.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
   await reached;
   assert.equal((await instance.send("DELETE", `/api/restore/${String(id)}`)).status, 202);
-  assert.equal((await settledRestore(instance, ["cancelled", "failed"])).state, "cancelled");
+  assert.equal((await settledRestore(instance, ["cancelled", "cancel-failed"])).state, "cancelled");
 }
 
 const waitingRestores = (instance: Instance) =>

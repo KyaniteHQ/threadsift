@@ -1,8 +1,18 @@
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
+import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { SentTopic } from "./disagreement-task.ts";
 import { pairKey } from "./proposal-candidates.ts";
 
 type DecidedPair = readonly [number, number];
+
+export interface ReadTopic {
+  readonly id: number;
+  readonly name: string;
+  readonly members: string;
+  readonly items: ReadonlyArray<
+    Readonly<{ id: number; digest: DigestId; title: string; summary: string }>
+  >;
+}
 
 interface HeldTopic {
   readonly topic: Readonly<SentTopic>;
@@ -21,7 +31,7 @@ const SMALLEST_TOPIC = JSON.stringify({ id: 0, name: "", items: [SMALLEST_ITEM, 
 export const EMPTY_FILL: DisagreementFill = [];
 
 function decidedOf(
-  topic: Readonly<SentTopic>,
+  topic: Readonly<ReadTopic>,
   decided: Readonly<ReadonlySet<string>>,
 ): Array<DecidedPair> {
   return topic.items.flatMap((first, index) =>
@@ -32,7 +42,7 @@ function decidedOf(
   );
 }
 
-function wireTopic({ id, name, items }: Readonly<SentTopic>) {
+function wireTopic({ id, name, items }: Readonly<ReadTopic>) {
   return {
     id,
     name,
@@ -40,11 +50,15 @@ function wireTopic({ id, name, items }: Readonly<SentTopic>) {
   };
 }
 
-function heldTopic(topic: Readonly<SentTopic>, decided: Readonly<ReadonlySet<string>>): HeldTopic {
+function sentTopic({ id, members, items }: Readonly<ReadTopic>): SentTopic {
+  return { id, members, items: items.map((item) => ({ id: item.id, digest: item.digest })) };
+}
+
+function heldTopic(read: Readonly<ReadTopic>, decided: Readonly<ReadonlySet<string>>): HeldTopic {
   return {
-    topic,
-    topicJson: JSON.stringify(wireTopic(topic)),
-    pairsJson: decidedOf(topic, decided).map((pair) => JSON.stringify(pair)),
+    topic: sentTopic(read),
+    topicJson: JSON.stringify(wireTopic(read)),
+    pairsJson: decidedOf(read, decided).map((pair) => JSON.stringify(pair)),
   };
 }
 
@@ -61,7 +75,7 @@ export function sentOf(fill: DisagreementFill): ReadonlyArray<Readonly<SentTopic
 
 function withFirstFitting(
   fill: DisagreementFill,
-  topic: Readonly<SentTopic>,
+  topic: Readonly<ReadTopic>,
   decided: Readonly<ReadonlySet<string>>,
 ): DisagreementFill {
   for (let count = topic.items.length; count >= MIN_ITEMS; count -= 1) {
@@ -75,7 +89,7 @@ function withFirstFitting(
 
 export function extendFill(
   fill: DisagreementFill,
-  topics: ReadonlyArray<Readonly<SentTopic>>,
+  topics: ReadonlyArray<Readonly<ReadTopic>>,
   decided: Readonly<ReadonlySet<string>>,
 ): DisagreementFill {
   let held = fill;

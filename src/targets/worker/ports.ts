@@ -76,6 +76,7 @@ export function workerAdapters(env: Env): TargetAdapters {
       request: originFetch,
       binding: env.AI === undefined ? null : bindingRunner(env.AI),
       cli: [],
+      unavailable: [],
     },
   };
 }

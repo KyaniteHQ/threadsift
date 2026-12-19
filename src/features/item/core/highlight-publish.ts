@@ -1,7 +1,8 @@
 import { asc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { anchorIn } from "../../../core/contract/highlight-anchor.ts";
+import { codePointCount } from "../../../core/contract/code-points.ts";
+import { anchorIn, selectorAt } from "../../../core/contract/highlight-anchor.ts";
 import type { Anchor } from "../../../core/contract/highlight-anchor.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
@@ -123,6 +124,37 @@ function anchorOf(
     : anchorIn(project(row.commentId, body), selector);
 }
 
+interface Place {
+  readonly id: number;
+  readonly status: Anchor["status"];
+  readonly start: number | null;
+  readonly prefix?: string | undefined;
+  readonly suffix?: string | undefined;
+}
+
+function placeOf(row: Readonly<HighlightRow>, anchor: Anchor): Place {
+  return {
+    id: row.id,
+    status: anchor.status,
+    start: anchor.status === "attached" ? anchor.start : null,
+  };
+}
+
+function placeWrites(db: Database, places: ReadonlyArray<Place>) {
+  return batchesOf(places, PLACES_PER_STATEMENT).map((batch) =>
+    db
+      .update(highlights)
+      .set({
+        status: sql`json_extract(place.value, '$.status')`,
+        start: sql`json_extract(place.value, '$.start')`,
+        prefix: sql`coalesce(json_extract(place.value, '$.prefix'), ${highlights.prefix})`,
+        suffix: sql`coalesce(json_extract(place.value, '$.suffix'), ${highlights.suffix})`,
+      })
+      .from(sql`json_each(${JSON.stringify(batch)}) as place`)
+      .where(sql`${highlights.id} = json_extract(place.value, '$.id')`),
+  );
+}
+
 function anchorWrites(
   db: Database,
   snapshot: Readonly<AnchorSnapshot>,
@@ -133,29 +165,49 @@ function anchorWrites(
     after.comments === undefined
       ? undefined
       : new Map(after.comments.toReversed().map(({ id, body }) => [id, body]));
-  const places = snapshot.highlights.flatMap((row) => {
-    const anchor = anchorOf(row, after, bodies, project);
 
-    return anchor === null
-      ? []
-      : [
-          {
-            id: row.id,
-            status: anchor.status,
-            start: anchor.status === "attached" ? anchor.start : null,
-          },
-        ];
-  });
+  return placeWrites(
+    db,
+    snapshot.highlights.flatMap((row) => {
+      const anchor = anchorOf(row, after, bodies, project);
 
-  return batchesOf(places, PLACES_PER_STATEMENT).map((batch) =>
-    db
-      .update(highlights)
-      .set({
-        status: sql`json_extract(place.value, '$.status')`,
-        start: sql`json_extract(place.value, '$.start')`,
-      })
-      .from(sql`json_each(${JSON.stringify(batch)}) as place`)
-      .where(sql`${highlights.id} = json_extract(place.value, '$.id')`),
+      return anchor === null ? [] : [placeOf(row, anchor)];
+    }),
+  );
+}
+
+export function reanchoredPost(
+  db: Database,
+  held: ReadonlyArray<Readonly<HighlightRow>>,
+  projection: string,
+) {
+  return placeWrites(
+    db,
+    held.map((row) => {
+      const place = placeOf(
+        row,
+        row.start === null ? anchorIn(projection, row) : { status: "attached", start: row.start },
+      );
+      const context =
+        place.start === null
+          ? null
+          : selectorAt(projection, place.start, codePointCount(row.exact));
+
+      return { ...place, prefix: context?.prefix, suffix: context?.suffix };
+    }),
+  );
+}
+
+export function reanchoredComments(
+  db: Database,
+  held: ReadonlyArray<Readonly<HighlightRow>>,
+  comments: NonNullable<DisplayedAfter["comments"]>,
+) {
+  return anchorWrites(
+    db,
+    { itemId: null, threaded: false, highlights: held },
+    { comments },
+    memoProjection(),
   );
 }
 

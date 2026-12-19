@@ -16,6 +16,7 @@ export interface ThreadNode {
   readonly score: number | null;
   readonly postedAt: number | null;
   readonly eligible: boolean;
+  readonly byAuthor: boolean;
 }
 
 export function moreNode(position: number, parentId: string | null, depth: number): ThreadNode {
@@ -30,13 +31,18 @@ export function moreNode(position: number, parentId: string | null, depth: numbe
     score: null,
     postedAt: null,
     eligible: false,
+    byAuthor: false,
   };
 }
 
 const SEPARATOR = 1;
 
 export function rowJson(node: Readonly<ThreadNode>): string {
-  return JSON.stringify({ ...node, eligible: node.eligible ? 1 : 0 });
+  return JSON.stringify({
+    ...node,
+    eligible: node.eligible ? 1 : 0,
+    byAuthor: node.byAuthor ? 1 : 0,
+  });
 }
 
 export function rowFits(node: Readonly<ThreadNode>): boolean {

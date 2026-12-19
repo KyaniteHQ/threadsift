@@ -13,7 +13,7 @@ import {
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { paste, saveProvider, unrevised } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
 import {
   LIBRARY_CHANGED,
@@ -23,7 +23,7 @@ import {
   highlightOf,
   identityChangesBySeededRestore,
   proposedMerges,
-  resumedReplaced,
+  resumedAfterGiveUps,
   rowsWritesTouch,
   sentFromLibrary,
 } from "./session-fixtures.ts";
@@ -31,8 +31,6 @@ import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./
 import type { Entries } from "./zip-fixtures.ts";
 
 const AnswerSchema = restoreAnswerSchema("finished", "not-resumable");
-
-const listed = (instance: Instance) => instance.send("GET", "/api/items");
 
 const idsFound = async (instance: Instance, query: string) =>
   (await instance.read("GET", `/api/items${query}`, ItemListResponseSchema)).items
@@ -140,7 +138,7 @@ describe("a Restore of an Export that took several slices brings the library bac
         Promise.all(ids.map((id) => target.detail(id))),
       ]);
 
-      assert.deepEqual(restoredItems, sourceItems);
+      assert.deepEqual(unrevised(restoredItems), unrevised(sourceItems));
 
       const marked = restoredItems.find(({ id }) => id === library.highlightedId);
 
@@ -157,7 +155,8 @@ describe("a Restore of an Export that took several slices brings the library bac
         page.items.find(({ id }) => id === long.id)?.excerpt,
         "A long sentence that comes before the passage and fills the stored context. quartz seam A long sentence that comes after the passage and fills the stored context.",
       );
-      assert.equal((await listed(target)).body, (await listed(source)).body);
+      const sourcePage = await source.read("GET", "/api/items", ItemListResponseSchema);
+      assert.deepEqual(unrevised(page.items), unrevised(sourcePage.items));
     });
 
     it("rebuilds the search index from the restored text, file-backed text included", async () => {
@@ -185,7 +184,7 @@ describe("a Restore of an Export that took several slices brings the library bac
 
     it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew before the end only where a Restore inserts a record, not for the seeded ones or the Reddit setting that the end writes", async (t) => {
       assert.notEqual(await databaseNameOf(target), databaseBefore);
-      await resumedReplaced(t, zip);
+      await resumedAfterGiveUps(t, zip);
 
       const otherId = library.textedIds.find((id) => id !== library.highlightedId);
 
@@ -199,7 +198,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       const unprovided = await sentFromLibrary(target, databaseBefore, overview);
 
       await saveProvider(target);
-      target.database.exec("update items set digest_failure = 'gave-up' where id = ?", otherId);
+      target.database.exec("update items set digest_marker = 'gave-up' where id = ?", otherId);
 
       const kept = await target.detail(library.highlightedId);
       const other = await target.detail(otherId);

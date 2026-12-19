@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { BudgetRefusalSchema, ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
+import { BudgetRefusalSchema, RequestRefusalSchema } from "../../../core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../../core/contract/item-route-wire.ts";
 import { SaveItemRequestSchema, SaveRefusalSchema } from "../../../core/contract/save-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -17,6 +17,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { refusing } from "../../../http/refusals.ts";
+import { audienceOf } from "../../../http/route-input.ts";
 import { callerOf, heldScopes, requirePasteScopes } from "../../../http/token-scopes.ts";
 import { refusalOf } from "../core/paste-refusal.ts";
 import { paste } from "../core/paste.ts";
@@ -46,10 +47,10 @@ const saveItemRoute = createRoute({
       "An Item with the same normalized URL already existed. It is `processing` again and has a new fetch job, unless a job was already queued or running. With `page`, the open fetch job ends first, so the new job always publishes the page.",
     ),
     400: jsonBody(SaveRefusalSchema, SAVE_ITEM_REFUSED),
-    413: jsonBody(ErrorResponseSchema, SAVE_ITEM_TOO_LARGE),
+    413: jsonBody(RequestRefusalSchema, SAVE_ITEM_TOO_LARGE),
     409: jsonBody(
-      ErrorResponseSchema,
-      "`page` for a Reddit post or comment whose Item already holds a saved thread from `content`, which is a thread header and so also a thread with no comments or with no published Digest. The saved thread stays, with its Kept comments, and nothing changes. Also `fill: true` for a link whose Item holds a saved thread in that sense or does not exist.",
+      RequestRefusalSchema,
+      "`page` for a Reddit post or comment whose Item already holds a saved thread from `content`, which is a thread header and so also a thread with no comments or with no published Digest (`code` is `thread-kept`). The saved thread stays, with its Kept comments, and nothing changes. Also `fill: true` for a link whose Item holds a saved thread in that sense or does not exist (`code` is `not-waiting`).",
     ),
     503: restoringResponse("the link is not saved."),
   },
@@ -71,6 +72,6 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
 
     if (saved.kind !== "saved") return refusing(c, refusalOf(saved));
 
-    return c.json(savedView(saved.item, ports.config.demoMode), saved.created ? 201 : 200);
+    return c.json(savedView(saved.item, audienceOf(c)), saved.created ? 201 : 200);
   });
 }

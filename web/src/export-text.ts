@@ -30,8 +30,7 @@ export const EXPORT_TEXT = {
   running: "Exporting…",
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",
-  pendingInput:
-    "This zip holds a digest or a page from your browser that wasn’t published yet. An older release of Threadsift can’t restore this zip.",
+  pendingInput: "This zip holds a digest or a page from your browser that wasn’t published yet.",
   startRestoring:
     "Couldn’t start the export during a restore. Try again after it finishes, or use Resume restore or Cancel restore if it stopped.",
   stopFailed: "Couldn’t stop the export. It may still be running. Try again.",
@@ -43,24 +42,10 @@ const PROGRESS = { one: "1 file, {size} so far", many: "{count} files, {size} so
 const READY_DETAIL = { one: "1 file, {size}", many: "{count} files, {size}" } as const;
 
 const OPEN_ONE =
-  "1 item had unfinished work when it was exported. A restore doesn’t run that work again, so look for Try again on the item. An older release of Threadsift can’t restore this zip.";
+  "1 item had unfinished work when it was exported. A restore doesn’t run that work again, so look for Try again on the item.";
 
 const OPEN_MANY =
-  "{count} items had unfinished work when they were exported. A restore doesn’t run that work again, so look for Try again on those items. An older release of Threadsift can’t restore this zip.";
-
-const OPEN_UNKNOWN = "This zip doesn’t say whether any item had unfinished work.";
-
-const OPEN_UNNAMED_ONE =
-  "1 item had unfinished work when it was exported. This zip doesn’t say which item.";
-
-const OPEN_UNNAMED_MANY =
-  "{count} items had unfinished work when they were exported. This zip doesn’t say which items.";
-
-const CHANGED_ONE =
-  "This zip may be missing a late change to 1 item. To export its latest version, delete this export and start a new one.";
-
-const CHANGED_MANY =
-  "This zip may be missing late changes to {count} items. To export their latest versions, delete this export and start a new one.";
+  "{count} items had unfinished work when they were exported. A restore doesn’t run that work again, so look for Try again on those items.";
 
 const RESTORE_LIMITS =
   "A restore takes a zip of up to {bytes}, with up to {container} files in a container or {cloudflare} on Cloudflare.";
@@ -79,8 +64,8 @@ const FAILURE_TEXT = {
   "list-changed": "The export stopped because this instance was updated while it ran.",
   "record-refused":
     "The export stopped because one item holds a saved page that a restore could not read back. The log line export-record-refused names that item and the reason.",
-  "replacement-refused":
-    "The export stopped because items that changed while it ran could not be added in a form a restore reads back. The log line export-replacement-refused names the reason and, when one item caused it, that item.",
+  "library-busy":
+    "The export stopped because the library kept changing while it ran. Wait until imports and digests have finished, then use Start export.",
   "x-post-removed":
     "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it, but you can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;
@@ -121,16 +106,8 @@ export function readyDetailLabel(entries: number, bytes: number): string {
   return sizedLabel(READY_DETAIL, entries, bytes);
 }
 
-export function openItemsLabel(count: number, named: boolean): string | null {
-  if (count === 0) return named ? null : OPEN_UNKNOWN;
-
-  return named
-    ? plural(count, OPEN_ONE, OPEN_MANY)
-    : plural(count, OPEN_UNNAMED_ONE, OPEN_UNNAMED_MANY);
-}
-
-export function changedItemsLabel(count: number | null): string | null {
-  return count === null || count === 0 ? null : plural(count, CHANGED_ONE, CHANGED_MANY);
+export function openItemsLabel(count: number): string | null {
+  return count === 0 ? null : plural(count, OPEN_ONE, OPEN_MANY);
 }
 
 export function oversizeLabel(entries: number, zipBytes: number): string | null {

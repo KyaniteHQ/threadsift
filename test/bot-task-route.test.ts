@@ -125,10 +125,9 @@ describe("the result route answers each status of its contract and writes nothin
     assert.equal(taskRow(instance, task.id).answered_at, null);
   });
 
-  it("answers 400 unsupported-task for x_intake, caller and unregistered kinds and changes nothing", async () => {
+  it("answers 400 unsupported-task for x_intake, a model's task and unregistered kinds and changes nothing", async () => {
     const cases = [
       ["x_intake", "grok-bot"],
-      ["related_pick", "caller"],
       ["highlight_proposals", "grok-bot"],
       ["related_pick", "http"],
       ["toString", "grok-bot"],
@@ -237,7 +236,7 @@ describe("the result route answers each status of its contract and writes nothin
     assert.deepEqual(JSON.parse(row.result ?? "null"), picksFor(winner?.item ?? 0));
   });
 
-  it("fails the task provider-busy and makes the job due for an { error } answer", async (t) => {
+  it("stores an { error } answer as a reported bot error and makes the job due", async (t) => {
     const task = await fresh();
 
     const logged = t.mock.method(console, "warn");
@@ -260,7 +259,10 @@ describe("the result route answers each status of its contract and writes nothin
 
     const row = taskRow(instance, task.id);
 
-    assert.deepEqual([row.state, row.refusal, row.result], ["failed", "provider-busy", null]);
+    assert.deepEqual(
+      [row.state, row.refusal, row.answered_at, row.result],
+      ["reported", "bot-error", null, null],
+    );
     assert.equal((await answered(instance, task, valid())).status, 409);
   });
 

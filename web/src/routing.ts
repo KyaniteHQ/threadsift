@@ -41,17 +41,6 @@ export const TODAY_PATH = "/today";
 
 export const RESET_PATH = "/reset";
 
-const OWNER_ONLY_PATHS: ReadonlySet<string> = new Set([
-  SETTINGS_PATH,
-  IMPORT_PATH,
-  BOT_SETUP_PATH,
-  TODAY_PATH,
-]);
-
-export function isOwnerOnlyPath(path: string): boolean {
-  return OWNER_ONLY_PATHS.has(path);
-}
-
 export type ItemWrite = "open" | "step";
 
 export interface Route {

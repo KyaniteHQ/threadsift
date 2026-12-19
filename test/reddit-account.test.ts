@@ -56,6 +56,8 @@ describe("the Reddit account settings are reached only by the signed-in owner", 
   });
 });
 
+const CONNECTED = { state: "connected", readPath: "account", secretReady: true };
+
 describe("the owner connects and disconnects a Reddit account", () => {
   let instance: Instance;
 
@@ -66,14 +68,14 @@ describe("the owner connects and disconnects a Reddit account", () => {
   after(() => instance.close());
 
   it("reads none before anything is saved, and verify says not-configured", async () => {
-    assert.deepEqual(await view(instance), { state: "none", secretReady: true });
+    assert.deepEqual(await view(instance), { state: "none", readPath: "archive" });
     assert.equal(await verified(instance), "not-configured");
   });
 
   const storesSession = async (session: string, expected: string) => {
     const saved = await instance.send("PUT", PATH, { session });
     assert.equal(saved.status, 200);
-    assert.deepEqual(JSON.parse(saved.body), { state: "connected", secretReady: true });
+    assert.deepEqual(JSON.parse(saved.body), CONNECTED);
     const [row, ...rest] = account(instance);
     assert.equal(rest.length, 0);
     assert.ok(row);
@@ -144,20 +146,24 @@ describe("an Instance with no sealing key, and a row sealed under another key", 
     await other.close();
   });
 
-  it("reads missing, refuses the value with secret-missing, and saves nothing", async () => {
-    assert.deepEqual(await view(bare), { state: "missing", secretReady: false });
+  it("reads no-sealing-key, refuses the value with secret-missing, and saves nothing", async () => {
+    assert.deepEqual(await view(bare), { state: "no-sealing-key", readPath: "archive" });
     assert.deepEqual(await connect(bare, SESSION), { kind: "refused", reason: "secret-missing" });
     assert.equal(await verified(bare), "secret-missing");
     assert.deepEqual(account(bare), []);
   });
 
-  it("answers a token with refused secret-missing to PUT and state missing to GET", async () => {
+  it("answers a token with refused secret-missing to PUT and state no-sealing-key to GET", async () => {
     const { value } = await createAgentToken(bare, "extension", ["read", "reddit"]);
     const put = await bare.sendWithToken(value, "PUT", TOKEN_PATH, { session: SESSION });
     const read = await bare.sendWithToken(value, "GET", TOKEN_PATH);
 
     assert.deepEqual(JSON.parse(put.body), { kind: "refused", reason: "secret-missing" });
-    assert.deepEqual(JSON.parse(read.body), { state: "missing", secretReady: false });
+    assert.deepEqual(JSON.parse(read.body), {
+      state: "no-sealing-key",
+      readPath: "archive",
+      secretReady: false,
+    });
     assert.deepEqual(account(bare), []);
   });
 
@@ -173,9 +179,12 @@ describe("an Instance with no sealing key, and a row sealed under another key", 
         row.sealed_session,
       );
 
-      assert.deepEqual(await view(foreign), { state: "unreadable", secretReady: true });
+      assert.deepEqual(await view(foreign), { state: "unreadable", readPath: "archive" });
       assert.equal(await verified(foreign), "unreadable");
-      assert.deepEqual(await connect(foreign, SESSION), { state: "connected", secretReady: true });
+      assert.deepEqual(await connect(foreign, SESSION), {
+        state: "connected",
+        readPath: "account",
+      });
     } finally {
       await foreign.close();
     }
@@ -244,17 +253,20 @@ describe("an agent token reaches the Reddit account only through the reddit scop
     const viaOwner = await instance.send("PUT", PATH, { session: SESSION });
 
     assert.equal(viaToken.status, viaOwner.status);
-    const connected = { state: "connected", secretReady: true };
-    assert.deepEqual(JSON.parse(viaToken.body), connected);
-    assert.deepEqual(JSON.parse(viaOwner.body), connected);
+    assert.deepEqual(JSON.parse(viaToken.body), CONNECTED);
+    assert.deepEqual(JSON.parse(viaOwner.body), CONNECTED);
 
     const read = await instance.sendWithToken(value, "GET", TOKEN_PATH);
 
-    assert.deepEqual(JSON.parse(read.body), connected);
+    assert.deepEqual(JSON.parse(read.body), CONNECTED);
 
     const removed = await instance.sendWithToken(value, "DELETE", TOKEN_PATH);
 
-    assert.deepEqual(JSON.parse(removed.body), { state: "none", secretReady: true });
+    assert.deepEqual(JSON.parse(removed.body), {
+      state: "none",
+      readPath: "archive",
+      secretReady: true,
+    });
     assert.deepEqual(account(instance), []);
 
     const bodies = [viaToken.body, read.body, removed.body];

@@ -51,7 +51,7 @@ export function useProposalsPage() {
   const { rowFor, ...press } = usePresses({ begin, finish });
 
   usePolling(
-    state.status === "ready" && state.proposals.some(({ state: each }) => each === "accepting"),
+    state.status === "ready" && state.proposals.some(({ state: each }) => each === "applying"),
     reload,
   );
 

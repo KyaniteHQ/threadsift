@@ -24,13 +24,10 @@ const FAILURE_TEXT = {
   "possible-orphan": AI_TEXT.connectPossibleOrphan,
 } as const;
 
-function holdsOpenRouterKey({ settings }: Readonly<AiView>): boolean {
-  return (
-    settings !== null &&
-    settings.provider === "openrouter" &&
-    "keySet" in settings &&
-    settings.keySet
-  );
+function holdsOpenRouterKey(view: Readonly<AiView>): boolean {
+  const { settings } = view;
+
+  return settings?.family === "http" && settings.provider === "openrouter" && view.keySaved;
 }
 
 export function ConnectNotice({ view, notice }: Readonly<{ view: AiView; notice: Notice | null }>) {

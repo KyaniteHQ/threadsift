@@ -1,27 +1,33 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
+import { pageDiscarded } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobFiles, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import type {
+  AnchoredOutcome,
+  JobFiles,
+  SettledOutcome,
+} from "../../../core/kernel/job-outcome.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/kernel/schema.ts";
+import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/kernel/supplied-digest.ts";
 import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";
 import { ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
-import { settledSequence } from "./publish-sequence.ts";
+import { settledSequence, storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { settle } from "./settle.ts";
+import { compared } from "./text-compared.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;
-  readonly title: string | null;
   readonly columns: Readonly<{ postText: string | null; postTextKey: string | null }> | null;
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
-  readonly suppliedDigest: string | null;
-  readonly unchangedAt: number | null;
-  readonly sameTextAt: number | null;
+  readonly supplied: SuppliedDigest | null;
 }
 
 function archivedOf(concluded: Readonly<Concluded>) {
@@ -35,55 +41,61 @@ function fetchedRows(
   itemId: number,
   concluded: Readonly<Concluded>,
   archived: ReturnType<typeof archivedOf>,
-  images: ReadonlyArray<MediaRowValue>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const repository = fetchedRepository(concluded);
 
   return [
     ...(repository === null ? [] : repositoryWrites(db, itemId, repository)),
-    ...(archived === null
-      ? []
-      : threadWrites(db, ownerOfItem(itemId), archived.thread, archived.archivedAt, images)),
+    ...(archived === null ? [] : threadWrites(db, ownerOfItem(itemId), archived.thread)),
   ];
 }
 
 export function publishFetched(
-  db: Database,
-  job: Readonly<{ itemId: number; address: string }>,
-  {
-    concluded,
-    title,
-    columns,
-    images,
-    files,
-    suppliedDigest,
-    unchangedAt,
-    sameTextAt,
-  }: Readonly<FetchedContent>,
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  job: Readonly<{ itemId: number }>,
+  content: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
-  const { postText, ...settled } = settle(concluded, title, Date.now());
+  const { db } = ports;
+  const { concluded, columns, images, files, supplied } = content;
+  const { postText, ...settled } = settle(concluded, Date.now());
   const archived = archivedOf(concluded);
   const storesText = (postText !== undefined && postText !== null) || archived !== null;
 
   const at: ItemAt = {
     where: eq(items.id, job.itemId),
     owner: ownerOfItem(job.itemId),
-    address: job.address,
   };
-
-  return settledSequence(db, at, {
+  const sequence = {
     fields: { ...settled, ...columns },
-    postText,
-    pendingDigest: storesText ? (suppliedDigest ?? items.pendingDigest) : null,
-    unchangedAt,
-    sameTextAt,
-    nodes: archived?.thread.nodes,
-    closing: [],
+    supplied: storesText ? suppliedChangeOf(supplied) : DROP_SUPPLIED,
+    closing: [pageDiscarded(db, sql`${job.itemId}`)],
     beforeParts: [],
     afterParts: [
-      ...fetchedRows(db, job.itemId, concluded, archived, images),
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
+      ...fetchedRows(db, job.itemId, concluded, archived),
     ],
     files,
-  });
+  };
+
+  if (postText === undefined) return settledSequence(db, at, sequence);
+
+  const stored = async (): Promise<AnchoredOutcome> =>
+    storedSequence(
+      db,
+      at,
+      {
+        ...sequence,
+        postText,
+        nodes: archived?.thread.nodes,
+        compared: await compared(ports, job.itemId, {
+          postText,
+          thread: archived?.thread ?? null,
+          description: fetchedRepository(concluded)?.description ?? null,
+        }),
+        digestsAgain: false,
+      },
+      stored,
+    );
+
+  return stored();
 }

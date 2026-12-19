@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
+import { ErrorResponseSchema, TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
 import {
   NewRestoreSchema,
@@ -64,7 +64,7 @@ const createRestoreRoute = createRoute({
     ...accessRefusals(OWNER),
     409: jsonBody(
       restoreAnswerSchema("library-not-empty", "restore-open"),
-      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} The library is checked first, so a restore that is open and has already written records gives this code too. Or \`restore-open\`: ${OPEN} The library is still empty then, as it is for a restore that waits for its upload and for one that failed with \`gave-up\` before it wrote a record.`,
+      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} The library is checked first, so a restore that is open and has already written records gives this code too. Or \`restore-open\`: ${OPEN} The library is still empty then, as it is for a restore that waits for its upload and for one that is paused before it wrote a record.`,
     ),
   },
 });
@@ -101,9 +101,9 @@ const partRoute = createRoute({
     404: jsonBody(ErrorResponseSchema, "No restore has this id, or it has no such part."),
     409: jsonBody(
       restoreAnswerSchema("not-uploading"),
-      "`code` is `not-uploading`: the restore is past its upload when the call starts, so the part is not stored. A part that was accepted while the restore was uploading, and whose restore starts or fails before the part is written, is kept with a 204 when the restore is `running` or `failed` with `gave-up` and can be resumed, and is deleted with this 409 otherwise.",
+      "`code` is `not-uploading`: the restore is past its upload when the call starts, so the part is not stored. A part that was accepted while the restore was uploading, and whose restore starts or fails before the part is written, is kept with a 204 when the restore is `running` or `paused` and can be resumed, and is deleted with this 409 otherwise.",
     ),
-    413: jsonBody(ErrorResponseSchema, "The limit is the `partBytes` of the restore."),
+    413: jsonBody(TooLargeResponseSchema, "The limit is the `partBytes` of the restore."),
   },
 });
 
@@ -123,7 +123,7 @@ const startRoute = createRoute({
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
     409: jsonBody(
       restoreAnswerSchema("library-not-empty", "not-uploading", "vault-busy"),
-      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry.`,
+      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry.`,
     ),
   },
 });
@@ -137,7 +137,7 @@ const cancelRoute = createRoute({
   responses: {
     202: jsonBody(
       StartedRestoreSchema.pick({ id: true }),
-      `The restore was \`running\` or \`failed\` and had got past its \`check\` phase, so it is now \`cancelling\`, and jobs now delete every restored row, one bounded unit after another in the reverse of the table order, then every file under \`items/\`, and then the uploaded parts. \`GET /api/restore\` shows \`cancelled\` when the library is empty again. The ids the restore used are not reused. A restore that had written no library record answers 204 instead. A repeat while an undo runs answers 202 again. A cancel that fails ${String(MAX_ATTEMPTS)} times shows \`failed\` with \`cancelFailed\` true, and a cancel again continues it.`,
+      `The restore was \`running\`, \`paused\`, \`cancel-failed\` or \`failed\` and had written a library record, so it is now \`cancelling\`, and jobs now delete every restored row, one bounded unit after another in the reverse of the table order, then every file under \`items/\`, and then the uploaded parts. \`GET /api/restore\` shows \`cancelled\` when the library is empty again. The ids the restore used are not reused. A restore that had written no library record answers 204 instead. A repeat while an undo runs answers 202 again. A cancel that fails ${String(MAX_ATTEMPTS)} times shows \`cancel-failed\`, and a cancel again continues it.`,
     ),
     204: noContent(
       `The restore is \`cancelled\` at once and has no library record to undo, because it was waiting for its upload, it had written no library record (a refusal of the check included), or it was cancelled before. Its parts are deleted and the library stays as it is. A new restore is accepted once the library is empty.`,
@@ -160,7 +160,7 @@ const resumeRoute = createRoute({
   responses: {
     202: jsonBody(
       StartedRestoreSchema.pick({ id: true }),
-      `The restore had \`failed\` with \`gave-up\` (a unit failed ${String(MAX_ATTEMPTS)} times), so it is \`running\` again and a job continues from the cursor of its last committed unit. It ends \`done\` with the rows an uninterrupted run writes.`,
+      `The restore was \`paused\` (a unit failed ${String(MAX_ATTEMPTS)} times), so it is \`running\` again and a job continues from the cursor of its last committed unit. It ends \`done\` with the rows an uninterrupted run writes.`,
     ),
     400: jsonBody(
       RestoreErrorSchema,
@@ -170,7 +170,7 @@ const resumeRoute = createRoute({
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
     409: jsonBody(
       restoreAnswerSchema("not-resumable", "superseded"),
-      "`code` is `not-resumable`: the restore did not fail with `gave-up`, or its cancel is running. A refusal of the check cannot be resumed. Or `superseded`: a newer restore exists, so only that one can be resumed.",
+      "`code` is `not-resumable`: the restore is not `paused`. A refusal of the check and a cancel cannot be resumed. Or `superseded`: a newer restore exists, so only that one can be resumed.",
     ),
   },
 });

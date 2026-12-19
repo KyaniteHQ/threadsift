@@ -11,7 +11,7 @@ import { enqueueWoken, waitingFetches, wokenJobs } from "../../../core/kernel/jo
 import { ACCOUNT_ROW, redditAccount } from "../../../core/kernel/reddit-account-tables.ts";
 import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
 import { jobs } from "../../../core/kernel/schema.ts";
-import type { JobRow } from "../../../core/kernel/schema.ts";
+import type { JobClaim } from "../../../core/kernel/schema.ts";
 
 export const WAIT_CHECK_MS = 300_000;
 
@@ -46,7 +46,7 @@ function queueAllows(jobId: number): SQL | undefined {
   );
 }
 
-export type TurnRun = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>;
+export type TurnRun = JobClaim;
 
 function ownedBy(run: Readonly<Pick<TurnRun, "id" | "attempts">>): SQL | undefined {
   return and(eq(redditAccount.busyJob, run.id), eq(redditAccount.busyAttempt, run.attempts));

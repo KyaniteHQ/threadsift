@@ -1,20 +1,16 @@
-import { and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, gt, notExists, sql } from "drizzle-orm";
 
-import { tallyOf } from "../../../core/contract/export-contract.ts";
-import type { ReplacedTally } from "../../../core/contract/export-contract.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { unownedRun } from "../../../core/kernel/job-rows.ts";
-import { exportRuns } from "../../../core/kernel/schema.ts";
+import { clearedLibraryChanges } from "../../../core/kernel/library-changes.ts";
+import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
-import { missedIds, stampsHold } from "./export-stamp.ts";
-import type { Published } from "./export-stamp.ts";
 import type { PackedSlice } from "./export-zip.ts";
 
-export function runOf(db: Database, address: string): Promise<ExportRow | null> {
-  return unownedRun("export", address, (id) => rowById(db, exportRuns, id));
+export function runOf(db: Database, exportId: number): Promise<ExportRow | null> {
+  return rowById(db, exportRuns, exportId);
 }
 
 export function atParts(run: Readonly<ExportRow>) {
@@ -27,7 +23,7 @@ export function atParts(run: Readonly<ExportRow>) {
   );
 }
 
-export function sliceHolds(db: Database, run: Readonly<ExportRow>, published: Published) {
+export function sliceHolds(db: Database, run: Readonly<ExportRow>, quietAfter: number | null) {
   const held = exists(
     db
       .select({ one: sql`1` })
@@ -35,45 +31,16 @@ export function sliceHolds(db: Database, run: Readonly<ExportRow>, published: Pu
       .where(atParts(run)),
   );
 
-  return published.length === 0 ? held : (and(held, stampsHold(published)) ?? held);
-}
+  if (quietAfter === null) return held;
 
-function charged(misses: ReplacedTally["misses"], missed: Published): ReplacedTally["misses"] {
-  const spent = new Map(misses);
-
-  for (const [id, , tries] of missed) spent.set(id, Math.max(spent.get(id) ?? 0, tries));
-
-  return [...spent];
-}
-
-export async function guardMissWrites(
-  db: Database,
-  run: Readonly<ExportRow>,
-  published: Published,
-): Promise<JobWrites> {
-  if (published.length === 0) return [];
-
-  const [[held], missed] = await Promise.all([
-    db.select({ id: exportRuns.id }).from(exportRuns).where(atParts(run)),
-    missedIds(db, published),
-  ]);
-
-  if (held === undefined) return [];
-
-  const misses = charged(
-    tallyOf(run).replaced.misses,
-    published.filter(([id]) => missed.includes(id)),
+  const quiet = notExists(
+    db
+      .select({ one: sql`1` })
+      .from(libraryChanges)
+      .where(gt(libraryChanges.seq, quietAfter)),
   );
 
-  return [
-    db
-      .update(exportRuns)
-      .set({
-        tally: sql`json_set(${exportRuns.tally}, '$.replaced.misses', json(${JSON.stringify(misses)}))`,
-        updatedAt: Date.now(),
-      })
-      .where(atParts(run)),
-  ];
+  return and(held, quiet) ?? held;
 }
 
 export function checkpoint(
@@ -81,7 +48,7 @@ export function checkpoint(
   run: Readonly<ExportRow>,
   slice: Readonly<BuiltSlice>,
   packed: Readonly<PackedSlice>,
-) {
+): JobWrites {
   const now = Date.now();
 
   const progress = {
@@ -95,7 +62,7 @@ export function checkpoint(
     updatedAt: now,
   };
 
-  return db
+  const saved = db
     .update(exportRuns)
     .set(
       packed.tailBytes === null
@@ -103,4 +70,6 @@ export function checkpoint(
         : { ...progress, state: "ready", finishedAt: now, tailBytes: packed.tailBytes },
     )
     .where(and(eq(exportRuns.id, run.id), eq(exportRuns.state, "running")));
+
+  return packed.tailBytes === null ? [saved] : [saved, clearedLibraryChanges(db)];
 }

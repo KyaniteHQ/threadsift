@@ -47,8 +47,8 @@ describe("the weekly overview check with no Provider saved", () => {
     assert.deepEqual(
       gapRows(instance).map(({ state, reason }) => [state, reason]),
       [
-        ["open", "plain-check"],
-        ["open", "plain-check"],
+        ["open", null],
+        ["open", null],
       ],
     );
 

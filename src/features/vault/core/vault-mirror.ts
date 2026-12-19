@@ -65,8 +65,8 @@ async function publishCurrent(
     if (!(error instanceof VaultFailure) || error.reason !== "stale") throw error;
     const remaining = await currentVaultNotes(input.ports.db, input.lease, pending);
     report("vault-write-stale", {
-      generation: input.lease.generation,
-      kind: pending[0]?.kind ?? "none",
+      claim: input.lease.claim,
+      kind: pending[0]?.subject.kind ?? "none",
       remaining: remaining.length,
     });
     if (remaining.length > 0 && remaining.length < pending.length) {
@@ -91,9 +91,7 @@ async function drain(
   signal: AbortSignal,
 ): Promise<void> {
   const target = await openVaultTarget(ports, lease, signal);
-  if (lease.target.mode === "folder") {
-    await target.write({ files: [], current: () => currentVaultLease(ports.db, lease) });
-  }
+  await target.prepare(() => currentVaultLease(ports.db, lease));
   if (lease.scanPending || lease.wikiPending) {
     await seedVaultInventory(ports.db, lease, await target.subjects());
   }
@@ -114,13 +112,13 @@ function failureWait(lease: Readonly<VaultLease>, cause: unknown): number | null
     cause instanceof VaultFailure &&
     (cause.reason === "stale" || cause.reason === "branch-moved")
   ) {
-    report("vault-write-stale", { generation: lease.generation });
+    report("vault-write-stale", { claim: lease.claim });
     return null;
   }
   const fields =
     cause instanceof VaultFailure
-      ? { generation: lease.generation, reason: cause.reason, status: cause.status ?? "none" }
-      : { generation: lease.generation };
+      ? { claim: lease.claim, reason: cause.reason, status: cause.status ?? "none" }
+      : { claim: lease.claim };
   logFailure("vault-mirror-failed", fields, cause);
   return cause instanceof VaultFailure && cause.until !== null
     ? cause.until
@@ -158,7 +156,7 @@ export async function mirrorVault(ports: JobPorts): Promise<void> {
     limited = error instanceof VaultFailure && error.reason === "rate-limited";
   } finally {
     await bestEffort(
-      { event: "vault-lease-not-released", fields: { generation: lease.generation } },
+      { event: "vault-lease-not-released", fields: { claim: lease.claim } },
       async () => {
         await finishVaultLease(ports.db, lease, { until, limited });
       },

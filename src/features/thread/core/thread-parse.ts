@@ -6,19 +6,34 @@ import { moreNode, rowFits } from "./thread-rows.ts";
 import type { ThreadNode } from "./thread-rows.ts";
 
 export interface ParsedThread {
-  readonly title: string;
+  readonly title: string | null;
   readonly author: string | null;
   readonly community: string | null;
   readonly postText: string | null;
   readonly postedAt: number | null;
   readonly reported: number | null;
-  readonly linkedUrl: string | null;
-  readonly postLink: string | null;
   readonly nodes: ReadonlyArray<ThreadNode>;
 }
 
-export type ThreadParse =
-  | { readonly kind: "thread"; readonly thread: ParsedThread }
+interface Writer {
+  readonly author: string | null;
+  readonly authorId?: string | undefined;
+}
+
+export function isByAuthor(post: Readonly<Writer>, comment: Readonly<Writer>): boolean {
+  if (post.authorId !== undefined && comment.authorId !== undefined) {
+    return post.authorId === comment.authorId;
+  }
+
+  return (
+    post.author !== null &&
+    comment.author !== null &&
+    post.author.toLowerCase() === comment.author.toLowerCase()
+  );
+}
+
+export type ThreadParse<Thread extends ParsedThread = ParsedThread> =
+  | { readonly kind: "thread"; readonly thread: Thread }
   | ThreadRefusal;
 
 interface CommentEntry {
@@ -27,6 +42,7 @@ interface CommentEntry {
   readonly parentId: string | null;
   readonly depth: number;
   readonly author: string;
+  readonly authorId?: string | undefined;
   readonly body: string;
   readonly score: number | null;
   readonly postedAt: number | null;
@@ -51,6 +67,7 @@ export function parsing<Thread>(
 function nodeOf(
   entry: Readonly<NodeEntry>,
   position: number,
+  post: Readonly<Writer>,
   named: (id: string) => string,
 ): ThreadNode {
   if (entry.kind === "more") return moreNode(position, entry.parentId, entry.depth);
@@ -68,6 +85,7 @@ function nodeOf(
     score: entry.score,
     postedAt: entry.postedAt,
     eligible,
+    byAuthor: isByAuthor(post, entry),
   };
 
   if (!rowFits(node)) {
@@ -81,7 +99,8 @@ function nodeOf(
 
 export function threadNodesOf(
   entries: ReadonlyArray<NodeEntry>,
+  post: Readonly<Writer>,
   named: (id: string) => string,
 ): ReadonlyArray<ThreadNode> {
-  return entries.map((entry, position) => nodeOf(entry, position, named));
+  return entries.map((entry, position) => nodeOf(entry, position, post, named));
 }

@@ -62,7 +62,7 @@ export const PRESET_OVERRIDES: Array<OxlintOverride> = [
   { files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"], rules: PRESET_RESTORES },
   { files: LOG_OUTPUT_FILES, rules: { "eslint/no-console": "off" } },
   {
-    files: ["src/features/restore/core/restore-registry.ts"],
+    files: ["src/core/kernel/schema-tables.ts"],
     rules: { "import/no-namespace": "off" },
   },
 ];

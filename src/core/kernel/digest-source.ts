@@ -1,7 +1,8 @@
-import { and, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { items, threadComments, threads } from "./schema.ts";
+import { holdsSupplied } from "./supplied-digest.ts";
 
 function eligibleComments(): SQL {
   return sql`exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${items.generation} and ${threadComments.eligible} = 1)`;
@@ -18,7 +19,7 @@ function digestContent() {
 }
 
 function hasCandidateLink() {
-  return and(isNull(items.pendingDigest), isNotNull(candidateLink())) ?? sql`0`;
+  return and(not(holdsSupplied()), isNotNull(candidateLink())) ?? sql`0`;
 }
 
 export function hasDigestContent() {

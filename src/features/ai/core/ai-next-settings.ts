@@ -40,8 +40,8 @@ async function nextCliSettings(
 
   return {
     provider,
-    model: choice === "custom" ? config.model : "",
-    effort: choice === "custom" ? (config.effort ?? null) : null,
+    model: config.model ?? null,
+    effort: config.effort ?? null,
     cliChoice: choice,
     baseUrl: null,
     sealedKey: null,
@@ -52,11 +52,11 @@ async function nextSealedKey(
   sealer: Sealer | null,
   input: Readonly<Extract<ModelSettingsInput, { provider: ProviderOf<"http"> }>>,
   scope: Readonly<{ sealed: string | null; baseUrl: string }>,
-): Promise<{ sealedKey: string } | AiRefused> {
+): Promise<{ sealedKey: string | null } | AiRefused> {
   const { sealed, baseUrl } = scope;
 
   if (keyOptional(input.provider) && input.key === undefined && sealed === null) {
-    return { sealedKey: "" };
+    return { sealedKey: null };
   }
 
   if (sealer === null) return refusedAi("secret-missing");
@@ -78,7 +78,7 @@ export async function nextSettings(
   input: Readonly<ModelSettingsInput>,
 ): Promise<SettingsRow | SettingsRefusal> {
   if (hasKind("binding", input)) {
-    return { ...input, effort: null, cliChoice: "custom", baseUrl: null, sealedKey: null } as const;
+    return { ...input, effort: null, cliChoice: null, baseUrl: null, sealedKey: null } as const;
   }
 
   if (hasKind("cli", input)) return nextCliSettings(ports, { ...input, kind: "cli" }, saved);
@@ -100,6 +100,6 @@ export async function nextSettings(
     baseUrl,
     ...credential,
     effort: "effort" in input ? (input.effort ?? null) : null,
-    cliChoice: "custom",
+    cliChoice: null,
   } as const;
 }

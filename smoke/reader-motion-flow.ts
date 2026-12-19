@@ -10,6 +10,7 @@ import {
   NEVER_OPENED,
   checkCloseRightAfterScrolling,
   checkReadingProgress,
+  checkMissingBodyNotRead,
   checkReopenWithoutScrolling,
   checkTextReplaced,
   storedProgress,
@@ -292,4 +293,6 @@ export async function readerMotion(page: Page): Promise<void> {
     },
     [STORAGE_KEY, stored] as const,
   );
+  await test.step("an Item whose stored text file is missing is not read to the end when it opens, and a short Item that holds text is", () =>
+    checkMissingBodyNotRead(page));
 }

@@ -32,7 +32,7 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
     assert.deepEqual(GrokBotSaveResponseSchema.parse(JSON.parse(answer.body)), {
       configured: true,
       webhookUrl: ADDRESS,
-      key: "usable",
+      key: "saved",
     });
     assert.ok(!answer.body.includes(KEY));
     assert.equal(row?.webhook_url, ADDRESS);
@@ -59,7 +59,7 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
     assert.deepEqual(await instance.read("PUT", PATH, GrokBotViewSchema, { webhookUrl: ADDRESS }), {
       configured: true,
       webhookUrl: ADDRESS,
-      key: "usable",
+      key: "saved",
     });
     assert.deepEqual(saved(instance), [stored]);
   });
@@ -167,7 +167,7 @@ describe("the address and key rules apply to every Save", () => {
       await instance.read("PUT", PATH, GrokBotViewSchema, {
         webhookUrl: "HTTPS://EXAMPLE.com/hook",
       }),
-      { configured: true, webhookUrl: "https://example.com/hook", key: "usable" },
+      { configured: true, webhookUrl: "https://example.com/hook", key: "saved" },
     );
   });
 

@@ -66,7 +66,7 @@ describe("a disagreement answer", () => {
     assert.equal(taskState(instance, sent.id), "done");
   });
 
-  ["open", "rejected"].forEach((state) => {
+  (["open", "rejected"] as const).forEach((state) => {
     it(`keeps the existing ${state} row when an answer names the same two Items again`, async (t) => {
       const instance = await readingLibrary(t);
       const sent = await sentTask(

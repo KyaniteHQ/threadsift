@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { NO_TALLY } from "../../../core/contract/export-contract.ts";
 import { refusedBy } from "../../../core/kernel/guards.ts";
@@ -6,7 +6,7 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { exportRuns } from "../../../core/kernel/schema.ts";
+import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
 import { removeQuietly } from "./export-cleanup.ts";
 import { openingExportJob } from "./export-job.ts";
 
@@ -42,6 +42,7 @@ async function started(ports: JobPorts, now: number): Promise<Started> {
           createdAt: now,
           updatedAt: now,
           tally: JSON.stringify(NO_TALLY),
+          changesFrom: sql`(select coalesce(max(${libraryChanges.seq}), 0) from ${libraryChanges})`,
         })
         .returning({ id: exportRuns.id }),
       openingExportJob(db, eq(exportRuns.state, "running")),

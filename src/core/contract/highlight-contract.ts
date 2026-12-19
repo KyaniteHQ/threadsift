@@ -4,6 +4,7 @@ import { codePointCount } from "./code-points.ts";
 import { CommentId } from "./comment-id.ts";
 import { utf8Length } from "./encoding.ts";
 import { CONTEXT_CODE_POINTS } from "./highlight-anchor.ts";
+import { RevisedItemSchema } from "./revised-item.ts";
 import { WholeCount } from "./whole-count.ts";
 
 const HIGHLIGHT_REASONS = ["gone", "ambiguous"] as const;
@@ -74,7 +75,7 @@ export const HighlightsViewSchema = z.object({
   items: z.array(HighlightSchema).readonly(),
 });
 
-export const HighlightResponseSchema = z.object({ highlight: HighlightSchema });
+export const HighlightResponseSchema = RevisedItemSchema.extend({ highlight: HighlightSchema });
 
 export const SELECTOR_MISMATCH = "selector-mismatch" as const;
 export const SelectorMismatchSchema = z.object({

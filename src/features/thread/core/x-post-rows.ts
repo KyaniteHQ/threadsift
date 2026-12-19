@@ -1,0 +1,87 @@
+import { and, eq, exists, ne, not, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+
+import { codePointCount } from "../../../core/contract/code-points.ts";
+import type { XPostRole } from "../../../core/contract/x-post-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { digestXPosts, digests, xPosts } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
+import type { XThread } from "./stored-thread.ts";
+import { jsonArrays } from "./thread-rows.ts";
+
+function postRows({ postText, posts }: Readonly<XThread>): ReadonlyArray<string> {
+  const text = postText ?? "";
+
+  return posts.map(({ id, role, author, postedAt, start, end }, position) =>
+    JSON.stringify({
+      id,
+      role,
+      position,
+      author,
+      postedAt,
+      start: codePointCount(text, start),
+      length: codePointCount(text.slice(start, end)),
+    }),
+  );
+}
+
+function leftOutOfDigested(
+  db: Database,
+  itemId: Readonly<SQLWrapper>,
+  { posts }: Readonly<XThread>,
+) {
+  const digested = db
+    .select({ one: sql`1` })
+    .from(digests)
+    .where(eq(digests.itemId, itemId));
+
+  return db
+    .insert(digestXPosts)
+    .select(
+      db
+        .select({ itemId: xPosts.itemId, id: xPosts.id })
+        .from(xPosts)
+        .where(
+          and(
+            eq(xPosts.itemId, itemId),
+            ne(xPosts.role, "post"),
+            not(
+              among(
+                xPosts.id,
+                posts.map(({ id }) => id),
+              ),
+            ),
+            exists(digested),
+          ),
+        ),
+    )
+    .onConflictDoNothing();
+}
+
+export function postWrites(
+  db: Database,
+  itemId: Readonly<SQLWrapper>,
+  thread: Readonly<XThread>,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  return [
+    leftOutOfDigested(db, itemId, thread),
+    db.delete(xPosts).where(eq(xPosts.itemId, itemId)),
+    ...jsonArrays(postRows(thread)).map((json) =>
+      db.insert(xPosts).select(
+        db
+          .select({
+            itemId: sql<number>`${itemId}`.as("item_id"),
+            id: sql<string>`json_extract(value, '$.id')`.as("id"),
+            role: sql<XPostRole>`json_extract(value, '$.role')`.as("role"),
+            position: sql<number>`json_extract(value, '$.position')`.as("position"),
+            author: sql<string>`json_extract(value, '$.author')`.as("author"),
+            postedAt: sql<number | null>`json_extract(value, '$.postedAt')`.as("posted_at"),
+            start: sql<number>`json_extract(value, '$.start')`.as("start"),
+            length: sql<number>`json_extract(value, '$.length')`.as("length"),
+          })
+          .from(sql`json_each(${json})`),
+      ),
+    ),
+  ];
+}

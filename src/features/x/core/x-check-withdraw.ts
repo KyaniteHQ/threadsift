@@ -1,9 +1,9 @@
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openedRows, opening } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   highlights,
@@ -12,6 +12,8 @@ import {
   searchParts,
   threadComments,
   threads,
+  xAuthors,
+  xPosts,
   xVerifications,
 } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
@@ -20,7 +22,7 @@ import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
-import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
+import { awaitsWithdrawal, batchedUnlessHeld } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
@@ -44,6 +46,8 @@ function contentWrites(db: Database, itemId: number): ReadonlyArray<BatchItem<"s
     db.delete(highlights).where(eq(highlights.itemId, itemId)),
     db.delete(threadComments).where(eq(threadComments.itemId, itemId)),
     db.delete(threads).where(eq(threads.itemId, itemId)),
+    db.delete(xPosts).where(eq(xPosts.itemId, itemId)),
+    db.delete(xAuthors).where(eq(xAuthors.itemId, itemId)),
     db.delete(media).where(eq(media.itemId, itemId)),
     db.delete(xVerifications).where(eq(xVerifications.itemId, itemId)),
   ];
@@ -59,8 +63,6 @@ function clearedItem(db: Database, itemId: number, after: After) {
       author: null,
       postedAt: null,
       topicId: null,
-      pendingDigest: null,
-      digestFailure: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
       xNote: after === "refresh" ? null : "x-post-absent",
@@ -71,8 +73,8 @@ function clearedItem(db: Database, itemId: number, after: After) {
 
 function refetchWrites(db: Database, itemId: number, address: string, now: number) {
   return [
-    reopenedFetch(db, eq(items.id, itemId), null),
-    opening(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
+    reopenedFetch(db, eq(items.id, itemId)),
+    openingItemJob(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
   ] as const;
 }
 
@@ -85,20 +87,7 @@ function countedWithdrawal(db: Database, itemId: number, after: After): Counted 
     return { removed: refetched, refreshed: refetched };
   }
 
-  const withdrawn = and(
-    stored,
-    or(
-      sql`${items.xNote} is not 'x-post-absent'`,
-      isNotNull(items.postText),
-      isNotNull(items.postTextKey),
-      isNotNull(items.title),
-      sql`exists (select 1 from ${threads} where ${threads.itemId} = ${items.id})`,
-      sql`exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${items.id})`,
-      sql`exists (select 1 from ${media} where ${media.itemId} = ${items.id})`,
-    ),
-  );
-
-  return { removed: db.$count(items, withdrawn), refreshed: 0 };
+  return { removed: db.$count(items, and(stored, awaitsWithdrawal())), refreshed: 0 };
 }
 
 export async function withdrawnPost(
@@ -123,7 +112,7 @@ export async function withdrawnPost(
     ...derivedWrites(db, itemId, now),
     ...contentWrites(db, itemId),
     clearedItem(db, itemId, after),
-    ...itemTextReplaced(db, eq(items.id, itemId), null),
+    ...itemTextReplaced(db, eq(items.id, itemId)),
     ...refetch,
   ] as const;
   const written = await batchedUnlessHeld(

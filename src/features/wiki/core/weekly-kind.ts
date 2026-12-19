@@ -24,6 +24,7 @@ export interface WeeklyRun<Sent, Result> {
   readonly read: (db: Database) => Promise<WeeklyRead<Sent> | null>;
   readonly task: (sent: Sent) => AiTaskDefinition<Result>;
   readonly current: (sent: Sent) => SQL;
+  readonly holds?: ((sent: Sent) => SQL) | undefined;
   readonly stored: (db: Database, done: Readonly<{ sent: Sent; result: Result }>) => JobWrites;
 }
 
@@ -38,6 +39,7 @@ export function weeklyKind<Sent, Result>(run: Readonly<WeeklyRun<Sent, Result>>)
     label: run.label,
     task: run.task,
     current: run.current,
+    holds: run.holds,
     prepare: async ({ db }) => {
       const read = await run.read(db);
 

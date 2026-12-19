@@ -27,11 +27,7 @@ export function intakeLive(task: IntakeTask) {
 
 export async function intakeItem(db: Database, task: IntakeTask) {
   const [item] = await db
-    .select({
-      normalizedUrl: items.normalizedUrl,
-      originalUrl: items.originalUrl,
-      pendingDigest: items.pendingDigest,
-    })
+    .select({ normalizedUrl: items.normalizedUrl, originalUrl: items.originalUrl })
     .from(items)
     .where(eq(items.id, task.itemId));
 
@@ -68,7 +64,7 @@ export function unavailableIntake(db: Database, task: IntakeTask): JobWrites {
   return [
     ...answeredIntake(db, task, { unavailable: true }),
     ...closeItemJobs(db, sql`${itemId}`, { answering: task.id }),
-    withdrawnFetch(db, itemId, "status", "bot-unavailable"),
+    ...withdrawnFetch(db, itemId, "status", "bot-unavailable"),
   ];
 }
 

@@ -102,7 +102,7 @@ describe("the Proposals list filters overview-gap rows before the page limit", (
       })),
     );
     instance.database.exec(
-      "insert into proposals (id, kind, reason, state, created_at) select id, 'overview-gap', 'plain-check', 'open', 1 from topics order by id",
+      "insert into proposals (id, kind, reason, state, created_at) select id, 'overview-gap', null, 'open', 1 from topics order by id",
     );
     instance.database.exec(
       "insert into overview_gap_proposals (proposal_id, kind, topic_id) select id, 'overview-gap', id from topics",

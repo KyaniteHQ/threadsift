@@ -5,19 +5,19 @@ import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedExport, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { openingUnowned } from "../../../core/kernel/job-rows.ts";
-import { defineUnownedJob } from "../../../core/kernel/job-spec.ts";
+import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { openingRunJob } from "../../../core/kernel/job-rows.ts";
+import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
-import { atParts, checkpoint, guardMissWrites, runOf, sliceHolds } from "./export-checkpoint.ts";
-import { refusing, tallyRefused } from "./export-refusal.ts";
+import { atParts, checkpoint, runOf, sliceHolds } from "./export-checkpoint.ts";
+import { refusing } from "./export-refusal.ts";
 import { buildSlice } from "./export-slice.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import { generationOf, packedSlice } from "./export-zip.ts";
 
 export function openingExportJob(db: Database, scope: Readonly<SQLWrapper>) {
-  return openingUnowned(db, "export", exportRuns, scope);
+  return openingRunJob(db, "export", scope);
 }
 
 export function endedExport(db: Database, which: Readonly<SQLWrapper>, reason: ExportFailure) {
@@ -33,14 +33,13 @@ function failure(db: Database, exportId: number, reason: ExportFailure) {
 
 async function committed(
   ports: JobPorts,
-  job: Readonly<ClaimedExport>,
+  generation: number,
   { run, slice, started }: Readonly<{ run: ExportRow; slice: BuiltSlice; started: number }>,
 ): Promise<JobOutcome> {
   const { db, files } = ports;
-  const packed = packedSlice(run, slice, generationOf(job));
-  const objects = [...packed.objects, ...slice.objects];
+  const packed = packedSlice(run, slice, generation);
 
-  await Promise.all(objects.map(({ key, bytes }) => files.put(key, bytes)));
+  await Promise.all(packed.objects.map(({ key, bytes }) => files.put(key, bytes)));
 
   report("export-slice", {
     exportId: run.id,
@@ -50,56 +49,48 @@ async function committed(
     ms: Math.round(performance.now() - started),
   });
 
-  const written = objects.map(({ key }) => key);
+  const written = packed.objects.map(({ key }) => key);
 
   return {
-    writes: [checkpoint(db, run, slice, packed)],
-    files: { written, superseded: slice.superseded },
+    writes: checkpoint(db, run, slice, packed),
+    files: { written, superseded: [] },
     continuation: slice.finished ? [] : [openingExportJob(db, eq(exportRuns.id, run.id))],
     precondition: {
-      holds: sliceHolds(db, run, slice.published),
+      holds: sliceHolds(db, run, slice.quietAfter),
       rebuild: async () => {
         await files.delete(written);
-        const writes = await guardMissWrites(db, run, slice.published);
 
-        return writes.length === 0
-          ? { writes }
-          : { writes, continuation: [openingExportJob(db, atParts(run))] };
+        return { writes: [], continuation: [openingExportJob(db, atParts(run))] };
       },
     },
   };
 }
 
-async function attemptSlice(ports: JobPorts, job: Readonly<ClaimedExport>): Promise<JobOutcome> {
+async function attemptSlice(ports: JobPorts, job: ClaimOf<"export">): Promise<JobOutcome> {
   const { db } = ports;
-  const run = await runOf(db, job.address);
+  const run = await runOf(db, job.exportId);
 
   if (run?.state !== "running") return { writes: [] };
 
   const started = performance.now();
-  const built = await refusing(run.id, () =>
-    buildSlice(ports, run, { job: job.id, attempt: job.attempts }),
-  );
+  const built = await refusing(run.id, () => buildSlice(ports, run));
 
-  if (built === "record-refused" || built === "replacement-refused") {
+  if (built === "record-refused" || built === "library-busy") {
     return { writes: [failure(db, run.id, built)] };
   }
 
   if (built === null) return { writes: [failure(db, run.id, "list-changed")] };
 
+  const generation = generationOf(job);
   const slice = {
     ...built,
-    tally: { ...built.tally, generations: [...built.tally.generations, generationOf(job)] },
+    tally: { ...built.tally, generations: [...built.tally.generations, generation] },
   };
-  const refused = tallyRefused(run.id, slice.tally);
-
-  if (refused !== null) return { writes: [failure(db, run.id, refused)] };
-
-  return committed(ports, job, { run, slice, started });
+  return committed(ports, generation, { run, slice, started });
 }
 
-export const exportHandler = defineUnownedJob("export", {
+export const exportHandler = defineJob("export", {
   deadlineMs: EXPORT_SLICE_DEADLINE_MS,
   attempt: attemptSlice,
-  exhausted: (db, exportId) => [failure(db, exportId, "gave-up")],
+  exhausted: (db, { exportId }) => [failure(db, exportId, "gave-up")],
 });

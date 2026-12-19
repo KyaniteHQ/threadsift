@@ -1,37 +1,40 @@
 import { OPEN_WORK_FIELD } from "../../../core/contract/open-work.ts";
-import type {
-  CheckCursor,
-  ReplacedCheckState,
-} from "../../../core/contract/restore-check-contract.ts";
+import type { CheckCursor } from "../../../core/contract/restore-check-contract.ts";
 import {
   RESTORE_CHECK_BYTES,
   RESTORE_LINE_BYTES,
 } from "../../../core/contract/restore-contract.ts";
+import { isAbsent } from "../../../core/kernel/restore-rules.ts";
 import { crc32 } from "../../export/core/crc32.ts";
-import type { Manifest, Replaced } from "../../export/core/export-format.ts";
+import type { Manifest } from "../../export/core/export-format.ts";
 import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../export/core/zip-read.ts";
-import { isAbsent } from "./restore-cells.ts";
-import type { ReplacedCheck, Stream } from "./restore-check-replaced.ts";
+import { changeLine, heldTable, keyedRow } from "./restore-changes.ts";
+import type { ChangedKey } from "./restore-changes.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
-import type { RecordLayout } from "./restore-record-entries.ts";
+import { streamKey } from "./restore-record-entries.ts";
+import type { RecordFile, RecordLayout } from "./restore-record-entries.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
-import { PagesSpent } from "./restore-replaced.ts";
 
 export interface Env {
   readonly source: Readonly<ZipSource>;
   readonly directory: Readonly<ZipDirectory>;
   readonly manifest: Readonly<Manifest>;
-  readonly check: ReplacedCheck | null;
   readonly layout: RecordLayout;
+}
+
+export interface Scan {
+  readonly at: CheckCursor;
+  readonly changed: ReadonlyArray<ChangedKey>;
+  readonly held: ReadonlyArray<ChangedKey>;
 }
 
 interface Scanned {
   readonly spec: TableSpec;
-  readonly stream: Stream;
+  readonly stream: RecordFile;
 }
 
 function scannedOf(env: Readonly<Env>, entry: Readonly<ZipEntry>): Scanned | undefined {
@@ -41,24 +44,16 @@ function scannedOf(env: Readonly<Env>, entry: Readonly<ZipEntry>): Scanned | und
   return spec === undefined || stream === null ? undefined : { spec, stream };
 }
 
-function openWorkOf(row: Readonly<Row>): number {
-  return isAbsent(row[OPEN_WORK_FIELD]) ? 0 : 1;
+function countKey(stream: Readonly<Pick<RecordFile, "table" | "pass">>): string {
+  return stream.pass === null ? stream.table : streamKey(stream);
 }
 
-function checkedLine(
-  { manifest }: Readonly<Env>,
-  spec: Readonly<TableSpec>,
-  line: Uint8Array,
-  number: number,
-): Row {
-  const where = `line ${String(number)} of a record file of the table ${spec.name}`;
-  const row = parsedRow(line);
-
-  if (row === null || line.length > RESTORE_LINE_BYTES) {
+function checkedRow(spec: Readonly<TableSpec>, row: Row | null, where: string): Row {
+  if (row === null) {
     throw new RestoreRefused("format", `The ${where} is not a record that fits the table`);
   }
 
-  const verdict = lineVerdict(spec, row, manifest.format === 2);
+  const verdict = lineVerdict(spec, row);
 
   if (verdict !== "valid") {
     throw new RestoreRefused(verdict, `The ${where} does not match the table`);
@@ -67,43 +62,70 @@ function checkedLine(
   return row;
 }
 
-async function checkedLines(
-  env: Readonly<Env>,
-  { spec, stream }: Readonly<Scanned>,
-  lines: ReadonlyArray<Uint8Array>,
-  from: number,
-): Promise<{ readonly taken: number; readonly open: number }> {
-  let open = 0;
-
-  for (const [position, line] of lines.entries()) {
-    const row = checkedLine(env, spec, line, from + position + 1);
-
-    try {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- the lines are checked in order, and a line whose page lookup passes the unit's page limit ends the unit before it.
-      if (env.check !== null) await env.check.line(stream, row, line);
-    } catch (error) {
-      if (error instanceof PagesSpent) return { taken: position, open };
-
-      throw error;
-    }
-
-    open += stream.folder === null ? openWorkOf(row) : 0;
-  }
-
-  return { taken: lines.length, open };
+interface Checked {
+  readonly open: number;
+  readonly changed: ReadonlyArray<ChangedKey>;
+  readonly held: ReadonlyArray<ChangedKey>;
 }
 
-async function scanned(
+function heldKey(
+  spec: Readonly<TableSpec>,
+  key: string | null,
+  pass: number,
+): ReadonlyArray<ChangedKey> {
+  return spec.perItemMax === null || key === null
+    ? []
+    : [{ table: heldTable(spec.name), key, pass }];
+}
+
+function checkedLine(
+  { spec, stream }: Readonly<Scanned>,
+  line: Uint8Array,
+  number: number,
+): Checked {
+  const where = `line ${String(number)} of a record file of the table ${spec.name}`;
+  const fits = line.length <= RESTORE_LINE_BYTES;
+
+  if (stream.pass === null) {
+    const row = checkedRow(spec, fits ? parsedRow(line) : null, where);
+
+    return {
+      open: isAbsent(row[OPEN_WORK_FIELD]) ? 0 : 1,
+      changed: [],
+      held: heldKey(spec, keyedRow(spec.name, row)?.key ?? null, 0),
+    };
+  }
+
+  const keyed = fits ? changeLine(spec.name, line) : null;
+
+  if (keyed === null) {
+    throw new RestoreRefused("format", `The ${where} is not a changed record of the table`);
+  }
+
+  if (keyed.row !== null) checkedRow(spec, keyed.row, where);
+
+  return {
+    open: 0,
+    changed: [{ table: spec.name, key: keyed.key, pass: stream.pass }],
+    held: keyed.row === null ? [] : heldKey(spec, keyed.key, stream.pass),
+  };
+}
+
+function scanned(
   env: Readonly<Env>,
   entry: Readonly<ZipEntry>,
   data: Uint8Array,
-  at: Readonly<CheckCursor>,
-): Promise<CheckCursor> {
+  { at, changed, held }: Readonly<Scan>,
+): Scan {
   const final = at.offset + data.length >= entry.size;
   const record = scannedOf(env, entry);
 
   if (record === undefined) {
-    return { ...at, offset: at.offset + data.length, crc: crc32(data, at.crc) };
+    return {
+      at: { ...at, offset: at.offset + data.length, crc: crc32(data, at.crc) },
+      changed,
+      held,
+    };
   }
 
   const { lines, consumed } = completeLines(data, {
@@ -119,16 +141,18 @@ async function scanned(
     );
   }
 
-  const { taken, open } = await checkedLines(env, record, lines, at.line);
-  const next = lines[taken];
-  const bytes = next === undefined ? consumed : next.byteOffset - data.byteOffset;
+  const checked = lines.map((line, position) => checkedLine(record, line, at.line + position + 1));
 
   return {
-    ...at,
-    offset: at.offset + bytes,
-    line: at.line + taken,
-    open: at.open + open,
-    crc: crc32(data.subarray(0, bytes), at.crc),
+    at: {
+      ...at,
+      offset: at.offset + consumed,
+      line: at.line + lines.length,
+      open: checked.reduce((open, line) => open + line.open, at.open),
+      crc: crc32(data.subarray(0, consumed), at.crc),
+    },
+    changed: [...changed, ...checked.flatMap((line) => line.changed)],
+    held: [...held, ...checked.flatMap((line) => line.held)],
   };
 }
 
@@ -140,11 +164,9 @@ function finished(
   checkedCrc(entry, at.crc);
 
   const record = scannedOf(env, entry);
-  const table = record?.stream.folder === null ? record.spec.name : null;
-
-  if (record !== undefined) env.check?.counted(record.stream, at.line);
-
-  const rows = table === null ? at.rows : { ...at.rows, [table]: (at.rows[table] ?? 0) + at.line };
+  const counted = record === undefined ? null : countKey(record.stream);
+  const rows =
+    counted === null ? at.rows : { ...at.rows, [counted]: (at.rows[counted] ?? 0) + at.line };
 
   return { entry: at.entry + 1, offset: 0, line: 0, crc: 0, rows, open: at.open };
 }
@@ -161,40 +183,32 @@ function dataIn(
     : region.bytes.subarray(span.start - region.base, span.end - region.base);
 }
 
-async function walk(
-  env: Readonly<Env>,
-  region: Readonly<ZipRegion>,
-  start: Readonly<CheckCursor>,
-): Promise<CheckCursor> {
-  let at = start;
+function walk(env: Readonly<Env>, region: Readonly<ZipRegion>, start: Readonly<Scan>): Scan {
+  let scan = start;
 
   for (
-    let entry = env.directory.entries[at.entry];
+    let entry = env.directory.entries[scan.at.entry];
     entry !== undefined;
-    entry = env.directory.entries[at.entry]
+    entry = env.directory.entries[scan.at.entry]
   ) {
-    const data = dataIn(region, entry, at.offset);
+    const data = dataIn(region, entry, scan.at.offset);
 
     if (data === null) break;
 
-    // oxlint-disable-next-line eslint/no-await-in-loop -- the entries are checked in order, and an entry that stops partway ends the unit.
-    const step = await scanned(env, entry, data, at);
+    const step = scanned(env, entry, data, scan);
 
-    if (step.offset < entry.size) {
-      at = step;
-      break;
-    }
+    if (step.at.offset < entry.size) return step;
 
-    at = finished(env, entry, step);
+    scan = { at: finished(env, entry, step.at), changed: step.changed, held: step.held };
   }
 
-  return at;
+  return scan;
 }
 
-export async function advance(env: Readonly<Env>, at: Readonly<CheckCursor>): Promise<CheckCursor> {
+export async function advance(env: Readonly<Env>, at: Readonly<CheckCursor>): Promise<Scan> {
   const first = env.directory.entries[at.entry];
 
-  if (first === undefined) return at;
+  if (first === undefined) return { at, changed: [], held: [] };
 
   const base =
     at.offset === 0 ? first.headerOffset : (await entrySpan(env.source, first)).start + at.offset;
@@ -205,38 +219,16 @@ export async function advance(env: Readonly<Env>, at: Readonly<CheckCursor>): Pr
     Math.min(RESTORE_CHECK_BYTES, env.directory.offset - base),
   );
 
-  return walk(env, { bytes, base }, at);
-}
-
-function sum(counts: ReadonlyArray<number>): number {
-  return counts.reduce((total, count) => total + count, 0);
-}
-
-function replacedMatch(replaced: Readonly<Replaced>, state: Readonly<ReplacedCheckState>): boolean {
-  const { rows, owed, found } = state;
-  const keys = new Set([...Object.keys(owed), ...Object.keys(found)]);
-
-  return (
-    replaced.records.every(
-      ({ folder, table, rows: listed }) => (rows[`${String(folder)}/${table}`] ?? 0) === listed,
-    ) &&
-    found["items"] === replaced.items &&
-    [...keys].every((key) => key === "items" || (owed[key] ?? 0) === (found[key] ?? 0)) &&
-    sum(
-      Object.entries(owed).flatMap(([key, count]) => (key.startsWith("digests/") ? [count] : [])),
-    ) === replaced.digests &&
-    state.references === sum(replaced.tasks.map(({ count }) => count)) &&
-    state.open === replaced.openItems
-  );
+  return walk(env, { bytes, base }, { at, changed: [], held: [] });
 }
 
 export function rowsMatch(
   { manifest }: Readonly<Pick<Env, "manifest">>,
-  { rows: counted, open, replaced }: Readonly<Pick<CheckCursor, "rows" | "open" | "replaced">>,
+  { rows: counted, open }: Readonly<Pick<CheckCursor, "rows" | "open">>,
 ): void {
-  const same = Object.entries(manifest.tables).every(
-    ([table, { rows }]) => (counted[table] ?? 0) === rows,
-  );
+  const same =
+    Object.entries(manifest.tables).every(([table, { rows }]) => (counted[table] ?? 0) === rows) &&
+    manifest.changes.every((records) => counted[countKey(records)] === records.rows);
 
   if (!same) {
     throw new RestoreRefused(
@@ -245,20 +237,10 @@ export function rowsMatch(
     );
   }
 
-  if (open !== (manifest.recordsOpenWork === true ? manifest.openItems : 0)) {
+  if (open !== manifest.openItems) {
     throw new RestoreRefused(
       "format",
       "The items that record open work are not the number the manifest says",
-    );
-  }
-
-  if (
-    manifest.format === 2 &&
-    (replaced === undefined || !replacedMatch(manifest.replaced, replaced))
-  ) {
-    throw new RestoreRefused(
-      "format",
-      "The records of the replaced Items do not match the manifest",
     );
   }
 }

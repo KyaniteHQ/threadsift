@@ -161,13 +161,13 @@ export function pastCheck(instance: Instance) {
   );
 }
 
-export const failedAfterRetries = (instance: Instance) =>
+export const settledAfterRetries = <State extends Settled>(instance: Instance, state: State) =>
   untilRetried(
     instance,
     "restore",
-    "the Restore is failed",
+    `the Restore is ${state}`,
     () => restoreStatus(instance),
-    isSettled(["failed"]),
+    isSettled([state]),
     RESTORE_DEADLINE_MS,
   );
 
@@ -221,9 +221,9 @@ export async function gaveUpInFiles(t: TestContext, instance: Instance, bytes: U
   blockItemFiles(instance);
   assert.equal((await instance.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
 
-  const failed = await failedAfterRetries(instance);
+  const paused = await settledAfterRetries(instance, "paused");
 
-  assert.deepEqual([failed.failure, failed.resumable], ["gave-up", true], JSON.stringify(failed));
+  assert.equal(paused.resumable, true, JSON.stringify(paused));
   assert.deepEqual(attempts(), [1, 2, 3]);
 
   return id;
@@ -231,17 +231,17 @@ export async function gaveUpInFiles(t: TestContext, instance: Instance, bytes: U
 
 export function holdLibrary(
   instance: Instance,
-  state: "running" | "failed",
-  failure: "gave-up" | "no-manifest" | "other-release" | null,
+  state: "running" | "paused" | "failed",
+  failure: "no-manifest" | "other-release" | null,
   phase: "check" | "tables" = "tables",
-  restored = "{}",
+  wrote = false,
 ): void {
   instance.database.exec(
-    "insert into restores (id, state, phase, failure, restored, bytes, parts, part_bytes, created_at, updated_at) values (1, ?, ?, ?, ?, 1, 1, 1, 1, 1) on conflict (id) do update set state = excluded.state, phase = excluded.phase, failure = excluded.failure, restored = excluded.restored",
+    "insert into restores (id, state, phase, failure, wrote, bytes, parts, part_bytes, created_at, updated_at) values (1, ?, ?, ?, ?, 1, 1, 1, 1, 1) on conflict (id) do update set state = excluded.state, phase = excluded.phase, failure = excluded.failure, wrote = excluded.wrote",
     state,
     phase,
     failure,
-    restored,
+    wrote ? 1 : 0,
   );
 }
 
@@ -252,14 +252,14 @@ export function releaseLibrary(instance: Instance): void {
 export async function whileHeld<Seen>(
   instance: Instance,
   run: () => Promise<Seen>,
-  failure: "gave-up" | null = null,
+  state: "running" | "paused" = "running",
 ): Promise<Seen> {
   assert.equal(
     instance.database.rowCount("restores"),
     0,
     "whileHeld stages Restore 1 on an Instance that holds no Restore",
   );
-  holdLibrary(instance, failure === null ? "running" : "failed", failure);
+  holdLibrary(instance, state, null);
 
   try {
     return await run();

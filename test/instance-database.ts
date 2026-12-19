@@ -1,4 +1,6 @@
 import {
+  copyFileSync,
+  mkdirSync,
   mkdtempDisposableSync,
   readFileSync,
   readdirSync,
@@ -41,6 +43,25 @@ export function instanceDatabase(template?: Readonly<Uint8Array>) {
       resources.dispose();
     },
   };
+}
+
+export function upgradedDatabase(from: string, seed: string, ...params: ReadonlyArray<Param>) {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-test-"));
+  const earlier = join(folder.path, "migrations");
+  const file = join(folder.path, "threadsift.db");
+
+  mkdirSync(earlier);
+
+  for (const name of readdirSync(MIGRATIONS)) {
+    if (name.endsWith(".sql") && name < from) {
+      copyFileSync(join(MIGRATIONS, name), join(earlier, name));
+    }
+  }
+
+  openDatabase(file, earlier).close();
+  databaseOf(file).exec(seed, ...params);
+
+  return instanceDatabase(readFileSync(file));
 }
 
 export async function snapshotDatabase(file: string): Promise<Uint8Array> {
@@ -105,6 +126,25 @@ export function databaseOf(file: string) {
     libraryName: (): string =>
       rows(IdentitySchema, "select value from database_identity where id = 1")[0]?.value ?? "",
   };
+}
+
+export function snapshotBefore(migration: string, seed: string): Uint8Array {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-test-"));
+  const earlier = join(folder.path, "migrations");
+  const file = join(folder.path, "threadsift.db");
+
+  mkdirSync(earlier);
+
+  for (const name of readdirSync(MIGRATIONS)) {
+    if (name.endsWith(".sql") && name < migration) {
+      copyFileSync(join(MIGRATIONS, name), join(earlier, name));
+    }
+  }
+
+  openDatabase(file, earlier).close();
+  databaseOf(file).script(seed);
+
+  return readFileSync(file);
 }
 
 function openFileOf(descriptor: string): ReadonlyArray<string> {

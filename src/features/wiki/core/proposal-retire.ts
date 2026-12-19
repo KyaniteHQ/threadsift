@@ -1,14 +1,12 @@
-import { eq, not, or, sql } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import {
-  hasSubject,
+  disagreementPins,
   items,
   itemsDisagreeProposals,
   overviewGapProposals,
-  pins,
-  proposals,
 } from "../../../core/kernel/schema.ts";
 
 export function retiredAbout(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
@@ -25,10 +23,7 @@ export function retiredAbout(db: Database, itemId: number): ReadonlyArray<BatchI
       ),
     db.delete(overviewGapProposals).where(sql`${overviewGapProposals.topicId} = ${topic}`),
     db
-      .delete(pins)
-      .where(
-        sql`${pins.kind} = 'items-disagree' and (${pins.fromItemId} = ${itemId} or ${pins.intoItemId} = ${itemId})`,
-      ),
-    db.delete(proposals).where(not(hasSubject())),
+      .delete(disagreementPins)
+      .where(or(eq(disagreementPins.lowItemId, itemId), eq(disagreementPins.highItemId, itemId))),
   ];
 }

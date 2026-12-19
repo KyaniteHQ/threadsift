@@ -1,10 +1,8 @@
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import { z } from "zod";
 
+import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestField } from "../../../core/kernel/digest-stored.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
 import { digests, items, topicChecks, topics } from "../../../core/kernel/schema.ts";
 import {
   EMPTY_FILL,
@@ -13,16 +11,15 @@ import {
   hasNoRoomForAnother,
   sentOf,
 } from "./disagreement-fill.ts";
-import type { DisagreementFill } from "./disagreement-fill.ts";
+import type { DisagreementFill, ReadTopic } from "./disagreement-fill.ts";
 import { decidedPairs } from "./disagreement-pins.ts";
 import { DISAGREEMENT_ITEMS } from "./disagreement-task.ts";
-import type { SentItem, SentTopic } from "./disagreement-task.ts";
 import { digestedCount } from "./topic-coverage.ts";
 
 const TOPICS_PAGE = 20;
 
 export function membersOf(topicId: Readonly<SQLWrapper>): SQL<string | null> {
-  return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.task_id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
+  return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
 }
 
 function newestDigestAt(topicId: Readonly<SQLWrapper>): SQL<number> {
@@ -61,9 +58,9 @@ function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
     .select({
       topicId: sql<number>`${items.topicId}`.as("topic_id"),
       itemId: sql<number>`${items.id}`.as("item_id"),
-      digest: sql<number>`${digests.taskId}`.as("digest"),
-      title: digestField("title", digests.digest).as("title"),
-      summary: digestField("summary", digests.digest).as("summary"),
+      digest: sql<DigestId>`${digests.id}`.as("digest"),
+      title: sql<string>`${digests.title}`.as("title"),
+      summary: sql<string>`${digests.summary}`.as("summary"),
       place:
         sql<number>`row_number() over (partition by ${items.topicId} order by ${items.savedAt} desc, ${items.id} desc)`.as(
           "place",
@@ -92,28 +89,21 @@ function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
 
 type ReadRow = Awaited<ReturnType<typeof newestItemsOf>>[number];
 
-const ReadableSchema = z.object({ title: z.string(), summary: z.string() });
-
-function readableItem(row: Readonly<ReadRow>): ReadonlyArray<SentItem> {
-  const readable = ReadableSchema.safeParse(row);
-
-  if (readable.success) return [{ id: row.itemId, digest: row.digest, ...readable.data }];
-
-  logFailure("topic-digest-unreadable", { itemId: row.itemId }, readable.error);
-
-  return [];
-}
-
-function candidateOf(rows: ReadonlyArray<Readonly<ReadRow>>): SentTopic | null {
+function candidateOf(rows: ReadonlyArray<Readonly<ReadRow>>): ReadTopic | null {
   const [first] = rows;
 
   if (first?.members === null || first === undefined) return null;
 
-  const readable = rows.flatMap((row) => readableItem(row));
+  const read = rows.map(({ itemId, digest, title, summary }) => ({
+    id: itemId,
+    digest,
+    title,
+    summary,
+  }));
 
-  return readable.length < 2
+  return read.length < 2
     ? null
-    : { id: first.topicId, name: first.name, members: first.members, items: readable };
+    : { id: first.topicId, name: first.name, members: first.members, items: read };
 }
 
 async function withPage(

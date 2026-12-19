@@ -14,6 +14,7 @@ import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
+import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { highlightPartWrites } from "./search-highlights.ts";
 
 function revisionHolds(itemId: number, target: Readonly<HighlightTarget>, revision: number): SQL {
@@ -58,12 +59,14 @@ function highlightInsert(
   });
 }
 
+export type SavedHighlight = Readonly<{ row: HighlightRow; itemRevision: number }>;
+
 export function saveHighlight(
   db: Database,
   itemId: number,
   request: Readonly<CreateHighlightRequest>,
   shown: ShownLibrary,
-): Promise<HighlightRow | null | Closed> {
+): Promise<SavedHighlight | null | Closed> {
   const item = eq(items.id, itemId);
 
   return whileOpen(async () => {
@@ -71,13 +74,14 @@ export function saveHighlight(
       db,
       [
         highlightInsert(db, itemId, request).returning(),
+        revisionRead(db, itemId),
         ...highlightPartWrites(db, item, [request.selector.exact]),
         ...STALE.itemChanged(db, item),
       ] as const,
       sql`${showsLibrary(shown)} and ${revisionHolds(itemId, request.target, request.revision)} and not exists ${existingHighlight(db, itemId, request)}`,
     );
-    const [saved] = written?.[0] ?? [];
+    const [[row] = [], revised = []] = written ?? [];
 
-    return saved ?? null;
+    return row === undefined ? null : { row, itemRevision: revisionOf(itemId, revised) };
   });
 }

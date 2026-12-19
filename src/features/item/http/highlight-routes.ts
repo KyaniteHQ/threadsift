@@ -9,6 +9,7 @@ import {
   SELECTOR_MISMATCH,
   SelectorMismatchSchema,
 } from "../../../core/contract/highlight-contract.ts";
+import { RevisedItemSchema } from "../../../core/contract/revised-item.ts";
 import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
@@ -18,12 +19,12 @@ import {
   jsonBody,
   jsonRequest,
   libraryChangedResponse,
-  noContent,
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
 import { HighlightParamsSchema, IdParamSchema, shownLibrary } from "../../../http/route-input.ts";
-import { createHighlight, removeHighlight } from "../core/highlights.ts";
+import { removeHighlight } from "../core/highlight-removal.ts";
+import { createHighlight } from "../core/highlights.ts";
 import { registerHighlightsPageRoute } from "./highlights-page-route.ts";
 
 const NO_COMMENT = "The thread the Reader shows has no such comment";
@@ -45,11 +46,11 @@ const createHighlightRoute = createRoute({
     ...accessRefusals(OWNER),
     201: jsonBody(
       HighlightResponseSchema,
-      `The Highlight is saved and \`attached\`, with the id the server chose.`,
+      "The Highlight is saved and `attached`, with the id the server chose. `itemRevision` is the Item's `revision` after the save.",
     ),
     200: jsonBody(
       HighlightResponseSchema,
-      "The same passage of the same revision was already saved as an attached Highlight; this is that Highlight and nothing changed.",
+      "The same passage of the same revision was already saved as an attached Highlight; this is that Highlight and nothing changed, so `itemRevision` is the Item's `revision` as it stands.",
     ),
     400: jsonBody(
       z.union([ErrorResponseSchema, SelectorMismatchSchema]),
@@ -76,8 +77,9 @@ const removeHighlightRoute = createRoute({
   request: { params: HighlightParamsSchema },
   responses: {
     ...accessRefusals(OWNER),
-    204: noContent(
-      `The Highlight and its search entry are removed. A second delete of the same ids answers 404.`,
+    200: jsonBody(
+      RevisedItemSchema,
+      "The Highlight and its search entry are removed, and `itemRevision` is the Item's `revision` after the removal. A second delete of the same ids answers 404.",
     ),
     404: jsonBody(
       ErrorResponseSchema,
@@ -106,9 +108,9 @@ export function registerHighlightRoutes(app: OpenAPIHono, ports: Ports): void {
       case "mismatch":
         return c.json({ error: MISMATCH, code: SELECTOR_MISMATCH }, 400);
       case "existing":
-        return c.json({ highlight: created.highlight }, 200);
+        return c.json({ highlight: created.highlight, itemRevision: created.itemRevision }, 200);
       case "created":
-        return c.json({ highlight: created.highlight }, 201);
+        return c.json({ highlight: created.highlight, itemRevision: created.itemRevision }, 201);
       case "restoring":
         return restoring(c);
       case "library-changed":
@@ -128,7 +130,7 @@ export function registerHighlightRoutes(app: OpenAPIHono, ports: Ports): void {
 
     if (isLibraryChanged(removed)) return libraryChanged(c);
 
-    return removed ? c.body(null, 204) : notFound(c);
+    return removed === null ? notFound(c) : c.json(removed, 200);
   });
 
   registerHighlightsPageRoute(app, ports);

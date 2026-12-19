@@ -4,6 +4,7 @@ import { digestFailureOf } from "../../../core/contract/digest-failure.ts";
 import { keptNotUpdated, markDigest } from "../../../core/kernel/digest-marker.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob } from "../../../core/kernel/job-outcome.ts";
 import { defineBasedAiKind } from "../../ai/core/ai-kind.ts";
 import { digestInput, promptCurrent } from "./digest-input.ts";
 import { preparedDigest } from "./digest-prepare.ts";
@@ -24,7 +25,7 @@ export const digestKind = defineBasedAiKind({
   label: "Digest",
   task: () => DIGEST_TASK,
   current: promptCurrent,
-  prepare: async (ports, job) => {
+  prepare: async (ports, job: ClaimedItemJob) => {
     const [item] = await digestInput(ports.db, job.itemId);
 
     if (item === undefined) {
@@ -63,13 +64,13 @@ export const digestKind = defineBasedAiKind({
       {
         id: answered.context.itemId,
         generation: answered.context.generation,
-        pendingDigest: null,
+        supplied: null,
       },
       answered.result,
       {
-        taskId: answered.taskId,
         source: {
           executor: "model",
+          taskId: answered.taskId,
           provider: answered.by.provider,
           model: answered.by.model,
           catalog:

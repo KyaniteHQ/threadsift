@@ -26,7 +26,7 @@ import { readStoredZip } from "./zip-read.ts";
 
 const EXPORT_WAIT_MS = 90_000;
 
-const [CHANGED_AFTER, OVERSIZED_ENTRIES, CONTAINER_ENTRIES] = [2, 10_000_000, 100_001];
+const [OVERSIZED_ENTRIES, CONTAINER_ENTRIES] = [10_000_000, 100_001];
 
 const OVER_BYTE_LIMIT = 50_000_000_001;
 
@@ -148,8 +148,6 @@ async function readyStatus(page: Page) {
   return status;
 }
 
-const lateChange = (page: Page) => section(page).locator("p").filter({ hasText: "may be missing" });
-
 const sizeWarning = (page: Page) =>
   section(page).locator("p").filter({ hasText: CLOUDFLARE_DOWNLOAD });
 
@@ -174,9 +172,6 @@ function seeded(id: number, values: string): Promise<void> {
   return runOnDatabase(`update exports set ${values} where id = ${String(id)}`);
 }
 
-const changedAfter = (count: number | null) =>
-  `tally = json_set(tally, '$.replaced.changedAfter', json('${String(count)}'))`;
-
 async function expectQuietLoad(page: Page): Promise<void> {
   await page.reload();
   await expect(sizeWarning(page)).toBeVisible();
@@ -193,20 +188,13 @@ async function expectReadyOnce(page: Page, id: number): Promise<void> {
   await seeded(id, "state = 'ready'");
   await expect(sizeWarning(page)).toBeVisible({ timeout: EXPORT_WAIT_MS });
   await expect(shownText(section(page), EXPORT_TEXT.ready)).toBeVisible();
-  await expect(lateChange(page)).toBeVisible();
-  await expect(lateChange(page)).toHaveText(/^This zip may be missing late changes to 2 items\./u);
   await expectSizeFacts(page, [
     "A restore takes a zip of up to 50.0 GB",
     "No instance can restore this zip.",
   ]);
   await expectDownload(page, id);
-  const shown = [
-    (await lateChange(page).textContent()) ?? "",
-    (await sizeWarning(page).textContent()) ?? "",
-  ];
-  const ready = [EXPORT_TEXT.ready, ...shown].join(" ");
+  const ready = [EXPORT_TEXT.ready, (await sizeWarning(page).textContent()) ?? ""].join(" ");
   await expect.poll(() => spokenSoFar(section(page))).toEqual([ready]);
-  await expect(lateChange(page)).toHaveAttribute("aria-hidden", "true");
   await expect(sizeWarning(page)).toHaveAttribute("aria-hidden", "true");
   await atPhoneWidth(page, () => pastAnnouncements(page));
   await pastAnnouncements(page);
@@ -216,39 +204,24 @@ async function expectReadyOnce(page: Page, id: number): Promise<void> {
 async function expectWarnings(page: Page): Promise<void> {
   const { id } = await readyStatus(page);
 
-  await seeded(
-    id,
-    `state = 'running', entries = ${String(OVERSIZED_ENTRIES)}, ${changedAfter(CHANGED_AFTER)}`,
-  );
+  await seeded(id, `state = 'running', entries = ${String(OVERSIZED_ENTRIES)}`);
   await expectReadyOnce(page, id);
 
   await expectQuietLoad(page);
-  expect(await readyStatus(page)).toMatchObject({
-    entries: OVERSIZED_ENTRIES,
-    changedAfter: CHANGED_AFTER,
-  });
-  await expect(lateChange(page)).toBeVisible();
-  await expect(lateChange(page)).not.toHaveAttribute("aria-hidden");
-  await expectExposed(page, /^This zip may be missing late changes to 2 items\./u);
+  expect(await readyStatus(page)).toMatchObject({ entries: OVERSIZED_ENTRIES });
+  await expect(sizeWarning(page)).not.toHaveAttribute("aria-hidden");
   await expectDownload(page, id);
 
-  await seeded(id, `entries = ${String(CONTAINER_ENTRIES)}, ${changedAfter(null)}`);
+  await seeded(id, `entries = ${String(CONTAINER_ENTRIES)}`);
   await expectQuietLoad(page);
-  await expect(lateChange(page)).toHaveCount(0);
   await expectSizeFacts(page, [
     "A restore takes a zip of up to 50.0 GB",
     "Only an instance in a container can restore this zip.",
   ]);
   await expectDownload(page, id);
 
-  await seeded(id, changedAfter(0));
+  await seeded(id, `entries = 1, data_bytes = ${String(OVER_BYTE_LIMIT)}`);
   await expectQuietLoad(page);
-  await expect(lateChange(page)).toHaveCount(0);
-  await expectDownload(page, id);
-
-  await seeded(id, `entries = 1, data_bytes = ${String(OVER_BYTE_LIMIT)}, ${changedAfter(1)}`);
-  await expectQuietLoad(page);
-  await expectExposed(page, /^This zip may be missing a late change to 1 item\./u);
   await expectSizeFacts(page, [
     "This zip is larger than the 50.0 GB a restore takes, so no instance can restore it.",
   ]);

@@ -6,19 +6,11 @@ import { z } from "zod";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
 import { lines } from "./log-fixtures.ts";
+import { supplyDigest } from "./supplied-digest-fixtures.ts";
 import { topicId } from "./topic-accept-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const TARGET = "Machine Learning";
-
-const StoredSchema = z.object({ topic: z.string(), json_topic: z.string().nullable() });
-
-const stored = (instance: Instance, itemId: number) =>
-  instance.database.rows(
-    StoredSchema,
-    "select topic, json_extract(digest, '$.topic') as json_topic from digests where item_id = ?",
-    itemId,
-  )[0];
 
 const linkedTopic = (instance: Instance, itemId: number): string | undefined =>
   instance.database.rows(
@@ -50,11 +42,10 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
 
   after(() => instance.close());
 
-  it("links a caller-sent Digest that names the merged-away Topic in another spelling to the target, stores the target's name and logs it", async () => {
+  it("links a caller-sent Digest that names the merged-away Topic in another spelling to the target and logs it", async () => {
     const id = await paste(instance, "caller", { title: "Caller", topic: "ML", tags: ["ai"] });
 
     assert.equal(linkedTopic(instance, id), TARGET);
-    assert.deepEqual(stored(instance, id), { topic: TARGET, json_topic: TARGET });
     assert.equal(instance.database.count("select count(*) as n from topics where key = 'ml'"), 0);
     assert.equal(instance.database.count("select count(*) as n from topics"), 1);
     assert.ok((await lines(instance)).includes(`ingest | Caller | topic: ${TARGET} | tags: ai`));
@@ -68,42 +59,28 @@ describe("a Topic Pin steers every path that turns a Digest's names into links",
     );
   });
 
-  it("keeps the Topic the caller sent in the AI task result", () => {
-    const [{ topic } = { topic: "" }] = instance.database.rows(
-      z.object({ topic: z.string() }),
-      "select json_extract(result, '$.topic') as topic from ai_tasks where kind = 'digest' and json_extract(result, '$.title') = 'Caller'",
-    );
-
-    assert.equal(topic, "ML");
-  });
-
-  it("links the Digest that items.pending_digest holds to the target", async () => {
+  it("links the Digest a caller supplied for the Item to the target", async () => {
     const id = await paste(instance, "pending", { title: "Pending", noDigest: true });
 
+    await supplyDigest(instance, id, {
+      title: "Pending",
+      topic: "ml",
+      tags: [],
+      summary: "S",
+      keyPoints: ["K"],
+    });
     instance.database.exec(
-      "update items set pending_digest = ? where id = ?",
-      JSON.stringify({
-        title: "Pending",
-        topic: "ml",
-        tags: [],
-        summary: "S",
-        keyPoints: ["K"],
-      }),
-      id,
-    );
-    instance.database.exec(
-      "insert into jobs (kind, item_id, address, state, attempts, stale_requeues, next_attempt_at) select 'digest', id, original_url, 'queued', 0, 0, 0 from items where id = ?",
+      "insert into jobs (kind, item_id, state, attempts, stale_requeues, next_attempt_at) select 'digest', id, 'queued', 0, 0, 0 from items where id = ?",
       id,
     );
     await nextSweep(instance);
     await until(
-      `Item ${String(id)} is stored`,
-      () => stored(instance, id),
-      (row) => row !== undefined,
+      `Item ${String(id)} has a Digest`,
+      () => instance.database.rowCount("digests", "item_id = ?", id),
+      (rows) => rows === 1,
     );
 
     assert.equal(linkedTopic(instance, id), TARGET);
-    assert.deepEqual(stored(instance, id), { topic: TARGET, json_topic: TARGET });
     assert.equal(instance.database.count("select count(*) as n from topics where key = 'ml'"), 0);
   });
 });

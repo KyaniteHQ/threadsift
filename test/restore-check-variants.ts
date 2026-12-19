@@ -4,12 +4,9 @@ import { z } from "zod";
 
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
-import {
-  withHugeRecordFiles,
-  withLongAlternative,
-  withLongKeys,
-  withUnreadTaskPage,
-} from "./replaced-refusal-zips.ts";
+import { CATALOG_VARIANTS, X_POST_VARIANTS } from "./restore-catalog-variants.ts";
+import { CHANGE_REFUSALS, MANIFEST_VARIANTS } from "./restore-manifest-variants.ts";
+import { WINDOW_VARIANTS } from "./restore-window-variants.ts";
 import {
   centralRecordOf,
   dataStartOf,
@@ -20,6 +17,7 @@ import {
   withEntry,
   withManifest,
   withMovedLine,
+  withThreadLine,
   recordLines,
   withRecordLines,
   withoutEntry,
@@ -35,7 +33,7 @@ const CENTRAL_METHOD_AT = 10;
 
 const CENTRAL_CRC_AT = 16;
 
-type Variant = (entries: Entries, zip: Uint8Array) => Uint8Array | Promise<Uint8Array>;
+export type Variant = (entries: Entries, zip: Uint8Array) => Uint8Array | Promise<Uint8Array>;
 
 const changedFirstLine = (entries: Entries, table: string, change: (row: string) => string) =>
   withRecordLines(entries, table, ([first = "", ...rest]) => [change(first), ...rest]);
@@ -123,7 +121,7 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
   [
     "format",
     "a manifest of another format",
-    (entries) => zipOf(withManifest(entries, (manifest) => ({ ...manifest, format: 3 }))),
+    (entries) => zipOf(withManifest(entries, (manifest) => ({ ...manifest, format: 2 }))),
   ],
   [
     "format",
@@ -153,7 +151,11 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
           ...manifest,
           tables: {
             ...manifest.tables,
-            items: { files: manifest.tables["items"]?.files ?? [], rows: 99 },
+            items: {
+              ...manifest.tables["items"],
+              files: manifest.tables["items"]?.files ?? [],
+              rows: 99,
+            },
           },
         })),
       ),
@@ -190,6 +192,27 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
       ),
   ],
   [
+    "format",
+    "a Reddit thread that names an X read",
+    (entries) => zipOf(withThreadLine(entries, { source: "reddit", x_api_read: 1 })),
+  ],
+  [
+    "format",
+    "an X thread that holds a linked page",
+    (entries) =>
+      zipOf(withThreadLine(entries, { source: "x", linked_url: "https://example.test/" })),
+  ],
+  [
+    "format",
+    "a Digest whose Summary has three lines",
+    (entries) =>
+      zipOf(
+        changedFirstLine(entries, "digests", (row) =>
+          JSON.stringify({ ...RowSchema.parse(JSON.parse(row)), summary: "One.\nTwo.\nThree." }),
+        ),
+      ),
+  ],
+  [
     "other-release",
     "a manifest from another migration",
     (entries) =>
@@ -207,7 +230,7 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
       zipOf(
         withManifest(entries, (manifest) => ({
           ...manifest,
-          tables: { ...manifest.tables, ghosts: { files: [], rows: 0 } },
+          tables: { ...manifest.tables, ghosts: { files: [], rows: 0, columns: [], optional: [] } },
         })),
       ),
   ],
@@ -259,15 +282,16 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
         );
       }),
   ],
+  ...CATALOG_VARIANTS,
+  ...X_POST_VARIANTS,
+  ...WINDOW_VARIANTS,
+  ...MANIFEST_VARIANTS,
 ];
 
 const firstId = (entries: Entries, table: string) =>
   Number(RowSchema.parse(JSON.parse(recordLines(entries, table)[0] ?? "{}"))["id"]);
 
 export const REFUSED_ZIPS: ReadonlyArray<(entries: Entries) => Uint8Array> = [
-  (entries) => zipOf(withHugeRecordFiles(entries)),
-  (entries) => zipOf(withUnreadTaskPage(entries)),
-  (entries) => zipOf(withLongKeys(entries)),
-  (entries) => zipOf(withLongAlternative(entries)),
+  ...CHANGE_REFUSALS,
   (entries) => zipOf(withMovedLine(entries, "topics", firstId(entries, "topics"))),
 ];

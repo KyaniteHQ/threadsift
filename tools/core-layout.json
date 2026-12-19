@@ -33,7 +33,6 @@
       "tokens.ts"
     ],
     "ai": [
-      "ai-kind-publish.ts",
       "ai-kind-types.ts",
       "ai-kind.ts",
       "ai-load.ts",
@@ -50,7 +49,6 @@
     ],
     "thread": [
       "comment-filter.ts",
-      "digest-reuse.ts",
       "post-text-files.ts",
       "post-text.ts",
       "stored-thread.ts",
@@ -59,7 +57,8 @@
       "thread-read.ts",
       "thread-rows.ts",
       "thread-selection.ts",
-      "thread-store.ts"
+      "thread-store.ts",
+      "thread-view-columns.ts"
     ],
     "media": [
       "article-images.ts",
@@ -72,7 +71,7 @@
       "admission.ts",
       "fetch-content.ts",
       "highlight-publish.ts",
-      "highlights.ts",
+      "highlight-removal.ts",
       "item-detail.ts",
       "item-files.ts",
       "item-filters.ts",
@@ -103,7 +102,8 @@
       "topic-index.ts",
       "topic-lookup.ts",
       "topic-overview-job.ts",
-      "topic-overview-kind.ts"
+      "topic-overview-kind.ts",
+      "wiki-restored.ts"
     ],
     "github": [
       "github-api-wire.ts",
@@ -172,6 +172,7 @@
       "x-api-plan.ts",
       "x-api-posts.ts",
       "x-api-spend.ts",
+      "x-api-stored.ts",
       "x-check-apply.ts",
       "x-check-batch.ts",
       "x-check-charge.ts",
@@ -194,13 +195,7 @@
       "digest-publish.ts"
     ],
     "paste": ["item-save.ts"],
-    "export": [
-      "export-checkpoint.ts",
-      "export-chunks.ts",
-      "export-end-slice.ts",
-      "export-end.ts",
-      "zip.ts"
-    ],
+    "export": ["zip.ts"],
     "restore": ["restore-start.ts"],
     "related": ["related-task.ts"],
     "bot": ["bot-verify-wait.ts"]

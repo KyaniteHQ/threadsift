@@ -2,26 +2,27 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import {
-  IMAGE_STEM,
-  ITEM_FILES_ROOT,
-  POST_TEXT_STEM,
-  isOwnerId,
-  storePrefixText,
-} from "../contract/file-keys.ts";
-import type { StoreRoot } from "../contract/file-keys.ts";
+import { IMAGE_STEM, ITEM_FILES_ROOT, POST_TEXT_STEM } from "../contract/file-keys.ts";
 import { ITEM_JOB_KINDS } from "../contract/job-contract.ts";
-import type { JobKind, JobState, UnownedJobKind, WaitReason } from "../contract/job-contract.ts";
+import type {
+  IntakeJobKind,
+  JobKind,
+  JobKindAbout,
+  JobState,
+  SingleCall,
+  WaitReason,
+} from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { logFailure } from "./failure-log.ts";
 import { guardedWrites, unlessRefused } from "./guards.ts";
-import type { JobPorts } from "./job-outcome.ts";
+import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { literal } from "./schema-checks.ts";
-import { items, jobs } from "./schema.ts";
-import type { JobRow, exportRuns, restoreRuns } from "./schema.ts";
+import { exportRuns, items, jobs, restoreRuns, topics } from "./schema.ts";
+import type { JobClaim } from "./schema.ts";
 
 interface AttemptColumns {
   readonly itemId: SQLWrapper;
@@ -70,8 +71,8 @@ export function openItemJobKinds(itemId: Readonly<SQLWrapper>) {
   return openJobsFrom(sql`group_concat(distinct ${openJobs.kind})`, ITEM_JOB_KINDS, itemId);
 }
 
-export function holding(job: Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration">>) {
-  return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration})`;
+export function holding(job: JobClaim) {
+  return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration} and ${jobs.attemptSupplied} is ${job.attemptSupplied})`;
 }
 
 export type OpeningWrite = BatchItem<"sqlite"> & {
@@ -106,136 +107,136 @@ export function openedRows(results: ReadonlyArray<unknown>, first: number, count
   return results.slice(first, first + count).flatMap((opened) => OpenedSchema.parse(opened));
 }
 
-export function openingJob(
-  db: Database,
-  {
-    kind,
-    address,
-    normalizedUrl,
-    now,
-    page,
-  }: Readonly<{
-    kind: Exclude<JobKind, OverviewKind>;
-    address: string | Readonly<SQLWrapper>;
-    normalizedUrl: string;
-    now: number;
-    page?: string | null | Readonly<SQLWrapper> | undefined;
-  }>,
-) {
-  return opening(db, { kind, address, now, page, where: eq(items.normalizedUrl, normalizedUrl) });
+export type RunJobKind = JobKindAbout<"export" | "restore">;
+
+interface Subject {
+  readonly itemId?: Readonly<SQLWrapper>;
+  readonly topicId?: Readonly<SQLWrapper>;
+  readonly exportId?: Readonly<SQLWrapper>;
+  readonly restoreId?: Readonly<SQLWrapper>;
 }
 
-type OverviewKind = Extract<JobKind, "topic_overview">;
-
-interface QueuedCommon {
-  readonly address: string | Readonly<SQLWrapper>;
-  readonly attempts?: number | undefined;
-  readonly waitReason?: WaitReason | null | undefined;
-  readonly page?: string | null | Readonly<SQLWrapper> | undefined;
+interface Queued {
+  readonly kind: JobKind;
+  readonly nextAttemptAt: number;
+  readonly address?: string | Readonly<SQLWrapper> | undefined;
+  readonly singleCall?: SingleCall | undefined;
 }
 
-type QueuedFields = QueuedCommon &
-  (
-    | { readonly kind: OverviewKind; readonly topicId: number | Readonly<SQLWrapper> }
-    | { readonly kind: Exclude<JobKind, OverviewKind>; readonly topicId?: undefined }
-  );
-
-function queuedRow<ItemId extends typeof items.id | SQL.Aliased<null>>(
-  itemId: ItemId,
-  {
-    kind,
-    address,
-    nextAttemptAt,
-    attempts = 0,
-    waitReason = null,
-    page = null,
-    topicId,
-  }: Readonly<QueuedFields & { nextAttemptAt: number }>,
+function queuedRow(
+  { itemId, topicId, exportId, restoreId }: Readonly<Subject>,
+  { kind, nextAttemptAt, address, singleCall }: Readonly<Queued>,
 ) {
   return {
     id: sql<null>`null`.as("id"),
     kind: sql<JobKind>`${kind}`.as("kind"),
-    itemId,
-    address: sql<string>`${address}`.as("address"),
+    itemId: sql<number | null>`${itemId ?? null}`.as("item_id"),
+    topicId: sql<number | null>`${topicId ?? null}`.as("topic_id"),
+    exportId: sql<number | null>`${exportId ?? null}`.as("export_id"),
+    restoreId: sql<number | null>`${restoreId ?? null}`.as("restore_id"),
+    address: sql<string | null>`${address ?? null}`.as("address"),
     state: sql<typeof QUEUED>`${literal(QUEUED)}`.as("state"),
-    attempts: sql<number>`${attempts}`.as("attempts"),
+    attempts: sql<number>`0`.as("attempts"),
     staleRequeues: sql<number>`0`.as("stale_requeues"),
     attemptGeneration: sql<null>`null`.as("attempt_generation"),
-    attemptPending: sql<null>`null`.as("attempt_pending"),
+    attemptSupplied: sql<null>`null`.as("attempt_supplied"),
     nextAttemptAt: sql<number>`${nextAttemptAt}`.as("next_attempt_at"),
     claimExpires: sql<null>`null`.as("claim_expires"),
-    waitReason: sql<WaitReason | null>`${waitReason}`.as("wait_reason"),
-    page: sql<string | null>`${page}`.as("page"),
-    topicId: sql<number | null>`${topicId ?? null}`.as("topic_id"),
+    waitReason: sql<WaitReason | null>`null`.as("wait_reason"),
+    singleCall: sql<SingleCall | null>`${singleCall ?? null}`.as("single_call"),
   };
 }
 
-export function opening(
-  db: Database,
-  { now, where, ...fields }: Readonly<QueuedFields & { now: number; where: Readonly<SQLWrapper> }>,
-) {
+type ItemOpening =
+  | { readonly kind: IntakeJobKind; readonly address: string | Readonly<SQLWrapper> }
+  | {
+      readonly kind: Exclude<JobKindAbout<"item">, IntakeJobKind>;
+      readonly address?: undefined;
+      readonly singleCall?: SingleCall | undefined;
+    };
+
+interface Opening {
+  readonly from: SQLiteTable | SQL;
+  readonly subject: Subject;
+  readonly queued: Queued;
+  readonly where: Readonly<SQLWrapper>;
+}
+
+function insertedJobs(db: Database, { from, subject, queued, where }: Readonly<Opening>) {
   return db
     .insert(jobs)
     .select(
       db
-        .select(queuedRow(items.id, { ...fields, nextAttemptAt: now }))
-        .from(items)
+        .select(queuedRow(subject, queued))
+        .from(from)
         .where(sql`${where}`),
     )
     .onConflictDoNothing()
     .returning({ id: jobs.id });
 }
 
-const ADDRESS_ROOTS = { export: "exports", restore: "restores" } as const satisfies Readonly<
-  Record<UnownedJobKind, StoreRoot>
->;
-
-function addressPrefix(kind: UnownedJobKind): string {
-  return storePrefixText({ root: ADDRESS_ROOTS[kind], ownerId: null });
-}
-
-export function unownedAddress(kind: UnownedJobKind, ownerId: number): string {
-  return `${addressPrefix(kind)}${String(ownerId)}`;
-}
-
-export function unownedOwnerId(kind: UnownedJobKind, address: string): number | null {
-  const prefix = addressPrefix(kind);
-  const id = address.startsWith(prefix) ? address.slice(prefix.length) : "";
-
-  return isOwnerId(id) ? Number(id) : null;
-}
-
-export async function unownedRun<Run>(
-  kind: UnownedJobKind,
-  address: string,
-  load: (id: number) => Promise<Run | undefined>,
-): Promise<Run | null> {
-  const ownerId = unownedOwnerId(kind, address);
-
-  return ownerId === null ? null : ((await load(ownerId)) ?? null);
-}
-
-export function openingUnowned(
+export function openingItemJob(
   db: Database,
-  kind: UnownedJobKind,
-  owner: typeof exportRuns | typeof restoreRuns,
-  where: Readonly<SQLWrapper>,
+  { now, where, ...fields }: Readonly<ItemOpening & { now: number; where: Readonly<SQLWrapper> }>,
 ) {
-  return db
-    .insert(jobs)
-    .select(
-      db
-        .select(
-          queuedRow(sql<null>`null`.as("item_id"), {
-            kind,
-            address: sql`${addressPrefix(kind)} || ${owner.id}`,
-            nextAttemptAt: Date.now(),
-          }),
-        )
-        .from(owner)
-        .where(sql`${where}`),
-    )
-    .returning({ id: jobs.id });
+  return insertedJobs(db, {
+    from: items,
+    subject: { itemId: items.id },
+    queued: { ...fields, nextAttemptAt: now },
+    where,
+  });
+}
+
+export function openingTopicJob(
+  db: Database,
+  {
+    kind,
+    now,
+    where,
+  }: Readonly<{ kind: JobKindAbout<"topic">; now: number; where: Readonly<SQLWrapper> }>,
+) {
+  return insertedJobs(db, {
+    from: topics,
+    subject: { topicId: topics.id },
+    queued: { kind, nextAttemptAt: now },
+    where,
+  });
+}
+
+export function openingLibraryJob(
+  db: Database,
+  {
+    kind,
+    now,
+    where,
+  }: Readonly<{ kind: JobKindAbout<"library">; now: number; where: Readonly<SQLWrapper> }>,
+) {
+  return insertedJobs(db, {
+    from: sql`(select 1)`,
+    subject: {},
+    queued: { kind, nextAttemptAt: now },
+    where,
+  });
+}
+
+const RUN_JOBS = {
+  export: { run: exportRuns, column: jobs.exportId, subject: { exportId: exportRuns.id } },
+  restore: { run: restoreRuns, column: jobs.restoreId, subject: { restoreId: restoreRuns.id } },
+} as const;
+
+export function jobsOfRun(kind: RunJobKind, runId: number): SQL {
+  return sql`${RUN_JOBS[kind].column} = ${runId}`;
+}
+
+export function openingRunJob(db: Database, kind: RunJobKind, where: Readonly<SQLWrapper>) {
+  const { run, subject } = RUN_JOBS[kind];
+
+  return insertedJobs(db, {
+    from: run,
+    subject,
+    queued: { kind, nextAttemptAt: Date.now() },
+    where,
+  });
 }
 
 export async function enqueueQuietly(
@@ -263,29 +264,37 @@ export function enqueueRows(
   );
 }
 
-export async function enqueueRunJobs(
-  ports: JobPorts,
-  { kind, address }: Readonly<Pick<JobRow, "kind" | "address">>,
-): Promise<void> {
-  await enqueueRows(
-    ports,
-    await ports.db
-      .select({ id: jobs.id })
-      .from(jobs)
-      .where(and(eq(jobs.kind, kind), eq(jobs.address, address), jobOpen())),
-  );
+function sharingSubject(job: ClaimedRow): SQL | null {
+  if ("itemId" in job) return eq(jobs.itemId, job.itemId);
+
+  if ("topicId" in job) return eq(jobs.topicId, job.topicId);
+
+  if ("exportId" in job) return eq(jobs.exportId, job.exportId);
+
+  return "restoreId" in job ? eq(jobs.restoreId, job.restoreId) : null;
 }
 
-export async function enqueueItemJobs(ports: JobPorts, itemId: number): Promise<void> {
+async function enqueueOpen(
+  ports: JobPorts,
+  which: SQL,
+  of: Readonly<Record<string, number>>,
+): Promise<void> {
   try {
     await enqueueRows(
       ports,
-      await ports.db
-        .select({ id: jobs.id })
-        .from(jobs)
-        .where(and(eq(jobs.itemId, itemId), jobOpen())),
+      await ports.db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen())),
     );
   } catch (error) {
-    logFailure("jobs-not-queued", { itemId }, error);
+    logFailure("jobs-not-queued", of, error);
   }
+}
+
+export async function enqueueSubjectJobs(ports: JobPorts, job: ClaimedRow): Promise<void> {
+  const sharing = sharingSubject(job);
+
+  if (sharing !== null) await enqueueOpen(ports, sharing, { jobId: job.id });
+}
+
+export function enqueueItemJobs(ports: JobPorts, itemId: number): Promise<void> {
+  return enqueueOpen(ports, eq(jobs.itemId, itemId), { itemId });
 }

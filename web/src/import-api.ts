@@ -1,6 +1,6 @@
 import { BatchInvalidSchema, BatchResponseSchema } from "../../src/core/contract/batch-wire.ts";
-import { BatchImportStateSchema } from "../../src/core/contract/import-contract.ts";
-import type { BatchImportState } from "../../src/core/contract/import-contract.ts";
+import { ImportStateSchema } from "../../src/core/contract/import-contract.ts";
+import type { ImportState } from "../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "./calls.ts";
 import type { BatchRefusal, Fault } from "./import-run.ts";
@@ -26,8 +26,8 @@ export const NO_COUNTS: Counts = { added: 0, known: 0, refused: 0 };
 export function readImportState(
   name: string,
   signal: AbortSignal | undefined,
-): Promise<BatchImportState | null> {
-  return parsedOrNull("GET", `/api/imports/${name}`, BatchImportStateSchema, 404, { signal });
+): Promise<ImportState | null> {
+  return parsedOrNull("GET", `/api/imports/${name}`, ImportStateSchema, 404, { signal });
 }
 
 function countsOf(outcomes: ReadonlyArray<keyof Counts>): Counts {

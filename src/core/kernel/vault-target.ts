@@ -1,10 +1,5 @@
-import { hex, joinedBytes } from "../contract/encoding.ts";
-import type { VaultKind, VaultSubject } from "./vault-tables.ts";
-
-export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
-  const header = new TextEncoder().encode(`blob ${String(bytes.length)}\0`);
-  return hex(new Uint8Array(await crypto.subtle.digest("SHA-1", joinedBytes([header, bytes]))));
-}
+import type { LogMonth } from "./vault-log-month.ts";
+import type { VaultSubject } from "./vault-subject.ts";
 
 export type VaultFile = Readonly<{ path: string }> &
   (
@@ -19,10 +14,9 @@ export function vaultFileSize(file: VaultFile): number {
 
 export interface VaultProgress {
   readonly path: string;
-  readonly subjectId: number;
-  readonly noteKind: VaultKind;
+  readonly subject: VaultSubject;
   readonly sequence: number;
-  readonly sha: string | null;
+  readonly version: string | null;
 }
 
 export type VaultChange = VaultProgress &
@@ -33,13 +27,18 @@ export interface VaultWrite {
   readonly current: () => Promise<boolean>;
 }
 
+export type VaultHeld = Readonly<{ kind: "ours"; version: string }> | Readonly<{ kind: "foreign" }>;
+
 export interface VaultTarget {
+  readonly skipAbove: number | null;
   readonly verify: () => Promise<void>;
+  readonly prepare: (current: VaultWrite["current"]) => Promise<void>;
   readonly subjects: () => Promise<ReadonlyArray<VaultSubject>>;
-  readonly logMonths: () => Promise<ReadonlyArray<number>>;
+  readonly logMonths: () => Promise<ReadonlyArray<LogMonth>>;
   readonly files: (
     subject: VaultSubject,
-  ) => Promise<ReadonlyArray<Readonly<{ path: string; sha: string }>>>;
+  ) => Promise<ReadonlyArray<Readonly<{ path: string; held: VaultHeld }>>>;
+  readonly versionOf: (bytes: Uint8Array) => Promise<string>;
   readonly write: (operation: Readonly<VaultWrite>) => Promise<void>;
 }
 

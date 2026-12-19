@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { TOKEN_NAME_MAX } from "../../src/core/contract/access-wire.ts";
-import type { Token } from "../../src/core/contract/access-wire.ts";
+import type { CreatedToken } from "../../src/core/contract/access-wire.ts";
 import { DEFAULT_SCOPES, SCOPES } from "../../src/core/contract/agent-token-contract.ts";
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { createToken } from "./access-api.ts";
@@ -46,7 +46,7 @@ function useCreate(
   {
     created,
     reread,
-  }: Readonly<{ created: (token: Token, value: string) => void; reread: () => void }>,
+  }: Readonly<{ created: (token: CreatedToken, value: string) => void; reread: () => void }>,
 ) {
   const { value, fail, clear } = name;
   const { selected, refuse, reset } = scopes;
@@ -89,7 +89,7 @@ type TokenFormProps = Readonly<{
   blocked: boolean;
   creating: (pending: boolean) => void;
   name: FieldState;
-  created: (token: Token, value: string) => void;
+  created: (token: CreatedToken, value: string) => void;
   reread: () => void;
 }>;
 
@@ -99,7 +99,7 @@ export function TokenForm({ name, creating, blocked, created, reread }: TokenFor
   const [round, setRound] = useState(0);
 
   const finished = useCallback(
-    (token: Token, value: string) => {
+    (token: CreatedToken, value: string) => {
       setRound((current) => current + 1);
       created(token, value);
     },

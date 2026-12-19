@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { z } from "zod";
-
-import { accept, linkVolume, mergeLines, seedVolume, tagsOfDigest } from "./accept-fixtures.ts";
+import { accept, linkVolume, mergeLines, seedVolume, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { seedProposal } from "./proposal-seed.ts";
+import { headsOf, seedProposal } from "./proposal-seed.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
-
-const DigestTagsSchema = z.object({ tags: z.string() });
 
 describe("Accept on a Tag with more Items than one unit holds", () => {
   let instance: Instance;
@@ -19,11 +15,10 @@ describe("Accept on a Tag with more Items than one unit holds", () => {
     instance.database.exec(
       "insert into tags (id, key, name) values (1, 'big', 'big'), (2, 'bigger', 'bigger'), (3, 'other', 'other')",
     );
-    seedVolume(instance, { tags: ["big", "other"], items: 230, from: 1 });
+    seedVolume(instance, { items: 230, from: 1 });
     linkVolume(instance, { tag: "big", items: 230, from: 1 });
     linkVolume(instance, { tag: "bigger", items: 40, from: 191 });
     linkVolume(instance, { tag: "other", items: 5, from: 1 });
-    instance.database.exec("update digests set digest = 'not a digest' where item_id = 100005");
     seedProposal(instance, "tag-merge", { fromTagId: 1, intoTagId: 2 }, { reason: "Same." });
     seedProposal(instance, "tag-merge", { fromTagId: 1, intoTagId: 3 }, { reason: "Other." });
   });
@@ -46,30 +41,12 @@ describe("Accept on a Tag with more Items than one unit holds", () => {
       0,
     );
     assert.deepEqual(await mergeLines(instance), ["big into bigger | 230 Items"]);
-    assert.equal(
-      instance.database.rows(
-        DigestTagsSchema,
-        "select digest as tags from digests where item_id = 100005",
-      )[0]?.tags,
-      "not a digest",
-    );
-    assert.equal(
-      instance.database.count(
-        "select count(*) as n from item_tags where item_id = 100005 and tag_id = 2",
-      ),
-      1,
-    );
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[1, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
   });
 
-  it("rewrites each stored Digest once, in its old place", () => {
-    assert.equal(tagsOfDigest(instance, 100_001), JSON.stringify(["bigger", "other"]));
-    assert.equal(
-      instance.database.count(
-        "select count(*) as n from digests where json_valid(digest) and json_extract(digest, '$.tags') like '%big\"%'",
-      ),
-      0,
-    );
+  it("gives the surviving Tag the place the merged-away Tag had among an Item's Tags", () => {
+    assert.equal(tagsOfItem(instance, 100_001), JSON.stringify(["bigger", "other"]));
   });
 });
 
@@ -82,7 +59,7 @@ describe("the sweep finishes a merge that a request left open", () => {
     instance.database.exec(
       "insert into tags (id, key, name) values (1, 'ml', 'ml'), (2, 'machine learning', 'machine learning')",
     );
-    seedVolume(instance, { tags: ["ML"], items: 150, from: 1 });
+    seedVolume(instance, { items: 150, from: 1 });
     linkVolume(instance, { tag: "ml", items: 150, from: 1 });
     seedProposal(
       instance,
@@ -91,8 +68,8 @@ describe("the sweep finishes a merge that a request left open", () => {
       {
         id: 7,
         reason: "Same.",
-        state: "accepting",
-        run: { cursor: 100_100, moved: 100, unitRevision: 1 },
+        state: "applying",
+        run: { cursor: 100_100, moved: 100, revision: 1 },
       },
     );
     instance.database.exec(
@@ -100,9 +77,6 @@ describe("the sweep finishes a merge that a request left open", () => {
     );
     instance.database.exec(
       "update item_tags set tag_id = 2 where item_id <= 100100 and tag_id = 1",
-    );
-    instance.database.exec(
-      "update digests set digest = json_set(digest, '$.tags', json_array('machine learning')) where item_id <= 100100",
     );
   });
 
@@ -118,7 +92,8 @@ describe("the sweep finishes a merge that a request left open", () => {
       149,
     );
     assert.deepEqual(await mergeLines(instance), ["ml into machine learning | 149 Items"]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[7, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
   });
 });
 
@@ -132,7 +107,7 @@ describe("an Accept that ends on the last unit of a request answers 200", () => 
     instance.database.exec(
       "insert into tags (id, key, name) values (1, 'big', 'big'), (2, 'bigger', 'bigger')",
     );
-    seedVolume(instance, { tags: ["big"], items: ITEMS, from: 1 });
+    seedVolume(instance, { items: ITEMS, from: 1 });
     linkVolume(instance, { tag: "big", items: ITEMS, from: 1 });
     seedProposal(instance, "tag-merge", { fromTagId: 1, intoTagId: 2 }, { id: 1, reason: "Same." });
   });
@@ -143,7 +118,7 @@ describe("an Accept that ends on the last unit of a request answers 200", () => 
     const answer = await accept(instance, 1);
 
     assert.deepEqual([answer.status, JSON.parse(answer.body)], [200, { state: "done" }]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[1, "accepted"]]);
     assert.equal(
       instance.database.count("select count(*) as n from item_tags where tag_id = 2"),
       ITEMS,

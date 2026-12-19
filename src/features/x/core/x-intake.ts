@@ -10,6 +10,7 @@ import {
   intakeInputText,
 } from "../../../core/contract/x-intake-contract.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { defineBotOnlyKind } from "../../ai/core/ai-kind.ts";
 
@@ -22,7 +23,7 @@ export const xIntakeKind = defineBotOnlyKind({
     instructions: X_INTAKE_INSTRUCTIONS,
     schema: z.toJSONSchema(IntakeAnswerSchema, { io: "input" }),
   }),
-  prepare: async ({ db }, job) => {
+  prepare: async ({ db }, job: ClaimedItemJob) => {
     const [item] = await db
       .select({ generation: items.generation, normalizedUrl: items.normalizedUrl })
       .from(items)

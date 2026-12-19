@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestAfterFetch } from "../../../core/kernel/digest-opening.ts";
+import { digestAfterFetch, digestCarried } from "../../../core/kernel/digest-opening.ts";
 import { aheadDigestDeletes } from "../../../core/kernel/digest-stored.ts";
 import type {
   AnchoredOutcome,
@@ -12,106 +12,122 @@ import type {
 } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
+import { suppliedChanged } from "../../../core/kernel/supplied-digest.ts";
+import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { digestReusedWrites } from "../../thread/core/digest-reuse.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
-import type { PendingDigest, Settled } from "./settle.ts";
+import type { Settled } from "./settle.ts";
+import { comparedHolds, isReplaced } from "./text-compared.ts";
+import type { Compared } from "./text-compared.ts";
 
 export interface ItemAt {
   readonly where: SQL;
   readonly owner: Owner;
-  readonly address: string;
 }
 
 interface Sequence {
   readonly fields: Readonly<Settled> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
-  readonly postText: string | null | undefined;
-  readonly pendingDigest: typeof items.pendingDigest | PendingDigest;
-  readonly unchangedAt: number | null;
-  readonly sameTextAt: number | null;
-  readonly nodes: StoredThread["nodes"] | undefined;
+  readonly supplied: SuppliedChange;
   readonly closing: ReadonlyArray<BatchItem<"sqlite">>;
   readonly beforeParts: ReadonlyArray<BatchItem<"sqlite">>;
   readonly afterParts: ReadonlyArray<BatchItem<"sqlite">>;
   readonly files: JobFiles;
 }
 
+interface StoredText {
+  readonly postText: string | null;
+  readonly nodes: StoredThread["nodes"] | undefined;
+  readonly compared: Compared;
+  readonly digestsAgain: boolean;
+}
+
+function textWrites(
+  db: Database,
+  { where, owner }: Readonly<ItemAt>,
+  { compared, digestsAgain }: Readonly<StoredText>,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  const keptAt = !digestsAgain && compared.at !== null && compared.digestKept ? compared.at : null;
+  const digest = digestAfterFetch(db, { itemId: owner.id, unchanged: keptAt !== null });
+
+  if (!isReplaced(compared)) return [...digest, ...STALE.itemChanged(db, where)];
+
+  return [
+    ...(keptAt === null ? [] : [digestCarried(db, owner, keptAt)]),
+    ...digest,
+    ...itemTextReplaced(db, where),
+  ];
+}
+
 function sequenced(
   db: Database,
-  { where, owner, address }: Readonly<ItemAt>,
-  {
-    fields,
-    postText,
-    pendingDigest,
-    unchangedAt,
-    sameTextAt,
-    closing,
-    beforeParts,
-    afterParts,
-    files,
-  }: Readonly<Sequence>,
+  at: Readonly<ItemAt>,
+  { fields, supplied, closing, beforeParts, afterParts, files }: Readonly<Sequence>,
+  text: Readonly<StoredText> | null,
 ): SettledOutcome {
+  const { where, owner } = at;
   const { title } = fields;
-  const replaces = postText !== undefined;
-  const comparedAt = unchangedAt ?? sameTextAt;
+  const stores = text !== null;
+  const raised = stores && isReplaced(text.compared);
 
   return {
     writes: [
-      ...(title === undefined && !replaces
+      ...(title === undefined && !stores
         ? []
-        : STALE.fetchedTitle(db, where, { title, replaces })),
+        : STALE.fetchedTitle(db, where, { title, replaces: stores })),
       ...closing,
-      ...(replaces ? aheadDigestDeletes(db, owner) : []),
+      ...(stores ? aheadDigestDeletes(db, owner) : []),
       db
         .update(items)
-        .set({
-          ...fields,
-          pendingDigest,
-          generation: replaces ? sql`${items.generation} + 1` : items.generation,
-        })
+        .set(raised ? { ...fields, generation: sql`${items.generation} + 1` } : fields)
         .where(where),
+      ...suppliedChanged(db, where, supplied),
       ...beforeParts,
-      ...(title === undefined ? [] : fetchedPartWrites(db, where, { title, postText })),
+      ...(title === undefined
+        ? []
+        : fetchedPartWrites(db, where, { title, postText: text?.postText })),
       ...afterParts,
-      ...(comparedAt === null ? [] : digestReusedWrites(db, owner, comparedAt)),
-      ...(replaces
-        ? digestAfterFetch(db, { itemId: owner.id, address, unchanged: unchangedAt !== null })
-        : []),
-      ...(replaces ? itemTextReplaced(db, where, sameTextAt) : []),
-      ...(fields.fetch === "ok" && !replaces ? STALE.itemChanged(db, where) : []),
+      ...(text === null ? [] : textWrites(db, at, text)),
+      ...(fields.fetch === "ok" && !stores ? STALE.itemChanged(db, where) : []),
     ],
     files,
   };
-}
-
-export function anchoredSequence(
-  db: Database,
-  at: Readonly<ItemAt>,
-  sequence: Readonly<Sequence & { readonly postText: string | null }>,
-  taken?: Readonly<AnchorSnapshot>,
-): Promise<AnchoredOutcome> {
-  return anchoredOutcome(
-    db,
-    sequenced(db, at, sequence),
-    {
-      owner: at.where,
-      displayed: displayedBesideThread({ post: sequence.postText, comments: sequence.nodes }),
-    },
-    taken,
-  );
 }
 
 export function settledSequence(
   db: Database,
   at: Readonly<ItemAt>,
   sequence: Readonly<Sequence>,
-): Promise<SettledOutcome> | SettledOutcome {
-  return sequence.postText === undefined
-    ? sequenced(db, at, sequence)
-    : anchoredSequence(db, at, { ...sequence, postText: sequence.postText });
+): SettledOutcome {
+  return sequenced(db, at, sequence, null);
+}
+
+export async function storedSequence(
+  db: Database,
+  at: Readonly<ItemAt>,
+  sequence: Readonly<Sequence & StoredText>,
+  rebuild: () => Promise<AnchoredOutcome>,
+  taken?: Readonly<AnchorSnapshot>,
+): Promise<AnchoredOutcome> {
+  const anchored = await anchoredOutcome(
+    db,
+    sequenced(db, at, sequence, sequence),
+    {
+      owner: at.where,
+      displayed: displayedBesideThread({ post: sequence.postText, comments: sequence.nodes }),
+    },
+    taken,
+  );
+
+  return {
+    ...anchored,
+    precondition: {
+      holds: sql`${comparedHolds(at.where, sequence.compared)} and ${anchored.precondition.holds}`,
+      rebuild,
+    },
+  };
 }

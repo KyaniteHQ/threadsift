@@ -197,7 +197,7 @@ describe("a Reddit post that links to a page stores one candidate link for the D
     );
 
     assert.equal((await instance.settledItem(item.id)).status, "ready");
-    assert.deepEqual(tools.pendingDigests(item.id), [{ pending: 0 }]);
+    assert.equal(tools.suppliedDigests(item.id), 0);
     assert.deepEqual(tools.digestJobs(item.id), []);
     assert.deepEqual(tools.aiTasks(item.id), []);
   });
@@ -248,7 +248,7 @@ describe("a Reddit post that links to a page stores one candidate link for the D
     });
 
     assert.equal(caller.settled.digestTitle, DIGEST.title);
-    assert.deepEqual(tools.aiTasks(caller.id), [{ executor: "caller" }]);
+    assert.deepEqual(tools.aiTasks(caller.id), []);
     assert.deepEqual(hopLines(warnings), []);
   });
 });

@@ -1,0 +1,159 @@
+import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
+import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
+import { INDEX_PAGE } from "./index-text.ts";
+import { LOG_PAGE } from "./log-text.ts";
+import { once } from "./module-unavailable.ts";
+import { PROPOSALS_PAGE } from "./proposals-text.ts";
+import {
+  BOT_SETUP_PATH,
+  HIGHLIGHTS_PATH,
+  IMPORT_PATH,
+  INDEX_PATH,
+  LIBRARY_PATH,
+  LOG_PATH,
+  PROPOSALS_PATH,
+  RESET_PATH,
+  SETTINGS_PATH,
+  TODAY_PATH,
+} from "./routing.ts";
+import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
+import { TODAY_PAGE } from "./today-text.ts";
+
+export type NavPage = "library" | "today" | "index" | "highlights" | "proposals" | "log";
+
+interface PageFields {
+  readonly title: string;
+  readonly owner: boolean;
+  readonly label: string | null;
+  readonly place: NavPage | null;
+  readonly load: (() => Promise<object>) | null;
+}
+
+interface FixedPage extends PageFields {
+  readonly path: string;
+}
+
+interface KeyedPage extends PageFields {
+  readonly keyOf: (path: string) => string | null;
+}
+
+export const PAGE = {
+  library: {
+    path: LIBRARY_PATH,
+    title: "Threadsift",
+    owner: false,
+    label: LIBRARY_LINK,
+    place: "library",
+    load: null,
+  },
+  today: {
+    path: TODAY_PATH,
+    title: "Today, Threadsift",
+    owner: true,
+    label: TODAY_PAGE.masthead,
+    place: "today",
+    load: once(() => import("./TodayPage.tsx").then((m) => m.TodayPage)),
+  },
+  index: {
+    path: INDEX_PATH,
+    title: "Index, Threadsift",
+    owner: false,
+    label: INDEX_PAGE.masthead,
+    place: "index",
+    load: once(() => import("./IndexPage.tsx").then((m) => m.IndexPage)),
+  },
+  highlights: {
+    path: HIGHLIGHTS_PATH,
+    title: "Highlights, Threadsift",
+    owner: false,
+    label: HIGHLIGHTS_PAGE.masthead,
+    place: "highlights",
+    load: once(() => import("./HighlightsPage.tsx").then((m) => m.HighlightsPage)),
+  },
+  proposals: {
+    path: PROPOSALS_PATH,
+    title: "Proposals, Threadsift",
+    owner: false,
+    label: PROPOSALS_PAGE.masthead,
+    place: "proposals",
+    load: once(() => import("./ProposalsPage.tsx").then((m) => m.ProposalsPage)),
+  },
+  log: {
+    path: LOG_PATH,
+    title: "Log, Threadsift",
+    owner: false,
+    label: LOG_PAGE.masthead,
+    place: "log",
+    load: once(() => import("./LogPage.tsx").then((m) => m.LogPage)),
+  },
+  settings: {
+    path: SETTINGS_PATH,
+    title: "Settings, Threadsift",
+    owner: true,
+    label: null,
+    place: null,
+    load: once(() => import("./SettingsPage.tsx").then((m) => m.SettingsPage)),
+  },
+  import: {
+    path: IMPORT_PATH,
+    title: "Import, Threadsift",
+    owner: true,
+    label: null,
+    place: null,
+    load: once(() => import("./ImportPage.tsx").then((m) => m.ImportPage)),
+  },
+  "bot-setup": {
+    path: BOT_SETUP_PATH,
+    title: `${BOT_SETUP_NAME}, Threadsift`,
+    owner: true,
+    label: null,
+    place: null,
+    load: once(() => import("./BotSetupPage.tsx").then((m) => m.BotSetupPage)),
+  },
+  topic: {
+    keyOf: topicKeyOf,
+    title: "Topic, Threadsift",
+    owner: false,
+    label: null,
+    place: "index",
+    load: once(() => import("./TopicPage.tsx").then((m) => m.TopicPage)),
+  },
+} as const satisfies Readonly<Record<string, FixedPage | KeyedPage>>;
+
+export const RESET_PAGE = { path: RESET_PATH, title: "Reset owner key, Threadsift" } as const;
+
+type PageName = keyof typeof PAGE;
+
+type FixedName = Exclude<PageName, "topic">;
+
+export type LibraryState =
+  | { readonly [Name in FixedName]: { readonly name: Name } }[FixedName]
+  | { readonly name: "topic"; readonly key: string };
+
+export function isPageName(name: string): name is PageName {
+  return Object.hasOwn(PAGE, name);
+}
+
+function isFixedName(name: string): name is FixedName {
+  return name !== "topic" && isPageName(name);
+}
+
+const FIXED = Object.keys(PAGE).filter((name) => isFixedName(name));
+
+export function pageAt(path: string): LibraryState {
+  const key = PAGE.topic.keyOf(path);
+
+  if (key !== null) return { name: "topic", key };
+
+  return { name: FIXED.find((name) => PAGE[name].path === path) ?? "library" };
+}
+
+export function isOwnerOnlyPath(path: string): boolean {
+  return PAGE[pageAt(path).name].owner;
+}
+
+export const NAV = FIXED.flatMap((name) => {
+  const { path, label, place, owner } = PAGE[name];
+
+  return label === null || place === null ? [] : [{ place, path, label, owner }];
+});

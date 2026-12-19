@@ -174,7 +174,7 @@ describe("an Item is refused through every door while a Restore holds the librar
   it("refuses a Paste while a failed run that gave up holds the library and accepts it after a failure that does not", async () => {
     const link = { url: xLink(3_600_000_007) };
 
-    holdLibrary(instance, "failed", "gave-up");
+    holdLibrary(instance, "paused", null);
 
     const stored = await instance.itemTotal();
     const refused = await instance.send("POST", "/api/items", link);

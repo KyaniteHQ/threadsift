@@ -74,12 +74,12 @@ export async function saveBotUpdate(
   return viewOf(row);
 }
 
-export function createBotToken(
+export async function createBotToken(
   ports: Ports,
   sessionId: string,
   read: boolean,
 ): ReturnType<typeof createToken> {
-  return createToken(ports, sessionId, {
+  const created = await createToken(ports, sessionId, {
     name: BOT_TOKEN_NAME,
     scopes: botTokenScopes(read),
     alongside: (digest) => [
@@ -92,6 +92,8 @@ export function createBotToken(
         .onConflictDoUpdate({ target: threadsiftBot.id, set: { tokenId: sql`excluded.token_id` } }),
     ],
   });
+
+  return created === null ? null : { ...created, token: { ...created.token, botInstall: true } };
 }
 
 export async function reportBotInstall(

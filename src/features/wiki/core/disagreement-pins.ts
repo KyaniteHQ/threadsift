@@ -3,12 +3,12 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
-import { itemsDisagreeProposals, pins } from "../../../core/kernel/schema.ts";
+import { disagreementPins, itemsDisagreeProposals } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { pairKey } from "./proposal-candidates.ts";
 
 export function pairPinned(first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>): SQL {
-  return sql`exists (select 1 from ${pins} where ${currentDisagreementPin()} and ${pins.fromItemId} = min(${first}, ${second}) and ${pins.intoItemId} = max(${first}, ${second}))`;
+  return sql`exists (select 1 from ${disagreementPins} where ${currentDisagreementPin()} and ${disagreementPins.lowItemId} = min(${first}, ${second}) and ${disagreementPins.highItemId} = max(${first}, ${second}))`;
 }
 
 export function pairStored(first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>): SQL {
@@ -30,19 +30,19 @@ export async function decidedPairs(
         ),
       ),
     db
-      .select({ key: pins.fromKey })
-      .from(pins)
+      .select({ low: disagreementPins.lowItemId, high: disagreementPins.highItemId })
+      .from(disagreementPins)
       .where(
         and(
           currentDisagreementPin(),
-          among(pins.fromItemId, itemIds),
-          among(pins.intoItemId, itemIds),
+          among(disagreementPins.lowItemId, itemIds),
+          among(disagreementPins.highItemId, itemIds),
         ),
       ),
   ]);
 
   return new Set([
     ...rows.map(({ from, into }) => pairKey(from, into)),
-    ...pinned.map(({ key }) => key),
+    ...pinned.map(({ low, high }) => pairKey(low, high)),
   ]);
 }

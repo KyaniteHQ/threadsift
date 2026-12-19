@@ -27,10 +27,10 @@ describe("the Topics the weekly disagreement check reads", () => {
       ...Array.from({ length: 3 }, () => ({ topic: "Newer" })),
       { topic: "Alone" },
       ...Array.from({ length: 2 }, () => ({ topic: "Checked" })),
-      ...Array.from({ length: 2 }, () => ({ topic: "Unreadable" })),
+      ...Array.from({ length: 2 }, () => ({ topic: "Half digested" })),
       ...Array.from({ length: 14 }, () => ({ topic: "Long" })),
     ]);
-    instance.database.exec("update digests set digest = 'not json' where item_id = 10");
+    instance.database.exec("delete from digests where item_id = 10");
     instance.database.exec("update digests set created_at = 5 where item_id in (1, 2)");
     instance.database.exec("update digests set created_at = 90 where item_id in (3, 4, 5)");
     instance.database.exec("update digests set created_at = 999 where item_id between 11 and 24");
@@ -46,7 +46,7 @@ describe("the Topics the weekly disagreement check reads", () => {
 
   after(() => instance.close());
 
-  it("sends the touched Topics newest Digest first, at most 12 Items each newest saved first, and leaves out a Topic with one Item, a Topic whose membership is stored and a Topic with one readable Digest", () => {
+  it("sends the touched Topics newest Digest first, at most 12 Items each newest saved first, and leaves out a Topic with one Item, a Topic whose membership is stored and a Topic with one Digest", () => {
     const [sent] = sentOf(instance);
 
     assert.deepEqual(
@@ -68,7 +68,7 @@ describe("the Topics the weekly disagreement check reads", () => {
       Object.keys(z.record(z.string(), z.unknown()).parse(JSON.parse(task?.inputs ?? "{}"))),
       ["topics", "decided"],
     );
-    assert.equal(task?.item_id, 24);
+    assert.equal(task?.item_id, null);
     assert.ok(Buffer.byteLength(task?.inputs ?? "") <= 14_000);
     assert.deepEqual(checksOf(instance), [
       { topic_id: topicId(instance, "Checked"), members: membersText(instance, [7, 8]) },

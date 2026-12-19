@@ -22,17 +22,12 @@ export const TEXT = new TextEncoder();
 const ManifestSchema = z.looseObject({
   format: z.number(),
   migration: z.string().nullable(),
-  tables: z.record(z.string(), z.object({ files: z.array(z.string()), rows: z.number() })),
+  tables: z.record(z.string(), z.looseObject({ files: z.array(z.string()), rows: z.number() })),
   sequences: z.record(z.string(), z.number()),
   openItems: z.number(),
-  replaced: z
-    .looseObject({
-      items: z.number(),
-      index: z
-        .array(z.object({ first: z.number(), last: z.number(), count: z.number() }).readonly())
-        .readonly(),
-    })
-    .optional(),
+  changes: z.array(
+    z.object({ pass: z.number(), table: z.string(), files: z.number(), rows: z.number() }),
+  ),
 });
 
 type Manifest = z.infer<typeof ManifestSchema>;
@@ -200,11 +195,31 @@ export function withRecordLines(
     tables: {
       ...manifest.tables,
       [table]: {
+        ...manifest.tables[table],
         files: manifest.tables[table]?.files ?? [],
         rows: (manifest.tables[table]?.rows ?? 0) + lines.length - old.length,
       },
     },
   }));
+}
+
+export function withThreadLine(
+  entries: Entries,
+  change: Readonly<{ source: string; x_api_read?: number; linked_url?: string }>,
+): Entries {
+  return withRecordLines(entries, "threads", (lines) => [
+    ...lines,
+    JSON.stringify({
+      item_id: 1,
+      generation: 1,
+      reported: null,
+      archived_at: null,
+      linked_url: null,
+      post_link: null,
+      x_api_read: 0,
+      ...change,
+    }),
+  ]);
 }
 
 export function withMovedLine(entries: Entries, table: string, id: number): Entries {
@@ -267,33 +282,16 @@ export function assertSameBytes(actual: Uint8Array, expected: Uint8Array, what: 
   );
 }
 
-const IndexPageSchema = z.array(z.tuple([z.number(), z.number(), z.number(), z.number()]));
+export function withChangeLines(
+  entries: Entries,
+  pass: number,
+  table: string,
+  lines: ReadonlyArray<string>,
+): Entries {
+  const name = `${rootOf(entries)}changes/${String(pass)}/records/${table}.1.jsonl`;
 
-const TaskPageSchema = z.array(z.tuple([z.number(), z.number(), z.number()]));
-
-function pagesOf<Row>(entries: Entries, name: string, schema: z.ZodType<ReadonlyArray<Row>>) {
-  const page = new RegExp(`^[^/]+/again/${name}\\.\\d+\\.json$`, "u");
-
-  return [...entries]
-    .filter(([entry]) => page.test(entry))
-    .flatMap(([, bytes]) => schema.parse(JSON.parse(new TextDecoder().decode(bytes))));
-}
-
-export const replacedPages = (entries: Entries) => ({
-  index: pagesOf(entries, "index", IndexPageSchema),
-  tasks: pagesOf(entries, "tasks", TaskPageSchema),
-});
-
-export function againLines(entries: Entries, table: string): ReadonlyArray<string> {
-  const name = `${rootOf(entries)}again/1/records/${table}.1.jsonl`;
-
-  return entries.has(name) ? linesOf(entryOf(entries, name)) : [];
-}
-
-export function withIndexNaming(entries: Entries, from: number, to: number): Entries {
-  const name = `${rootOf(entries)}again/index.1.json`;
-  const index = IndexPageSchema.parse(JSON.parse(new TextDecoder().decode(entryOf(entries, name))));
-  const renamed = index.map((entry) => entry.with(0, entry[0] === from ? to : entry[0]));
-
-  return withEntry(entries, name, TEXT.encode(JSON.stringify(renamed)));
+  return withManifest(withEntry(entries, name, encoded(lines)), (manifest) => ({
+    ...manifest,
+    changes: [...manifest.changes, { pass, table, files: 1, rows: lines.length }],
+  }));
 }

@@ -132,11 +132,11 @@ function failureRefusal(message: string) {
 
   if (status !== undefined) return apiRefusal(Number(status));
 
-  if (REJECTED_LOGIN.test(message)) return apiRefusal(401);
+  if (REJECTED_LOGIN.test(message)) return refusedAi("wrong-key");
 
-  if (UNKNOWN_MODEL.test(message)) return apiRefusal(404);
+  if (UNKNOWN_MODEL.test(message)) return refusedAi("model-not-found");
 
-  if (BUSY.test(message)) return apiRefusal(429);
+  if (BUSY.test(message)) return refusedAi("provider-busy");
 
   return FILTERED.test(message) ? refusedAi("declined") : null;
 }

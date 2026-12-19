@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { BotReleaseSchema } from "../src/core/contract/bot-install-contract.ts";
+
 const ROOT = join(import.meta.dirname, "..");
 
 describe("the release tool keeps SHA256SUMS and the hash pinned in SKILL.md true to the files of bot/", () => {
@@ -65,6 +67,23 @@ describe("the release tool keeps SHA256SUMS and the hash pinned in SKILL.md true
     });
 
     assert.deepEqual([checked.status, checked.stderr], [0, ""]);
+
+    const script = readFileSync(join(ROOT, "bot", "scripts", "threadsift.sh"), "utf8");
+    const scriptTag = new RegExp(/^TAG='(.*)'$/mu.exec(script)?.[1] ?? "", "u");
+
+    for (const tag of [
+      "bot-v0",
+      "bot-v22",
+      "bot-v999999999",
+      "bot-v1000000000",
+      "bot-v01",
+      "bot-v",
+      "bot-22",
+      "bot-v2x",
+      " bot-v1",
+    ]) {
+      assert.equal(scriptTag.test(tag), BotReleaseSchema.shape.tag.safeParse(tag).success, tag);
+    }
   });
 
   it("fails after a change to a hashed file until the files are refreshed", () => {

@@ -28,8 +28,8 @@ describe("the Log records a first Digest, a second Item and a Digest sent again"
   it("writes topic and ingest for a first Digest in a new Topic, and lists ingest above topic", async () => {
     first = await paste(instance, "first", {
       title: "Ferries on the Bosphorus",
-      topic: "İs\u200Btanbul",
-      tags: ["fer\u00ADries", "Transport", "ferries"],
+      topic: "İs\u200Btan\uFFFFbul",
+      tags: ["fer\u00AD\uFFFFries", "Transport", "ferries"],
     });
 
     assert.deepEqual(await lines(instance), [

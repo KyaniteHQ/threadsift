@@ -23,19 +23,18 @@ function failed(action: Failure): Result {
   return { row: { kind: "failed", failure: action }, text: null };
 }
 
+const DECISION = { accept: "accepted", reject: "rejected" } as const;
+
+const ANNOUNCED = { accept: acceptedAnnouncement, reject: rejectedAnnouncement } as const;
+
 async function check(proposal: Readonly<Proposal>, action: Failure): Promise<Result> {
   const state = await stateAfterWaiting(proposal.id);
 
   if (state === null || state === "open") return failed(action);
 
-  if (state === "accepting") return { row: IDLE, text: null };
-
   return {
     row: IDLE,
-    text:
-      state === "rejected" && action === "reject"
-        ? rejectedAnnouncement(proposal)
-        : PROPOSAL_WORDS.alreadyDecided,
+    text: state === DECISION[action] ? ANNOUNCED[action](proposal) : PROPOSAL_WORDS.alreadyDecided,
   };
 }
 
@@ -43,7 +42,7 @@ function afterAnswer(proposal: Readonly<Proposal>, answer: Answer): Result | Pro
   switch (answer) {
     case "done":
       return { row: IDLE, text: acceptedAnnouncement(proposal) };
-    case "accepting":
+    case "applying":
       return { row: IDLE, text: null };
     case "merge-busy":
     case "no-provider":

@@ -28,8 +28,12 @@ describe("an Instance with no sealing key, and a row sealed under another key", 
     await other.close();
   });
 
-  it("reads `missing`, refuses Save with `secret-missing`, and tests `secret-missing`", async () => {
-    assert.deepEqual(await view(bare), { configured: false, webhookUrl: null, key: "missing" });
+  it("reads `no-sealing-key`, refuses Save with `secret-missing`, and tests `secret-missing`", async () => {
+    assert.deepEqual(await view(bare), {
+      configured: false,
+      webhookUrl: null,
+      key: "no-sealing-key",
+    });
     assert.deepEqual(
       await bare.read("PUT", PATH, GrokBotSaveResponseSchema, { webhookUrl: ADDRESS, key: KEY }),
       { kind: "refused", reason: "secret-missing" },
@@ -38,7 +42,7 @@ describe("an Instance with no sealing key, and a row sealed under another key", 
     assert.deepEqual(saved(bare), []);
   });
 
-  it("reads `unreadable` when the row was sealed under another key, tests `secret-missing`, and takes a new key", async () => {
+  it("reads `unreadable` when the row was sealed under another key, tests `unreadable`, and takes a new key", async () => {
     const [row] = saved(other);
 
     assert.ok(row !== undefined);
@@ -58,14 +62,14 @@ describe("an Instance with no sealing key, and a row sealed under another key", 
         webhookUrl: ADDRESS,
         key: "unreadable",
       });
-      assert.equal(await tested(foreign), "secret-missing");
+      assert.equal(await tested(foreign), "unreadable");
       assert.equal((await foreign.send("PUT", PATH, { webhookUrl: ADDRESS })).status, 400);
       assert.deepEqual(
         await foreign.read("PUT", PATH, GrokBotViewSchema, { webhookUrl: ADDRESS, key: NEW_KEY }),
         {
           configured: true,
           webhookUrl: ADDRESS,
-          key: "usable",
+          key: "saved",
         },
       );
     } finally {

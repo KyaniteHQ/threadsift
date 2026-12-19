@@ -35,7 +35,7 @@ const LOOKS = {
   connected: { text: TEXT.redditConnected, actions: ["disconnect"], tone: "ok" },
   expired: { text: TEXT.redditExpired, actions: ["reconnect"], tone: "warn", retry: true },
   unreadable: { text: TEXT.redditUnreadable, actions: ["reconnect"], tone: "warn", retry: true },
-  missing: { text: TEXT.redditMissing, actions: [], tone: "warn" },
+  "no-sealing-key": { text: TEXT.redditMissing, actions: [], tone: "warn" },
   "no-access": { text: TEXT.redditNoAccess, actions: ["connect"], tone: "warn", retry: true },
   "multiple-sessions": {
     text: MULTIPLE_REDDIT_SESSIONS,

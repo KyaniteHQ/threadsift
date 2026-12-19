@@ -170,11 +170,17 @@ describe("botStep takes the step the latest task of the job calls for and spends
   it("charges a bot error to the job once: the first claim throws, the next starts a new task", async () => {
     const task = await taskAfterStart(instance, library.source);
 
+    const reportOf = () => {
+      const row = taskRow(instance, task.id);
+
+      return [row.state, row.refusal, row.answered_at];
+    };
+
     assert.equal((await answered(instance, task, { error: "No." })).status, 204);
-    assert.notEqual(taskRow(instance, task.id).answered_at, null);
+    assert.deepEqual(reportOf(), ["reported", "bot-error", null]);
 
     await assert.rejects(step(instance, task.job), /reported an error/u);
-    assert.equal(taskRow(instance, task.id).answered_at, null);
+    assert.deepEqual(reportOf(), ["failed", "bot-error", null]);
     assert.equal(tasksOf(task.job.id).length, 1);
 
     await assert.rejects(step(instance, task.job), SEND_FAILED);

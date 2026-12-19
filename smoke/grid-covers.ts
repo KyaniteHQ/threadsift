@@ -207,6 +207,12 @@ export async function expectCoverContract(page: Page, seeded: GridSeed): Promise
       expect(response.ok()).toBe(true);
       const body: unknown = await response.json();
       expect(body).toHaveProperty("item.id", thread.id);
+      if (suffix === "/status") {
+        expect(body).toHaveProperty("item.tags", ["recording", "audio"]);
+        expect(body).toHaveProperty("item.summary", SUMMARY);
+        expect(body).toHaveProperty("item.highlightLine", NEWEST_LINE);
+        return;
+      }
       expect(body).not.toHaveProperty("item.tags");
       expect(body).not.toHaveProperty("item.summary");
       expect(body).not.toHaveProperty("item.highlightLine");

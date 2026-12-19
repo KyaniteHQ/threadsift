@@ -1,58 +1,45 @@
-import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
-import type { BackupTable } from "./backup-table-types.ts";
-import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
+import { DIGEST_TAGS_MAX } from "../contract/digest-text.ts";
+import { ITEMS_TABLE } from "./backup-item-table.ts";
+import { PROPOSAL_TABLES } from "./backup-proposal-tables.ts";
+import type { BackupTable, Singleton } from "./backup-table-types.ts";
+import {
+  BOOKMARK_WINDOW_CELLS,
+  GITHUB_REPO_CELLS,
+  HIGHLIGHT_CELLS,
+  NOTE_CELLS,
+  RELATED_CELLS,
+} from "./restore-cell-schemas.ts";
+import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
+import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
+import {
+  CATALOG_ENTRY_RULE,
+  HIGHLIGHT_RULE,
+  LOG_ENTRY_RULE,
+  MEDIA_RULE,
+  RELATED_RULE,
+  THREAD_RULE,
+  X_POST_RULE,
+} from "./restore-rules.ts";
 
-function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
-  return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
+function ofItem(...columns: ReadonlyArray<string>): BackupTable {
+  return { scope: "per-item", columns, leftOut: [] };
+}
+
+function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): BackupTable {
+  return { scope: "whole-table", columns, leftOut: [], singleton };
 }
 
 export const BACKUP_TABLES = {
-  items: {
-    scope: "per-item",
-    columns: [
-      "id",
-      "source",
-      "kind",
-      "normalized_url",
-      "original_url",
-      "saved_at",
-      "title",
-      "author",
-      "community",
-      "fetched_at",
-      "reason",
-      "fetch_result",
-      "post_text",
-      "posted_at",
-      "generation",
-      "digest_failure",
-      "topic_id",
-      "reading_progress",
-      "read_to_end",
-      "resurfaced_on",
-      "post_text_key",
-      "article_words",
-      "x_note",
-    ],
-    leftOut: ["added_by_token", "digest_failed", "read_state"],
-    optional: OPEN_WORK_FIELDS,
-    mustBeEmpty: true,
-    rewrites: ITEM_REWRITES,
-    rebuiltInto: ["search_parts"],
-  },
-  item_aliases: {
-    scope: "per-item",
-    columns: ["normalized_url", "address", "item_id"],
-    leftOut: [],
-  },
+  items: ITEMS_TABLE,
+  item_aliases: ofItem("normalized_url", "address", "item_id"),
   github_repos: {
     scope: "per-item",
     columns: ["item_id", "description", "stars", "language", "license", "topics", "pushed_at"],
     leftOut: [],
+    cells: GITHUB_REPO_CELLS,
   },
   threads: {
-    scope: "per-item",
-    columns: [
+    ...ofItem(
       "item_id",
       "source",
       "generation",
@@ -60,12 +47,9 @@ export const BACKUP_TABLES = {
       "archived_at",
       "linked_url",
       "post_link",
-      "follow_ups",
-      "follow_up_ids",
       "x_api_read",
-      "x_attribution",
-    ],
-    leftOut: [],
+    ),
+    rule: THREAD_RULE,
   },
   thread_comments: {
     scope: "per-item",
@@ -83,16 +67,25 @@ export const BACKUP_TABLES = {
       "score",
       "posted_at",
       "eligible",
+      "by_author",
       "kept",
     ],
     leftOut: [],
   },
+  x_posts: {
+    ...ofItem("item_id", "id", "role", "position", "author", "posted_at", "start", "length"),
+    rule: X_POST_RULE,
+  },
+  x_authors: {
+    ...ofItem("item_id", "handle", "display_name", "picture_media_id"),
+    cells: X_AUTHOR_CELLS,
+  },
   media: {
-    scope: "per-item",
-    columns: [
+    ...ofItem(
       "id",
       "item_id",
       "kind",
+      "role",
       "source_url",
       "final_url",
       "position",
@@ -104,16 +97,18 @@ export const BACKUP_TABLES = {
       "alt",
       "width",
       "height",
-    ],
-    leftOut: [],
+    ),
+    rule: MEDIA_RULE,
   },
   digests: {
     scope: "per-item",
     columns: [
+      "id",
       "item_id",
-      "digest",
       "title",
-      "topic",
+      "summary",
+      "key_points",
+      "comments_read",
       "task_id",
       "provider",
       "model",
@@ -121,8 +116,16 @@ export const BACKUP_TABLES = {
       "created_at",
     ],
     leftOut: [],
+    cells: DIGEST_CELLS,
   },
-  item_tags: { scope: "per-item", columns: ["item_id", "tag_id"], leftOut: [] },
+  digest_x_posts: { ...ofItem("item_id", "id"), cells: DIGEST_X_POST_CELLS },
+  supplied_digests: {
+    scope: "per-item",
+    columns: ["id", "item_id", "title", "topic", "tags", "summary", "key_points", "kept_comments"],
+    leftOut: [],
+    cells: SUPPLIED_DIGEST_CELLS,
+  },
+  item_tags: { ...ofItem("item_id", "tag_id"), perItemMax: DIGEST_TAGS_MAX, orderedPerItem: true },
   highlights: {
     scope: "per-item",
     columns: [
@@ -138,16 +141,19 @@ export const BACKUP_TABLES = {
       "start",
     ],
     leftOut: [],
+    cells: HIGHLIGHT_CELLS,
+    rule: HIGHLIGHT_RULE,
   },
   notes: {
     scope: "per-item",
     columns: ["item_id", "body", "revision", "created_at", "updated_at"],
     leftOut: [],
+    cells: NOTE_CELLS,
   },
   related_items: {
-    scope: "per-item",
-    columns: ["item_id", "related_id", "position", "reason"],
-    leftOut: [],
+    ...ofItem("item_id", "related_id", "position", "reason"),
+    cells: RELATED_CELLS,
+    rule: RELATED_RULE,
   },
   ai_tasks: {
     scope: { carriedBy: "digests", column: "task_id" },
@@ -167,15 +173,31 @@ export const BACKUP_TABLES = {
       "model",
       "item_id",
     ],
-    leftOut: ["callback_hash", "job_id", "context", "sent_at", "answered_at", "answer_refusals"],
+    leftOut: [
+      "callback_hash",
+      "job_id",
+      "context",
+      "sent_at",
+      "answered_at",
+      "answer_refusals",
+      "purpose",
+      "release",
+    ],
   },
   topics: {
     scope: "whole-table",
     columns: ["id", "key", "name"],
     leftOut: [],
     mustBeEmpty: true,
+    rule: CATALOG_ENTRY_RULE,
   },
-  tags: { scope: "whole-table", columns: ["id", "key", "name"], leftOut: [], mustBeEmpty: true },
+  tags: {
+    scope: "whole-table",
+    columns: ["id", "key", "name"],
+    leftOut: [],
+    mustBeEmpty: true,
+    rule: CATALOG_ENTRY_RULE,
+  },
   topic_pages: {
     scope: "whole-table",
     columns: ["topic_id", "overview", "revision", "built_from", "failure", "updated_at"],
@@ -207,76 +229,25 @@ export const BACKUP_TABLES = {
     ],
     leftOut: [],
     mustBeEmpty: true,
+    rule: LOG_ENTRY_RULE,
   },
-  log_start: {
-    scope: "whole-table",
-    columns: ["id", "started_at"],
-    leftOut: [],
-    singleton: "keep",
-  },
-  proposals: {
-    scope: "whole-table",
-    columns: [
-      "id",
-      "kind",
-      "reason",
-      "state",
-      "created_at",
-      "cursor",
-      "moved",
-      "unit_revision",
-      "failed_runs",
-    ],
-    leftOut: [],
-    mustBeEmpty: true,
-    rewrites: PROPOSAL_REWRITES,
-  },
-  tag_merge_proposals: subjectOfProposal("from_tag_id", "into_tag_id"),
-  topic_merge_proposals: subjectOfProposal("from_topic_id", "into_topic_id"),
-  highlight_lost_proposals: subjectOfProposal("highlight_id"),
-  overview_gap_proposals: subjectOfProposal("topic_id"),
-  items_disagree_proposals: subjectOfProposal(
-    "from_item_id",
-    "into_item_id",
-    "from_digest",
-    "into_digest",
-  ),
-  pins: {
-    scope: "whole-table",
-    columns: [
-      "id",
-      "kind",
-      "from_key",
-      "from_name",
-      "into_tag_id",
-      "into_topic_id",
-      "created_at",
-      "from_item_id",
-      "into_item_id",
-      "from_digest",
-      "into_digest",
-    ],
-    leftOut: [],
-    mustBeEmpty: true,
-  },
+  log_start: oneRow("keep", "id", "started_at"),
+  ...PROPOSAL_TABLES,
   imports: {
     scope: "whole-table",
     columns: ["name", "cursor", "created_at", "updated_at"],
     leftOut: [],
     mustBeEmpty: true,
   },
-  reddit_settings: {
+  bookmark_window: {
     scope: "whole-table",
-    columns: ["id", "archive_fill"],
+    columns: ["id", "pages", "created_at", "updated_at"],
     leftOut: [],
-    singleton: "reset",
+    mustBeEmpty: true,
+    cells: BOOKMARK_WINDOW_CELLS,
   },
-  catalog_version: {
-    scope: "whole-table",
-    columns: ["id", "version"],
-    leftOut: [],
-    singleton: "keep",
-  },
+  reddit_settings: oneRow("reset", "id", "archive_fill"),
+  catalog_version: oneRow("keep", "id", "version"),
 } as const satisfies Readonly<Record<string, BackupTable>>;
 
 export function backupTable(name: string): BackupTable {

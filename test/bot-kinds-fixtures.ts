@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
 import { isLastAttempt } from "../src/core/kernel/job-retry.ts";
 import type { BotKindName, KindCase } from "./bot-kinds-cases.ts";
 import {
@@ -24,7 +24,7 @@ export interface Sent {
   readonly id: number;
   readonly token: string;
   readonly context: string;
-  readonly job: ClaimedJob;
+  readonly job: ClaimedRow;
 }
 
 interface Counters {
@@ -34,13 +34,13 @@ interface Counters {
 export function openJobOf(
   instance: Instance,
   options: Readonly<Parameters<typeof openJobOfKind>[1] & { kind: BotKindName }>,
-): Promise<ClaimedJob> {
+): Promise<ClaimedRow> {
   return openJobOfKind(instance, options);
 }
 
 export async function sentTask(
   instance: Instance,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedRow>,
   counters: Readonly<Partial<Counters>> = {},
 ): Promise<Sent> {
   const lastAttempt = isLastAttempt(job.attempts);
@@ -88,7 +88,7 @@ export async function answeredAs(
     between,
   }: Readonly<{
     kindCase: KindCase;
-    job: Readonly<ClaimedJob>;
+    job: Readonly<ClaimedRow>;
     counters?: Readonly<Partial<Counters>>;
     empty?: boolean;
     between?: (context: string) => void;

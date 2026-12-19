@@ -7,25 +7,29 @@ import {
   readdirSync,
   statSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { VAULT_FILE_BYTES } from "../src/core/contract/vault-contract.ts";
 import { VaultFileConflict } from "../src/core/kernel/vault-target.ts";
 import type { VaultChange } from "../src/core/kernel/vault-target.ts";
 import { vaultFolder } from "../src/targets/node/vault-folder.ts";
 import { heldFolderLease } from "./vault-lease-fixtures.ts";
 
+const ITEM = { kind: "item", item: 1 } as const;
+
 const NOTE = "Threadsift/items/1/note-1.md";
 
 const RECEIPT = "Threadsift/.written/items/1/note-1.md";
 
-const FIRST_SHA = "fe4f02ad058b43f6ed467fdf65b935107529564b";
+const FIRST_VERSION = "fe4f02ad058b43f6ed467fdf65b935107529564b";
 
 const note = (text: string | null, path = NOTE): VaultChange => {
-  const base = { path, subjectId: 1, noteKind: "item", sequence: 1, sha: null } as const;
+  const base = { path, subject: ITEM, sequence: 1, version: null } as const;
 
   return text === null
     ? { ...base, kind: "delete" }
@@ -66,10 +70,11 @@ describe("Folder mode writes a mounted vault folder and owns only the files it w
 
     assert.equal(readFileSync(inVault(NOTE), "utf8"), "first");
     assert.equal(statSync(inVault(NOTE)).ino, statSync(inVault(RECEIPT)).ino);
-    assert.deepEqual(await target().subjects(), [{ kind: "item", subjectId: 1 }]);
-    assert.deepEqual(await target().files({ kind: "item", subjectId: 1 }), [
-      { path: NOTE, sha: FIRST_SHA },
+    assert.deepEqual(await target().subjects(), [ITEM]);
+    assert.deepEqual(await target().files(ITEM), [
+      { path: NOTE, held: { kind: "ours", version: FIRST_VERSION } },
     ]);
+    assert.equal(await target().versionOf(new TextEncoder().encode("first")), FIRST_VERSION);
   });
 
   it("replaces a note it wrote and keeps one receipt for it", async () => {
@@ -81,12 +86,21 @@ describe("Folder mode writes a mounted vault folder and owns only the files it w
     assert.deepEqual(readdirSync(inVault("Threadsift/.written/.staging")), []);
   });
 
+  it("holds a note it wrote that has grown past the size limit as changed, without hashing it", async () => {
+    await write([note("first")]);
+    truncateSync(inVault(NOTE), VAULT_FILE_BYTES + 1);
+
+    assert.deepEqual(await target().files(ITEM), [
+      { path: NOTE, held: { kind: "ours", version: "" } },
+    ]);
+  });
+
   it("lists only the files it wrote", async () => {
     await write([note("mine")]);
     writeFileSync(inVault("Threadsift/items/1/owner.md"), "owner");
 
     assert.deepEqual(
-      (await target().files({ kind: "item", subjectId: 1 })).map(({ path }) => path),
+      (await target().files(ITEM)).map(({ path }) => path),
       [NOTE],
     );
   });

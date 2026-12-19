@@ -2,15 +2,20 @@ import { fsyncSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
 
 import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
 import { VaultFileConflict } from "../../core/kernel/vault-target.ts";
-import type { VaultChange, VaultFolder, VaultWrite } from "../../core/kernel/vault-target.ts";
+import type {
+  VaultChange,
+  VaultFolder,
+  VaultTarget,
+  VaultWrite,
+} from "../../core/kernel/vault-target.ts";
 import { VaultFailure, vaultFailure } from "../../features/vault/core/vault-failure.ts";
 import {
   ITEMS_FOLDER,
   isItemFolder,
+  vaultHeldFiles,
   vaultLogMonths,
   vaultPathParts,
   vaultSubjects,
-  vaultTreeFiles,
 } from "../../features/vault/core/vault-paths.ts";
 import {
   INVALID_DIRECTORY,
@@ -30,7 +35,7 @@ import {
   mirrorFolder,
   receiptFolder,
 } from "./vault-folders.ts";
-import { folderEntries } from "./vault-inventory.ts";
+import { folderListing, folderVersion } from "./vault-inventory.ts";
 import {
   clearStaging,
   pendingName,
@@ -204,26 +209,30 @@ export const vaultFolder: VaultFolder = (folder, signal) => {
       signal.throwIfAborted();
       return inVaultFolder(folder, run);
     });
+  const write: VaultTarget["write"] = ({ files, current }) =>
+    inside(async (root) => {
+      if (!(await current())) throw vaultFailure("stale");
+      signal.throwIfAborted();
+      await inVaultDirectory(root, STAGING_DIRECTORY, files.length > 0, async (stage) => {
+        await recoverStage(root, stage);
+        await files.reduce(
+          (prior, file) => prior.then(() => applyFile(root, stage, file, current, signal)),
+          Promise.resolve(),
+        );
+      });
+    });
   return {
+    skipAbove: null,
     verify: () => inside(verifyFolder),
+    prepare: (current) => write({ files: [], current }),
     subjects: () =>
       inside(async (root) => {
         await pruneEmptyItems(root);
-        return vaultSubjects(folderEntries(root, {}));
+        return vaultSubjects(folderListing(root));
       }),
-    logMonths: () => inside((root) => vaultLogMonths(folderEntries(root, { published: true }))),
-    files: (subject) => inside((root) => vaultTreeFiles(folderEntries(root, { subject }), subject)),
-    write: ({ files, current }) =>
-      inside(async (root) => {
-        if (!(await current())) throw vaultFailure("stale");
-        signal.throwIfAborted();
-        await inVaultDirectory(root, STAGING_DIRECTORY, files.length > 0, async (stage) => {
-          await recoverStage(root, stage);
-          await files.reduce(
-            (prior, file) => prior.then(() => applyFile(root, stage, file, current, signal)),
-            Promise.resolve(),
-          );
-        });
-      }),
+    logMonths: () => inside((root) => vaultLogMonths(folderListing(root))),
+    files: (subject) => inside((root) => vaultHeldFiles(folderListing(root), subject)),
+    versionOf: (bytes) => Promise.resolve(folderVersion(bytes)),
+    write,
   };
 };

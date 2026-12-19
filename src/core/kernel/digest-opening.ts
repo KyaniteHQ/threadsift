@@ -1,18 +1,17 @@
-import { and, asc, eq, inArray, isNotNull, isNull, not, notExists, or, sql } from "drizzle-orm";
+import { and, eq, not, notExists, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { Database } from "./database.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
-import { digestGeneration, digestStillOwed, hasCurrentDigest } from "./digest-stored.ts";
-import { NOT_FAILED } from "./item-status.ts";
-import { hasOpenJob, opening } from "./job-rows.ts";
+import { digestGeneration, digestStillOwed } from "./digest-stored.ts";
+import { hasOpenJob, openingItemJob } from "./job-rows.ts";
 import { wokenBotWaits, wokenCallerDigests } from "./job-waiting.ts";
 import { providerSet } from "./provider-saved.ts";
-import { holdsNoRestore } from "./restore-hold.ts";
-import { items } from "./schema.ts";
+import { digests, items } from "./schema.ts";
 import type { JobRow } from "./schema.ts";
+import { holdsSupplied, suppliedDropped, suppliedIdOf } from "./supplied-digest.ts";
 
 export function eligibleDigest(scope: Readonly<SQLWrapper>) {
   return and(sql`${scope}`, hasDigestSource(), notExists(hasOpenJob("digest"))) ?? sql`0`;
@@ -20,54 +19,57 @@ export function eligibleDigest(scope: Readonly<SQLWrapper>) {
 
 export function openingDigest(
   db: Database,
-  {
-    scope,
-    address,
-    now,
-  }: Readonly<{ scope: Readonly<SQLWrapper>; address: string | Readonly<SQLWrapper>; now: number }>,
+  { scope, now }: Readonly<{ scope: Readonly<SQLWrapper>; now: number }>,
 ) {
-  return opening(db, { kind: "digest", address, now, where: eligibleDigest(scope) });
+  return openingItemJob(db, { kind: "digest", now, where: eligibleDigest(scope) });
 }
 
-export function owedDigest(db: Database, job: Readonly<Pick<JobRow, "itemId" | "attemptPending">>) {
+export function owedDigest(
+  db: Database,
+  job: Readonly<Pick<JobRow, "itemId" | "attemptSupplied">>,
+) {
   return openingDigest(db, {
     scope:
       and(
         eq(items.id, sql`${job.itemId}`),
-        isNotNull(items.pendingDigest),
-        sql`${items.pendingDigest} is not ${job.attemptPending}`,
+        holdsSupplied(),
+        sql`${suppliedIdOf()} is not ${job.attemptSupplied}`,
       ) ?? sql`0`,
-    address: items.originalUrl,
     now: Date.now(),
   });
 }
 
 export function digestCurrent(): SQL {
-  return and(not(digestStillOwed()), isNull(items.pendingDigest)) ?? sql`0`;
+  return and(not(digestStillOwed()), not(holdsSupplied())) ?? sql`0`;
+}
+
+export function digestCarried(
+  db: Database,
+  item: Readonly<{ id: Readonly<SQLWrapper>; generation: Readonly<SQLWrapper> }>,
+  from: number,
+) {
+  const reusable = sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and not ${digestStillOwed()} and not exists ${hasOpenJob("digest")})`;
+
+  return db
+    .update(digests)
+    .set({ generation: sql<number>`(${item.generation})` })
+    .where(and(eq(digests.itemId, item.id), eq(digests.generation, from), reusable));
 }
 
 export function digestAfterFetch(
   db: Database,
-  job: Readonly<{
-    itemId: number | Readonly<SQLWrapper>;
-    address: string;
-    unchanged: boolean;
-  }>,
+  job: Readonly<{ itemId: number | Readonly<SQLWrapper>; unchanged: boolean }>,
 ) {
-  const configured = or(isNotNull(items.pendingDigest), providerSet()) ?? sql`0`;
+  const configured = or(holdsSupplied(), providerSet()) ?? sql`0`;
   const now = Date.now();
 
   const reused = and(digestCurrent(), eq(digestGeneration(items.id), items.generation)) ?? sql`0`;
   const worthDigesting = job.unchanged ? not(reused) : sql`1`;
 
   return [
-    db
-      .update(items)
-      .set({ pendingDigest: null })
-      .where(and(eq(items.id, job.itemId), not(hasDigestSource()))),
+    suppliedDropped(db, and(eq(items.id, job.itemId), not(hasDigestSource())) ?? sql`0`),
     openingDigest(db, {
       scope: and(eq(items.id, job.itemId), configured, worthDigesting) ?? sql`0`,
-      address: job.address,
       now,
     }),
     wokenBotWaits(db, { moved: { kind: "item-content", itemId: job.itemId }, now }),
@@ -79,45 +81,4 @@ export function digestAfterFetch(
       or(and(sql`not (${configured})`, worthDigesting), not(hasDigestSource())) ?? sql`0`,
     ),
   ];
-}
-
-export function owedDigests(
-  db: Database,
-  {
-    provider,
-    limit,
-    retried,
-  }: Readonly<{
-    provider: Readonly<SQLWrapper>;
-    limit: number | undefined;
-    retried: Readonly<SQLWrapper>;
-  }>,
-) {
-  const withoutDigest =
-    and(
-      sql`${provider}`,
-      NOT_FAILED,
-      or(isNull(items.digestFailure), sql`${retried}`),
-      not(hasCurrentDigest(items.id)),
-      holdsNoRestore(db),
-    ) ?? sql`0`;
-
-  return [
-    openingDigest(db, {
-      scope:
-        limit === undefined
-          ? withoutDigest
-          : inArray(
-              items.id,
-              db
-                .select({ id: items.id })
-                .from(items)
-                .where(eligibleDigest(withoutDigest))
-                .orderBy(asc(items.id))
-                .limit(limit),
-            ),
-      address: sql`${items.originalUrl}`,
-      now: Date.now(),
-    }),
-  ] as const;
 }

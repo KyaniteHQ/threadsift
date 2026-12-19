@@ -17,8 +17,7 @@ type NotedItem = Readonly<
     | "savedAt"
     | "fetchedAt"
     | "digestTopic"
-    | "digestTitle"
-    | "title"
+    | "shownTitle"
     | "digest"
     | "highlights"
     | "note"
@@ -69,7 +68,7 @@ function noteInputOf(
     fetchedAt: item.fetchedAt,
     topic: item.digestTopic,
     tags: item.digest?.tags ?? [],
-    title: item.digestTitle ?? item.title,
+    title: item.shownTitle,
     summary: item.digest?.summary ?? null,
     keyPoints: item.digest?.keyPoints ?? [],
     highlights: item.highlights.items.map(({ selector, status }) => ({

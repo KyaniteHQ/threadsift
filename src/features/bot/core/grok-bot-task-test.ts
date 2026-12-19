@@ -17,6 +17,8 @@ const RESULT_OF_REFUSAL = {
   "not-configured": "not-configured",
   "secret-missing": "secret-missing",
   "no-json": "bad-answer",
+  "bot-error": "bot-error",
+  "bot-busy": "busy",
 } as const satisfies Readonly<
   Record<Extract<BotVerdict, { kind: "refused" }>["reason"], GrokBotTaskResult>
 >;
@@ -29,10 +31,6 @@ function resultOf(verdict: Readonly<BotVerdict>): GrokBotTaskResult {
       return RESULT_OF_REFUSAL[verdict.reason];
     case "send-timeout":
       return "send-timeout";
-    case "queue-full":
-      return "busy";
-    case "bot-error":
-      return "bot-error";
     case "rejected-answer":
       return "bad-answer";
     default: {

@@ -102,6 +102,6 @@ export async function newerNoteReadAgain(page: Page, id: number): Promise<void> 
     { headers: await ownerWrite(page) },
   );
 
-  expect(removed.status(), "the Highlight the check kept").toBe(204);
+  expect(removed.status(), "the Highlight the check kept").toBe(200);
   await shownAgain([page]);
 }

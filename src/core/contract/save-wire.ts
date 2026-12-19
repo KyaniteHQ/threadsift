@@ -14,8 +14,10 @@ export const SaveItemRequestSchema = z.object({
   url: z.string().trim().pipe(HttpUrlSchema),
 });
 
+export const SAVE_PAGE_REFUSALS = [...PAGE_REFUSALS, "unsupported-link"] as const;
+
 export const SaveRefusalSchema = ErrorResponseSchema.extend({
-  code: z.enum([...PAGE_REFUSALS, "unsupported-link"]).optional(),
+  code: z.enum([...SAVE_PAGE_REFUSALS, "refused-host"]).optional(),
 });
 
 export type SaveItemInput = z.input<typeof SaveItemRequestSchema>;

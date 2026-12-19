@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { useDemoMode, useLoadedDatabase } from "./database-context.ts";
+import { useVisitor, useLoadedDatabase } from "./database-context.ts";
 import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
 import type { HighlightsApi, Failure } from "./highlights-context.ts";
 import { dropHighlight, keepHighlight } from "./keeping-api.ts";
@@ -96,7 +96,7 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
 
           return;
         case "kept":
-          editHighlights((view) => added(view, answer.highlight));
+          editHighlights((view) => added(view, answer.highlight), answer.itemRevision);
           fail(null);
           announce(KEPT_ANNOUNCEMENT);
 
@@ -121,22 +121,26 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
       dismiss();
       announce("");
 
-      const done = await serial(() =>
+      const removed = await serial(() =>
         dropHighlight(item.id, id, item.database).then(
-          () => true,
-          () => false,
+          (itemRevision) => ({ itemRevision }),
+          () => null,
         ),
       );
 
-      if (done) {
-        flushSync(() => {
-          editHighlights((view) => without(view, id));
-        });
-        fail(null);
-        announce(REMOVED_ANNOUNCEMENT);
-      } else fail(REMOVE_FAILED);
+      if (removed === null) {
+        fail(REMOVE_FAILED);
 
-      return done;
+        return false;
+      }
+
+      flushSync(() => {
+        editHighlights((view) => without(view, id), removed.itemRevision);
+      });
+      fail(null);
+      announce(REMOVED_ANNOUNCEMENT);
+
+      return true;
     },
     [item, serial, editHighlights, announce, fail, dismiss],
   );
@@ -212,8 +216,8 @@ function EditableHighlights(props: Readonly<HighlightProps>) {
 }
 
 export function HighlightsProvider(props: Readonly<HighlightProps>) {
-  const demo = useDemoMode();
-  return demo ? (
+  const visitor = useVisitor();
+  return visitor ? (
     <HighlightContent {...props} editing={READ_ONLY} />
   ) : (
     <EditableHighlights {...props} />

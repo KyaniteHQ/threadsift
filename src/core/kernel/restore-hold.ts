@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { RestoreFailure } from "../contract/restore-contract.ts";
+import type { RestoreRefusal } from "../contract/restore-contract.ts";
 import type { Database } from "./database.ts";
 import {
   answeringRefusal,
@@ -12,78 +12,22 @@ import {
   refusedWith,
   unlessRefused,
 } from "./guards.ts";
-import { HOLDING, NOTHING_WRITTEN, standingSql } from "./restore-standing.ts";
-import type { Standing } from "./restore-standing.ts";
+import { HOLDING_RESTORE_STATES } from "./restore-tables.ts";
+import { listed } from "./schema-checks.ts";
 import { restoreRuns } from "./schema.ts";
-import type { RestoreRow } from "./schema.ts";
 import { STALE } from "./vault-stale.ts";
-
-type Condition = Readonly<Pick<RestoreRow, "state" | "phase" | "failure" | "restored">>;
-
-const RESUMABLE: ReadonlyArray<Standing> = [{ state: "failed", gaveUp: true, undoing: false }];
-
-const UNDOABLE: ReadonlyArray<Standing> = [
-  { state: "failed", pastCheck: true },
-  { state: "running", undoing: false, pastCheck: true },
-];
-
-const UNWRITTEN: ReadonlyArray<Standing> = [
-  { state: "failed", undoing: false, wrote: false },
-  { state: "running", undoing: false, wrote: false },
-];
-
-const UNDOING: ReadonlyArray<Standing> = [{ state: "running", undoing: true }];
-
-const UNDO_FAILED: ReadonlyArray<Standing> = [{ state: "failed", undoing: true }];
-
-const NEEDING_PARTS: ReadonlyArray<Standing> = [{ state: "running" }, ...RESUMABLE];
-
-function inStanding(run: Readonly<Condition>, standings: ReadonlyArray<Standing>): boolean {
-  return standings.some(
-    ({ state, gaveUp, undoing, pastCheck, wrote }) =>
-      run.state === state &&
-      (gaveUp !== true || run.failure === "gave-up") &&
-      (undoing === undefined || (run.phase === "undoing") === undoing) &&
-      (pastCheck === undefined || (run.phase !== "check") === pastCheck) &&
-      (wrote === undefined || (run.restored !== NOTHING_WRITTEN) === wrote),
-  );
-}
 
 export const NEWEST_RESTORE = sql`${restoreRuns.id} = (select max(${restoreRuns.id}) from ${restoreRuns})`;
 
-export const RESUMABLE_RESTORE = standingSql(restoreRuns, RESUMABLE);
+export const RESUMABLE_RESTORE = sql`${restoreRuns.state} = 'paused'`;
 
-export const UNDOABLE_RESTORE = standingSql(restoreRuns, UNDOABLE);
+export const UNWRITTEN_RESTORE = sql`${restoreRuns.state} in ('running', 'paused', 'failed', 'cancel-failed') and ${restoreRuns.wrote} = 0`;
 
-export const UNWRITTEN_RESTORE = standingSql(restoreRuns, UNWRITTEN);
+export const UNDOABLE_RESTORE = sql`${restoreRuns.state} in ('running', 'paused', 'failed', 'cancel-failed') and ${restoreRuns.wrote} = 1`;
 
-export const UNDOING_RESTORE = standingSql(restoreRuns, UNDOING);
+export const UNDOING_RESTORE = sql`${restoreRuns.state} = 'cancelling'`;
 
-export const HOLDS_LIBRARY = sql`${standingSql(restoreRuns, HOLDING)} and ${NEWEST_RESTORE}`;
-
-export function wroteNothing(run: Readonly<Pick<RestoreRow, "restored">>): boolean {
-  return run.restored === NOTHING_WRITTEN;
-}
-
-export function resumable(run: Readonly<Condition>): boolean {
-  return inStanding(run, RESUMABLE);
-}
-
-export function cancelling(run: Readonly<Condition>): boolean {
-  return inStanding(run, UNDOING);
-}
-
-export function undoFailed(run: Readonly<Condition>): boolean {
-  return inStanding(run, UNDO_FAILED);
-}
-
-export function holding(run: Readonly<Condition>): boolean {
-  return inStanding(run, HOLDING);
-}
-
-export function needsParts(run: Readonly<Condition>): boolean {
-  return inStanding(run, NEEDING_PARTS);
-}
+export const HOLDS_LIBRARY = sql`(${restoreRuns.state} in (${listed(HOLDING_RESTORE_STATES)}) or (${restoreRuns.state} = 'failed' and ${restoreRuns.wrote} = 1)) and ${NEWEST_RESTORE}`;
 
 export function libraryHoldRead(db: Database) {
   return db
@@ -162,7 +106,7 @@ export type Ending =
       readonly finishedAt: number;
       readonly updatedAt: number;
     }
-  | { readonly state: "failed"; readonly failure: RestoreFailure; readonly updatedAt: number };
+  | { readonly state: "failed"; readonly failure: RestoreRefusal; readonly updatedAt: number };
 
 export function mirrorAfter(db: Database, ending: Ending["state"]) {
   return ending === "failed" ? [] : STALE.library(db);

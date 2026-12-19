@@ -5,11 +5,10 @@ import { is } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { SQLiteDeleteBase, SQLiteUpdateBase } from "drizzle-orm/sqlite-core";
 
-import { X_POST_ABSENT } from "../src/core/contract/x-read-note.ts";
-import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import type { Instance } from "./instance.ts";
 import { insertedXItem, xAddressOf } from "./x-intake-fixtures.ts";
+import { keptAbsentSeen, publishedAbsent, KEPT_ABSENT_SEEN } from "./x-kept-absent-fixtures.ts";
 import { appliedUnderLease, startedRun } from "./x-lease-apply.ts";
 import { xClient } from "./x-thread-client.ts";
 import { authored } from "./x-thread-fixtures.ts";
@@ -34,8 +33,9 @@ export const COUNTED_SEEN = {
   root: { answer: { kind: "applied", removed: 0, refreshed: 0 }, absent: 1 },
   published: { answer: { kind: "applied", removed: 1, refreshed: 0 }, text: 0, generation: 1 },
   filed: { answer: { kind: "applied", removed: 1, refreshed: 0 }, key: 0, generation: 1, files: 0 },
+  keptAbsent: KEPT_ABSENT_SEEN,
   edited: { answer: { kind: "applied", removed: 0, refreshed: 1 } },
-  passage: { answer: { kind: "applied", removed: 1, refreshed: 1 }, fetches: 1, replies: 0 },
+  passage: { answer: { kind: "applied", removed: 1, refreshed: 0 }, fetches: 0, replies: 0 },
   replaced: { answer: { kind: "applied", removed: 0, refreshed: 0 }, fetches: 0 },
   ended: { answer: { kind: "applied", removed: 0, refreshed: 0 }, absent: 1 },
   stale: { answer: { kind: "applied", removed: 0, refreshed: 0 }, absent: 1 },
@@ -49,7 +49,7 @@ const REPLY_BATCH = startsWith('delete from "highlights"');
 const ROOT_BATCH = startsWith('delete from "x_verifications"');
 
 const REFRESH_BATCH = (statements: ReadonlyArray<string>) =>
-  statements.filter((text) => text.startsWith('update "items" set "pending_digest"')).length === 2;
+  statements.filter((text) => text.startsWith('delete from "supplied_digests"')).length === 2;
 
 function repliesStored(
   instance: Instance,
@@ -66,29 +66,6 @@ function repliesStored(
       itemId,
     );
   });
-}
-
-const ABSENT_READ = {
-  concluded: X_POST_ABSENT,
-  title: null,
-  columns: null,
-  images: [],
-  files: { written: [], superseded: [] },
-  suppliedDigest: null,
-  unchangedAt: null,
-  sameTextAt: null,
-};
-
-async function publishedAbsent(instance: Instance, itemId: number, statusId: string) {
-  const { db } = instance.core;
-  const { writes } = await publishFetched(
-    db,
-    { itemId, address: xAddressOf(statusId) },
-    ABSENT_READ,
-  );
-  const [first, ...rest] = writes;
-
-  if (first !== undefined) await db.batch([first, ...rest]);
 }
 
 const textOf = (statement: BatchItem<"sqlite">) =>
@@ -163,7 +140,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
 
   const afterPublish = await appliedAfterRace(t, instance, results("delete", [PUBLISHED]), {
     before: ROOT_BATCH,
-    race: () => publishedAbsent(instance, published, PUBLISHED),
+    race: () => publishedAbsent(instance, published),
   });
 
   const filed = insertedXItem(instance, FILED);
@@ -174,7 +151,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
 
   const afterFile = await appliedAfterRace(t, instance, results("delete", [FILED]), {
     before: ROOT_BATCH,
-    race: () => publishedAbsent(instance, filed, FILED),
+    race: () => publishedAbsent(instance, filed),
   });
 
   insertedXItem(instance, EDITED);
@@ -199,7 +176,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
   let replacement = 0;
 
   const afterReplace = await appliedAfterRace(t, instance, results("delete", [REPLACED_REPLY]), {
-    before: ROOT_BATCH,
+    before: REPLY_BATCH,
     race: async () => {
       assert.equal((await instance.send("DELETE", `/api/items/${String(replaced)}`)).status, 204);
       replacement = (
@@ -243,6 +220,7 @@ export async function countedSeen(t: TestContext, instance: Instance) {
       answer: root,
       absent: database.rowCount("items", "id = ? and x_note = 'x-post-absent'", withdrawn),
     },
+    keptAbsent: await keptAbsentSeen(instance),
     edited: { answer: edited },
     published: {
       answer: afterPublish,

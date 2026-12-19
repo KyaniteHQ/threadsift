@@ -1,8 +1,7 @@
 import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { loadAiConfig } from "../../ai/core/ai-load.ts";
 import { fetchLink } from "../../fetch/core/fetch-link.ts";
@@ -28,6 +27,8 @@ function pageTextOf(fetched: Readonly<Fetched>): PageText | null {
   if (fetched.status !== "ok") return null;
 
   const { title, content } = fetched.found;
+
+  if (title === null) return null;
 
   switch (content?.kind) {
     case "article":
@@ -67,7 +68,7 @@ function resultOf(fetched: Readonly<Fetched> | null, found: PageText | null): Ho
 }
 
 function logHop(
-  job: Readonly<Pick<ClaimedJob, "id">>,
+  job: Readonly<Pick<ClaimedItemJob, "id">>,
   item: Readonly<HopItem>,
   result: HopResult,
   startedAt: number,
@@ -83,7 +84,7 @@ function logHop(
 
 async function linkedPageOf(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<HopItem>,
 ): Promise<LinkedPage | null> {
   const { linkedUrl } = item;
@@ -110,14 +111,14 @@ export async function readLinkedPage(ports: HopPorts, url: string) {
 }
 
 async function aiCanRun(ports: JobPorts): Promise<boolean> {
-  const { state } = await loadAiConfig(ports);
+  const { readiness } = await loadAiConfig(ports);
 
-  return state === "ready" || state === GROK_BOT_PROVIDER;
+  return readiness === "ready";
 }
 
 export async function hoppedPage(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
 ): Promise<
   { readonly page: HopPage; readonly providerUnusable: boolean } | { readonly outcome: JobOutcome }

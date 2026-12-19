@@ -96,17 +96,14 @@ it("opens a Digest job for the current text when a repeat Paste finds a Digest o
   );
   await save("second");
   await instance.settledItem(id);
-  instance.database.exec("update items set digest_failure = null where id = ?", id);
+  instance.database.exec("update items set digest_marker = null where id = ?", id);
   await selectGrokBot(instance);
   await save("second");
 
-  assert.deepEqual(
-    await until(
-      `Item ${String(id)} stores the repeat Paste`,
-      () => generations(id),
-      ([stored]) => stored?.item === 3,
-    ),
-    [{ item: 3, digest: 1 }],
+  await until(
+    `Item ${String(id)} waits for a Digest of the repeat Paste`,
+    async () => (await instance.detail(id)).digestOutcome,
+    (outcome) => outcome === "pending",
   );
-  assert.equal((await instance.detail(id)).digestOutcome, "pending");
+  assert.deepEqual(generations(id), [{ item: 2, digest: 1 }]);
 });

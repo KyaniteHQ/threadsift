@@ -16,10 +16,12 @@ import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { items, notes } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { notePartWrites } from "./search.ts";
 
 type SavedNote =
-  | { readonly kind: "saved" | "stale"; readonly note: NoteView }
+  | { readonly kind: "saved"; readonly note: NoteView; readonly itemRevision: number }
+  | { readonly kind: "stale"; readonly note: NoteView }
   | { readonly kind: "no-item" }
   | LibraryChanged
   | Closed;
@@ -77,12 +79,15 @@ async function writtenNote(
     [
       ...STALE.itemChanged(db, sql`${item} and ${changed}`),
       noteUpsert(db, itemId, next),
+      revisionRead(db, itemId),
       ...notePartWrites(db, item, next.body),
-    ],
+    ] as const,
     revisionHolds(itemId, revision, shown),
   );
 
-  if (written !== null) return { kind: "saved", note: next };
+  if (written !== null) {
+    return { kind: "saved", note: next, itemRevision: revisionOf(itemId, written[2]) };
+  }
 
   const [[held], [current], identity] = await db.batch([
     db.select({ id: items.id }).from(items).where(item),

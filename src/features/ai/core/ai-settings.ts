@@ -6,7 +6,7 @@ import type {
   AiSettingsInput,
   AiSettingsView,
 } from "../../../core/contract/ai-settings-contract.ts";
-import { GROK_BOT_PROVIDER, hasKind } from "../../../core/contract/provider-families.ts";
+import { hasKind } from "../../../core/contract/provider-families.ts";
 import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
@@ -15,8 +15,8 @@ import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { settings } from "../../../core/kernel/schema.ts";
-import { loadAiConfig } from "./ai-load.ts";
-import type { LoadedAi, Snapshot } from "./ai-load.ts";
+import { holdsBot, keySavedIn, keyStateOf, loadAiConfig } from "./ai-load.ts";
+import type { LoadedAi } from "./ai-load.ts";
 import { nextSettings } from "./ai-next-settings.ts";
 import type { ModelSettingsInput } from "./ai-next-settings.ts";
 import { providersOf, recommendationsOf, signedIn } from "./ai-run.ts";
@@ -25,24 +25,17 @@ import type { BotFirst } from "./bot-provider.ts";
 
 async function aiView(loaded: LoadedAi, ports: SettingsPorts): Promise<AiSettingsView> {
   return {
-    settings: viewOf(loaded, loaded.state !== "secret-missing"),
+    settings: loaded.saved?.view() ?? null,
     providers: providersOf(ports.ai),
+    unavailable: ports.ai.unavailable,
     signedIn: await signedIn(ports.ai),
     recommendations: recommendationsOf(ports.ai),
-    secretReady: ports.secrets !== null,
+    key: keyStateOf(loaded),
+    keySaved: keySavedIn(loaded),
     publicOnly: ports.ai.publicOnly,
     revision: loaded.revision,
     connect: ports.config.publicOrigin !== null,
   };
-}
-
-function viewOf(
-  { saved, botSelected }: Readonly<Snapshot>,
-  keyReadable: boolean,
-): AiSettingsView["settings"] {
-  if (botSelected) return { provider: GROK_BOT_PROVIDER, model: "" };
-
-  return saved?.view(keyReadable) ?? null;
 }
 
 export async function readAiSettings(ports: SettingsPorts): Promise<AiSettingsView> {
@@ -58,7 +51,7 @@ export async function prepareAiSettings(ports: SettingsPorts, input: Readonly<Mo
     : ({
         row: { id: 1, ...next },
         revision: loaded.revision,
-        leavesBot: loaded.botSelected,
+        replacesBot: holdsBot(loaded.saved),
       } as const);
 }
 
@@ -69,10 +62,10 @@ type Prepared = Exclude<
 
 export type PreparedSave = Prepared;
 
-export function providerWrites(db: Database, { row, leavesBot }: Readonly<Prepared>): JobWrites {
+export function providerWrites(db: Database, { row, replacesBot }: Readonly<Prepared>): JobWrites {
   return [
     db.insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row }),
-    ...(leavesBot ? leaveGrokBotWrites(db, Date.now()) : []),
+    ...(replacesBot ? leaveGrokBotWrites(db, Date.now()) : []),
   ];
 }
 

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { ListItem as Item } from "../src/core/contract/item-wire.ts";
+import type { Item } from "../src/core/contract/item-wire.ts";
 import { queryOf } from "../web/src/filters.ts";
 import type { ListQuery } from "../web/src/filters.ts";
-import { appended, loaded } from "../web/src/list-answers.ts";
+import { appended, loaded, taken } from "../web/src/list-answers.ts";
 import {
-  needsReload,
   readFor,
+  staleAfter,
+  staleDuring,
   withKnown,
   withMore,
   withRead,
@@ -107,7 +108,7 @@ describe("a changed Item keeps the rows and the counts true", () => {
     assert.deepEqual(progressed.items[1], FOUR);
     const processing = { ...FIVE, status: "processing", reason: null, retry: null } as const;
     const pending = ready([processing, FOUR], null, SEARCH_A);
-    const waiting = { ...processing, wait: { reason: "topic-busy", retryAt: 900 } } as const;
+    const waiting = { ...processing, wait: { reason: "reddit-limit", retryAt: 900 } } as const;
     const advanced = withReadingProgress(pending, 5, 75);
     const polled = readyOf(withRead(advanced, { ...waiting, readingProgress: 10 }));
     assert.equal(polled.items[0]?.readingProgress, 75);
@@ -115,10 +116,10 @@ describe("a changed Item keeps the rows and the counts true", () => {
     const slow = readyOf(loaded(polled, old, pending.known));
     assert.equal(slow.items[0]?.readingProgress, 75);
     assert.deepEqual(slow.items[0]?.wait, waiting.wait);
-    assert.equal(needsReload(pending, waiting), false);
+    assert.equal(staleAfter(pending, waiting), null);
     assert.deepEqual(readyOf(withRead(pending, waiting)).items[0]?.wait, waiting.wait);
-    assert.equal(needsReload(pending, { ...processing, readingProgress: 50 }), false);
-    assert.equal(needsReload(pending, FIVE), true);
+    assert.equal(staleAfter(pending, { ...processing, readingProgress: 50 }), null);
+    assert.equal(staleAfter(pending, FIVE), "pages");
   });
 
   it("moves the Source counts of an unfiltered list", () => {
@@ -128,6 +129,47 @@ describe("a changed Item keeps the rows and the counts true", () => {
       { key: "reddit", count: 1 },
       { key: "x", count: 2 },
     ]);
+  });
+
+  it("takes a status answer as the whole row, and reads the pages again only when the query could move or drop the row", () => {
+    const list = ready([FIVE, FOUR], "400.4");
+    const digested = { ...FIVE, digestTitle: "Digest 5", shownTitle: "Digest 5", summary: "Sum" };
+    const sorted = { ...digested, digestTopic: "Topic", digestTopicKey: "topic", tags: ["a"] };
+
+    assert.deepEqual(readyOf(withRead(list, sorted)).items[0], sorted);
+    assert.equal(staleAfter(list, digested), "row");
+    assert.equal(staleAfter(list, sorted), "counts");
+    assert.equal(staleAfter(list, { ...FIVE, postedAt: 700 }), "row");
+    assert.equal(staleAfter({ ...list, filters: SEARCH_A }, digested), "pages");
+    assert.equal(staleAfter({ ...list, filters: POSTED }, { ...FIVE, postedAt: 700 }), "pages");
+    assert.equal(staleAfter(list, itemOf(8, 800)), "pages");
+  });
+
+  it("reads the pages again when a row changes while a read of the pages is on its way, and leaves a read of the counts alone", () => {
+    const titled = { ...FIVE, title: "Fetched title", shownTitle: "Fetched title" };
+
+    assert.equal(staleAfter(ready([FIVE, FOUR], "400.4"), titled), "row");
+    assert.equal(staleDuring("pages", null, "row"), "pages");
+    assert.equal(staleDuring("counts", null, "row"), null);
+    assert.equal(staleDuring("counts", "counts", "row"), "counts");
+    assert.equal(staleDuring("counts", null, "counts"), "counts");
+    assert.equal(staleDuring("counts", null, "pages"), "pages");
+  });
+
+  it("reads the counts again when the Source of a row changes, so an older answer cannot undo the local Source counts", () => {
+    const list = ready([FIVE, FOUR], null);
+    const moved = { ...FIVE, source: "x" } as const;
+
+    assert.equal(staleAfter(list, moved), "counts");
+    assert.equal(staleDuring("counts", null, "counts"), "counts");
+  });
+
+  it("leaves the list as it is when a read of the counts alone fails, and marks a failed read of the pages", () => {
+    const list = ready([FIVE, FOUR], "400.4");
+    const failed = { answer: null, filters: NO_SEARCH, before: list.known };
+
+    assert.equal(taken(list, { ...failed, stale: "counts" }), list);
+    assert.equal(moreOf(taken(list, { ...failed, stale: "pages" })), "reload-failed");
   });
 
   it("leaves the counts of a filtered list to the next read, because the server counts them", () => {
@@ -179,6 +221,24 @@ describe("the pages the browser reads join the list without repeating or skippin
 
     assert.equal(readyOf(late).items[2]?.readingProgress, 80);
     assert.equal(late.known.find((item) => item.id === 3)?.readingProgress, 80);
+  });
+
+  it("keeps the status a poll read for an Item outside the rows when an older page that holds it arrives", () => {
+    const stored = itemOf(3, 300);
+    const processing = { ...stored, status: "processing", reason: null, retry: null } as const;
+    const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
+    const asking = { ...list, known: [...list.known, processing] };
+    const polled = withRead(asking, stored);
+    const next = appended(
+      polled,
+      page([processing], null),
+      { query: QUERY_A, cursor: "400.4" },
+      asking.known,
+    );
+
+    assert.equal(polled.known.find((item) => item.id === 3)?.status, "ready");
+    assert.equal(readyOf(next).items[2]?.status, "ready");
+    assert.equal(next.known.find((item) => item.id === 3)?.status, "ready");
   });
 
   it("drops a page that was read for another query or another cursor", () => {

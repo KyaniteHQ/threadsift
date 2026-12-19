@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { imports } from "../src/core/kernel/schema.ts";
 import {
   bookmarkSync,
   descending,
@@ -146,7 +145,7 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
     assert.equal((await marker()).cursor, post(1));
   });
 
-  it("reserves the marker name and repairs a malformed historical cursor", async () => {
+  it("reserves the marker name and refuses a window that is no window", async () => {
     const name = "x-bookmarks-marker";
     const response = await world.instance.send("POST", "/api/items/batch", {
       links: [{ url: postUrl(post(0)) }],
@@ -155,12 +154,32 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
     assert.equal(response.status, 400);
     assert.match(response.body, /import\.name/u);
     assert.equal(await idOf(postUrl(post(0))), undefined);
-    await world.instance.core.db
-      .insert(imports)
-      .values({ name, cursor: "invalid", createdAt: 1, updatedAt: 2 });
+    const insert = (id: number, pages: string) => {
+      world.instance.database.exec(
+        "insert into bookmark_window (id, pages, created_at, updated_at) values (?, ?, 1, 2)",
+        id,
+        pages,
+      );
+    };
+    for (const pages of [
+      "invalid",
+      "-",
+      "",
+      "1,,2",
+      ";1",
+      "1,",
+      "1;;2",
+      Array.from({ length: 21 }, () => "1").join(";"),
+    ]) {
+      assert.throws(() => {
+        insert(1, pages);
+      }, /CHECK constraint failed: bookmark_window_pages/u);
+    }
+    assert.throws(() => {
+      insert(2, "1");
+    }, /CHECK constraint failed: bookmark_window_is_one_row/u);
+    assert.equal((await world.instance.send("GET", "/api/imports/x-bookmarks-marker")).status, 404);
     assert.deepEqual(await bookmarkPages([[post(1)]]), ["ok 1 0 0 more"]);
-    const stored = await marker();
-    assert.equal(stored.cursor, post(1));
-    assert.ok(stored.updatedAt > 2);
+    assert.equal((await marker()).cursor, post(1));
   });
 });

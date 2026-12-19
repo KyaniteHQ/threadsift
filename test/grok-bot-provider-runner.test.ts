@@ -4,7 +4,13 @@ import { describe, it } from "node:test";
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { KIND_CASES, caseOf } from "./bot-kinds-cases.ts";
 import type { KindCase } from "./bot-kinds-cases.ts";
-import { answeredAs, botInstance, openJobOf, selectGrokBot } from "./bot-kinds-fixtures.ts";
+import {
+  answeredAs,
+  botInstance,
+  openJobOf,
+  selectGrokBot,
+  sentTask,
+} from "./bot-kinds-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { jobRow, taskRow, taskRows, topicFailures } from "./bot-task-rows.ts";
 import { generationOf, unreadableBotKey } from "./grok-bot-provider-fixtures.ts";
@@ -21,7 +27,7 @@ const FAILURE_SHOWN = {
     Promise.resolve(
       instance.database.rowCount(
         "items",
-        `id = ${String(owner)} and digest_failure = 'provider-down'`,
+        `id = ${String(owner)} and digest_marker = 'provider-down'`,
       ) === 1,
     ),
   topic_overview: (instance: Instance) =>
@@ -119,6 +125,36 @@ describe("with Grok Bot saved as the Provider the production runner counts a kin
     });
   }
 
+  it("ends a Digest whose last send the bot answers with an error as provider-down", async () => {
+    const instance = await botInstance();
+
+    try {
+      const owner = await libraryOnBot(instance, caseOf("digest"));
+
+      const job = await openJobOf(instance, {
+        kind: "digest",
+        itemId: owner,
+        attempts: 2,
+        attemptGeneration: generationOf(instance, owner),
+      });
+      const sent = await sentTask(instance, job);
+
+      assert.equal((await answered(instance, sent, { error: "The routine failed" })).status, 204);
+      await executeClaimed(instance.core, sent.job);
+
+      const gaveUp = jobRow(instance, job.id);
+
+      assert.deepEqual([gaveUp.state, gaveUp.attempts], ["done", 3]);
+      assert.deepEqual(
+        [taskRow(instance, sent.id).state, taskRow(instance, sent.id).refusal],
+        ["failed", "bot-error"],
+      );
+      assert.ok(await FAILURE_SHOWN.digest(instance, owner));
+    } finally {
+      await instance.close();
+    }
+  });
+
   it("closes a Digest job without spending an attempt and marks the Item failed when the selected Grok Bot key is unreadable", async () => {
     const instance = await botInstance();
 
@@ -140,7 +176,7 @@ describe("with Grok Bot saved as the Provider the production runner counts a kin
       assert.equal(
         instance.database.rowCount(
           "items",
-          `id = ${String(owner)} and digest_failure = 'provider-unset'`,
+          `id = ${String(owner)} and digest_marker = 'provider-unset'`,
         ),
         1,
       );

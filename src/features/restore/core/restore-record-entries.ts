@@ -1,4 +1,4 @@
-import { recordFileOf, replacedRecordOf } from "../../export/core/export-format.ts";
+import { recordFileOf } from "../../export/core/export-format.ts";
 import type { Manifest, NumberedRecordFile } from "../../export/core/export-format.ts";
 import { entryKey } from "../../export/core/zip-read.ts";
 import type { ZipEntry } from "../../export/core/zip-read.ts";
@@ -7,7 +7,7 @@ import type { Release } from "./restore-source.ts";
 
 export interface RecordFile {
   readonly table: string;
-  readonly folder: number | null;
+  readonly pass: number | null;
   readonly position: number;
   readonly entry: ZipEntry;
 }
@@ -18,45 +18,38 @@ export function isFolderEntry({ name, size }: Readonly<ZipEntry>): boolean {
 
 export type RecordLayout = (entry: Readonly<ZipEntry>) => RecordFile | null;
 
-const streamKey = ({ table, folder }: Readonly<Pick<RecordFile, "table" | "folder">>) =>
-  `${String(folder)}/${table}`;
+export const streamKey = ({ table, pass }: Readonly<Pick<RecordFile, "table" | "pass">>) =>
+  `${String(pass)}/${table}`;
 
 const holdsRows = ({ tables }: Readonly<Manifest>, table: string) => (tables[table]?.rows ?? 0) > 0;
 
 function placed(manifest: Readonly<Manifest>, key: string): NumberedRecordFile | null {
-  const ordinary = recordFileOf(manifest, key);
+  const file = recordFileOf(manifest, key);
 
-  if (ordinary !== null) return holdsRows(manifest, ordinary.table) ? ordinary : null;
-
-  if (manifest.format === 1) return null;
-
-  return replacedRecordOf(manifest.replaced, key);
+  return file === null || file.pass !== null || holdsRows(manifest, file.table) ? file : null;
 }
 
 interface Segment {
   readonly table: string;
-  readonly folder: number | null;
+  readonly pass: number | null;
   readonly files: number;
 }
 
 function starts(manifest: Readonly<Manifest>): ReadonlyMap<string, number> {
-  const again = manifest.format === 1 ? [] : manifest.replaced.records;
   const first = new Map<string, number>();
   let next = 0;
 
   for (const table of RESTORE_ORDER) {
     const ordinary: Segment = {
       table,
-      folder: null,
+      pass: null,
       files: holdsRows(manifest, table) ? (manifest.tables[table]?.files.length ?? 0) : 0,
     };
-    const segments = [ordinary].concat(
-      again
-        .filter((record) => record.table === table)
-        .toSorted((left, right) => left.folder - right.folder),
-    );
+    const changed: ReadonlyArray<Segment> = manifest.changes
+      .filter((records) => records.table === table)
+      .toSorted((left, right) => left.pass - right.pass);
 
-    for (const segment of segments) {
+    for (const segment of [...changed, ordinary]) {
       first.set(streamKey(segment), next);
       next += segment.files;
     }
@@ -74,7 +67,7 @@ export function recordLayout({ directory, manifest }: Readonly<Release>): Record
 
     return file === null || start === undefined
       ? null
-      : { table: file.table, folder: file.folder, position: start + file.number - 1, entry };
+      : { table: file.table, pass: file.pass, position: start + file.number - 1, entry };
   };
 }
 

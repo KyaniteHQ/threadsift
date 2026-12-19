@@ -2,19 +2,15 @@ import type { AiRefused, ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { lostClaim, refusalOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import {
-  restoredSingleCall,
-  singleCallOf,
-  spentSingleCall,
-} from "../../../core/kernel/job-single-call.ts";
+import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { restoredSingleCall, spentSingleCall } from "../../../core/kernel/job-single-call.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
-import type { AiKindDeclaration } from "./ai-kind-types.ts";
+import type { AiJob, AiKindDeclaration } from "./ai-kind-types.ts";
 import { runAiTask } from "./ai-tasks.ts";
 
-type Refused<Context, Result, Basis> = Readonly<{
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>;
-  job: Readonly<ClaimedJob>;
+type Refused<Context, Result, Basis, Job extends AiJob> = Readonly<{
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>;
+  job: Job;
   context: Context;
   result: Readonly<AiRefused & { readonly taskId: number | null }>;
 }>;
@@ -25,9 +21,9 @@ function noRequestSent(
   return result.kind === "run-again" || result.taskId === null || result.undispatched === true;
 }
 
-async function refusedOutcome<Context, Result, Basis>(
+async function refusedOutcome<Context, Result, Basis, Job extends AiJob>(
   db: Database,
-  { declaration, job, context, result }: Refused<Context, Result, Basis>,
+  { declaration, job, context, result }: Refused<Context, Result, Basis, Job>,
 ) {
   const refusal = declaration.refused?.(db, context, result.reason);
 
@@ -35,7 +31,7 @@ async function refusedOutcome<Context, Result, Basis>(
     result,
     current: declaration.current(context),
     label: declaration.label,
-    final: singleCallOf(job) !== "ordinary" && !noRequestSent(result),
+    final: job.singleCall !== null && !noRequestSent(result),
     writes: refusal?.writes ?? [],
   });
 
@@ -46,34 +42,37 @@ async function refusedOutcome<Context, Result, Basis>(
   return outcome;
 }
 
-async function preparedForCall<Context, Result, Basis>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
+async function preparedForCall<Context, Result, Basis, Job extends AiJob>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Job,
 ) {
   const prepared = await declaration.prepare(ports, job);
-  const single = singleCallOf(job);
+  const { singleCall } = job;
 
-  if (prepared.kind === "settled" || single === "ordinary") return prepared;
+  if (prepared.kind === "settled" || singleCall === null) return prepared;
 
-  if (single === "spent") return { kind: "settled", outcome: { writes: [] } } as const;
+  if (singleCall === "spent") return { kind: "settled", outcome: { writes: [] } } as const;
 
   return (await spentSingleCall(ports.db, job))
     ? prepared
     : ({ kind: "settled", outcome: lostClaim(ports.db) } as const);
 }
 
-async function attemptedTask<Context, Result, Basis>(
+async function attemptedTask<Context, Result, Basis, Job extends AiJob>(
   ports: JobPorts,
   ai: ModelAi & Readonly<{ revision: number }>,
-  job: Readonly<ClaimedJob>,
+  job: Job,
   {
     declaration,
     prepared,
   }: Readonly<{
-    declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>;
+    declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>;
     prepared: Readonly<
-      Extract<Awaited<ReturnType<typeof preparedForCall<Context, Result, Basis>>>, { kind: "ask" }>
+      Extract<
+        Awaited<ReturnType<typeof preparedForCall<Context, Result, Basis, Job>>>,
+        { kind: "ask" }
+      >
     >;
   }>,
 ) {
@@ -87,22 +86,22 @@ async function attemptedTask<Context, Result, Basis>(
       attempts: job.attempts + 1,
       maxOutputTokens: prepared.maxOutputTokens,
     },
-    { job, revision: ai.revision },
+    { job, revision: ai.revision, holds: declaration.holds?.(prepared.context) },
   );
 
-  if (noRequestSent(result) && singleCallOf(job) === "unspent") {
+  if (noRequestSent(result) && job.singleCall === "unspent") {
     await restoredSingleCall(ports.db, job);
   }
 
   return result;
 }
 
-export function modelAttempt<Context, Result, Basis>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
+export function modelAttempt<Context, Result, Basis, Job extends AiJob>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
 ) {
   return async (
     ports: JobPorts,
-    job: Readonly<ClaimedJob>,
+    job: Job,
     ai: ModelAi & Readonly<{ revision: number }>,
   ): Promise<JobOutcome> => {
     const prepared = await preparedForCall(declaration, ports, job);

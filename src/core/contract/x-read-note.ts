@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 const X_STOPPED_READ_NOTES = [
   "api-replies-over-limit",
   "api-replies-rate-limited",
@@ -32,8 +30,6 @@ export const X_READ_NOTES = [
 ] as const;
 
 export type XReadNote = (typeof X_READ_NOTES)[number];
-
-export const XFetchRetryNoteSchema = z.enum(X_FETCH_RETRY_NOTES);
 
 export type XFetchRetryNote = (typeof X_FETCH_RETRY_NOTES)[number];
 

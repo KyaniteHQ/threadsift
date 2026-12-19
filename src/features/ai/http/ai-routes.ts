@@ -2,10 +2,12 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
+import type { CliUnavailableReason } from "../../../core/contract/ai-settings-contract.ts";
 import {
   AiSettingsInputSchema,
   AiSettingsViewSchema,
   AiSaveResponseSchema,
+  CliUnavailableResponseSchema,
   MODEL_LIST_PAGES,
   ModelListRequestSchema,
   ModelListSchema,
@@ -15,6 +17,7 @@ import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   VERIFY_WAIT_MS,
   GROK_BOT_FIRST,
+  GROK_BOT_IN_FLIGHT,
   GrokBotUnreadySchema,
 } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
@@ -33,6 +36,12 @@ import { verifyProvider } from "../../bot/core/bot-verify.ts";
 import { readAiSettings, saveAiSettings } from "../core/ai-settings.ts";
 import { listModels } from "../core/provider-models.ts";
 
+const CLI_UNAVAILABLE_ERROR = {
+  "binary-missing": "The program of that Provider is not on this Instance's PATH",
+  "home-refused": "The Instance cannot use the home folder of that Provider",
+  "catalog-refused": "The Instance cannot read the model catalog of that Provider",
+} as const satisfies Record<CliUnavailableReason, string>;
+
 const OWNER = access("owner");
 
 const OWNER_UNCACHED = access("owner", { cache: "no-store" });
@@ -46,7 +55,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       AiSettingsViewSchema,
-      "Provider settings, whether a key is set, whether the Instance has a sealing key (`secretReady`) and whether that key opens the saved one (`keyReadable`).",
+      "Provider settings and `key`, the state of the saved API key: `no-sealing-key` when the Instance has none, `none`, `saved`, or `unreadable` when the sealing key does not open the saved one. `keySaved` is true when a key is stored, whatever `key` says.",
     ),
   },
 });
@@ -65,7 +74,7 @@ const saveRoute = createRoute({
     ),
     400: jsonBody(
       z.union([ErrorResponseSchema, GrokBotUnreadySchema]),
-      "The Provider is not in `providers` of `GET /api/settings/ai`, such as `workers-ai` on the container; the CLI has no recommendation to select (`error: recommendation-unavailable`); or the Provider is `grok-bot` and the Grok Bot settings are not saved (`code: not-configured`) or their key cannot be opened (`code: secret-missing`). Nothing is saved and no Digest job is queued.",
+      "The Provider is not in `providers` of `GET /api/settings/ai`, such as `workers-ai` on the container; the CLI has no recommendation to select (`error: recommendation-unavailable`); or the Provider is `grok-bot` and the Grok Bot settings are not saved (`code: not-configured`) or the Instance has no sealing key (`code: secret-missing`) or the sealing key cannot open their key (`code: unreadable`). Nothing is saved and no Digest job is queued.",
     ),
     409: jsonBody(
       ErrorResponseSchema,
@@ -84,7 +93,7 @@ const verifyRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       VerifyResultSchema,
-      `The verified Digest or a safe refusal category. With \`grok-bot\` as the Provider the request waits for the bot's answer for up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds, then answers \`timeout\` and closes the task.`,
+      `The verified Digest or a safe refusal category. With \`grok-bot\` as the Provider the request waits for the bot's answer for up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds, then answers \`timeout\` and closes the task. It answers \`bot-error\` when the bot took the task and reported an error, and \`bot-busy\` when the bot already holds ${String(GROK_BOT_IN_FLIGHT)} unanswered tasks, so none was sent.`,
     ),
     503: restoringResponse("no verification runs."),
   },
@@ -103,8 +112,8 @@ const modelsRoute = createRoute({
       "The models (`listed`, with `source` `provider`, `cli` or `fixed`; `fixed` is a list kept from a documentation page, and a CLI list has `unset`, the model that runs when Model is empty) or why none are listed (`unlisted`). A Provider's own 401 or 403 answers `unlisted` with `wrong-key`, or `key-needed` when no key was sent.",
     ),
     400: jsonBody(
-      ErrorResponseSchema,
-      "The Provider is not in `providers` of `GET /api/settings/ai`.",
+      z.union([ErrorResponseSchema, CliUnavailableResponseSchema]),
+      "The Provider is not in `providers` of `GET /api/settings/ai`. A Claude Code or Codex that the container could not start is in `unavailable` of that answer, and this answer carries the same reason as `code`.",
     ),
   },
 });
@@ -139,9 +148,15 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(modelsRoute, async (c) => {
     const listed = await listModels(ports, c.req.valid("json"), c.req.raw.signal);
 
-    return listed.kind === "not-offered"
-      ? c.json({ error: "This Instance does not offer that Provider" }, 400)
-      : c.json(listed, 200);
+    if (listed.kind === "not-offered") {
+      return c.json({ error: "This Instance does not offer that Provider" }, 400);
+    }
+
+    if (listed.kind === "cli-unavailable") {
+      return c.json({ error: CLI_UNAVAILABLE_ERROR[listed.reason], code: listed.reason }, 400);
+    }
+
+    return c.json(listed, 200);
   });
   app.openapi(verifyRoute, async (c) => {
     const verified = await verifyProvider(ports, c.req.raw.signal);

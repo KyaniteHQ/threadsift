@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -7,12 +8,7 @@ export const GithubTokenInputSchema = z.object({ token: HeaderSecretSchema });
 
 export type GithubTokenInput = z.infer<typeof GithubTokenInputSchema>;
 
-export const GithubTokenStateSchema = z.enum(["none", "saved", "unreadable"]);
-
-export const GithubSettingsViewSchema = z.object({
-  token: GithubTokenStateSchema,
-  secretReady: z.boolean(),
-});
+export const GithubSettingsViewSchema = z.object({ token: SealedCredentialStateSchema });
 
 export type GithubSettingsView = z.infer<typeof GithubSettingsViewSchema>;
 

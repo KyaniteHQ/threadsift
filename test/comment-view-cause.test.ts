@@ -111,7 +111,7 @@ describe("the Reader names the same cause for an Item read through the X API as 
     await instance.settledItem(item.id);
     assert.equal(causeOf(await view(item.id)), "no-provider");
 
-    instance.database.exec("update threads set x_api_read = 1");
+    instance.database.exec("update threads set x_api_read = 1 where source = 'x'");
     assert.equal(causeOf(await view(item.id)), "no-provider");
 
     const chosen = await chooseGrokBot(instance);

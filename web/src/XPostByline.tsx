@@ -6,6 +6,7 @@ import type { XAttribution } from "../../src/core/contract/x-attribution.ts";
 import { StatusIdSchema, XHandle } from "../../src/core/contract/x-wire.ts";
 import { Icon } from "./Icon.tsx";
 import { Link } from "./ReaderLink.tsx";
+import type { QuoteLines } from "./x-quote-lines.ts";
 
 function XLogo() {
   return (
@@ -21,6 +22,7 @@ function XLogo() {
 interface Attribution {
   readonly itemId: number;
   readonly profiles: XAttribution | null | undefined;
+  readonly quotes: QuoteLines;
 }
 
 export const XAttributionScope = createContext<Attribution | null>(null);

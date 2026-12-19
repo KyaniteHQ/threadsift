@@ -1,0 +1,97 @@
+import { useCallback, useMemo } from "react";
+
+import { useEarlyDetail } from "./item-detail-early.ts";
+import {
+  BotSetupPage,
+  HighlightsPage,
+  ImportPage,
+  IndexPage,
+  LogPage,
+  ProposalsPage,
+  SettingsPage,
+  TodayPage,
+  TopicPage,
+} from "./lazy-pages.tsx";
+import { useLibrary } from "./library.ts";
+import { LibraryContent, LoadingLibrary } from "./Library.tsx";
+import { ModuleBoundary } from "./ModuleBoundary.tsx";
+import { PAGE } from "./pages.ts";
+import type { LibraryState } from "./pages.ts";
+import { LIBRARY_PATH } from "./routing.ts";
+import type { Route } from "./routing.ts";
+import { screenTitle } from "./screens.ts";
+import { ShellContext } from "./shell-context.ts";
+import type { LibraryContentProps } from "./use-library-view.ts";
+import type { Look } from "./use-root.ts";
+
+function Library(props: Omit<LibraryContentProps, "library">) {
+  const library = useLibrary(props.look.settings.sort);
+  useEarlyDetail(props.route.openId);
+  return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
+}
+
+function PageContent({
+  screen,
+  look,
+  arrived,
+  route,
+}: Readonly<{ screen: LibraryState; look: Look; arrived: boolean; route: Route }>) {
+  switch (screen.name) {
+    case "settings":
+      return <SettingsPage />;
+    case "highlights":
+      return <HighlightsPage look={look} />;
+    case "import":
+      return <ImportPage />;
+    case "bot-setup":
+      return <BotSetupPage />;
+    case "index":
+      return <IndexPage />;
+    case "log":
+      return <LogPage />;
+    case "proposals":
+      return <ProposalsPage />;
+    case "today":
+      return <TodayPage />;
+    case "topic":
+      return <TopicPage key={screen.key} topicKey={screen.key} route={route} />;
+    case "library":
+      return <Library look={look} arrived={arrived} route={route} />;
+    default:
+      return screen satisfies never;
+  }
+}
+
+export function LibraryScreen({
+  loggedOut,
+  ...content
+}: Readonly<Parameters<typeof PageContent>[0] & { loggedOut: (notice?: string) => void }>) {
+  const { screen, look, route } = content;
+  const { navigate, path } = route;
+
+  const signedOut = useCallback(
+    (notice?: string) => {
+      navigate(LIBRARY_PATH);
+      loggedOut(notice);
+    },
+    [navigate, loggedOut],
+  );
+
+  const { name } = screen;
+  const { place } = PAGE[name];
+  const shell = useMemo(
+    () => ({ look, screen: name, place, path, signedOut }),
+    [look, name, place, path, signedOut],
+  );
+
+  return (
+    <ShellContext value={shell}>
+      <div className="frame">
+        <ModuleBoundary>
+          {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
+          <PageContent {...content} />
+        </ModuleBoundary>
+      </div>
+    </ShellContext>
+  );
+}

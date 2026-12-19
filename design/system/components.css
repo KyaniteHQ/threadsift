@@ -268,7 +268,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-byline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--s2) * 2 + var(--sep)); margin: calc(var(--s1) * var(--k) * 1.5) 0 0; overflow-x: clip; color: var(--muted); }
 .it-byline > * { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .it-byline > .it-name { word-break: break-all; }
-.it-link-only .it-title { display: block; min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.it-bare .it-title { display: block; min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
 .it-link-only .it-open .vh { inset-inline-start: 0; }
 .proc-ic { color: var(--acc-ink); }
 .skel { grid-area: note; position: relative; height: 0; }

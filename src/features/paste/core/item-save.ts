@@ -63,7 +63,7 @@ export async function savePaged(
   const { db } = ports;
   const { normalizedUrl } = link;
   const stored = JSON.stringify(page);
-  const { insert, rest } = await queuedRows(db, paste, link, stored);
+  const { insert, rest } = queuedRows(db, paste, link, stored);
   const writes = [
     staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), stored),
     ...closeItemJobs(db, ownerOf(normalizedUrl).id),

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { AI_DEADLINE_MS, modelOf, refusedAi } from "../../../core/contract/ai-contract.ts";
+import { AI_DEADLINE_MS, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type {
   AiConnection,
   ModelAi,
@@ -11,13 +11,13 @@ import type {
 import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
-import { failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
+import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
-import type { JobRow } from "../../../core/kernel/schema.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
+import type { OwningJob } from "./bot-task-start.ts";
 
 interface DoneTask<Result> {
   readonly kind: "done";
@@ -35,11 +35,10 @@ const CLAIM_LOST: NotStarted = { kind: "claim-lost" };
 
 const RUN_AGAIN: NotStarted = { kind: "run-again" };
 
-type OwningJob = Readonly<Pick<JobRow, "id" | "attempts" | "attemptGeneration" | "itemId">>;
-
 interface TaskOwner {
   readonly job: OwningJob;
   readonly revision: number;
+  readonly holds?: Readonly<SQLWrapper> | undefined;
 }
 
 interface TaskOrigin {
@@ -48,16 +47,14 @@ interface TaskOrigin {
   readonly model: string | null;
 }
 
-type SavedConfig = Readonly<Extract<ModelAi, { state: "ready" }>["config"]>;
+type SavedConfig = Readonly<Extract<ModelAi, { readiness: "ready" }>["config"]>;
 
 function originOf(config: Readonly<AiConnection>): TaskOrigin {
-  return { executor: config.kind, provider: config.provider, model: modelOf(config) };
+  return { executor: config.kind, provider: config.provider, model: config.model };
 }
 
 function unavailableOriginOf(config: SavedConfig): TaskOrigin {
-  const model = config.kind === "cli" && config.choice !== "custom" ? "" : (config.model ?? "");
-
-  return { executor: config.kind, provider: config.provider, model: modelOf({ model }) };
+  return { executor: config.kind, provider: config.provider, model: config.model ?? null };
 }
 
 function executionConfig({ ai }: AiPorts, config: SavedConfig) {
@@ -72,7 +69,17 @@ function startTask(
   text: string,
   input: Readonly<{ inputRevision: number; attempts: number }>,
   origin: Readonly<TaskOrigin>,
-  { itemId, holds }: Readonly<{ itemId: number | null; holds: Readonly<SQLWrapper> }>,
+  {
+    itemId,
+    jobId,
+    holds,
+    purpose,
+  }: Readonly<{
+    itemId: number | null;
+    jobId: number | null;
+    holds: Readonly<SQLWrapper>;
+    purpose: typeof WORK | typeof VERIFICATION;
+  }>,
 ) {
   return insertTask(
     ports.db,
@@ -84,9 +91,10 @@ function startTask(
       deadline: Date.now() + AI_DEADLINE_MS,
       ...origin,
       itemId,
-      jobId: null,
+      jobId,
       callbackHash: null,
       context: null,
+      ...purpose,
     },
     holds,
   );
@@ -99,7 +107,7 @@ function settingsAsLoaded(revision: number): SQLWrapper {
 function modelTaskHolds(owner: Readonly<TaskOwner> | null): SQLWrapper {
   return owner === null
     ? sql`1`
-    : sql`${holding(owner.job)} and ${settingsAsLoaded(owner.revision)}`;
+    : sql`${holding(owner.job)} and ${settingsAsLoaded(owner.revision)} and ${owner.holds ?? sql`1`}`;
 }
 
 async function notStarted(ports: AiPorts, owner: Readonly<TaskOwner> | null): Promise<NotStarted> {
@@ -149,8 +157,8 @@ export async function runAiTask<Result>(
   owner: Readonly<TaskOwner> | null,
   attempt?: AbortSignal,
 ): Promise<TaskResult<Result> | NotStarted> {
-  if (ai.state !== "ready") {
-    return refusedAsLoaded(ports, { ...refusedAi(ai.state), taskId: null }, owner);
+  if (ai.readiness !== "ready") {
+    return refusedAsLoaded(ports, { ...refusedAi(ai.readiness), taskId: null }, owner);
   }
 
   const config = executionConfig(ports, ai.config);
@@ -164,7 +172,9 @@ export async function runAiTask<Result>(
   const origin = config === null ? unavailableOriginOf(ai.config) : originOf(config);
   const task = await startTask(ports, definition.kind, text, input, origin, {
     itemId: owner?.job.itemId ?? null,
+    jobId: owner?.job.id ?? null,
     holds: modelTaskHolds(owner),
+    purpose: owner === null ? VERIFICATION : WORK,
   });
 
   if (task === null) return notStarted(ports, owner);
@@ -217,7 +227,7 @@ async function execute<Result>(
       return { ...result, taskId };
     }
 
-    return { ...result, taskId, provider: config.provider, model: modelOf(config) };
+    return { ...result, taskId, provider: config.provider, model: config.model };
   } catch (error) {
     logFailure("ai-task-run-failed", { taskId }, error);
 
@@ -237,21 +247,4 @@ export async function failTask(
   );
 
   return failure;
-}
-
-const CALLER_ORIGIN: TaskOrigin = { executor: "caller", provider: null, model: null };
-
-export async function startCallerTask(
-  ports: AiPorts,
-  kind: string,
-  text: string,
-  input: Readonly<{ inputRevision: number; attempts: number }>,
-  owner: OwningJob,
-) {
-  const task = await startTask(ports, kind, text, input, CALLER_ORIGIN, {
-    itemId: owner.itemId,
-    holds: holding(owner),
-  });
-
-  return task?.id ?? null;
 }

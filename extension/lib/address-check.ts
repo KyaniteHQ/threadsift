@@ -1,28 +1,17 @@
 import { CallerScopesResponseSchema } from "../../src/core/contract/access-wire.ts";
-import {
-  UNKNOWN_TOKEN,
-  lacksScope,
-  missingScope,
-} from "../../src/core/contract/agent-token-contract.ts";
+import { missingScope } from "../../src/core/contract/agent-token-contract.ts";
 import type { NeededScopes } from "../../src/core/contract/agent-token-contract.ts";
-import { ErrorResponseSchema, NOT_FOUND } from "../../src/core/contract/error-wire.ts";
 import { instanceRequest } from "./config.ts";
 import type { Config } from "./config.ts";
+import { RefusalSchema, addressCheckOfRefusal } from "./refusal.ts";
+import type { Refusal } from "./refusal.ts";
 import type { AddressCheck } from "./state.ts";
-
-const RefusalSchema = ErrorResponseSchema.pick({ error: true });
 
 const EXTENSION_SCOPES = ["read", "add"] as const satisfies NeededScopes;
 
-const REFUSAL_CHECKS: ReadonlyMap<number, readonly [string, AddressCheck]> = new Map([
-  [401, [UNKNOWN_TOKEN, "token-refused"]],
-  [403, [lacksScope("read"), "scope-refused"]],
-  [404, [NOT_FOUND, "instance-outdated"]],
-]);
-
 type Reply =
   | { readonly kind: "scopes"; readonly scopes: ReadonlyArray<string> }
-  | { readonly kind: "refusal"; readonly error: string }
+  | { readonly kind: "refusal"; readonly refusal: Readonly<Refusal> }
   | { readonly kind: "other" }
   | { readonly kind: "unread"; readonly check: AddressCheck };
 
@@ -41,7 +30,7 @@ function replyOf(text: string): Reply {
 
   const refusal = RefusalSchema.safeParse(json);
 
-  return refusal.success ? { kind: "refusal", error: refusal.data.error } : { kind: "other" };
+  return refusal.success ? { kind: "refusal", refusal: refusal.data } : { kind: "other" };
 }
 
 async function replyFrom(response: Response): Promise<Reply> {
@@ -61,13 +50,7 @@ function checkOfReply(status: number, reply: Readonly<Reply>): AddressCheck {
     return missingScope(reply.scopes, EXTENSION_SCOPES) === undefined ? "works" : "scope-refused";
   }
 
-  const expected = REFUSAL_CHECKS.get(status);
-
-  if (expected === undefined || reply.kind !== "refusal") return "not-instance";
-
-  const [error, check] = expected;
-
-  return reply.error === error ? check : "not-instance";
+  return reply.kind === "refusal" ? addressCheckOfRefusal(status, reply.refusal) : "not-instance";
 }
 
 async function checkOf(response: Response): Promise<AddressCheck> {

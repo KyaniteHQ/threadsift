@@ -18,7 +18,12 @@ type Leased = <Result>(
 ) => Promise<Result | null>;
 
 export const STAMPED_SEEN = {
-  stamped: { evicted: null, current: [WINDOW_MS + 1, WINDOW_MS + 1], cursor: WINDOW_MS + 1 },
+  stamped: {
+    evicted: null,
+    current: [WINDOW_MS + 1, WINDOW_MS + 1],
+    downloadedAt: WINDOW_MS + 1,
+    cursor: null,
+  },
 };
 
 export async function stampedSeen(instance: Instance, leased: Leased, now: number) {
@@ -65,6 +70,11 @@ export async function stampedSeen(instance: Instance, leased: Leased, now: numbe
   const row = await checkRow(db, "schedule");
 
   return {
-    stamped: { evicted: await evicted, current, cursor: relative(Number(row?.cursor)) },
+    stamped: {
+      evicted: await evicted,
+      current,
+      downloadedAt: relative(row?.downloadedAt ?? null),
+      cursor: row?.cursor ?? null,
+    },
   };
 }

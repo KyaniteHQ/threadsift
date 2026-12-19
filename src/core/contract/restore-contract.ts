@@ -6,11 +6,8 @@ import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
 import { START_CHECK } from "./restore-check-contract.ts";
 import type { CheckCursor } from "./restore-check-contract.ts";
-import { OpenWorkSchema } from "./restore-open-work.ts";
 import { DAY_MS, MINUTE_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
-
-export const RESTORE_STATES = ["uploading", "running", "done", "failed", "cancelled"] as const;
 
 export const COPY_RESTORE_PHASES = [
   "check",
@@ -73,15 +70,9 @@ export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
 
 export const QUEUED_DIGESTS = "queued-digests";
 
-export { OPEN_RECORDED, OPEN_UNRECORDED } from "./restore-open-work.ts";
+export const OPEN_RECORDED = "open-recorded";
 
 export const RESTORED_FILES = "files";
-
-export const MISSING_TOPIC_LINKS = "missing-topic-links";
-
-export function missingTopicTally(table: string): string {
-  return `${table.replaceAll("_", "-")}-without-topic`;
-}
 
 export const MISSING_FILES = "missing-files";
 
@@ -121,6 +112,7 @@ export const RESTORE_REFUSALS = [
   "no-manifest",
   "format",
   "other-release",
+  "other-build",
   "unknown-table",
   "unknown-column",
   "missing-column",
@@ -128,6 +120,8 @@ export const RESTORE_REFUSALS = [
 ] as const;
 
 export type RestoreRefusal = (typeof RESTORE_REFUSALS)[number];
+
+export const RestoreRefusalSchema = z.enum(RESTORE_REFUSALS);
 
 const RESTORE_ERROR_CODES = [
   ...RESTORE_REFUSALS,
@@ -151,10 +145,6 @@ export function restoreAnswerSchema<
 >(...codes: Codes) {
   return z.object({ error: z.string(), code: z.enum(codes) });
 }
-
-export const RESTORE_FAILURES = [...RESTORE_REFUSALS, "gave-up"] as const;
-
-export type RestoreFailure = (typeof RESTORE_FAILURES)[number];
 
 export const CountsSchema = z.record(z.string(), WholeCount).readonly();
 
@@ -212,6 +202,8 @@ export function entering(phase: keyof typeof PHASE_STARTS) {
 
 const Id = z.number().int().positive();
 
+export const FinishedAtSchema = z.number().int();
+
 const Library = { libraryEmpty: z.boolean(), database: z.string().min(1) };
 
 export const RUN_COUNTS = {
@@ -219,15 +211,11 @@ export const RUN_COUNTS = {
   dropped: CountsSchema,
   files: WholeCount,
   missingFiles: WholeCount,
-  topicRows: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("counted"), items: WholeCount, logEntries: WholeCount }),
-    z.object({ kind: z.literal("combined"), count: WholeCount }),
-  ]),
   keptHighlights: WholeCount,
   queuedDigests: WholeCount,
 };
 
-export const DONE_COUNTS = { ...RUN_COUNTS, unfinished: OpenWorkSchema };
+export const DONE_COUNTS = { ...RUN_COUNTS, unfinished: WholeCount };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none"), ...Library }),
@@ -257,22 +245,22 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
       .nullable(),
     ...RUN_COUNTS,
   }),
+  z.object({ state: z.literal("paused"), ...Library, id: Id, resumable: z.boolean() }),
   z.object({ state: z.literal("cancelling"), ...Library, id: Id }),
+  z.object({ state: z.literal("cancel-failed"), ...Library, id: Id }),
   z.object({
     state: z.literal("done"),
     ...Library,
     id: Id,
-    finishedAt: z.number().int(),
+    finishedAt: FinishedAtSchema,
     ...DONE_COUNTS,
   }),
   z.object({
     state: z.literal("failed"),
     ...Library,
     id: Id,
-    failure: z.enum(RESTORE_FAILURES),
+    failure: RestoreRefusalSchema,
     holdsLibrary: z.boolean(),
-    resumable: z.boolean(),
-    cancelFailed: z.boolean(),
   }),
   z.object({ state: z.literal("cancelled"), ...Library, id: Id }),
 ]);

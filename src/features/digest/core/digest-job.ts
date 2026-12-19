@@ -1,32 +1,31 @@
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
 import { keptNotUpdated, markAttemptsSpent } from "../../../core/kernel/digest-marker.ts";
 import { owedDigest } from "../../../core/kernel/digest-opening.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { defineJob } from "../../../core/kernel/job-spec.ts";
-import { enqueueDepartedOverviews } from "../../wiki/core/topic-departure.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { defineItemJob } from "../../../core/kernel/job-spec.ts";
+import { enqueueOverviewsOf } from "../../wiki/core/topic-departure.ts";
 import { attemptCaller } from "./digest-caller.ts";
 import { DIGEST_DEADLINE_MS } from "./digest-hop.ts";
-import { DIGEST_INPUT } from "./digest-input.ts";
+import { DIGEST_INPUT, readForPublishing } from "./digest-input.ts";
 import { digestKind } from "./digest-kind.ts";
-import { readForPublishing } from "./digest-publish.ts";
 
-async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedJob>): Promise<JobOutcome> {
-  const { item, anchors } = await readForPublishing(ports.db, job.itemId);
+async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedItemJob>): Promise<JobOutcome> {
+  const { item, supplied, anchors } = await readForPublishing(ports.db, job.itemId);
 
   if (item === undefined) return { writes: keptNotUpdated(ports.db, job.itemId, "text-empty") };
 
-  if (item.pendingDigest === null) return digestKind.attempt(ports, job);
+  if (supplied === null) return digestKind.attempt(ports, job);
 
-  return attemptCaller(ports, job, item, { pendingDigest: item.pendingDigest, anchors });
+  return attemptCaller(ports, job, item, { digest: supplied.digest, anchors });
 }
 
-export const digestHandler = defineJob("digest", {
+export const digestHandler = defineItemJob("digest", {
   deadlineMs: DIGEST_DEADLINE_MS,
   blockedBy: INTAKE_JOB_KINDS,
   input: DIGEST_INPUT,
   attempt: attemptDigest,
   afterClosed: async (ports, job, wrote) => {
-    if (wrote) await enqueueDepartedOverviews(ports, job.itemId);
+    if (wrote) await enqueueOverviewsOf(ports, job.itemId);
   },
   exhausted: (db, job) => [markAttemptsSpent(db, job)],
   closing: (db, job, how) => (how.kind === "closed" ? [owedDigest(db, job)] : []),

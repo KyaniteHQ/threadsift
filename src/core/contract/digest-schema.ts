@@ -6,13 +6,21 @@ import { WholeCount } from "./whole-count.ts";
 
 const KEPT_COMMENTS_MAX = 2000;
 
-const StoredDigestSchema = z.object({
+export const KeyPointsSchema = z
+  .array(z.string().trim().min(1).max(1200))
+  .min(1)
+  .max(12)
+  .readonly();
+
+export const SuppliedCommentIdsSchema = z.array(CommentId).max(KEPT_COMMENTS_MAX).readonly();
+
+export const SuppliedDigestSchema = z.object({
   ...STORED_TEXT,
-  keyPoints: z.array(z.string().trim().min(1).max(1200)).min(1).max(12).readonly(),
-  keptComments: z.array(CommentId).max(KEPT_COMMENTS_MAX).readonly().optional(),
+  keyPoints: KeyPointsSchema,
+  keptComments: SuppliedCommentIdsSchema.optional(),
 });
 
-export const DigestSchema = StoredDigestSchema.extend({
+export const DigestSchema = SuppliedDigestSchema.extend({
   ...READABLE_TEXT,
   keptComments: z.array(SentCommentId).max(KEPT_COMMENTS_MAX).readonly().optional(),
 });
@@ -23,19 +31,23 @@ export const ModelDigestSchema = DigestSchema.extend({
 
 export type Digest = z.infer<typeof DigestSchema>;
 
-export type ModelDigest = z.infer<typeof ModelDigestSchema>;
+export type DigestId = number & { readonly __brand: "DigestId" };
 
-const PublishedDigestSchema = StoredDigestSchema.extend({ commentsRead: WholeCount.optional() });
-
-export function parseStoredDigest(stored: string) {
-  return PublishedDigestSchema.parse(JSON.parse(stored));
+function isDigestId(id: number): id is DigestId {
+  return Number.isSafeInteger(id) && id > 0;
 }
 
-export const ReaderDigestSchema = PublishedDigestSchema.pick({
-  commentsRead: true,
-  summary: true,
-  keyPoints: true,
-  tags: true,
+export const DigestIdSchema: z.ZodType<DigestId, number> = z.number().refine(isDigestId);
+
+export type ModelDigest = z.infer<typeof ModelDigestSchema>;
+
+export type SuppliedDigest = z.infer<typeof SuppliedDigestSchema>;
+
+export const ReaderDigestSchema = z.object({
+  commentsRead: WholeCount.optional(),
+  summary: STORED_TEXT.summary,
+  keyPoints: KeyPointsSchema,
+  tags: STORED_TEXT.tags,
 });
 
 export type ReaderDigest = z.infer<typeof ReaderDigestSchema>;

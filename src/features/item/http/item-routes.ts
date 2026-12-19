@@ -22,7 +22,12 @@ import {
   searchIndexingResponse,
 } from "../../../http/openapi.ts";
 import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
-import { IdParamSchema, ItemQuerySchema, shownLibrary } from "../../../http/route-input.ts";
+import {
+  IdParamSchema,
+  ItemQuerySchema,
+  audienceOf,
+  shownLibrary,
+} from "../../../http/route-input.ts";
 import { retryDigest } from "../../digest/core/digest-retry.ts";
 import { getListedItem } from "../core/item-selection.ts";
 
@@ -58,7 +63,7 @@ const getItemStatusRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       ItemResponseSchema,
-      "The Item without post text or list-only fields. Poll this until `status` leaves `processing`.",
+      "The Item as `GET /api/items` lists it, without post text. Poll this until `status` leaves `processing`.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },
@@ -76,7 +81,7 @@ const retryDigestRoute = createRoute({
     ...accessRefusals(RETRY_DIGEST),
     200: jsonBody(
       ItemResponseSchema,
-      "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a readable Digest that has not failed.",
+      "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a Digest that has not failed.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
     412: libraryChangedResponse("no Digest is queued."),
@@ -94,18 +99,16 @@ export function registerItemRoutes(app: OpenAPIHono, ports: Ports): void {
 
     return retried.kind === "restoring"
       ? restoring(c)
-      : c.json({ item: itemView(retried.item, ports.config.demoMode) }, 200);
+      : c.json({ item: itemView(retried.item, audienceOf(c)) }, 200);
   });
 
   app.openapi(getItemStatusRoute, async (c) => {
     const item = await getListedItem(ports.db, c.req.valid("param").id);
 
-    return item === undefined
-      ? notFound(c)
-      : c.json({ item: itemView(item, ports.config.demoMode) }, 200);
+    return item === undefined ? notFound(c) : c.json({ item: itemView(item, audienceOf(c)) }, 200);
   });
 
   app.openapi(listItemsRoute, async (c) => {
-    return c.json(await readItemPage(ports, c.req.valid("query")), 200);
+    return c.json(await readItemPage(ports, c.req.valid("query"), audienceOf(c)), 200);
   });
 }

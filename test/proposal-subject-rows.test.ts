@@ -6,7 +6,7 @@ import { z } from "zod";
 import { PROPOSAL_KINDS, ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../src/core/contract/proposal-contract.ts";
 import { Instance } from "./instance.ts";
-import { subjectTable } from "./proposal-seed.ts";
+import { seedReason, subjectTable } from "./proposal-seed.ts";
 import { COLUMNS, subjectStorage } from "./proposal-storage-fixtures.ts";
 import type { SubjectStorage } from "./proposal-storage-fixtures.ts";
 
@@ -55,7 +55,28 @@ describe("deleting a Proposal or its subject", () => {
     assert.deepEqual(storage.proposalIds(id), []);
   };
 
+  const acceptedStays = (kind: ProposalKind): void => {
+    const id = storage.proposed(kind, storage.subjectsOf(kind), "accepted");
+
+    storage.database.prepare(`delete from ${subjectTable(kind)} where proposal_id = ?`).run(id);
+
+    assert.deepEqual([storage.proposalIds(id), storage.subjectIds(kind, id)], [[{ id }], []]);
+  };
+
+  const acceptedStaysWithoutParent = (kind: ProposalKind): void => {
+    const subjects = storage.subjectsOf(kind);
+    const id = storage.proposed(kind, subjects, "accepted");
+
+    storage.database.prepare(`delete from ${PARENT[kind]} where id = ?`).run(subjects[0] ?? 0);
+
+    assert.deepEqual([storage.proposalIds(id), storage.subjectIds(kind, id)], [[{ id }], []]);
+  };
+
   for (const kind of PROPOSAL_KINDS) {
+    it(`keeps an accepted ${kind} Proposal when its subject row is removed`, () => {
+      acceptedStays(kind);
+    });
+
     it(`removes a ${kind} Proposal with the row its first subject column names`, () => {
       goesWithParent(kind, 0);
     });
@@ -74,6 +95,12 @@ describe("deleting a Proposal or its subject", () => {
       goesWithParent(kind, 1);
     });
   }
+
+  for (const kind of ["tag-merge", "topic-merge"] as const) {
+    it(`keeps an accepted ${kind} Proposal when the merged-away row is removed`, () => {
+      acceptedStaysWithoutParent(kind);
+    });
+  }
 });
 
 const StateSchema = z.object({ id: z.number(), state: z.string() });
@@ -87,8 +114,9 @@ describe("a Proposal head with no subject row", () => {
 
     PROPOSAL_KINDS.forEach((kind) => {
       instance.database.exec(
-        "insert into proposals (kind, reason, state, created_at) values (?, 'A reason.', 'open', 1)",
+        "insert into proposals (kind, reason, state, created_at) values (?, ?, 'open', 1)",
         kind,
+        seedReason(kind),
       );
     });
   });

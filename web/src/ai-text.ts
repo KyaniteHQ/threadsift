@@ -1,4 +1,9 @@
-import { GROK_BOT_FIRST, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot-contract.ts";
+import type { CliUnavailable } from "../../src/core/contract/ai-settings-contract.ts";
+import {
+  GROK_BOT_FIRST,
+  GROK_BOT_IN_FLIGHT,
+  VERIFY_WAIT_MS,
+} from "../../src/core/contract/grok-bot-contract.ts";
 import { PROVIDERS } from "../../src/core/contract/provider-families.ts";
 import type { Provider, CliProvider } from "../../src/core/contract/provider-families.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
@@ -34,12 +39,14 @@ export const AI_TEXT = {
   grokBot: "Grok Bot",
   grokBotHelp: "Grok Bot runs every AI task for the library. No other fields are needed.",
   grokBotFirst: GROK_BOT_FIRST,
+  grokBotKeyUnreadable:
+    "This instance can’t open the saved Grok Bot key. Save the address with a new key in the Grok Bot section first.",
   grokBotLink: "Go to the Grok Bot section",
   grokBotKey:
     "No API key is needed here. Threadsift uses the address and key saved in the Grok Bot section.",
+  grokBotReplaces: "Saving Grok Bot removes the saved provider and any API key saved for it.",
   verifyingBot: "Waiting for Grok Bot…",
   botTimeout: `The Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
-  botBusy: "The Grok Bot is busy or returned an error. Try Verify later.",
   botWrongKey:
     "The Grok Bot rejected the saved key or address. Check them with Test in the Grok Bot section, then press Verify again.",
   botUnreachable:
@@ -66,6 +73,15 @@ export const AI_TEXT = {
   codexSignInCommand: "codex login --device-auth",
   claudeCodeNotStarted:
     "Couldn’t start Claude Code. Check that it’s installed in this instance’s container and can run, then press Verify again.",
+  unavailableProviders: "Not available on this instance",
+  claudeCodeMissing:
+    "Claude Code isn’t available: the claude program isn’t on this instance’s PATH. Install it in the container, then restart the container.",
+  codexMissing:
+    "Codex isn’t available: the codex program isn’t on this instance’s PATH. Install it in the container, then restart the container.",
+  codexHomeRefused:
+    "Codex isn’t available: AGENTS.md, AGENTS.override.md or skills in its home folder holds content. Remove it, then restart the container.",
+  codexCatalogRefused:
+    "Codex isn’t available: codex debug models --bundled returned no usable model catalog. Run it in the container to see why, then restart the container.",
   codexNotStarted:
     "Couldn’t start Codex. Check that it’s installed in this instance’s container and can run, then press Verify again.",
   codexRejected:
@@ -182,6 +198,9 @@ export const AI_TEXT = {
   refused: "Enter an HTTP or HTTPS address with no username, password, query or fragment.",
   refusedPublic: "Enter a public HTTPS address with no username, password, query or fragment.",
   "not-configured": "Save a provider first.",
+  "bot-error":
+    "The Grok Bot took the task and reported an error instead of an answer. Check the bot in Grok, then press Verify again.",
+  "bot-busy": `The Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Try Verify later.`,
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",
 } as const;
@@ -228,6 +247,26 @@ export function signedOutSentence(provider: CliProvider): string {
   const { before, command, after } = signedOutParts(provider);
 
   return `${before}${command}${after}`;
+}
+
+const CODEX_UNAVAILABLE = {
+  "binary-missing": AI_TEXT.codexMissing,
+  "home-refused": AI_TEXT.codexHomeRefused,
+  "catalog-refused": AI_TEXT.codexCatalogRefused,
+} as const;
+
+export function unavailableSentence(entry: Readonly<CliUnavailable>): string {
+  switch (entry.provider) {
+    case "claude-code":
+      return AI_TEXT.claudeCodeMissing;
+    case "codex":
+      return CODEX_UNAVAILABLE[entry.reason];
+    default: {
+      const exhaustive: never = entry;
+
+      return exhaustive;
+    }
+  }
 }
 
 export function redirectText(provider: Provider): string {

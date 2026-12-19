@@ -5,7 +5,7 @@ import { libraryChanged, showsLibrary } from "../../../core/kernel/library-ident
 import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { overviewGapProposals, proposals } from "../../../core/kernel/schema.ts";
 import { startOverview } from "./overview-start.ts";
-import { removedOpen } from "./proposal-lifecycle.ts";
+import { proposalAccepted } from "./proposal-lifecycle.ts";
 import { hasUncovered, overviewGap } from "./topic-coverage.ts";
 
 type OverviewGapAcceptance =
@@ -41,7 +41,7 @@ export async function acceptOverviewGap(
 
   const started = await startOverview(ports, row.topicId, {
     when: sql`${showsLibrary(shown)} and ${stillOpen(id, row.topicId)}`,
-    after: [removedOpen(db, "overview-gap", eq(proposals.id, id), sql`changes() > 0`)],
+    after: proposalAccepted(db, "overview-gap", id, sql`changes() > 0`),
   });
 
   if (started.kind === "started") return "done";

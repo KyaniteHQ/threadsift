@@ -1,4 +1,7 @@
+import type { z } from "zod";
+
 import type { Rewrite } from "./restore-rewrites.ts";
+import type { RowRule } from "./restore-rules.ts";
 
 type BackupScope =
   | "per-item"
@@ -15,5 +18,9 @@ export interface BackupTable {
   readonly singleton?: Singleton;
   readonly mustBeEmpty?: true;
   readonly rewrites?: Readonly<Record<string, Rewrite>>;
+  readonly cells?: Readonly<Record<string, z.ZodType>>;
+  readonly rule?: RowRule;
+  readonly perItemMax?: number;
+  readonly orderedPerItem?: true;
   readonly rebuiltInto?: ReadonlyArray<string>;
 }

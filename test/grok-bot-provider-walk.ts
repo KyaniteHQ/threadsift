@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
 import { sentTask } from "./bot-kinds-fixtures.ts";
 import { pastDeadline } from "./bot-task-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
@@ -10,8 +10,8 @@ import { jobRow } from "./job-fixtures.ts";
 
 export async function claimedAgain(
   instance: Instance,
-  job: Readonly<ClaimedJob>,
-): Promise<Readonly<ClaimedJob>> {
+  job: Readonly<ClaimedRow>,
+): Promise<Readonly<ClaimedRow>> {
   instance.database.exec(
     "update jobs set state = 'done', claim_expires = null where id <> ? and state <> 'done'",
     job.id,
@@ -26,15 +26,12 @@ export async function claimedAgain(
 
   assert.equal(claimed?.id, job.id);
 
-  assert.ok(
-    claimed !== null && claimed.kind !== "export" && claimed.kind !== "restore",
-    `Job ${String(job.id)} claimed as ${claimed?.kind}`,
-  );
+  assert.ok(claimed !== null, `Job ${String(job.id)} was not claimed`);
 
   return claimed;
 }
 
-export async function unansweredClaim(instance: Instance, job: Readonly<ClaimedJob>) {
+export async function unansweredClaim(instance: Instance, job: Readonly<ClaimedRow>) {
   const sent = await sentTask(instance, job);
 
   pastDeadline(instance, sent.id);
@@ -42,7 +39,7 @@ export async function unansweredClaim(instance: Instance, job: Readonly<ClaimedJ
   return sent;
 }
 
-export async function retryAfterTimeout(instance: Instance, job: Readonly<ClaimedJob>) {
+export async function retryAfterTimeout(instance: Instance, job: Readonly<ClaimedRow>) {
   const now = Date.now();
 
   await atClock(

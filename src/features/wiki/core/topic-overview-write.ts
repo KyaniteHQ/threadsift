@@ -11,12 +11,8 @@ import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
 import type { OverviewResult } from "./topic-overview-task.ts";
 import { storedPage } from "./topic-page-store.ts";
 
-export function idleOutcome(
-  db: Database,
-  topicId: number,
-  { unreadable }: Readonly<{ unreadable: number }>,
-): SettledOutcome {
-  const noGaps = sql`${uncoveredCount(topicId)} = ${unreadable} and not exists (${removedItemIds(topicId)})`;
+export function idleOutcome(db: Database, topicId: number): SettledOutcome {
+  const noGaps = sql`${uncoveredCount(topicId)} = 0 and not exists (${removedItemIds(topicId)})`;
 
   return guardedOutcome(db, noGaps);
 }

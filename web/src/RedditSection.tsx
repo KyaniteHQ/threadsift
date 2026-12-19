@@ -7,7 +7,7 @@ import type { SectionSpec } from "./LoadedSection.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
 import { saveRedditSettings } from "./reddit-api.ts";
 import { REDDIT_TEXT } from "./reddit-text.ts";
-import { ArchiveFillContext, REDDIT_ACCOUNT_SECTION } from "./RedditAccountSection.tsx";
+import { ArchiveFillPickContext, REDDIT_ACCOUNT_SECTION } from "./RedditAccountSection.tsx";
 import { SectionList } from "./SectionList.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
 import { linksOf } from "./settings-part.ts";
@@ -89,19 +89,17 @@ const REDDIT_ENTRIES: ReadonlyArray<SectionEntry<RedditState>> = [
 export const REDDIT_SECTIONS = linksOf(REDDIT_ENTRIES);
 
 export function RedditSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
-  const { reddit } = loaded;
-  const [saved, setArchiveFill] = useState<boolean>();
-  const archiveFill = saved ?? (reddit?.kind === "ready" ? reddit.view.archiveFill : null);
+  const [pick, setPick] = useState<boolean>();
 
   const picked = useCallback((view: RedditSettings) => {
-    setArchiveFill(view.archiveFill);
+    setPick(view.archiveFill);
   }, []);
 
   const state = useMemo(() => ({ loaded, picked }), [loaded, picked]);
 
   return (
-    <ArchiveFillContext value={archiveFill}>
+    <ArchiveFillPickContext value={pick}>
       <SectionList entries={REDDIT_ENTRIES} state={state} />
-    </ArchiveFillContext>
+    </ArchiveFillPickContext>
   );
 }

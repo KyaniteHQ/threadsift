@@ -13,16 +13,12 @@ const SLICE_REQUESTS = 40;
 export type Progress =
   | { readonly kind: "asking"; readonly pending: ReadonlyArray<StoredPost> }
   | { readonly kind: "refused" }
-  | {
+  | (JoinedPost & {
       readonly kind: "ready";
-      readonly thread: XThreadValue;
       readonly dropped: number;
-      readonly followUps: number;
-      readonly followUpIds: ReadonlyArray<string>;
-      readonly quotes: JoinedPost["quotes"];
       readonly unverifiedTails: number;
       readonly photoless: number;
-    };
+    });
 
 function postsOf(
   { post, replies }: Readonly<XThreadValue>,
@@ -101,15 +97,12 @@ export function progressOf(thread: Readonly<XThreadValue>, judgedSoFar: Judged):
       .map(({ id }) => id),
   );
 
-  const { thread: joined, followUps, followUpIds, quotes } = joinedPost(thread, kept, judgedSoFar);
-  const shown = new Set([thread.post.id, ...kept, ...quotes.map(({ id }) => id)]);
+  const joined = joinedPost(thread, kept, judgedSoFar);
+  const shown = new Set([thread.post.id, ...kept, ...joined.quotes.map(({ id }) => id)]);
 
   return {
     kind: "ready",
-    thread: joined,
-    followUps,
-    followUpIds,
-    quotes,
+    ...joined,
     dropped: thread.replies.length - kept.size,
     unverifiedTails: posts.filter(
       ({ id }) => judgementOn(judgedSoFar, id) === "tail-unverified" && shown.has(id),

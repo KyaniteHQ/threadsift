@@ -1,11 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { BOOKMARK_IMPORT } from "../../../core/contract/import-contract.ts";
-import type {
-  BookmarkWindow,
-  ImportCursor,
-  ImportWrite,
-} from "../../../core/contract/import-contract.ts";
+import type { ImportCursor, ImportWrite } from "../../../core/contract/import-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
@@ -58,21 +53,4 @@ export async function saveImport(
   const stored = await readImport(db, name);
 
   return stored === undefined ? null : { name, cursor: stored.cursor };
-}
-
-export async function saveBookmarkMarker(
-  db: Database,
-  cursor: BookmarkWindow,
-  previousUpdatedAt: number | null,
-): Promise<"saved" | "stale" | "restoring"> {
-  const stored = await readImport(db, BOOKMARK_IMPORT);
-  if ((stored?.updatedAt ?? null) !== previousUpdatedAt) return "stale";
-  const guard =
-    stored === undefined
-      ? { previous: null }
-      : { previous: stored.cursor, previousUpdatedAt: stored.updatedAt };
-  const write = cursorWrite(db, { name: BOOKMARK_IMPORT, cursor, ...guard });
-  const result = await whileOpen(() => heldBatch(db, [write.returning()] as const));
-  if (isClosed(result)) return "restoring";
-  return result !== null && result[0].length > 0 ? "saved" : "stale";
 }

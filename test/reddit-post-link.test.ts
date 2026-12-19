@@ -4,7 +4,8 @@ import { after, before, describe, it } from "node:test";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { TARGET, redditAddressOf, readerOf, threadOf } from "./reader-thread-fixtures.ts";
-import { DIGEST } from "./x-thread-client.ts";
+import { DIGEST, xClient } from "./x-thread-client.ts";
+import { X_LINK, authored } from "./x-thread-fixtures.ts";
 
 describe("the Reader links the address a Reddit link post points at", () => {
   let instance: Instance;
@@ -78,6 +79,40 @@ describe("the Reader links the address a Reddit link post points at", () => {
   };
 
   for (const [id, name, post, expected] of LINKS) linkCase(id, name, post, expected);
+
+  it("keeps the linked address, the post link and the archive time to Reddit threads, and the X read mark to X threads", async () => {
+    const reddit = await paste("cols1", { content: threadOf("cols1") });
+    const { saved, itemIdOf } = xClient(instance);
+
+    await saved({ url: X_LINK, content: JSON.stringify(authored()) });
+
+    const x = itemIdOf(X_LINK.slice(X_LINK.lastIndexOf("/") + 1));
+    const set = (id: number, assignment: string) => () => {
+      instance.database.exec(`update threads set ${assignment} where item_id = ${String(id)}`);
+    };
+
+    assert.throws(set(reddit, "x_api_read = 1"), /CHECK constraint failed: threads_x_columns/u);
+
+    for (const column of ["linked_url", "post_link", "archived_at"]) {
+      assert.throws(
+        set(x, `${column} = 1`),
+        /CHECK constraint failed: threads_reddit_columns/u,
+        column,
+      );
+    }
+
+    set(reddit, "linked_url = 'https://example.test/', archived_at = 1")();
+    set(x, "x_api_read = 1")();
+  });
+
+  it("does not call a link post with no text and no comments a Link-only Item", async () => {
+    const id = await paste("empty1", { content: threadOf("empty1", { num_comments: 0 }, []) });
+    const detail = await instance.detail(id);
+
+    assert.equal(detail.postText, null);
+    assert.equal(detail.comments.received, 0);
+    assert.equal(detail.linkOnly, false);
+  });
 
   it("keeps the link of a link post when a second Paste stores its Digest", async () => {
     const id = await paste("fill1", { content: threadOf("fill1") });

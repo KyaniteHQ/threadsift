@@ -29,14 +29,14 @@ export function stored(instance: Instance, tables: ReadonlyArray<string> = ALL_T
 const ItemRowSchema = z.object({
   reason: z.string().nullable(),
   fetch_result: z.string().nullable(),
-  pending_digest: z.string().nullable(),
+  supplied: z.number(),
   generation: z.number(),
 });
 
 export function itemRow(instance: Instance, id: number) {
   const [row] = instance.database.rows(
     ItemRowSchema,
-    "select reason, fetch_result, pending_digest, generation from items where id = ?",
+    "select reason, fetch_result, (select count(*) from supplied_digests where item_id = items.id) as supplied, generation from items where id = ?",
     id,
   );
 
@@ -46,6 +46,7 @@ export function itemRow(instance: Instance, id: number) {
 }
 
 const ThreadRepliesSchema = z.object({
+  leftOut: z.number().optional(),
   post: z.object({ replies: z.number().nullable() }),
   replies: z.array(z.object({ id: z.string() })),
 });

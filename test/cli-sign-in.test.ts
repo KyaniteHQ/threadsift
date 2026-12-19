@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { z } from "zod";
+
 import { signInFrom } from "../src/targets/node/cli-sign-in.ts";
 import type { ExitedEnd } from "../src/targets/node/cli-sign-in.ts";
-import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
+import { loginStatusOf, readOutcome } from "../src/targets/node/codex-protocol.ts";
 
 const NO_ALIASES =
   'WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/tmp.XINvPv1oxj"))\n';
@@ -43,6 +45,28 @@ describe("the sign-in state read from a finished probe of a CLI", () => {
         signInFrom(finished(null, "", '{"loggedIn":true}'), () => "signed-in"),
       ],
       ["unknown", "unknown"],
+    );
+  });
+});
+
+const failedTurn = (message: string) =>
+  readOutcome(z.unknown(), JSON.stringify({ type: "turn.failed", error: { message } }), 1);
+
+describe("the refusal read from a Codex turn that failed", () => {
+  it("names the cause a message states and carries a status only when the message holds one", () => {
+    assert.deepEqual(
+      [
+        failedTurn("unexpected status 429 Too Many Requests"),
+        failedTurn("Your access token could not be refreshed. Please sign in again."),
+        failedTurn("The 'gpt-0' model is not supported when using Codex with a ChatGPT account."),
+        failedTurn("You've hit your usage limit."),
+      ],
+      [
+        { kind: "refused", reason: "provider-busy", status: 429 },
+        { kind: "refused", reason: "wrong-key", status: null },
+        { kind: "refused", reason: "model-not-found", status: null },
+        { kind: "refused", reason: "provider-busy", status: null },
+      ],
     );
   });
 });

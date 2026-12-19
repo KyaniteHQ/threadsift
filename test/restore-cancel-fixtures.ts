@@ -10,6 +10,7 @@ import {
   restoreProgress,
   settledRestore,
   unblockItemFiles,
+  uploadedRestore,
 } from "./restore-fixtures.ts";
 import type { MovedPhase } from "./restore-fixtures.ts";
 import { withInstance } from "./topic-accept-fixtures.ts";
@@ -17,6 +18,15 @@ import { withInstance } from "./topic-accept-fixtures.ts";
 const HELD_LINK = "https://x.com/someone/status/3500000009";
 
 export const ControlAnswerSchema = restoreAnswerSchema("superseded", "not-resumable");
+
+export async function stagedInCheck(instance: Instance, zip: Uint8Array): Promise<number> {
+  const id = await uploadedRestore(instance, zip);
+
+  instance.database.exec("update restores set state = 'running', phase = 'check' where id = ?", id);
+  instance.database.exec("insert into restore_changes values ('notes', '[1]', 1)");
+
+  return id;
+}
 
 async function refusedInPhase(
   t: TestContext,

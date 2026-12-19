@@ -29,12 +29,12 @@ const articleWordCount = customType<{ data: number; driverData: number }>({
     `integer constraint items_article_words_check check (article_words is null or (kind = '${ARTICLE_KIND}' and typeof(article_words) = 'integer' and article_words > 0))`,
 });
 
-const digestFailureColumn = customType<{
+const digestMarkerColumn = customType<{
   data: (typeof DIGEST_FAILURES)[number];
   driverData: string;
 }>({
   dataType: () =>
-    `text constraint items_digest_failure_check check (digest_failure is null or digest_failure in (${DIGEST_FAILURES.map((failure) => `'${failure}'`).join(", ")}))`,
+    `text constraint items_digest_marker_check check (digest_marker is null or digest_marker in (${DIGEST_FAILURES.map((failure) => `'${failure}'`).join(", ")}))`,
 });
 
 const readingProgressColumn = customType<{ data: number; driverData: number }>({
@@ -64,12 +64,9 @@ export const items = sqliteTable(
     postTextKey: text("post_text_key"),
     postedAt: integer("posted_at"),
     fetchedAt: integer("fetched_at"),
-    pendingDigest: text("pending_digest"),
     topicId: integer("topic_id").references(() => topics.id),
     generation: integer("generation").notNull().default(0),
-    legacyDigestFailed: integer("digest_failed", { mode: "boolean" }).notNull().default(false),
-    digestFailure: digestFailureColumn("digest_failure"),
-    legacyReadState: text("read_state").notNull().default("unread"),
+    digestMarker: digestMarkerColumn("digest_marker"),
     readingProgress: readingProgressColumn("reading_progress"),
     readToEnd: integer("read_to_end", { mode: "boolean" }).notNull().default(false),
     resurfacedOn: resurfacedOnColumn("resurfaced_on"),
@@ -109,6 +106,13 @@ export const githubRepos = sqliteTable("github_repos", {
 });
 
 export type ItemRow = typeof items.$inferSelect;
+
+export const itemRevisions = sqliteTable("item_revisions", {
+  itemId: integer("item_id")
+    .primaryKey()
+    .references(() => items.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull().default(0),
+});
 
 export const itemTags = sqliteTable(
   "item_tags",

@@ -2,7 +2,6 @@ import { groupedNumber } from "../../src/core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../src/core/contract/job-contract.ts";
 import type {
   RestoreErrorCode,
-  RestoreFailure,
   RestoreRefusal,
   RestoreStatus,
   RunningPhase,
@@ -90,15 +89,6 @@ const RECORDED_ONE =
 const RECORDED_MANY =
   "{count} items had unfinished work when the zip was made. The restore didn’t run that work again. Look for Try again on those items.";
 
-const UNRECORDED_ONE =
-  "The zip counts 1 item with unfinished work but doesn’t say which item or which work. If you know which link needs another read, paste it again.";
-
-const UNRECORDED_MANY =
-  "The zip counts {count} items with unfinished work but doesn’t say which items or which work. If you know which links need another read, paste them again.";
-
-const UNRECORDED_NONE =
-  "The zip doesn’t say whether any item had unfinished work. If you know which link needs another read, paste it again.";
-
 const REFUSAL_TEXT = {
   "incomplete-upload":
     "Not every part of the zip arrived. Nothing was restored. Choose the same zip to upload it again.",
@@ -112,6 +102,8 @@ const REFUSAL_TEXT = {
   format:
     "The zip isn’t in the export format, or a record file in it is damaged. Nothing was restored.",
   "other-release": "The zip was made by another release of Threadsift. Nothing was restored.",
+  "other-build":
+    "The zip was made by a release of Threadsift that stores other fields. Nothing was restored.",
   "unknown-table":
     "The zip holds a kind of data this instance doesn’t recognize. Nothing was restored.",
   "unknown-column": "The zip holds a field this instance doesn’t recognize. Nothing was restored.",
@@ -141,10 +133,15 @@ const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(M
 const OTHER_RELEASE_HELD =
   "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
 
+const OTHER_BUILD_HELD =
+  "The restore stopped because the zip was made by a release of Threadsift that stores other fields than this instance does. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
+
 function heldRefusalLabel(failure: RestoreRefusal): string {
   switch (failure) {
     case "other-release":
       return OTHER_RELEASE_HELD;
+    case "other-build":
+      return OTHER_BUILD_HELD;
     case "incomplete-upload":
     case "not-a-zip":
     case "too-many-entries":
@@ -169,29 +166,33 @@ export function refusalLabel(code: RestoreErrorCode): string {
   return REFUSAL_TEXT[code];
 }
 
-export function failureLabel(
-  failure: RestoreFailure,
-  {
-    resumable,
-    cancelFailed,
-    libraryEmpty,
-    holdsLibrary,
-  }: Readonly<{
-    resumable: boolean;
-    cancelFailed: boolean;
-    libraryEmpty: boolean;
-    holdsLibrary: boolean;
-  }>,
-): string {
-  if (failure !== "gave-up") {
-    return holdsLibrary ? heldRefusalLabel(failure) : REFUSAL_TEXT[failure];
-  }
-
-  if (cancelFailed) return CANCEL_STOPPED;
-
+function pausedLabel({
+  resumable,
+  libraryEmpty,
+}: Readonly<{ resumable: boolean; libraryEmpty: boolean }>): string {
   if (libraryEmpty) return resumable ? GAVE_UP_EMPTY : GAVE_UP_EMPTY_NO_ZIP;
 
   return resumable ? GAVE_UP : GAVE_UP_NO_ZIP;
+}
+
+export function failureLabel(view: Readonly<RestoreStatus>): string | null {
+  switch (view.state) {
+    case "paused":
+      return pausedLabel(view);
+    case "cancel-failed":
+      return CANCEL_STOPPED;
+    case "failed":
+      return view.holdsLibrary ? heldRefusalLabel(view.failure) : REFUSAL_TEXT[view.failure];
+    case "none":
+    case "uploading":
+    case "running":
+    case "cancelling":
+    case "done":
+    case "cancelled":
+      return null;
+    default:
+      return view satisfies never;
+  }
 }
 
 export function uploadingLabel(sent: number, parts: number): string {
@@ -234,13 +235,8 @@ export function queuedDigestsLabel(count: number): string {
   return plural(count, QUEUED_ONE, QUEUED_MANY);
 }
 
-export function openItemsLabel({
-  kind,
-  items,
-}: Readonly<Extract<RestoreStatus, { state: "done" }>["unfinished"]>): string | null {
-  if (kind === "recorded") return items === 0 ? null : plural(items, RECORDED_ONE, RECORDED_MANY);
-
-  return items === 0 ? UNRECORDED_NONE : plural(items, UNRECORDED_ONE, UNRECORDED_MANY);
+export function openItemsLabel(items: number): string | null {
+  return items === 0 ? null : plural(items, RECORDED_ONE, RECORDED_MANY);
 }
 
 export function droppedLabel(dropped: number): string {
@@ -249,42 +245,4 @@ export function droppedLabel(dropped: number): string {
 
 export function missingFilesLabel(missing: number): string {
   return plural(missing, MISSING_FILES_ONE, MISSING_FILES_MANY);
-}
-
-const TOPIC_NOTICE = {
-  itemOne: "The zip omitted topics. {items} item came back without its topic. Read it in Library.",
-  itemMany:
-    "The zip omitted topics. {items} items came back without their topics. Read them in Library.",
-  logOne: "The zip omitted topics. {logs} log entry came back without its topic. Read it in Log.",
-  logMany:
-    "The zip omitted topics. {logs} log entries came back without their topics. Read them in Log.",
-  bothOneOne:
-    "The zip omitted topics. {items} item and {logs} log entry came back without their topics. Read the item in Library and the log entry in Log.",
-  bothOneMany:
-    "The zip omitted topics. {items} item and {logs} log entries came back without their topics. Read the item in Library and the log entries in Log.",
-  bothManyOne:
-    "The zip omitted topics. {items} items and {logs} log entry came back without their topics. Read the items in Library and the log entry in Log.",
-  bothManyMany:
-    "The zip omitted topics. {items} items and {logs} log entries came back without their topics. Read the items in Library and the log entries in Log.",
-  totalOne: "The zip held {count} reference to a topic it omitted.",
-  totalMany: "The zip held {count} references to topics it omitted.",
-};
-
-export function missingTopicLabel(
-  topicRows: Readonly<Extract<RestoreStatus, { state: "done" }>["topicRows"]>,
-): string | null {
-  if (topicRows.kind === "combined") {
-    return plural(topicRows.count, TOPIC_NOTICE.totalOne, TOPIC_NOTICE.totalMany);
-  }
-  const { items, logEntries } = topicRows;
-  if (items === 0 && logEntries === 0) return null;
-  const itemForm = items === 1 ? "One" : "Many";
-  const logForm = logEntries === 1 ? "One" : "Many";
-  const template =
-    items === 0
-      ? TOPIC_NOTICE[`log${logForm}`]
-      : logEntries === 0
-        ? TOPIC_NOTICE[`item${itemForm}`]
-        : TOPIC_NOTICE[`both${itemForm}${logForm}`];
-  return filled(template, { items: groupedNumber(items), logs: groupedNumber(logEntries) });
 }

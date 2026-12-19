@@ -6,14 +6,13 @@ export const pinRows = (instance: Instance) =>
   instance.database.rows(
     z.object({
       id: z.number(),
-      from_key: z.string(),
-      from_name: z.string(),
-      from_item_id: z.number(),
-      into_item_id: z.number(),
-      from_digest: z.number(),
-      into_digest: z.number(),
+      reason: z.string(),
+      low_item_id: z.number(),
+      high_item_id: z.number(),
+      low_digest: z.number(),
+      high_digest: z.number(),
     }),
-    "select id, from_key, from_name, from_item_id, into_item_id, from_digest, into_digest from pins where kind = 'items-disagree' order by id",
+    "select id, reason, low_item_id, high_item_id, low_digest, high_digest from disagreement_pins order by id",
   );
 
 const TopicDisagreementsSchema = z.object({
@@ -39,8 +38,7 @@ export const acceptStatus = async (instance: Instance, id: number) => {
 };
 
 export const digestTokenStatements = (itemId: number, token: number): ReadonlyArray<string> => [
-  `insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state) values (${String(token)}, 'digest', '{}', 0, 'caller', 1, 0, 'done')`,
-  `update digests set task_id = ${String(token)} where item_id = ${String(itemId)}`,
+  `update digests set id = ${String(token)} where item_id = ${String(itemId)}`,
 ];
 
 export function replaceDigestToken(instance: Instance, itemId: number, token: number): void {

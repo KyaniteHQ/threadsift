@@ -1,22 +1,21 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { handedOn, parkedOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openingJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { items, jobs } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { dailyBudgetGuard } from "../../access/core/agent-token-budget.ts";
 import { itemRead, itemWhere } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
-import { pendingDigestOfRetry, reopenedFetch } from "./settle.ts";
+import { heldInput, reopenedFetch } from "./settle.ts";
 import type { Settled } from "./settle.ts";
 
 export type Existing = "refresh" | "keep";
@@ -111,7 +110,7 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
 
-export async function queuedRows(
+export function queuedRows(
   db: Database,
   { originalUrl, address, digest, addedByToken }: Readonly<Paste>,
   link: Readonly<Link>,
@@ -119,27 +118,20 @@ export async function queuedRows(
 ) {
   const { normalizedUrl } = link;
   const now = Date.now();
-  const pendingDigest =
-    digest === undefined ? await pendingDigestOfRetry(db, normalizedUrl) : JSON.stringify(digest);
-  const parked = page === undefined ? parkedOf(normalizedUrl, jobs.page) : undefined;
 
   return {
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
     rest: [
-      reopenedFetch(db, eq(items.normalizedUrl, normalizedUrl), pendingDigest),
-      openingJob(db, {
+      reopenedFetch(db, eq(items.normalizedUrl, normalizedUrl)),
+      openingItemJob(db, {
         kind: "fetch",
-        address:
-          parked === undefined
-            ? address
-            : sql`coalesce(${parkedOf(normalizedUrl, jobs.address)}, ${address})`,
-        normalizedUrl,
+        address,
         now,
-        page: page ?? parked,
+        where: eq(items.normalizedUrl, normalizedUrl),
       }),
       itemRead(db, eq(items.normalizedUrl, normalizedUrl)),
       ...STALE.itemChanged(db, eq(items.normalizedUrl, normalizedUrl)),
-      ...(parked === undefined ? [] : [handedOn(db, normalizedUrl)]),
+      ...heldInput(db, { normalizedUrl, address }, { page, digest }),
     ] as const,
   };
 }
@@ -189,7 +181,7 @@ export async function writeQueued(
   around?: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
-  const { insert, rest } = await queuedRows(db, paste, link);
+  const { insert, rest } = queuedRows(db, paste, link);
 
   if (around === undefined) {
     return writtenFrom(ports, link, await heldBatch(db, [...insert, ...rest] as const));
@@ -209,7 +201,7 @@ export async function writeQueued(
 
   if (written === null) return writtenFrom(ports, link, null);
 
-  const [, , , , ...results] = written;
+  const [, , , , , ...results] = written;
 
   return writtenFrom(ports, link, results);
 }

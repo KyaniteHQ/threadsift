@@ -1,10 +1,30 @@
+import { joinedBytes } from "../../../core/contract/encoding.ts";
+import { EXPORT_ENTRY_BYTES } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { recordPath } from "./export-format.ts";
-import { recordEntries } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
+
+export function recordEntries(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<Uint8Array> {
+  const entries: Array<Uint8Array> = [];
+  let current: Array<Uint8Array> = [];
+  let bytes = 0;
+
+  for (const line of lines) {
+    if (bytes > 0 && bytes + line.length > EXPORT_ENTRY_BYTES) {
+      entries.push(joinedBytes(current));
+      current = [];
+      bytes = 0;
+    }
+
+    current.push(line);
+    bytes += line.length;
+  }
+
+  return bytes === 0 ? entries : [...entries, joinedBytes(current)];
+}
 
 export interface Taken {
   readonly table: string;

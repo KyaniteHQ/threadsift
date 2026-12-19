@@ -18,7 +18,7 @@ export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.nu
 
 export const COVER_CHARACTERS = 640;
 
-export const HIGHLIGHT_LINE_DESCRIPTION = `The list-only highlightLine holds the first line of the newest Highlight, up to ${String(COVER_CHARACTERS)} Unicode code points, or null when the Item has no Highlight. Newest means the latest creation time, then the highest id. A passage that can no longer be found still counts. Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight.`;
+export const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first line of the newest Highlight, up to ${String(COVER_CHARACTERS)} Unicode code points, or null when the Item has no Highlight. Newest means the latest creation time, then the highest id. A passage that can no longer be found still counts. Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight.`;
 
 export const NameListSchema = z.array(z.string()).readonly();
 
@@ -43,13 +43,32 @@ export const ItemBaseSchema = z.object({
       "When the post, comment or article was published, in milliseconds since 1970, or null when the source gave no date. A date before 1970 is negative.",
     ),
   title: z.string().nullable(),
+  shownTitle: z
+    .string()
+    .nullable()
+    .describe(
+      "The title the library shows for the Item: `digestTitle`, or `title` when the Item has no Digest title. Null when it has neither.",
+    ),
   digestTitle: z.string().nullable(),
   digestTopic: z.string().nullable(),
+  digestTopicKey: z
+    .string()
+    .nullable()
+    .describe(
+      "The key the Instance stores the Item's Topic under, which is the address of its Topic page, or null when the Item has no Topic.",
+    ),
   digestOutcome: z.enum(DIGEST_OUTCOMES),
   digestFailure: DigestFailureSchema.nullable(),
   author: z.string().nullable(),
   community: z.string().nullable(),
   fetchedAt: z.number().int().nullable(),
+  revision: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. Reading progress does not raise it.",
+    ),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
   readingProgress: ReadingProgressSchema.nullable(),
@@ -58,25 +77,24 @@ export const ItemBaseSchema = z.object({
   wait: WaitSchema.nullable(),
   image: ItemImageSchema.nullable(),
   fillable: z.boolean(),
+  linkOnly: z
+    .boolean()
+    .describe(
+      "True when the Item holds no fetched content: no post text, no saved thread and no repository. Its link and its title, author or community can still be stored.",
+    ),
 });
-
-export const ItemSchema = withShownStatus(ItemBaseSchema);
-
-export type Item = z.infer<typeof ItemSchema>;
 
 export const ArticleWordsSchema = z.number().int().positive();
 
-export const ListItemSchema = withShownStatus(
+export const ItemSchema = withShownStatus(
   ItemBaseSchema.extend({
     highlightLine: z.string().nullable().describe(HIGHLIGHT_LINE_DESCRIPTION),
     summary: z
       .string()
       .nullable()
-      .describe(
-        "List only. The stored Digest's Summary, or null when the Digest is missing or unreadable.",
-      ),
+      .describe("The stored Digest's Summary, or null when the Item has no Digest."),
     tags: TagNamesSchema.describe(
-      "List only. Catalog Tag names in Reader order, or an empty array when the Digest is missing or unreadable.",
+      "Catalog Tag names in Reader order, or an empty array when the Item has no Digest.",
     ),
     articleWords: ArticleWordsSchema.nullable().describe(
       "Word count of the saved Article text, or null when unavailable.",
@@ -88,4 +106,4 @@ export const ListItemSchema = withShownStatus(
   }),
 );
 
-export type ListItem = z.infer<typeof ListItemSchema>;
+export type Item = z.infer<typeof ItemSchema>;

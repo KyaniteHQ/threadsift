@@ -1,15 +1,14 @@
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { ITEM_TAG_ORDER } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
-import { githubRepos, itemTags, items, media, tags, threads } from "../../../core/kernel/schema.ts";
+import { githubRepos, itemTags, items, media, tags } from "../../../core/kernel/schema.ts";
 import { sizedImageRows } from "../../media/core/media-reads.ts";
-import { threadReads } from "../../thread/core/thread-read.ts";
+import { X_READER_COLUMNS, threadReads } from "../../thread/core/thread-read.ts";
 import { digestRows, openRelatedPick, relatedRows } from "./digest-reads.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
-import { ITEM_TAG_ORDER } from "./item-view-columns.ts";
 import { noteRows } from "./notes.ts";
 import { REPOSITORY_COLUMNS } from "./repositories.ts";
 
@@ -26,12 +25,9 @@ function itemRead(db: Database, id: number, rule: DigestRule) {
     db,
     {
       ...DETAIL_COLUMNS,
-      xAttribution:
-        sql`(select ${threads.xAttribution} from ${threads} where ${threads.itemId} = ${items.id} order by ${threads.generation} desc limit 1)`
-          .mapWith(threads.xAttribution)
-          .as("x_attribution"),
+      ...X_READER_COLUMNS,
       topicId: items.topicId,
-      revision: sql<number>`${items.generation}`.as("post_revision"),
+      postRevision: items.generation,
     },
     rule,
   ).where(eq(items.id, id));
@@ -63,21 +59,10 @@ export function detailReads(db: Database, id: number) {
   ] as const);
 }
 
-function planStatements(db: Database, id: number) {
-  return [
+export function planReads(db: Database, id: number) {
+  return db.batch([
     itemRead(db, id, "stored"),
     ...readerReads(db, id, "stored"),
     storedFileRows(db, id),
-  ] as const;
-}
-
-export function planReads(db: Database, id: number) {
-  return db.batch(planStatements(db, id));
-}
-
-export function stampedPlanReads(db: Database, id: number, stamp: SQL<string | null>) {
-  return db.batch([
-    ...planStatements(db, id),
-    db.select({ stamp }).from(items).where(eq(items.id, id)),
   ] as const);
 }

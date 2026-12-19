@@ -4,7 +4,7 @@ import { markDigest, unusableInput } from "../../../core/kernel/digest-marker.ts
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { readCatalog } from "../../wiki/core/catalog.ts";
 import { hoppedPage } from "./digest-hop.ts";
 import { generationCurrent } from "./digest-input.ts";
@@ -47,7 +47,7 @@ export function emptyInput(
 
 export async function preparedDigest(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
 ): Promise<DigestPrepared> {
   const filed = await readDigestText(ports, job, item);

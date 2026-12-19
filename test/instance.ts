@@ -26,6 +26,7 @@ type Ports = Parameters<typeof createApp>[0];
 
 interface StartOptions {
   readonly fresh?: boolean;
+  readonly snapshot?: Uint8Array;
   readonly demo?: boolean;
   readonly publicOrigin?: string | undefined;
   readonly fetchers?: string | undefined;
@@ -33,6 +34,7 @@ interface StartOptions {
   readonly resetCode?: string | undefined;
   readonly resetCodeInLog?: boolean;
   readonly xApiOrigin?: string;
+  readonly variables?: Readonly<Record<string, string>>;
   readonly wrapDatabase?: (db: Database) => Database;
 }
 
@@ -106,6 +108,7 @@ export class Instance {
 
   static async start({
     fresh = false,
+    snapshot,
     demo,
     publicOrigin,
     fetchers,
@@ -113,11 +116,12 @@ export class Instance {
     resetCode,
     resetCodeInLog,
     xApiOrigin = UNSENT_X_API_ORIGIN,
+    variables = {},
     wrapDatabase = (db) => db,
   }: StartOptions = {}): Promise<Instance> {
-    const template = fresh ? undefined : await templateDatabase();
+    const owned = fresh || snapshot !== undefined ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
-    const database = cleanup.use(instanceDatabase(template?.snapshot));
+    const database = cleanup.use(instanceDatabase(snapshot ?? owned?.snapshot));
 
     const environment = nodeEnvironment({
       DATA_DIR: database.dataDir,
@@ -130,13 +134,15 @@ export class Instance {
       THREADSIFT_FETCHERS: fetchers,
       THREADSIFT_X_API_ORIGIN: xApiOrigin,
       THREADSIFT_BOT_RELEASE_ORIGIN: UNSENT_BOT_RELEASE_ORIGIN,
+      ...variables,
     });
 
     const node = await startNode(wrapDatabase(database.db), environment);
     cleanup.defer(() => node.stop());
     const app = createApp(node.ports, node.logRecovery);
     const resources = cleanup.move();
-    return new Instance(app, node.ports, database.file, !fresh, () => resources.disposeAsync());
+    const signedUp = owned !== undefined;
+    return new Instance(app, node.ports, database.file, signedUp, () => resources.disposeAsync());
   }
 
   fetch(input: Request | string, init?: RequestInit): Promise<Response> {

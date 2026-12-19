@@ -1,19 +1,21 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
-import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
-import type { Acceptance, MergeKind } from "../../../core/contract/proposal-contract.ts";
+import type {
+  Acceptance,
+  MergeKind,
+  ProposalState,
+} from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { showsLibrary } from "../../../core/kernel/library-identity.ts";
 import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { pins, proposals } from "../../../core/kernel/schema.ts";
+import { mergeRuns, proposalExists, proposals } from "../../../core/kernel/schema.ts";
 import { applyUnit } from "./merge-apply.ts";
 import { recordingFailure } from "./merge-failure.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";
 import type { MergeKindSpec, MergeRow } from "./merge-unit.ts";
-import { proposalClaimed, revisionOf } from "./proposal-lifecycle.ts";
+import { proposalClaimed } from "./proposal-lifecycle.ts";
 
 const UNITS_PER_RUN = 50;
 
@@ -21,19 +23,18 @@ type MergeAcceptance = Exclude<Acceptance, "not-current" | "no-provider">;
 
 type RunAnswer = Extract<
   MergeAcceptance,
-  "done" | "accepting" | "unknown" | "merge-failed" | "not-open"
+  "done" | "applying" | "unknown" | "merge-failed" | "not-open"
 >;
 
-async function readRow(db: Database, id: number, kind: MergeKind): Promise<MergeRow | undefined> {
+async function readRun(db: Database, id: number, kind: MergeKind): Promise<MergeRow | undefined> {
   const spec: MergeKindSpec = MERGE[kind];
   const from = mergeSide(spec, "from");
   const into = mergeSide(spec, "into");
 
   const [row] = await db
     .select({
-      state: proposals.state,
-      cursor: proposals.cursor,
-      revision: sql<number>`${revisionOf()}`.as("revision"),
+      cursor: mergeRuns.cursor,
+      revision: mergeRuns.revision,
       fromId: from.id,
       fromKey: from.key,
       fromName: from.name,
@@ -41,15 +42,14 @@ async function readRow(db: Database, id: number, kind: MergeKind): Promise<Merge
       intoKey: into.key,
       intoName: into.name,
     })
-    .from(proposals)
-    .innerJoin(spec.subject, eq(spec.subject.proposalId, proposals.id))
-    .where(eq(proposals.id, id));
+    .from(mergeRuns)
+    .innerJoin(spec.subject, eq(spec.subject.proposalId, mergeRuns.proposalId))
+    .where(eq(mergeRuns.proposalId, id));
 
   return row === undefined
     ? undefined
     : {
         kind,
-        state: row.state,
         cursor: row.cursor,
         revision: row.revision,
         from: { id: row.fromId, key: row.fromKey, name: row.fromName },
@@ -57,54 +57,59 @@ async function readRow(db: Database, id: number, kind: MergeKind): Promise<Merge
       };
 }
 
-async function pinned(db: Database, { kind, from, into }: Readonly<MergeRow>): Promise<boolean> {
-  const spec: MergeKindSpec = MERGE[kind];
+const AFTER_RUN = {
+  accepted: "done",
+  open: "merge-failed",
+  rejected: "not-open",
+} as const satisfies Readonly<Record<ProposalState, RunAnswer>>;
 
-  const [pin] = await db
-    .select({ id: pins.id })
-    .from(pins)
-    .where(
-      and(
-        eq(pins.kind, kind),
-        eq(pins.fromKey, catalogKey(from.name)),
-        eq(spec.pin.column, into.id),
-      ),
-    );
+const UNCLAIMED = {
+  accepted: "not-open",
+  open: "merge-busy",
+  rejected: "not-open",
+} as const satisfies Readonly<Record<ProposalState, MergeAcceptance>>;
 
-  return pin !== undefined;
+async function answerOf<Answer extends MergeAcceptance>(
+  db: Database,
+  id: number,
+  answers: Readonly<Record<ProposalState, Answer>>,
+): Promise<Answer | "unknown"> {
+  const [head] = await db
+    .select({ state: proposals.state })
+    .from(proposals)
+    .where(and(eq(proposals.id, id), proposalExists()));
+
+  return head === undefined ? "unknown" : answers[head.state];
 }
 
 async function runUnit(
   ports: JobPorts,
   id: number,
-  row: Readonly<MergeRow>,
+  run: Readonly<MergeRow>,
   units: number,
 ): Promise<RunAnswer> {
-  const outcome = await recordingFailure(ports.db, { id, revision: row.revision }, () =>
-    whileOpen(() => applyUnit(ports, id, row)),
+  const outcome = await recordingFailure(ports.db, { id, revision: run.revision }, () =>
+    whileOpen(() => applyUnit(ports, id, run)),
   );
 
-  if (isClosed(outcome)) return "accepting";
+  if (isClosed(outcome)) return "applying";
 
-  return runUnits(ports, id, row, await readRow(ports.db, id, row.kind), units + 1);
+  return runUnits(ports, id, run.kind, units + 1);
 }
 
 async function runUnits(
   ports: JobPorts,
   id: number,
-  last: Readonly<MergeRow>,
-  row: Readonly<MergeRow> | undefined,
+  kind: MergeKind,
   units: number,
 ): Promise<RunAnswer> {
-  if (row === undefined) return (await pinned(ports.db, last)) ? "done" : "unknown";
+  const run = await readRun(ports.db, id, kind);
 
-  if (row.state === "open") return "merge-failed";
+  if (run === undefined) return answerOf(ports.db, id, AFTER_RUN);
 
-  if (row.state !== "accepting") return "not-open";
+  if (units === UNITS_PER_RUN) return "applying";
 
-  if (units === UNITS_PER_RUN) return "accepting";
-
-  return runUnit(ports, id, row, units);
+  return runUnit(ports, id, run, units);
 }
 
 export async function acceptMerge(
@@ -114,40 +119,25 @@ export async function acceptMerge(
   shown: ShownLibrary,
 ): Promise<MergeAcceptance> {
   const { db } = ports;
-  const before = await readRow(db, id, kind);
   const claimed = await whileOpen(() =>
-    heldBatch(db, [proposalClaimed(db, id, kind)] as const, showsLibrary(shown)),
+    heldBatch(db, proposalClaimed(db, id, kind), showsLibrary(shown)),
   );
 
   if (isClosed(claimed)) return "restoring";
 
   const [claim] = claimed?.[0] ?? [];
-  const row = await readRow(db, id, kind);
-  const last = row ?? before;
 
-  if (last === undefined) return "unknown";
-
-  if (claim !== undefined) return runUnits(ports, id, last, row, 0);
-
-  if (row === undefined) return "unknown";
-
-  return row.state === "open" ? "merge-busy" : "not-open";
+  return claim === undefined ? answerOf(db, id, UNCLAIMED) : runUnits(ports, id, kind, 0);
 }
 
 export async function continueMerges(ports: JobPorts): Promise<void> {
-  const rows = await ports.db
-    .select({ id: proposals.id, kind: proposals.kind })
-    .from(proposals)
-    .where(eq(proposals.state, "accepting"))
-    .orderBy(asc(proposals.id));
+  const runs = await ports.db
+    .select({ id: mergeRuns.proposalId, kind: mergeRuns.kind })
+    .from(mergeRuns)
+    .orderBy(asc(mergeRuns.proposalId));
 
-  await rows.reduce(async (earlier, { id, kind }) => {
+  await runs.reduce(async (earlier, { id, kind }) => {
     await earlier;
-
-    const merge = MERGE_KINDS.find((each) => each === kind);
-
-    const row = merge === undefined ? undefined : await readRow(ports.db, id, merge);
-
-    if (row !== undefined) await runUnits(ports, id, row, row, 0);
+    await runUnits(ports, id, kind, 0);
   }, Promise.resolve());
 }
