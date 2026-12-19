@@ -3,7 +3,7 @@ import { whereOf } from "../../src/core/contract/link-place.ts";
 import { isRetryable, readOutcomeOf } from "../../src/core/contract/read-outcome.ts";
 import type { ReadCause } from "../../src/core/contract/read-outcome.ts";
 import { isXStoppedReadNote } from "../../src/core/contract/x-read-note.ts";
-import type { SaveTarget } from "./api.ts";
+import type { ItemChange, SaveTarget } from "./api.ts";
 import {
   CARD_TITLES,
   digestFailureText,
@@ -20,12 +20,7 @@ import { X_COPY_RESULT } from "./x-text.ts";
 export type Shown = Readonly<{ seq: number; url: string }> &
   (
     | { readonly kind: "notice"; readonly key: NoticeKey; readonly retry: SaveTarget | null }
-    | {
-        readonly kind: "item";
-        readonly itemId: number;
-        readonly known: boolean;
-        readonly refreshed: boolean;
-      }
+    | { readonly kind: "item"; readonly itemId: number; readonly change: ItemChange }
   );
 
 export interface Face {
@@ -41,7 +36,9 @@ export interface Face {
   readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "none";
 }
 
-function noteOfCause(cause: ReadCause): NoticeKey | null {
+type ReadNote = NoticeKey | Extract<ReadCause, "timeout" | "network">;
+
+function noteOfCause(cause: ReadCause): ReadNote | null {
   switch (cause) {
     case "gave-up":
     case "rate-limited":
@@ -49,7 +46,6 @@ function noteOfCause(cause: ReadCause): NoticeKey | null {
       return null;
     case "timeout":
     case "network":
-      return "title-kept";
     case "refused":
     case "unsupported":
     case "redirect-limit":
@@ -83,7 +79,7 @@ export function rejectsToken(item: Readonly<Item>): boolean {
   return item.status === "ready" && item.fetch === "github-token";
 }
 
-function noteOf(item: Readonly<Item>): NoticeKey | null {
+function noteOf(item: Readonly<Item>): ReadNote | null {
   if (item.status === "processing") {
     return null;
   }
@@ -105,20 +101,40 @@ function noteOf(item: Readonly<Item>): NoticeKey | null {
   return item.title === null ? noteOfCause(read.cause) : "title-kept";
 }
 
-type SavedOutcome = "added" | "digested" | "refreshed" | "unchanged";
+type SavedOutcome =
+  | "added"
+  | "digested"
+  | "refreshed"
+  | "unchanged"
+  | "redigested"
+  | "digest-failed";
 
-type SavedAs = Readonly<{ known: boolean; refreshed: boolean }>;
-
-function savedOutcomeOf(item: Readonly<Item>, saved: Readonly<SavedAs>): SavedOutcome {
-  if (!saved.known) {
-    return item.digestTitle !== null && item.digestOutcome === "none" ? "digested" : "added";
-  }
-
-  return saved.refreshed && item.fetch === "ok" ? "refreshed" : "unchanged";
+function holdsNewDigest(item: Readonly<Item>): boolean {
+  return item.digestTitle !== null && item.digestOutcome === "none";
 }
 
-function savedLook(note: string | null, outcome: SavedOutcome) {
-  if (note !== null) {
+function savedOutcomeOf(item: Readonly<Item>, change: ItemChange): SavedOutcome {
+  switch (change) {
+    case "added":
+      return holdsNewDigest(item) ? "digested" : "added";
+    case "refreshed":
+      return item.fetch === "ok" ? "refreshed" : "unchanged";
+    case "known":
+      return "unchanged";
+    case "digest-retried":
+      if (item.digestOutcome === "failed") return "digest-failed";
+
+      return holdsNewDigest(item) ? "redigested" : "unchanged";
+    default: {
+      const exhaustive: never = change;
+
+      return exhaustive;
+    }
+  }
+}
+
+function savedLook(warns: boolean, outcome: SavedOutcome) {
+  if (warns) {
     return { icon: "warn", tone: "tone-warn" } as const;
   }
 
@@ -127,13 +143,17 @@ function savedLook(note: string | null, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
-function reasonOf(item: Readonly<Item>, key: NoticeKey | null) {
+function reasonOf(item: Readonly<Item>, key: ReadNote | null) {
   if (item.status === "failed") return failureTitleOf(item);
 
   if (key === null) return null;
 
-  return isXStoppedReadNote(item.xNote) && item.fetch === "unreadable"
-    ? X_API_KEPT_NOTICES[item.xNote]
+  if (key === "timeout" || key === "network") return failureTitleOf({ reason: key, xNote: null });
+
+  const read = readOutcomeOf(item);
+
+  return read.kind === "partial" && read.kept && isXStoppedReadNote(read.note)
+    ? X_API_KEPT_NOTICES[read.note]
     : NOTICES[key];
 }
 
@@ -178,19 +198,18 @@ function retriesFromCard(item: Readonly<Item>): boolean {
   );
 }
 
-function savedFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
-  const note = itemNotice(item);
-  const outcome = savedOutcomeOf(item, saved);
-
-  const title = outcome === "digested" ? item.digestTitle : item.title;
+function savedFace(item: Readonly<Item>, change: ItemChange): Face {
+  const outcome = savedOutcomeOf(item, change);
+  const failed = outcome === "digest-failed";
+  const note = failed ? fetchNote(item) : itemNotice(item);
 
   return {
-    ...savedLook(note, outcome),
-    title: CARD_TITLES[outcome],
-    name: title ?? whereOf(item),
+    ...savedLook(failed || note !== null, outcome),
+    title: failed ? digestFailureText(item.digestTitle !== null) : CARD_TITLES[outcome],
+    name: item.shownTitle ?? whereOf(item),
     note,
     wait: null,
-    itemTitle: title,
+    itemTitle: item.shownTitle,
     alert: false,
     closes: true,
     actions: retriesFromCard(item) ? "open-retry" : "open",
@@ -204,7 +223,7 @@ function readingFace(item: Readonly<Item>): Face {
     icon: "spin",
     tone: "tone-acc",
     title: processingTitle(item),
-    name: item.title ?? whereOf(item),
+    name: item.shownTitle ?? whereOf(item),
     note: wait === null ? null : waitText(wait, Date.now()),
     wait,
     itemTitle: null,
@@ -220,7 +239,7 @@ function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
     icon: "warn",
     tone: "tone-warn",
     title: reason ?? failureTitleOf(item),
-    name: item.title ?? whereOf(item),
+    name: item.shownTitle ?? whereOf(item),
     note: notes(saved, digestNotice(item)),
     wait: null,
     itemTitle: null,
@@ -230,14 +249,14 @@ function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
   };
 }
 
-function itemFace(item: Readonly<Item>, saved: Readonly<SavedAs>): Face {
+function itemFace(item: Readonly<Item>, change: ItemChange): Face {
   switch (item.status) {
     case "processing":
       return readingFace(item);
     case "failed":
       return failedFace(item);
     case "ready":
-      return savedFace(item, saved);
+      return savedFace(item, change);
     default: {
       const exhaustive: never = item;
 
@@ -264,7 +283,7 @@ export function faceOf(shown: Readonly<Shown>, items: ReadonlyArray<Item>): Face
 
   const item = items.find((each) => each.id === shown.itemId);
 
-  return item === undefined ? null : itemFace(item, shown);
+  return item === undefined ? null : itemFace(item, shown.change);
 }
 
 export function announcementsOf(face: Readonly<Face> | null) {

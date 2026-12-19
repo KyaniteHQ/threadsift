@@ -1,9 +1,10 @@
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import { z } from "zod";
 
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
-import { ARTICLE_KIND } from "../../../core/contract/item-contract.ts";
+import { ARTICLE_KIND, KINDS } from "../../../core/contract/item-contract.ts";
 import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
 
@@ -80,4 +81,11 @@ export function coverExcerpt(source: string | null, kind: Kind): string | null {
     if (article || length >= COVER_CHARACTERS * 2) break;
   }
   return Array.from(lines.join("\n")).slice(0, COVER_CHARACTERS).join("") || null;
+}
+
+const KindAndSourceSchema = z.tuple([z.enum(KINDS), z.string().nullable()]);
+
+export function coverExcerptOfPair(kindAndSource: string): string | null {
+  const [kind, source] = KindAndSourceSchema.parse(JSON.parse(kindAndSource));
+  return coverExcerpt(source, kind);
 }

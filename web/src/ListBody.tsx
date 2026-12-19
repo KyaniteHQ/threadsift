@@ -3,8 +3,8 @@ import type { ReactNode, RefObject } from "react";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
-import { useViewer } from "./database-context.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
+import { useVisitor } from "./database-context.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
 import { ItemRow } from "./ItemRow.tsx";
@@ -110,7 +110,7 @@ interface RowProps {
   readonly openId: number | null;
   readonly attention: Attention;
   readonly attended: () => void;
-  readonly tryAgain: (item: ListItem) => void;
+  readonly tryAgain: (item: Item) => void;
   readonly open: (id: number) => void;
   readonly readerCard: number | null;
 }
@@ -122,7 +122,7 @@ function ListedRow({
   loadedAt,
   shared,
 }: Readonly<{
-  item: ListItem;
+  item: Item;
   sort: ItemSort;
   eager: boolean;
   loadedAt: number;
@@ -161,7 +161,7 @@ function ItemList({
   rows,
   shared,
 }: Readonly<{
-  items: ReadonlyArray<ListItem>;
+  items: ReadonlyArray<Item>;
   sort: ItemSort;
   loadedAt: number;
   loadingMore: boolean;
@@ -267,7 +267,7 @@ export const ListBody = memo(function ListBody({
   more,
   ...shared
 }: Readonly<ListBodyProps>) {
-  const visitor = useViewer() === "visitor";
+  const visitor = useVisitor();
   if (list.status === "failed") return null;
 
   if (list.status === "loading") return <LoadingItems />;

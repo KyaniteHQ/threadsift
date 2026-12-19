@@ -14,7 +14,7 @@ export const ADD_LABEL = "Add";
 export const SAVING_LABEL = "Saving…";
 export const SAVING_STATUS = "Saving the link and reading the page title…";
 
-export type NoteKey = Exclude<FetchFailure, "timeout" | "network">;
+type NoteKey = Exclude<FetchFailure, "timeout" | "network">;
 
 export type NoticeKey =
   | NoteKey
@@ -88,6 +88,7 @@ export const CARD_TITLES = {
   added: "Added",
   refreshed: "Refreshed",
   unchanged: "Already saved",
+  redigested: "Digest made",
 } as const;
 
 const FAILURE_TITLES: Readonly<Record<FailureReason, string>> = {

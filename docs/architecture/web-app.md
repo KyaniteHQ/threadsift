@@ -138,6 +138,7 @@ An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the me
 - A reload reads from the first page through the loaded edge, one request per page, so its cost grows with how far the owner scrolled. [Decisions and evidence](decisions-and-evidence.md#reloading-the-library-list) gives one measured reload and the two cheaper reloads it was chosen over.
 - A next page that answers after the Reader saved a new Reading progress for one of its rows keeps the saved value, as a reload does. A value that went from 20 to 80 and back to 20 during the read looks unchanged, so the row takes the answer's value.
 - The counts run only in a read with no cursor, because each one scans the whole `items` table.
+- A status answer carries the whole row, so the list replaces the row without a read. Only the Instance knows whether a changed row still matches a filter or a search, and where a new posted date sorts it, so `staleAfter` asks for a reload in those cases alone. When the Item's Topic or Tags changed on an unfiltered list, the list reads the first page again and takes only its counts, because no route answers the counts alone.
 
 ## Reader
 

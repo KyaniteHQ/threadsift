@@ -63,7 +63,7 @@ const getItemStatusRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       ItemResponseSchema,
-      "The Item without post text or list-only fields. Poll this until `status` leaves `processing`.",
+      "The Item as `GET /api/items` lists it, without post text. Poll this until `status` leaves `processing`.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },
@@ -81,7 +81,7 @@ const retryDigestRoute = createRoute({
     ...accessRefusals(RETRY_DIGEST),
     200: jsonBody(
       ItemResponseSchema,
-      "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a readable Digest that has not failed.",
+      "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a Digest that has not failed.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
     412: libraryChangedResponse("no Digest is queued."),

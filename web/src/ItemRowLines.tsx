@@ -1,5 +1,5 @@
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { keptBarStyle, rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { isDate } from "./saved-label.ts";
@@ -17,7 +17,7 @@ function Name({ text }: Readonly<{ text: string }>) {
   );
 }
 
-function RowDate({ item, sort, now }: Readonly<{ item: ListItem; sort: ItemSort; now: number }>) {
+function RowDate({ item, sort, now }: Readonly<{ item: Item; sort: ItemSort; now: number }>) {
   const { postedAt } = item;
 
   return sort === "posted-newest" && isDate(postedAt) ? (
@@ -32,7 +32,7 @@ export function Byline({
   sort,
   now,
   id,
-}: Readonly<{ item: ListItem; sort: ItemSort; now: number; id: string }>) {
+}: Readonly<{ item: Item; sort: ItemSort; now: number; id: string }>) {
   const handle = rowStrip(item).author;
 
   return (
@@ -46,11 +46,11 @@ export function Byline({
   );
 }
 
-export function KeptBar({ item }: Readonly<{ item: ListItem }>) {
+export function KeptBar({ item }: Readonly<{ item: Item }>) {
   return <span className="it-share" style={keptBarStyle(item)} aria-hidden="true" />;
 }
 
-function ReadingBar({ item }: Readonly<{ item: ListItem }>) {
+function ReadingBar({ item }: Readonly<{ item: Item }>) {
   const percent = item.readingProgress;
 
   return percent === null ? null : (
@@ -62,13 +62,13 @@ function ReadingBar({ item }: Readonly<{ item: ListItem }>) {
   );
 }
 
-export function ReadingValue({ item }: Readonly<{ item: ListItem }>) {
+export function ReadingValue({ item }: Readonly<{ item: Item }>) {
   const percent = item.readingProgress;
 
   return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;
 }
 
-export function RowBars({ item }: Readonly<{ item: ListItem }>) {
+export function RowBars({ item }: Readonly<{ item: Item }>) {
   return (
     <>
       <KeptBar item={item} />
@@ -77,15 +77,15 @@ export function RowBars({ item }: Readonly<{ item: ListItem }>) {
   );
 }
 
-export function showsSkeleton(item: Readonly<ListItem>): boolean {
+export function showsSkeleton(item: Readonly<Item>): boolean {
   return item.status === "processing" && item.title === null && item.wait === null;
 }
 
-export function showsPendingLine(item: Readonly<ListItem>): boolean {
+export function showsPendingLine(item: Readonly<Item>): boolean {
   return showsSkeleton(item) && item.source !== "x";
 }
 
-export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>) {
+export function KeptStrip({ item, id }: Readonly<{ item: Item; id: string }>) {
   return (
     <p id={id} className="it-src">
       {keyed(rowStrip(item).parts).map(({ key, text }) => (
@@ -96,10 +96,7 @@ export function KeptStrip({ item, id }: Readonly<{ item: ListItem; id: string }>
   );
 }
 
-export function RowDigest({
-  item,
-  showSummary,
-}: Readonly<{ item: ListItem; showSummary: boolean }>) {
+export function RowDigest({ item, showSummary }: Readonly<{ item: Item; showSummary: boolean }>) {
   return (
     <>
       <Tags tags={item.tags} />

@@ -6,7 +6,7 @@ import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
-import { useViewer, useLoadedDatabase } from "./database-context.ts";
+import { useVisitor, useLoadedDatabase } from "./database-context.ts";
 import { isSearching, queryOf, useFilters } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
@@ -14,7 +14,7 @@ import { useReads } from "./list-reads.ts";
 import type { Reads } from "./list-reads.ts";
 import {
   processingIds,
-  needsReload,
+  staleAfter,
   survivorOf,
   withKnown,
   withRead,
@@ -62,14 +62,16 @@ function usePolling(
 
   const onRead = useCallback(
     (read: Readonly<Item>) => {
-      if (needsReload(latest.current, read)) reads.reload();
+      const stale = staleAfter(latest.current, read);
+
+      if (stale !== null) reads.refresh(stale);
 
       setList((current) => withRead(current, read));
     },
     [latest, reads, setList],
   );
 
-  const visitor = useViewer() === "visitor";
+  const visitor = useVisitor();
   useItemPolling(visitor ? "" : processingIds(list), onRead, onGone, reads.ticket);
 }
 
@@ -83,9 +85,11 @@ function useSave(reads: Reads, setList: SetList) {
           ? await saveLink(target.url)
           : await regenerateDigest(target.id, database);
 
-      if (result.kind !== "saved") return result;
+      if (result.kind !== "item") return result;
 
-      setList((current) => withKnown(current, result.item, result.known ? "known" : "new"));
+      setList((current) =>
+        withKnown(current, result.item, result.change === "added" ? "new" : "known"),
+      );
       reads.reload();
 
       return result;
@@ -95,7 +99,7 @@ function useSave(reads: Reads, setList: SetList) {
 }
 
 function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): ProgressSender {
-  const visitor = useViewer() === "visitor";
+  const visitor = useVisitor();
   const sender = useMemo(
     () =>
       createProgressSender(putReadingProgress, {
