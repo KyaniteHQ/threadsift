@@ -37,7 +37,7 @@ const NEWEST_FIRST = [
 
 const LIBRARY: ReadonlyArray<SeedItem> = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICLE_ITEMS];
 
-export const ITEMS: ReadonlyArray<SeedItem> = NEWEST_FIRST.toReversed().flatMap((key) =>
+const ITEMS: ReadonlyArray<SeedItem> = NEWEST_FIRST.toReversed().flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),
 );
 

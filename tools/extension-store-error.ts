@@ -5,7 +5,7 @@ import type { StoreAnswer } from "./extension-store-access.ts";
 
 const FIELD_CHARACTERS = 500;
 
-export interface StoreErrorField {
+interface StoreErrorField {
   readonly name: string;
   readonly value: string;
 }

@@ -9,7 +9,7 @@ export const PROBES = ["S1", "S2", "S3", "S4", "S5", "S6", "S7"] as const;
 export type ProbeName = (typeof PROBES)[number];
 
 export const FIELD_NAMES = ["tweet", "post"] as const;
-export type FieldNames = (typeof FIELD_NAMES)[number];
+type FieldNames = (typeof FIELD_NAMES)[number];
 
 export type ProbeInput =
   | { readonly probe: "S1"; readonly postId: string }

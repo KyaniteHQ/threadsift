@@ -3,7 +3,7 @@ import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "../src/core/kernel/database.ts";
 
-export const CALLS_PER_READ = 5000;
+const CALLS_PER_READ = 5000;
 
 export interface ProgressGuard {
   readonly database: (db: Database) => Database;

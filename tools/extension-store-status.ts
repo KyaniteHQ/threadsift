@@ -30,7 +30,7 @@ export interface Expected {
   readonly tag: { readonly name: string; readonly days: number } | undefined;
 }
 
-export interface StoreState {
+interface StoreState {
   readonly store: Store;
   readonly shown: ReadonlyArray<string>;
   readonly submission: string;

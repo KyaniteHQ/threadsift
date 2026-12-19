@@ -12,7 +12,7 @@ import type { Listening } from "./loopback-server.ts";
 import { sentIntake } from "./x-intake-fixtures.ts";
 import type { IntakeTask } from "./x-intake-fixtures.ts";
 
-export const MINUTE = 60;
+const MINUTE = 60;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 

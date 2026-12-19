@@ -15,7 +15,7 @@ import {
 import type { PlannedRequest, ProbeInput } from "./x-api-probe-plan.ts";
 import { runFolderOf } from "./x-api-probe-runs-dir.ts";
 
-export type Mode =
+type Mode =
   | { readonly kind: "dry" }
   | { readonly kind: "live"; readonly token: string; readonly runFolder: string };
 

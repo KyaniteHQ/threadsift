@@ -1,6 +1,6 @@
 import type { PictureName } from "./pictures.ts";
 
-export type Digest = {
+type Digest = {
   readonly title: string;
   readonly topic: string;
   readonly tags: ReadonlyArray<string>;
@@ -51,7 +51,7 @@ export interface XPost {
   readonly text: string;
 }
 
-export interface XReply extends XPost {
+interface XReply extends XPost {
   readonly parentId: string;
   readonly likes: number;
 }

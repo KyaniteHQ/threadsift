@@ -30,7 +30,7 @@ const AnswerSchema = z.object({
   errors: z.array(ProblemSchema).optional(),
 });
 
-export type Counted = {
+type Counted = {
   readonly counts: Counts;
   readonly postIds: ReadonlyArray<string>;
   readonly problems: ReadonlyArray<string>;

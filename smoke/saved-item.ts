@@ -19,7 +19,7 @@ const ownedBy = new WeakMap<APIRequestContext, Set<number>>();
 
 const ownedUrls = new WeakMap<APIRequestContext, ReadonlySet<string>>();
 
-export function ownItem(request: APIRequestContext, id: number): number {
+function ownItem(request: APIRequestContext, id: number): number {
   ownedBy.set(request, (ownedBy.get(request) ?? new Set()).add(id));
 
   return id;

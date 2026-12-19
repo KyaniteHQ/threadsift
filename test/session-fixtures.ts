@@ -41,7 +41,7 @@ export async function sentFromLibrary(
   return { status: answer.status, code: CodeSchema.parse(JSON.parse(answer.body || "{}")).code };
 }
 
-export async function sentWithoutLibrary(
+async function sentWithoutLibrary(
   instance: Instance,
   [method, path, body]: readonly [string, string, Json],
 ) {

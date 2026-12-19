@@ -81,7 +81,7 @@ async function sessionCookie(): Promise<Cookie> {
   }
 }
 
-export function readRedditState(config: Readonly<Config> | null): Promise<RedditConnectState> {
+function readRedditState(config: Readonly<Config> | null): Promise<RedditConnectState> {
   return config === null ? Promise.resolve("unavailable") : call(config, { method: "GET" });
 }
 
@@ -123,7 +123,7 @@ export function connectReddit(config: Readonly<Config> | null): Promise<RedditCo
   return accountWrites(() => connectNow(config));
 }
 
-export function disconnectReddit(config: Readonly<Config> | null): Promise<RedditConnectState> {
+function disconnectReddit(config: Readonly<Config> | null): Promise<RedditConnectState> {
   return accountWrites(() => disconnectNow(config));
 }
 

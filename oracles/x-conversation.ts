@@ -1,8 +1,8 @@
 import { X_API_POST_MICROS, X_API_USER_MICROS } from "../src/core/contract/x-api-contract.ts";
 
-export const AUTHOR_ID = "71";
+const AUTHOR_ID = "71";
 export const AUTHOR_HANDLE = "reader_one";
-export const AUTHOR_RENAMED = "reader_two";
+const AUTHOR_RENAMED = "reader_two";
 export const ROOT_TEXT = "The first post of the conversation";
 
 const FIRST_ID = 1_900_000_000_000_000_000n;

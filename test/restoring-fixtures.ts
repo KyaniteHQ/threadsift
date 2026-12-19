@@ -71,7 +71,7 @@ type Door = readonly [
 
 const STALE_LIBRARY = { [DATABASE_HEADER]: "a-library-a-restore-replaced" };
 
-export async function ownerDoors(
+async function ownerDoors(
   { instance, one, two, proposals }: Readonly<OwnerLibrary>,
   library: Readonly<Record<string, string>> = {},
 ): Promise<ReadonlyArray<Door>> {

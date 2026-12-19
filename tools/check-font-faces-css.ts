@@ -1,4 +1,4 @@
-export type Stack = readonly [name: string, families: ReadonlyArray<string>];
+type Stack = readonly [name: string, families: ReadonlyArray<string>];
 
 interface Segment {
   readonly head: string;

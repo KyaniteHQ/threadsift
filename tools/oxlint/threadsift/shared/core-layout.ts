@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { REPOSITORY_ROOT } from "./bindings.ts";
 
-export type MessageId =
+type MessageId =
   | "higher"
   | "hidden"
   | "sibling"
@@ -21,7 +21,7 @@ export interface Violation {
   data: Record<string, string>;
 }
 
-export type Kind = "base" | "featureCore" | "sharedHttp" | "featureHttp" | "routeList";
+type Kind = "base" | "featureCore" | "sharedHttp" | "featureHttp" | "routeList";
 
 export interface Place {
   readonly kind: Kind;

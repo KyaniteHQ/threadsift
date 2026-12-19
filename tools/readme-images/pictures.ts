@@ -1,15 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const PICTURES = [
-  "ups",
-  "restore",
-  "keyboard",
-  "vacuum",
-  "margins",
-  "versions",
-  "log",
-] as const;
+const PICTURES = ["ups", "restore", "keyboard", "vacuum", "margins", "versions", "log"] as const;
 
 export type PictureName = (typeof PICTURES)[number];
 
