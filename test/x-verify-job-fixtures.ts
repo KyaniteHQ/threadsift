@@ -1,7 +1,10 @@
 export {
+  QUOTED_WORDS,
   allJudged,
+  quoting,
   storedForVerification,
   valueOf,
+  verificationEnded,
   withOneReply,
 } from "./x-verify-stored-fixtures.ts";
 export { EVICTED_SEEN } from "./x-lease-evicted.ts";

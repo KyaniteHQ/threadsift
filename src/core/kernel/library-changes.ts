@@ -40,6 +40,7 @@ import {
   topicMergeProposals,
   topicPages,
   topics,
+  xAuthors,
   xPosts,
 } from "./schema.ts";
 
@@ -56,6 +57,7 @@ const EXPORTED_TABLES = {
   threads,
   thread_comments: threadComments,
   x_posts: xPosts,
+  x_authors: xAuthors,
   media,
   digests,
   supplied_digests: suppliedDigests,

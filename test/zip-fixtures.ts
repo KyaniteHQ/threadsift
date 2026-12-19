@@ -217,7 +217,6 @@ export function withThreadLine(
       linked_url: null,
       post_link: null,
       x_api_read: 0,
-      x_attribution: null,
       ...change,
     }),
   ]);

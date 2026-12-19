@@ -1,20 +1,16 @@
 import { getTableName, is } from "drizzle-orm";
-import { SQLiteBaseInteger, SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { SQLiteBaseInteger, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import {
-  fileReferenceOf,
-  holdsFileReference,
-  isRestorableImageRoute,
-} from "../../../core/contract/file-references.ts";
-import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
+import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file-references.ts";
 import type { BackupTable, Singleton } from "../../../core/kernel/backup-table-types.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { parsedJson } from "../../../core/kernel/parsed-json.ts";
+import { rowKeyColumns } from "../../../core/kernel/library-changes.ts";
 import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
 import { isAbsent } from "../../../core/kernel/restore-rules.ts";
 import type { RowRule } from "../../../core/kernel/restore-rules.ts";
-import * as schema from "../../../core/kernel/schema.ts";
+import { SCHEMA_TABLES } from "../../../core/kernel/schema-tables.ts";
 import { cellOf } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 
@@ -33,6 +29,7 @@ export interface TableSpec {
   readonly defaults: Readonly<Record<string, LeftOutColumnDefault>>;
   readonly rewrites: Readonly<Record<string, Rewrite>>;
   readonly rule: RowRule | null;
+  readonly perItemMax: number | null;
   readonly parents: ReadonlyArray<
     Readonly<{
       table: string;
@@ -48,16 +45,6 @@ export interface TableSpec {
 type TablesByName = Readonly<ReadonlyMap<string, SQLiteTable>>;
 
 const Literal = z.union([z.number(), z.string(), z.boolean().transform((flag) => (flag ? 1 : 0))]);
-
-function tablesByName(): TablesByName {
-  const found = new Map<string, SQLiteTable>();
-
-  for (const value of Object.values(schema)) {
-    if (is(value, SQLiteTable)) found.set(getTableName(value), value);
-  }
-
-  return found;
-}
 
 function defaultValueOf(
   column: Readonly<{ notNull: boolean; default: unknown }>,
@@ -149,6 +136,12 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
   const exported = backupTable(name);
   const declared = declaredCells(name, exported);
 
+  if (exported.perItemMax !== undefined && rowKeyColumns(name)[0] !== "item_id") {
+    throw new Error(
+      `${name} limits its rows for each Item but its key does not start with item_id`,
+    );
+  }
+
   return {
     name,
     table,
@@ -157,6 +150,7 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
     defaults: defaultsOf(name, columns, exported.columns),
     rewrites: exported.rewrites ?? {},
     rule: exported.rule ?? null,
+    perItemMax: exported.perItemMax ?? null,
     parents: foreignKeys.map((key) => {
       const reference = key.reference();
 
@@ -193,7 +187,7 @@ function ordered(parents: Readonly<Record<string, ReadonlyArray<string>>>): Read
 }
 
 function buildRegistry() {
-  const held = tablesByName();
+  const held = SCHEMA_TABLES;
 
   const specs = new Map(
     Object.keys(BACKUP_TABLES).map((name) => {
@@ -233,19 +227,6 @@ function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerd
 }
 
 function validFileReference(table: string, row: Readonly<Row>): boolean {
-  const attribution = row["x_attribution"];
-  if (table === "threads" && attribution !== undefined && attribution !== null) {
-    const raw = z.string().safeParse(attribution);
-    const profiles = raw.success ? parsedJson(XAttributionSchema, raw.data) : null;
-    return (
-      row["source"] === "x" &&
-      profiles !== null &&
-      Object.values(profiles).every(
-        ({ picture }) =>
-          picture === null || isRestorableImageRoute(picture, Number(row["item_id"])),
-      )
-    );
-  }
   const reference = fileReferenceOf(table);
   if (reference === null) return true;
   const cells = { key: row[reference.key], owner: row[reference.owner] };

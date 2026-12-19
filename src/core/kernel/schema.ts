@@ -43,7 +43,7 @@ export { redditAccount } from "./reddit-account-tables.ts";
 
 export { redditSettings } from "./reddit-tables.ts";
 
-export { threadComments, threads, xPosts } from "./thread-tables.ts";
+export { threadComments, threads, xAuthors, xPosts } from "./thread-tables.ts";
 
 export { xApiItemSpend, xApiSettings, xApiSpend, xChecks } from "./x-api-tables.ts";
 

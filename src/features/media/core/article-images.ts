@@ -11,6 +11,7 @@ import { IMAGE_EXTENSIONS } from "../../../core/contract/image-type.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import { altText, inlineImage, rewriteImages } from "../../../core/kernel/markdown-images.ts";
 import type { Edit, MarkdownImage } from "../../../core/kernel/markdown-images.ts";
+import type { MediaRole } from "../../../core/kernel/media-tables.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { MediaRow } from "../../../core/kernel/schema.ts";
 import { decoded, downloaded } from "./image-download.ts";
@@ -23,6 +24,7 @@ const ALT_MAX = 300;
 export type MediaRowValue = Readonly<Omit<MediaRow, "id" | "itemId">>;
 
 const NO_DETAILS = {
+  role: "photo",
   alt: "",
   width: null,
   height: null,
@@ -48,7 +50,7 @@ export interface ImageRules {
 interface ArticleMedia {
   readonly postText: string;
   readonly videos: ReadonlyArray<string>;
-  readonly priorityImages?: ReadonlyArray<string>;
+  readonly pictures?: ReadonlyArray<string>;
   readonly images: ReadonlyArray<MarkdownImage>;
   readonly url: string;
   readonly rules: ImageRules;
@@ -72,6 +74,7 @@ type Classified =
 
 interface Candidate {
   readonly source: Source;
+  readonly role: MediaRole;
   readonly position: number;
   readonly alt: string;
 }
@@ -112,7 +115,7 @@ function classify({ destination, alt }: Readonly<MarkdownImage>, base: string): 
 
 function rowOf(
   crypto: Crypto,
-  { source, position, alt }: Readonly<Candidate>,
+  { source, role, position, alt }: Readonly<Candidate>,
   fetched: Readonly<Downloaded>,
   fileKey: string | null,
 ): MediaRowValue | null {
@@ -127,6 +130,7 @@ function rowOf(
     ? {
         ...NO_DETAILS,
         kind: "image",
+        role,
         sourceUrl,
         alt: plainAlt(alt),
         width: size?.width ?? null,
@@ -141,6 +145,7 @@ function rowOf(
     : {
         ...NO_DETAILS,
         kind: "image",
+        role,
         sourceUrl,
         position,
         outcome: "failed",
@@ -193,22 +198,20 @@ async function storeAll(
   return outcomes;
 }
 
-function candidatesOf(classified: ReadonlyArray<Classified>): ReadonlyArray<Candidate> {
+function candidatesOf(
+  classified: ReadonlyArray<Classified>,
+  role: MediaRole,
+  first: number,
+): ReadonlyArray<Candidate> {
   const seen = new Set<string>();
-  const candidates: Array<Candidate> = [];
 
-  for (const entry of classified) {
-    if (
-      entry.kind === "source" &&
-      !seen.has(entry.source.id) &&
-      candidates.length < ITEM_IMAGES_MAX
-    ) {
-      seen.add(entry.source.id);
-      candidates.push({ source: entry.source, position: candidates.length, alt: entry.alt });
-    }
-  }
+  return classified.flatMap((entry) => {
+    if (entry.kind !== "source" || seen.has(entry.source.id)) return [];
 
-  return candidates;
+    seen.add(entry.source.id);
+
+    return [{ source: entry.source, role, position: first + seen.size - 1, alt: entry.alt }];
+  });
 }
 
 function embedMarkdown(image: Readonly<MarkdownImage>, { url }: Readonly<EmbedLink>): string {
@@ -256,10 +259,12 @@ export async function prepareMedia(
   const { images } = article;
   const classified = images.map((image) => classify(image, article.url));
 
-  const profiles = (article.priorityImages ?? []).map((address) =>
-    remoteOf(address, article.url, ""),
-  );
-  const outcomes = await storeAll(candidatesOf([...profiles, ...classified]), (candidate) =>
+  const pictures = (article.pictures ?? []).map((address) => remoteOf(address, article.url, ""));
+  const candidates = [
+    ...candidatesOf(classified, "photo", 0).slice(0, ITEM_IMAGES_MAX),
+    ...candidatesOf(pictures, "author-picture", ITEM_IMAGES_MAX),
+  ];
+  const outcomes = await storeAll(candidates, (candidate) =>
     stored(sink, prefix, candidate, article.rules.stopAt, deadline),
   );
 

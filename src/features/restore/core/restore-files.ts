@@ -15,7 +15,7 @@ import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { entriesBytes } from "../../export/core/zip-read.ts";
 import type { ZipDirectory, ZipSource } from "../../export/core/zip-read.ts";
-import { NAMED_FILES, clearedPostTexts } from "./named-files.ts";
+import { NAMED_FILES, repairedMissing } from "./named-files.ts";
 import type { Named } from "./named-files.ts";
 import { fileWindow } from "./restore-file-window.ts";
 import type { StoredFile } from "./restore-file-window.ts";
@@ -101,6 +101,6 @@ export async function filesUnit(
       restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
       dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
     },
-    clearedPostTexts(db, window.missing),
+    repairedMissing(db, window.missing),
   );
 }

@@ -41,13 +41,12 @@ function fetchedRows(
   itemId: number,
   concluded: Readonly<Concluded>,
   archived: ReturnType<typeof archivedOf>,
-  images: ReadonlyArray<MediaRowValue>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const repository = fetchedRepository(concluded);
 
   return [
     ...(repository === null ? [] : repositoryWrites(db, itemId, repository)),
-    ...(archived === null ? [] : threadWrites(db, ownerOfItem(itemId), archived.thread, images)),
+    ...(archived === null ? [] : threadWrites(db, ownerOfItem(itemId), archived.thread)),
   ];
 }
 
@@ -72,8 +71,8 @@ export function publishFetched(
     closing: [pageDiscarded(db, sql`${job.itemId}`)],
     beforeParts: [],
     afterParts: [
-      ...fetchedRows(db, job.itemId, concluded, archived, images),
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
+      ...fetchedRows(db, job.itemId, concluded, archived),
     ],
     files,
   };

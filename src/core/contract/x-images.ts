@@ -1,10 +1,10 @@
 import { ITEM_IMAGES_MAX, fits } from "./image-rules.ts";
 
+export const X_AUTHOR_PICTURES_MAX = 20;
+
 const IMAGE_HOST = "pbs.twimg.com";
 
 const PROFILE_PATH = "/profile_images/";
-
-export const X_PROFILE_PREFIX = `https://${IMAGE_HOST}${PROFILE_PATH}`;
 
 const IMAGE_PATH_PREFIX = "/media/";
 

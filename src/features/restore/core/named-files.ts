@@ -1,4 +1,5 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
@@ -22,8 +23,10 @@ export function repairBytes(named: Readonly<Named>): number {
   return utf8Length(JSON.stringify(pairOf(named))) + 1;
 }
 
-export function clearedPostTexts(db: Database, missing: ReadonlyArray<Readonly<Named>>) {
+export function repairedMissing(db: Database, missing: ReadonlyArray<Readonly<Named>>) {
   const pairs = JSON.stringify(missing.map((named) => pairOf(named)));
+  const named = (itemId: Readonly<SQLWrapper>, key: Readonly<SQLWrapper>) =>
+    sql`(${itemId}, ${key}) in (select json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(${pairs}))`;
 
   return missing.length === 0
     ? []
@@ -31,8 +34,16 @@ export function clearedPostTexts(db: Database, missing: ReadonlyArray<Readonly<N
         db
           .update(items)
           .set({ postTextKey: null, articleWords: null })
-          .where(
-            sql`(${items.id}, ${items.postTextKey}) in (select json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(${pairs}))`,
-          ),
+          .where(named(items.id, items.postTextKey)),
+        db
+          .update(media)
+          .set({
+            outcome: "failed",
+            reason: "file-missing",
+            fileKey: null,
+            contentType: null,
+            size: null,
+          })
+          .where(and(eq(media.role, "author-picture"), named(media.itemId, media.fileKey))),
       ];
 }

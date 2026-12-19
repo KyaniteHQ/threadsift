@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isItemFile, itemFileOf, keyOfFileRoute } from "./file-keys.ts";
+import { isItemFile, itemFileOf } from "./file-keys.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "./limits.ts";
 import { RESTORE_ID_LIMIT } from "./restore-contract.ts";
 
@@ -22,12 +22,6 @@ export function restorableFileOf(key: string) {
 
 export function isRestorableFile(key: string, kind: ItemFileKind, itemId: string): boolean {
   return isItemFile(key, kind, itemId, RESTORE_ID_LIMIT);
-}
-
-export function isRestorableImageRoute(path: string, itemId: number): boolean {
-  const key = keyOfFileRoute(path);
-
-  return key !== null && isRestorableFile(key, "image", String(itemId));
 }
 
 export function fileReferenceOf(table: string) {

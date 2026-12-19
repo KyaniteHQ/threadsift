@@ -7,28 +7,18 @@ import type {
   CommentsView,
   ThreadReport,
 } from "../../../core/contract/comment-view.ts";
-import { QuoteChainSchema } from "../../../core/contract/x-post-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { digests, items, threadComments, threads, xPosts } from "../../../core/kernel/schema.ts";
+import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
 import { commentReadable, keptByDigest } from "./thread-store.ts";
 
-export const X_READER_COLUMNS = {
-  xAttribution:
-    sql`(select ${threads.xAttribution} from ${threads} where ${threads.itemId} = ${items.id} order by ${threads.generation} desc limit 1)`
-      .mapWith(threads.xAttribution)
-      .as("x_attribution"),
-  quoteChain:
-    sql`(select json_group_array(json_object('id', quoted.id, 'author', quoted.author, 'postedAt', quoted.posted_at, 'start', quoted.start)) from (select * from ${xPosts} where ${xPosts.itemId} = ${items.id} and ${xPosts.role} = 'quoted' and ${xPosts.start} is not null order by ${xPosts.position}) as quoted)`
-      .mapWith((value: string) => QuoteChainSchema.parse(JSON.parse(value)))
-      .as("quote_chain"),
-};
+export { X_READER_COLUMNS } from "./x-reader-columns.ts";
 
 export function readableBody(
   db: Database,
@@ -147,8 +137,6 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
   ).nodes;
 }
 
-type FreshThread = Readonly<StoredThread>;
-
 type StoredNode = Readonly<
   Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
 >;
@@ -186,7 +174,7 @@ async function captureAt(
   return { nodes, linkedUrl: header?.linkedUrl ?? null };
 }
 
-function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): boolean {
+function holds(stored: Readonly<Capture>, fresh: Readonly<StoredThread> | null): boolean {
   const nodes = fresh?.nodes ?? [];
 
   return (
@@ -210,7 +198,7 @@ function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): 
 export async function newestCaptureHolds(
   db: Database,
   itemId: number,
-  fresh: Readonly<FreshThread> | null,
+  fresh: Readonly<StoredThread> | null,
 ): Promise<boolean> {
   return holds(await captureAt(db, itemId, sql`(${latestGeneration(itemId)})`), fresh);
 }
@@ -218,7 +206,7 @@ export async function newestCaptureHolds(
 export async function digestReusableAt(
   db: Database,
   itemId: number,
-  fresh: Readonly<FreshThread> | null,
+  fresh: Readonly<StoredThread> | null,
 ): Promise<number | null> {
   const [covered, [stored]] = await Promise.all([
     captureAt(db, itemId, readGeneration(itemId)),

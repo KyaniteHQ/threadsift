@@ -2,7 +2,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import type { MediaKind, MediaOutcome } from "../../../core/kernel/media-tables.ts";
+import type { MediaKind, MediaOutcome, MediaRole } from "../../../core/kernel/media-tables.ts";
 import { media } from "../../../core/kernel/schema.ts";
 import type { MediaRowValue } from "./article-images.ts";
 
@@ -22,6 +22,7 @@ function incomingColumns(itemId: number) {
     id: sql<null>`null`.as("id"),
     itemId: sql<number>`${itemId}`.as("item_id"),
     kind: sql<MediaKind>`${FIELD("kind")}`.as("kind"),
+    role: sql<MediaRole>`${FIELD("role")}`.as("role"),
     sourceUrl: sql<string>`${FIELD("sourceUrl")}`.as("source_url"),
     finalUrl: sql<string | null>`${FIELD("finalUrl")}`.as("final_url"),
     position: sql<number>`${FIELD("position")}`.as("position"),
@@ -58,6 +59,7 @@ export function mediaWrites(
       .onConflictDoUpdate({
         target: [media.itemId, media.kind, media.sourceUrl],
         set: {
+          role: sql`excluded.role`,
           alt: sql`excluded.alt`,
           width: sql`excluded.width`,
           height: sql`excluded.height`,
