@@ -4,8 +4,9 @@ import { z } from "zod";
 
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
-import { CATALOG_VARIANTS } from "./restore-catalog-variants.ts";
+import { CATALOG_VARIANTS, X_POST_VARIANTS } from "./restore-catalog-variants.ts";
 import { CHANGE_REFUSALS, MANIFEST_VARIANTS } from "./restore-manifest-variants.ts";
+import { WINDOW_VARIANTS } from "./restore-window-variants.ts";
 import {
   centralRecordOf,
   dataStartOf,
@@ -282,6 +283,8 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
       }),
   ],
   ...CATALOG_VARIANTS,
+  ...X_POST_VARIANTS,
+  ...WINDOW_VARIANTS,
   ...MANIFEST_VARIANTS,
 ];
 

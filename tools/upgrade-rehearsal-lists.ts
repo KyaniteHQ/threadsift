@@ -47,7 +47,6 @@ interface FileChanges {
   readonly drops?: Skips;
   readonly fewer?: Skips;
   readonly more?: Skips;
-  readonly restarted?: Skips;
 }
 
 const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
@@ -89,7 +88,6 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   },
   "0011_digest_columns.sql": {
     drops: ["digests.digest", "digests.topic"],
-    fewer: ["digests", "item_tags", "search_parts"],
   },
   "0012_provider_row_families.sql": {
     rewrites: ["settings.model", "settings.sealed_key", "settings.effort", "settings.cli_choice"],
@@ -100,7 +98,7 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     more: ["settings"],
   },
   "0014_task_purpose_and_reported_state.sql": {
-    rewrites: ["ai_tasks.answered_at"],
+    rewrites: ["ai_tasks.state", "ai_tasks.refusal", "ai_tasks.answered_at"],
     fewer: ["scheduled_runs"],
     more: ["threadsift_bot"],
   },
@@ -125,12 +123,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   },
   "0021_x_authors_and_media_role.sql": {
     drops: ["threads.x_attribution"],
-    restarted: ["media"],
   },
   "0022_disagreement_pins.sql": {
     drops: ["pins.from_item_id", "pins.into_item_id", "pins.from_digest", "pins.into_digest"],
     fewer: ["pins"],
-    restarted: ["pins"],
   },
   "0023_merge_runs_and_declined_pairs.sql": {
     rewrites: ["proposals.reason", "proposals.state"],
@@ -146,6 +142,9 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     drops: ["mirror_notes.subject_id", "mirror_files.subject_id"],
     fewer: ["mirror_notes", "mirror_files"],
   },
+  "0025_bookmark_window.sql": {
+    fewer: ["imports"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {
@@ -157,5 +156,3 @@ export const STEP_TWO_REWRITES: Skips = ofStepTwo("rewrites");
 export const STEP_TWO_DROPS: Skips = ofStepTwo("drops");
 
 export const STEP_TWO_ROWS: RowChanges = { fewer: ofStepTwo("fewer"), more: ofStepTwo("more") };
-
-export const STEP_TWO_RESTARTED_COUNTERS: Skips = ofStepTwo("restarted");

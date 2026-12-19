@@ -3,9 +3,11 @@ import { z } from "zod";
 import { codePointCount } from "../contract/code-points.ts";
 import { utf8Length } from "../contract/encoding.ts";
 import { ExactSchema, HighlightContextSchema } from "../contract/highlight-contract.ts";
+import { BookmarkWindowSchema } from "../contract/import-contract.ts";
 import { NameListSchema } from "../contract/item-wire.ts";
 import { parseJsonText } from "../contract/json-text.ts";
 import { exceedsNoteLimit } from "../contract/note-contract.ts";
+import { RELATED_MAX } from "../contract/related-contract.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 10_000;
 const TOPICS_MAX_BYTES = 100_000;
@@ -20,6 +22,19 @@ export const HIGHLIGHT_CELLS = {
   exact: ExactSchema,
   prefix: HighlightContextSchema,
   suffix: HighlightContextSchema,
+} as const satisfies Readonly<Record<string, z.ZodType>>;
+
+export const BOOKMARK_WINDOW_CELLS = {
+  id: z.literal(1),
+  pages: BookmarkWindowSchema,
+} as const satisfies Readonly<Record<string, z.ZodType>>;
+
+export const RELATED_CELLS = {
+  position: z
+    .number()
+    .int()
+    .min(0)
+    .max(RELATED_MAX - 1),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const GITHUB_REPO_CELLS = {

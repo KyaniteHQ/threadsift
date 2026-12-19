@@ -6,7 +6,7 @@ import { topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
 import { listed } from "./schema-checks.ts";
 
-const PATH_ACTIONS = LOG_ACTIONS.filter((action) =>
+export const PATH_ACTIONS = LOG_ACTIONS.filter((action) =>
   LOG[action].schema
     .unwrap()
     .keyof()
