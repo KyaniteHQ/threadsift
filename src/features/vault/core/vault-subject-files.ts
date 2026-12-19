@@ -1,7 +1,7 @@
 import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type { VaultFile, VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { itemNote } from "../../item/core/item-note.ts";
@@ -30,10 +30,10 @@ function withoutOversized(files: ReadonlyArray<VaultFile>) {
   return { kept: files.filter((file) => !omitted.has(file)), oversized };
 }
 
-async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFiles> {
+async function itemFiles(reader: Reader, item: number): Promise<SubjectFiles> {
   reader.signal.throwIfAborted();
   const source = await readAgainOnce(
-    () => readPlannedItem(reader.ports, subjectId),
+    () => readPlannedItem(reader.ports, item),
     (read) => read?.planned.kind === "missing",
     reader.signal,
   );
@@ -65,7 +65,7 @@ async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFile
   const text = itemNote(note, { links: itemWikiSections(read), omittedImages });
   const page = withoutOversized([
     {
-      path: vaultNotePath({ kind: "item", subjectId }),
+      path: vaultNotePath({ kind: "item", item }),
       kind: "memory",
       bytes: TEXT.encode(text),
     },
@@ -77,19 +77,16 @@ async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFile
   };
 }
 
-export async function subjectFiles(
-  reader: Reader,
-  { kind, subjectId }: VaultSubject,
-): Promise<SubjectFiles> {
-  if (kind === "item") return itemFiles(reader, subjectId);
+export async function subjectFiles(reader: Reader, subject: VaultSubject): Promise<SubjectFiles> {
+  if (subject.kind === "item") return itemFiles(reader, subject.item);
 
   const content = await vaultWikiContent(
     reader.ports.db,
-    { kind, subjectId },
+    subject,
     reader.signal,
     reader.target.logMonths,
   );
-  const path = vaultNotePath({ kind, subjectId });
+  const path = vaultNotePath(subject);
 
   return {
     files: content.kind === "memory" ? [{ ...content, path }] : [],

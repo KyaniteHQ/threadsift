@@ -1,6 +1,7 @@
 import { ITEM_FILES_ROOT, isSweptKey, itemFileKey } from "../../../core/contract/file-keys.ts";
-import { logMonthName } from "../../../core/kernel/vault-log-month.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
+import { logMonthFile, logMonthOfFile } from "../../../core/kernel/vault-log-month.ts";
+import type { LogMonth } from "../../../core/kernel/vault-log-month.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 
 export const VAULT_ROOT = "Threadsift";
 
@@ -12,7 +13,6 @@ export const WIKI_FOLDERS = [ITEMS_FOLDER, TOPICS, LOG] as const;
 
 const ITEM_FOLDER = /^[1-9][0-9]*$/u;
 const TOPIC_NOTE = /^topic-([1-9][0-9]*)\.md$/u;
-const LOG_MONTH_NOTE = /^(\d{4})-(0[1-9]|1[0-2])\.md$/u;
 
 export interface VaultEntry {
   readonly path: string;
@@ -24,22 +24,20 @@ export interface VaultEntries {
   readonly at: (parts: ReadonlyArray<string>) => Promise<ReadonlyArray<VaultEntry>>;
 }
 
-export function vaultNotePath({ kind, subjectId }: VaultSubject): string {
-  const id = String(subjectId);
-
-  switch (kind) {
+export function vaultNotePath(subject: VaultSubject): string {
+  switch (subject.kind) {
     case "item":
-      return `${VAULT_ROOT}/${ITEMS_FOLDER}/${id}/note-${id}.md`;
+      return `${VAULT_ROOT}/${ITEMS_FOLDER}/${String(subject.item)}/note-${String(subject.item)}.md`;
     case "topic":
-      return `${VAULT_ROOT}/${TOPICS}/topic-${id}.md`;
+      return `${VAULT_ROOT}/${TOPICS}/topic-${String(subject.topic)}.md`;
     case "index":
       return `${VAULT_ROOT}/Index.md`;
     case "log":
       return `${VAULT_ROOT}/Log.md`;
     case "log-month":
-      return `${VAULT_ROOT}/${LOG}/${logMonthName(subjectId)}.md`;
+      return `${VAULT_ROOT}/${LOG}/${logMonthFile(subject.month)}`;
     default:
-      return kind satisfies never;
+      return subject satisfies never;
   }
 }
 
@@ -54,13 +52,13 @@ export function vaultPathParts(path: string) {
   return scope === VAULT_ROOT && name !== undefined ? { parts, name } : null;
 }
 
-export async function vaultLogMonths(entries: VaultEntries): Promise<ReadonlyArray<number>> {
+export async function vaultLogMonths(entries: VaultEntries): Promise<ReadonlyArray<LogMonth>> {
   const files = await entries.at([VAULT_ROOT, LOG]);
 
   return files.flatMap(({ path, type }) => {
-    const match = LOG_MONTH_NOTE.exec(path);
+    const month = logMonthOfFile(path);
 
-    return type === "blob" && match !== null ? [Number(`${match[1]}${match[2]}`)] : [];
+    return type === "blob" && month !== null ? [month] : [];
   });
 }
 
@@ -77,25 +75,23 @@ export async function vaultSubjects(entries: VaultEntries): Promise<ReadonlyArra
 
   return [
     ...items.flatMap(({ path, type }) =>
-      type === "tree" && isItemFolder(path)
-        ? [{ kind: "item" as const, subjectId: Number(path) }]
-        : [],
+      type === "tree" && isItemFolder(path) ? [{ kind: "item" as const, item: Number(path) }] : [],
     ),
     ...topics.flatMap(({ path, type }) => {
-      const subjectId = Number(TOPIC_NOTE.exec(path)?.[1]);
+      const topic = Number(TOPIC_NOTE.exec(path)?.[1]);
 
-      return type === "blob" && Number.isSafeInteger(subjectId)
-        ? [{ kind: "topic" as const, subjectId }]
+      return type === "blob" && Number.isSafeInteger(topic)
+        ? [{ kind: "topic" as const, topic }]
         : [];
     }),
-    ...months.map((subjectId) => ({ kind: "log-month" as const, subjectId })),
+    ...months.map((month) => ({ kind: "log-month" as const, month })),
   ];
 }
 
 export function vaultFileName(subject: VaultSubject, name: string): boolean {
   return (
     vaultNotePath(subject).split("/").at(-1) === name ||
-    (subject.kind === "item" && isSweptKey(itemFileKey(subject.subjectId, name)))
+    (subject.kind === "item" && isSweptKey(itemFileKey(subject.item, name)))
   );
 }
 

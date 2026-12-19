@@ -1,7 +1,7 @@
 import { constants, fstatSync, openSync, readFileSync, readdirSync } from "node:fs";
 
 import { VAULT_FILE_BYTES } from "../../core/contract/vault-contract.ts";
-import type { VaultSubject } from "../../core/kernel/vault-tables.ts";
+import type { VaultSubject } from "../../core/kernel/vault-subject.ts";
 import { gitBlobSha } from "../../core/kernel/vault-target.ts";
 import { vaultFileName } from "../../features/vault/core/vault-paths.ts";
 import type { VaultEntries, VaultEntry } from "../../features/vault/core/vault-paths.ts";

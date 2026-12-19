@@ -142,6 +142,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     ],
     fewer: ["tag_merge_proposals", "topic_merge_proposals"],
   },
+  "0024_vault_queue_subject_keys.sql": {
+    drops: ["mirror_notes.subject_id", "mirror_files.subject_id"],
+    fewer: ["mirror_notes", "mirror_files"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

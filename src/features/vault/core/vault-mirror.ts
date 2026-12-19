@@ -66,7 +66,7 @@ async function publishCurrent(
     const remaining = await currentVaultNotes(input.ports.db, input.lease, pending);
     report("vault-write-stale", {
       generation: input.lease.generation,
-      kind: pending[0]?.kind ?? "none",
+      kind: pending[0]?.subject.kind ?? "none",
       remaining: remaining.length,
     });
     if (remaining.length > 0 && remaining.length < pending.length) {
