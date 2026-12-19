@@ -11,14 +11,15 @@ const NO_TAGS: ReadonlyArray<string> = [];
 
 export function ReaderFiled({
   topic,
+  topicKey,
   digest,
-}: Readonly<{ topic: string | null; digest: ItemDetail["digest"] }>) {
+}: Readonly<{ topic: string | null; topicKey: string | null; digest: ItemDetail["digest"] }>) {
   const tags = digest?.tags ?? NO_TAGS;
   if (topic === null && tags.length === 0) return null;
 
   return (
     <p className="rd-filed">
-      {topic === null ? null : <TopicLink name={topic} />}
+      {topic === null || topicKey === null ? null : <TopicLink name={topic} topicKey={topicKey} />}
       <Tags tags={tags} />
     </p>
   );

@@ -1,10 +1,9 @@
-import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
+import { ITEMS_TABLE } from "./backup-item-table.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
 import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
-import { ITEM_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
-import { ITEM_REWRITES } from "./restore-rewrites.ts";
-import { ITEM_RULE, THREAD_RULE, X_POST_RULE } from "./restore-rules.ts";
+import { X_AUTHOR_CELLS } from "./restore-item-cells.ts";
+import { CATALOG_ENTRY_RULE, MERGE_PIN_RULE, THREAD_RULE, X_POST_RULE } from "./restore-rules.ts";
 
 function ofItem(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "per-item", columns, leftOut: [] };
@@ -25,41 +24,7 @@ function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): Backup
 }
 
 export const BACKUP_TABLES = {
-  items: {
-    scope: "per-item",
-    columns: [
-      "id",
-      "source",
-      "kind",
-      "normalized_url",
-      "original_url",
-      "saved_at",
-      "title",
-      "author",
-      "community",
-      "fetched_at",
-      "reason",
-      "fetch_result",
-      "post_text",
-      "posted_at",
-      "generation",
-      "digest_marker",
-      "topic_id",
-      "reading_progress",
-      "read_to_end",
-      "resurfaced_on",
-      "post_text_key",
-      "article_words",
-      "x_note",
-    ],
-    leftOut: ["added_by_token"],
-    optional: OPEN_WORK_FIELDS,
-    mustBeEmpty: true,
-    rewrites: ITEM_REWRITES,
-    cells: ITEM_CELLS,
-    rule: ITEM_RULE,
-    rebuiltInto: ["search_parts"],
-  },
+  items: ITEMS_TABLE,
   item_aliases: ofItem("normalized_url", "address", "item_id"),
   github_repos: {
     scope: "per-item",
@@ -204,8 +169,20 @@ export const BACKUP_TABLES = {
       "release",
     ],
   },
-  topics: { scope: "whole-table", columns: ["id", "key", "name"], leftOut: [], mustBeEmpty: true },
-  tags: { scope: "whole-table", columns: ["id", "key", "name"], leftOut: [], mustBeEmpty: true },
+  topics: {
+    scope: "whole-table",
+    columns: ["id", "key", "name"],
+    leftOut: [],
+    mustBeEmpty: true,
+    rule: CATALOG_ENTRY_RULE,
+  },
+  tags: {
+    scope: "whole-table",
+    columns: ["id", "key", "name"],
+    leftOut: [],
+    mustBeEmpty: true,
+    rule: CATALOG_ENTRY_RULE,
+  },
   topic_pages: {
     scope: "whole-table",
     columns: ["topic_id", "overview", "revision", "built_from", "failure", "updated_at"],
@@ -262,6 +239,7 @@ export const BACKUP_TABLES = {
     columns: ["id", "kind", "from_key", "from_name", "into_tag_id", "into_topic_id", "created_at"],
     leftOut: [],
     mustBeEmpty: true,
+    rule: MERGE_PIN_RULE,
   },
   disagreement_pins: {
     scope: "whole-table",

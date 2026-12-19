@@ -79,7 +79,7 @@ _Avoid_: Job, prompt, request, AI call
 ### Sorting
 
 **Topic**:
-The one broad subject of an Item, from a list the agent keeps and grows. An incoming name loses default-ignorable Unicode characters. Topics keep the first spelling of that name, and `catalogKey` defines their identity.
+The one broad subject of an Item, from a list the agent keeps and grows. An incoming name loses default-ignorable Unicode characters and unassigned code points. Topics keep the first spelling of that name, and `catalogKey` defines their identity.
 _Avoid_: Category, folder
 
 **Tag**:

@@ -2,7 +2,6 @@ import { and, eq, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import type { DigestId } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { TagNamesSchema } from "../contract/item-wire.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
@@ -10,7 +9,6 @@ import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
 import { digests, items, itemTags, tags, topics } from "./schema.ts";
-import { among } from "./sql-expressions.ts";
 
 export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
@@ -85,46 +83,12 @@ export function linkedTagIds(itemId: Readonly<SQLWrapper>): SQL<string> {
   return sql<string>`(select coalesce(json_group_array(tag_id), '[]') from (select ${itemTags.tagId} as tag_id from ${itemTags} where ${itemTags.itemId} = ${itemId} order by ${itemTags.tagId}))`;
 }
 
-interface DigestLinks {
-  readonly id: number;
-  readonly digest: DigestId;
-  readonly tagIds: string;
-  readonly topicId: number | null;
-}
+export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
-function seen(field: keyof DigestLinks): SQL {
-  return sql`json_extract(seen.value, ${`$.${field}`})`;
-}
-
-export function unchangedDigests(reads: ReadonlyArray<DigestLinks>): SQL {
-  return sql`select ${seen("id")} from json_each(${JSON.stringify(reads)}) as seen where (select ${digests.id} from ${digests} where ${digests.itemId} = ${seen("id")}) is ${seen("digest")} and (select ${items.topicId} from ${items} where ${items.id} = ${seen("id")}) is ${seen("topicId")} and ${linkedTagIds(seen("id"))} = ${seen("tagIds")}`;
-}
-
-export function allStoredDigests(db: Database, itemIds: ReadonlyArray<number>) {
-  return db
-    .select({
-      id: digests.itemId,
-      digest: digests.id,
-      title: digests.title,
-      summary: digests.summary,
-      topicId: items.topicId,
-      topic: topics.name,
-      tags: sql<string>`(select json_group_array(${tags.name} order by ${itemTags}.rowid) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${digests.itemId})`.mapWith(
-        (names: string) => TagNamesSchema.parse(JSON.parse(names)),
-      ),
-      tagIds: linkedTagIds(digests.itemId),
-    })
-    .from(digests)
-    .innerJoin(items, eq(items.id, digests.itemId))
-    .leftJoin(topics, eq(topics.id, items.topicId))
-    .where(among(digests.itemId, itemIds));
-}
-
-export interface StoredDigest extends DigestLinks {
-  readonly title: string;
-  readonly summary: string;
-  readonly topic: string | null;
-  readonly tags: ReadonlyArray<string>;
+export function linkedTagNames(itemId: Readonly<SQLWrapper>) {
+  return sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${itemId})`.mapWith(
+    (names: string) => TagNamesSchema.parse(JSON.parse(names)),
+  );
 }
 
 const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestMarker}, 'none') end)`;
@@ -135,6 +99,11 @@ export const DIGEST_VIEW_COLUMNS = {
     string | null
   >`(select ${topics.name} from ${topics} where ${topics.id} = ${items.topicId})`.as(
     "digest_topic",
+  ),
+  digestTopicKey: sql<
+    string | null
+  >`(select ${topics.key} from ${topics} where ${topics.id} = ${items.topicId})`.as(
+    "digest_topic_key",
   ),
   digestOutcome:
     sql<DigestOutcome>`case when ${DIGEST_ACTIVITY} in ('none', 'pending') then ${DIGEST_ACTIVITY} else 'failed' end`.as(

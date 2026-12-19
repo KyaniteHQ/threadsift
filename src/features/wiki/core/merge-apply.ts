@@ -1,7 +1,6 @@
 import { eq, notExists, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows, openedRows } from "../../../core/kernel/job-rows.ts";
@@ -10,7 +9,7 @@ import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { mergeRuns } from "../../../core/kernel/schema.ts";
 import { retired } from "./catalog.ts";
 import { MERGE } from "./merge-kinds.ts";
-import type { MergeKindSpec, MergeRow, Side } from "./merge-unit.ts";
+import type { MergeKindSpec, MergeRow } from "./merge-unit.ts";
 import { mergePinWrites } from "./pins.ts";
 import { atRevision, runEnded, unitAdvanced, unitApplied } from "./proposal-lifecycle.ts";
 
@@ -34,10 +33,6 @@ function unlinked(db: Database, spec: Readonly<MergeKindSpec>, id: number): SQL 
   return sql.join(absent, sql` and `);
 }
 
-function recomputed({ id, name }: Readonly<Side>): Side {
-  return { id, key: catalogKey(name), name };
-}
-
 export async function applyUnit(
   ports: JobPorts,
   id: number,
@@ -45,8 +40,7 @@ export async function applyUnit(
 ): Promise<void> {
   const { db } = ports;
   const spec = MERGE[row.kind];
-  const from = recomputed(row.from);
-  const into = recomputed(row.into);
+  const { from, into } = row;
   const gone = unlinked(db, spec, from.id);
   const plan = await spec.plan({ db, from, into, cursor: row.cursor, gone });
 

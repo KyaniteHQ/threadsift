@@ -69,7 +69,11 @@ export function ReaderHead({
         </h2>
       </SharedTitle>
       <ReaderMeta item={item} now={now} />
-      <ReaderFiled topic={item.digestTopic} digest={detail?.digest ?? null} />
+      <ReaderFiled
+        topic={item.digestTopic}
+        topicKey={item.digestTopicKey}
+        digest={detail?.digest ?? null}
+      />
       {link === null ? null : (
         <a className="rd-link" href={link} target="_blank" rel="noopener noreferrer">
           {link}

@@ -76,6 +76,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(settled.status, "ready");
     assert.equal(settled.digestTitle, DIGEST.title);
     assert.equal(settled.digestTopic, DIGEST.topic);
+    assert.equal(settled.digestTopicKey, "databases");
     assert.ok((await listed("")).includes(saved.id));
     assert.deepEqual(await listed(`?q=${SECRET_WORD}`), [saved.id]);
     assert.deepEqual(await listed("?q=a%20quok"), [saved.id]);
@@ -292,6 +293,8 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     const { items } = await instance.read("GET", "/api/items", ItemReadResponseSchema);
 
     assert.equal((await instance.detail(saved.id)).digestTopic, null);
+    assert.equal((await instance.detail(saved.id)).digestTopicKey, null);
     assert.equal(items.find(({ id }) => id === saved.id)?.digestTopic, null);
+    assert.equal(items.find(({ id }) => id === saved.id)?.digestTopicKey, null);
   });
 });
