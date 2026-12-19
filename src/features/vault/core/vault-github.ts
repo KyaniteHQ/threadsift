@@ -1,11 +1,12 @@
 import { z } from "zod";
 
+import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import type { GithubVaultInput } from "../../../core/contract/vault-contract.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { VaultChange, VaultTarget } from "../../../core/kernel/vault-target.ts";
-import { vaultLogMonths, vaultSubjects, vaultTreeFiles } from "./vault-paths.ts";
+import { vaultHeldFiles, vaultLogMonths, vaultSubjects } from "./vault-paths.ts";
 import { vaultRequest } from "./vault-request.ts";
-import { VaultRefSchema, vaultTree } from "./vault-tree.ts";
+import { VaultRefSchema, gitBlobSha, vaultTree } from "./vault-tree.ts";
 import type { VaultTree } from "./vault-tree.ts";
 
 const CommitSchema = z.object({
@@ -49,12 +50,15 @@ export function vaultGithub(
     return snapshot;
   };
   return {
+    skipAbove: GITHUB_FILE_BYTES,
     verify: async () => {
       await request.read(`/git/ref/heads/${encodeURIComponent(input.branch)}`, VaultRefSchema);
     },
+    prepare: () => Promise.resolve(),
     subjects: async () => vaultSubjects(await treeOf()),
     logMonths: async () => vaultLogMonths(await treeOf()),
-    files: async (subject) => vaultTreeFiles(await treeOf(), subject),
+    files: async (subject) => vaultHeldFiles(await treeOf(), subject),
+    versionOf: gitBlobSha,
     write: async (operation) => {
       if (operation.files.length === 0) return;
       const base = await treeOf();

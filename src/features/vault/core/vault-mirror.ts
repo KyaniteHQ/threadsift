@@ -91,9 +91,7 @@ async function drain(
   signal: AbortSignal,
 ): Promise<void> {
   const target = await openVaultTarget(ports, lease, signal);
-  if (lease.target.mode === "folder") {
-    await target.write({ files: [], current: () => currentVaultLease(ports.db, lease) });
-  }
+  await target.prepare(() => currentVaultLease(ports.db, lease));
   if (lease.scanPending || lease.wikiPending) {
     await seedVaultInventory(ports.db, lease, await target.subjects());
   }

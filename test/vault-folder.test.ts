@@ -84,12 +84,10 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     outside.remove();
   });
 
-  it("offers Folder on this Instance and starts on GitHub with nothing saved", async () => {
+  it("offers Folder on this Instance and starts with no Vault mirror", async () => {
     assert.deepEqual(await view(), {
-      mode: "github",
+      mode: "none",
       folderAvailable: true,
-      repository: "",
-      branch: "main",
       token: "no-sealing-key",
     });
   });
@@ -98,7 +96,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     assert.deepEqual(await verify(vault), { kind: "verified" });
     assert.deepEqual(await verify(at("missing")), { kind: "refused", reason: "folder-missing" });
     assert.deepEqual(readdirSync(vault), []);
-    assert.equal((await view()).mode, "github");
+    assert.equal((await view()).mode, "none");
   });
 
   it("names a folder the server cannot write", { skip: process.getuid?.() === 0 }, async () => {
@@ -281,7 +279,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
   };
 
   const disconnected = async () => {
-    assert.equal((await instance.read("DELETE", SETTINGS, VaultViewSchema)).mode, "github");
+    assert.equal((await instance.read("DELETE", SETTINGS, VaultViewSchema)).mode, "none");
     assert.ok(existsSync(at("Threadsift/Index.md")));
     assert.ok(existsSync(at("Threadsift/log")));
   };

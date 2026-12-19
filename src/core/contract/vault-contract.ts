@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SealedCredentialStateSchema } from "./sealed-credential.ts";
+import { SealedCredentialStateSchema, UnsealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 
 export const VAULT_NAME_MAX = 240;
@@ -62,6 +62,11 @@ export const VaultVerifyInputSchema = z.discriminatedUnion(
 );
 export type VaultVerifyInput = z.infer<typeof VaultVerifyInputSchema>;
 
+const NoVaultViewSchema = z.object({
+  mode: z.literal("none"),
+  folderAvailable: z.boolean(),
+  token: UnsealedCredentialStateSchema,
+});
 const GithubViewSchema = z.object({
   mode: z.literal("github"),
   folderAvailable: z.boolean(),
@@ -71,12 +76,16 @@ const GithubViewSchema = z.object({
 });
 const FolderViewSchema = z.object({
   mode: z.literal("folder"),
-  folderAvailable: z.literal(true),
+  folderAvailable: z.boolean(),
   folder: z.string(),
   conflicts: z.array(z.string()).readonly(),
-  token: SealedCredentialStateSchema.extract(["no-sealing-key", "none"]),
+  token: UnsealedCredentialStateSchema,
 });
-export const VaultViewSchema = z.discriminatedUnion("mode", [GithubViewSchema, FolderViewSchema]);
+export const VaultViewSchema = z.discriminatedUnion("mode", [
+  NoVaultViewSchema,
+  GithubViewSchema,
+  FolderViewSchema,
+]);
 
 const VaultRefusalSchema = z.object({
   kind: z.literal("refused"),
